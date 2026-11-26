@@ -4,6 +4,7 @@
 import { z } from 'zod';
 import {
   activityAssetSchema,
+  activitySchema,
   activityViewSchema,
   moduleSchema,
   saveActivityInputSchema,
@@ -29,6 +30,17 @@ export type ActivityList = z.infer<typeof ActivityList>;
 
 /** A course's activity→asset link rows, ordered by (activityId, seq). */
 export const ActivityAssetList = z.array(ActivityAsset);
+
+export const ActivityOutlineQuery = z.object({
+  keys: z
+    .string()
+    .regex(/^[A-Za-z0-9_]+(,[A-Za-z0-9_]+){0,19}$/)
+    .transform((keys) => [...new Set(keys.split(','))])
+    .describe(
+      'Comma-separated top-level settings keys to keep, at most 20, e.g. `title,published`',
+    ),
+});
+export const ActivityOutline = z.array(activitySchema);
 export type ActivityAssetList = z.infer<typeof ActivityAssetList>;
 
 export const CourseIdPathParam = z.object({ courseId: z.string() });
@@ -36,6 +48,11 @@ export type CourseIdPathParam = z.infer<typeof CourseIdPathParam>;
 
 export const ModulePathParam = z.object({ courseId: z.string(), moduleId: z.string() });
 export type ModulePathParam = z.infer<typeof ModulePathParam>;
+
+export const CourseActivityPathParam = z.object({
+  courseId: z.string(),
+  activityId: z.string(),
+});
 
 export const ActivityPathParam = z.object({
   courseId: z.string(),

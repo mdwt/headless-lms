@@ -81,6 +81,7 @@ export const ResolvePostFlags = z
 export const SpaceQueue = z.object({
   pending: z.array(PostView),
   flags: z.array(PostFlag),
+  flaggedPosts: z.array(PostView).describe('The posts the open flags are on, once each.'),
   commentFlags: z.array(flaggedCommentViewSchema),
 });
 

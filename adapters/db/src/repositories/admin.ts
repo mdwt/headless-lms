@@ -9,7 +9,8 @@ import type {
   CourseActivityEngagement,
   CourseAnalytics,
   CourseEnrollmentPoint,
-  CourseLearner,
+  CourseLearnerSort,
+  CourseLearnersPage,
   CourseLearnersQuery,
   EnrollmentPoint,
   EventAnalytics,
@@ -17,6 +18,8 @@ import type {
   LearnerGrantStatus,
   OverviewStats,
   Page,
+  SpaceRosterEntry,
+  SpaceRosterQuery,
   StudentAnalytics,
   StudentCourseProgress,
   StudentItem,
@@ -37,6 +40,7 @@ import {
   roleAssignments,
   postFlags,
   posts,
+  spaceMembers,
   spaces,
   users,
 } from "../schema/index.js";
@@ -51,7 +55,7 @@ import {
   studentProfileColumns,
 } from "./org-user-profile.js";
 import { translateDbErrors } from "./pg-errors.js";
-import { grantExpired, grantOpens } from "./grant-covers.js";
+import { grantExpired, grantOpens, oneOf } from "./grant-covers.js";
 import { eventAnalyticsFigures, eventAttendeePage, upcomingEventCount } from "./event-reports.js";
 
 const entitlementCountExpr = sql<number>`count(${entitlements.id})`;
@@ -356,7 +360,7 @@ export class DrizzleAdminRepository implements AdminReportRepository {
     orgId: string,
     courseId: string,
     query: CourseLearnersQuery,
-  ): Promise<Page<CourseLearner> | null> {
+  ): Promise<CourseLearnersPage | null> {
     if (!(await this.courseExists(orgId, courseId))) {
       return null;
     }
@@ -379,6 +383,10 @@ export class DrizzleAdminRepository implements AdminReportRepository {
           source: entitlements.source,
           grantedAt: entitlements.grantedAt,
           expiresAt: entitlements.expiresAt,
+          revokedAt:
+            sql<Date | null>`case when ${entitlements.status} = 'revoked' then ${entitlements.updatedAt} end`.as(
+              "revoked_at",
+            ),
         })
         .from(entitlements)
         .where(
@@ -430,17 +438,24 @@ export class DrizzleAdminRepository implements AdminReportRepository {
         or(ilike(studentFirstName, like), ilike(studentLastName, like), ilike(users.email, like))!,
       );
     }
-    const where = and(...filters);
+    const matched = and(...filters);
+    const where = query.status ? and(matched, eq(learnerGrant.status, query.status)) : matched;
     const learner = and(eq(orgUsers.orgId, orgId), eq(orgUsers.id, learnerGrant.orgUserId));
+    const order = this.learnerOrder(query.sort, {
+      grantedAt: sql`${learnerGrant.grantedAt}`,
+      completedActivities,
+      lastActivityAt,
+    });
 
-    const [[totals], [activityCount], rows] = await Promise.all([
+    const [statusCounts, [activityCount], rows] = await Promise.all([
       this.db
         .with(learnerGrant)
-        .select({ total: sql<number>`count(*)` })
+        .select({ status: learnerGrant.status, total: sql<number>`count(*)` })
         .from(learnerGrant)
         .innerJoin(orgUsers, learner)
         .innerJoin(users, eq(users.id, orgUsers.userId))
-        .where(where),
+        .where(matched)
+        .groupBy(learnerGrant.status),
       this.db
         .select({ total: sql<number>`count(*)` })
         .from(sql`${publishedActivities} as published_activities`),
@@ -452,6 +467,7 @@ export class DrizzleAdminRepository implements AdminReportRepository {
           source: learnerGrant.source,
           grantedAt: learnerGrant.grantedAt,
           expiresAt: learnerGrant.expiresAt,
+          revokedAt: learnerGrant.revokedAt,
           completedActivities,
           lastActivityAt,
           completedAt,
@@ -461,12 +477,16 @@ export class DrizzleAdminRepository implements AdminReportRepository {
         .innerJoin(users, eq(users.id, orgUsers.userId))
         .leftJoin(user, eq(user.id, users.externalId))
         .where(where)
-        .orderBy(asc(studentFirstName), asc(studentLastName), asc(orgUsers.id))
+        .orderBy(...order, asc(orgUsers.id))
         .limit(query.pageSize)
         .offset((query.page - 1) * query.pageSize),
     ]);
 
     const totalActivities = Number(activityCount?.total ?? 0);
+    const counts: Record<LearnerGrantStatus, number> = { active: 0, expired: 0, revoked: 0 };
+    for (const row of statusCounts) {
+      counts[row.status] = Number(row.total);
+    }
     return {
       rows: rows.map((row) => {
         const done = Number(row.completedActivities);
@@ -480,6 +500,7 @@ export class DrizzleAdminRepository implements AdminReportRepository {
           source: row.source,
           grantedAt: new Date(row.grantedAt).toISOString(),
           expiresAt: row.expiresAt ? new Date(row.expiresAt).toISOString() : null,
+          revokedAt: row.revokedAt ? new Date(row.revokedAt).toISOString() : null,
           totalActivities,
           completedActivities: done,
           progress: totalActivities > 0 ? Math.round(Math.min(done / totalActivities, 1) * 100) : 0,
@@ -487,10 +508,31 @@ export class DrizzleAdminRepository implements AdminReportRepository {
           completedAt: row.completedAt ? new Date(row.completedAt).toISOString() : null,
         };
       }),
-      total: Number(totals?.total ?? 0),
+      total: query.status ? counts[query.status] : counts.active + counts.expired + counts.revoked,
+      counts,
       page: query.page,
       pageSize: query.pageSize,
     };
+  }
+
+  private learnerOrder(
+    sort: CourseLearnerSort | undefined,
+    columns: { grantedAt: SQL; completedActivities: SQL; lastActivityAt: SQL },
+  ): SQL[] {
+    const descending = sort?.startsWith("-") ?? false;
+    const direction = descending ? sql`desc` : sql`asc`;
+    switch (sort?.replace(/^-/, "")) {
+      case "grantedAt":
+        return [sql`${columns.grantedAt} ${direction}`];
+      case "lastActivityAt":
+        return [sql`${columns.lastActivityAt} ${direction} nulls last`];
+      case "progress":
+        return [sql`${columns.completedActivities} ${direction}`];
+      default:
+        return descending
+          ? [desc(studentFirstName), desc(studentLastName)]
+          : [asc(studentFirstName), asc(studentLastName)];
+    }
   }
 
   async listStudents(
@@ -499,6 +541,16 @@ export class DrizzleAdminRepository implements AdminReportRepository {
     memberRoleKey: string,
   ): Promise<Page<StudentRecord>> {
     const filters: SQL[] = [eq(orgUsers.orgId, orgId), isStudent(memberRoleKey)];
+    if (query.withoutAccessTo) {
+      filters.push(
+        sql`not exists (
+          select 1 from ${contentAccess}
+          where ${contentAccess.orgId} = ${orgUsers.orgId}
+            and ${contentAccess.orgUserId} = ${orgUsers.id}
+            and ${contentAccess.contentId} = ${query.withoutAccessTo}
+        )`,
+      );
+    }
     const q = query.search?.trim();
     if (q) {
       const like = `%${q}%`;
@@ -932,7 +984,7 @@ export class DrizzleAdminRepository implements AdminReportRepository {
   async communityMembers(
     orgId: string,
     communityId: string,
-    query: CommunityMembersQuery,
+    query: CommunityMembersQuery & { excluding?: string[] },
   ): Promise<Page<OrgUserProfile> | null> {
     const [community] = await this.db
       .select({ id: communities.id })
@@ -955,6 +1007,20 @@ export class DrizzleAdminRepository implements AdminReportRepository {
         ),
     );
     const filters: SQL[] = [eq(orgUsers.orgId, orgId), holds];
+    if (query.notInSpace) {
+      filters.push(
+        sql`not exists (
+          select 1 from ${spaceMembers}
+          where ${spaceMembers.orgId} = ${orgUsers.orgId}
+            and ${spaceMembers.orgUserId} = ${orgUsers.id}
+            and ${spaceMembers.spaceId} = ${query.notInSpace}
+            and ${spaceMembers.status} <> 'revoked'
+        )`,
+      );
+    }
+    if (query.excluding?.length) {
+      filters.push(sql`not ${oneOf(sql`${orgUsers.id}`, query.excluding)}`);
+    }
     const q = query.search?.trim();
     if (q) {
       const like = `%${q}%`;
@@ -979,6 +1045,79 @@ export class DrizzleAdminRepository implements AdminReportRepository {
       .offset((query.page - 1) * query.pageSize);
     return {
       rows: rows.map((row) => ({ ...row, image: row.image ?? null })),
+      total: Number(totals?.total ?? 0),
+      page: query.page,
+      pageSize: query.pageSize,
+    };
+  }
+
+  async spaceRoster(
+    orgId: string,
+    communityId: string,
+    spaceId: string,
+    query: SpaceRosterQuery & { excluding: string[] },
+  ): Promise<Page<SpaceRosterEntry> | null> {
+    const [space] = await this.db
+      .select({ id: spaces.id })
+      .from(spaces)
+      .where(
+        and(eq(spaces.orgId, orgId), eq(spaces.id, spaceId), eq(spaces.communityId, communityId)),
+      )
+      .limit(1);
+    if (!space) {
+      return null;
+    }
+    const filters: SQL[] = [eq(spaceMembers.orgId, orgId), eq(spaceMembers.spaceId, spaceId)];
+    if (query.status) {
+      filters.push(eq(spaceMembers.status, query.status));
+    }
+    if (query.excluding.length > 0) {
+      filters.push(sql`not ${oneOf(sql`${spaceMembers.orgUserId}`, query.excluding)}`);
+    }
+    const q = query.search?.trim();
+    if (q) {
+      const like = `%${q}%`;
+      filters.push(
+        or(ilike(studentFirstName, like), ilike(studentLastName, like), ilike(users.email, like))!,
+      );
+    }
+    const where = and(...filters);
+    const person = and(
+      eq(orgUsers.orgId, spaceMembers.orgId),
+      eq(orgUsers.id, spaceMembers.orgUserId),
+    );
+    const [[totals], rows] = await Promise.all([
+      this.db
+        .select({ total: sql<number>`count(*)` })
+        .from(spaceMembers)
+        .innerJoin(orgUsers, person)
+        .innerJoin(users, eq(users.id, orgUsers.userId))
+        .where(where),
+      this.db
+        .select({
+          ...orgUserProfileColumns,
+          placementId: spaceMembers.id,
+          status: spaceMembers.status,
+          source: spaceMembers.source,
+          createdAt: spaceMembers.createdAt,
+          updatedAt: spaceMembers.updatedAt,
+        })
+        .from(spaceMembers)
+        .innerJoin(orgUsers, person)
+        .innerJoin(users, eq(users.id, orgUsers.userId))
+        .leftJoin(user, eq(user.id, users.externalId))
+        .where(where)
+        .orderBy(asc(spaceMembers.createdAt), asc(spaceMembers.id))
+        .limit(query.pageSize)
+        .offset((query.page - 1) * query.pageSize),
+    ]);
+    return {
+      rows: rows.map((row) => ({
+        ...row,
+        image: row.image ?? null,
+        createdAt: new Date(row.createdAt).toISOString(),
+        updatedAt: new Date(row.updatedAt).toISOString(),
+      })),
       total: Number(totals?.total ?? 0),
       page: query.page,
       pageSize: query.pageSize,

@@ -176,6 +176,12 @@ export interface CourseManagementService {
   listCourseModules(courseId: string, actor: Actor): Promise<Module[]>;
   listCourseActivities(courseId: string, actor: Actor): Promise<Activity[]>;
   listCourseActivityViews(courseId: string, actor: Actor): Promise<ActivityView[]>;
+  getActivityView(courseId: string, activityId: string, actor: Actor): Promise<ActivityView>;
+  listCourseActivityOutline(
+    courseId: string,
+    settingsKeys: string[],
+    actor: Actor,
+  ): Promise<Activity[]>;
   listCourseActivityAssets(courseId: string, actor: Actor): Promise<ActivityAsset[]>;
   getActivity(activityId: string, actor: Actor): Promise<Activity | null>;
   getModule(moduleId: string, actor: Actor): Promise<Module | null>;
@@ -298,8 +304,18 @@ export interface ContentRepository {
   deleteCourse(orgId: string, id: string): Promise<boolean>;
 
   listCourseModules(orgId: string, courseId: string): Promise<Module[]>;
-  listActivitiesForCourse(orgId: string, courseId: string): Promise<Activity[]>;
-  listActivityAssetsForCourse(orgId: string, courseId: string): Promise<ActivityAsset[]>;
+  /** With `settingsKeys`, each activity's settings hold only those keys. */
+  listActivitiesForCourse(
+    orgId: string,
+    courseId: string,
+    settingsKeys?: string[],
+  ): Promise<Activity[]>;
+  /** With `activityId`, only that activity's links. */
+  listActivityAssetsForCourse(
+    orgId: string,
+    courseId: string,
+    activityId?: string,
+  ): Promise<ActivityAsset[]>;
   findActivity(orgId: string, activityId: string): Promise<Activity | null>;
   findModule(orgId: string, moduleId: string): Promise<Module | null>;
   reorderModules(orgId: string, courseId: string, orderedIds: string[]): Promise<Module[]>;

@@ -65,7 +65,7 @@ export async function courseAnalyticsRoutes(
       operationId: 'listCourseLearners',
       tags: ['Reporting'],
       summary: "List a course's learners with their access and progress",
-      description: `Requires \`progress:read\`. Everyone with a grant that opens the course, directly or through a bundle, active or not, each with that grant and their progress. Paged and searched by name or email.`,
+      description: `Requires \`progress:read\`. Everyone with a grant that opens the course, directly or through a bundle, active or not, each with that grant and their progress. Paged, searched by name or email, filtered by grant status and sorted by name, grant date, last activity or progress, with the count per grant status.`,
       params: CourseIdPathParam,
       querystring: CourseLearnersQuery,
       response: { 200: CourseLearnersPage, ...refusals(403, 404) },

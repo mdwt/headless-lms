@@ -123,6 +123,7 @@ export interface CourseLearner extends OrgUserProfile {
   source: string;
   grantedAt: string;
   expiresAt: string | null;
+  revokedAt: string | null;
   totalActivities: number;
   completedActivities: number;
   progress: number;
@@ -130,16 +131,50 @@ export interface CourseLearner extends OrgUserProfile {
   completedAt: string | null;
 }
 
+export type CourseLearnerSort =
+  | 'name'
+  | '-name'
+  | 'grantedAt'
+  | '-grantedAt'
+  | 'lastActivityAt'
+  | '-lastActivityAt'
+  | 'progress'
+  | '-progress';
+
 export interface CourseLearnersQuery {
   page: number;
   pageSize: number;
   search?: string | undefined;
+  status?: LearnerGrantStatus | undefined;
+  sort?: CourseLearnerSort | undefined;
+}
+
+export interface CourseLearnersPage extends Page<CourseLearner> {
+  counts: Record<LearnerGrantStatus, number>;
 }
 
 export interface CommunityMembersQuery {
   page: number;
   pageSize: number;
   search?: string | undefined;
+  notInSpace?: string | undefined;
+}
+
+export type SpacePlacementStatus = 'requested' | 'invited' | 'active' | 'revoked';
+
+export interface SpaceRosterQuery {
+  page: number;
+  pageSize: number;
+  search?: string | undefined;
+  status?: SpacePlacementStatus | undefined;
+}
+
+export interface SpaceRosterEntry extends OrgUserProfile {
+  placementId: string;
+  status: SpacePlacementStatus;
+  source: 'request' | 'invite' | 'manual';
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface StudentsQuery {
@@ -147,6 +182,7 @@ export interface StudentsQuery {
   pageSize: number;
   search?: string | undefined;
   sort?: string | undefined;
+  withoutAccessTo?: string | undefined;
 }
 
 export interface Page<T> {

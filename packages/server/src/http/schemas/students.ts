@@ -40,7 +40,12 @@ export const StudentAnalytics = z.object({
 });
 export type StudentAnalytics = z.infer<typeof StudentAnalytics>;
 
-export const StudentsQuery = ListQuery;
+export const StudentsQuery = ListQuery.extend({
+  withoutAccessTo: z
+    .string()
+    .optional()
+    .describe('Only students without active access to this content, for a grant picker.'),
+});
 export type StudentsQuery = z.infer<typeof StudentsQuery>;
 
 export const StudentsPage = paginated(Student);

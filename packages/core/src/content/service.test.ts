@@ -1753,6 +1753,46 @@ describe('file URLs', () => {
     ]);
   });
 
+  it('gets one activity of the course with the links of its own files', async () => {
+    const repo = makeRepo();
+    vi.mocked(repo.findActivity).mockResolvedValue(makeActivity({ id: 'act1' }));
+    vi.mocked(repo.listActivityAssetsForCourse).mockResolvedValue([
+      {
+        orgId: 'org1',
+        id: 'aca1',
+        activityId: 'act1',
+        assetId: 'ast_video',
+        seq: 0,
+        createdAt: AT,
+        updatedAt: AT,
+      },
+    ]);
+    const { svc } = build(repo);
+
+    const view = await svc.getActivityView('c1', 'act1', ownerIn('org1'));
+
+    expect(view.assetUrls).toEqual({ ast_video: signed('ast_video') });
+    expect(repo.listActivityAssetsForCourse).toHaveBeenCalledWith('org1', 'c1', 'act1');
+    await expect(svc.getActivityView('c2', 'act1', ownerIn('org1'))).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+  });
+
+  it('lists the outline with only the settings keys asked for, without signing any file', async () => {
+    const repo = makeRepo();
+    vi.mocked(repo.listActivitiesForCourse).mockResolvedValue([makeActivity({ id: 'act1' })]);
+    const { svc } = build(repo);
+
+    const outline = await svc.listCourseActivityOutline('c1', ['title'], ownerIn('org1'));
+
+    expect(outline.map((activity) => activity.id)).toEqual(['act1']);
+    expect(repo.listActivitiesForCourse).toHaveBeenCalledWith('org1', 'c1', ['title']);
+    expect(repo.listActivityAssetsForCourse).not.toHaveBeenCalled();
+    await expect(
+      svc.listCourseActivityOutline('c1', ['title'], actorWith({ orgId: 'org1' })),
+    ).rejects.toThrow();
+  });
+
   it('gives download files a signed link under their name and drops a file that is not ready', async () => {
     const repo = makeRepo();
     vi.mocked(repo.listDownloadAssets).mockResolvedValue([

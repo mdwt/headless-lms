@@ -14,6 +14,7 @@ import {
   inArray,
   gt,
   lt,
+  getTableColumns,
   type SQL,
   type AnyColumn,
 } from "drizzle-orm";
@@ -406,7 +407,29 @@ export class DrizzleContentRepository implements ContentRepository {
     return this.tx((tx) => this.listModules(tx, orgId, courseId));
   }
 
-  async listActivitiesForCourse(orgId: string, courseId: string): Promise<Activity[]> {
+  async listActivitiesForCourse(
+    orgId: string,
+    courseId: string,
+    settingsKeys?: string[],
+  ): Promise<Activity[]> {
+    if (settingsKeys) {
+      const keys = sql`array[${sql.join(
+        settingsKeys.map((key) => sql`${key}`),
+        sql`, `,
+      )}]::text[]`;
+      return this.db
+        .select({
+          ...getTableColumns(activities),
+          settings: sql<Activity["settings"]>`(
+            select coalesce(jsonb_object_agg(kv.key, kv.value), '{}'::jsonb)
+            from jsonb_each(${activities.settings}) as kv
+            where kv.key = any(${keys})
+          )`,
+        })
+        .from(activities)
+        .where(and(eq(activities.orgId, orgId), eq(activities.courseId, courseId)))
+        .orderBy(activities.moduleId, activities.seq);
+    }
     return this.db
       .select()
       .from(activities)
@@ -415,7 +438,11 @@ export class DrizzleContentRepository implements ContentRepository {
   }
 
   // Bare join-table rows; the activities join only scopes them to the course.
-  async listActivityAssetsForCourse(orgId: string, courseId: string): Promise<ActivityAsset[]> {
+  async listActivityAssetsForCourse(
+    orgId: string,
+    courseId: string,
+    activityId?: string,
+  ): Promise<ActivityAsset[]> {
     return this.db
       .select({
         orgId: activityAssets.orgId,
@@ -434,7 +461,13 @@ export class DrizzleContentRepository implements ContentRepository {
           eq(activities.id, activityAssets.activityId),
         ),
       )
-      .where(and(eq(activityAssets.orgId, orgId), eq(activities.courseId, courseId)))
+      .where(
+        and(
+          eq(activityAssets.orgId, orgId),
+          eq(activities.courseId, courseId),
+          activityId ? eq(activityAssets.activityId, activityId) : undefined,
+        ),
+      )
       .orderBy(activityAssets.activityId, activityAssets.seq);
   }
 

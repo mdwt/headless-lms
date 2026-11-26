@@ -549,6 +549,35 @@ export class ContentService
       ),
     }));
   }
+  async getActivityView(courseId: string, activityId: string, actor: Actor): Promise<ActivityView> {
+    this.require(actor, 'courses:read', courseId);
+    const activity = await this.repo.findActivity(actor.orgId, activityId);
+    if (!activity || activity.courseId !== courseId) {
+      throw new NotFoundError('Activity', activityId);
+    }
+    const links = await this.repo.listActivityAssetsForCourse(actor.orgId, courseId, activityId);
+    const urls = await this.files.fileLinks(
+      actor.orgId,
+      links.map((link) => ({ assetId: link.assetId })),
+    );
+    return {
+      ...activity,
+      assetUrls: Object.fromEntries(
+        links.flatMap((link) => {
+          const url = urls[link.assetId];
+          return url ? [[link.assetId, url]] : [];
+        }),
+      ),
+    };
+  }
+  async listCourseActivityOutline(
+    courseId: string,
+    settingsKeys: string[],
+    actor: Actor,
+  ): Promise<Activity[]> {
+    this.require(actor, 'courses:read', courseId);
+    return this.repo.listActivitiesForCourse(actor.orgId, courseId, settingsKeys);
+  }
   async listCourseActivityAssets(courseId: string, actor: Actor): Promise<ActivityAsset[]> {
     this.require(actor, 'courses:read', courseId);
     return this.repo.listActivityAssetsForCourse(actor.orgId, courseId);

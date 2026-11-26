@@ -9,13 +9,15 @@ import type {
   CommunityMembersQuery,
   CourseAnalytics,
   CourseEnrollmentPoint,
-  CourseLearner,
+  CourseLearnersPage,
   CourseLearnersQuery,
   EnrollmentPoint,
   EventAnalytics,
   EventAttendee,
   OverviewStats,
   Page,
+  SpaceRosterEntry,
+  SpaceRosterQuery,
   Student,
   StudentAnalytics,
   StudentRow,
@@ -84,7 +86,7 @@ export class AdminReportServiceImpl implements AdminReportService {
     courseId: string,
     query: CourseLearnersQuery,
     actor: Actor,
-  ): Promise<Page<CourseLearner>> {
+  ): Promise<CourseLearnersPage> {
     actor.permissions.require('progress:read', courseId);
     return found(await this.repo.courseLearners(actor.orgId, courseId, query), 'Course', courseId);
   }
@@ -116,14 +118,36 @@ export class AdminReportServiceImpl implements AdminReportService {
     );
   }
 
+  async spaceRoster(
+    communityId: string,
+    spaceId: string,
+    query: SpaceRosterQuery,
+    actor: Actor,
+  ): Promise<Page<SpaceRosterEntry>> {
+    actor.permissions.require('communities:moderate', communityId);
+    const excluding = await this.spaces.everySpaceOpeners(actor.orgId, communityId);
+    return found(
+      await this.repo.spaceRoster(actor.orgId, communityId, spaceId, { ...query, excluding }),
+      'Space',
+      spaceId,
+    );
+  }
+
   async communityMembers(
     communityId: string,
     query: CommunityMembersQuery,
     actor: Actor,
   ): Promise<Page<CommunityMember>> {
     actor.permissions.require('access:read');
+    const excluding = query.notInSpace
+      ? await this.spaces.everySpaceOpeners(actor.orgId, communityId)
+      : undefined;
     const page = found(
-      await this.repo.communityMembers(actor.orgId, communityId, query),
+      await this.repo.communityMembers(
+        actor.orgId,
+        communityId,
+        excluding ? { ...query, excluding } : query,
+      ),
       'Community',
       communityId,
     );
@@ -132,7 +156,7 @@ export class AdminReportServiceImpl implements AdminReportService {
         actor.orgId,
         page.rows.map((row) => row.id),
       ),
-      this.spaces.everySpaceOpeners(actor.orgId, communityId),
+      excluding ?? this.spaces.everySpaceOpeners(actor.orgId, communityId),
     ]);
     const opensEverySpace = new Set(openers);
     return {

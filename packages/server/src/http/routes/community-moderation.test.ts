@@ -89,6 +89,7 @@ const container = {
     moderationQueue: record('moderationQueue', () => ({
       pending: [],
       flags: [],
+      flaggedPosts: [],
       commentFlags: [],
     })),
     resolveFlags: record('resolvePostFlags', () => undefined),

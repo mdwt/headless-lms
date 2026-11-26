@@ -314,6 +314,7 @@ export const MODERATION_QUEUE_LIMIT = 100;
 export interface SpaceModerationQueue {
   pending: PostView[];
   flags: PostFlag[];
+  flaggedPosts: PostView[];
   commentFlags: FlaggedCommentView[];
 }
 

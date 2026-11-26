@@ -28,11 +28,20 @@ const LEARNER: CourseLearner = {
   source: 'manual',
   grantedAt: '2026-10-01T00:00:00.000Z',
   expiresAt: null,
+  revokedAt: null,
   totalActivities: 4,
   completedActivities: 1,
   progress: 25,
   lastActivityAt: '2026-10-02T00:00:00.000Z',
   completedAt: null,
+};
+
+const PAGE = {
+  rows: [LEARNER],
+  total: 1,
+  counts: { active: 1, expired: 0, revoked: 0 },
+  page: 1,
+  pageSize: 20,
 };
 
 const courseLearners = vi.fn<AdminReportRepository['courseLearners']>();
@@ -90,7 +99,7 @@ afterAll(async () => {
 beforeEach(() => {
   actor = JAMES;
   courseLearners.mockReset();
-  courseLearners.mockResolvedValue({ rows: [LEARNER], total: 1, page: 1, pageSize: 20 });
+  courseLearners.mockResolvedValue(PAGE);
 });
 
 describe('course learners route', () => {
@@ -100,12 +109,32 @@ describe('course learners route', () => {
       url: '/api/courses/crs_1/learners?search=sarah',
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ rows: [LEARNER], total: 1, page: 1, pageSize: 20 });
+    expect(res.json()).toEqual(PAGE);
     expect(courseLearners).toHaveBeenCalledWith('org_1', 'crs_1', {
       page: 1,
       pageSize: 20,
       search: 'sarah',
     });
+  });
+
+  it('passes the status filter and sort through', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/courses/crs_1/learners?status=revoked&sort=-lastActivityAt&pageSize=5',
+    });
+    expect(res.statusCode).toBe(200);
+    expect(courseLearners).toHaveBeenCalledWith('org_1', 'crs_1', {
+      page: 1,
+      pageSize: 5,
+      status: 'revoked',
+      sort: '-lastActivityAt',
+    });
+  });
+
+  it('refuses a sort it does not know', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/courses/crs_1/learners?sort=email' });
+    expect(res.statusCode).toBe(400);
+    expect(courseLearners).not.toHaveBeenCalled();
   });
 
   it('refuses another course', async () => {

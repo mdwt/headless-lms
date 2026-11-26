@@ -773,9 +773,13 @@ export class PostServiceImpl implements PostService {
       flags: flags.length,
       commentFlags: openCommentFlags.length,
     });
+    const flaggedPostIds = [...new Set(flags.map((flag) => flag.postId))];
+    const flagged =
+      flaggedPostIds.length > 0 ? await this.repo.findMany(orgId, flaggedPostIds) : [];
     return {
       pending: await this.viewsOf(actor, pending),
       flags,
+      flaggedPosts: await this.viewsOf(actor, flagged),
       commentFlags: await this.flaggedCommentViews(actor, space.communityId, openCommentFlags),
     };
   }

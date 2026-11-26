@@ -7,7 +7,7 @@ import type {
   CommunityMembersQuery,
   CourseAnalytics,
   CourseEnrollmentPoint,
-  CourseLearner,
+  CourseLearnersPage,
   CourseLearnersQuery,
   EnrollmentPoint,
   EventAnalytics,
@@ -15,6 +15,8 @@ import type {
   EventAttendeeRow,
   OverviewStats,
   Page,
+  SpaceRosterEntry,
+  SpaceRosterQuery,
   Student,
   StudentAnalytics,
   StudentRow,
@@ -30,7 +32,7 @@ export interface AdminReportService {
     courseId: string,
     query: CourseLearnersQuery,
     actor: Actor,
-  ): Promise<Page<CourseLearner>>;
+  ): Promise<CourseLearnersPage>;
   listStudents(query: StudentsQuery, actor: Actor): Promise<Page<Student>>;
   getStudent(id: string, actor: Actor): Promise<Student>;
   studentAnalytics(id: string, actor: Actor): Promise<StudentAnalytics>;
@@ -40,6 +42,12 @@ export interface AdminReportService {
     query: CommunityMembersQuery,
     actor: Actor,
   ): Promise<Page<CommunityMember>>;
+  spaceRoster(
+    communityId: string,
+    spaceId: string,
+    query: SpaceRosterQuery,
+    actor: Actor,
+  ): Promise<Page<SpaceRosterEntry>>;
   eventAttendees(
     eventId: string,
     query: { page: number; pageSize: number },
@@ -72,7 +80,7 @@ export interface AdminReportRepository {
     orgId: string,
     courseId: string,
     query: CourseLearnersQuery,
-  ): Promise<Page<CourseLearner> | null>;
+  ): Promise<CourseLearnersPage | null>;
   /** Active and invited org users whose org role is `memberRoleKey`: no org assignment,
    *  and for an invited one, a pending invite carrying that key. */
   listStudents(
@@ -83,11 +91,20 @@ export interface AdminReportRepository {
   getStudent(orgId: string, id: string): Promise<StudentRow | null>;
   studentAnalytics(orgId: string, id: string): Promise<StudentAnalytics | null>;
   communityAnalytics(orgId: string, communityId: string): Promise<CommunityAnalytics | null>;
+  /** `excluding` leaves those people out. */
   communityMembers(
     orgId: string,
     communityId: string,
-    query: CommunityMembersQuery,
+    query: CommunityMembersQuery & { excluding?: string[] },
   ): Promise<Page<OrgUserProfile> | null>;
+  /** The placements of a space in the community with their people, leaving out `excluding`.
+   *  Null when the community has no such space. */
+  spaceRoster(
+    orgId: string,
+    communityId: string,
+    spaceId: string,
+    query: SpaceRosterQuery & { excluding: string[] },
+  ): Promise<Page<SpaceRosterEntry> | null>;
   eventAttendees(
     orgId: string,
     eventId: string,

@@ -933,6 +933,7 @@ describe('posts', () => {
     const queue = await svc.moderationQueue('cmy_1', 'spc_1', moderator);
     expect(queue.pending.map((post) => post.id)).toEqual([created.id]);
     expect(queue.flags).toHaveLength(1);
+    expect(queue.flaggedPosts.map((post) => post.id)).toEqual([created.id]);
     expect(queue.commentFlags).toEqual([]);
   });
 
