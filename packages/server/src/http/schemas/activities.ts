@@ -4,13 +4,14 @@
 import { z } from 'zod';
 import {
   activityAssetSchema,
+  activityAssetSortSchema,
   activityViewSchema,
   moduleSchema,
   outlineModuleSchema,
   saveActivityInputSchema,
   idSchema,
 } from '@headless-lms/core/schemas';
-import { paginated } from './shared.js';
+import { ListQuery, paginated } from './shared.js';
 
 export const Activity = activityViewSchema;
 export type Activity = z.infer<typeof Activity>;
@@ -28,8 +29,14 @@ export type ModuleList = z.infer<typeof ModuleList>;
 export const ActivitiesPage = paginated(Activity);
 export type ActivitiesPage = z.infer<typeof ActivitiesPage>;
 
-/** A course's activity→asset link rows, ordered by (activityId, seq). */
-export const ActivityAssetList = z.array(ActivityAsset);
+export const ActivityAssetsQuery = ListQuery.extend({
+  sort: activityAssetSortSchema
+    .optional()
+    .describe(
+      'Default `position`: by module, then lesson, then the order of the files in the lesson. Ties break on id.',
+    ),
+});
+export const ActivityAssetsPage = paginated(ActivityAsset);
 
 export const CourseOutlineQuery = z
   .object({
@@ -44,7 +51,6 @@ export const CourseOutlineQuery = z
   .strict();
 export const CourseOutline = z.array(outlineModuleSchema);
 export type CourseOutline = z.infer<typeof CourseOutline>;
-export type ActivityAssetList = z.infer<typeof ActivityAssetList>;
 
 export const CourseIdPathParam = z.object({ courseId: z.string() });
 export type CourseIdPathParam = z.infer<typeof CourseIdPathParam>;

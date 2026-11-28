@@ -128,7 +128,8 @@ export async function bundlesRoutes(app: FastifyInstance, container: Container):
       operationId: 'listBundleItems',
       tags: ['Content'],
       summary: "List a bundle's content",
-      description: 'Requires `bundles:read`. In the order the content was added.',
+      description:
+        "Requires `bundles:read`. In the order the content was added. An item's title is null when you cannot read that item.",
       params: BundleIdParam,
       querystring: PageQuery,
       response: { 200: BundleItemsPage, ...refusals(400, 403) },

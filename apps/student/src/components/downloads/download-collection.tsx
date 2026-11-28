@@ -8,6 +8,7 @@ import { Content } from "@headless-lms/sdk";
 import { ensureClientSdk } from "@/lib/api/client-sdk";
 import type { Download, DownloadsPage } from "@/lib/api/types";
 import { DOWNLOADS_PAGE_SIZE } from "@/lib/downloads";
+import { appendRows, firstRows, type PagedRows } from "@/lib/paged-rows";
 import { Button } from "@/components/ui/button";
 
 function DownloadCard({ download }: { download: Download }) {
@@ -41,24 +42,21 @@ function DownloadCard({ download }: { download: Download }) {
 }
 
 export function DownloadCollection({ first }: { first: DownloadsPage }) {
-  const [rows, setRows] = useState<Download[]>(first.rows);
-  const [page, setPage] = useState(first.page);
+  const [paged, setPaged] = useState<PagedRows<Download>>(() => firstRows(first));
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
-  const more = rows.length < first.total;
+  const { rows, nextPage } = paged;
 
-  const loadMore = async () => {
+  const loadMore = async (page: number) => {
     ensureClientSdk();
     setLoading(true);
     setFailed(false);
     try {
       const next = await Content.listMemberDownloads({
-        page: page + 1,
+        page,
         pageSize: DOWNLOADS_PAGE_SIZE,
       });
-      const seen = new Set(rows.map((row) => row.id));
-      setRows([...rows, ...next.rows.filter((row) => !seen.has(row.id))]);
-      setPage(next.page);
+      setPaged((current) => appendRows(current, next));
     } catch {
       setFailed(true);
     } finally {
@@ -73,12 +71,12 @@ export function DownloadCollection({ first }: { first: DownloadsPage }) {
           <DownloadCard key={download.id} download={download} />
         ))}
       </div>
-      {more && (
+      {nextPage !== null && (
         <div className="flex flex-col items-center gap-2">
           <Button
             variant="ghostOutline"
             size="pillSm"
-            onClick={() => void loadMore()}
+            onClick={() => void loadMore(nextPage)}
             disabled={loading}
           >
             {loading ? "Loading…" : "Show more downloads"}

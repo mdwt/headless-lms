@@ -30,6 +30,8 @@ const ModerationComment = z.object({
   updatedAt: z.coerce.date(),
 });
 
+const SpaceName = z.string().describe('The name of the space the post or comment is in.');
+
 function moderationItem<P extends z.ZodTypeAny>(person: P) {
   const base = {
     createdAt: z.coerce
@@ -50,17 +52,31 @@ function moderationItem<P extends z.ZodTypeAny>(person: P) {
       .describe('The open flags, oldest first. Empty for a pending post.'),
   };
   return z.discriminatedUnion('kind', [
-    z.object({ kind: z.literal('pending_post'), spaceId: z.string(), post: PostView, ...base }),
-    z.object({ kind: z.literal('flagged_post'), spaceId: z.string(), post: PostView, ...base }),
+    z.object({
+      kind: z.literal('pending_post'),
+      spaceId: z.string(),
+      spaceName: SpaceName,
+      post: PostView,
+      ...base,
+    }),
+    z.object({
+      kind: z.literal('flagged_post'),
+      spaceId: z.string(),
+      spaceName: SpaceName,
+      post: PostView,
+      ...base,
+    }),
     z.object({
       kind: z.literal('flagged_comment'),
       spaceId: z.string(),
+      spaceName: SpaceName,
       comment: ModerationComment,
       ...base,
     }),
     z.object({
       kind: z.literal('flagged_message'),
       spaceId: z.null(),
+      spaceName: z.null(),
       message: MessageView,
       chat: Chat.extend({
         memberCount: z.number().int().describe('People in the chat who have not left it.'),
@@ -88,7 +104,7 @@ export const CommunitySummary = z.object({
     .int()
     .nullable()
     .describe(
-      'People with active access to the community, directly or through a bundle. Null unless you hold `access:read` on it.',
+      'People with active access to the community, directly or through a bundle. Null without `access:read`.',
     ),
   moderation: z
     .object({

@@ -144,6 +144,7 @@ function fakeRepo(): MemberReportRepository {
     downloads: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
     spaceMemberCounts: async () => ({}),
     eventAttendees: async () => ({ rows: [], total: 0, page: 1, pageSize: 10 }),
+    eventFiles: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
     eventFaces: async () => ({}),
     directEventGrants: async () => [],
     events: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
@@ -175,6 +176,12 @@ function fakeContent(
 }
 
 const fileUrls = createFileUrls((key) => `https://cdn.test/${key}`);
+const files = {
+  fileLinks: async (_orgId: string, asked: readonly { assetId: string; saveAs?: string }[]) =>
+    Object.fromEntries(
+      asked.map((file) => [file.assetId, `https://files.test/${file.assetId}/${file.saveAs}`]),
+    ),
+};
 const COMMUNITY_APP = {
   orgId: 'org_1',
   id: 'app_1',
@@ -194,12 +201,14 @@ const readers: Pick<
   | 'notificationSettings'
   | 'channels'
   | 'apps'
+  | 'files'
 > = {
   apps: { of: async () => [COMMUNITY_APP] },
+  files,
   notifications: {
-    list: async () => ({ items: [], total: 0, unreadCount: 0 }),
+    list: async () => ({ items: [], total: 0 }),
     get: async () => null,
-    unreadCounts: async () => ({ org: 0, communities: [] }),
+    unreadCounts: async () => ({ unread: 0, org: 0, communities: [] }),
   },
   titles: {
     discussion: { titlesFor: async () => ({}) },
@@ -226,6 +235,7 @@ const deps: Pick<
   | 'notificationSettings'
   | 'channels'
   | 'apps'
+  | 'files'
 > = {
   fileUrls,
   access: {
@@ -313,6 +323,7 @@ function fakeEntitlementReader(over: Partial<MemberReportRepository> = {}): Memb
     downloads: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
     spaceMemberCounts: async () => ({}),
     eventAttendees: async () => ({ rows: [], total: 0, page: 1, pageSize: 10 }),
+    eventFiles: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
     eventFaces: async () => ({}),
     directEventGrants: async () => [],
     events: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
@@ -888,7 +899,6 @@ describe('file URLs', () => {
         },
       ],
       total: 2,
-      unreadCount: 2,
     }));
     const discussionTitles = vi.fn(async () => ({
       'comment:cmt_1': { title: 'Launch week', excerpt: 'Nice' },
@@ -929,7 +939,8 @@ describe('file URLs', () => {
       ]),
       james,
     );
-    expect(view).toMatchObject({ total: 2, page: 2, pageSize: 10, unreadCount: 2 });
+    expect(view).toEqual(expect.objectContaining({ total: 2, page: 2, pageSize: 10 }));
+    expect(view).not.toHaveProperty('unreadCount');
     expect(view.rows[0]).toEqual({
       id: 'ntf_1',
       type: 'comment.created',
@@ -1007,7 +1018,8 @@ describe('file URLs', () => {
   });
 
   it('counts unread notifications for the org and every community the person can open', async () => {
-    const unreadCounts = vi.fn(async (ids: string[]) => ({
+    const unreadCounts = vi.fn(async (_filter: object, ids: string[]) => ({
+      unread: 5,
       org: 3,
       communities: ids.map((communityId) => ({ communityId, unread: 1 })),
     }));
@@ -1022,7 +1034,8 @@ describe('file URLs', () => {
     });
     const owner = { ...ownerActor, userId: 'usr_owner' };
 
-    await expect(svc.notificationUnreadCounts(owner)).resolves.toEqual({
+    await expect(svc.notificationUnreadCounts({}, owner)).resolves.toEqual({
+      unread: 5,
       org: 3,
       communities: [
         { communityId: 'cmy_1', unread: 1 },
@@ -1030,7 +1043,10 @@ describe('file URLs', () => {
       ],
     });
     expect(openCommunityIds).toHaveBeenCalledWith(owner);
-    expect(unreadCounts).toHaveBeenCalledWith(['cmy_1', 'cmy_2'], owner);
+    expect(unreadCounts).toHaveBeenCalledWith({}, ['cmy_1', 'cmy_2'], owner);
+    const tab = { communityId: 'cmy_1', includeOrg: true, category: ['mentions'] };
+    await svc.notificationUnreadCounts(tab, owner);
+    expect(unreadCounts).toHaveBeenLastCalledWith(tab, ['cmy_1', 'cmy_2'], owner);
   });
 });
 

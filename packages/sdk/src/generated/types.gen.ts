@@ -4879,7 +4879,23 @@ export type ListCommunitySpacesData = {
   path: {
     communityId: string;
   };
-  query?: never;
+  query?: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    /**
+     * Default `position`, the order members see the spaces in. Ties break on id.
+     */
+    sort?:
+      | "position"
+      | "-position"
+      | "name"
+      | "-name"
+      | "createdAt"
+      | "-createdAt"
+      | "updatedAt"
+      | "-updatedAt";
+  };
   url: "/api/communities/{communityId}/spaces";
 };
 
@@ -4939,52 +4955,57 @@ export type ListCommunitySpacesResponses = {
   /**
    * Default Response
    */
-  200: Array<{
-    orgId: string;
-    id: string;
-    communityId: string;
-    name: string;
-    description: string;
-    seq: number;
-    accessRule: "all_members" | "by_request" | "by_invite";
-    capacity: number | null;
-    settings: {
-      comments: boolean;
-      reactions: boolean;
-      requireReview: boolean;
-    };
-    coverAssetId: string | null;
-    backgroundAssetId: string | null;
-    iconAssetId: string | null;
-    createdAt: string;
-    updatedAt: string;
-    topics: Array<{
+  200: {
+    rows: Array<{
       orgId: string;
       id: string;
-      spaceId: string;
+      communityId: string;
       name: string;
+      description: string;
       seq: number;
+      accessRule: "all_members" | "by_request" | "by_invite";
+      capacity: number | null;
+      settings: {
+        comments: boolean;
+        reactions: boolean;
+        requireReview: boolean;
+      };
+      coverAssetId: string | null;
+      backgroundAssetId: string | null;
+      iconAssetId: string | null;
       createdAt: string;
       updatedAt: string;
+      topics: Array<{
+        orgId: string;
+        id: string;
+        spaceId: string;
+        name: string;
+        seq: number;
+        createdAt: string;
+        updatedAt: string;
+      }>;
+      links: Array<{
+        orgId: string;
+        id: string;
+        spaceId: string;
+        contentId: string;
+        seq: number;
+        createdAt: string;
+        updatedAt: string;
+        type: "course" | "download" | "community" | "event";
+        /**
+         * Null when you cannot read what the link points at.
+         */
+        title: string | null;
+      }>;
+      coverUrl: string | null;
+      backgroundUrl: string | null;
+      iconUrl: string | null;
     }>;
-    links: Array<{
-      orgId: string;
-      id: string;
-      spaceId: string;
-      contentId: string;
-      seq: number;
-      createdAt: string;
-      updatedAt: string;
-      type: "course" | "download" | "community" | "event";
-      /**
-       * Null when you cannot read what the link points at.
-       */
-      title: string | null;
-    }>;
-    coverUrl: string | null;
-    backgroundUrl: string | null;
-    iconUrl: string | null;
-  }>;
+    total: number;
+    page: number;
+    pageSize: number;
+  };
 };
 
 export type ListCommunitySpacesResponse =
@@ -6940,6 +6961,10 @@ export type ListCommunityModerationItemsResponses = {
       | {
           kind: "pending_post";
           spaceId: string;
+          /**
+           * The name of the space the post or comment is in.
+           */
+          spaceName: string;
           post: {
             orgId: string;
             id: string;
@@ -7032,6 +7057,10 @@ export type ListCommunityModerationItemsResponses = {
       | {
           kind: "flagged_post";
           spaceId: string;
+          /**
+           * The name of the space the post or comment is in.
+           */
+          spaceName: string;
           post: {
             orgId: string;
             id: string;
@@ -7124,6 +7153,10 @@ export type ListCommunityModerationItemsResponses = {
       | {
           kind: "flagged_comment";
           spaceId: string;
+          /**
+           * The name of the space the post or comment is in.
+           */
+          spaceName: string;
           comment: {
             id: string;
             postId: string;
@@ -7168,6 +7201,7 @@ export type ListCommunityModerationItemsResponses = {
       | {
           kind: "flagged_message";
           spaceId: null;
+          spaceName: null;
           message: {
             orgId: string;
             id: string;
@@ -7336,7 +7370,7 @@ export type GetCommunitySummaryResponses = {
      */
     spaces: number | null;
     /**
-     * People with active access to the community, directly or through a bundle. Null unless you hold `access:read` on it.
+     * People with active access to the community, directly or through a bundle. Null without `access:read`.
      */
     members: number | null;
     /**
@@ -7414,7 +7448,7 @@ export type GetModerationSummaryResponses = {
        */
       spaces: number | null;
       /**
-       * People with active access to the community, directly or through a bundle. Null unless you hold `access:read` on it.
+       * People with active access to the community, directly or through a bundle. Null without `access:read`.
        */
       members: number | null;
       /**
@@ -8978,7 +9012,7 @@ export type GetDownloadSummaryResponses = {
    */
   200: {
     /**
-     * People with active access to the download, directly or through a bundle. Null without `access:read` on the download.
+     * People with active access to the download, directly or through a bundle. Null without `access:read`.
      */
     people: number | null;
     /**
@@ -9000,7 +9034,16 @@ export type ListDownloadAssetsData = {
   path: {
     downloadId: string;
   };
-  query?: never;
+  query?: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    /**
+     * Default `position`, the order the files were put in. `name` is the name a file is shown and saved under: its display name, else its filename. Ties break on id.
+     */
+    sort?:
+      "position" | "-position" | "name" | "-name" | "size" | "-size" | "createdAt" | "-createdAt";
+  };
   url: "/api/downloads/{downloadId}/assets";
 };
 
@@ -9039,6 +9082,14 @@ export type ListDownloadAssetsErrors = {
   /**
    * Default Response
    */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
   500: {
     error: string;
     message?: string;
@@ -9052,20 +9103,25 @@ export type ListDownloadAssetsResponses = {
   /**
    * Default Response
    */
-  200: Array<{
-    orgId: string;
-    id: string;
-    downloadId: string;
-    assetId: string;
-    seq: number;
-    displayName: string | null;
-    createdAt: string;
-    updatedAt: string;
-    filename: string;
-    contentType: string;
-    size: number;
-    url: string;
-  }>;
+  200: {
+    rows: Array<{
+      orgId: string;
+      id: string;
+      downloadId: string;
+      assetId: string;
+      seq: number;
+      displayName: string | null;
+      createdAt: string;
+      updatedAt: string;
+      filename: string;
+      contentType: string;
+      size: number;
+      url: string;
+    }>;
+    total: number;
+    page: number;
+    pageSize: number;
+  };
 };
 
 export type ListDownloadAssetsResponse =
@@ -10406,7 +10462,16 @@ export type ListEventAssetsData = {
   path: {
     eventId: string;
   };
-  query?: never;
+  query?: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    /**
+     * Default `position`, the order the files were put in. `name` is the name a file is shown and saved under: its display name, else its filename. Ties break on id.
+     */
+    sort?:
+      "position" | "-position" | "name" | "-name" | "size" | "-size" | "createdAt" | "-createdAt";
+  };
   url: "/api/events/{eventId}/assets";
 };
 
@@ -10466,20 +10531,25 @@ export type ListEventAssetsResponses = {
   /**
    * Default Response
    */
-  200: Array<{
-    orgId: string;
-    id: string;
-    eventId: string;
-    assetId: string;
-    seq: number;
-    displayName: string | null;
-    createdAt: string;
-    updatedAt: string;
-    filename: string;
-    contentType: string;
-    size: number;
-    url: string;
-  }>;
+  200: {
+    rows: Array<{
+      orgId: string;
+      id: string;
+      eventId: string;
+      assetId: string;
+      seq: number;
+      displayName: string | null;
+      createdAt: string;
+      updatedAt: string;
+      filename: string;
+      contentType: string;
+      size: number;
+      url: string;
+    }>;
+    total: number;
+    page: number;
+    pageSize: number;
+  };
 };
 
 export type ListEventAssetsResponse = ListEventAssetsResponses[keyof ListEventAssetsResponses];
@@ -11633,7 +11703,7 @@ export type ListBundleItemsResponses = {
       createdAt: string;
       updatedAt: string;
       type: "course" | "download" | "community" | "event";
-      title: string;
+      title: string | null;
     }>;
     total: number;
     page: number;
@@ -14239,6 +14309,10 @@ export type ListMemberModerationItemsResponses = {
       | {
           kind: "pending_post";
           spaceId: string;
+          /**
+           * The name of the space the post or comment is in.
+           */
+          spaceName: string;
           post: {
             orgId: string;
             id: string;
@@ -14341,6 +14415,10 @@ export type ListMemberModerationItemsResponses = {
       | {
           kind: "flagged_post";
           spaceId: string;
+          /**
+           * The name of the space the post or comment is in.
+           */
+          spaceName: string;
           post: {
             orgId: string;
             id: string;
@@ -14443,6 +14521,10 @@ export type ListMemberModerationItemsResponses = {
       | {
           kind: "flagged_comment";
           spaceId: string;
+          /**
+           * The name of the space the post or comment is in.
+           */
+          spaceName: string;
           comment: {
             id: string;
             postId: string;
@@ -14497,6 +14579,7 @@ export type ListMemberModerationItemsResponses = {
       | {
           kind: "flagged_message";
           spaceId: null;
+          spaceName: null;
           message: {
             orgId: string;
             id: string;
@@ -17075,6 +17158,11 @@ export type ListPostCommentsData = {
   query?: {
     page?: number;
     pageSize?: number;
+    search?: string;
+    /**
+     * Default `createdAt`, oldest first, by top-level comment. Ties break on id.
+     */
+    sort?: "createdAt" | "-createdAt";
   };
   url: "/api/member/posts/{postId}/comments";
 };
@@ -17322,6 +17410,11 @@ export type ListMemberChatsData = {
   query?: {
     page?: number;
     pageSize?: number;
+    search?: string;
+    /**
+     * Default `-updatedAt`, the chat changed last first. Ties break on id.
+     */
+    sort?: "updatedAt" | "-updatedAt" | "createdAt" | "-createdAt";
     /**
      * `true` for only the pending message requests to you, `false` for everything else; omit for every chat
      */
@@ -18527,6 +18620,11 @@ export type ListChatMessagesData = {
   query?: {
     page?: number;
     pageSize?: number;
+    search?: string;
+    /**
+     * Default `-createdAt`, newest first. Ties break on id.
+     */
+    sort?: "createdAt" | "-createdAt";
   };
   url: "/api/member/chats/{chatId}/messages";
 };
@@ -20401,6 +20499,11 @@ export type ListActivityCommentsData = {
   query?: {
     page?: number;
     pageSize?: number;
+    search?: string;
+    /**
+     * Default `createdAt`, oldest first, by top-level comment. Ties break on id.
+     */
+    sort?: "createdAt" | "-createdAt";
   };
   url: "/api/member/activities/{activityId}/comments";
 };
@@ -23330,7 +23433,16 @@ export type ListMemberEventAssetsData = {
   path: {
     eventId: string;
   };
-  query?: never;
+  query?: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    /**
+     * Default `position`, the order the files were put in. `name` is the name a file is shown and saved under: its display name, else its filename. Ties break on id.
+     */
+    sort?:
+      "position" | "-position" | "name" | "-name" | "size" | "-size" | "createdAt" | "-createdAt";
+  };
   url: "/api/member/events/{eventId}/assets";
 };
 
@@ -23391,20 +23503,25 @@ export type ListMemberEventAssetsResponses = {
   /**
    * Default Response
    */
-  200: Array<{
-    orgId: string;
-    id: string;
-    eventId: string;
-    assetId: string;
-    seq: number;
-    displayName: string | null;
-    createdAt: string;
-    updatedAt: string;
-    filename: string;
-    contentType: string;
-    size: number;
-    url: string;
-  }>;
+  200: {
+    rows: Array<{
+      orgId: string;
+      id: string;
+      eventId: string;
+      assetId: string;
+      seq: number;
+      displayName: string | null;
+      createdAt: string;
+      updatedAt: string;
+      filename: string;
+      contentType: string;
+      size: number;
+      url: string;
+    }>;
+    total: number;
+    page: number;
+    pageSize: number;
+  };
 };
 
 export type ListMemberEventAssetsResponse =
@@ -24184,10 +24301,6 @@ export type ListMemberNotificationsResponses = {
     total: number;
     page: number;
     pageSize: number;
-    /**
-     * Unread notifications matching the same filters
-     */
-    unreadCount: number;
   };
 };
 
@@ -24197,11 +24310,51 @@ export type ListMemberNotificationsResponse =
 export type GetMemberNotificationUnreadCountsData = {
   body?: never;
   path?: never;
-  query?: never;
+  query?: {
+    /**
+     * `org`: the org list only; `community`: notifications in any community
+     */
+    scope?: "org" | "community";
+    /**
+     * Notifications in this community; implies `scope=community`
+     */
+    communityId?: string;
+    /**
+     * With `communityId`, `true` adds the org list (notifications in no community); not with `scope`
+     */
+    includeOrg?: string;
+    /**
+     * One or more category keys: repeat the parameter, or put them in one, comma-separated
+     */
+    category?: string | Array<string>;
+    /**
+     * One or more reasons, matching any: repeat the parameter, or put them in one, comma-separated
+     */
+    reason?: string | Array<string>;
+    /**
+     * One or more types: repeat the parameter, or put them in one, comma-separated
+     */
+    type?: string | Array<string>;
+  };
   url: "/api/member/notifications/unread-counts";
 };
 
 export type GetMemberNotificationUnreadCountsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
   /**
    * Default Response
    */
@@ -24236,7 +24389,17 @@ export type GetMemberNotificationUnreadCountsResponses = {
    * Default Response
    */
   200: {
+    /**
+     * Your unread notifications matching the filters: the total of the list with the same filters and `unread=true`
+     */
+    unread: number;
+    /**
+     * Of those, the ones in the org list (in no community)
+     */
     org: number;
+    /**
+     * Of those, the ones in each community you can open, one entry per community
+     */
     communities: Array<{
       communityId: string;
       unread: number;
@@ -26029,7 +26192,15 @@ export type ListActivityAssetsData = {
   path: {
     courseId: string;
   };
-  query?: never;
+  query?: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    /**
+     * Default `position`: by module, then lesson, then the order of the files in the lesson. Ties break on id.
+     */
+    sort?: "position" | "-position" | "createdAt" | "-createdAt";
+  };
   url: "/api/courses/{courseId}/activity-assets";
 };
 
@@ -26081,15 +26252,20 @@ export type ListActivityAssetsResponses = {
   /**
    * Default Response
    */
-  200: Array<{
-    orgId: string;
-    id: string;
-    activityId: string;
-    assetId: string;
-    seq: number;
-    createdAt: string;
-    updatedAt: string;
-  }>;
+  200: {
+    rows: Array<{
+      orgId: string;
+      id: string;
+      activityId: string;
+      assetId: string;
+      seq: number;
+      createdAt: string;
+      updatedAt: string;
+    }>;
+    total: number;
+    page: number;
+    pageSize: number;
+  };
 };
 
 export type ListActivityAssetsResponse =

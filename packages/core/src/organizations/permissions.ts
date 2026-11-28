@@ -139,7 +139,7 @@ export const PERMISSIONS = {
   'access:read': {
     group: 'access',
     label: 'See access',
-    description: "See grants, including the people who hold a community.",
+    description: 'See grants, including the people who hold a community.',
     about: 'org',
   },
   'access:write': {

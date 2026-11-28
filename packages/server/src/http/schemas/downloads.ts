@@ -22,6 +22,7 @@ export type Download = z.infer<typeof Download>;
 
 export const DownloadFile = downloadFileSchema;
 export type DownloadFile = z.infer<typeof DownloadFile>;
+export const DownloadFilesPage = paginated(DownloadFile);
 
 export const CreateDownload = z.object({
   title: z.string().trim().min(1).max(200),
@@ -82,7 +83,7 @@ export const DownloadSummary = z.object({
     .int()
     .nullable()
     .describe(
-      'People with active access to the download, directly or through a bundle. Null without `access:read` on the download.',
+      'People with active access to the download, directly or through a bundle. Null without `access:read`.',
     ),
   files: z
     .number()

@@ -1,5 +1,6 @@
 import type { Actor } from '../../shared/actor.js';
-import type { Page } from '../../types/index.js';
+import type { EventAsset, EventFile, LinkedFilesQuery, Page } from '../../types/index.js';
+import type { ReadyFile } from '../../assets/index.js';
 import type {
   ActivityView,
   CommunityHome,
@@ -63,6 +64,7 @@ export interface MemberReportService {
     query: MemberEventAttendeesQuery,
     actor: Actor,
   ): Promise<Page<EventAttendee>>;
+  eventFiles(eventId: string, query: LinkedFilesQuery, actor: Actor): Promise<Page<EventFile>>;
   directory(
     communityId: string,
     query: DirectoryQuery,
@@ -76,7 +78,10 @@ export interface MemberReportService {
     actor: MemberActor,
   ): Promise<NotificationsView>;
   notification(notificationId: string, actor: MemberActor): Promise<NotificationView>;
-  notificationUnreadCounts(actor: MemberActor): Promise<NotificationUnreadCounts>;
+  notificationUnreadCounts(
+    filter: Omit<NotificationFilter, 'unread'>,
+    actor: MemberActor,
+  ): Promise<NotificationUnreadCounts>;
   /** The person's notification settings in a community they can open, resolved per channel. */
   communityNotificationSettings(
     communityId: string,
@@ -114,6 +119,11 @@ export interface MemberReportRepository {
     eventId: string,
     query: MemberEventAttendeesQuery & { people?: string[] },
   ): Promise<Page<EventAttendeeRow>>;
+  eventFiles(
+    orgId: string,
+    eventId: string,
+    query: LinkedFilesQuery,
+  ): Promise<Page<EventAsset & ReadyFile>>;
   eventFaces(orgId: string, eventIds: string[], limit: number): Promise<Record<string, EventFaces>>;
   directEventGrants(orgId: string, orgUserId: string, eventIds: string[]): Promise<string[]>;
   events(

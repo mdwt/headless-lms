@@ -6,6 +6,7 @@ import { ForbiddenError, NotFoundError } from '../../shared/errors.js';
 import type {
   AdminReportRepository,
   CommentCountsReader,
+  ModerationCountsReader,
   PermissionsReader,
   SpaceOpenersReader,
 } from './ports.js';
@@ -24,6 +25,28 @@ const STUDENT = {
   items: [{ contentId: 'crs_1', contentType: 'course' as const, title: 'Wheel Throwing' }],
 };
 
+const FILE_ROW = {
+  orgId: 'org_1',
+  id: 'dla_1',
+  downloadId: 'dwn_1',
+  assetId: 'ast_1',
+  seq: 0,
+  displayName: null,
+  filename: 'workbook.pdf',
+  contentType: 'application/pdf',
+  size: 2048,
+  createdAt: new Date('2026-05-01T09:00:00Z'),
+  updatedAt: new Date('2026-05-01T09:00:00Z'),
+};
+
+const files = {
+  fileLinks: vi.fn(async (_orgId: string, asked: readonly { assetId: string; saveAs?: string }[]) =>
+    Object.fromEntries(
+      asked.map((file) => [file.assetId, `https://files.test/${file.assetId}/${file.saveAs}`]),
+    ),
+  ),
+};
+
 function fakeRepo(): AdminReportRepository {
   return {
     overview: vi.fn(async () => ({
@@ -40,6 +63,28 @@ function fakeRepo(): AdminReportRepository {
     courseLearnerCounts: vi.fn(async () => ({ active: 3, expired: 1, revoked: 0 })),
     downloadAccessCount: vi.fn(async () => 4),
     downloadFileTotals: vi.fn(async () => ({ files: 2, size: 2048 })),
+    downloadFiles: vi.fn(async () => ({ rows: [FILE_ROW], total: 1, ...PAGE })),
+    eventFiles: vi.fn(async () => ({
+      rows: [
+        {
+          orgId: 'org_1',
+          id: 'eva_1',
+          eventId: 'evn_1',
+          assetId: 'ast_1',
+          seq: 0,
+          displayName: null,
+          filename: 'workbook.pdf',
+          contentType: 'application/pdf',
+          size: 2048,
+          createdAt: FILE_ROW.createdAt,
+          updatedAt: FILE_ROW.updatedAt,
+        },
+      ],
+      total: 1,
+      ...PAGE,
+    })),
+    communitySpaceCount: vi.fn(async () => 3),
+    communityAccessCount: vi.fn(async () => 7),
     spaceInCommunity: vi.fn(async () => true),
     listStudents: vi.fn(async () => ({ rows: [STUDENT], total: 1, ...PAGE })),
     getStudent: vi.fn(async () => STUDENT),
@@ -180,20 +225,33 @@ const comments: CommentCountsReader = {
   commentCounts: vi.fn(async () => ({ pending: 2, published: 5, removed: 1, reported: 1 })),
 };
 
+const QUEUE = {
+  spaces: [{ spaceId: 'spc_1', pendingPosts: 2, flaggedPosts: 1, flaggedComments: 0 }],
+  flaggedMessages: 4,
+};
+
 function build() {
   const repo = fakeRepo();
   const lookups = orgPeople();
+  const moderation: ModerationCountsReader = {
+    moderationCounts: vi.fn(async (communityId, actor) =>
+      actor.permissions.has('communities:moderate', communityId) ? QUEUE : null,
+    ),
+  };
   return {
     repo,
     lookups,
+    moderation,
     svc: new AdminReportServiceImpl({
       repo,
       permissions: people,
       people: lookups,
       spaces,
       comments,
+      moderation,
       events,
       fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
+      files,
     }),
   };
 }
@@ -210,6 +268,9 @@ describe('AdminReportService', () => {
       ['courseLearners', () => svc.courseLearners('crs_1', PAGE, nobody)],
       ['courseSummary', () => svc.courseSummary('crs_1', nobody)],
       ['downloadSummary', () => svc.downloadSummary('dwn_1', nobody)],
+      ['downloadFiles', () => svc.downloadFiles('dwn_1', PAGE, nobody)],
+      ['eventFiles', () => svc.eventFiles('evn_1', PAGE, nobody)],
+      ['communitySummary', () => svc.communitySummary('cmy_1', nobody)],
       ['listStudents', () => svc.listStudents(PAGE, nobody)],
       ['getStudent', () => svc.getStudent('ou_james', nobody)],
       ['studentAnalytics', () => svc.studentAnalytics('ou_james', nobody)],
@@ -308,8 +369,10 @@ describe('AdminReportService', () => {
       people: lookups,
       spaces,
       comments,
+      moderation: { moderationCounts: async () => null },
       events,
       fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
+      files,
     });
     vi.mocked(repo.listTeamInviteEmails).mockResolvedValue(['TUTOR@invite.test']);
     vi.mocked(repo.listStudents).mockResolvedValue({ rows: [], total: 0, ...PAGE });
@@ -382,39 +445,41 @@ describe('AdminReportService', () => {
     });
   });
 
-  it('lists grant candidates only with access:read, and 404s for a product that does not exist', async () => {
+  it('lists grant candidates only with both people:read and access:read, and 404s for a product that does not exist', async () => {
     const { svc, repo } = build();
     const people = actorWith({ orgId: 'org_1', org: ['people:read'] });
+    const access = actorWith({ orgId: 'org_1', org: ['access:read'] });
     const granter = actorWith({ orgId: 'org_1', org: ['people:read', 'access:read'] });
     await expect(svc.listStudents({ ...PAGE, withoutAccessTo: 'crs_1' }, people)).rejects.toThrow(
       ForbiddenError,
     );
+    await expect(svc.listStudents({ ...PAGE, withoutAccessTo: 'crs_1' }, access)).rejects.toThrow(
+      ForbiddenError,
+    );
+    await expect(svc.listStudents(PAGE, access)).rejects.toThrow(ForbiddenError);
     expect(repo.listStudents).not.toHaveBeenCalled();
     await expect(
       svc.listStudents({ ...PAGE, withoutAccessTo: 'crs_1' }, granter),
     ).resolves.toMatchObject({ total: 1 });
+    expect(vi.mocked(repo.listStudents).mock.lastCall?.[1]).toMatchObject({
+      withoutAccessTo: 'crs_1',
+    });
     vi.mocked(repo.listStudents).mockResolvedValue(null);
     await expect(svc.listStudents({ ...PAGE, withoutAccessTo: 'crs_9' }, granter)).rejects.toThrow(
       NotFoundError,
     );
   });
 
-  it('lists grant candidates for a product to someone with access:read on that product only', async () => {
+  it('refuses grant candidates to someone who only holds a course', async () => {
     const { svc, repo } = build();
     const instructor = actorWith({
       orgId: 'org_1',
-      content: { crs_1: ['courses:read', 'progress:read', 'access:read'] },
+      content: { crs_1: ['courses:read', 'progress:read'] },
     });
     await expect(
       svc.listStudents({ ...PAGE, withoutAccessTo: 'crs_1' }, instructor),
-    ).resolves.toMatchObject({ total: 1 });
-    expect(vi.mocked(repo.listStudents).mock.lastCall?.[1]).toMatchObject({
-      withoutAccessTo: 'crs_1',
-    });
-    await expect(
-      svc.listStudents({ ...PAGE, withoutAccessTo: 'crs_2' }, instructor),
     ).rejects.toThrow(ForbiddenError);
-    await expect(svc.listStudents(PAGE, instructor)).rejects.toThrow(ForbiddenError);
+    expect(repo.listStudents).not.toHaveBeenCalled();
   });
 
   it('lists the people who hold a community with access:read, each member team or not on that community', async () => {
@@ -426,13 +491,11 @@ describe('AdminReportService', () => {
     ]);
   });
 
-  it("lists a community's members with access:read on that community only", async () => {
-    const { svc } = build();
-    const reader = actorWith({ orgId: 'org_1', content: { cmy_1: ['access:read'] } });
-    await expect(svc.communityMembers('cmy_1', PAGE, reader)).resolves.toMatchObject({
-      total: 2,
-    });
-    await expect(svc.communityMembers('cmy_2', PAGE, reader)).rejects.toThrow(ForbiddenError);
+  it("refuses a community's members to someone who only reads that community", async () => {
+    const { svc, repo } = build();
+    const host = actorWith({ orgId: 'org_1', content: { cmy_1: ['communities:read'] } });
+    await expect(svc.communityMembers('cmy_1', PAGE, host)).rejects.toThrow(ForbiddenError);
+    expect(repo.communityMembers).not.toHaveBeenCalled();
   });
 
   it('marks the community members who open every space', async () => {
@@ -521,6 +584,34 @@ describe('AdminReportService', () => {
     await expect(svc.downloadSummary('dwn_9', reader)).rejects.toThrow(NotFoundError);
   });
 
+  it('pages the files of a download with downloads:read, each with its signed link, and 404s an unknown one', async () => {
+    const { svc, repo } = build();
+    const author = actorWith({ orgId: 'org_1', content: { dwn_1: ['downloads:read'] } });
+    const query = { ...PAGE, search: 'work', sort: '-size' as const };
+    await expect(svc.downloadFiles('dwn_1', query, author)).resolves.toEqual({
+      rows: [{ ...FILE_ROW, url: 'https://files.test/ast_1/workbook.pdf' }],
+      total: 1,
+      ...PAGE,
+    });
+    expect(repo.downloadFiles).toHaveBeenCalledWith('org_1', 'dwn_1', query);
+    await expect(svc.downloadFiles('dwn_2', query, author)).rejects.toThrow(ForbiddenError);
+    vi.mocked(repo.downloadFiles).mockResolvedValue(null);
+    await expect(svc.downloadFiles('dwn_1', query, author)).rejects.toThrow(NotFoundError);
+  });
+
+  it('pages the files of an event with events:read and 404s an unknown event', async () => {
+    const { svc, repo } = build();
+    const host = actorWith({
+      orgId: 'org_1',
+      content: { evn_1: ['events:read'], evn_9: ['events:read'] },
+    });
+    const page = await svc.eventFiles('evn_1', PAGE, host);
+    expect(page.rows.map((row) => row.url)).toEqual(['https://files.test/ast_1/workbook.pdf']);
+    expect(repo.eventFiles).toHaveBeenCalledWith('org_1', 'evn_1', PAGE);
+    await expect(svc.eventFiles('evn_9', PAGE, host)).rejects.toThrow(NotFoundError);
+    await expect(svc.eventFiles('evn_2', PAGE, host)).rejects.toThrow(ForbiddenError);
+  });
+
   it('gives a download reader its file count and size and an access reader both parts', async () => {
     const { svc, repo } = build();
     const author = actorWith({ orgId: 'org_1', content: { dwn_1: ['downloads:read'] } });
@@ -539,6 +630,52 @@ describe('AdminReportService', () => {
     });
     vi.mocked(repo.downloadFileTotals).mockResolvedValue(null);
     await expect(svc.downloadSummary('dwn_1', author)).rejects.toThrow(NotFoundError);
+  });
+
+  it('gives a community reader the space count, an access reader the member count, and a moderator the queue counts', async () => {
+    const { svc, repo, moderation } = build();
+    const host = actorWith({ orgId: 'org_1', content: { cmy_1: ['communities:read'] } });
+    await expect(svc.communitySummary('cmy_1', host)).resolves.toEqual({
+      spaces: 3,
+      members: null,
+      moderation: null,
+    });
+    expect(repo.communitySpaceCount).toHaveBeenCalledWith('org_1', 'cmy_1');
+    expect(repo.communityAccessCount).not.toHaveBeenCalled();
+    const granter = actorWith({ orgId: 'org_1', org: ['access:read'] });
+    await expect(svc.communitySummary('cmy_1', granter)).resolves.toEqual({
+      spaces: null,
+      members: 7,
+      moderation: null,
+    });
+    expect(repo.communityAccessCount).toHaveBeenCalledWith('org_1', 'cmy_1');
+    const lead = actorWith({
+      orgId: 'org_1',
+      org: ['access:read'],
+      content: { cmy_1: ['communities:moderate'] },
+    });
+    await expect(svc.communitySummary('cmy_1', lead)).resolves.toEqual({
+      spaces: 3,
+      members: 7,
+      moderation: QUEUE,
+    });
+    expect(moderation.moderationCounts).toHaveBeenCalledWith('cmy_1', lead);
+  });
+
+  it('refuses a community summary to someone who neither reads the community nor access, and 404s an unknown community', async () => {
+    const { svc, repo } = build();
+    const elsewhere = actorWith({ orgId: 'org_1', content: { cmy_2: ['communities:read'] } });
+    await expect(svc.communitySummary('cmy_1', elsewhere)).rejects.toThrow(ForbiddenError);
+    await expect(svc.communitySummary('cmy_1', actorWith({ orgId: 'org_1' }))).rejects.toThrow(
+      ForbiddenError,
+    );
+    expect(repo.communitySpaceCount).not.toHaveBeenCalled();
+    vi.mocked(repo.communitySpaceCount).mockResolvedValue(null);
+    const host = actorWith({ orgId: 'org_1', content: { cmy_9: ['communities:read'] } });
+    await expect(svc.communitySummary('cmy_9', host)).rejects.toThrow(NotFoundError);
+    vi.mocked(repo.communityAccessCount).mockResolvedValue(null);
+    const granter = actorWith({ orgId: 'org_1', org: ['access:read'] });
+    await expect(svc.communitySummary('cmy_9', granter)).rejects.toThrow(NotFoundError);
   });
 
   it("lists a course's learners with progress:read on that course and refuses another course", async () => {

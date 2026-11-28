@@ -65,8 +65,10 @@ export function adminReportsOn(
     comments: {
       commentCounts: async () => ({ pending: 0, published: 0, removed: 0, reported: 0 }),
     },
+    moderation: { moderationCounts: async () => null },
     events: { findEvent: async () => null },
     fileUrls,
+    files: { fileLinks: async () => ({}) },
   });
   return { admin, organizations };
 }

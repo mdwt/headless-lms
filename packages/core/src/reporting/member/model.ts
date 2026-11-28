@@ -188,6 +188,7 @@ export interface NotificationView {
 }
 
 export interface NotificationUnreadCounts {
+  unread: number;
   org: number;
   communities: { communityId: string; unread: number }[];
 }
@@ -197,7 +198,6 @@ export interface NotificationsView {
   total: number;
   page: number;
   pageSize: number;
-  unreadCount: number;
 }
 
 export interface SettingsChannelView extends ResolvedChannel {

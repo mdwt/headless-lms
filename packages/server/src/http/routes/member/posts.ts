@@ -13,7 +13,7 @@ import {
   MemberFeedQuery,
   OwnPostsQuery,
   FlagReason,
-  PageQuery,
+  CommentThreadsQuery,
   PostCommentsPage,
   PostComment,
   PostFeedPage,
@@ -46,10 +46,10 @@ export async function memberPostRoutes(app: FastifyInstance, container: Containe
       tags,
       summary: 'Published posts across the spaces you can open',
       description:
-        'For a member of the community. Pinned posts first, then newest first; search their titles and text. 404 when you are not a member.',
+        'For a member of the community. Pinned posts first, then newest first; search their titles and text. 400 for an unknown sort; 404 when you are not a member.',
       params: CommunityParam,
       querystring: MemberFeedQuery,
-      response: { 200: PostFeedPage, ...refusals(403, 404) },
+      response: { 200: PostFeedPage, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
@@ -66,10 +66,10 @@ export async function memberPostRoutes(app: FastifyInstance, container: Containe
       tags,
       summary: 'Your own posts in a community, newest first',
       description:
-        'For a member of the community. Your posts in any status, drafts included, in the spaces you can open; search their titles and text. 404 when you are not a member.',
+        'For a member of the community. Your posts in any status, drafts included, in the spaces you can open; search their titles and text. 400 for an unknown sort; 404 when you are not a member.',
       params: CommunityParam,
       querystring: OwnPostsQuery,
-      response: { 200: PostFeedPage, ...refusals(403, 404) },
+      response: { 200: PostFeedPage, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
@@ -86,10 +86,10 @@ export async function memberPostRoutes(app: FastifyInstance, container: Containe
       tags,
       summary: 'The posts you bookmarked in a community, newest bookmark first',
       description:
-        'For a member of the community. Only posts you can still read; search their titles and text. 404 when you are not a member.',
+        'For a member of the community. Only posts you can still read; search their titles and text. 400 for an unknown sort; 404 when you are not a member.',
       params: CommunityParam,
       querystring: BookmarksQuery,
-      response: { 200: PostFeedPage, ...refusals(403, 404) },
+      response: { 200: PostFeedPage, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
@@ -106,10 +106,10 @@ export async function memberPostRoutes(app: FastifyInstance, container: Containe
       tags,
       summary: 'Published posts in a space',
       description:
-        'For anyone who can open the space (403 otherwise). Filter by `topicId`; an unknown topic is a 404.',
+        'For anyone who can open the space (403 otherwise). Filter by `topicId`; an unknown topic is a 404. 400 for an unknown sort.',
       params: CommunitySpaceParam,
       querystring: FeedQuery,
-      response: { 200: PostFeedPage, ...refusals(403, 404) },
+      response: { 200: PostFeedPage, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
@@ -126,10 +126,10 @@ export async function memberPostRoutes(app: FastifyInstance, container: Containe
       tags,
       summary: 'List what awaits moderation in a community you moderate',
       description:
-        'For a moderator who is a member of the community. One paged list of posts awaiting review and of posts, comments and messages with open flags, each with its author and its flags, oldest first. Filter by space and kind; search their text. People carry no email.',
+        'For a moderator who is a member of the community. One paged list of posts awaiting review and of posts, comments and messages with open flags, each with its author and its flags, oldest first. Filter by space and kind; search their text. People carry no email. 400 for an unknown sort.',
       params: CommunityParam,
       querystring: ModerationItemsQuery,
-      response: { 200: MemberModerationItemsPage, ...refusals(403, 404) },
+      response: { 200: MemberModerationItemsPage, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
@@ -557,10 +557,10 @@ export async function memberPostRoutes(app: FastifyInstance, container: Containe
       tags,
       summary: "Read a post's comments",
       description:
-        'For anyone who can read the post. Pages by top-level comment, oldest first. Each page carries its top-level comments and all of their replies; `total` counts top-level comments.',
+        'For anyone who can read the post. Pages by top-level comment, oldest first unless `sort=-createdAt`. Each page carries its top-level comments and all of their replies; `total` counts top-level comments. `search` keeps the top-level comments whose text, or the text of a reply you can read, matches; a removed comment never matches.',
       params: PostIdParam,
-      querystring: PageQuery,
-      response: { 200: PostCommentsPage, ...refusals(403, 404) },
+      querystring: CommentThreadsQuery,
+      response: { 200: PostCommentsPage, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);

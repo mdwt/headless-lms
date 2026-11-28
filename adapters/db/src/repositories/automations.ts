@@ -32,6 +32,7 @@ import type {
   NotificationPage,
   Page,
   UnreadCounts,
+  UnreadFilter,
   UpdateAutomationInput,
 } from "@headless-lms/core/automations";
 import type {
@@ -361,8 +362,13 @@ export class DrizzleAutomationsRepository implements AutomationsRepository {
     return notificationQueries.findNotification(this.db, orgId, userId, notificationId);
   }
 
-  unreadCounts(orgId: string, userId: string, communityIds: string[]): Promise<UnreadCounts> {
-    return notificationQueries.unreadCounts(this.db, orgId, userId, communityIds);
+  unreadCounts(
+    orgId: string,
+    userId: string,
+    filter: UnreadFilter,
+    communityIds: string[],
+  ): Promise<UnreadCounts> {
+    return notificationQueries.unreadCounts(this.db, orgId, userId, filter, communityIds);
   }
 
   markRead(orgId: string, userId: string, notificationId: string, at: Date): Promise<boolean> {

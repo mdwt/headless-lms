@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { Content } from "@headless-lms/sdk";
 
 import { authHeaders } from "@/lib/api/server-call";
+import { ORDERED_PAGE_SIZE, orderedPage, type OrderedPage } from "@/lib/api/ordered-page";
 import type { Download, DownloadAsset } from "@/lib/api/types";
 
 /** Download-level writes surface on both the list and that download's page. */
@@ -88,6 +89,18 @@ export async function deleteDownloadAndRedirectAction(downloadId: string): Promi
   await Content.deleteDownload({ downloadId }, await authHeaders());
   revalidatePath("/downloads");
   redirect("/downloads");
+}
+
+export async function downloadAssetsPageAction(
+  downloadId: string,
+  page: number,
+): Promise<OrderedPage<DownloadAsset>> {
+  return orderedPage(
+    await Content.listDownloadAssets(
+      { downloadId, page, pageSize: ORDERED_PAGE_SIZE },
+      await authHeaders(),
+    ),
+  );
 }
 
 export async function addDownloadAssetAction(

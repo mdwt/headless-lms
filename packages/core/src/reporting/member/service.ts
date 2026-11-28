@@ -9,7 +9,7 @@ import {
 import { NotFoundError } from '../../shared/errors.js';
 import { seesSpace, type EntitlementsService, type SpaceMember } from '../../entitlements/index.js';
 import type { ProgressService } from '../../progress/index.js';
-import type { FileUrls } from '../../assets/index.js';
+import type { AssetFiles, FileUrls } from '../../assets/index.js';
 import { servesCommunity } from '../../organizations/index.js';
 import type { OrgApps, OrganizationService } from '../../organizations/index.js';
 import { PERMISSION_KEYS } from '../../types/schemas/organizations.js';
@@ -23,6 +23,7 @@ import {
   applicableCategories,
   type ListedNotification,
   type NotificationsService,
+  type UnreadFilter,
 } from '../../automations/index.js';
 import type { ChannelRegistry, NotificationCategoryService } from '../../shared/ports.js';
 import { resolveChannels } from '../../shared/notification-settings.js';
@@ -35,7 +36,14 @@ import type {
   SubjectRef,
 } from '../../types/index.js';
 import type { Actor } from '../../shared/actor.js';
-import type { EventFile, JsonValue, Page, Permission } from '../../types/index.js';
+import type {
+  EventFile,
+  JsonValue,
+  LinkedFilesQuery,
+  Page,
+  Permission,
+} from '../../types/index.js';
+import { withFileLinks } from '../files.js';
 import type {
   ActivityView,
   CommunityHome,
@@ -166,6 +174,7 @@ export type MemberReportServiceParams = {
   content: MemberContent;
   progress: Pick<ProgressService, 'get' | 'listByTargets'>;
   fileUrls: FileUrls;
+  files: Pick<AssetFiles, 'fileLinks'>;
   access: MemberAccess;
   people: MemberPeople;
   notifications: Pick<NotificationsService, 'list' | 'get' | 'unreadCounts'>;
@@ -186,6 +195,7 @@ export class MemberReportServiceImpl implements MemberReportService {
   private readonly content: MemberContent;
   private readonly progress: Pick<ProgressService, 'get' | 'listByTargets'>;
   private readonly fileUrls: FileUrls;
+  private readonly files: Pick<AssetFiles, 'fileLinks'>;
   private readonly access: MemberAccess;
   private readonly people: MemberPeople;
   private readonly notificationList: Pick<NotificationsService, 'list' | 'get' | 'unreadCounts'>;
@@ -202,6 +212,7 @@ export class MemberReportServiceImpl implements MemberReportService {
     this.content = params.content;
     this.progress = params.progress;
     this.fileUrls = params.fileUrls;
+    this.files = params.files;
     this.access = params.access;
     this.people = params.people;
     this.notificationList = params.notifications;
@@ -326,7 +337,6 @@ export class MemberReportServiceImpl implements MemberReportService {
       total: listed.total,
       page: page.page,
       pageSize: page.pageSize,
-      unreadCount: listed.unreadCount,
     };
   }
 
@@ -339,9 +349,12 @@ export class MemberReportServiceImpl implements MemberReportService {
     return view;
   }
 
-  async notificationUnreadCounts(actor: MemberActor): Promise<NotificationUnreadCounts> {
+  async notificationUnreadCounts(
+    filter: UnreadFilter,
+    actor: MemberActor,
+  ): Promise<NotificationUnreadCounts> {
     const communityIds = await this.access.openCommunityIds(actor);
-    return this.notificationList.unreadCounts(communityIds, actor);
+    return this.notificationList.unreadCounts(filter, communityIds, actor);
   }
 
   private async describeNotifications(
@@ -747,6 +760,22 @@ export class MemberReportServiceImpl implements MemberReportService {
         attendeeView(actor.orgId, row, persons.get(row.orgUserId), this.fileUrls),
       ),
     };
+  }
+
+  async eventFiles(
+    eventId: string,
+    query: LinkedFilesQuery,
+    actor: Actor,
+  ): Promise<Page<EventFile>> {
+    actor.permissions.require('events:read', eventId);
+    if (!(await this.content.findEvent(eventId, this.system(actor)))) {
+      throw new NotFoundError('Event', eventId);
+    }
+    return withFileLinks(
+      this.files,
+      actor.orgId,
+      await this.repo.eventFiles(actor.orgId, eventId, query),
+    );
   }
 
   async directory(

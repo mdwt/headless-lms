@@ -103,6 +103,8 @@ function makeRepo(): ContentRepository {
     deleteCommunity: vi.fn(),
     deleteCommunitySettings: vi.fn(),
     listSpaces: vi.fn().mockResolvedValue([]),
+    listSpacePage: vi.fn(),
+    spaceNames: vi.fn(),
     countSpaces: vi.fn().mockResolvedValue(0),
     findSpace: vi.fn(),
     lockSpace: vi.fn(),
@@ -125,6 +127,7 @@ function makeRepo(): ContentRepository {
     deleteEventSettings: vi.fn(),
     listEventAssets: vi.fn().mockResolvedValue([]),
     listEventAssetsFor: vi.fn(async () => []),
+    activityAssetPage: vi.fn(),
     addEventAsset: vi.fn(),
     removeEventAsset: vi.fn(),
     renameEventAsset: vi.fn(),
@@ -570,10 +573,12 @@ describe('activities', () => {
     expect(append).not.toHaveBeenCalled();
   });
 
-  it('appends course.activity.updated with the saved snapshot on update', async () => {
+  it('appends course.activity.updated with the saved snapshot and whether it was published before', async () => {
     const repo = makeRepo();
     const saved = makeActivity();
-    vi.mocked(repo.findActivity).mockResolvedValue(makeActivity());
+    vi.mocked(repo.findActivity).mockResolvedValue(
+      makeActivity({ settings: { published: false } }),
+    );
     vi.mocked(repo.saveActivity).mockResolvedValue({ modules: [makeModule()], activity: saved });
 
     const { svc, appended } = build(repo);
@@ -591,7 +596,7 @@ describe('activities', () => {
         type: 'content.course.activity.updated',
         version: 1,
         orgId: 'org1',
-        data: saved,
+        data: { ...saved, wasPublished: false },
       },
     ]);
   });
@@ -1398,6 +1403,39 @@ describe('spaces', () => {
     expect(owned.links.map((row) => row.title)).toEqual(['Wheel basics', 'Glaze chart']);
   });
 
+  it("names a bundle's item only to someone who can read it", async () => {
+    const repo = makeRepo();
+    const item = (contentId: string, type: 'course' | 'download', title: string) => ({
+      orgId: 'org1',
+      bundleId: 'bnd_1',
+      contentId,
+      type,
+      title,
+      createdAt: SPACE_AT,
+      updatedAt: SPACE_AT,
+    });
+    vi.mocked(repo.listBundleItemPage).mockResolvedValue({
+      rows: [item('crs_1', 'course', 'Wheel basics'), item('dwn_1', 'download', 'Glaze chart')],
+      total: 2,
+      page: 1,
+      pageSize: 20,
+    });
+    const { svc } = build(repo);
+    const reader = actorWith({
+      orgId: 'org1',
+      org: ['bundles:read'],
+      content: { crs_1: ['courses:read'] },
+    });
+    const page = await svc.listBundleItems('bnd_1', { page: 1, pageSize: 20 }, reader);
+    expect(page.rows.map((row) => [row.contentId, row.type, row.title])).toEqual([
+      ['crs_1', 'course', 'Wheel basics'],
+      ['dwn_1', 'download', null],
+    ]);
+    expect(page.total).toBe(2);
+    const owned = await svc.listBundleItems('bnd_1', { page: 1, pageSize: 20 }, ownerIn('org1'));
+    expect(owned.rows.map((row) => row.title)).toEqual(['Wheel basics', 'Glaze chart']);
+  });
+
   it('writes the topics inside the unit of work under the space lock', async () => {
     const repo = makeRepo();
     const space = makeSpace();
@@ -2083,7 +2121,6 @@ describe('permissions', () => {
       'updateEvent',
       'cancelEvent',
       'deleteEvent',
-      'listEventAssets',
       'eventFilesFor',
       'addEventAsset',
       'removeEventAsset',
@@ -2105,6 +2142,7 @@ describe('permissions', () => {
       'getCommunitySpace',
       'getSpace',
       'listSpaces',
+      'listSpacePage',
       'getDmSettings',
       'createCommunity',
       'updateCommunity',
@@ -2129,6 +2167,21 @@ describe('permissions', () => {
       await expect(method.call(svc, ...args, nobody), name).rejects.toThrow(ForbiddenError);
     }
     expect(append).not.toHaveBeenCalled();
+  });
+
+  it('pages the files the lessons of a course use with courses:read on it', async () => {
+    const repo = makeRepo();
+    const page = { rows: [], total: 0, page: 1, pageSize: 100 };
+    vi.mocked(repo.activityAssetPage).mockResolvedValue(page);
+    const { svc } = build(repo);
+    const reader = actorWith({ orgId: 'org1', content: { crs_1: ['courses:read'] } });
+    const query = { page: 1, pageSize: 100, search: 'Intro', sort: 'createdAt' as const };
+
+    await expect(svc.listCourseActivityAssets('crs_1', query, reader)).resolves.toEqual(page);
+    expect(repo.activityAssetPage).toHaveBeenCalledWith('org1', 'crs_1', query);
+    await expect(svc.listCourseActivityAssets('crs_2', query, reader)).rejects.toThrow(
+      ForbiddenError,
+    );
   });
 
   it('finds several courses and downloads at once, each needing its read permission', async () => {
@@ -2321,6 +2374,45 @@ describe('a moderator reads the community', () => {
 
     await expect(svc.getCommunity('cmy_1', MODERATOR)).resolves.toMatchObject({ id: 'cmy_1' });
     await expect(svc.listSpaces('cmy_1', MODERATOR)).resolves.toEqual([]);
+  });
+
+  it('pages the spaces of a community in the database, with their image links, and 404s an unknown one', async () => {
+    const repo = makeRepo();
+    vi.mocked(repo.findCommunityById).mockResolvedValue(makeCommunity({ id: 'cmy_1' }));
+    vi.mocked(repo.listSpacePage).mockResolvedValue({
+      rows: [makeSpace({ iconAssetId: 'ast_icon' })],
+      total: 3,
+      page: 2,
+      pageSize: 1,
+    });
+    const { svc } = build(repo);
+    const query = { page: 2, pageSize: 1, search: 'intro', sort: '-name' as const };
+
+    const page = await svc.listSpacePage('cmy_1', query, MODERATOR);
+    expect(page).toMatchObject({ total: 3, page: 2, pageSize: 1 });
+    expect(page.rows).toEqual([
+      expect.objectContaining({ id: 'spc_1', iconUrl: signed('ast_icon') }),
+    ]);
+    expect(repo.listSpacePage).toHaveBeenCalledWith('org1', 'cmy_1', query);
+    await expect(svc.listSpacePage('cmy_1', query, actorWith({ orgId: 'org1' }))).rejects.toThrow(
+      ForbiddenError,
+    );
+    vi.mocked(repo.findCommunityById).mockResolvedValue(null);
+    await expect(svc.listSpacePage('cmy_1', query, MODERATOR)).rejects.toThrow(NotFoundError);
+  });
+
+  it('names spaces of a community with the permission that lists them, in one read', async () => {
+    const repo = makeRepo();
+    vi.mocked(repo.spaceNames).mockResolvedValue({ spc_1: 'Questions' });
+    const { svc } = build(repo);
+
+    await expect(svc.spaceNames('cmy_1', ['spc_1', 'spc_1'], MODERATOR)).resolves.toEqual({
+      spc_1: 'Questions',
+    });
+    expect(repo.spaceNames).toHaveBeenCalledWith('org1', 'cmy_1', ['spc_1']);
+    await expect(svc.spaceNames('cmy_1', [], MODERATOR)).resolves.toEqual({});
+    expect(repo.spaceNames).toHaveBeenCalledTimes(1);
+    await expect(svc.spaceNames('cmy_2', ['spc_1'], MODERATOR)).rejects.toThrow(ForbiddenError);
   });
 
   it('counts the spaces of a community with the permission that lists them, and 404s an unknown one', async () => {
@@ -2724,7 +2816,6 @@ describe('events', () => {
     await expect(svc.updateEvent('evn_x', { title: 'x' }, tom)).rejects.toThrow(NotFoundError);
     await expect(svc.cancelEvent('evn_x', tom)).rejects.toThrow(NotFoundError);
     await expect(svc.deleteEvent('evn_x', ownerIn('o1'))).rejects.toThrow(NotFoundError);
-    await expect(svc.listEventAssets('evn_x', tom)).rejects.toThrow(NotFoundError);
   });
 
   it('lists every event to a holder on the org and only their events otherwise', async () => {
@@ -2822,24 +2913,25 @@ function makeEventAsset(over: Partial<EventAsset> = {}): EventAsset {
 describe('event assets', () => {
   const tom = actorWith({ id: 'ou_tom', orgId: 'o1', content: { evn_1: ['events:write'] } });
 
-  it('lists the files in order with signed links under their names', async () => {
+  it('reads the files of several events with signed links under their names', async () => {
     const repo = makeRepo();
-    vi.mocked(repo.findEventById).mockResolvedValue(makeEvent());
-    vi.mocked(repo.listEventAssets).mockResolvedValue([
+    vi.mocked(repo.listEventAssetsFor).mockResolvedValue([
       makeEventAsset({ assetId: 'a1' }),
       makeEventAsset({ id: 'eva_2', assetId: UNSIGNED, seq: 1 }),
     ]);
     const { svc } = build(repo);
 
-    await expect(svc.listEventAssets('evn_1', tom)).resolves.toEqual([
-      {
-        ...makeEventAsset({ assetId: 'a1' }),
-        filename: 'a1.pdf',
-        contentType: 'application/pdf',
-        size: 100,
-        url: signed('a1', 'a1.pdf'),
-      },
-    ]);
+    await expect(svc.eventFilesFor(['evn_1'], tom)).resolves.toEqual({
+      evn_1: [
+        {
+          ...makeEventAsset({ assetId: 'a1' }),
+          filename: 'a1.pdf',
+          contentType: 'application/pdf',
+          size: 100,
+          url: signed('a1', 'a1.pdf'),
+        },
+      ],
+    });
   });
 
   it('answers 404 for a file on an event that does not exist, before checking the file', async () => {

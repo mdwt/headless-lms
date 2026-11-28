@@ -10,6 +10,8 @@ import {
   EventAttendeeParams,
   EventAttendeesPage,
   EventFile,
+  EventFilesPage,
+  LinkedFilesQuery,
   EventIdParam,
   MemberEvent,
   MemberEventAttendeesQuery,
@@ -196,14 +198,16 @@ export async function memberEventsRoutes(
     schema: {
       operationId: 'listMemberEventAssets',
       tags: ['Events'],
-      summary: 'List the files of an event you run, in order',
-      description: 'Requires `events:read`.',
+      summary: 'List the files of an event you run',
+      description:
+        "Requires `events:read`. Its ready files, each with its file's name, type and size and a signed link that saves it under its shown name, in the order they were put in unless `sort` says otherwise. `search` matches the display name and the filename. 404 for an unknown event.",
       params: EventIdParam,
-      response: { 200: z.array(EventFile), ...refusals(403, 404) },
+      querystring: LinkedFilesQuery,
+      response: { 200: EventFilesPage, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return content.listEventAssets(req.params.eventId, actor);
+      return container.reporting.member.eventFiles(req.params.eventId, req.query, actor);
     },
   });
 

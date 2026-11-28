@@ -6,7 +6,8 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import {
   ActivitiesPage,
   Activity,
-  ActivityAssetList,
+  ActivityAssetsPage,
+  ActivityAssetsQuery,
   ActivityPathParam,
   CourseActivityPathParam,
   CourseIdPathParam,
@@ -94,13 +95,14 @@ export async function activitiesRoutes(app: FastifyInstance, container: Containe
       operationId: 'listActivityAssets',
       tags,
       summary: 'List the library files each activity of a course uses',
-      description: `Requires \`courses:read\`. One row per activity and file, as recorded when the activity was saved.`,
+      description: `Requires \`courses:read\`. One row per activity and file, as recorded when the activity was saved, in course order unless \`sort\` says otherwise. \`search\` matches the activity's title.`,
       params: CourseIdPathParam,
-      response: { 200: ActivityAssetList, ...refusals(403) },
+      querystring: ActivityAssetsQuery,
+      response: { 200: ActivityAssetsPage, ...refusals(400, 403) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return content.listCourseActivityAssets(req.params.courseId, actor);
+      return content.listCourseActivityAssets(req.params.courseId, req.query, actor);
     },
   });
 

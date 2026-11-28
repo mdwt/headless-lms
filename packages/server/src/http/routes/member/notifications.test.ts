@@ -66,7 +66,6 @@ const container = {
         total: 1,
         page: 1,
         pageSize: 20,
-        unreadCount: 1,
       })),
       notification: record('notification', (id) => {
         if (id !== 'ntf_1') {
@@ -75,6 +74,7 @@ const container = {
         return item;
       }),
       notificationUnreadCounts: record('unreadCounts', () => ({
+        unread: 3,
         org: 2,
         communities: [{ communityId: 'cmy_1', unread: 1 }],
       })),
@@ -121,7 +121,7 @@ describe('member notification routes', () => {
       url: '/api/member/notifications?communityId=cmy_1&reason=comment_author,thread_participant&category=mentions&type=mention,comment.created&unread=true&page=2&pageSize=10',
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ rows: [item], total: 1, page: 1, pageSize: 20, unreadCount: 1 });
+    expect(res.json()).toEqual({ rows: [item], total: 1, page: 1, pageSize: 20 });
     expect(last('notifications')).toEqual([
       {
         communityId: 'cmy_1',
@@ -249,8 +249,53 @@ describe('member notification routes', () => {
       url: '/api/member/notifications/unread-counts',
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ org: 2, communities: [{ communityId: 'cmy_1', unread: 1 }] });
-    expect(last('unreadCounts')).toEqual([MEMBER]);
+    expect(res.json()).toEqual({
+      unread: 3,
+      org: 2,
+      communities: [{ communityId: 'cmy_1', unread: 1 }],
+    });
+    expect(last('unreadCounts')).toEqual([{}, MEMBER]);
+  });
+
+  it('counts the unread notifications matching the filters of the list', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/member/notifications/unread-counts?communityId=cmy_1&includeOrg=true&reason=comment_author&reason=thread_participant&category=mentions,followed_posts&type=mention',
+    });
+    expect(res.statusCode).toBe(200);
+    expect(last('unreadCounts')).toEqual([
+      {
+        communityId: 'cmy_1',
+        includeOrg: true,
+        reason: ['comment_author', 'thread_participant'],
+        category: ['mentions', 'followed_posts'],
+        type: ['mention'],
+      },
+      MEMBER,
+    ]);
+    const org = await app.inject({
+      method: 'GET',
+      url: '/api/member/notifications/unread-counts?scope=org&category=mentions',
+    });
+    expect(last('unreadCounts')?.[0]).toEqual({ scope: 'org', category: ['mentions'] });
+    expect(org.statusCode).toBe(200);
+  });
+
+  it('refuses an unread filter, an unknown parameter or a scope with includeOrg on the unread counts', async () => {
+    for (const query of [
+      'unread=true',
+      'page=1',
+      'search=emma',
+      'scope=org&includeOrg=true',
+      'includeOrg=true',
+      'reason=nonsense',
+    ]) {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/member/notifications/unread-counts?${query}`,
+      });
+      expect(res.statusCode, query).toBe(400);
+    }
   });
 
   it('marks one notification read with 204, and 404 when it is not yours', async () => {

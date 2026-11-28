@@ -89,7 +89,12 @@ describe.skipIf(!url)("DrizzleDiscussionRepository on Postgres", () => {
     return saved;
   }
 
-  async function send(chatId: string, orgUserId: string, clientId: string | null = null) {
+  async function send(
+    chatId: string,
+    orgUserId: string,
+    clientId: string | null = null,
+    body = "Hola",
+  ) {
     const now = tick();
     return repo.insertMessage(org, {
       orgId: org,
@@ -97,7 +102,7 @@ describe.skipIf(!url)("DrizzleDiscussionRepository on Postgres", () => {
       communityId: community,
       chatId,
       orgUserId,
-      body: "Hola",
+      body,
       replyToId: null,
       clientId,
       editedAt: null,
@@ -167,7 +172,7 @@ describe.skipIf(!url)("DrizzleDiscussionRepository on Postgres", () => {
     });
     await repo.markLeftChat(org, group.id, emma, tick());
 
-    const page = { page: 1, pageSize: 50 };
+    const page = { page: 1, pageSize: 50, seesDeleted: false };
     const requests = await repo.listChatsForUser(org, community, sarah, {
       ...page,
       requests: true,
@@ -208,5 +213,83 @@ describe.skipIf(!url)("DrizzleDiscussionRepository on Postgres", () => {
       requests: 0,
     });
     expect(await repo.chatMemberStates(org, community, [], new Date())).toEqual([]);
+  });
+
+  it("searches the chats by the text of their messages and sorts them, a deleted message only for a moderator", async () => {
+    const lucy = genId("orgUser");
+    const user = genId("user");
+    await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@test`]);
+    await pool.query("insert into org_users (org_id, id, user_id) values ($1, $2, $3)", [
+      org,
+      lucy,
+      user,
+    ]);
+    const pottery = await chat("direct", "open", lucy, [lucy, sarah]);
+    await send(pottery.id, lucy, null, "Pottery on Friday?");
+    const secret = await chat("group", "open", lucy, [lucy, sarah, james]);
+    const hidden = await send(secret.id, james, null, "Friday surprise");
+    await repo.updateMessage(org, hidden.id, { deletedAt: tick() });
+    const literal = await chat("direct", "open", lucy, [lucy, emma]);
+    await send(literal.id, emma, null, "100% sure");
+    await send(literal.id, emma, null, "1000 sure");
+
+    const page = { page: 1, pageSize: 20 };
+    const ids = (rows: { chat: { id: string } }[]) => rows.map((row) => row.chat.id);
+    const member = await repo.listChatsForUser(org, community, lucy, {
+      ...page,
+      search: " friday ",
+      seesDeleted: false,
+    });
+    expect(ids(member.rows)).toEqual([pottery.id]);
+    expect(member.total).toBe(1);
+    const moderator = await repo.listChatsForUser(org, community, lucy, {
+      ...page,
+      search: "FRIDAY",
+      sort: "createdAt",
+      seesDeleted: true,
+    });
+    expect(ids(moderator.rows)).toEqual([pottery.id, secret.id]);
+    expect(moderator.total).toBe(2);
+    const newest = await repo.listChatsForUser(org, community, lucy, {
+      ...page,
+      sort: "-createdAt",
+      seesDeleted: false,
+    });
+    expect(ids(newest.rows)).toEqual([literal.id, secret.id, pottery.id]);
+    const percent = await repo.listChatsForUser(org, community, lucy, {
+      ...page,
+      search: "0%",
+      seesDeleted: false,
+    });
+    expect(ids(percent.rows)).toEqual([literal.id]);
+  });
+
+  it("searches the messages of a chat and sorts them by date, a deleted one only for a moderator", async () => {
+    const thread = await chat("group", "open", sarah, [sarah, james, emma]);
+    const first = await send(thread.id, sarah, null, "Kiln is hot");
+    const second = await send(thread.id, james, null, "kiln schedule");
+    const gone = await send(thread.id, emma, null, "Kiln gossip");
+    await repo.updateMessage(org, gone.id, { deletedAt: tick() });
+    await send(thread.id, emma, null, "Glaze order");
+
+    const ids = (rows: Message[]) => rows.map((row) => row.id);
+    const page = { page: 1, pageSize: 20 };
+    const member = await repo.listMessages(org, thread.id, {
+      ...page,
+      search: "kiln",
+      seesDeleted: false,
+    });
+    expect(ids(member.rows)).toEqual([second.id, first.id]);
+    expect(member.total).toBe(2);
+    const oldest = await repo.listMessages(org, thread.id, {
+      ...page,
+      search: "kiln",
+      sort: "createdAt",
+      seesDeleted: true,
+    });
+    expect(ids(oldest.rows)).toEqual([first.id, second.id, gone.id]);
+    const all = await repo.listMessages(org, thread.id, { ...page, seesDeleted: false });
+    expect(all.total).toBe(4);
+    expect(all.rows[0]?.body).toBe("Glaze order");
   });
 });

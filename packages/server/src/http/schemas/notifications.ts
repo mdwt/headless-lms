@@ -99,6 +99,11 @@ const notificationFilterShape = z
 
 export const NotificationFilterQuery = notificationFilterShape.superRefine(scopeMatchesCommunity);
 
+export const NotificationUnreadQuery = notificationFilterShape
+  .omit({ unread: true })
+  .strict()
+  .superRefine(scopeMatchesCommunity);
+
 export const NotificationListQuery = ListQuery.extend({
   ...notificationFilterShape.shape,
   sort: sortSchema(['createdAt'])
@@ -148,13 +153,19 @@ export const NotificationView = z.object({
 type _NotificationViewMatches = Matches<DomainNotificationView, z.infer<typeof NotificationView>> &
   Matches<z.infer<typeof NotificationView>, DomainNotificationView>;
 
-export const NotificationsPage = paginated(NotificationView).extend({
-  unreadCount: z.number().int().describe('Unread notifications matching the same filters'),
-});
+export const NotificationsPage = paginated(NotificationView);
 
 export const NotificationUnreadCounts = z.object({
-  org: z.number().int(),
-  communities: z.array(z.object({ communityId: z.string(), unread: z.number().int() })),
+  unread: z
+    .number()
+    .int()
+    .describe(
+      'Your unread notifications matching the filters: the total of the list with the same filters and `unread=true`',
+    ),
+  org: z.number().int().describe('Of those, the ones in the org list (in no community)'),
+  communities: z
+    .array(z.object({ communityId: z.string(), unread: z.number().int() }))
+    .describe('Of those, the ones in each community you can open, one entry per community'),
 });
 type _NotificationUnreadCountsMatches = Matches<
   DomainNotificationUnreadCounts,

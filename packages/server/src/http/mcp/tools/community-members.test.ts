@@ -23,6 +23,13 @@ const cases: ToolCase[] = [
     ],
   },
   {
+    tool: 'get_space_summary',
+    args: { communityId: 'cmy_1', spaceId: 'spc_1' },
+    service: 'entitlements.spaceSummary',
+    expected: ['cmy_1', 'spc_1', OWNER],
+    returns: { members: { requested: 2, invited: 1, active: 7, revoked: 0 } },
+  },
+  {
     tool: 'add_space_member',
     args: placement,
     service: 'entitlements.addSpaceMember',
@@ -59,6 +66,7 @@ describe('community member tools', () => {
     expect(toolSpecs(communityMemberTools)).toEqual([
       ['list_community_members', 'read', true, false],
       ['list_space_members', 'read', true, false],
+      ['get_space_summary', 'read', true, false],
       ['add_space_member', 'write', false, false],
       ['invite_space_member', 'write', false, true],
       ['approve_space_request', 'write', true, false],

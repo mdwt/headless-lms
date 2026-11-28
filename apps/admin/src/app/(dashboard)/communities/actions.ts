@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { Communities, Notifications } from "@headless-lms/sdk";
 
 import { authHeaders } from "@/lib/api/server-call";
+import { ORDERED_PAGE_SIZE, orderedPage, type OrderedPage } from "@/lib/api/ordered-page";
 import { personLines } from "@/lib/format";
 import { listRefusal, type ListRefusal } from "@/components/notification-categories/problems";
 
@@ -136,6 +137,18 @@ export async function deleteSpaceAndRedirectAction(
   await Communities.deleteSpace({ communityId, spaceId }, await authHeaders());
   revalidateCommunity();
   redirect(`/communities/${communityId}/spaces`);
+}
+
+export async function communitySpacesPageAction(
+  communityId: string,
+  page: number,
+): Promise<OrderedPage<Space>> {
+  return orderedPage(
+    await Communities.listCommunitySpaces(
+      { communityId, page, pageSize: ORDERED_PAGE_SIZE },
+      await authHeaders(),
+    ),
+  );
 }
 
 export async function reorderSpacesAction(communityId: string, ids: string[]): Promise<Space[]> {

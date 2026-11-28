@@ -39,6 +39,7 @@ import type {
   ChatInboxRow,
   ChatListItem,
   ChatListQuery,
+  MessagesQuery,
   ChatLiveReads,
   ChatMemberStates,
   DiscussionRepository,
@@ -719,7 +720,10 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     const orgId = actor.orgId;
     await this.requireSettings(orgId, communityId);
     await this.requireActor(actor, communityId);
-    const page = await this.repo.listChatsForUser(orgId, communityId, actor.id, query);
+    const page = await this.repo.listChatsForUser(orgId, communityId, actor.id, {
+      ...query,
+      seesDeleted: actor.permissions.has('communities:moderate', communityId),
+    });
     const items = await this.listItems(actor, communityId, page.rows);
     this.logger.debug('chats listed', { orgId, communityId, count: items.length });
     return { ...page, rows: items };
@@ -846,16 +850,15 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     return this.repo.chatMemberStates(orgId, communityId, orgUserIds, new Date());
   }
 
-  async messages(
-    chatId: string,
-    query: { page: number; pageSize: number },
-    actor: Actor,
-  ): Promise<Page<MessageView>> {
+  async messages(chatId: string, query: MessagesQuery, actor: Actor): Promise<Page<MessageView>> {
     const orgId = actor.orgId;
     const chat = await this.mustChat(this.repo, orgId, chatId);
     await this.requireActor(actor, chat.communityId);
     await this.requireActive(this.repo, orgId, chat.id, actor.id);
-    const page = await this.repo.listMessages(orgId, chatId, query);
+    const page = await this.repo.listMessages(orgId, chatId, {
+      ...query,
+      seesDeleted: actor.permissions.has('communities:moderate', chat.communityId),
+    });
     this.logger.debug('chat messages read', { orgId, chatId });
     return {
       ...page,
@@ -952,7 +955,11 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
   }
 
   async latestMessageBody(orgId: string, chatId: string): Promise<string | null> {
-    const page = await this.repo.listMessages(orgId, chatId, { page: 1, pageSize: 1 });
+    const page = await this.repo.listMessages(orgId, chatId, {
+      page: 1,
+      pageSize: 1,
+      seesDeleted: true,
+    });
     return page.rows[0]?.body ?? null;
   }
 

@@ -19,7 +19,7 @@ import {
   SortableRow,
 } from "@/app/(dashboard)/communities/[communityId]/spaces/[spaceId]/settings/_components/sortable-row";
 
-import { CategoryDialog, type CategorySpace } from "./category-dialog";
+import { CategoryDialog, type CategorySpace, type MoreSpaces } from "./category-dialog";
 import { categoryLabel, channelLabel, reasonLabel } from "./labels";
 import { problemsByCategory, type ListProblem, type ListRefusal } from "./problems";
 
@@ -92,6 +92,7 @@ export function CategoryListEditor({
   types,
   channels,
   spaces,
+  moreSpaces,
   save,
   reset,
 }: {
@@ -100,6 +101,7 @@ export function CategoryListEditor({
   types: NotificationTypeInfo[];
   channels: string[];
   spaces: CategorySpace[] | null;
+  moreSpaces?: MoreSpaces | null;
   save: (categories: NotificationCategory[]) => Promise<ListRefusal | null>;
   reset: () => Promise<void>;
 }) {
@@ -282,6 +284,7 @@ export function CategoryListEditor({
         types={types}
         channels={channels}
         spaces={spaces}
+        moreSpaces={moreSpaces}
         onSave={(category) =>
           update(
             editingDraft

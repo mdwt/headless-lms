@@ -11,10 +11,10 @@ const cases: ToolCase[] = [
   },
   {
     tool: 'list_spaces',
-    args: { communityId: 'cmy_1' },
-    service: 'content.listSpaces',
-    expected: ['cmy_1', OWNER],
-    returns: [{ id: 'spc_1' }],
+    args: { communityId: 'cmy_1', search: 'intro', sort: 'name' },
+    service: 'content.listSpacePage',
+    expected: ['cmy_1', { page: 1, pageSize: 20, search: 'intro', sort: 'name' }, OWNER],
+    returns: { rows: [{ id: 'spc_1' }], total: 1, page: 1, pageSize: 20 },
   },
   {
     tool: 'create_community',

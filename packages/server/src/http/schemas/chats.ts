@@ -3,15 +3,17 @@ import {
   chatLastMessageSchema,
   chatLiveEventSchema,
   chatSchema,
+  chatSortSchema,
   chatUnreadSummarySchema,
   commentAuthorSchema,
   idSchema,
   messageFlagResolutionSchema,
   messageFlagSchema,
+  messageSortSchema,
   messageViewSchema,
   subscriptionViewSchema,
 } from '@headless-lms/core/schemas';
-import { PageQuery, paginated } from './shared.js';
+import { ListQuery, paginated } from './shared.js';
 
 export const Chat = chatSchema;
 export const MessageFlag = messageFlagSchema;
@@ -33,7 +35,10 @@ export const ChatListItem = z.object({
 });
 export const ChatsPage = paginated(ChatListItem);
 
-export const ChatListQuery = PageQuery.extend({
+export const ChatListQuery = ListQuery.extend({
+  sort: chatSortSchema
+    .optional()
+    .describe('Default `-updatedAt`, the chat changed last first. Ties break on id.'),
   requests: z
     .stringbool()
     .optional()
@@ -41,6 +46,12 @@ export const ChatListQuery = PageQuery.extend({
       '`true` for only the pending message requests to you, `false` for everything else; omit for every chat',
     ),
 }).strict();
+
+export const MessagesQuery = ListQuery.extend({
+  sort: messageSortSchema
+    .optional()
+    .describe('Default `-createdAt`, newest first. Ties break on id.'),
+});
 
 export const ChatUnreadSummary = chatUnreadSummarySchema;
 export const ChatLiveEvent = chatLiveEventSchema;

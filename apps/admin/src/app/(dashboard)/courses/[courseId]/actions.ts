@@ -197,6 +197,23 @@ async function courseActivities(
   return [first, ...rest].flatMap((page) => page.rows);
 }
 
+async function courseActivityAssets(
+  courseId: string,
+  headers: Awaited<ReturnType<typeof authHeaders>>,
+) {
+  const first = await Content.listActivityAssets(
+    { courseId, page: 1, pageSize: COPY_PAGE_SIZE },
+    headers,
+  );
+  const pages = Math.ceil(first.total / COPY_PAGE_SIZE);
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, pages - 1) }, (_, i) =>
+      Content.listActivityAssets({ courseId, page: i + 2, pageSize: COPY_PAGE_SIZE }, headers),
+    ),
+  );
+  return [first, ...rest].flatMap((page) => page.rows);
+}
+
 /**
  * Duplicate a course by composing existing endpoints: create the course, copy
  * its settings and thumbnail, then recreate every module and activity in seq
@@ -208,7 +225,7 @@ export async function duplicateCourseAction(courseId: string): Promise<Course> {
     Content.getCourse({ id: courseId }, headers),
     Content.getCourseOutline({ courseId, keys: "title" }, headers),
     courseActivities(courseId, headers),
-    Content.listActivityAssets({ courseId }, headers),
+    courseActivityAssets(courseId, headers),
   ]);
   const activitiesByModule = Map.groupBy(activities, (activity) => activity.moduleId);
   const linksByActivity = Map.groupBy(links, (link) => link.activityId);

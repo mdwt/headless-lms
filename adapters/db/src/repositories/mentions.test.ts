@@ -13,7 +13,10 @@ function capture(answers: unknown[][][] = []) {
       return { rows, rowCount: rows.length };
     },
   };
-  return { statements, repo: new DrizzleDiscussionRepository(drizzle({ client: client as never })) };
+  return {
+    statements,
+    repo: new DrizzleDiscussionRepository(drizzle({ client: client as never })),
+  };
 }
 
 const at = new Date("2026-11-03T12:00:00.000Z");
@@ -21,9 +24,9 @@ const at = new Date("2026-11-03T12:00:00.000Z");
 describe("DrizzleDiscussionRepository.sync", () => {
   it("deletes the people no longer mentioned, inserts the rest, and returns the new ones", async () => {
     const { repo, statements } = capture([[], [["ou_2"]]]);
-    await expect(repo.syncMentions("org_1", "comment", "cmt_1", ["ou_1", "ou_2"], at)).resolves.toEqual([
-      "ou_2",
-    ]);
+    await expect(
+      repo.syncMentions("org_1", "comment", "cmt_1", ["ou_1", "ou_2"], at),
+    ).resolves.toEqual(["ou_2"]);
     expect(statements[0]?.text).toBe(
       'delete from "mentions" where (("mentions"."org_id" = $1 and "mentions"."item_type" = $2 and "mentions"."item_id" = $3) and "mentions"."org_user_id" not in ($4, $5))',
     );

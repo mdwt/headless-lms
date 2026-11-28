@@ -96,10 +96,10 @@ const cases: ToolCase[] = [
   },
   {
     tool: 'list_event_files',
-    args: { eventId: 'evn_1' },
-    service: 'content.listEventAssets',
-    expected: ['evn_1', OWNER],
-    returns: files,
+    args: { eventId: 'evn_1', pageSize: 5 },
+    service: 'reporting.admin.eventFiles',
+    expected: ['evn_1', { page: 1, pageSize: 5 }, OWNER],
+    returns: { rows: files, total: files.length, page: 1, pageSize: 5 },
   },
   {
     tool: 'add_event_file',

@@ -82,6 +82,10 @@ const container = {
       calls.push({ method: 'listChats', args });
       return { rows: [ITEM], total: 1, page: 1, pageSize: 20 };
     },
+    messages: async (...args: unknown[]) => {
+      calls.push({ method: 'messages', args });
+      return { rows: [], total: 0, page: 1, pageSize: 20 };
+    },
     send: async (...args: unknown[]) => {
       calls.push({ method: 'send', args });
       throw new ForbiddenError('You cannot send in this chat');
@@ -168,6 +172,48 @@ describe('member chat routes', () => {
       url: '/api/member/communities/cmy_1/chats?requests=maybe',
     });
     expect(bad.statusCode).toBe(400);
+  });
+
+  it('searches and sorts the chats, and refuses a sort outside the set', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/member/communities/cmy_1/chats?search=kiln&sort=-createdAt&requests=false',
+    });
+    expect(res.statusCode).toBe(200);
+    expect(last('listChats')).toEqual([
+      'cmy_1',
+      { page: 1, pageSize: 20, search: 'kiln', sort: '-createdAt', requests: false },
+      ACTOR,
+    ]);
+    for (const query of ['sort=lastMessageAt', 'sort=name']) {
+      const bad = await app.inject({
+        method: 'GET',
+        url: `/api/member/communities/cmy_1/chats?${query}`,
+      });
+      expect(bad.statusCode, query).toBe(400);
+    }
+  });
+
+  it('pages, searches and sorts the messages of a chat, newest first by default', async () => {
+    const plain = await app.inject({ method: 'GET', url: '/api/member/chats/cht_1/messages' });
+    expect(plain.statusCode).toBe(200);
+    expect(last('messages')).toEqual(['cht_1', { page: 1, pageSize: 20 }, ACTOR]);
+    await app.inject({
+      method: 'GET',
+      url: '/api/member/chats/cht_1/messages?page=2&pageSize=50&search=kiln&sort=createdAt',
+    });
+    expect(last('messages')).toEqual([
+      'cht_1',
+      { page: 2, pageSize: 50, search: 'kiln', sort: 'createdAt' },
+      ACTOR,
+    ]);
+    for (const query of ['sort=updatedAt', 'before=msg_1']) {
+      const bad = await app.inject({
+        method: 'GET',
+        url: `/api/member/chats/cht_1/messages?${query}`,
+      });
+      expect(bad.statusCode, query).toBe(400);
+    }
   });
 
   it('passes a send its client id', async () => {

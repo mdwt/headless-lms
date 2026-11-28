@@ -134,10 +134,12 @@ export type ListedNotification = StoredNotification & { readAt: Date | null };
 export interface NotificationPage {
   items: ListedNotification[];
   total: number;
-  unreadCount: number;
 }
 
+export type UnreadFilter = Omit<NotificationFilter, 'unread'>;
+
 export interface UnreadCounts {
+  unread: number;
   org: number;
   communities: { communityId: string; unread: number }[];
 }
@@ -149,7 +151,11 @@ export interface NotificationsService {
     actor: MemberActor,
   ): Promise<NotificationPage>;
   get(notificationId: string, actor: MemberActor): Promise<ListedNotification | null>;
-  unreadCounts(communityIds: string[], actor: MemberActor): Promise<UnreadCounts>;
+  unreadCounts(
+    filter: UnreadFilter,
+    communityIds: string[],
+    actor: MemberActor,
+  ): Promise<UnreadCounts>;
   markRead(notificationId: string, actor: MemberActor): Promise<void>;
   markAllRead(filter: NotificationFilter, actor: MemberActor): Promise<{ marked: number }>;
 }
@@ -245,7 +251,12 @@ export interface AutomationsRepository {
     userId: string,
     notificationId: string,
   ): Promise<ListedNotification | null>;
-  unreadCounts(orgId: string, userId: string, communityIds: string[]): Promise<UnreadCounts>;
+  unreadCounts(
+    orgId: string,
+    userId: string,
+    filter: UnreadFilter,
+    communityIds: string[],
+  ): Promise<UnreadCounts>;
   markRead(orgId: string, userId: string, notificationId: string, at: Date): Promise<boolean>;
   markAllRead(orgId: string, userId: string, filter: NotificationFilter, at: Date): Promise<number>;
 }

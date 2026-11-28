@@ -20,6 +20,10 @@ const activityPublishedSchema = z
   .object({ activityId: idSchema, moduleId: idSchema, courseId: idSchema })
   .strict();
 
+const activityUpdatedSchema = activitySchema
+  .extend({ wasPublished: z.boolean().optional() })
+  .strict();
+
 const downloadAssetsEventSchema = z
   .object({
     downloadId: idSchema,
@@ -173,7 +177,7 @@ export const contentEvents = {
   activityUpdated: defineEvent({
     type: 'content.course.activity.updated',
     version: 1,
-    data: activitySchema,
+    data: activityUpdatedSchema,
     publicData: publicActivity,
   }),
   activityDeleted: defineEvent({

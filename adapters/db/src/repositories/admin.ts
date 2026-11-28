@@ -50,13 +50,21 @@ import { invites, orgUsers } from "../schema/organizations.js";
 import { progressRecords } from "../schema/progress.js";
 import { contentAccess } from "../schema/reporting.js";
 import { roleAssignments } from "../schema/roles.js";
-import type { OrgUserStatus } from "@headless-lms/core/types";
+import type {
+  DownloadAsset,
+  EventAsset,
+  LinkedFilesQuery,
+  OrgUserStatus,
+} from "@headless-lms/core/types";
+import type { ReadyFile } from "@headless-lms/core/assets";
+import { downloadFilePage, eventFilePage } from "./linked-files.js";
 import type { Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import { translateDbErrors } from "./pg-errors.js";
 import { idsParam, namedPeople, namedPerson, namedPosition } from "./people-order.js";
 import { contentTitleOf } from "./content-title.js";
 import { grantExpired } from "./grant-covers.js";
+import { activityPublished } from "./activity-published.js";
 import { grantOpensItem } from "./reporting-access.js";
 import { eventAnalyticsFigures, eventAttendeePage, upcomingEventCount } from "./event-reports.js";
 
@@ -110,7 +118,7 @@ const avgProgressExpr = sql<number>`coalesce((
     left join activities a
       on a.org_id = org_users.org_id
       and a.course_id = held.content_id
-      and coalesce((a.settings ->> 'published')::boolean, true)
+      and ${activityPublished(sql`a.settings`)}
     left join progress_records pr
       on pr.org_id = org_users.org_id
       and pr.org_user_id = org_users.id
@@ -244,7 +252,7 @@ export class DrizzleAdminRepository implements AdminReportRepository {
       from activities a
       where a.org_id = ${orgId}
         and a.course_id = ${courseId}
-        and coalesce((a.settings ->> 'published')::boolean, true)
+        and ${activityPublished(sql`a.settings`)}
     `;
 
     const summaryResult = await this.db.execute(sql`
@@ -307,7 +315,7 @@ export class DrizzleAdminRepository implements AdminReportRepository {
       ) l on l.target_id = a.id
       where a.org_id = ${orgId}
         and a.course_id = ${courseId}
-        and coalesce((a.settings ->> 'published')::boolean, true)
+        and ${activityPublished(sql`a.settings`)}
       order by m.seq, a.seq
     `);
     const activities: CourseActivityEngagement[] = (
@@ -379,7 +387,7 @@ export class DrizzleAdminRepository implements AdminReportRepository {
       select a.id from activities a
       where a.org_id = ${orgId}
         and a.course_id = ${courseId}
-        and coalesce((a.settings ->> 'published')::boolean, true)
+        and ${activityPublished(sql`a.settings`)}
     )`;
     const people = query.people;
     const matched = eq(orgUsers.orgId, orgId);
@@ -552,6 +560,37 @@ export class DrizzleAdminRepository implements AdminReportRepository {
         ),
       );
     return { files: Number(row?.files ?? 0), size: Number(row?.size ?? 0) };
+  }
+
+  private async communityExists(orgId: string, communityId: string): Promise<boolean> {
+    const [community] = await this.db
+      .select({ id: communities.id })
+      .from(communities)
+      .where(and(eq(communities.orgId, orgId), eq(communities.id, communityId)))
+      .limit(1);
+    return community !== undefined;
+  }
+
+  async communitySpaceCount(orgId: string, communityId: string): Promise<number | null> {
+    if (!(await this.communityExists(orgId, communityId))) {
+      return null;
+    }
+    const [row] = await this.db
+      .select({ total: sql<number>`cast(count(*) as int)` })
+      .from(spaces)
+      .where(and(eq(spaces.orgId, orgId), eq(spaces.communityId, communityId)));
+    return Number(row?.total ?? 0);
+  }
+
+  async communityAccessCount(orgId: string, communityId: string): Promise<number | null> {
+    if (!(await this.communityExists(orgId, communityId))) {
+      return null;
+    }
+    const [row] = await this.db
+      .select({ total: sql<number>`cast(count(distinct ${contentAccess.orgUserId}) as int)` })
+      .from(contentAccess)
+      .where(and(eq(contentAccess.orgId, orgId), eq(contentAccess.contentId, communityId)));
+    return Number(row?.total ?? 0);
   }
 
   private learnerGrants(orgId: string, courseId: string) {
@@ -746,7 +785,7 @@ export class DrizzleAdminRepository implements AdminReportRepository {
         from activities a
         where a.org_id = ${orgId}
           and a.course_id in (select id from cohort_courses)
-          and coalesce((a.settings ->> 'published')::boolean, true)
+          and ${activityPublished(sql`a.settings`)}
       )
       select
         cc.id as course_id,
@@ -832,7 +871,7 @@ export class DrizzleAdminRepository implements AdminReportRepository {
         )
         .where(eq(contentAccess.orgId, orgId))
         .as("held");
-      const published = sql`coalesce((${activities.settings} ->> 'published')::boolean, true)`;
+      const published = activityPublished(activities.settings);
       const lessons = this.db
         .select({
           courseId: activities.courseId,
@@ -1203,6 +1242,22 @@ export class DrizzleAdminRepository implements AdminReportRepository {
     query: EventAttendeesQuery & { people?: string[] },
   ): Promise<Page<EventAttendeeRow>> {
     return eventAttendeePage(this.db, orgId, eventId, query, query);
+  }
+
+  downloadFiles(
+    orgId: string,
+    downloadId: string,
+    query: LinkedFilesQuery,
+  ): Promise<Page<DownloadAsset & ReadyFile> | null> {
+    return downloadFilePage(this.db, orgId, downloadId, query);
+  }
+
+  eventFiles(
+    orgId: string,
+    eventId: string,
+    query: LinkedFilesQuery,
+  ): Promise<Page<EventAsset & ReadyFile>> {
+    return eventFilePage(this.db, orgId, eventId, query);
   }
 
   eventAnalytics(

@@ -109,7 +109,7 @@ Per type. For the course type:
 
 - `course.created`, `course.updated`, `course.published`, `course.unpublished`, `course.deleted`
 - `module.created`, `module.updated`, `module.deleted`
-- `activity.created`, `activity.updated`, `activity.deleted`
+- `activity.created`, `activity.updated`, `activity.deleted` — an `updated` says whether the activity was published before the change.
 - `course.activity.published` — an activity of a published course went live: it was created live, or its draft mark was cleared. It is the first activity publish event; an activity in a draft course, or a draft activity, emits none.
 
 For the community type:

@@ -78,10 +78,10 @@ export async function memberCommunityRoutes(
       tags,
       summary: 'People in a community',
       description:
-        'For a member of the community: everyone who holds it or holds `communities:read` on it, with their public profile, whether they are team here and under which role name, and whether they open every space. 404 when the viewer is not a member.',
+        'For a member of the community: everyone who holds it or holds `communities:read` on it, with their public profile, whether they are team here and under which role name, and whether they open every space. 400 for an unknown sort; 404 when the viewer is not a member.',
       params: CommunityParam,
       querystring: DirectoryQuery,
-      response: { 200: DirectoryPage, ...refusals(403, 404) },
+      response: { 200: DirectoryPage, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
@@ -98,10 +98,10 @@ export async function memberCommunityRoutes(
       tags,
       summary: 'List the members of a space',
       description:
-        'For anyone who can open the space. Each place with the person who holds it, searched by name and filtered by status. Members see the active places; holders of `communities:moderate` on the community also see requests, invitations and revoked places. Who opens every space holds no place, and is left out.',
+        'For anyone who can open the space. Each place with the person who holds it, searched by name and filtered by status. Members see the active places; holders of `communities:moderate` on the community also see requests, invitations and revoked places. Who opens every space holds no place, and is left out. 400 for an unknown sort.',
       params: CommunitySpaceParam,
       querystring: MemberSpaceMembersQuery,
-      response: { 200: MemberSpaceMembersPage, ...refusals(403, 404) },
+      response: { 200: MemberSpaceMembersPage, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);

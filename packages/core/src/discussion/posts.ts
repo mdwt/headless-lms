@@ -15,13 +15,7 @@ import type {
   MemberImageReader,
   MemberUploadReader,
 } from '../assets/index.js';
-import type {
-  Post,
-  PostFlag,
-  PostFlagResolution,
-  PostStatus,
-  PostView,
-} from '../types/index.js';
+import type { Post, PostFlag, PostFlagResolution, PostStatus, PostView } from '../types/index.js';
 import type { Actor, EffectivePermissions } from '../shared/actor.js';
 import type { NewDiscussionEvent } from './events.js';
 import { discussionEvents } from './events.js';
@@ -739,11 +733,7 @@ export class PostServiceImpl implements PostService {
     return this.viewOf(actor, post);
   }
 
-  async moderationPosts(
-    communityId: string,
-    postIds: string[],
-    actor: Actor,
-  ): Promise<PostView[]> {
+  async moderationPosts(communityId: string, postIds: string[], actor: Actor): Promise<PostView[]> {
     if (!this.moderates(actor.permissions, communityId)) {
       throw new ForbiddenError('You need communities:moderate');
     }

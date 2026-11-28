@@ -11,6 +11,7 @@ import {
   DownloadAssetParams,
   DownloadIdParam,
   DownloadsQuery,
+  LinkedFilesQuery,
   PageQuery,
   RenameDownloadAsset,
   ReorderDownloadAssets,
@@ -34,13 +35,26 @@ export const catalogTools: Tool[] = [
   defineTool({
     name: 'list_download_files',
     title: 'List download files',
-    description: 'The files of a download, in order, with their display names.',
+    description:
+      'Search and page through the files of a download, in order unless sorted, with their display names, sizes and links.',
+    kind: 'read',
+    idempotent: true,
+    openWorld: false,
+    input: DownloadIdParam.extend(LinkedFilesQuery.shape),
+    call: ({ downloadId, ...query }, { container, caller }) =>
+      container.reporting.admin.downloadFiles(downloadId, query, caller.actor),
+  }),
+  defineTool({
+    name: 'get_download_summary',
+    title: 'Get download summary',
+    description:
+      "One download's people (how many have active access, directly or through a bundle; needs access:read), files (how many ready files) and size (their total size in bytes; both need downloads:read). A part the caller cannot read is null.",
     kind: 'read',
     idempotent: true,
     openWorld: false,
     input: DownloadIdParam,
     call: ({ downloadId }, { container, caller }) =>
-      container.content.listDownloadAssets(downloadId, caller.actor),
+      container.reporting.admin.downloadSummary(downloadId, caller.actor),
   }),
   defineTool({
     name: 'create_download',

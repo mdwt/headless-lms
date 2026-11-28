@@ -85,6 +85,9 @@ import {
   type EventSort,
   type Setting,
   type SortField,
+  type SpaceSort,
+  type ActivityAssetsQuery,
+  type ListSpacesQuery,
 } from "@headless-lms/core/schemas";
 import {
   bundles,
@@ -212,6 +215,13 @@ const communitySortColumns: Record<SortField<CommunitySort>, AnyColumn | SQL> = 
   status: communities.status,
   createdAt: communities.createdAt,
   updatedAt: communities.updatedAt,
+};
+
+const spaceSortColumns: Record<SortField<SpaceSort>, AnyColumn | SQL> = {
+  position: spaces.seq,
+  name: spaces.name,
+  createdAt: spaces.createdAt,
+  updatedAt: spaces.updatedAt,
 };
 
 function toCourse(
@@ -605,6 +615,64 @@ export class DrizzleContentRepository implements ContentRepository {
         ),
       )
       .orderBy(activityAssets.activityId, activityAssets.seq);
+  }
+
+  async activityAssetPage(
+    orgId: string,
+    courseId: string,
+    query: ActivityAssetsQuery,
+  ): Promise<Page<ActivityAsset>> {
+    const search = query.search?.trim();
+    const where = and(
+      eq(activityAssets.orgId, orgId),
+      eq(activities.courseId, courseId),
+      search ? contains(sql`${activities.settings} ->> 'title'`, search) : undefined,
+    );
+    const linked = and(
+      eq(activities.orgId, activityAssets.orgId),
+      eq(activities.id, activityAssets.activityId),
+    );
+    const { field, direction } = parseSort(query.sort ?? "position");
+    const order = direction === "desc" ? desc : asc;
+    const orderBy =
+      field === "createdAt"
+        ? [order(activityAssets.createdAt), order(activityAssets.id)]
+        : [
+            order(modules.seq),
+            order(modules.id),
+            order(activities.seq),
+            order(activities.id),
+            order(activityAssets.seq),
+            order(activityAssets.id),
+          ];
+    const rows = await this.db
+      .select({
+        orgId: activityAssets.orgId,
+        id: activityAssets.id,
+        activityId: activityAssets.activityId,
+        assetId: activityAssets.assetId,
+        seq: activityAssets.seq,
+        createdAt: activityAssets.createdAt,
+        updatedAt: activityAssets.updatedAt,
+      })
+      .from(activityAssets)
+      .innerJoin(activities, linked)
+      .innerJoin(modules, activityModuleJoin)
+      .where(where)
+      .orderBy(...orderBy)
+      .limit(query.pageSize)
+      .offset((query.page - 1) * query.pageSize);
+    const [totalRow] = await this.db
+      .select({ value: count() })
+      .from(activityAssets)
+      .innerJoin(activities, linked)
+      .where(where);
+    return {
+      rows,
+      total: totalRow?.value ?? 0,
+      page: query.page,
+      pageSize: query.pageSize,
+    };
   }
 
   async findActivity(orgId: string, activityId: string): Promise<Activity | null> {
@@ -1896,6 +1964,53 @@ export class DrizzleContentRepository implements ContentRepository {
       .where(and(eq(spaces.orgId, orgId), eq(spaces.communityId, communityId)))
       .orderBy(asc(spaces.seq));
     return this.withSpaceParts(orgId, rows.map(toSpace));
+  }
+
+  async listSpacePage(
+    orgId: string,
+    communityId: string,
+    query: ListSpacesQuery,
+  ): Promise<Page<SpaceDetail>> {
+    const search = query.search?.trim();
+    const where = and(
+      eq(spaces.orgId, orgId),
+      eq(spaces.communityId, communityId),
+      search ? or(contains(spaces.name, search), contains(spaces.description, search)) : undefined,
+    );
+    const { field, direction } = parseSort(query.sort ?? "position");
+    const order = direction === "desc" ? desc : asc;
+    const rows = await this.db
+      .select()
+      .from(spaces)
+      .where(where)
+      .orderBy(order(spaceSortColumns[field]), order(spaces.id))
+      .limit(query.pageSize)
+      .offset((query.page - 1) * query.pageSize);
+    const [totalRow] = await this.db.select({ value: count() }).from(spaces).where(where);
+    return {
+      rows: await this.withSpaceParts(orgId, rows.map(toSpace)),
+      total: totalRow?.value ?? 0,
+      page: query.page,
+      pageSize: query.pageSize,
+    };
+  }
+
+  async spaceNames(
+    orgId: string,
+    communityId: string,
+    spaceIds: string[],
+  ): Promise<Record<string, string>> {
+    const rows = await this.db
+      .select({ id: spaces.id, name: spaces.name })
+      .from(spaces)
+      .where(
+        and(
+          eq(spaces.orgId, orgId),
+          eq(spaces.communityId, communityId),
+          inArray(spaces.id, spaceIds),
+        ),
+      );
+    return Object.fromEntries(rows.map((row) => [row.id, row.name]));
   }
 
   async countSpaces(orgId: string, communityId: string): Promise<number> {

@@ -1483,7 +1483,7 @@ export class People {
   /**
    * List students
    *
-   * Requires `people:read`; with `withoutAccessTo`, requires `access:read` on that product instead. People whose org role is Member, invited ones included, with the roles they hold on content items. Paged, searched by name or email, and sorted by name, email, join date, last activity, average progress or number of grants. 400 for an unknown sort; 404 when `withoutAccessTo` names no product.
+   * Requires `people:read`; with `withoutAccessTo`, also `access:read`. People whose org role is Member, invited ones included, with the roles they hold on content items. Paged, searched by name or email, and sorted by name, email, join date, last activity, average progress or number of grants. 400 for an unknown sort; 404 when `withoutAccessTo` names no product.
    */
   public static listStudents<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -1908,9 +1908,9 @@ export class Notifications {
   }
 
   /**
-   * List your notifications, with the unread count of the same filters
+   * List your notifications
    *
-   * For any member of the organization. Filters combine with AND; the values of one filter combine with OR, and `includeOrg=true` with `communityId` adds the org list, so one query reads a community with the course and account notifications. `search` matches the text stored when it was sent (names, titles, excerpts). Newest first unless `sort=createdAt`. 400 for `includeOrg` without `communityId` or with `scope`. Each notification carries the current titles, names and excerpts of what it refers to; a subject or parent you can no longer open, or that was deleted, is null. `display` is the text stored when it was sent.
+   * For any member of the organization. Filters combine with AND; the values of one filter combine with OR, and `includeOrg=true` with `communityId` adds the org list, so one query reads a community with the course and account notifications. `search` matches the text stored when it was sent (names, titles, excerpts). Newest first unless `sort=createdAt`. 400 for `includeOrg` without `communityId` or with `scope`. Each notification carries the current titles, names and excerpts of what it refers to; a subject or parent you can no longer open, or that was deleted, is null. `display` is the text stored when it was sent. The unread count of the same filters is `getMemberNotificationUnreadCounts`.
    */
   public static listMemberNotifications<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -1967,11 +1967,19 @@ export class Notifications {
   }
 
   /**
-   * Count your unread notifications in the org list and in each community
+   * Count your unread notifications
    *
-   * For any member of the organization. `org` counts the org list; `communities` has one entry per community you can open.
+   * For any member of the organization. Takes the filters of the list, `unread` excepted, with the same rules: filters combine with AND, the values of one filter with OR, and `includeOrg=true` with `communityId` adds the org list. `unread` counts your unread notifications matching them, the same number as the list total with those filters and `unread=true`; `org` counts those in the org list and `communities` those in each community you can open, one entry per community. With no filters it counts every unread notification. 400 for `includeOrg` without `communityId` or with `scope`.
    */
   public static getMemberNotificationUnreadCounts<ThrowOnError extends boolean = false>(
+    parameters?: {
+      scope?: "org" | "community";
+      communityId?: string;
+      includeOrg?: string;
+      category?: string | Array<string>;
+      reason?: string | Array<string>;
+      type?: string | Array<string>;
+    },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<
     GetMemberNotificationUnreadCountsResponses,
@@ -1979,6 +1987,21 @@ export class Notifications {
     ThrowOnError,
     "data"
   > {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "scope" },
+            { in: "query", key: "communityId" },
+            { in: "query", key: "includeOrg" },
+            { in: "query", key: "category" },
+            { in: "query", key: "reason" },
+            { in: "query", key: "type" },
+          ],
+        },
+      ],
+    );
     return (options?.client ?? client).get<
       GetMemberNotificationUnreadCountsResponses,
       GetMemberNotificationUnreadCountsErrors,
@@ -1988,6 +2011,7 @@ export class Notifications {
       responseStyle: "data",
       url: "/api/member/notifications/unread-counts",
       ...options,
+      ...params,
     });
   }
 
@@ -3028,17 +3052,35 @@ export class Content {
   }
 
   /**
-   * List a download's files in order
+   * List a download's files
    *
-   * Requires `downloads:read`.
+   * Requires `downloads:read`. Its ready files, each with its file's name, type and size and a signed link that saves it under its shown name, in the order they were put in unless `sort` says otherwise. `search` matches the display name and the filename. 404 for an unknown download.
    */
   public static listDownloadAssets<ThrowOnError extends boolean = false>(
     parameters: {
       downloadId: string;
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      sort?:
+        "position" | "-position" | "name" | "-name" | "size" | "-size" | "createdAt" | "-createdAt";
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListDownloadAssetsResponses, ListDownloadAssetsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "downloadId" }] }]);
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "downloadId" },
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "sort" },
+          ],
+        },
+      ],
+    );
     return (options?.client ?? client).get<
       ListDownloadAssetsResponses,
       ListDownloadAssetsErrors,
@@ -3395,7 +3437,7 @@ export class Content {
   /**
    * List a bundle's content
    *
-   * Requires `bundles:read`. In the order the content was added.
+   * Requires `bundles:read`. In the order the content was added. An item's title is null when you cannot read that item.
    */
   public static listBundleItems<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3874,15 +3916,32 @@ export class Content {
   /**
    * List the library files each activity of a course uses
    *
-   * Requires `courses:read`. One row per activity and file, as recorded when the activity was saved.
+   * Requires `courses:read`. One row per activity and file, as recorded when the activity was saved, in course order unless `sort` says otherwise. `search` matches the activity's title.
    */
   public static listActivityAssets<ThrowOnError extends boolean = false>(
     parameters: {
       courseId: string;
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      sort?: "position" | "-position" | "createdAt" | "-createdAt";
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListActivityAssetsResponses, ListActivityAssetsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "courseId" }] }]);
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "courseId" },
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "sort" },
+          ],
+        },
+      ],
+    );
     return (options?.client ?? client).get<
       ListActivityAssetsResponses,
       ListActivityAssetsErrors,
@@ -4594,17 +4653,39 @@ export class Communities {
   /**
    * List the spaces in a community
    *
-   * Requires one of `communities:read`, `communities:moderate`. Every space in order, with its topics and links.
+   * Requires one of `communities:read`, `communities:moderate`. The spaces with their topics and links, in the order members see them unless `sort` says otherwise. `search` matches the name and the description.
    */
   public static listCommunitySpaces<ThrowOnError extends boolean = false>(
     parameters: {
       communityId: string;
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      sort?:
+        | "position"
+        | "-position"
+        | "name"
+        | "-name"
+        | "createdAt"
+        | "-createdAt"
+        | "updatedAt"
+        | "-updatedAt";
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListCommunitySpacesResponses, ListCommunitySpacesErrors, ThrowOnError, "data"> {
     const params = buildClientParams(
       [parameters],
-      [{ args: [{ in: "path", key: "communityId" }] }],
+      [
+        {
+          args: [
+            { in: "path", key: "communityId" },
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "sort" },
+          ],
+        },
+      ],
     );
     return (options?.client ?? client).get<
       ListCommunitySpacesResponses,
@@ -5019,7 +5100,7 @@ export class Communities {
   /**
    * List the people who hold a community
    *
-   * Requires `access:read` on the community. Everyone with active access to the community, granted directly or through a bundle, paged, searched by name or email and sorted by name or email. 400 for an unknown sort; 404 when the community, or the `notInSpace` space in it, does not exist.
+   * Requires `access:read`. Everyone with active access to the community, granted directly or through a bundle, paged, searched by name or email and sorted by name or email. 400 for an unknown sort; 404 when the community, or the `notInSpace` space in it, does not exist.
    */
   public static listCommunityMembers<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5068,7 +5149,7 @@ export class Communities {
   /**
    * List the members, requests and invitations of a space
    *
-   * For a person who can open the space. Each place with the person who holds it, searched by name and filtered by status. A holder of `communities:moderate` on the community also sees requests to join, invitations and revoked places, and each person's email, and can search by email. People who open every space of the community through their role are not listed. 404 when you cannot open the space.
+   * For a person who can open the space. Each place with the person who holds it, searched by name and filtered by status. A holder of `communities:moderate` on the community also sees requests to join, invitations and revoked places, and each person's email, and can search by email. People who open every space of the community through their role are not listed. 400 for an unknown sort; 404 when you cannot open the space.
    */
   public static listCommunitySpaceMembers<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5386,7 +5467,7 @@ export class Communities {
   /**
    * List what awaits moderation in a community
    *
-   * Requires `communities:moderate` on the community, as a member of it. One paged list of posts awaiting review and of posts, comments and messages with open flags, each with its author and its flags, oldest first. Filter by space and kind; search their text. 404 when you cannot open the space.
+   * Requires `communities:moderate` on the community, as a member of it. One paged list of posts awaiting review and of posts, comments and messages with open flags, each with its author and its flags, oldest first. Filter by space and kind; search their text. 400 for an unknown sort; 404 when you cannot open the space.
    */
   public static listCommunityModerationItems<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5437,7 +5518,7 @@ export class Communities {
   /**
    * Summarize a community
    *
-   * Requires one of `communities:read`, `communities:moderate`, `access:read` on the community. How many spaces the community has (with `communities:read` or `communities:moderate`) and how many people have active access to it (with `access:read`); a part the caller cannot read is null. For a holder of `communities:moderate` who is a member of the community, also what awaits moderation: for each space they can open, how many posts await review and how many posts and comments carry open flags, and how many messages carry open flags; otherwise `moderation` is null. 404 for an unknown community.
+   * Requires `access:read`, or `communities:read` or `communities:moderate` on the community. How many spaces the community has (with `communities:read` or `communities:moderate`) and how many people have active access to it (with `access:read`); a part the caller cannot read is null. For a holder of `communities:moderate` who is a member of the community, also what awaits moderation: for each space they can open, how many posts await review and how many posts and comments carry open flags, and how many messages carry open flags; otherwise `moderation` is null. 404 for an unknown community.
    */
   public static getCommunitySummary<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5975,7 +6056,7 @@ export class Communities {
   /**
    * People in a community
    *
-   * For a member of the community: everyone who holds it or holds `communities:read` on it, with their public profile, whether they are team here and under which role name, and whether they open every space. 404 when the viewer is not a member.
+   * For a member of the community: everyone who holds it or holds `communities:read` on it, with their public profile, whether they are team here and under which role name, and whether they open every space. 400 for an unknown sort; 404 when the viewer is not a member.
    */
   public static getMemberCommunityDirectory<ThrowOnError extends boolean = false>(
     parameters: {
@@ -6022,7 +6103,7 @@ export class Communities {
   /**
    * List the members of a space
    *
-   * For anyone who can open the space. Each place with the person who holds it, searched by name and filtered by status. Members see the active places; holders of `communities:moderate` on the community also see requests, invitations and revoked places. Who opens every space holds no place, and is left out.
+   * For anyone who can open the space. Each place with the person who holds it, searched by name and filtered by status. Members see the active places; holders of `communities:moderate` on the community also see requests, invitations and revoked places. Who opens every space holds no place, and is left out. 400 for an unknown sort.
    */
   public static listSpaceMembers<ThrowOnError extends boolean = false>(
     parameters: {
@@ -6475,7 +6556,7 @@ export class Reporting {
   /**
    * Summarize a download
    *
-   * Requires `access:read` or `downloads:read` on the download. The people with active access to it, directly or through a bundle (with `access:read`), and the number and total size of its files (with `downloads:read`); a part the caller cannot read is null. 404 for an unknown download.
+   * Requires `access:read`, or `downloads:read` on the download. The people with active access to it, directly or through a bundle (with `access:read`), and the number and total size of its files (with `downloads:read`); a part the caller cannot read is null. 404 for an unknown download.
    */
   public static getDownloadSummary<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7048,17 +7129,35 @@ export class Events {
   }
 
   /**
-   * List an event's files in order
+   * List an event's files
    *
-   * Requires `events:read`.
+   * Requires `events:read`. Its ready files, each with its file's name, type and size and a signed link that saves it under its shown name, in the order they were put in unless `sort` says otherwise. `search` matches the display name and the filename. 404 for an unknown event.
    */
   public static listEventAssets<ThrowOnError extends boolean = false>(
     parameters: {
       eventId: string;
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      sort?:
+        "position" | "-position" | "name" | "-name" | "size" | "-size" | "createdAt" | "-createdAt";
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListEventAssetsResponses, ListEventAssetsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "eventId" }] }]);
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "eventId" },
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "sort" },
+          ],
+        },
+      ],
+    );
     return (options?.client ?? client).get<
       ListEventAssetsResponses,
       ListEventAssetsErrors,
@@ -7832,13 +7931,18 @@ export class Events {
   }
 
   /**
-   * List the files of an event you run, in order
+   * List the files of an event you run
    *
-   * Requires `events:read`.
+   * Requires `events:read`. Its ready files, each with its file's name, type and size and a signed link that saves it under its shown name, in the order they were put in unless `sort` says otherwise. `search` matches the display name and the filename. 404 for an unknown event.
    */
   public static listMemberEventAssets<ThrowOnError extends boolean = false>(
     parameters: {
       eventId: string;
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      sort?:
+        "position" | "-position" | "name" | "-name" | "size" | "-size" | "createdAt" | "-createdAt";
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<
@@ -7847,7 +7951,20 @@ export class Events {
     ThrowOnError,
     "data"
   > {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "eventId" }] }]);
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "eventId" },
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "sort" },
+          ],
+        },
+      ],
+    );
     return (options?.client ?? client).get<
       ListMemberEventAssetsResponses,
       ListMemberEventAssetsErrors,
@@ -8209,7 +8326,7 @@ export class Posts {
   /**
    * Published posts across the spaces you can open
    *
-   * For a member of the community. Pinned posts first, then newest first; search their titles and text. 404 when you are not a member.
+   * For a member of the community. Pinned posts first, then newest first; search their titles and text. 400 for an unknown sort; 404 when you are not a member.
    */
   public static getMemberFeed<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8251,7 +8368,7 @@ export class Posts {
   /**
    * Your own posts in a community, newest first
    *
-   * For a member of the community. Your posts in any status, drafts included, in the spaces you can open; search their titles and text. 404 when you are not a member.
+   * For a member of the community. Your posts in any status, drafts included, in the spaces you can open; search their titles and text. 400 for an unknown sort; 404 when you are not a member.
    */
   public static listOwnPosts<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8293,7 +8410,7 @@ export class Posts {
   /**
    * The posts you bookmarked in a community, newest bookmark first
    *
-   * For a member of the community. Only posts you can still read; search their titles and text. 404 when you are not a member.
+   * For a member of the community. Only posts you can still read; search their titles and text. 400 for an unknown sort; 404 when you are not a member.
    */
   public static listBookmarkedPosts<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8335,7 +8452,7 @@ export class Posts {
   /**
    * Published posts in a space
    *
-   * For anyone who can open the space (403 otherwise). Filter by `topicId`; an unknown topic is a 404.
+   * For anyone who can open the space (403 otherwise). Filter by `topicId`; an unknown topic is a 404. 400 for an unknown sort.
    */
   public static getSpaceFeed<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8381,7 +8498,7 @@ export class Posts {
   /**
    * List what awaits moderation in a community you moderate
    *
-   * For a moderator who is a member of the community. One paged list of posts awaiting review and of posts, comments and messages with open flags, each with its author and its flags, oldest first. Filter by space and kind; search their text. People carry no email.
+   * For a moderator who is a member of the community. One paged list of posts awaiting review and of posts, comments and messages with open flags, each with its author and its flags, oldest first. Filter by space and kind; search their text. People carry no email. 400 for an unknown sort.
    */
   public static listMemberModerationItems<ThrowOnError extends boolean = false>(
     parameters: {
@@ -9115,13 +9232,15 @@ export class Posts {
   /**
    * Read a post's comments
    *
-   * For anyone who can read the post. Pages by top-level comment, oldest first. Each page carries its top-level comments and all of their replies; `total` counts top-level comments.
+   * For anyone who can read the post. Pages by top-level comment, oldest first unless `sort=-createdAt`. Each page carries its top-level comments and all of their replies; `total` counts top-level comments. `search` keeps the top-level comments whose text, or the text of a reply you can read, matches; a removed comment never matches.
    */
   public static listPostComments<ThrowOnError extends boolean = false>(
     parameters: {
       postId: string;
       page?: number;
       pageSize?: number;
+      search?: string;
+      sort?: "createdAt" | "-createdAt";
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListPostCommentsResponses, ListPostCommentsErrors, ThrowOnError, "data"> {
@@ -9133,6 +9252,8 @@ export class Posts {
             { in: "path", key: "postId" },
             { in: "query", key: "page" },
             { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "sort" },
           ],
         },
       ],
@@ -9198,13 +9319,15 @@ export class Chats {
   /**
    * List your chats in a community
    *
-   * For a member of the community. Every chat you are in, with your unread count and its last message. `requests=true` lists only the pending message requests to you, `requests=false` everything else.
+   * For a member of the community. Every chat you are in, with your unread count and its last message, the chat changed last first. `requests=true` lists only the pending message requests to you, `requests=false` everything else. `search` matches the text of the messages you can read in the chat.
    */
   public static listMemberChats<ThrowOnError extends boolean = false>(
     parameters: {
       communityId: string;
       page?: number;
       pageSize?: number;
+      search?: string;
+      sort?: "updatedAt" | "-updatedAt" | "createdAt" | "-createdAt";
       requests?: string;
     },
     options?: Options<never, ThrowOnError>,
@@ -9217,6 +9340,8 @@ export class Chats {
             { in: "path", key: "communityId" },
             { in: "query", key: "page" },
             { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "sort" },
             { in: "query", key: "requests" },
           ],
         },
@@ -9555,15 +9680,17 @@ export class Chats {
   }
 
   /**
-   * Read the messages in a chat, newest first
+   * Read the messages in a chat
    *
-   * For a participant of the chat.
+   * For a participant of the chat. Newest first unless `sort=createdAt`. `search` matches the text of the messages; a deleted message matches only for a moderator of the community.
    */
   public static listChatMessages<ThrowOnError extends boolean = false>(
     parameters: {
       chatId: string;
       page?: number;
       pageSize?: number;
+      search?: string;
+      sort?: "createdAt" | "-createdAt";
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListChatMessagesResponses, ListChatMessagesErrors, ThrowOnError, "data"> {
@@ -9575,6 +9702,8 @@ export class Chats {
             { in: "path", key: "chatId" },
             { in: "query", key: "page" },
             { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "sort" },
           ],
         },
       ],
@@ -10154,13 +10283,15 @@ export class Discussion {
   /**
    * Read an activity's comments
    *
-   * For anyone who can open the course: through a grant, or with `courses:read` on it. Pages by top-level comment, oldest first. Each page carries its top-level comments and all of their replies; `total` counts top-level comments. Removed comments keep their place without their body. Empty when comments are off on the activity.
+   * For anyone who can open the course: through a grant, or with `courses:read` on it. Pages by top-level comment, oldest first unless `sort=-createdAt`. Each page carries its top-level comments and all of their replies; `total` counts top-level comments. Removed comments keep their place without their body. `search` keeps the top-level comments whose text, or the text of a reply you can read, matches; a removed comment never matches. Empty when comments are off on the activity.
    */
   public static listActivityComments<ThrowOnError extends boolean = false>(
     parameters: {
       activityId: string;
       page?: number;
       pageSize?: number;
+      search?: string;
+      sort?: "createdAt" | "-createdAt";
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<
@@ -10177,6 +10308,8 @@ export class Discussion {
             { in: "path", key: "activityId" },
             { in: "query", key: "page" },
             { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "sort" },
           ],
         },
       ],
@@ -10579,7 +10712,7 @@ export class Discussion {
   /**
    * List course comments for moderation
    *
-   * Requires `courses:moderate`. Comments on the activities of the courses you moderate, filtered by course, activity, author, status or open reports; each row carries the author's email and the open reports.
+   * Requires `courses:moderate`. Comments on the activities of the courses you moderate, filtered by course, activity, author, status or open reports; each row carries the author's email and the open reports. 400 for an unknown sort.
    */
   public static listComments<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -11040,7 +11173,7 @@ export class Entitlements {
   /**
    * List entitlements
    *
-   * Requires one of `access:read`, `progress:read`. `access:read` lists every grant, or the grants of the product `contentId` names when held on that product; `progress:read` on a course lists that course's grants when `contentId` names it. Each grant carries its holder as `person` and what it opens as `target`. Holder names and email need `people:read`, or `progress:read` on the course; an invited holder shows only the email of the organization's invite. The target's title is null when the caller cannot read that product or bundle. Searched by holder name or email and target title. 400 for an unknown sort.
+   * Requires one of `access:read`, `progress:read`. `access:read` lists every grant, or the grants of the product `contentId` names; `progress:read` on a course lists that course's grants when `contentId` names it. Each grant carries its holder as `person` and what it opens as `target`. Holder names and email need `people:read`, or `progress:read` on the course; an invited holder shows only the email of the organization's invite. The target's title is null when the caller cannot read that product or bundle. Searched by holder name or email and target title. 400 for an unknown sort.
    */
   public static listEntitlements<ThrowOnError extends boolean = false>(
     parameters?: {

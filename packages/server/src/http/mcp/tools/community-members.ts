@@ -34,6 +34,18 @@ export const communityMemberTools: Tool[] = [
       container.entitlements.listSpaceMembers(communityId, spaceId, query, caller.actor),
   }),
   defineTool({
+    name: 'get_space_summary',
+    title: 'Get space summary',
+    description:
+      'How many places a space has in each status: requested, invited, active and revoked. Needs communities:moderate on the community. People who open every space through their role are not counted.',
+    kind: 'read',
+    idempotent: true,
+    openWorld: false,
+    input: CommunitySpaceParam,
+    call: ({ communityId, spaceId }, { container, caller }) =>
+      container.entitlements.spaceSummary(communityId, spaceId, caller.actor),
+  }),
+  defineTool({
     name: 'add_space_member',
     title: 'Add space member',
     description:

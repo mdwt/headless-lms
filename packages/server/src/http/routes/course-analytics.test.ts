@@ -73,10 +73,12 @@ const admin = new AdminReportServiceImpl({
   },
   spaces: { everySpaceOpeners: async () => [] },
   comments: { commentCounts },
+  moderation: { moderationCounts: async () => null },
   events: { findEvent: async () => null },
   fileUrls: {
     publicImage: (orgId, ownerId, assetId) => `https://cdn.test/${orgId}/${ownerId}/${assetId}`,
   },
+  files: { fileLinks: async () => ({}) },
 });
 let actor: Actor = JAMES;
 

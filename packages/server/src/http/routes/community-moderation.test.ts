@@ -70,6 +70,14 @@ const container = {
         }
         return membersPage;
       }),
+      communitySummary: record('communitySummary', () => ({
+        spaces: 4,
+        members: 12,
+        moderation: {
+          spaces: [{ spaceId: 'spc_1', pendingPosts: 3, flaggedPosts: 1, flaggedComments: 0 }],
+          flaggedMessages: 2,
+        },
+      })),
     },
   },
   entitlements: {
@@ -101,14 +109,6 @@ const container = {
   },
   moderation: {
     listItems: record('listItems', () => ({ rows: [], total: 0, page: 1, pageSize: 20 })),
-    communitySummary: record('communitySummary', () => ({
-      spaces: 4,
-      members: 12,
-      moderation: {
-        spaces: [{ spaceId: 'spc_1', pendingPosts: 3, flaggedPosts: 1, flaggedComments: 0 }],
-        flaggedMessages: 2,
-      },
-    })),
     summary: record('moderationSummary', () => ({
       communities: [
         { communityId: 'cmy_1', title: 'Pottery club', spaces: 4, members: null, moderation: null },

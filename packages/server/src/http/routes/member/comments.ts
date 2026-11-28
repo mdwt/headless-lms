@@ -11,7 +11,7 @@ import {
   CommentView,
   DiscussionActivityParam,
   EditComment,
-  PageQuery,
+  CommentThreadsQuery,
   PostComment,
   Reactions,
   ReportComment,
@@ -39,9 +39,9 @@ export async function memberCommentsRoutes(
       tags,
       summary: "Read an activity's comments",
       description:
-        'For anyone who can open the course: through a grant, or with `courses:read` on it. Pages by top-level comment, oldest first. Each page carries its top-level comments and all of their replies; `total` counts top-level comments. Removed comments keep their place without their body. Empty when comments are off on the activity.',
+        'For anyone who can open the course: through a grant, or with `courses:read` on it. Pages by top-level comment, oldest first unless `sort=-createdAt`. Each page carries its top-level comments and all of their replies; `total` counts top-level comments. Removed comments keep their place without their body. `search` keeps the top-level comments whose text, or the text of a reply you can read, matches; a removed comment never matches. Empty when comments are off on the activity.',
       params: DiscussionActivityParam,
-      querystring: PageQuery,
+      querystring: CommentThreadsQuery,
       response: { 200: ActivityCommentsPage, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {

@@ -45,7 +45,7 @@ export async function communityModerationRoutes(
       operationId: 'listCommunityMembers',
       tags,
       summary: 'List the people who hold a community',
-      description: `Requires \`access:read\` on the community. Everyone with active access to the community, granted directly or through a bundle, paged, searched by name or email and sorted by name or email. 400 for an unknown sort; 404 when the community, or the \`notInSpace\` space in it, does not exist.`,
+      description: `Requires \`access:read\`. Everyone with active access to the community, granted directly or through a bundle, paged, searched by name or email and sorted by name or email. 400 for an unknown sort; 404 when the community, or the \`notInSpace\` space in it, does not exist.`,
       params: CommunityIdParam,
       querystring: CommunityMembersQuery,
       response: { 200: CommunityMembersPage, ...refusals(400, 403, 404) },
@@ -63,10 +63,10 @@ export async function communityModerationRoutes(
       operationId: 'listCommunitySpaceMembers',
       tags,
       summary: 'List the members, requests and invitations of a space',
-      description: `For a person who can open the space. Each place with the person who holds it, searched by name and filtered by status. A holder of \`communities:moderate\` on the community also sees requests to join, invitations and revoked places, and each person's email, and can search by email. People who open every space of the community through their role are not listed. 404 when you cannot open the space.`,
+      description: `For a person who can open the space. Each place with the person who holds it, searched by name and filtered by status. A holder of \`communities:moderate\` on the community also sees requests to join, invitations and revoked places, and each person's email, and can search by email. People who open every space of the community through their role are not listed. 400 for an unknown sort; 404 when you cannot open the space.`,
       params: CommunitySpaceParam,
       querystring: SpaceMembersQuery,
-      response: { 200: SpaceMembersPage, ...refusals(403, 404) },
+      response: { 200: SpaceMembersPage, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
@@ -217,10 +217,10 @@ export async function communityModerationRoutes(
       operationId: 'listCommunityModerationItems',
       tags,
       summary: 'List what awaits moderation in a community',
-      description: `Requires \`communities:moderate\` on the community, as a member of it. One paged list of posts awaiting review and of posts, comments and messages with open flags, each with its author and its flags, oldest first. Filter by space and kind; search their text. 404 when you cannot open the space.`,
+      description: `Requires \`communities:moderate\` on the community, as a member of it. One paged list of posts awaiting review and of posts, comments and messages with open flags, each with its author and its flags, oldest first. Filter by space and kind; search their text. 400 for an unknown sort; 404 when you cannot open the space.`,
       params: CommunityIdParam,
       querystring: ModerationItemsQuery,
-      response: { 200: ModerationItemsPage, ...refusals(403, 404) },
+      response: { 200: ModerationItemsPage, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
@@ -235,13 +235,13 @@ export async function communityModerationRoutes(
       operationId: 'getCommunitySummary',
       tags,
       summary: 'Summarize a community',
-      description: `Requires one of \`communities:read\`, \`communities:moderate\`, \`access:read\` on the community. How many spaces the community has (with \`communities:read\` or \`communities:moderate\`) and how many people have active access to it (with \`access:read\`); a part the caller cannot read is null. For a holder of \`communities:moderate\` who is a member of the community, also what awaits moderation: for each space they can open, how many posts await review and how many posts and comments carry open flags, and how many messages carry open flags; otherwise \`moderation\` is null. 404 for an unknown community.`,
+      description: `Requires \`access:read\`, or \`communities:read\` or \`communities:moderate\` on the community. How many spaces the community has (with \`communities:read\` or \`communities:moderate\`) and how many people have active access to it (with \`access:read\`); a part the caller cannot read is null. For a holder of \`communities:moderate\` who is a member of the community, also what awaits moderation: for each space they can open, how many posts await review and how many posts and comments carry open flags, and how many messages carry open flags; otherwise \`moderation\` is null. 404 for an unknown community.`,
       params: CommunityIdParam,
       response: { 200: CommunitySummary, ...refusals(403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return container.moderation.communitySummary(req.params.communityId, actor);
+      return container.reporting.admin.communitySummary(req.params.communityId, actor);
     },
   });
 

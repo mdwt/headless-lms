@@ -1593,17 +1593,18 @@ describe('permission checks', () => {
     expect(repo.list).toHaveBeenCalledTimes(1);
   });
 
-  it('lists the grants of a product with access:read on that product only', async () => {
+  it('lists the grants of a product with access:read and refuses someone who only reads the product', async () => {
     const { svc } = build();
-    const reader = actorWith({ orgId: 'org-1', content: { dl_1: ['access:read'] } });
+    const reader = actorWith({ orgId: 'org-1', org: ['access:read'] });
+    const author = actorWith({ orgId: 'org-1', content: { dl_1: ['downloads:read'] } });
     const query = { page: 1, pageSize: 20 };
     await expect(svc.list({ ...query, contentId: 'dl_1' }, reader)).resolves.toMatchObject({
       total: 1,
     });
-    await expect(svc.list({ ...query, contentId: 'dl_2' }, reader)).rejects.toBeInstanceOf(
+    await expect(svc.list(query, reader)).resolves.toMatchObject({ total: 1 });
+    await expect(svc.list({ ...query, contentId: 'dl_1' }, author)).rejects.toBeInstanceOf(
       ForbiddenError,
     );
-    await expect(svc.list(query, reader)).rejects.toBeInstanceOf(ForbiddenError);
   });
 
   it('names the people on grant rows only for an actor who may see them', async () => {
@@ -1960,7 +1961,7 @@ describe('holders passed to the repository', () => {
     expect(repo.grantedOrgUserIds).toHaveBeenCalledWith('org-1', ['crs_1', 'bnd_1']);
   });
 
-  it('counts the people holding a community, through its bundles too, with access:read on it', async () => {
+  it('counts the people holding a community, through its bundles too, with access:read', async () => {
     const content = fakeContent({
       listCommunitiesWithBundles: vi
         .fn()
@@ -1969,10 +1970,11 @@ describe('holders passed to the repository', () => {
         ]),
     });
     const { svc, repo } = build(fakeRepo(), content);
-    const reader = actorWith({ orgId: 'org-1', content: { cmy_1: ['access:read'] } });
+    const reader = actorWith({ orgId: 'org-1', org: ['access:read'] });
+    const host = actorWith({ orgId: 'org-1', content: { cmy_1: ['communities:read'] } });
     await expect(svc.countCommunityMembers('cmy_1', reader)).resolves.toBe(3);
     expect(repo.countGrantHolders).toHaveBeenCalledWith('org-1', ['cmy_1', 'bnd_1']);
-    await expect(svc.countCommunityMembers('cmy_2', reader)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(svc.countCommunityMembers('cmy_1', host)).rejects.toBeInstanceOf(ForbiddenError);
     vi.mocked(content.listCommunitiesWithBundles).mockResolvedValue([]);
     await expect(svc.countCommunityMembers('cmy_1', reader)).rejects.toBeInstanceOf(NotFoundError);
   });

@@ -9,6 +9,7 @@ import type {
   NotificationPage,
   NotificationsService,
   UnreadCounts,
+  UnreadFilter,
 } from '../ports.js';
 
 export type NotificationsServiceParams = {
@@ -40,11 +41,16 @@ export class NotificationsServiceImpl implements NotificationsService {
     return this.repo.findNotification(actor.orgId, actor.userId, notificationId);
   }
 
-  async unreadCounts(communityIds: string[], actor: MemberActor): Promise<UnreadCounts> {
+  async unreadCounts(
+    filter: UnreadFilter,
+    communityIds: string[],
+    actor: MemberActor,
+  ): Promise<UnreadCounts> {
     const ids = [...new Set(communityIds)];
-    const counts = await this.repo.unreadCounts(actor.orgId, actor.userId, ids);
+    const counts = await this.repo.unreadCounts(actor.orgId, actor.userId, filter, ids);
     const byCommunity = new Map(counts.communities.map((row) => [row.communityId, row.unread]));
     return {
+      unread: counts.unread,
       org: counts.org,
       communities: ids.map((communityId) => ({
         communityId,

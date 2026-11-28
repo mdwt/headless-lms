@@ -9,11 +9,14 @@ import {
 import type { UserSort } from '../../identity/index.js';
 import { parseSort } from '../../types/schemas/shared.js';
 import type { EventsService } from '../../content/index.js';
-import type { FileUrls } from '../../assets/index.js';
+import type { AssetFiles, FileUrls } from '../../assets/index.js';
+import type { DownloadFile, EventFile, LinkedFilesQuery } from '../../types/index.js';
+import { withFileLinks } from '../files.js';
 import type {
   CommunityAnalytics,
   CommunityMember,
   CommunityMembersQuery,
+  CommunitySummary,
   CourseAnalytics,
   CourseEnrollmentPoint,
   CourseLearner,
@@ -35,6 +38,7 @@ import type {
   AdminReportRepository,
   AdminReportService,
   CommentCountsReader,
+  ModerationCountsReader,
   PeopleReader,
   PermissionsReader,
   SpaceOpenersReader,
@@ -47,8 +51,10 @@ export type AdminReportServiceParams = {
   people: PeopleReader;
   spaces: SpaceOpenersReader;
   comments: CommentCountsReader;
+  moderation: ModerationCountsReader;
   events: Pick<EventsService, 'findEvent'>;
   fileUrls: Pick<FileUrls, 'publicImage'>;
+  files: Pick<AssetFiles, 'fileLinks'>;
 };
 
 export class AdminReportServiceImpl implements AdminReportService {
@@ -57,8 +63,10 @@ export class AdminReportServiceImpl implements AdminReportService {
   private readonly people: PeopleReader;
   private readonly spaces: SpaceOpenersReader;
   private readonly comments: CommentCountsReader;
+  private readonly moderation: ModerationCountsReader;
   private readonly events: Pick<EventsService, 'findEvent'>;
   private readonly fileUrls: Pick<FileUrls, 'publicImage'>;
+  private readonly files: Pick<AssetFiles, 'fileLinks'>;
 
   constructor(params: AdminReportServiceParams) {
     this.repo = params.repo;
@@ -66,8 +74,10 @@ export class AdminReportServiceImpl implements AdminReportService {
     this.people = params.people;
     this.spaces = params.spaces;
     this.comments = params.comments;
+    this.moderation = params.moderation;
     this.events = params.events;
     this.fileUrls = params.fileUrls;
+    this.files = params.files;
   }
 
   async overview(actor: Actor): Promise<OverviewStats> {
@@ -137,10 +147,10 @@ export class AdminReportServiceImpl implements AdminReportService {
   }
 
   async downloadSummary(downloadId: string, actor: Actor): Promise<DownloadSummary> {
-    const access = actor.permissions.has('access:read', downloadId);
+    const access = actor.permissions.has('access:read');
     const files = actor.permissions.has('downloads:read', downloadId);
     if (!access && !files) {
-      throw new ForbiddenError('You need access:read or downloads:read on this download');
+      throw new ForbiddenError('You need access:read, or downloads:read on this download');
     }
     const [people, totals] = await Promise.all([
       access ? this.repo.downloadAccessCount(actor.orgId, downloadId) : undefined,
@@ -156,11 +166,59 @@ export class AdminReportServiceImpl implements AdminReportService {
     };
   }
 
+  async downloadFiles(
+    downloadId: string,
+    query: LinkedFilesQuery,
+    actor: Actor,
+  ): Promise<Page<DownloadFile>> {
+    actor.permissions.require('downloads:read', downloadId);
+    const page = found(
+      await this.repo.downloadFiles(actor.orgId, downloadId, query),
+      'Download',
+      downloadId,
+    );
+    return withFileLinks(this.files, actor.orgId, page);
+  }
+
+  async eventFiles(
+    eventId: string,
+    query: LinkedFilesQuery,
+    actor: Actor,
+  ): Promise<Page<EventFile>> {
+    actor.permissions.require('events:read', eventId);
+    found(await this.events.findEvent(eventId, actor), 'Event', eventId);
+    return withFileLinks(
+      this.files,
+      actor.orgId,
+      await this.repo.eventFiles(actor.orgId, eventId, query),
+    );
+  }
+
+  async communitySummary(communityId: string, actor: Actor): Promise<CommunitySummary> {
+    const reads =
+      actor.permissions.has('communities:read', communityId) ||
+      actor.permissions.has('communities:moderate', communityId);
+    const access = actor.permissions.has('access:read');
+    if (!reads && !access) {
+      throw new ForbiddenError(
+        'You need access:read, or communities:read or communities:moderate on this community',
+      );
+    }
+    const [spaces, members, moderation] = await Promise.all([
+      reads ? this.repo.communitySpaceCount(actor.orgId, communityId) : undefined,
+      access ? this.repo.communityAccessCount(actor.orgId, communityId) : undefined,
+      this.moderation.moderationCounts(communityId, actor),
+    ]);
+    if (spaces === null || members === null) {
+      throw new NotFoundError('Community', communityId);
+    }
+    return { spaces: spaces ?? null, members: members ?? null, moderation };
+  }
+
   async listStudents(query: StudentsQuery, actor: Actor): Promise<Page<Student>> {
+    actor.permissions.require('people:read');
     if (query.withoutAccessTo) {
-      actor.permissions.require('access:read', query.withoutAccessTo);
-    } else {
-      actor.permissions.require('people:read');
+      actor.permissions.require('access:read');
     }
     const orgId = actor.orgId;
     const [people, invitedTeam] = await Promise.all([
@@ -205,7 +263,7 @@ export class AdminReportServiceImpl implements AdminReportService {
     query: CommunityMembersQuery,
     actor: Actor,
   ): Promise<Page<CommunityMember>> {
-    actor.permissions.require('access:read', communityId);
+    actor.permissions.require('access:read');
     const orgId = actor.orgId;
     if (
       query.notInSpace &&

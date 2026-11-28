@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/dialog";
 import { ApiError } from "@/lib/api/http";
 import { formatBytes } from "@/lib/format";
+import { appendPage, everyRow, type OrderedPage } from "@/lib/api/ordered-page";
 import type { DownloadAsset } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
@@ -45,6 +46,7 @@ import { confirmAssetAction, requestUploadAction } from "../../../media/actions"
 import { putToStorage } from "../../../media/upload-to-storage";
 import {
   addDownloadAssetAction,
+  downloadAssetsPageAction,
   removeDownloadAssetAction,
   renameDownloadAssetAction,
   reorderDownloadAssetsAction,
@@ -66,17 +68,19 @@ const DND_MODIFIERS = [restrictToVerticalAxis, restrictToParentElement];
 function AssetRow({
   asset,
   canEdit,
+  canReorder,
   onRename,
   onRemove,
 }: {
   asset: DownloadAsset;
   canEdit: boolean;
+  canReorder: boolean;
   onRename: (asset: DownloadAsset) => void;
   onRemove: (asset: DownloadAsset) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: asset.assetId,
-    disabled: !canEdit,
+    disabled: !canReorder,
   });
 
   return (
@@ -88,7 +92,7 @@ function AssetRow({
         isDragging && "relative z-10 shadow-lg",
       )}
     >
-      {canEdit ? (
+      {canReorder ? (
         <button
           type="button"
           aria-label="Reorder file"
@@ -216,15 +220,19 @@ export function DownloadAssetsPanel({
   canEdit,
 }: {
   downloadId: string;
-  assets: DownloadAsset[];
+  assets: OrderedPage<DownloadAsset>;
   canEdit: boolean;
 }) {
   const router = useRouter();
   const sensors = useDndSensors();
   const [isPending, startTransition] = useTransition();
   const [adding, setAdding] = useState(false);
-  const [assets, setAssets] = useState<DownloadAsset[]>(initialAssets);
-  const [serverAssets, setServerAssets] = useState<DownloadAsset[]>(initialAssets);
+  const [list, setList] = useState<OrderedPage<DownloadAsset>>(initialAssets);
+  const [serverAssets, setServerAssets] = useState<OrderedPage<DownloadAsset>>(initialAssets);
+  const [loadingMore, startLoadingMore] = useTransition();
+  const assets = list.rows;
+  const canReorder = canEdit && !list.more;
+  const setAssets = (rows: DownloadAsset[]) => setList(everyRow(rows));
   const [renaming, setRenaming] = useState<DownloadAsset | null>(null);
   const [removing, setRemoving] = useState<DownloadAsset | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -233,12 +241,23 @@ export function DownloadAssetsPanel({
   // after a revalidated Server Action streams new props down).
   if (initialAssets !== serverAssets) {
     setServerAssets(initialAssets);
-    setAssets(initialAssets);
+    setList(initialAssets);
+  }
+
+  function loadMore() {
+    startLoadingMore(async () => {
+      try {
+        const next = await downloadAssetsPageAction(downloadId, list.page + 1);
+        setList((current) => appendPage(current, next, (a) => a.assetId));
+      } catch (err) {
+        toast.error("Couldn't load more files", { description: (err as Error).message });
+      }
+    });
   }
 
   function handleDragEnd(e: DragEndEvent) {
     const { active, over } = e;
-    if (!over || active.id === over.id) return;
+    if (!canReorder || !over || active.id === over.id) return;
     const oldIndex = assets.findIndex((a) => a.assetId === active.id);
     const newIndex = assets.findIndex((a) => a.assetId === over.id);
     if (oldIndex === -1 || newIndex === -1) return;
@@ -357,6 +376,7 @@ export function DownloadAssetsPanel({
                     key={asset.assetId}
                     asset={asset}
                     canEdit={canEdit}
+                    canReorder={canReorder}
                     onRename={setRenaming}
                     onRemove={setRemoving}
                   />
@@ -364,6 +384,19 @@ export function DownloadAssetsPanel({
               </div>
             </SortableContext>
           </DndContext>
+
+          {list.more ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="w-fit"
+              disabled={loadingMore}
+              onClick={loadMore}
+            >
+              {loadingMore ? "Loading…" : "Show more files"}
+            </Button>
+          ) : null}
 
           {canEdit ? (
             <div className="pt-1">

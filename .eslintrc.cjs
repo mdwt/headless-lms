@@ -111,7 +111,7 @@ const REPOSITORY_SCHEMA = [
   { files: ["credentials.ts"], schema: ["credentials"], owner: "the credentials store" },
   { files: ["outbox.ts"], schema: ["outbox"], owner: "the outbox" },
   {
-    files: ["admin.ts", "member.ts", "event-reports.ts", "reporting-access.ts"],
+    files: ["admin.ts", "member.ts", "event-reports.ts", "reporting-access.ts", "linked-files.ts"],
     schema: [
       "organizations",
       "roles",

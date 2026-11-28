@@ -281,6 +281,15 @@ export type OwnPostSort = z.infer<typeof ownPostSortSchema>;
 export const bookmarkSortSchema = sortSchema(['bookmarkedAt']);
 export type BookmarkSort = z.infer<typeof bookmarkSortSchema>;
 
+export const chatSortSchema = sortSchema(['updatedAt', 'createdAt']);
+export type ChatSort = z.infer<typeof chatSortSchema>;
+
+export const messageSortSchema = sortSchema(['createdAt']);
+export type MessageSort = z.infer<typeof messageSortSchema>;
+
+export const commentThreadSortSchema = sortSchema(['createdAt']);
+export type CommentThreadSort = z.infer<typeof commentThreadSortSchema>;
+
 export const postReactionSchema = z
   .object({
     orgId: idSchema,

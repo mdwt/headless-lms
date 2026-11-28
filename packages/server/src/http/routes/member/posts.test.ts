@@ -90,6 +90,7 @@ const container = {
     resolveReports: record('resolveReports', undefined),
     restore: record('restoreComment', COMMENT_VIEW),
     approve: record('approveComment', COMMENT),
+    postComments: record('postComments', { rows: [], total: 0, page: 1, pageSize: 20 }),
   },
   moderation: {
     listMemberItems: record('listMemberItems', { rows: [], total: 0, page: 2, pageSize: 5 }),
@@ -210,6 +211,28 @@ describe('member post and comment routes', () => {
     expect(saved.json()).toEqual({ rows: [], total: 0, page: 1, pageSize: 20 });
     expect(last('listOwn')).toEqual(['cmy_1', { page: 2, pageSize: 5 }, ACTOR]);
     expect(last('listBookmarked')).toEqual(['cmy_1', { page: 1, pageSize: 20 }, ACTOR]);
+  });
+
+  it("pages, searches and sorts a post's comments, and refuses a sort outside the set", async () => {
+    const plain = await app.inject({ method: 'GET', url: '/api/member/posts/pst_1/comments' });
+    expect(plain.statusCode).toBe(200);
+    expect(last('postComments')).toEqual(['pst_1', { page: 1, pageSize: 20 }, ACTOR]);
+    await app.inject({
+      method: 'GET',
+      url: '/api/member/posts/pst_1/comments?page=3&pageSize=10&search=kiln&sort=-createdAt',
+    });
+    expect(last('postComments')).toEqual([
+      'pst_1',
+      { page: 3, pageSize: 10, search: 'kiln', sort: '-createdAt' },
+      ACTOR,
+    ]);
+    for (const query of ['sort=reactions', 'sort=updatedAt', 'replies=false']) {
+      const bad = await app.inject({
+        method: 'GET',
+        url: `/api/member/posts/pst_1/comments?${query}`,
+      });
+      expect(bad.statusCode, query).toBe(400);
+    }
   });
 
   it('unschedules a post for its author and answers 409 when it is not scheduled', async () => {

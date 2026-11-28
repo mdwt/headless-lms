@@ -14,13 +14,14 @@ import type {
   AuthorProfileReader,
   ChatService,
   CommunityAccess,
+  CommunityModerationCounts,
   CommunitySpaceCounter,
-  CommunitySummary,
   DiscussionRepository,
   ModerationFlag,
   ModerationItem,
   ModerationItemRef,
   ModerationItemsQuery,
+  ModeratedCommunitySummary,
   ModerationService,
   ModerationSummary,
   PostService,
@@ -92,19 +93,15 @@ export class ModerationServiceImpl implements ModerationService {
     );
   }
 
-  async communitySummary(communityId: string, actor: Actor): Promise<CommunitySummary> {
-    const reads =
-      actor.permissions.has('communities:read', communityId) ||
-      actor.permissions.has('communities:moderate', communityId);
-    const counts = actor.permissions.has('access:read', communityId);
-    if (!reads && !counts) {
-      throw new ForbiddenError(
-        'You need communities:read, communities:moderate or access:read on this community',
-      );
-    }
+  private async communitySummary(
+    communityId: string,
+    actor: Actor,
+  ): Promise<Omit<ModeratedCommunitySummary, 'communityId' | 'title'>> {
     const [spaces, members, moderation] = await Promise.all([
-      reads ? this.spaces.countSpaces(communityId, actor) : null,
-      counts ? this.access.countCommunityMembers(communityId, actor) : null,
+      this.spaces.countSpaces(communityId, actor),
+      actor.permissions.has('access:read')
+        ? this.access.countCommunityMembers(communityId, actor)
+        : null,
       this.moderationCounts(communityId, actor),
     ]);
     return { spaces, members, moderation };
@@ -135,10 +132,10 @@ export class ModerationServiceImpl implements ModerationService {
     };
   }
 
-  private async moderationCounts(
+  async moderationCounts(
     communityId: string,
     actor: Actor,
-  ): Promise<CommunitySummary['moderation']> {
+  ): Promise<CommunityModerationCounts | null> {
     if (
       !actor.permissions.has('communities:moderate', communityId) ||
       !(await this.access.isCommunityMember(communityId, actor))
@@ -207,7 +204,10 @@ export class ModerationServiceImpl implements ModerationService {
       page.rows.filter((row) => kinds.includes(row.kind)).map((row) => row.id);
     const commentIds = ids('flagged_comment');
     const messageIds = ids('flagged_message');
-    const [posts, postFlags, comments, commentFlags, messages] = await Promise.all([
+    const spaceIds = [
+      ...new Set(page.rows.flatMap((row) => (row.spaceId === null ? [] : [row.spaceId]))),
+    ];
+    const [posts, postFlags, comments, commentFlags, messages, spaceNames] = await Promise.all([
       this.posts.moderationPosts(communityId, ids('pending_post', 'flagged_post'), actor),
       this.repo.listOpenPostFlagsOn(orgId, ids('flagged_post')),
       this.repo.findComments(orgId, commentIds),
@@ -215,7 +215,17 @@ export class ModerationServiceImpl implements ModerationService {
       messageIds.length > 0
         ? this.chats.flaggedMessages(communityId, messageIds, actor)
         : Promise.resolve([]),
+      spaceIds.length > 0
+        ? this.spaces.spaceNames(communityId, spaceIds, actor)
+        : Promise.resolve<Record<string, string>>({}),
     ]);
+    const spaceName = (spaceId: string): string => {
+      const name = spaceNames[spaceId];
+      if (name === undefined) {
+        throw new NotFoundError('Space', spaceId);
+      }
+      return name;
+    };
     const people = [
       ...new Set([
         ...posts.map((post) => post.orgUserId),
@@ -263,6 +273,7 @@ export class ModerationServiceImpl implements ModerationService {
           return {
             kind: row.kind,
             spaceId: post.spaceId,
+            spaceName: spaceName(post.spaceId),
             createdAt: row.createdAt,
             post,
             person: person(post.orgUserId),
@@ -277,6 +288,7 @@ export class ModerationServiceImpl implements ModerationService {
           return {
             kind: row.kind,
             spaceId: row.spaceId,
+            spaceName: spaceName(row.spaceId),
             createdAt: row.createdAt,
             comment: {
               id: comment.id,
@@ -294,6 +306,7 @@ export class ModerationServiceImpl implements ModerationService {
         return {
           kind: row.kind,
           spaceId: null,
+          spaceName: null,
           createdAt: row.createdAt,
           message: entry.message,
           chat: entry.chat,

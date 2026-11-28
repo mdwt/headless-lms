@@ -61,6 +61,7 @@ function build(options: {
       downloads: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
       spaceMemberCounts: async () => ({}),
       eventAttendees: async () => ({ rows: [], total: 0, page: 1, pageSize: 10 }),
+      eventFiles: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
       eventFaces: async () => ({}),
       directEventGrants: async () => [],
       events: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
@@ -71,6 +72,7 @@ function build(options: {
     } as unknown as ContentServicePort,
     progress: {} as never,
     fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
+    files: { fileLinks: async () => ({}) },
     apps: { of: async () => [] },
     access: {
       isCommunityMember: async () => options.member ?? true,
@@ -90,9 +92,9 @@ function build(options: {
       listOrgUserIds: async () => [],
     },
     notifications: {
-      list: async () => ({ items: [], total: 0, unreadCount: 0 }),
+      list: async () => ({ items: [], total: 0 }),
       get: async () => null,
-      unreadCounts: async () => ({ org: 0, communities: [] }),
+      unreadCounts: async () => ({ unread: 0, org: 0, communities: [] }),
     },
     titles: {
       discussion: { titlesFor: async () => ({}) },

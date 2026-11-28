@@ -27,7 +27,7 @@ import type { Logger } from '../shared/ports.js';
 import { noopLogger } from '../shared/logger.js';
 
 /** Mirrors reporting/member: `settings.published === false` is the only draft signal. */
-function isActivityPublished(settings: unknown): boolean {
+export function isActivityPublished(settings: unknown): boolean {
   return (settings as { published?: boolean } | null)?.published !== false;
 }
 

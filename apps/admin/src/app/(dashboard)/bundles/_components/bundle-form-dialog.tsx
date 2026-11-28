@@ -11,6 +11,7 @@ import { Field } from "@/components/forms/field";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import type { BundleItem, BundleRow } from "@/lib/api/types";
+import { titleOf } from "@/lib/format";
 
 import { bundleItemsAction, createBundleAction, updateBundleAction } from "../actions";
 import { ContentMultiSelect } from "./content-multi-select";
@@ -168,7 +169,7 @@ export function BundleFormDialog({
                 disabled={isEdit && loadedItems === null}
                 known={(loadedItems ?? []).map((item) => ({
                   id: item.contentId,
-                  title: item.title,
+                  title: titleOf(item),
                   type: item.type,
                 }))}
               />

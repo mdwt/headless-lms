@@ -11,6 +11,7 @@ import {
   permissionSchema,
   patchCommunitySettingsInputSchema,
   setSpaceTopicsInputSchema,
+  spaceSortSchema,
   spaceViewSchema,
   memberSpaceMemberSortSchema,
   spaceMemberSchema,
@@ -53,6 +54,12 @@ export const PatchDmSettings = patchDmSettingsInputSchema;
 export const PatchCommunitySettings = patchCommunitySettingsInputSchema;
 export const DmSettings = dmSettingsSchema;
 export const SpaceDetail = spaceViewSchema;
+export const SpacesQuery = ListQuery.extend({
+  sort: spaceSortSchema
+    .optional()
+    .describe('Default `position`, the order members see the spaces in. Ties break on id.'),
+});
+export const SpacesPage = paginated(SpaceDetail);
 export const SpaceMember = spaceMemberSchema;
 export const SpaceMembersQuery = ListQuery.extend({
   sort: spaceMemberSortSchema

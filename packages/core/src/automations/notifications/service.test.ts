@@ -10,9 +10,9 @@ type Repo = NotificationsServiceParams['repo'];
 
 function fakeRepo(over: Partial<Repo> = {}): Repo {
   return {
-    listNotifications: vi.fn(async () => ({ items: [], total: 0, unreadCount: 0 })),
+    listNotifications: vi.fn(async () => ({ items: [], total: 0 })),
     findNotification: vi.fn(async () => null),
-    unreadCounts: vi.fn(async () => ({ org: 0, communities: [] })),
+    unreadCounts: vi.fn(async () => ({ unread: 0, org: 0, communities: [] })),
     markRead: vi.fn(async () => true),
     markAllRead: vi.fn(async () => 0),
     ...over,
@@ -58,19 +58,29 @@ describe('NotificationsService', () => {
   it('answers a count for every community asked, zero when none is unread', async () => {
     const repo = fakeRepo({
       unreadCounts: vi.fn(async () => ({
+        unread: 7,
         org: 2,
         communities: [{ communityId: 'cmy_2', unread: 4 }],
       })),
     });
     const svc = new NotificationsServiceImpl({ repo });
-    await expect(svc.unreadCounts(['cmy_1', 'cmy_2', 'cmy_1'], ACTOR)).resolves.toEqual({
+    await expect(svc.unreadCounts({}, ['cmy_1', 'cmy_2', 'cmy_1'], ACTOR)).resolves.toEqual({
+      unread: 7,
       org: 2,
       communities: [
         { communityId: 'cmy_1', unread: 0 },
         { communityId: 'cmy_2', unread: 4 },
       ],
     });
-    expect(repo.unreadCounts).toHaveBeenCalledWith('org_1', 'usr_1', ['cmy_1', 'cmy_2']);
+    expect(repo.unreadCounts).toHaveBeenCalledWith('org_1', 'usr_1', {}, ['cmy_1', 'cmy_2']);
+  });
+
+  it('counts with the filters it is given', async () => {
+    const repo = fakeRepo();
+    const svc = new NotificationsServiceImpl({ repo });
+    const filter = { communityId: 'cmy_1', includeOrg: true, category: ['mentions'] };
+    await svc.unreadCounts(filter, ['cmy_1'], ACTOR);
+    expect(repo.unreadCounts).toHaveBeenCalledWith('org_1', 'usr_1', filter, ['cmy_1']);
   });
 
   it('marks one read, and throws NotFoundError when it is not the person’s', async () => {

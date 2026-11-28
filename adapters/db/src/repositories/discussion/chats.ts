@@ -6,7 +6,7 @@ import type {
   ChatMemberStates,
   ChatUnread,
   ChatUnreadSummary,
-  FeedQuery,
+  MessagePageQuery,
   MessageReactions,
   PageQuery,
   ReactionChange,
@@ -31,7 +31,9 @@ import {
   messages,
   subscriptions,
 } from "../../schema/discussion.js";
+import { parseSort } from "@headless-lms/core/schemas";
 import { insertedRow } from "../inserted-row.js";
+import { contains, containsPattern } from "../contains.js";
 
 type ChatRow = typeof chats.$inferSelect;
 type ChatUserRow = typeof chatUsers.$inferSelect;
@@ -206,15 +208,25 @@ export async function listChatsForUser(
   orgId: string,
   communityId: string,
   orgUserId: string,
-  query: ChatListQuery,
+  query: ChatListQuery & { seesDeleted: boolean },
 ): Promise<Page<ChatInboxRow>> {
   const request = requestTo(orgUserId);
+  const term = query.search?.trim();
   const mine = and(
     eq(chatUsers.orgId, orgId),
     eq(chatUsers.communityId, communityId),
     eq(chatUsers.orgUserId, orgUserId),
     isNull(chatUsers.leftAt),
     query.requests === undefined ? undefined : query.requests ? request : sql`not ${request}`,
+    term
+      ? sql`exists (
+          select 1 from messages sm
+          where sm.org_id = ${chatUsers.orgId}
+            and sm.chat_id = ${chatUsers.chatId}
+            ${query.seesDeleted ? sql`` : sql`and sm.deleted_at is null`}
+            and sm.body ilike ${containsPattern(term)} escape '\\'
+        )`
+      : undefined,
   );
   const rows = await inbox(db, orgUserId, mine, query);
   const [{ total } = { total: 0 }] = await db
@@ -557,14 +569,21 @@ export async function listMessages(
   db: DbExecutor,
   orgId: string,
   chatId: string,
-  query: Pick<FeedQuery, "page" | "pageSize">,
+  query: MessagePageQuery,
 ): Promise<Page<Message>> {
-  const where = and(eq(messages.orgId, orgId), eq(messages.chatId, chatId));
+  const term = query.search?.trim();
+  const where = and(
+    eq(messages.orgId, orgId),
+    eq(messages.chatId, chatId),
+    term ? contains(messages.body, term) : undefined,
+    term && !query.seesDeleted ? isNull(messages.deletedAt) : undefined,
+  );
+  const order = query.sort === "createdAt" ? asc : desc;
   const rows = await db
     .select()
     .from(messages)
     .where(where)
-    .orderBy(desc(messages.createdAt), desc(messages.id))
+    .orderBy(order(messages.createdAt), order(messages.id))
     .limit(query.pageSize)
     .offset((query.page - 1) * query.pageSize);
   const [{ total } = { total: 0 }] = await db
@@ -1012,8 +1031,10 @@ async function inbox(
   db: DbExecutor,
   orgUserId: string,
   where: SQL | undefined,
-  query?: PageQuery,
+  query?: PageQuery & Pick<ChatListQuery, "sort">,
 ): Promise<Omit<ChatInboxRow, "participantIds">[]> {
+  const { field, direction } = parseSort(query?.sort ?? "-updatedAt");
+  const order = direction === "desc" ? desc : asc;
   const latest = db
     .select({
       id: messages.id,
@@ -1042,7 +1063,7 @@ async function inbox(
     .innerJoin(chats, and(eq(chats.orgId, chatUsers.orgId), eq(chats.id, chatUsers.chatId)))
     .leftJoinLateral(latest, sql`true`)
     .where(where)
-    .orderBy(desc(chats.updatedAt), desc(chats.id));
+    .orderBy(order(field === "createdAt" ? chats.createdAt : chats.updatedAt), order(chats.id));
   const rows = query
     ? await select.limit(query.pageSize).offset((query.page - 1) * query.pageSize)
     : await select.limit(1);

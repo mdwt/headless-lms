@@ -26,4 +26,5 @@ INSERT INTO "progress_records" ("org_id", "id", "org_user_id", "target_type", "t
   FROM "course_record_backfill" b
   ON CONFLICT ("org_id", "org_user_id", "target_type", "target_id") DO NOTHING;--> statement-breakpoint
 CREATE INDEX "activities_course_idx" ON "activities" USING btree ("org_id","course_id");--> statement-breakpoint
-CREATE INDEX "entitlements_content_status_idx" ON "entitlements" USING btree ("org_id","content_id","status","expires_at");
+CREATE INDEX "entitlements_content_status_idx" ON "entitlements" USING btree ("org_id","content_id","status","expires_at");--> statement-breakpoint
+DROP INDEX "entitlements_content_idx";

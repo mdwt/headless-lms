@@ -17,7 +17,7 @@ import {
   DirectChatParam,
   EditMessage,
   FlagReason,
-  PageQuery,
+  MessagesQuery,
   MarkRead,
   MessageFlag,
   MessageIdParam,
@@ -48,10 +48,10 @@ export async function memberChatRoutes(app: FastifyInstance, container: Containe
       tags,
       summary: 'List your chats in a community',
       description:
-        'For a member of the community. Every chat you are in, with your unread count and its last message. `requests=true` lists only the pending message requests to you, `requests=false` everything else.',
+        'For a member of the community. Every chat you are in, with your unread count and its last message, the chat changed last first. `requests=true` lists only the pending message requests to you, `requests=false` everything else. `search` matches the text of the messages you can read in the chat.',
       params: CommunityParam,
       querystring: ChatListQuery,
-      response: { 200: ChatsPage, ...refusals(403, 404) },
+      response: { 200: ChatsPage, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
@@ -258,11 +258,12 @@ export async function memberChatRoutes(app: FastifyInstance, container: Containe
     schema: {
       operationId: 'listChatMessages',
       tags,
-      summary: 'Read the messages in a chat, newest first',
-      description: 'For a participant of the chat.',
+      summary: 'Read the messages in a chat',
+      description:
+        'For a participant of the chat. Newest first unless `sort=createdAt`. `search` matches the text of the messages; a deleted message matches only for a moderator of the community.',
       params: ChatIdParam,
-      querystring: PageQuery,
-      response: { 200: MessagesPage, ...refusals(403, 404) },
+      querystring: MessagesQuery,
+      response: { 200: MessagesPage, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);

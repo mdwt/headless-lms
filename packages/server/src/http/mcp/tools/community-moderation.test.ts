@@ -16,7 +16,7 @@ const cases: ToolCase[] = [
   {
     tool: 'get_community_summary',
     args: { communityId: 'cmy_1' },
-    service: 'moderation.communitySummary',
+    service: 'reporting.admin.communitySummary',
     expected: ['cmy_1', OWNER],
   },
   {

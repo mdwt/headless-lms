@@ -181,6 +181,24 @@ export interface DownloadSummary {
   size: number | null;
 }
 
+export interface SpaceModerationCounts {
+  spaceId: string;
+  pendingPosts: number;
+  flaggedPosts: number;
+  flaggedComments: number;
+}
+
+export interface CommunityModerationCounts {
+  spaces: SpaceModerationCounts[];
+  flaggedMessages: number;
+}
+
+export interface CommunitySummary {
+  spaces: number | null;
+  members: number | null;
+  moderation: CommunityModerationCounts | null;
+}
+
 export interface DownloadFileTotals {
   files: number;
   size: number;

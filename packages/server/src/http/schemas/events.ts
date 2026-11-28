@@ -39,6 +39,7 @@ export type Event = z.infer<typeof Event>;
 
 export const EventFile = eventFileSchema;
 export type EventFile = z.infer<typeof EventFile>;
+export const EventFilesPage = paginated(EventFile);
 
 const EventTitle = z.string().trim().min(1).max(120);
 const EventDescription = z.string().max(5_000).describe('Markdown');

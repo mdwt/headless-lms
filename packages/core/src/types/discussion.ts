@@ -48,6 +48,9 @@ export type {
   FeedSort,
   OwnPostSort,
   BookmarkSort,
+  ChatSort,
+  MessageSort,
+  CommentThreadSort,
 } from './schemas/discussion.js';
 import type { CommentStatus } from './schemas/discussion.js';
 

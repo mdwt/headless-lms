@@ -18,7 +18,10 @@ import type {
   MessageFlagResolution,
   MessageView,
   BookmarkSort,
+  ChatSort,
+  CommentThreadSort,
   FeedSort,
+  MessageSort,
   OwnPostSort,
   ModerationItemKind,
   ModerationSort,
@@ -105,14 +108,22 @@ export interface DiscussionService {
   publish(commentId: string, within: CommentWithin, actor: Actor): Promise<Comment>;
 
   /** The activity's comments as this reader may see them. */
-  activityComments(activityId: string, query: PageQuery, actor: Actor): Promise<Page<CommentView>>;
+  activityComments(
+    activityId: string,
+    query: CommentThreadsPageQuery,
+    actor: Actor,
+  ): Promise<Page<CommentView>>;
 
   activityCommentSettings(activityId: string, actor: Actor): Promise<CommentsConfig>;
 
   activityCommentSummary(activityId: string, actor: Actor): Promise<ActivityCommentSummary>;
 
   /** One page of top-level comments, oldest first, each with its replies. */
-  postComments(postId: string, query: PageQuery, actor: Actor): Promise<Page<CommentView>>;
+  postComments(
+    postId: string,
+    query: CommentThreadsPageQuery,
+    actor: Actor,
+  ): Promise<Page<CommentView>>;
 
   /** The lesson comments of the courses the actor moderates, filtered. Rows
    *  carry the author's email and a removed comment's body. */
@@ -321,7 +332,7 @@ export interface DiscussionRepository {
     orgId: string,
     communityId: string,
     orgUserId: string,
-    query: ChatListQuery,
+    query: ChatListQuery & { seesDeleted: boolean },
   ): Promise<Page<ChatInboxRow>>;
   /** The member's inbox row for one chat they are in, or null. */
   chatInboxRow(orgId: string, chatId: string, orgUserId: string): Promise<ChatInboxRow | null>;
@@ -365,11 +376,7 @@ export interface DiscussionRepository {
     patch: Partial<Pick<Message, 'body' | 'editedAt' | 'deletedAt'>>,
   ): Promise<Message | null>;
   findMessage(orgId: string, id: string): Promise<Message | null>;
-  listMessages(
-    orgId: string,
-    chatId: string,
-    query: Pick<FeedQuery, 'page' | 'pageSize'>,
-  ): Promise<Page<Message>>;
+  listMessages(orgId: string, chatId: string, query: MessagePageQuery): Promise<Page<Message>>;
   attachToMessage(
     orgId: string,
     communityId: string,
@@ -559,9 +566,23 @@ export interface ActivityCommentSummary {
   comments: number;
 }
 
-export interface CommentThreadsQuery extends PageQuery {
+export interface CommentThreadsPageQuery extends PageQuery {
+  search?: string | undefined;
+  sort?: CommentThreadSort | undefined;
+}
+
+export interface CommentThreadsQuery extends CommentThreadsPageQuery {
   viewerId: string;
   seesHeld: boolean;
+}
+
+export interface MessagesQuery extends PageQuery {
+  search?: string | undefined;
+  sort?: MessageSort | undefined;
+}
+
+export interface MessagePageQuery extends MessagesQuery {
+  seesDeleted: boolean;
 }
 
 export interface BookmarkQuery extends BookmarksQuery {
@@ -619,16 +640,19 @@ export type ModerationItem<P = Person> =
   | (ModerationItemBase<P> & {
       kind: 'pending_post' | 'flagged_post';
       spaceId: string;
+      spaceName: string;
       post: PostView;
     })
   | (ModerationItemBase<P> & {
       kind: 'flagged_comment';
       spaceId: string;
+      spaceName: string;
       comment: ModerationComment;
     })
   | (ModerationItemBase<P> & {
       kind: 'flagged_message';
       spaceId: null;
+      spaceName: null;
       message: MessageView;
       chat: ModerationChat;
     });
@@ -642,18 +666,17 @@ export interface SpaceModerationCounts {
   flaggedComments: number;
 }
 
-export interface CommunitySummary {
-  spaces: number | null;
-  members: number | null;
-  moderation: {
-    spaces: SpaceModerationCounts[];
-    flaggedMessages: number;
-  } | null;
+export interface CommunityModerationCounts {
+  spaces: SpaceModerationCounts[];
+  flaggedMessages: number;
 }
 
-export interface ModeratedCommunitySummary extends CommunitySummary {
+export interface ModeratedCommunitySummary {
   communityId: string;
   title: string;
+  spaces: number | null;
+  members: number | null;
+  moderation: CommunityModerationCounts | null;
 }
 
 export interface ModerationSummary {
@@ -662,6 +685,11 @@ export interface ModerationSummary {
 
 export interface CommunitySpaceCounter {
   countSpaces(communityId: string, actor: Actor): Promise<number>;
+  spaceNames(
+    communityId: string,
+    spaceIds: string[],
+    actor: Actor,
+  ): Promise<Record<string, string>>;
   listContentTitles(
     orgId: string,
     query: { ids?: string[]; type?: ('community' | 'course' | 'download' | 'event' | 'bundle')[] },
@@ -679,7 +707,7 @@ export interface ModerationService {
     query: ModerationItemsQuery,
     actor: Actor,
   ): Promise<Page<ModerationItem<CommentAuthor>>>;
-  communitySummary(communityId: string, actor: Actor): Promise<CommunitySummary>;
+  moderationCounts(communityId: string, actor: Actor): Promise<CommunityModerationCounts | null>;
   summary(actor: Actor): Promise<ModerationSummary>;
 }
 
@@ -799,6 +827,8 @@ export type ChatInboxRow = Omit<ChatListItem, 'subscription' | 'participants'>;
  *  everything else, omitted for every chat. */
 export interface ChatListQuery extends PageQuery {
   requests?: boolean;
+  search?: string | undefined;
+  sort?: ChatSort | undefined;
 }
 
 export interface ReactionChange {
@@ -901,11 +931,7 @@ export interface ChatService extends ChatLiveReads {
   findMessage(orgId: string, messageId: string): Promise<Message | null>;
   isBlocked(orgId: string, communityId: string, a: string, b: string): Promise<boolean>;
   titlesFor(chatIds: string[], actor: Actor): Promise<Record<string, string>>;
-  messages(
-    chatId: string,
-    query: Pick<FeedQuery, 'page' | 'pageSize'>,
-    actor: Actor,
-  ): Promise<Page<MessageView>>;
+  messages(chatId: string, query: MessagesQuery, actor: Actor): Promise<Page<MessageView>>;
   flaggedMessages(
     communityId: string,
     messageIds: string[],

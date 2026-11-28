@@ -27,9 +27,9 @@ export async function discussionRoutes(app: FastifyInstance, container: Containe
       operationId: 'listComments',
       tags: ['Discussion'],
       summary: 'List course comments for moderation',
-      description: `Requires \`courses:moderate\`. Comments on the activities of the courses you moderate, filtered by course, activity, author, status or open reports; each row carries the author's email and the open reports.`,
+      description: `Requires \`courses:moderate\`. Comments on the activities of the courses you moderate, filtered by course, activity, author, status or open reports; each row carries the author's email and the open reports. 400 for an unknown sort.`,
       querystring: CommentsQuery,
-      response: { 200: CommentsPage, ...refusals(403) },
+      response: { 200: CommentsPage, ...refusals(400, 403) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);

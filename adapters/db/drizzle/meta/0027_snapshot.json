@@ -2965,27 +2965,6 @@
         }
       },
       "indexes": {
-        "entitlements_content_idx": {
-          "name": "entitlements_content_idx",
-          "columns": [
-            {
-              "expression": "org_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "content_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "entitlements_content_status_idx": {
           "name": "entitlements_content_status_idx",
           "columns": [

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ConflictError,
   ForbiddenError,
@@ -329,7 +329,14 @@ function harness(options?: {
             chat.orgId === orgId &&
             chat.communityId === communityId &&
             activeIn(chat.id, orgUserId) &&
-            (query.requests === undefined || isRequestTo(chat, orgUserId) === query.requests),
+            (query.requests === undefined || isRequestTo(chat, orgUserId) === query.requests) &&
+            (!query.search ||
+              messages.some(
+                (message) =>
+                  message.chatId === chat.id &&
+                  message.body.toLowerCase().includes(query.search!.toLowerCase()) &&
+                  (message.deletedAt === null || query.seesDeleted),
+              )),
         )
         .map((chat) => inboxRowOf(chat, orgUserId));
       const from = (query.page - 1) * query.pageSize;
@@ -460,9 +467,20 @@ function harness(options?: {
       return message ? { ...message } : null;
     },
     async listMessages(orgId, chatId, query) {
+      const term = query.search?.trim().toLowerCase();
       const matched = messages
-        .filter((row) => row.orgId === orgId && row.chatId === chatId)
+        .filter(
+          (row) =>
+            row.orgId === orgId &&
+            row.chatId === chatId &&
+            (!term ||
+              (row.body.toLowerCase().includes(term) &&
+                (row.deletedAt === null || query.seesDeleted))),
+        )
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1));
+      if (query.sort === 'createdAt') {
+        matched.reverse();
+      }
       const start = (query.page - 1) * query.pageSize;
       const page: Page<Message> = {
         rows: matched.slice(start, start + query.pageSize).map((row) => ({ ...row })),
@@ -1449,6 +1467,60 @@ describe('chats', () => {
     await expect(svc.messages(chat.id, { page: 1, pageSize: 20 }, moderator)).rejects.toThrow(
       'You are not in this chat',
     );
+  });
+
+  it('searches the messages of a chat, a deleted one only for a moderator, oldest first when asked', async () => {
+    const { svc } = harness({ settings: { firstMessageIsRequest: false } });
+    const chat = await svc.startDirect(
+      { communityId: COMMUNITY, orgUserId: emma.id, body: 'Pottery on Friday?', assetIds: [] },
+      member,
+    );
+    vi.useFakeTimers({ now: Date.now() + 1000, toFake: ['Date'] });
+    try {
+      await svc.send(chat.id, messageInput('Friday works'), emma);
+      vi.setSystemTime(Date.now() + 1000);
+      const removed = await svc.send(chat.id, messageInput('Friday is my secret'), member);
+      await svc.deleteMessage(removed.id, member);
+    } finally {
+      vi.useRealTimers();
+    }
+    const query = { page: 1, pageSize: 20, search: 'friday' };
+
+    const seen = await svc.messages(chat.id, query, member);
+    expect(seen.rows.map((row) => row.body)).toEqual(['Friday works', 'Pottery on Friday?']);
+    expect(seen.total).toBe(2);
+    const oldest = await svc.messages(chat.id, { ...query, sort: 'createdAt' }, member);
+    expect(oldest.rows.map((row) => row.body)).toEqual(['Pottery on Friday?', 'Friday works']);
+    const moderated = await svc.messages(chat.id, query, emma);
+    expect(moderated.rows.map((row) => row.body)).toEqual([
+      'Friday is my secret',
+      'Friday works',
+      'Pottery on Friday?',
+    ]);
+  });
+
+  it('searches the chats by the messages a member can read', async () => {
+    const { svc } = harness({ settings: { firstMessageIsRequest: false } });
+    const pottery = await svc.startDirect(
+      { communityId: COMMUNITY, orgUserId: emma.id, body: 'Pottery on Friday?', assetIds: [] },
+      member,
+    );
+    const secret = await svc.startDirect(
+      { communityId: COMMUNITY, orgUserId: other.id, body: null, assetIds: [] },
+      member,
+    );
+    const hidden = await svc.send(secret.id, messageInput('Friday secret'), member);
+    await svc.deleteMessage(hidden.id, member);
+    await svc.startDirect(
+      { communityId: COMMUNITY, orgUserId: other.id, body: null, assetIds: [] },
+      emma,
+    );
+
+    const found = await svc.listChats(COMMUNITY, { ...PAGE, search: 'friday' }, member);
+    expect(found.rows.map((row) => row.chat.id)).toEqual([pottery.id]);
+    expect(found.total).toBe(1);
+    const moderated = await svc.listChats(COMMUNITY, { ...PAGE, search: 'friday' }, emma);
+    expect(moderated.rows.map((row) => row.chat.id)).toEqual([pottery.id]);
   });
 
   it('rejoins a direct chat the member left and delivers the new body', async () => {

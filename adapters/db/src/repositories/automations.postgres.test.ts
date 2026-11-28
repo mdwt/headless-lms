@@ -439,11 +439,12 @@ describe.skipIf(!url)("DrizzleAutomationsRepository on Postgres", () => {
     await repo.insertNotifications(org, [...own, notification({ userId: sarah.user })], []);
 
     const page = await repo.listNotifications(org, james.user, {}, { page: 1, pageSize: 1 });
-    expect(page).toMatchObject({ total: 2, unreadCount: 2 });
+    expect(page).toEqual({ items: [expect.objectContaining({ id: own[1]!.id })], total: 2 });
     expect(page.items.map((item) => item.id)).toEqual([own[1]!.id]);
     await expect(repo.findNotification(org, james.user, own[2]!.id)).resolves.toBeNull();
     await expect(repo.findNotification(org, sarah.user, own[0]!.id)).resolves.toBeNull();
-    await expect(repo.unreadCounts(org, james.user, [])).resolves.toEqual({
+    await expect(repo.unreadCounts(org, james.user, {}, [])).resolves.toEqual({
+      unread: 2,
       org: 2,
       communities: [],
     });
@@ -459,11 +460,102 @@ describe.skipIf(!url)("DrizzleAutomationsRepository on Postgres", () => {
     await expect(
       repo.markAllRead(org, james.user, { category: ["new_posts"] }, first),
     ).resolves.toBe(1);
-    await expect(repo.unreadCounts(org, james.user, [])).resolves.toEqual({
+    await expect(repo.unreadCounts(org, james.user, {}, [])).resolves.toEqual({
+      unread: 0,
       org: 0,
       communities: [],
     });
-    expect((await repo.unreadCounts(org, sarah.user, [])).org).toBeGreaterThan(0);
+    expect((await repo.unreadCounts(org, sarah.user, {}, [])).org).toBeGreaterThan(0);
+  });
+
+  it("counts the unread notifications matching the list's filters, by place", async () => {
+    const lucy = { user: genId("user") };
+    await pool.query("insert into users (id, email) values ($1, $2)", [
+      lucy.user,
+      `${lucy.user}@test`,
+    ]);
+    await pool.query("insert into org_users (org_id, id, user_id) values ($1, $2, $3)", [
+      org,
+      genId("orgUser"),
+      lucy.user,
+    ]);
+    const [spring, autumn, closed] = [genId("community"), genId("community"), genId("community")];
+    for (const id of [spring, autumn, closed]) {
+      await pool.query(
+        "insert into content_items (org_id, id, type) values ($1, $2, 'community')",
+        [org, id],
+      );
+      await pool.query(
+        "insert into communities (org_id, id, title, slug) values ($1, $2, 'Cohort', $2)",
+        [org, id],
+      );
+    }
+    const at = (communityId: string | null, over: Partial<NewNotification> = {}) =>
+      notification({
+        userId: lucy.user,
+        communityId,
+        scope: communityId ? "community" : "org",
+        ...over,
+      });
+    const rows = [
+      at(null),
+      at(null, { category: "new_posts", type: "post.published", reasons: ["space_member"] }),
+      at(spring),
+      at(spring, { category: "comments", type: "comment.created", reasons: ["comment_author"] }),
+      at(spring, { category: "comments", reasons: ["thread_participant"] }),
+      at(autumn, { category: "new_posts" }),
+      at(closed),
+    ];
+    await repo.insertNotifications(org, rows, []);
+    await repo.markRead(org, lucy.user, rows[4]!.id, new Date());
+
+    const open = [spring, autumn];
+    await expect(repo.unreadCounts(org, lucy.user, {}, open)).resolves.toEqual({
+      unread: 6,
+      org: 2,
+      communities: expect.arrayContaining([
+        { communityId: spring, unread: 2 },
+        { communityId: autumn, unread: 1 },
+      ]),
+    });
+    const mentionsHere = await repo.unreadCounts(
+      org,
+      lucy.user,
+      { communityId: spring, includeOrg: true, category: ["mentions"] },
+      open,
+    );
+    expect(mentionsHere).toEqual({
+      unread: 2,
+      org: 1,
+      communities: [{ communityId: spring, unread: 1 }],
+    });
+    const threads = await repo.unreadCounts(
+      org,
+      lucy.user,
+      { reason: ["comment_author", "thread_participant"] },
+      open,
+    );
+    expect(threads.unread).toBe(1);
+    expect(
+      (await repo.unreadCounts(org, lucy.user, { scope: "org", type: ["post.published"] }, open))
+        .unread,
+    ).toBe(1);
+    for (const filter of [
+      {},
+      { communityId: spring, includeOrg: true, category: ["mentions"] },
+      { scope: "community" as const, category: ["new_posts"] },
+    ]) {
+      const unread = await repo.listNotifications(
+        org,
+        lucy.user,
+        { ...filter, unread: true },
+        { page: 1, pageSize: 1 },
+      );
+      expect(
+        (await repo.unreadCounts(org, lucy.user, filter, open)).unread,
+        JSON.stringify(filter),
+      ).toBe(unread.total);
+    }
   });
 
   it("searches the person's notifications by the text stored with them and sorts by date", async () => {
@@ -502,7 +594,7 @@ describe.skipIf(!url)("DrizzleAutomationsRepository on Postgres", () => {
       {},
       { page: 1, pageSize: 20, search: "emma" },
     );
-    expect(emma).toMatchObject({ total: 2, unreadCount: 2 });
+    expect(emma.total).toBe(2);
     expect(ids(emma)).toEqual([rows[1]!.id, rows[0]!.id]);
     const oldest = await repo.listNotifications(
       org,

@@ -55,6 +55,8 @@ import type {
   ListCommunitiesQuery,
   ListCoursesQuery,
   ListDownloadsQuery,
+  ListSpacesQuery,
+  ActivityAssetsQuery,
   ListEventsQuery,
   Page,
   PatchCommunitySettingsInput,
@@ -682,9 +684,13 @@ export class ContentService
       actor.permissions.has('courses:read', activity.courseId),
     );
   }
-  async listCourseActivityAssets(courseId: string, actor: Actor): Promise<ActivityAsset[]> {
+  async listCourseActivityAssets(
+    courseId: string,
+    query: ActivityAssetsQuery,
+    actor: Actor,
+  ): Promise<Page<ActivityAsset>> {
     this.require(actor, 'courses:read', courseId);
-    return this.repo.listActivityAssetsForCourse(actor.orgId, courseId);
+    return this.repo.activityAssetPage(actor.orgId, courseId, query);
   }
   async getActivity(activityId: string, actor: Actor): Promise<Activity | null> {
     const activity = await this.repo.findActivity(actor.orgId, activityId);
@@ -864,7 +870,7 @@ export class ContentService
       );
       const events: NewDomainEvent[] = [
         activityId
-          ? contentEvents.activityUpdated.make({ orgId, data: saved })
+          ? contentEvents.activityUpdated.make({ orgId, data: { ...saved, wasPublished } })
           : contentEvents.activityCreated.make({ orgId, data: saved }),
       ];
       if (!wasPublished && isPublishedActivity(saved.settings)) {
@@ -1383,15 +1389,6 @@ export class ContentService
     }
   }
 
-  async listEventAssets(eventId: string, actor: Actor): Promise<EventFile[]> {
-    this.require(actor, 'events:read', eventId);
-    const orgId = actor.orgId;
-    if (!(await this.repo.findEventById(orgId, eventId))) {
-      throw new NotFoundError('Event', eventId);
-    }
-    return this.eventFiles(orgId, await this.repo.listEventAssets(orgId, eventId));
-  }
-
   async eventFilesFor(eventIds: string[], actor: Actor): Promise<Record<string, EventFile[]>> {
     for (const id of eventIds) {
       this.require(actor, 'events:read', id);
@@ -1588,7 +1585,14 @@ export class ContentService
     actor: Actor,
   ): Promise<Page<BundleItemView>> {
     this.require(actor, 'bundles:read');
-    return this.repo.listBundleItemPage(actor.orgId, bundleId, query);
+    const page = await this.repo.listBundleItemPage(actor.orgId, bundleId, query);
+    return {
+      ...page,
+      rows: page.rows.map((item) => ({
+        ...item,
+        title: readsContent(actor.permissions, item.type, item.contentId) ? item.title : null,
+      })),
+    };
   }
 
   async addBundleItem(bundleId: string, contentId: string, actor: Actor): Promise<BundleItem[]> {
@@ -1724,6 +1728,23 @@ export class ContentService
     return this.spaceViews(spaces, community.status === 'published', actor);
   }
 
+  async listSpacePage(
+    communityId: string,
+    query: ListSpacesQuery,
+    actor: Actor,
+  ): Promise<Page<SpaceView>> {
+    this.requireAny(actor, COMMUNITY_READERS, communityId);
+    const community = await this.repo.findCommunityById(actor.orgId, communityId);
+    if (!community) {
+      throw new NotFoundError('Community', communityId);
+    }
+    const page = await this.repo.listSpacePage(actor.orgId, communityId, query);
+    return {
+      ...page,
+      rows: await this.spaceViews(page.rows, community.status === 'published', actor),
+    };
+  }
+
   async countSpaces(communityId: string, actor: Actor): Promise<number> {
     this.requireAny(actor, COMMUNITY_READERS, communityId);
     const community = await this.repo.findCommunityById(actor.orgId, communityId);
@@ -1731,6 +1752,16 @@ export class ContentService
       throw new NotFoundError('Community', communityId);
     }
     return this.repo.countSpaces(actor.orgId, communityId);
+  }
+
+  async spaceNames(
+    communityId: string,
+    spaceIds: string[],
+    actor: Actor,
+  ): Promise<Record<string, string>> {
+    this.requireAny(actor, COMMUNITY_READERS, communityId);
+    const ids = [...new Set(spaceIds)];
+    return ids.length > 0 ? this.repo.spaceNames(actor.orgId, communityId, ids) : {};
   }
 
   async getDmSettings(communityId: string, actor: Actor): Promise<DmSettings | null> {

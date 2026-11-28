@@ -300,12 +300,25 @@ describe('member learning routes', () => {
     expect(last('activityComments')?.[1]).toEqual({ page: 1, pageSize: 20 });
   });
 
-  it('refuses an unknown query parameter on the comments list', async () => {
+  it('passes search and sort to the comments list and refuses an unknown parameter or sort', async () => {
     const res = await app.inject({
       method: 'GET',
-      url: '/api/member/activities/act_1/comments?sort=createdAt',
+      url: '/api/member/activities/act_1/comments?search=glaze&sort=-createdAt',
     });
-    expect(res.statusCode).toBe(400);
+    expect(res.statusCode).toBe(200);
+    expect(last('activityComments')?.[1]).toEqual({
+      page: 1,
+      pageSize: 20,
+      search: 'glaze',
+      sort: '-createdAt',
+    });
+    for (const query of ['sort=updatedAt', 'limit=5']) {
+      const refused = await app.inject({
+        method: 'GET',
+        url: `/api/member/activities/act_1/comments?${query}`,
+      });
+      expect(refused.statusCode, query).toBe(400);
+    }
   });
 
   it('reads how many comments of an activity you can read from its summary', async () => {

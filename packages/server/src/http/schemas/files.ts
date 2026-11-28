@@ -1,7 +1,16 @@
 // File proxy schemas. Every file is fetched from a stable URL that checks access
 // on each request and answers 302 with a signed storage URL.
 import { z } from 'zod';
-import { spaceImageSchema } from '@headless-lms/core/schemas';
+import { linkedFileSortSchema, spaceImageSchema } from '@headless-lms/core/schemas';
+import { ListQuery } from './shared.js';
+
+export const LinkedFilesQuery = ListQuery.extend({
+  sort: linkedFileSortSchema
+    .optional()
+    .describe(
+      'Default `position`, the order the files were put in. `name` is the name a file is shown and saved under: its display name, else its filename. Ties break on id.',
+    ),
+});
 
 export const CourseThumbnailParams = z.object({ courseId: z.string() });
 export type CourseThumbnailParams = z.infer<typeof CourseThumbnailParams>;

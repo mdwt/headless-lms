@@ -12,7 +12,7 @@ import {
   type SQLWrapper,
 } from "drizzle-orm";
 import { parseSort } from "@headless-lms/core/schemas";
-import { contains } from "../contains.js";
+import { contains, containsPattern } from "../contains.js";
 import type { DbExecutor } from "../../client.js";
 import type {
   CommentReactions,
@@ -177,6 +177,7 @@ async function commentThreads(
   const replyReadable = query.seesHeld
     ? sql``
     : sql` and (rep.status = 'published' or rep.org_user_id = ${query.viewerId})`;
+  const term = query.search?.trim();
   const where = and(
     eq(comments.orgId, orgId),
     on,
@@ -191,12 +192,25 @@ async function commentThreads(
           and rep.status <> 'removed'${replyReadable}
       )`,
     ),
+    term
+      ? or(
+          and(ne(comments.status, "removed"), contains(comments.body, term)),
+          sql`exists (
+            select 1 from comments rep
+            where rep.org_id = ${comments.orgId}
+              and rep.parent_id = ${comments.id}
+              and rep.status <> 'removed'${replyReadable}
+              and rep.body ilike ${containsPattern(term)} escape '\\'
+          )`,
+        )
+      : undefined,
   );
+  const order = query.sort === "-createdAt" ? desc : asc;
   const roots = await db
     .select()
     .from(comments)
     .where(where)
-    .orderBy(asc(comments.createdAt), asc(comments.id))
+    .orderBy(order(comments.createdAt), order(comments.id))
     .limit(query.pageSize)
     .offset((query.page - 1) * query.pageSize);
   const [{ total } = { total: 0 }] = await db

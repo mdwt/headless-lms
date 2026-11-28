@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
 import { Field } from "@/components/forms/field";
+import { Button } from "@/components/ui/button";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { SettingRow } from "@/components/forms/settings-section";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -58,11 +59,9 @@ type SpaceValue = z.infer<typeof spaceValue>;
 
 export type CategorySpace = { id: string; name: string };
 
-function valuesOf(
-  category: NotificationCategory | null,
-  channels: string[],
-  spaces: CategorySpace[],
-): FormValues {
+export type MoreSpaces = { loading: boolean; load: () => void };
+
+function valuesOf(category: NotificationCategory | null, channels: string[]): FormValues {
   return {
     key: category?.key ?? "",
     covers: (category?.covers ?? []).map((c) => ({ type: c.type, reasons: [...c.reasons] })),
@@ -81,11 +80,11 @@ function valuesOf(
     ),
     perSpace: category?.perSpace === true,
     spaceDefaults: Object.fromEntries(
-      spaces.map((space) => [
-        space.id,
+      Object.entries(category?.spaceDefaults ?? {}).map(([spaceId, byChannel]) => [
+        spaceId,
         Object.fromEntries(
           channels.map((channel) => {
-            const value = category?.spaceDefaults?.[space.id]?.[channel];
+            const value = byChannel[channel];
             return [channel, value === undefined ? "inherit" : value ? "on" : "off"];
           }),
         ),
@@ -94,22 +93,14 @@ function valuesOf(
   };
 }
 
-function categoryOf(
-  values: FormValues,
-  original: NotificationCategory | null,
-  spaces: CategorySpace[],
-): NotificationCategory {
+function categoryOf(values: FormValues): NotificationCategory {
   const channels = Object.fromEntries(
     Object.entries(values.channels)
       .filter(([, c]) => c.offered)
       .map(([channel, c]) => [channel, { default: c.default, locked: c.locked }]),
   );
-  const listed = new Set(spaces.map((s) => s.id));
   const spaceDefaults: Record<string, Record<string, boolean>> = {};
   if (values.perSpace) {
-    for (const [spaceId, byChannel] of Object.entries(original?.spaceDefaults ?? {})) {
-      if (!listed.has(spaceId)) spaceDefaults[spaceId] = byChannel;
-    }
     for (const [spaceId, byChannel] of Object.entries(values.spaceDefaults)) {
       const set = Object.entries(byChannel).filter(
         ([channel, value]) => value !== "inherit" && channel in channels,
@@ -161,6 +152,7 @@ export function CategoryDialog({
   types,
   channels,
   spaces,
+  moreSpaces,
   onSave,
 }: {
   open: boolean;
@@ -170,6 +162,7 @@ export function CategoryDialog({
   types: NotificationTypeInfo[];
   channels: string[];
   spaces: CategorySpace[] | null;
+  moreSpaces?: MoreSpaces | null;
   onSave: (category: NotificationCategory) => void;
 }) {
   const {
@@ -182,12 +175,12 @@ export function CategoryDialog({
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: valuesOf(category, channels, spaces ?? []),
+    defaultValues: valuesOf(category, channels),
   });
 
   useEffect(() => {
-    if (open) reset(valuesOf(category, channels, spaces ?? []));
-  }, [open, category, channels, spaces, reset]);
+    if (open) reset(valuesOf(category, channels));
+  }, [open, category, channels, reset]);
 
   const covers = useWatch({ control, name: "covers" });
   const offered = useWatch({ control, name: "channels" });
@@ -200,7 +193,7 @@ export function CategoryDialog({
       setError("key", { message: "Another category uses this key" });
       return;
     }
-    onSave(categoryOf(values, category, spaces ?? []));
+    onSave(categoryOf(values));
     onOpenChange(false);
   });
 
@@ -373,6 +366,18 @@ export function CategoryDialog({
                   </div>
                 </div>
               ))}
+              {moreSpaces ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="w-fit"
+                  disabled={moreSpaces.loading}
+                  onClick={moreSpaces.load}
+                >
+                  {moreSpaces.loading ? "Loading…" : "Show more spaces"}
+                </Button>
+              ) : null}
             </div>
           </Field>
         )}

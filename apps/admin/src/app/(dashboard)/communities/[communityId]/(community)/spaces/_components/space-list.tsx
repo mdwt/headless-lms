@@ -26,10 +26,11 @@ import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { appendPage, everyRow, type OrderedPage } from "@/lib/api/ordered-page";
 import type { Space } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
-import { reorderSpacesAction } from "../../../../actions";
+import { communitySpacesPageAction, reorderSpacesAction } from "../../../../actions";
 import { SpaceAccessBadge } from "../../../_components/space-access";
 import { SpaceFormDialog } from "../../../_components/space-form-dialog";
 
@@ -41,7 +42,7 @@ export function SpaceList({
   canEdit,
 }: {
   communityId: string;
-  spaces: Space[];
+  spaces: OrderedPage<Space>;
   canEdit: boolean;
 }) {
   const router = useRouter();
@@ -49,23 +50,37 @@ export function SpaceList({
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
-  const [spaces, setSpaces] = useState(initial);
+  const [list, setList] = useState(initial);
   const [serverSpaces, setServerSpaces] = useState(initial);
   const [creating, setCreating] = useState(false);
   const [, startTransition] = useTransition();
+  const [loadingMore, startLoadingMore] = useTransition();
+  const spaces = list.rows;
+  const canReorder = canEdit && !list.more;
 
   if (initial !== serverSpaces) {
     setServerSpaces(initial);
-    setSpaces(initial);
+    setList(initial);
+  }
+
+  function loadMore() {
+    startLoadingMore(async () => {
+      try {
+        const next = await communitySpacesPageAction(communityId, list.page + 1);
+        setList((current) => appendPage(current, next, (space) => space.id));
+      } catch (err) {
+        toast.error("Couldn't load more spaces", { description: (err as Error).message });
+      }
+    });
   }
 
   function handleDragEnd({ active, over }: DragEndEvent) {
-    if (!over || active.id === over.id) return;
+    if (!canReorder || !over || active.id === over.id) return;
     const from = spaces.findIndex((s) => s.id === active.id);
     const to = spaces.findIndex((s) => s.id === over.id);
     if (from === -1 || to === -1) return;
     const next = arrayMove(spaces, from, to);
-    setSpaces(next);
+    setList(everyRow(next));
     startTransition(async () => {
       try {
         await reorderSpacesAction(
@@ -102,7 +117,7 @@ export function SpaceList({
         <>
           <div className="flex items-center justify-between gap-4">
             <p className="text-sm text-ink-3">
-              Members see the spaces in this order.{canEdit ? " Drag to reorder." : ""}
+              Members see the spaces in this order.{canReorder ? " Drag to reorder." : ""}
             </p>
             {canEdit ? (
               <Button variant="secondary" size="sm" onClick={() => setCreating(true)}>
@@ -125,12 +140,24 @@ export function SpaceList({
                     key={space.id}
                     communityId={communityId}
                     space={space}
-                    canEdit={canEdit}
+                    canEdit={canReorder}
                   />
                 ))}
               </ul>
             </SortableContext>
           </DndContext>
+          {list.more ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="w-fit"
+              disabled={loadingMore}
+              onClick={loadMore}
+            >
+              {loadingMore ? "Loading…" : "Show more spaces"}
+            </Button>
+          ) : null}
         </>
       )}
 

@@ -29,7 +29,7 @@ export default async function CommunityNotificationSettings({
         list={list}
         types={types}
         channels={channels}
-        spaces={spaces.map((s) => ({ id: s.id, name: s.name }))}
+        spaces={{ ...spaces, rows: spaces.rows.map((s) => ({ id: s.id, name: s.name })) }}
       />
     </SettingsSurface>
   );

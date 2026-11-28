@@ -7,6 +7,8 @@ import {
   AddDownloadAsset,
   Download,
   DownloadFile,
+  DownloadFilesPage,
+  LinkedFilesQuery,
   DownloadAssetParams,
   DownloadIdParam,
   DownloadSummary,
@@ -71,7 +73,7 @@ export async function downloadsRoutes(app: FastifyInstance, container: Container
       tags: ['Reporting'],
       summary: 'Summarize a download',
       description:
-        'Requires `access:read` or `downloads:read` on the download. The people with active access to it, directly or through a bundle (with `access:read`), and the number and total size of its files (with `downloads:read`); a part the caller cannot read is null. 404 for an unknown download.',
+        'Requires `access:read`, or `downloads:read` on the download. The people with active access to it, directly or through a bundle (with `access:read`), and the number and total size of its files (with `downloads:read`); a part the caller cannot read is null. 404 for an unknown download.',
       params: DownloadIdParam,
       response: { 200: DownloadSummary, ...refusals(403, 404) },
     },
@@ -145,14 +147,16 @@ export async function downloadsRoutes(app: FastifyInstance, container: Container
     schema: {
       operationId: 'listDownloadAssets',
       tags: ['Content'],
-      summary: "List a download's files in order",
-      description: 'Requires `downloads:read`.',
+      summary: "List a download's files",
+      description:
+        "Requires `downloads:read`. Its ready files, each with its file's name, type and size and a signed link that saves it under its shown name, in the order they were put in unless `sort` says otherwise. `search` matches the display name and the filename. 404 for an unknown download.",
       params: DownloadIdParam,
-      response: { 200: z.array(DownloadFile), ...refusals(403) },
+      querystring: LinkedFilesQuery,
+      response: { 200: DownloadFilesPage, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return content.listDownloadAssets(req.params.downloadId, actor);
+      return container.reporting.admin.downloadFiles(req.params.downloadId, req.query, actor);
     },
   });
 

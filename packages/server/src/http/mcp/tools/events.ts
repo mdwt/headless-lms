@@ -6,6 +6,7 @@ import {
   EventAttendeeParams,
   EventIdParam,
   EventsQuery,
+  LinkedFilesQuery,
   EventAttendeesQuery,
   RenameEventAsset,
   ReorderEventAssets,
@@ -138,13 +139,14 @@ export const eventTools: Tool[] = [
   defineTool({
     name: 'list_event_files',
     title: 'List event files',
-    description: 'The files attached to an event, in order, with their display names.',
+    description:
+      'Search and page through the files attached to an event, in order unless sorted, with their display names, sizes and links.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
-    input: EventIdParam,
-    call: ({ eventId }, { container, caller }) =>
-      container.content.listEventAssets(eventId, caller.actor),
+    input: EventIdParam.extend(LinkedFilesQuery.shape),
+    call: ({ eventId, ...query }, { container, caller }) =>
+      container.reporting.admin.eventFiles(eventId, query, caller.actor),
   }),
   defineTool({
     name: 'add_event_file',

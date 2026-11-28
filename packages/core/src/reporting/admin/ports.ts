@@ -1,10 +1,20 @@
 // reporting/admin — ports.
 import type { Actor, EffectivePermissions } from '../../shared/actor.js';
 import type { OrganizationService } from '../../organizations/index.js';
+import type { ReadyFile } from '../../assets/index.js';
+import type {
+  DownloadAsset,
+  DownloadFile,
+  EventAsset,
+  EventFile,
+  LinkedFilesQuery,
+} from '../../types/index.js';
 import type {
   CommunityAnalytics,
   CommunityMember,
   CommunityMembersQuery,
+  CommunityModerationCounts,
+  CommunitySummary,
   CourseAnalytics,
   CourseEnrollmentPoint,
   CommentCounts,
@@ -40,6 +50,13 @@ export interface AdminReportService {
   ): Promise<Page<CourseLearner>>;
   courseSummary(courseId: string, actor: Actor): Promise<CourseSummary>;
   downloadSummary(downloadId: string, actor: Actor): Promise<DownloadSummary>;
+  downloadFiles(
+    downloadId: string,
+    query: LinkedFilesQuery,
+    actor: Actor,
+  ): Promise<Page<DownloadFile>>;
+  eventFiles(eventId: string, query: LinkedFilesQuery, actor: Actor): Promise<Page<EventFile>>;
+  communitySummary(communityId: string, actor: Actor): Promise<CommunitySummary>;
   listStudents(query: StudentsQuery, actor: Actor): Promise<Page<Student>>;
   getStudent(id: string, actor: Actor): Promise<Student>;
   studentAnalytics(id: string, actor: Actor): Promise<StudentAnalytics>;
@@ -73,6 +90,10 @@ export interface CommentCountsReader {
   commentCounts(courseId: string, actor: Actor): Promise<CommentCounts>;
 }
 
+export interface ModerationCountsReader {
+  moderationCounts(communityId: string, actor: Actor): Promise<CommunityModerationCounts | null>;
+}
+
 export interface SpaceOpenersReader {
   everySpaceOpeners(orgId: string, communityId: string): Promise<string[]>;
 }
@@ -97,6 +118,18 @@ export interface AdminReportRepository {
   ): Promise<Record<LearnerGrantStatus, number> | null>;
   downloadAccessCount(orgId: string, downloadId: string): Promise<number | null>;
   downloadFileTotals(orgId: string, downloadId: string): Promise<DownloadFileTotals | null>;
+  downloadFiles(
+    orgId: string,
+    downloadId: string,
+    query: LinkedFilesQuery,
+  ): Promise<Page<DownloadAsset & ReadyFile> | null>;
+  eventFiles(
+    orgId: string,
+    eventId: string,
+    query: LinkedFilesQuery,
+  ): Promise<Page<EventAsset & ReadyFile>>;
+  communitySpaceCount(orgId: string, communityId: string): Promise<number | null>;
+  communityAccessCount(orgId: string, communityId: string): Promise<number | null>;
   /** Active and invited org users with no org assignment, except those in `invitedTeam`. */
   listStudents(
     orgId: string,

@@ -28,7 +28,7 @@ import type {
   DiscussionRepository,
   DiscussionService,
   DiscussionUnitOfWork,
-  PageQuery,
+  CommentThreadsPageQuery,
   PostCommentInput,
   PostService,
 } from './ports.js';
@@ -446,7 +446,11 @@ export class DiscussionServiceImpl implements DiscussionService {
     );
   }
 
-  async postComments(postId: string, query: PageQuery, actor: Actor): Promise<Page<CommentView>> {
+  async postComments(
+    postId: string,
+    query: CommentThreadsPageQuery,
+    actor: Actor,
+  ): Promise<Page<CommentView>> {
     const orgId = actor.orgId;
     const { post, space } = await this.posts.visible(postId, actor);
     const seesHeld = actor.permissions.has('communities:moderate', post.communityId);
@@ -609,7 +613,7 @@ export class DiscussionServiceImpl implements DiscussionService {
 
   async activityComments(
     activityId: string,
-    query: PageQuery,
+    query: CommentThreadsPageQuery,
     actor: Actor,
   ): Promise<Page<CommentView>> {
     const orgId = actor.orgId;

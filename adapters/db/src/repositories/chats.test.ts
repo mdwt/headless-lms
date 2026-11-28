@@ -19,7 +19,10 @@ function sequencedClient(answers: unknown[][][]) {
       return { rows, rowCount: rows.length };
     },
   };
-  return { statements, repo: new DrizzleDiscussionRepository(drizzle({ client: client as never })) };
+  return {
+    statements,
+    repo: new DrizzleDiscussionRepository(drizzle({ client: client as never })),
+  };
 }
 
 describe("DrizzleDiscussionRepository.listForUser", () => {
@@ -30,7 +33,11 @@ describe("DrizzleDiscussionRepository.listForUser", () => {
       [[1]],
       [chatUserRow()],
     ]);
-    const page = await repo.listChatsForUser("org1", "cmy_1", "ou_1", { page: 1, pageSize: 20 });
+    const page = await repo.listChatsForUser("org1", "cmy_1", "ou_1", {
+      page: 1,
+      pageSize: 20,
+      seesDeleted: false,
+    });
     expect(page).toMatchObject({ total: 1, page: 1, pageSize: 20 });
     expect(page.rows).toHaveLength(1);
     expect(page.rows[0]).toMatchObject({
@@ -61,7 +68,11 @@ describe("DrizzleDiscussionRepository.listForUser", () => {
       [[1]],
       [],
     ]);
-    await repo.listChatsForUser("org1", "cmy_1", "ou_1", { page: 1, pageSize: 20 });
+    await repo.listChatsForUser("org1", "cmy_1", "ou_1", {
+      page: 1,
+      pageSize: 20,
+      seesDeleted: false,
+    });
     const text = statements[0]!.text.replace(/\s+/g, " ");
     expect(text).toContain("and m.org_user_id <> $");
     expect(text).toContain("and m.deleted_at is null");
@@ -74,7 +85,11 @@ describe("DrizzleDiscussionRepository.listForUser", () => {
       [[1]],
       [],
     ]);
-    const page = await repo.listChatsForUser("org1", "cmy_1", "ou_1", { page: 1, pageSize: 20 });
+    const page = await repo.listChatsForUser("org1", "cmy_1", "ou_1", {
+      page: 1,
+      pageSize: 20,
+      seesDeleted: false,
+    });
     expect(page.rows[0]?.lastMessage).toBeNull();
   });
 });
@@ -82,7 +97,9 @@ describe("DrizzleDiscussionRepository.listForUser", () => {
 describe("DrizzleDiscussionRepository.listMessages", () => {
   it("pages newest first with a count", async () => {
     const { repo, statements } = sequencedClient([[], [[3]]]);
-    await expect(repo.listMessages("org1", "cht_1", { page: 2, pageSize: 2 })).resolves.toEqual({
+    await expect(
+      repo.listMessages("org1", "cht_1", { page: 2, pageSize: 2, seesDeleted: false }),
+    ).resolves.toEqual({
       rows: [],
       total: 3,
       page: 2,

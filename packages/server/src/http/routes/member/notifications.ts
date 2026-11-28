@@ -9,6 +9,7 @@ import {
   NotificationIdParam,
   NotificationListQuery,
   NotificationUnreadCounts,
+  NotificationUnreadQuery,
   NotificationView,
   NotificationsPage,
   refusals,
@@ -33,9 +34,9 @@ export async function memberNotificationRoutes(
     schema: {
       operationId: 'listMemberNotifications',
       tags,
-      summary: 'List your notifications, with the unread count of the same filters',
+      summary: 'List your notifications',
       description:
-        'For any member of the organization. Filters combine with AND; the values of one filter combine with OR, and `includeOrg=true` with `communityId` adds the org list, so one query reads a community with the course and account notifications. `search` matches the text stored when it was sent (names, titles, excerpts). Newest first unless `sort=createdAt`. 400 for `includeOrg` without `communityId` or with `scope`. Each notification carries the current titles, names and excerpts of what it refers to; a subject or parent you can no longer open, or that was deleted, is null. `display` is the text stored when it was sent.',
+        'For any member of the organization. Filters combine with AND; the values of one filter combine with OR, and `includeOrg=true` with `communityId` adds the org list, so one query reads a community with the course and account notifications. `search` matches the text stored when it was sent (names, titles, excerpts). Newest first unless `sort=createdAt`. 400 for `includeOrg` without `communityId` or with `scope`. Each notification carries the current titles, names and excerpts of what it refers to; a subject or parent you can no longer open, or that was deleted, is null. `display` is the text stored when it was sent. The unread count of the same filters is `getMemberNotificationUnreadCounts`.',
       querystring: NotificationListQuery,
       response: { 200: NotificationsPage, ...refusals(400, 403) },
     },
@@ -56,13 +57,14 @@ export async function memberNotificationRoutes(
     schema: {
       operationId: 'getMemberNotificationUnreadCounts',
       tags,
-      summary: 'Count your unread notifications in the org list and in each community',
+      summary: 'Count your unread notifications',
       description:
-        'For any member of the organization. `org` counts the org list; `communities` has one entry per community you can open.',
-      response: { 200: NotificationUnreadCounts, ...refusals(403) },
+        'For any member of the organization. Takes the filters of the list, `unread` excepted, with the same rules: filters combine with AND, the values of one filter with OR, and `includeOrg=true` with `communityId` adds the org list. `unread` counts your unread notifications matching them, the same number as the list total with those filters and `unread=true`; `org` counts those in the org list and `communities` those in each community you can open, one entry per community. With no filters it counts every unread notification. 400 for `includeOrg` without `communityId` or with `scope`.',
+      querystring: NotificationUnreadQuery,
+      response: { 200: NotificationUnreadCounts, ...refusals(400, 403) },
     },
     handler: async (req) => {
-      return container.reporting.member.notificationUnreadCounts(await memberOf(req));
+      return container.reporting.member.notificationUnreadCounts(req.query, await memberOf(req));
     },
   });
 

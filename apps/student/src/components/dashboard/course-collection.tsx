@@ -11,6 +11,7 @@ import {
   type CoursesListQuery,
   type LayoutValue,
 } from "@/lib/dashboard";
+import { appendRows, firstRows, type PagedRows } from "@/lib/paged-rows";
 import { Button } from "@/components/ui/button";
 import { CourseCard } from "./course-card";
 import { CourseListRow } from "./course-list-row";
@@ -29,30 +30,27 @@ export function CourseCollection({
   enrolled: boolean;
   showAllHref: string;
 }) {
-  const [rows, setRows] = useState<CourseSummary[]>(first.rows);
-  const [page, setPage] = useState(first.page);
+  const [paged, setPaged] = useState<PagedRows<CourseSummary>>(() => firstRows(first));
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+  const { rows, nextPage } = paged;
 
   if (!enrolled) return <LibraryEmpty />;
   if (rows.length === 0) return <FilterEmpty showAllHref={showAllHref} />;
 
   const views = rows.map(courseViewOf);
-  const more = rows.length < first.total;
 
-  const loadMore = async () => {
+  const loadMore = async (page: number) => {
     ensureClientSdk();
     setLoading(true);
     setFailed(false);
     try {
       const next = await Content.listMemberCourses({
         ...query,
-        page: page + 1,
+        page,
         pageSize: COURSES_PAGE_SIZE,
       });
-      const seen = new Set(rows.map((row) => row.id));
-      setRows([...rows, ...next.rows.filter((row) => !seen.has(row.id))]);
-      setPage(next.page);
+      setPaged((current) => appendRows(current, next));
     } catch {
       setFailed(true);
     } finally {
@@ -75,12 +73,12 @@ export function CourseCollection({
           ))}
         </div>
       )}
-      {more && (
+      {nextPage !== null && (
         <div className="flex flex-col items-center gap-2">
           <Button
             variant="ghostOutline"
             size="pillSm"
-            onClick={() => void loadMore()}
+            onClick={() => void loadMore(nextPage)}
             disabled={loading}
           >
             {loading ? "Loading…" : "Show more courses"}

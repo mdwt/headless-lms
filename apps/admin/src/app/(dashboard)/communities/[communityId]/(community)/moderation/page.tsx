@@ -21,10 +21,7 @@ export default async function CommunityModerationTab({
   await requirePermission("communities:moderate", communityId);
   const { page, pageSize } = parseListParams(search, { pageSize: MODERATION_PAGE_SIZE });
   const kind = kindOf(search.kind);
-  const [summary, spaces] = await Promise.all([
-    serverApi.communitySummary(communityId),
-    serverApi.communitySpaces(communityId),
-  ]);
+  const summary = await serverApi.communitySummary(communityId);
   const { moderation } = summary;
   if (!moderation) {
     return (
@@ -56,12 +53,7 @@ export default async function CommunityModerationTab({
         kind={kind}
         counts={counts}
       />
-      <ModerationQueue
-        communityId={communityId}
-        spaceNames={Object.fromEntries(spaces.map((space) => [space.id, space.name]))}
-        items={items.rows}
-        showKind={kind === null}
-      />
+      <ModerationQueue communityId={communityId} items={items.rows} showKind={kind === null} />
       <UrlPagination pageSize={pageSize} total={items.total} />
     </section>
   );

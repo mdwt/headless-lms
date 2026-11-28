@@ -86,7 +86,8 @@ export type CourseSettings = UpdateCourseSettingsResponse;
 export type Download = GetDownloadResponse;
 export type DownloadStatus = Download["status"];
 /** A download's file as the API serves it: the link row with its file's name, type, size and URL. */
-export type DownloadAsset = ListDownloadAssetsResponse[number];
+export type DownloadAsset = ListDownloadAssetsResponse["rows"][number];
+export type DownloadAssetsPage = ListDownloadAssetsResponse;
 export type DownloadSummary = GetDownloadSummaryResponse;
 
 export type EventItem = GetEventResponse;
@@ -94,7 +95,8 @@ export type EventStatus = EventItem["status"];
 export type EventSettings = EventItem["settings"];
 export type EventLocation = EventItem["location"];
 export type EventRecording = NonNullable<EventItem["recording"]>;
-export type EventFile = ListEventAssetsResponse[number];
+export type EventFile = ListEventAssetsResponse["rows"][number];
+export type EventFilesPage = ListEventAssetsResponse;
 export type EventsPage = ListEventsResponse;
 export type EventAttendeesPage = ListEventAttendeesResponse;
 export type EventAttendee = EventAttendeesPage["rows"][number];
@@ -112,7 +114,7 @@ export type Module = CreateModuleResponse[number];
  * the opaque `settings` blob, with `assetUrls` for the files it links.
  */
 export type Activity = GetCourseActivityResponse;
-export type ActivityAssetLink = ListActivityAssetsResponse[number];
+export type ActivityAssetLink = ListActivityAssetsResponse["rows"][number];
 export type ModuleTree = GetCourseOutlineResponse[number];
 export type ActivityNode = ModuleTree["activities"][number];
 
@@ -248,7 +250,8 @@ export type DigestSchedule = NonNullable<Community["settings"]["digest"]>;
 export type CommunityAnalytics = GetCommunityAnalyticsResponse;
 export type CommunityMember = ListCommunityMembersResponse["rows"][number];
 
-export type Space = ListCommunitySpacesResponse[number];
+export type Space = ListCommunitySpacesResponse["rows"][number];
+export type SpacesPage = ListCommunitySpacesResponse;
 export type SpaceAccessRule = Space["accessRule"];
 export type SpaceSettings = Space["settings"];
 export type SpaceTopic = Space["topics"][number];

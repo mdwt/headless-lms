@@ -32,7 +32,10 @@ describe('attachProgressListeners', () => {
     const recountCourse = vi.fn(async () => {});
     attachProgressListeners(bus, { recountCourse });
     await handlers.get(contentEvents.activityUpdated.type)!(
-      contentEvents.activityUpdated.make({ orgId: 'org-1', data: activity }) as DomainEvent,
+      contentEvents.activityUpdated.make({
+        orgId: 'org-1',
+        data: { ...activity, wasPublished: true },
+      }) as DomainEvent,
     );
     await handlers.get(contentEvents.activityDeleted.type)!(
       contentEvents.activityDeleted.make({ orgId: 'org-1', data: activity }) as DomainEvent,
@@ -55,6 +58,40 @@ describe('attachProgressListeners', () => {
       ['org-1', 'crs_1', 'act_1'],
       ['org-1', 'crs_1', 'act_1'],
       ['org-1', 'crs_1'],
+    ]);
+  });
+
+  it('recounts an updated lesson only when its published state changed', async () => {
+    const { bus, handlers } = fakeBus();
+    const recountCourse = vi.fn(async () => {});
+    attachProgressListeners(bus, { recountCourse });
+    const update = (id: string, settings: unknown, wasPublished?: boolean) =>
+      handlers.get(contentEvents.activityUpdated.type)!(
+        contentEvents.activityUpdated.make({
+          orgId: 'org-1',
+          data: {
+            ...activity,
+            id,
+            settings: settings as never,
+            ...(wasPublished !== undefined && { wasPublished }),
+          },
+        }) as DomainEvent,
+      );
+    await update('act_renamed', { title: 'Renamed' }, true);
+    await update('act_still_published', { published: true }, true);
+    await update('act_still_draft', { published: false }, false);
+    await update('act_text_value', { published: 'draft' }, true);
+    await update('act_no_settings', null, true);
+    expect(recountCourse).not.toHaveBeenCalled();
+    await update('act_unpublished', { published: false }, true);
+    await update('act_published', { published: true }, false);
+    await update('act_flag_cleared', {}, false);
+    await update('act_older_event', { published: false });
+    expect(recountCourse.mock.calls).toEqual([
+      ['org-1', 'crs_1', 'act_unpublished'],
+      ['org-1', 'crs_1', 'act_published'],
+      ['org-1', 'crs_1', 'act_flag_cleared'],
+      ['org-1', 'crs_1', 'act_older_event'],
     ]);
   });
 });

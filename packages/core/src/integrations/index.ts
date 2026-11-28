@@ -19,11 +19,5 @@ export type {
   ActionContext,
   Validation,
 } from './ports.js';
-export type {
-  Connection,
-  ConnectionsQuery,
-  ConnectInput,
-  ConfigureInput,
-  Page,
-} from './model.js';
+export type { Connection, ConnectionsQuery, ConnectInput, ConfigureInput, Page } from './model.js';
 export type { ConnectionCreated, ConnectionUpdated, ConnectionRemoved } from './events.js';

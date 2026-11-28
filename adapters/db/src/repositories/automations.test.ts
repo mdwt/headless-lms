@@ -118,7 +118,7 @@ describe("DrizzleAutomationsRepository deliveries", () => {
 
 describe("DrizzleAutomationsRepository notifications list", () => {
   it("filters in-app rows by scope, community, categories, reasons, types and unread, newest first", async () => {
-    const { repo, statements } = capture((text) => (text.includes("count(*)") ? [[4, 1]] : []));
+    const { repo, statements } = capture((text) => (text.includes("count(*)") ? [[4]] : []));
     await expect(
       repo.listNotifications(
         "org_1",
@@ -133,7 +133,7 @@ describe("DrizzleAutomationsRepository notifications list", () => {
         },
         { page: 2, pageSize: 10 },
       ),
-    ).resolves.toEqual({ items: [], total: 4, unreadCount: 1 });
+    ).resolves.toEqual({ items: [], total: 4 });
     const list = statements.find((s) => s.text.includes("order by"))!;
     expect(list.text).toContain('"notifications"."in_app" = $');
     expect(list.text).toContain('"notifications"."community_id" is not null');
@@ -240,16 +240,23 @@ describe("DrizzleAutomationsRepository notifications list", () => {
     });
   });
 
-  it("counts unread rows in the org list and per community", async () => {
-    const { repo, statements } = capture((text) =>
-      text.includes("group by") ? [["cmy_1", 2]] : [[5]],
-    );
-    await expect(repo.unreadCounts("org_1", "usr_1", ["cmy_1", "cmy_2"])).resolves.toEqual({
+  it("counts unread rows matching the filters in one query, by place", async () => {
+    const { repo, statements } = capture(() => [
+      [null, 5],
+      ["cmy_1", 2],
+      ["cmy_9", 1],
+    ]);
+    await expect(
+      repo.unreadCounts("org_1", "usr_1", { category: ["mentions"] }, ["cmy_1", "cmy_2"]),
+    ).resolves.toEqual({
+      unread: 8,
       org: 5,
       communities: [{ communityId: "cmy_1", unread: 2 }],
     });
-    expect(statements[0]?.text).toContain('"notifications"."community_id" is null');
-    expect(statements[1]?.text).toContain('group by "notifications"."community_id"');
+    expect(statements).toHaveLength(1);
+    expect(statements[0]?.text).toContain('"notifications"."read_at" is null');
+    expect(statements[0]?.text).toContain('"notifications"."category" in');
+    expect(statements[0]?.text).toContain('group by "notifications"."community_id"');
   });
 
   it("marks one in-app row of the person read, keeping its first read time", async () => {

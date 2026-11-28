@@ -12,11 +12,14 @@ import type {
   MemberReportRepository,
 } from "@headless-lms/core/reporting/member";
 import type {
+  EventAsset,
+  LinkedFilesQuery,
   MemberCoursesQuery,
   MemberDownloadsQuery,
   MemberEventsQuery,
   Page,
 } from "@headless-lms/core/types";
+import type { ReadyFile } from "@headless-lms/core/assets";
 import { parseSort } from "@headless-lms/core/schemas";
 import type { EventFaces } from "@headless-lms/core/reporting/events";
 import { spaces } from "../schema/content.js";
@@ -29,6 +32,7 @@ import { translateDbErrors } from "./pg-errors.js";
 import { contains } from "./contains.js";
 import { namedPeople, namedPerson, namedPosition } from "./people-order.js";
 import { oneOf } from "./grant-covers.js";
+import { activityPublished } from "./activity-published.js";
 import { communityMember, communityPublished } from "./reporting-access.js";
 import {
   directEventGrantIds,
@@ -36,6 +40,7 @@ import {
   eventFacesFor,
   memberEventIds,
 } from "./event-reports.js";
+import { eventFilePage } from "./linked-files.js";
 
 function heldContent(orgId: string, orgUserId: string): SQL {
   return sql`
@@ -61,7 +66,7 @@ function heldCourses(orgId: string, orgUserId: string, search?: string): SQL {
       left join progress_records p on p.org_id = a.org_id and p.org_user_id = ${orgUserId}
         and p.target_type = 'activity' and p.target_id = a.id
       where a.org_id = c.org_id and a.course_id = c.id
-        and a.settings -> 'published' is distinct from 'false'::jsonb
+        and ${activityPublished(sql`a.settings`)}
     ) t on true
     left join progress_records cr on cr.org_id = c.org_id and cr.org_user_id = ${orgUserId}
       and cr.target_type = 'course' and cr.target_id = c.id
@@ -117,6 +122,14 @@ export class DrizzleMemberRepository implements MemberReportRepository {
     query: MemberEventAttendeesQuery & { people?: string[] },
   ): Promise<Page<EventAttendeeRow>> {
     return eventAttendeePage(this.db, orgId, eventId, query, query);
+  }
+
+  eventFiles(
+    orgId: string,
+    eventId: string,
+    query: LinkedFilesQuery,
+  ): Promise<Page<EventAsset & ReadyFile>> {
+    return eventFilePage(this.db, orgId, eventId, query);
   }
 
   eventFaces(

@@ -48,6 +48,8 @@ import type {
   ListCommunitiesQuery,
   ListCoursesQuery,
   ListDownloadsQuery,
+  ListSpacesQuery,
+  ActivityAssetsQuery,
   Page,
   PatchCommunitySettingsInput,
   SetSpaceTopicsInput,
@@ -121,6 +123,11 @@ export interface CommunityReader {
   getSpace(spaceId: string, actor: Actor): Promise<SpaceView | null>;
   listSpaces(communityId: string, actor: Actor): Promise<SpaceView[]>;
   countSpaces(communityId: string, actor: Actor): Promise<number>;
+  spaceNames(
+    communityId: string,
+    spaceIds: string[],
+    actor: Actor,
+  ): Promise<Record<string, string>>;
   getDmSettings(communityId: string, actor: Actor): Promise<DmSettings | null>;
 }
 
@@ -148,6 +155,11 @@ export interface CommunitiesService extends CommunityReader {
     actor: Actor,
   ): Promise<CommunityView>;
 
+  listSpacePage(
+    communityId: string,
+    query: ListSpacesQuery,
+    actor: Actor,
+  ): Promise<Page<SpaceView>>;
   createSpace(communityId: string, input: CreateSpaceInput, actor: Actor): Promise<SpaceView>;
   updateSpace(
     communityId: string,
@@ -219,7 +231,11 @@ export interface CourseManagementService {
     settingsKeys: string[],
     actor: Actor,
   ): Promise<Activity[]>;
-  listCourseActivityAssets(courseId: string, actor: Actor): Promise<ActivityAsset[]>;
+  listCourseActivityAssets(
+    courseId: string,
+    query: ActivityAssetsQuery,
+    actor: Actor,
+  ): Promise<Page<ActivityAsset>>;
   getActivity(activityId: string, actor: Actor): Promise<Activity | null>;
   getModule(moduleId: string, actor: Actor): Promise<Module | null>;
   reorderModules(courseId: string, orderedIds: string[], actor: Actor): Promise<Module[]>;
@@ -295,7 +311,6 @@ export interface EventsService {
   deleteEvent(id: string, actor: Actor): Promise<void>;
   startingSoon(orgId: string, eventId: string, lead: EventLead, now: Date): Promise<void>;
 
-  listEventAssets(eventId: string, actor: Actor): Promise<EventFile[]>;
   eventFilesFor(eventIds: string[], actor: Actor): Promise<Record<string, EventFile[]>>;
   addEventAsset(eventId: string, input: AddEventAssetInput, actor: Actor): Promise<EventFile[]>;
   removeEventAsset(eventId: string, assetId: string, actor: Actor): Promise<EventFile[]>;
@@ -379,6 +394,11 @@ export interface ContentRepository {
     courseId: string,
     activityIds?: string[],
   ): Promise<ActivityAsset[]>;
+  activityAssetPage(
+    orgId: string,
+    courseId: string,
+    query: ActivityAssetsQuery,
+  ): Promise<Page<ActivityAsset>>;
   findActivity(orgId: string, activityId: string): Promise<Activity | null>;
   findModule(orgId: string, moduleId: string): Promise<Module | null>;
   reorderModules(orgId: string, courseId: string, orderedIds: string[]): Promise<Module[]>;
@@ -503,7 +523,17 @@ export interface ContentRepository {
   deleteCommunitySettings(orgId: string, id: string): Promise<void>;
 
   listSpaces(orgId: string, communityId: string): Promise<SpaceDetail[]>;
+  listSpacePage(
+    orgId: string,
+    communityId: string,
+    query: ListSpacesQuery,
+  ): Promise<Page<SpaceDetail>>;
   countSpaces(orgId: string, communityId: string): Promise<number>;
+  spaceNames(
+    orgId: string,
+    communityId: string,
+    spaceIds: string[],
+  ): Promise<Record<string, string>>;
   findSpace(orgId: string, spaceId: string): Promise<SpaceDetail | null>;
   lockSpace(orgId: string, spaceId: string): Promise<Space | null>;
   createSpace(orgId: string, communityId: string, input: CreateSpaceInput): Promise<SpaceDetail>;

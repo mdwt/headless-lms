@@ -125,6 +125,10 @@ function build(world: World = {}) {
         ids.map((id) => [id, { total: attendees.length, rows: attendees.slice(0, limit) }]),
       ),
     ),
+    eventFiles: vi.fn(async (_o: string, _e: string, query) => {
+      const { url: _url, ...row } = FILE;
+      return { rows: [row], total: 1, page: query.page, pageSize: query.pageSize };
+    }),
     directEventGrants: vi.fn(async (_o: string, orgUserId: string, ids: string[]) =>
       (world.direct ?? world.attending ?? ['ou_james']).includes(orgUserId) ? ids : [],
     ),
@@ -147,6 +151,15 @@ function build(world: World = {}) {
     content,
     progress: {} as never,
     fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
+    files: {
+      fileLinks: async (_o: string, asked: readonly { assetId: string; saveAs?: string }[]) =>
+        Object.fromEntries(
+          asked.map((file) => [
+            file.assetId,
+            `https://signed.test/${file.assetId}?as=${file.saveAs}`,
+          ]),
+        ),
+    },
     access: {
       hasAccess: async (_o: string, orgUserId: string) =>
         (world.attending ?? ['ou_james']).includes(orgUserId),
@@ -500,6 +513,29 @@ describe('eventCalendar', () => {
       );
     }
     expect(ics.replace(/\r\n /g, '')).toContain(`SUMMARY:${title}\r\n`);
+  });
+});
+
+describe('the file list in the member app', () => {
+  it('pages the files of an event with events:read, signed under their shown names', async () => {
+    const { svc, repo } = build();
+    const query = { page: 1, pageSize: 20, search: 'deck', sort: 'name' as const };
+    await expect(svc.eventFiles('evn_1', query, tom)).resolves.toEqual({
+      rows: [FILE],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    });
+    expect(repo.eventFiles).toHaveBeenCalledWith('org_1', 'evn_1', query);
+    await expect(svc.eventFiles('evn_1', query, james)).rejects.toThrow(ForbiddenError);
+  });
+
+  it('answers 404 for an event that does not exist', async () => {
+    const { svc, repo } = build({ event: null });
+    await expect(svc.eventFiles('evn_1', { page: 1, pageSize: 20 }, tom)).rejects.toThrow(
+      NotFoundError,
+    );
+    expect(repo.eventFiles).not.toHaveBeenCalled();
   });
 });
 

@@ -27,13 +27,13 @@ export const communityModerationTools: Tool[] = [
     name: 'get_community_summary',
     title: 'Get community summary',
     description:
-      'How many spaces a community has, and for a moderator who is a member: how many posts await review and how many posts and comments carry open flags in each space, and how many messages carry open flags.',
+      "One community's spaces (how many; needs communities:read or communities:moderate), members (how many people have active access, directly or through a bundle; needs access:read) and moderation (for a moderator who is a member: in each space they can open, how many posts await review and how many posts and comments carry open flags, and how many messages carry open flags). A part the caller cannot read is null.",
     kind: 'read',
     idempotent: true,
     openWorld: false,
     input: CommunityIdParam,
     call: ({ communityId }, { container, caller }) =>
-      container.moderation.communitySummary(communityId, caller.actor),
+      container.reporting.admin.communitySummary(communityId, caller.actor),
   }),
   defineTool({
     name: 'approve_post',

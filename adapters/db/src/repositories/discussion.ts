@@ -10,6 +10,7 @@ import type {
   CommentReactions,
   DiscussionRepository,
   FeedQuery,
+  MessagePageQuery,
   MessageReactions,
   ModerationItemRef,
   ModerationItemsScope,
@@ -331,7 +332,7 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     orgId: string,
     communityId: string,
     orgUserId: string,
-    query: ChatListQuery,
+    query: ChatListQuery & { seesDeleted: boolean },
   ): Promise<Page<ChatInboxRow>> {
     return chatQueries.listChatsForUser(this.db, orgId, communityId, orgUserId, query);
   }
@@ -412,11 +413,7 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     return chatQueries.findMessage(this.db, orgId, id);
   }
 
-  listMessages(
-    orgId: string,
-    chatId: string,
-    query: Pick<FeedQuery, "page" | "pageSize">,
-  ): Promise<Page<Message>> {
+  listMessages(orgId: string, chatId: string, query: MessagePageQuery): Promise<Page<Message>> {
     return chatQueries.listMessages(this.db, orgId, chatId, query);
   }
 

@@ -618,6 +618,15 @@ describe.skipIf(!url)("course progress record backfill", () => {
     expect(await courseRecord(tom, course)).toHaveLength(0);
   });
 
+  it("keeps one index on a product's grants, the one with status and expiry", async () => {
+    const result = await pool.query<{ indexname: string }>(
+      `select indexname from pg_indexes
+       where tablename = 'entitlements' and indexname like 'entitlements_content%'
+       order by indexname`,
+    );
+    expect(result.rows.map((row) => row.indexname)).toEqual(["entitlements_content_status_idx"]);
+  });
+
   it("leaves lesson records as they were", async () => {
     const result = await pool.query(
       `select count(*)::int as n from progress_records

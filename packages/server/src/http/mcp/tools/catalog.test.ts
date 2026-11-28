@@ -13,10 +13,17 @@ const cases: ToolCase[] = [
   },
   {
     tool: 'list_download_files',
+    args: { downloadId: 'dl_1', search: 'sheet', sort: '-size' },
+    service: 'reporting.admin.downloadFiles',
+    expected: ['dl_1', { page: 1, pageSize: 20, search: 'sheet', sort: '-size' }, OWNER],
+    returns: { rows: files, total: files.length, page: 1, pageSize: 20 },
+  },
+  {
+    tool: 'get_download_summary',
     args: { downloadId: 'dl_1' },
-    service: 'content.listDownloadAssets',
+    service: 'reporting.admin.downloadSummary',
     expected: ['dl_1', OWNER],
-    returns: files,
+    returns: { people: 4, files: 2, size: 2048 },
   },
   {
     tool: 'create_download',
@@ -171,6 +178,7 @@ describe('download, bundle and media tools', () => {
     expect(toolSpecs(catalogTools)).toEqual([
       ['list_downloads', 'read', true, false],
       ['list_download_files', 'read', true, false],
+      ['get_download_summary', 'read', true, false],
       ['create_download', 'write', false, false],
       ['update_download', 'write', true, false],
       ['add_download_file', 'write', false, false],

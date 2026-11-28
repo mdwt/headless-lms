@@ -10,6 +10,7 @@ import {
   commentSchema,
   commentFlagResolutionSchema,
   commentStatusSchema,
+  commentThreadSortSchema,
   commentViewSchema,
   idSchema,
 } from '@headless-lms/core/schemas';
@@ -87,6 +88,12 @@ export const ActivityCommentSummary = z.object({
     ),
 });
 export type ActivityCommentSummary = z.infer<typeof ActivityCommentSummary>;
+
+export const CommentThreadsQuery = ListQuery.extend({
+  sort: commentThreadSortSchema
+    .optional()
+    .describe('Default `createdAt`, oldest first, by top-level comment. Ties break on id.'),
+});
 
 export const ActivityCommentsPage = paginated(CommentView);
 export type ActivityCommentsPage = z.infer<typeof ActivityCommentsPage>;

@@ -37,16 +37,13 @@ function reasonsOf(item: ModerationItem): string[] {
 
 export function ModerationQueue({
   communityId,
-  spaceNames,
   items,
   showKind,
 }: {
   communityId: string;
-  spaceNames: Record<string, string>;
   items: ModerationItem[];
   showKind: boolean;
 }) {
-  const spaceName = (spaceId: string) => spaceNames[spaceId] ?? "Space";
   const kindBadge = (kind: ModerationKind) =>
     showKind ? <Badge variant="outline">{KIND_LABELS[kind]}</Badge> : null;
 
@@ -75,7 +72,7 @@ export function ModerationQueue({
               meta={
                 <>
                   {kindBadge(entry.kind)}
-                  <Badge variant="outline">{spaceName(entry.spaceId)}</Badge>
+                  <Badge variant="outline">{entry.spaceName}</Badge>
                   <span>{relativeTime(entry.createdAt)}</span>
                 </>
               }
@@ -113,7 +110,7 @@ export function ModerationQueue({
               meta={
                 <>
                   {kindBadge(entry.kind)}
-                  <Badge variant="outline">{spaceName(entry.spaceId)}</Badge>
+                  <Badge variant="outline">{entry.spaceName}</Badge>
                   <span>{relativeTime(entry.post.createdAt)}</span>
                 </>
               }
@@ -152,7 +149,7 @@ export function ModerationQueue({
               meta={
                 <>
                   {kindBadge(entry.kind)}
-                  <Badge variant="outline">{spaceName(entry.spaceId)}</Badge>
+                  <Badge variant="outline">{entry.spaceName}</Badge>
                 </>
               }
               flags={reasonsOf(entry)}

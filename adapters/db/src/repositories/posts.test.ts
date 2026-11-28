@@ -53,7 +53,10 @@ function capture(countRows: unknown[][] = [[0]]) {
         : { rows: [], rowCount: 0 };
     },
   };
-  return { statements, repo: new DrizzleDiscussionRepository(drizzle({ client: client as never })) };
+  return {
+    statements,
+    repo: new DrizzleDiscussionRepository(drizzle({ client: client as never })),
+  };
 }
 
 describe("DrizzleDiscussionRepository.listByAuthor", () => {
@@ -72,9 +75,9 @@ describe("DrizzleDiscussionRepository.listByAuthor", () => {
 
   it("returns an empty page without a query when there are no spaces", async () => {
     const { repo, statements } = capture();
-    await expect(repo.listPostsByAuthor("org1", "ou_1", [], { page: 1, pageSize: 20 })).resolves.toEqual(
-      { rows: [], total: 0, page: 1, pageSize: 20 },
-    );
+    await expect(
+      repo.listPostsByAuthor("org1", "ou_1", [], { page: 1, pageSize: 20 }),
+    ).resolves.toEqual({ rows: [], total: 0, page: 1, pageSize: 20 });
     expect(statements).toHaveLength(0);
   });
 });
@@ -133,7 +136,9 @@ describe("DrizzleDiscussionRepository viewer state", () => {
       },
     };
     const repo = new DrizzleDiscussionRepository(drizzle({ client: client as never }));
-    await expect(repo.postReactionsOf("org1", ["pst_1", "pst_2", "pst_3"], "ou_1")).resolves.toEqual({
+    await expect(
+      repo.postReactionsOf("org1", ["pst_1", "pst_2", "pst_3"], "ou_1"),
+    ).resolves.toEqual({
       pst_1: { reactions: { "👍": 2, "🎉": 1 }, viewerReaction: "👍" },
       pst_3: { reactions: { "👍": 1 } },
     });
@@ -169,7 +174,12 @@ describe("DrizzleDiscussionRepository.updateIf", () => {
     const { repo, statements } = capture();
     const now = new Date("2026-10-21T09:00:00.000Z");
     await expect(
-      repo.updatePostIf("org1", "pst_1", { status: "scheduled", dueBy: now }, { status: "published" }),
+      repo.updatePostIf(
+        "org1",
+        "pst_1",
+        { status: "scheduled", dueBy: now },
+        { status: "published" },
+      ),
     ).resolves.toBeNull();
     expect(statements[0]?.text).toMatch(
       /^update "posts" set .* where \("posts"\."org_id" = \$\d+ and "posts"\."id" = \$\d+ and "posts"\."status" = \$\d+ and "posts"\."scheduled_at" <= \$\d+\) returning /,

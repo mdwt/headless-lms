@@ -1009,7 +1009,48 @@
     {
       "name": "list_download_files",
       "title": "List download files",
-      "description": "The files of a download, in order, with their display names.",
+      "description": "Search and page through the files of a download, in order unless sorted, with their display names, sizes and links.",
+      "group": "Downloads, bundles and media",
+      "kind": "read",
+      "idempotent": true,
+      "openWorld": false,
+      "fields": [
+        {
+          "name": "downloadId",
+          "type": "string",
+          "required": true,
+          "description": null
+        },
+        {
+          "name": "page",
+          "type": "integer",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "pageSize",
+          "type": "integer",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "search",
+          "type": "string",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "sort",
+          "type": "\"position\" | \"-position\" | \"name\" | \"-name\" | \"size\" | \"-size\" | \"createdAt\" | \"-createdAt\"",
+          "required": false,
+          "description": "Default `position`, the order the files were put in. `name` is the name a file is shown and saved under: its display name, else its filename. Ties break on id."
+        }
+      ]
+    },
+    {
+      "name": "get_download_summary",
+      "title": "Get download summary",
+      "description": "One download's people (how many have active access, directly or through a bundle; needs access:read), files (how many ready files) and size (their total size in bytes; both need downloads:read). A part the caller cannot read is null.",
       "group": "Downloads, bundles and media",
       "kind": "read",
       "idempotent": true,
@@ -1787,7 +1828,7 @@
     {
       "name": "list_event_files",
       "title": "List event files",
-      "description": "The files attached to an event, in order, with their display names.",
+      "description": "Search and page through the files attached to an event, in order unless sorted, with their display names, sizes and links.",
       "group": "Events",
       "kind": "read",
       "idempotent": true,
@@ -1798,6 +1839,30 @@
           "type": "string",
           "required": true,
           "description": null
+        },
+        {
+          "name": "page",
+          "type": "integer",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "pageSize",
+          "type": "integer",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "search",
+          "type": "string",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "sort",
+          "type": "\"position\" | \"-position\" | \"name\" | \"-name\" | \"size\" | \"-size\" | \"createdAt\" | \"-createdAt\"",
+          "required": false,
+          "description": "Default `position`, the order the files were put in. `name` is the name a file is shown and saved under: its display name, else its filename. Ties break on id."
         }
       ]
     },
@@ -3410,7 +3475,7 @@
     {
       "name": "list_spaces",
       "title": "List spaces",
-      "description": "The spaces of a community, in order, each with its access rule, topics and links.",
+      "description": "Search and page through the spaces of a community, in order unless sorted, each with its access rule, topics and links.",
       "group": "Communities",
       "kind": "read",
       "idempotent": true,
@@ -3421,6 +3486,30 @@
           "type": "string",
           "required": true,
           "description": null
+        },
+        {
+          "name": "page",
+          "type": "integer",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "pageSize",
+          "type": "integer",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "search",
+          "type": "string",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "sort",
+          "type": "\"position\" | \"-position\" | \"name\" | \"-name\" | \"createdAt\" | \"-createdAt\" | \"updatedAt\" | \"-updatedAt\"",
+          "required": false,
+          "description": "Default `position`, the order members see the spaces in. Ties break on id."
         }
       ]
     },
@@ -3962,6 +4051,29 @@
       ]
     },
     {
+      "name": "get_space_summary",
+      "title": "Get space summary",
+      "description": "How many places a space has in each status: requested, invited, active and revoked. Needs communities:moderate on the community. People who open every space through their role are not counted.",
+      "group": "Community members",
+      "kind": "read",
+      "idempotent": true,
+      "openWorld": false,
+      "fields": [
+        {
+          "name": "communityId",
+          "type": "string",
+          "required": true,
+          "description": null
+        },
+        {
+          "name": "spaceId",
+          "type": "string",
+          "required": true,
+          "description": null
+        }
+      ]
+    },
+    {
       "name": "add_space_member",
       "title": "Add space member",
       "description": "Place a member of the community straight into a space, with no request or invitation. Not for a space open to all members, or one that is full.",
@@ -4162,7 +4274,7 @@
     {
       "name": "get_community_summary",
       "title": "Get community summary",
-      "description": "How many spaces a community has, and for a moderator who is a member: how many posts await review and how many posts and comments carry open flags in each space, and how many messages carry open flags.",
+      "description": "One community's spaces (how many; needs communities:read or communities:moderate), members (how many people have active access, directly or through a bundle; needs access:read) and moderation (for a moderator who is a member: in each space they can open, how many posts await review and how many posts and comments carry open flags, and how many messages carry open flags). A part the caller cannot read is null.",
       "group": "Community moderation",
       "kind": "read",
       "idempotent": true,

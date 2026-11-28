@@ -39,6 +39,7 @@ import {
 } from "@headless-lms/sdk";
 
 import { oneOf, SORTS, sortOf, toQuery } from "./shared";
+import { ORDERED_PAGE_SIZE, orderedPage, type OrderedPage } from "./ordered-page";
 import { entitlementStatusOf } from "./compose";
 import { authHeaders } from "./server-call";
 import { ApiError } from "./http";
@@ -191,8 +192,13 @@ const reads = {
   async getDownload(downloadId: string): Promise<Download> {
     return await Content.getDownload({ downloadId }, await authHeaders());
   },
-  async listDownloadAssets(downloadId: string): Promise<DownloadAsset[]> {
-    return await Content.listDownloadAssets({ downloadId }, await authHeaders());
+  async listDownloadAssets(downloadId: string, page = 1): Promise<OrderedPage<DownloadAsset>> {
+    return orderedPage(
+      await Content.listDownloadAssets(
+        { downloadId, page, pageSize: ORDERED_PAGE_SIZE },
+        await authHeaders(),
+      ),
+    );
   },
   async downloadSummary(downloadId: string): Promise<DownloadSummary> {
     return await Reporting.getDownloadSummary({ downloadId }, await authHeaders());
@@ -222,8 +228,13 @@ const reads = {
   async getEvent(eventId: string): Promise<EventItem> {
     return await Events.getEvent({ eventId }, await authHeaders());
   },
-  async listEventAssets(eventId: string): Promise<EventFile[]> {
-    return await Events.listEventAssets({ eventId }, await authHeaders());
+  async listEventAssets(eventId: string, page = 1): Promise<OrderedPage<EventFile>> {
+    return orderedPage(
+      await Events.listEventAssets(
+        { eventId, page, pageSize: ORDERED_PAGE_SIZE },
+        await authHeaders(),
+      ),
+    );
   },
   async eventAttendees(eventId: string, params: ListParams): Promise<Paginated<EventAttendee>> {
     return await Events.listEventAttendees(
@@ -333,8 +344,13 @@ const reads = {
   async getCommunity(communityId: string): Promise<Community> {
     return await Communities.getCommunity({ communityId }, await authHeaders());
   },
-  async communitySpaces(communityId: string): Promise<Space[]> {
-    return await Communities.listCommunitySpaces({ communityId }, await authHeaders());
+  async communitySpaces(communityId: string, page = 1): Promise<OrderedPage<Space>> {
+    return orderedPage(
+      await Communities.listCommunitySpaces(
+        { communityId, page, pageSize: ORDERED_PAGE_SIZE },
+        await authHeaders(),
+      ),
+    );
   },
   async getSpace(communityId: string, spaceId: string): Promise<Space> {
     return await Communities.getSpace({ communityId, spaceId }, await authHeaders());

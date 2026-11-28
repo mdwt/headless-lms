@@ -57,6 +57,7 @@ export type {
   RecipientRule,
   NotificationsService,
   UnreadCounts,
+  UnreadFilter,
   WebhookRequest,
   WebhookResponse,
   WebhookSender,

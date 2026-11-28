@@ -12,6 +12,8 @@ import {
   EventAssetParams,
   EventAttendeeParams,
   EventFile,
+  EventFilesPage,
+  LinkedFilesQuery,
   EventIdParam,
   EventsPage,
   EventsQuery,
@@ -145,14 +147,16 @@ export async function eventsRoutes(app: FastifyInstance, container: Container): 
     schema: {
       operationId: 'listEventAssets',
       tags: ['Events'],
-      summary: "List an event's files in order",
-      description: 'Requires `events:read`.',
+      summary: "List an event's files",
+      description:
+        "Requires `events:read`. Its ready files, each with its file's name, type and size and a signed link that saves it under its shown name, in the order they were put in unless `sort` says otherwise. `search` matches the display name and the filename. 404 for an unknown event.",
       params: EventIdParam,
-      response: { 200: z.array(EventFile), ...refusals(403, 404) },
+      querystring: LinkedFilesQuery,
+      response: { 200: EventFilesPage, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return content.listEventAssets(req.params.eventId, actor);
+      return container.reporting.admin.eventFiles(req.params.eventId, req.query, actor);
     },
   });
 

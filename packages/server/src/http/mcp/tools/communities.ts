@@ -1,6 +1,7 @@
 import {
   CommunitiesQuery,
   CommunityIdParam,
+  SpacesQuery,
   CommunitySpaceParam,
   CreateCommunity,
   CreateSpace,
@@ -30,13 +31,13 @@ export const communityTools: Tool[] = [
     name: 'list_spaces',
     title: 'List spaces',
     description:
-      'The spaces of a community, in order, each with its access rule, topics and links.',
+      'Search and page through the spaces of a community, in order unless sorted, each with its access rule, topics and links.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
-    input: CommunityIdParam,
-    call: ({ communityId }, { container, caller }) =>
-      container.content.listSpaces(communityId, caller.actor),
+    input: CommunityIdParam.extend(SpacesQuery.shape),
+    call: ({ communityId, ...query }, { container, caller }) =>
+      container.content.listSpacePage(communityId, query, caller.actor),
   }),
   defineTool({
     name: 'create_community',

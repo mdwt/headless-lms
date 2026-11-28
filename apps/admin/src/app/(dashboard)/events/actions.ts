@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { Events } from "@headless-lms/sdk";
 
 import { authHeaders } from "@/lib/api/server-call";
+import { ORDERED_PAGE_SIZE, orderedPage, type OrderedPage } from "@/lib/api/ordered-page";
 import type {
   EventFile,
   EventItem,
@@ -85,6 +86,18 @@ export async function addEventAttendeeAction(eventId: string, orgUserId: string)
 export async function removeEventAttendeeAction(eventId: string, orgUserId: string): Promise<void> {
   await Events.removeEventAttendee({ eventId, orgUserId }, await authHeaders());
   revalidateEvent();
+}
+
+export async function eventAssetsPageAction(
+  eventId: string,
+  page: number,
+): Promise<OrderedPage<EventFile>> {
+  return orderedPage(
+    await Events.listEventAssets(
+      { eventId, page, pageSize: ORDERED_PAGE_SIZE },
+      await authHeaders(),
+    ),
+  );
 }
 
 export async function addEventAssetAction(

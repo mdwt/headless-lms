@@ -47,13 +47,13 @@ the author made.
   its moderators.
 - **Moderate a community** — one paged list of what awaits a community's
   moderator: posts pending review, and posts, comments and messages carrying
-  open flags. Each item names its author and its flags with the people who
-  raised them, and the list filters by space and kind and searches their
-  text. The community's summary counts these per space and kind, and the
-  flagged messages, for a moderator who is a member of the community; it also
-  counts the community's spaces for someone who reads or moderates it, and the
-  people who hold it for someone with `access:read` on it. A moderator's summary
-  lists the community summary of every community they moderate as a member.
+  open flags. Each item names its author, the space a post or comment is in,
+  and its flags with the people who raised them, and the list filters by space
+  and kind and searches their text. Discussion counts these per space and kind, and the flagged messages,
+  for a moderator who is a member of the community; reporting's community
+  summary carries these counts. A moderator's summary lists every community
+  they moderate as a member with its spaces, the people who hold it for
+  someone with `access:read`, and these counts.
 - **Resolve settings** — read a course's discussion settings and an activity's
   comments state from content and resolve what the activity accepts and serves.
   Setting them is a content capability.

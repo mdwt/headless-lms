@@ -5,6 +5,8 @@ export type {
   CreateCourseInput,
   UpdateCourseInput,
   ListDownloadsQuery,
+  ListSpacesQuery,
+  ActivityAssetsQuery,
   CreateDownloadInput,
   UpdateDownloadInput,
   AddDownloadAssetInput,

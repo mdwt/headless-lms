@@ -102,7 +102,7 @@ export class EntitlementsServiceImpl implements EntitlementsService {
       contentId !== undefined &&
       actor.permissions.has('progress:read', contentId) &&
       (await this.content.contentTypeOf(orgId, contentId)) === 'course';
-    const reader = actor.permissions.has('access:read', contentId);
+    const reader = actor.permissions.has('access:read');
     const learners = reader && actor.permissions.has('people:read') ? false : await learnersOf();
     if (!reader) {
       if (!learners) {
@@ -633,7 +633,7 @@ export class EntitlementsServiceImpl implements EntitlementsService {
   }
 
   async countCommunityMembers(communityId: string, actor: Actor): Promise<number> {
-    actor.permissions.require('access:read', communityId);
+    actor.permissions.require('access:read');
     const orgId = actor.orgId;
     const [community] = await this.content.listCommunitiesWithBundles([orgId], {
       ids: [communityId],

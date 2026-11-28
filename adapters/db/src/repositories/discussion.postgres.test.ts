@@ -290,6 +290,37 @@ describe.skipIf(!url)("DrizzleDiscussionRepository as one repository on Postgres
       expect(moderator.rows.map((row) => row.id)).not.toContain(threads.gone!.id);
     });
 
+    it("searches the threads by the text of their comment or a reply the reader can read", async () => {
+      const page = { page: 1, pageSize: 20, viewerId: sarah, seesHeld: false };
+      const bodies = async (query: typeof page & { search?: string }) =>
+        (await repo.listCommentThreadsByActivity(org, glazing, query)).rows.map((row) => row.body);
+      expect(await bodies({ ...page, search: "GLAZE" })).toEqual([
+        "Which glaze?",
+        "Glaze thickness",
+      ]);
+      expect(await bodies({ ...page, search: "yes" })).toEqual(["Cone 6?", "Yes"]);
+      expect(await bodies({ ...page, search: "spam" })).toEqual([]);
+      expect(await bodies({ ...page, search: "held" })).toEqual([]);
+      expect(await bodies({ ...page, viewerId: james, search: "held" })).toEqual(["Mine, held"]);
+      const found = await repo.listCommentThreadsByActivity(org, glazing, {
+        ...page,
+        search: "glaze",
+      });
+      expect(found.total).toBe(2);
+    });
+
+    it("sorts the threads newest first on request, replies still oldest first", async () => {
+      const newest = await repo.listCommentThreadsByActivity(org, glazing, {
+        page: 1,
+        pageSize: 2,
+        viewerId: sarah,
+        seesHeld: false,
+        sort: "-createdAt",
+      });
+      expect(newest.rows.map((row) => row.body)).toEqual(["Glaze thickness", "Cone 6?", "Yes"]);
+      expect(newest.total).toBe(4);
+    });
+
     it("counts the comments and replies a reader can read, removed ones never", async () => {
       expect(
         await repo.countActivityComments(org, glazing, { viewerId: sarah, seesHeld: false }),

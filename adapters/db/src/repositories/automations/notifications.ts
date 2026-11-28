@@ -17,6 +17,7 @@ import type {
   NewNotification,
   NotificationPage,
   UnreadCounts,
+  UnreadFilter,
 } from "@headless-lms/core/automations";
 import type {
   Delivery,
@@ -246,17 +247,13 @@ export async function listNotifications(
       .limit(page.pageSize)
       .offset((page.page - 1) * page.pageSize),
     db
-      .select({
-        total: sql<number>`count(*)::int`,
-        unread: sql<number>`(count(*) filter (where ${n.readAt} is null))::int`,
-      })
+      .select({ total: sql<number>`count(*)::int` })
       .from(n)
       .where(where),
   ]);
   return {
     items: rows.map((row) => ({ ...toStored(row), readAt: row.readAt })),
     total: Number(counts[0]?.total ?? 0),
-    unreadCount: Number(counts[0]?.unread ?? 0),
   };
 }
 
@@ -280,26 +277,22 @@ export async function unreadCounts(
   db: DbExecutor,
   orgId: string,
   userId: string,
+  filter: UnreadFilter,
   communityIds: string[],
 ): Promise<UnreadCounts> {
-  const unread = and(eq(n.orgId, orgId), eq(n.userId, userId), eq(n.inApp, true), isNull(n.readAt));
-  const [org, communities] = await Promise.all([
-    db
-      .select({ unread: sql<number>`count(*)::int` })
-      .from(n)
-      .where(and(unread, isNull(n.communityId))),
-    communityIds.length === 0
-      ? Promise.resolve([])
-      : db
-          .select({ communityId: n.communityId, unread: sql<number>`count(*)::int` })
-          .from(n)
-          .where(and(unread, inArray(n.communityId, communityIds)))
-          .groupBy(n.communityId),
-  ]);
+  const open = new Set(communityIds);
+  const rows = await db
+    .select({ communityId: n.communityId, unread: sql<number>`count(*)::int` })
+    .from(n)
+    .where(and(...listed(orgId, userId, filter), isNull(n.readAt)))
+    .groupBy(n.communityId);
   return {
-    org: Number(org[0]?.unread ?? 0),
-    communities: communities.flatMap((row) =>
-      row.communityId ? [{ communityId: row.communityId, unread: Number(row.unread) }] : [],
+    unread: rows.reduce((sum, row) => sum + Number(row.unread), 0),
+    org: Number(rows.find((row) => row.communityId === null)?.unread ?? 0),
+    communities: rows.flatMap((row) =>
+      row.communityId && open.has(row.communityId)
+        ? [{ communityId: row.communityId, unread: Number(row.unread) }]
+        : [],
     ),
   };
 }

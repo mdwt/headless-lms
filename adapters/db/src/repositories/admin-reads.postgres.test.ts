@@ -546,6 +546,43 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
       await expect(content.countSpaces(org, genId("community"))).resolves.toBe(0);
     });
 
+    it("count a community's spaces and the people with active access to it, once each", async () => {
+      const repo = new DrizzleAdminRepository(drizzle(pool));
+      await expect(repo.communitySpaceCount(org, community)).resolves.toBe(
+        Object.keys(spaces).length,
+      );
+      const club = genId("bundle");
+      await pool.query("insert into bundles (org_id, id, name) values ($1, $2, 'Club Pass')", [
+        org,
+        club,
+      ]);
+      await content.addBundleItem(org, club, community);
+      const grant = (
+        orgUserId: string,
+        target: { contentId: string | null; bundleId: string | null },
+        expiresAt: Date | null = null,
+      ) => entitlementsRepo.insert(org, { orgUserId, ...target, expiresAt, source: "manual" });
+      await grant(people.emma, { contentId: community, bundleId: null });
+      await grant(people.emma, { contentId: null, bundleId: club });
+      await grant(people.sophie, { contentId: null, bundleId: club });
+      await grant(
+        people.oliver,
+        { contentId: community, bundleId: null },
+        new Date(Date.now() - 1000),
+      );
+      const held = await pool.query(
+        "select distinct org_user_id from content_access where org_id = $1 and content_id = $2",
+        [org, community],
+      );
+      expect(held.rows.map((row) => row.org_user_id)).toEqual(
+        expect.arrayContaining([people.emma, people.sophie]),
+      );
+      expect(held.rows.map((row) => row.org_user_id)).not.toContain(people.oliver);
+      await expect(repo.communityAccessCount(org, community)).resolves.toBe(held.rowCount);
+      await expect(repo.communitySpaceCount(org, genId("community"))).resolves.toBeNull();
+      await expect(repo.communityAccessCount(org, genId("community"))).resolves.toBeNull();
+    });
+
     it("know a space only in its own community", async () => {
       const repo = new DrizzleAdminRepository(drizzle(pool));
       await expect(repo.spaceInCommunity(org, community, spaces.general)).resolves.toBe(true);

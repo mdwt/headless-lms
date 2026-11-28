@@ -18,6 +18,8 @@ import {
   ReplaceNotificationCategories,
   SetSpaceTopics,
   SpaceDetail,
+  SpacesPage,
+  SpacesQuery,
   SpaceLinkBody,
   SpaceLinkParam,
   UpdateCommunity,
@@ -252,13 +254,14 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
       operationId: 'listCommunitySpaces',
       tags,
       summary: 'List the spaces in a community',
-      description: `Requires one of \`communities:read\`, \`communities:moderate\`. Every space in order, with its topics and links.`,
+      description: `Requires one of \`communities:read\`, \`communities:moderate\`. The spaces with their topics and links, in the order members see them unless \`sort\` says otherwise. \`search\` matches the name and the description.`,
       params: CommunityIdParam,
-      response: { 200: z.array(SpaceDetail), ...refusals(403, 404) },
+      querystring: SpacesQuery,
+      response: { 200: SpacesPage, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return content.listSpaces(req.params.communityId, actor);
+      return content.listSpacePage(req.params.communityId, req.query, actor);
     },
   });
 

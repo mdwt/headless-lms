@@ -59,7 +59,7 @@ export type BundleItemInput = z.input<typeof bundleItemSchema>;
 export const bundleItemViewSchema = bundleItemSchema
   .extend({
     type: contentTypeSchema,
-    title: z.string(),
+    title: z.string().nullable(),
   })
   .strict();
 export type BundleItemView = z.output<typeof bundleItemViewSchema>;
@@ -181,6 +181,19 @@ export const activityAssetSchema = z
 export type ActivityAsset = z.output<typeof activityAssetSchema>;
 export type ActivityAssetInput = z.input<typeof activityAssetSchema>;
 
+export const activityAssetSortSchema = sortSchema(['position', 'createdAt']);
+export type ActivityAssetSort = z.infer<typeof activityAssetSortSchema>;
+
+export const activityAssetsQuerySchema = z
+  .object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    search: z.string().optional(),
+    sort: activityAssetSortSchema.optional(),
+  })
+  .strict();
+export type ActivityAssetsQuery = z.infer<typeof activityAssetsQuerySchema>;
+
 export const saveActivityInputSchema = z
   .object({
     settings: jsonValueSchema.optional(),
@@ -281,6 +294,19 @@ export const downloadFileSchema = downloadAssetSchema
   })
   .strict();
 export type DownloadFile = z.output<typeof downloadFileSchema>;
+
+export const linkedFileSortSchema = sortSchema(['position', 'name', 'size', 'createdAt']);
+export type LinkedFileSort = z.infer<typeof linkedFileSortSchema>;
+
+export const linkedFilesQuerySchema = z
+  .object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    search: z.string().optional(),
+    sort: linkedFileSortSchema.optional(),
+  })
+  .strict();
+export type LinkedFilesQuery = z.infer<typeof linkedFilesQuerySchema>;
 
 export const downloadSortSchema = sortSchema([
   'title',
@@ -520,6 +546,19 @@ export const spaceViewSchema = spaceDetailSchema
   })
   .strict();
 export type SpaceView = z.output<typeof spaceViewSchema>;
+
+export const spaceSortSchema = sortSchema(['position', 'name', 'createdAt', 'updatedAt']);
+export type SpaceSort = z.infer<typeof spaceSortSchema>;
+
+export const listSpacesQuerySchema = z
+  .object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    search: z.string().optional(),
+    sort: spaceSortSchema.optional(),
+  })
+  .strict();
+export type ListSpacesQuery = z.infer<typeof listSpacesQuerySchema>;
 
 export const communitySortSchema = sortSchema([
   'title',

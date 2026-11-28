@@ -3,13 +3,7 @@
 // integration packages and the platform share one definition; the context
 // re-exports it as part of its public surface.
 import type { Integration } from '../types/index.js';
-import type {
-  ConfigureInput,
-  ConnectInput,
-  Connection,
-  ConnectionsQuery,
-  Page,
-} from './model.js';
+import type { ConfigureInput, ConnectInput, Connection, ConnectionsQuery, Page } from './model.js';
 import type { CredentialStore, OutboxAppender, UnitOfWork } from '../shared/ports.js';
 import type { Actor } from '../shared/actor.js';
 

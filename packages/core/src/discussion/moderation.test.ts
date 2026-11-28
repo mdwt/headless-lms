@@ -201,6 +201,9 @@ function harness(options?: { member?: boolean }) {
       }
       return 2;
     }),
+    spaceNames: vi.fn(async (_communityId: string, ids: string[]) =>
+      Object.fromEntries(ids.map((id) => [id, id === 'spc_1' ? 'Questions' : 'Show and tell'])),
+    ),
     listContentTitles: vi.fn(async (_orgId: string, query: { ids?: string[] }) =>
       (query.ids ?? []).map((id) => ({ id, title: id === 'cmy_2' ? 'Alpha' : 'Pottery club' })),
     ),
@@ -215,14 +218,14 @@ function harness(options?: { member?: boolean }) {
     profiles: profileReader(async () => PROFILES),
     fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
   });
-  return { svc, listModerationItems, posts, chats, access };
+  return { svc, listModerationItems, posts, chats, access, spaces };
 }
 
 const PAGE = { page: 1, pageSize: 20 };
 
 describe('moderation items', () => {
   it('pages every kind with its content, its author and its flags as people', async () => {
-    const { svc, listModerationItems, chats } = harness();
+    const { svc, listModerationItems, chats, spaces } = harness();
     const page = await svc.listItems('cmy_1', PAGE, moderator);
     expect(listModerationItems).toHaveBeenCalledWith(ORG, {
       ...PAGE,
@@ -232,6 +235,8 @@ describe('moderation items', () => {
       direction: 'asc',
     });
     expect(chats.flaggedMessages).toHaveBeenCalledWith('cmy_1', ['msg_1'], moderator);
+    expect(spaces.spaceNames).toHaveBeenCalledTimes(1);
+    expect(spaces.spaceNames).toHaveBeenCalledWith('cmy_1', ['spc_1'], moderator);
     expect(page.total).toBe(4);
     expect(page.rows.map((row) => row.kind)).toEqual([
       'pending_post',
@@ -248,6 +253,7 @@ describe('moderation items', () => {
     };
     expect(page.rows[0]).toMatchObject({
       spaceId: 'spc_1',
+      spaceName: 'Questions',
       post: { id: 'pst_1' },
       person: sarah,
       flags: [],
@@ -258,6 +264,7 @@ describe('moderation items', () => {
     });
     expect(page.rows[2]).toMatchObject({
       spaceId: 'spc_1',
+      spaceName: 'Questions',
       createdAt: LATER,
       comment: { id: 'cmt_1', postId: 'pst_2', body: 'Buy now', status: 'published' },
       person: { id: 'ou_james', email: 'ou_james@example.com' },
@@ -265,6 +272,7 @@ describe('moderation items', () => {
     });
     expect(page.rows[3]).toMatchObject({
       spaceId: null,
+      spaceName: null,
       message: { id: 'msg_1' },
       chat: { id: 'cht_1' },
       person: { id: 'ou_emma' },
@@ -327,7 +335,7 @@ describe('moderation items', () => {
     const { svc, listModerationItems } = harness();
     for (const actor of [member, elsewhere]) {
       await expect(svc.listItems('cmy_1', PAGE, actor)).rejects.toBeInstanceOf(ForbiddenError);
-      await expect(svc.communitySummary('cmy_1', actor)).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(svc.moderationCounts('cmy_1', actor)).resolves.toBeNull();
     }
     expect(listModerationItems).not.toHaveBeenCalled();
     const outside = harness({ member: false });
@@ -336,41 +344,18 @@ describe('moderation items', () => {
     );
   });
 
-  it('gives a community reader the space count and no moderation counts', async () => {
+  it('gives no moderation counts to a community reader, nor to a moderator who is not in the community', async () => {
     const { svc, access } = harness();
     const reader = actorWith({
       id: 'ou_reader',
       orgId: ORG,
       content: { cmy_1: ['communities:read'] },
     });
-    await expect(svc.communitySummary('cmy_1', reader)).resolves.toEqual({
-      spaces: 2,
-      members: null,
-      moderation: null,
-    });
+    await expect(svc.moderationCounts('cmy_1', reader)).resolves.toBeNull();
     expect(access.openSpaceIds).not.toHaveBeenCalled();
     const outside = harness({ member: false });
-    await expect(outside.svc.communitySummary('cmy_1', moderator)).resolves.toEqual({
-      spaces: 2,
-      members: null,
-      moderation: null,
-    });
-  });
-
-  it('gives a holder of access:read on the community its member count only', async () => {
-    const { svc, access } = harness();
-    const granter = actorWith({
-      id: 'ou_granter',
-      orgId: ORG,
-      content: { cmy_1: ['access:read'] },
-    });
-    await expect(svc.communitySummary('cmy_1', granter)).resolves.toEqual({
-      spaces: null,
-      members: 7,
-      moderation: null,
-    });
-    expect(access.countCommunityMembers).toHaveBeenCalledWith('cmy_1', granter);
-    await expect(svc.communitySummary('cmy_2', granter)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(outside.svc.moderationCounts('cmy_1', moderator)).resolves.toBeNull();
+    expect(outside.access.openSpaceIds).not.toHaveBeenCalled();
   });
 
   it('summarizes every community the caller moderates as a member, by title', async () => {
@@ -386,21 +371,26 @@ describe('moderation items', () => {
       ['cmy_1', 'Pottery club', 2],
     ]);
     expect(summary.communities[1]?.moderation?.flaggedMessages).toBe(4);
+    expect(summary.communities.map((row) => row.members)).toEqual([null, null]);
+    const lead = actorWith({
+      id: 'ou_mod',
+      orgId: ORG,
+      org: ['access:read'],
+      content: { cmy_1: ['communities:moderate'] },
+    });
+    const led = await svc.summary(lead);
+    expect(led.communities.map((row) => [row.communityId, row.members])).toEqual([['cmy_1', 7]]);
     await expect(svc.summary(member)).resolves.toEqual({ communities: [] });
   });
 
-  it('summarizes the items per space and kind, and the flagged messages', async () => {
+  it('counts the items per space and kind, and the flagged messages', async () => {
     const { svc } = harness();
-    await expect(svc.communitySummary('cmy_1', moderator)).resolves.toEqual({
-      spaces: 2,
-      members: null,
-      moderation: {
-        spaces: [
-          { spaceId: 'spc_1', pendingPosts: 2, flaggedPosts: 0, flaggedComments: 3 },
-          { spaceId: 'spc_2', pendingPosts: 0, flaggedPosts: 1, flaggedComments: 0 },
-        ],
-        flaggedMessages: 4,
-      },
+    await expect(svc.moderationCounts('cmy_1', moderator)).resolves.toEqual({
+      spaces: [
+        { spaceId: 'spc_1', pendingPosts: 2, flaggedPosts: 0, flaggedComments: 3 },
+        { spaceId: 'spc_2', pendingPosts: 0, flaggedPosts: 1, flaggedComments: 0 },
+      ],
+      flaggedMessages: 4,
     });
   });
 });
