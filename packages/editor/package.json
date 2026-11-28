@@ -1,6 +1,6 @@
 {
   "name": "@headless-lms/editor",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Editor content contract (React-bound). The server never imports this.",
   "type": "module",
   "sideEffects": false,
