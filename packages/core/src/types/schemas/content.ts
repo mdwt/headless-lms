@@ -456,6 +456,11 @@ export const communityViewSchema = communitySchema
   .strict();
 export type CommunityView = z.output<typeof communityViewSchema>;
 
+export const communityListItemSchema = communityViewSchema
+  .extend({ spaceCount: z.number().int().min(0).describe('How many spaces the community has') })
+  .strict();
+export type CommunityListItem = z.output<typeof communityListItemSchema>;
+
 export const spaceAccessRuleSchema = z.enum(['all_members', 'by_request', 'by_invite']);
 export type SpaceAccessRule = z.infer<typeof spaceAccessRuleSchema>;
 

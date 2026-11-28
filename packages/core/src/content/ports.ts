@@ -9,6 +9,7 @@ import type {
   Community,
   CommunityStatus,
   CommunityView,
+  CommunityListItem,
   ContentType,
   Course,
   CourseSettings,
@@ -95,6 +96,16 @@ export interface PostTopicReader {
   topicsInUse(orgId: string, spaceId: string, topicIds: string[]): Promise<string[]>;
 }
 
+export interface CommunityMembershipReader {
+  openCommunityIds(actor: Actor): Promise<string[]>;
+}
+
+export interface CommunityListScope {
+  readIds: string[];
+  memberIds: string[];
+  moderated: 'all' | string[];
+}
+
 export interface ItemTitle {
   title: string;
   excerpt?: string;
@@ -122,7 +133,6 @@ export interface ContentAssetReader {
 export interface CommunityReader {
   getSpace(spaceId: string, actor: Actor): Promise<SpaceView | null>;
   listSpaces(communityId: string, actor: Actor): Promise<SpaceView[]>;
-  countSpaces(communityId: string, actor: Actor): Promise<number>;
   spaceNames(
     communityId: string,
     spaceIds: string[],
@@ -138,7 +148,7 @@ export interface CommunityDigest {
 }
 
 export interface CommunitiesService extends CommunityReader {
-  listCommunities(query: ListCommunitiesQuery, actor: Actor): Promise<Page<CommunityView>>;
+  listCommunities(query: ListCommunitiesQuery, actor: Actor): Promise<Page<CommunityListItem>>;
   getCommunity(id: string, actor: Actor): Promise<CommunityView>;
   findCommunity(id: string, actor: Actor): Promise<CommunityView | null>;
   communitiesWithDigest(): Promise<CommunityDigest[]>;
@@ -503,8 +513,8 @@ export interface ContentRepository {
   listCommunities(
     orgId: string,
     query: ListCommunitiesQuery,
-    ids?: string[],
-  ): Promise<Page<Community>>;
+    scope?: CommunityListScope,
+  ): Promise<Page<Community & { spaceCount: number }>>;
   findCommunityById(orgId: string, id: string): Promise<Community | null>;
   findCommunitiesByIds(orgId: string, ids: string[]): Promise<Community[]>;
   communitiesWithDigest(): Promise<CommunityDigest[]>;
@@ -528,7 +538,6 @@ export interface ContentRepository {
     communityId: string,
     query: ListSpacesQuery,
   ): Promise<Page<SpaceDetail>>;
-  countSpaces(orgId: string, communityId: string): Promise<number>;
   spaceNames(
     orgId: string,
     communityId: string,

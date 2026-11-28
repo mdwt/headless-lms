@@ -265,8 +265,6 @@ import type {
   GetMemberSummaryResponses,
   GetMemberViewerErrors,
   GetMemberViewerResponses,
-  GetModerationSummaryErrors,
-  GetModerationSummaryResponses,
   GetMyPermissionsErrors,
   GetMyPermissionsResponses,
   GetOrgNotificationCategoriesErrors,
@@ -4294,7 +4292,7 @@ export class Communities {
   /**
    * List communities
    *
-   * Requires one of `communities:read`, `communities:moderate`. Pages every community in the organization, drafts included, filtered by `status` and searched by title.
+   * Requires one of `communities:read`, `communities:moderate`. Pages the communities you hold `communities:read` on, drafts included, and the published communities you hold `communities:moderate` on and are a member of, through a grant to the community or to a bundle holding it, filtered by `status` and searched by title. Each community carries `spaceCount`, the number of its spaces.
    */
   public static listCommunities<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -5540,31 +5538,6 @@ export class Communities {
       url: "/api/communities/{communityId}/summary",
       ...options,
       ...params,
-    });
-  }
-
-  /**
-   * Summarize the communities you moderate
-   *
-   * Each community you hold `communities:moderate` on and are a member of, with its title and its community summary, by title. Empty when there is none.
-   */
-  public static getModerationSummary<ThrowOnError extends boolean = false>(
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    GetModerationSummaryResponses,
-    GetModerationSummaryErrors,
-    ThrowOnError,
-    "data"
-  > {
-    return (options?.client ?? client).get<
-      GetModerationSummaryResponses,
-      GetModerationSummaryErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/moderation/summary",
-      ...options,
     });
   }
 

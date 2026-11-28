@@ -15,26 +15,21 @@ import type {
   ChatService,
   CommunityAccess,
   CommunityModerationCounts,
-  CommunitySpaceCounter,
+  CommunitySpaceNames,
   DiscussionRepository,
   ModerationFlag,
   ModerationItem,
   ModerationItemRef,
   ModerationItemsQuery,
-  ModeratedCommunitySummary,
   ModerationService,
-  ModerationSummary,
   PostService,
 } from './ports.js';
 import type { Page } from './types.js';
 
 export type ModerationServiceParams = {
   repo: DiscussionRepository;
-  access: Pick<
-    CommunityAccess,
-    'isCommunityMember' | 'openSpaceIds' | 'openCommunityIds' | 'countCommunityMembers'
-  >;
-  spaces: CommunitySpaceCounter;
+  access: Pick<CommunityAccess, 'isCommunityMember' | 'openSpaceIds'>;
+  spaces: CommunitySpaceNames;
   posts: Pick<PostService, 'moderationPosts'>;
   chats: Pick<ChatService, 'flaggedMessages'>;
   authors: Pick<AuthorPermissionReader, 'permissionsOfMany'>;
@@ -55,7 +50,7 @@ interface RawFlag {
 export class ModerationServiceImpl implements ModerationService {
   private readonly repo: DiscussionRepository;
   private readonly access: ModerationServiceParams['access'];
-  private readonly spaces: CommunitySpaceCounter;
+  private readonly spaces: CommunitySpaceNames;
   private readonly posts: ModerationServiceParams['posts'];
   private readonly chats: ModerationServiceParams['chats'];
   private readonly authors: ModerationServiceParams['authors'];
@@ -91,45 +86,6 @@ export class ModerationServiceImpl implements ModerationService {
     return this.list(communityId, query, actor, true, (record, permissions) =>
       authorView(actor.orgId, record, this.fileUrls, teamBadge(permissions, communityId)),
     );
-  }
-
-  private async communitySummary(
-    communityId: string,
-    actor: Actor,
-  ): Promise<Omit<ModeratedCommunitySummary, 'communityId' | 'title'>> {
-    const [spaces, members, moderation] = await Promise.all([
-      this.spaces.countSpaces(communityId, actor),
-      actor.permissions.has('access:read')
-        ? this.access.countCommunityMembers(communityId, actor)
-        : null,
-      this.moderationCounts(communityId, actor),
-    ]);
-    return { spaces, members, moderation };
-  }
-
-  async summary(actor: Actor): Promise<ModerationSummary> {
-    const moderated = (await this.access.openCommunityIds(actor)).filter((id) =>
-      actor.permissions.has('communities:moderate', id),
-    );
-    if (moderated.length === 0) {
-      return { communities: [] };
-    }
-    const [titles, summaries] = await Promise.all([
-      this.spaces.listContentTitles(actor.orgId, { ids: moderated, type: ['community'] }),
-      Promise.all(moderated.map((id) => this.communitySummary(id, actor))),
-    ]);
-    const titleOf = new Map(titles.map((row) => [row.id, row.title]));
-    return {
-      communities: moderated
-        .map((communityId, index) => ({
-          communityId,
-          title: titleOf.get(communityId) ?? '',
-          ...summaries[index]!,
-        }))
-        .sort(
-          (a, b) => a.title.localeCompare(b.title) || a.communityId.localeCompare(b.communityId),
-        ),
-    };
   }
 
   async moderationCounts(

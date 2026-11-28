@@ -51,9 +51,7 @@ the author made.
   and its flags with the people who raised them, and the list filters by space
   and kind and searches their text. Discussion counts these per space and kind, and the flagged messages,
   for a moderator who is a member of the community; reporting's community
-  summary carries these counts. A moderator's summary lists every community
-  they moderate as a member with its spaces, the people who hold it for
-  someone with `access:read`, and these counts.
+  summary carries these counts.
 - **Resolve settings** — read a course's discussion settings and an activity's
   comments state from content and resolve what the activity accepts and serves.
   Setting them is a content capability.

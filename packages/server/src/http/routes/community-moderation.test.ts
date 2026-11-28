@@ -109,11 +109,6 @@ const container = {
   },
   moderation: {
     listItems: record('listItems', () => ({ rows: [], total: 0, page: 1, pageSize: 20 })),
-    summary: record('moderationSummary', () => ({
-      communities: [
-        { communityId: 'cmy_1', title: 'Pottery club', spaces: 4, members: null, moderation: null },
-      ],
-    })),
   },
   posts: {
     resolveFlags: record('resolvePostFlags', () => undefined),
@@ -323,15 +318,9 @@ describe('community moderation routes', () => {
     expect(last('communitySummary')).toEqual(['cmy_1', EMMA]);
   });
 
-  it('summarizes the communities the caller moderates', async () => {
+  it('has no moderation summary read', async () => {
     const res = await app.inject({ method: 'GET', url: '/api/moderation/summary' });
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({
-      communities: [
-        { communityId: 'cmy_1', title: 'Pottery club', spaces: 4, members: null, moderation: null },
-      ],
-    });
-    expect(last('moderationSummary')).toEqual([EMMA]);
+    expect(res.statusCode).toBe(404);
   });
 
   it('refuses a person who is not an active member of the organization', async () => {

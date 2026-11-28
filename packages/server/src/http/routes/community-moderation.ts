@@ -25,7 +25,6 @@ import {
   SpaceMembersQuery,
   SpaceSummary,
   CommunitySummary,
-  ModerationSummary,
   ModerationItemsPage,
   ModerationItemsQuery,
   refusals,
@@ -242,22 +241,6 @@ export async function communityModerationRoutes(
     handler: async (req) => {
       const actor = await resolveActor(container, req);
       return container.reporting.admin.communitySummary(req.params.communityId, actor);
-    },
-  });
-
-  r.route({
-    method: 'GET',
-    url: '/api/moderation/summary',
-    schema: {
-      operationId: 'getModerationSummary',
-      tags,
-      summary: 'Summarize the communities you moderate',
-      description: `Each community you hold \`communities:moderate\` on and are a member of, with its title and its community summary, by title. Empty when there is none.`,
-      response: { 200: ModerationSummary, ...refusals(403) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return container.moderation.summary(actor);
     },
   });
 

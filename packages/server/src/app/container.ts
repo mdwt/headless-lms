@@ -467,6 +467,7 @@ export async function buildContainer(
     fileUrls,
     scheduler: automationEngine,
     postTopics: () => posts,
+    memberships: () => entitlements,
     logger: contentLogger,
   });
   const pushConfig = options?.adapters?.push ?? {};

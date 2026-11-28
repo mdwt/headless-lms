@@ -6,9 +6,11 @@ import { registerAuth } from '../plugins/auth.js';
 import { errorHandler } from '../plugins/error-handler.js';
 import { activitiesRoutes } from './activities.js';
 import { bundlesRoutes } from './bundles.js';
+import { communitiesRoutes } from './communities.js';
 import { coursesRoutes } from './courses.js';
 import { mcpEndpoints } from '../../app/mcp-endpoints.js';
 import { actorWith } from '@headless-lms/core/organizations';
+import { communitySettingsDefaults } from '@headless-lms/core/schemas';
 import { resolvedCaller } from '../test-caller.js';
 
 const ORG = { id: 'org_1', name: 'Acme', slug: 'acme', externalId: 'org_1' };
@@ -68,6 +70,28 @@ const container = {
   content: {
     listCourses: record('listCourses', empty),
     listBundles: record('listBundles', empty),
+    listCommunities: record('listCommunities', {
+      rows: [
+        {
+          orgId: ORG.id,
+          id: 'cmy_1',
+          type: 'community',
+          title: 'Pottery club',
+          slug: 'pottery-club',
+          description: '',
+          status: 'published',
+          thumbnailAssetId: null,
+          thumbnailUrl: null,
+          settings: communitySettingsDefaults,
+          spaceCount: 3,
+          createdAt: AT,
+          updatedAt: AT,
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    }),
     listBundleItems: record('listBundleItems', {
       rows: [
         {
@@ -106,6 +130,10 @@ beforeAll(async () => {
   await coursesRoutes(app, container);
   await activitiesRoutes(app, container);
   await bundlesRoutes(app, container);
+  await app.register(async (scoped) => {
+    scoped.addHook('onRequest', scoped.requireOrgSession);
+    await communitiesRoutes(scoped, container);
+  });
   await app.ready();
 });
 
@@ -164,6 +192,13 @@ describe('content lists', () => {
       expect(res.statusCode, url).toBe(400);
     }
     expect(calls).toEqual([]);
+  });
+
+  it('gives each community its number of spaces', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/communities?sort=title' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().rows[0]).toMatchObject({ id: 'cmy_1', spaceCount: 3 });
+    expect(calls).toEqual([['listCommunities', { page: 1, pageSize: 20, sort: 'title' }]]);
   });
 
   it('has no list across content types', async () => {

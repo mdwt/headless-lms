@@ -9,6 +9,7 @@ import type {
   Community,
   CommunityStatus,
   CommunityView,
+  CommunityListItem,
   ContentType,
   CourseSettings,
   CourseView,
@@ -41,6 +42,7 @@ import type {
   DownloadablesService,
   EventsService,
   PostTopicReader,
+  CommunityMembershipReader,
 } from './ports.js';
 import type {
   AddDownloadAssetInput,
@@ -101,6 +103,7 @@ export type ContentServiceParams = {
   fileUrls: FileUrls;
   scheduler: Pick<Scheduler, 'at' | 'cancel'>;
   postTopics: () => PostTopicReader;
+  memberships: () => CommunityMembershipReader;
   logger?: Logger;
 };
 
@@ -179,6 +182,7 @@ export class ContentService
   private readonly fileUrls: FileUrls;
   private readonly scheduler: Pick<Scheduler, 'at' | 'cancel'>;
   private readonly postTopics: () => PostTopicReader;
+  private readonly memberships: () => CommunityMembershipReader;
   private readonly logger: Logger;
 
   constructor(params: ContentServiceParams) {
@@ -189,6 +193,7 @@ export class ContentService
     this.fileUrls = params.fileUrls;
     this.scheduler = params.scheduler;
     this.postTopics = params.postTopics;
+    this.memberships = params.memberships;
     this.logger = params.logger ?? noopLogger;
   }
 
@@ -1664,9 +1669,31 @@ export class ContentService
     return { accessRule, capacity, settings };
   }
 
-  async listCommunities(query: ListCommunitiesQuery, actor: Actor): Promise<Page<CommunityView>> {
-    const ids = this.visibleIds(actor, COMMUNITY_READERS, 'communities');
-    return this.pageWithThumbnails(await this.repo.listCommunities(actor.orgId, query, ids));
+  async listCommunities(
+    query: ListCommunitiesQuery,
+    actor: Actor,
+  ): Promise<Page<CommunityListItem>> {
+    const read = actor.permissions.where('communities:read');
+    if (read.org) {
+      return this.pageWithThumbnails(await this.repo.listCommunities(actor.orgId, query));
+    }
+    const moderate = actor.permissions.where('communities:moderate');
+    const moderates = moderate.org || moderate.content.length > 0;
+    if (!moderates && read.content.length === 0) {
+      this.logger.warn('content list refused', {
+        orgId: actor.orgId,
+        actorId: actor.id,
+        permission: COMMUNITY_READERS.join(' or '),
+      });
+      throw new ForbiddenError('You cannot see communities');
+    }
+    return this.pageWithThumbnails(
+      await this.repo.listCommunities(actor.orgId, query, {
+        readIds: read.content,
+        memberIds: moderates ? await this.memberships().openCommunityIds(actor) : [],
+        moderated: moderate.org ? 'all' : moderate.content,
+      }),
+    );
   }
 
   async getCommunity(id: string, actor: Actor): Promise<CommunityView> {
@@ -1743,15 +1770,6 @@ export class ContentService
       ...page,
       rows: await this.spaceViews(page.rows, community.status === 'published', actor),
     };
-  }
-
-  async countSpaces(communityId: string, actor: Actor): Promise<number> {
-    this.requireAny(actor, COMMUNITY_READERS, communityId);
-    const community = await this.repo.findCommunityById(actor.orgId, communityId);
-    if (!community) {
-      throw new NotFoundError('Community', communityId);
-    }
-    return this.repo.countSpaces(actor.orgId, communityId);
   }
 
   async spaceNames(

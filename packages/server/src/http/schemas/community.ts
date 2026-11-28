@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   communitySortSchema,
   communityStatusSchema,
+  communityListItemSchema,
   communityViewSchema,
   createCommunityInputSchema,
   createSpaceInputSchema,
@@ -47,7 +48,10 @@ export const CommunitiesQuery = ListQuery.extend({
     .optional()
     .describe('Repeat the parameter for several, e.g. `status=draft&status=published`'),
 });
-export const CommunitiesPage = paginated(Community);
+export const CommunityListItem = communityListItemSchema.describe(
+  'A community with `spaceCount`, the number of spaces it has.',
+);
+export const CommunitiesPage = paginated(CommunityListItem);
 export const CreateCommunity = createCommunityInputSchema;
 export const UpdateCommunity = updateCommunityInputSchema;
 export const PatchDmSettings = patchDmSettingsInputSchema;

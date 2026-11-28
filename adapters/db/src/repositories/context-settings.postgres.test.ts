@@ -53,6 +53,7 @@ describe.skipIf(!url)("settings and topics kept by the context that owns them", 
         fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
         scheduler: { at: async () => {}, cancel: async () => {} },
         postTopics: () => postTopics,
+        memberships: () => ({ openCommunityIds: async () => [] }),
       });
     service = serviceWith(discussion);
     const owner = genId("user");

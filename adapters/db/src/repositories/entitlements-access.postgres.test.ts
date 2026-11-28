@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import { createFileUrls } from "@headless-lms/core/assets";
+import { ContentService } from "@headless-lms/core/content";
 import { EntitlementsServiceImpl, type ContentReader } from "@headless-lms/core/entitlements";
 import { actorWith } from "@headless-lms/core/organizations";
 import { ConflictError, NotFoundError } from "@headless-lms/core/shared/errors";
@@ -280,22 +282,97 @@ describe.skipIf(!url)("access resolution on Postgres", () => {
     await content.updateCommunity(org, items.community, { status: "published" });
   });
 
-  it("counts the people holding a community the way the content_access view does", async () => {
-    const viewed = async (communityId: string) =>
-      Number(
-        (
-          await pool.query<{ n: string }>(
-            "select count(distinct org_user_id) as n from content_access where org_id = $1 and content_id = $2",
-            [org, communityId],
-          )
-        ).rows[0]?.n ?? 0,
-      );
-    for (const communityId of [items.community, items.inBundle, items.draft]) {
-      await expect(service.countCommunityMembers(communityId, system)).resolves.toBe(
-        await viewed(communityId),
+  it("lists to a moderator only the communities they are a member of, paged and counted in the database", async () => {
+    const communities = new ContentService({
+      repo: content,
+      uow: new DrizzleUnitOfWork(db, (tx: Tx) => ({
+        content: new DrizzleContentRepository(tx),
+        outbox: new DrizzleOutboxAppender(tx),
+      })),
+      libraryAssets: { libraryAssetsFor: async () => [] },
+      files: {
+        readyFiles: async () => ({}),
+        fileLinks: async () => ({}),
+        syncPublicImages: async () => {},
+      },
+      fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
+      scheduler: { at: async () => {}, cancel: async () => {} },
+      postTopics: () => ({ topicsInUse: async () => [] }),
+      memberships: () => service,
+    });
+    const mia = genId("orgUser");
+    const leo = genId("orgUser");
+    await addPerson(org, mia);
+    await addPerson(org, leo);
+    await grant(org, mia, { contentId: items.community });
+    await grant(org, mia, { contentId: items.draft });
+    await grant(org, mia, { contentId: items.inBundle }, new Date(Date.now() - 60_000));
+    await grant(org, leo, { bundleId: items.bundle });
+
+    const page = { page: 1, pageSize: 20, sort: "title" as const };
+    const listed = async (actor: ReturnType<typeof actorWith>, query = page) => {
+      const result = await communities.listCommunities(query, actor);
+      return { ids: result.rows.map((row) => row.id), total: result.total };
+    };
+    const moderates = (id: string, content: string[]) =>
+      actorWith({
+        id,
+        orgId: org,
+        content: Object.fromEntries(content.map((c) => [c, ["communities:moderate" as const]])),
+      });
+    const orgModerator = (id: string) =>
+      actorWith({ id, orgId: org, org: ["communities:moderate"] });
+
+    await expect(listed(moderates(mia, [items.community, items.inBundle]))).resolves.toEqual({
+      ids: [items.community],
+      total: 1,
+    });
+    const every = (await content.listCommunities(org, { page: 1, pageSize: 100 })).rows.map(
+      (row) => row.id,
+    );
+    for (const person of [mia, leo, people.tom]) {
+      const members = [];
+      for (const id of every) {
+        if (await service.isCommunityMember(id, member(person))) {
+          members.push(id);
+        }
+      }
+      expect((await listed(orgModerator(person), { ...page, pageSize: 100 })).ids.sort()).toEqual(
+        members.sort(),
       );
     }
-    expect(await service.countCommunityMembers(items.community, system)).toBeGreaterThan(0);
+    await expect(listed(orgModerator(leo))).resolves.toEqual({
+      ids: [items.community, items.inBundle],
+      total: 2,
+    });
+    await expect(listed(orgModerator(leo), { ...page, page: 2, pageSize: 1 })).resolves.toEqual({
+      ids: [items.inBundle],
+      total: 2,
+    });
+    await expect(listed(moderates(leo, [items.inBundle]))).resolves.toEqual({
+      ids: [items.inBundle],
+      total: 1,
+    });
+    await expect(listed(orgModerator(people.tom))).resolves.toEqual({ ids: [], total: 0 });
+    await expect(
+      listed(
+        actorWith({
+          id: people.tom,
+          orgId: org,
+          content: {
+            [items.draft]: ["communities:read"],
+            [items.community]: ["communities:moderate"],
+          },
+        }),
+      ),
+    ).resolves.toEqual({ ids: [items.draft], total: 1 });
+    const allIds = (
+      await listed(actorWith({ id: people.tom, orgId: org, org: ["communities:read"] }), {
+        ...page,
+        pageSize: 100,
+      })
+    ).ids;
+    expect(allIds.sort()).toEqual([...every].sort());
   });
 
   it("counts no grant of another organization, even to the same ids", async () => {

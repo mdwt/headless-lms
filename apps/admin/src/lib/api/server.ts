@@ -85,8 +85,8 @@ import type {
   CommentsPage,
   Community,
   CommunityMember,
+  CommunityRow,
   CommunitySummary,
-  ModerationSummary,
   ModerationItem,
   ModerationItemsPage,
   ModerationItemsQuery,
@@ -335,7 +335,7 @@ const reads = {
   },
 
   // communities
-  async listCommunities(params: ListParams): Promise<Paginated<Community>> {
+  async listCommunities(params: ListParams): Promise<Paginated<CommunityRow>> {
     return await Communities.listCommunities(
       toQuery(params, ["status"], SORTS.communities),
       await authHeaders(),
@@ -401,9 +401,6 @@ const reads = {
   },
   async communitySummary(communityId: string): Promise<CommunitySummary> {
     return await Communities.getCommunitySummary({ communityId }, await authHeaders());
-  },
-  async moderationSummary(): Promise<ModerationSummary> {
-    return await Communities.getModerationSummary(await authHeaders());
   },
   async moderationItems(
     communityId: string,

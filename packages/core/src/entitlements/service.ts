@@ -647,18 +647,6 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     return this.repo.communityMemberIds(orgId, targets, readers);
   }
 
-  async countCommunityMembers(communityId: string, actor: Actor): Promise<number> {
-    actor.permissions.require('access:read');
-    const orgId = actor.orgId;
-    const [community] = await this.content.listCommunitiesWithBundles([orgId], {
-      ids: [communityId],
-    });
-    if (!community) {
-      throw new NotFoundError('Community', communityId);
-    }
-    return this.repo.countGrantHolders(orgId, [community.id, ...community.bundleIds]);
-  }
-
   async grantedOrgUserIds(orgId: string, contentId: string): Promise<string[]> {
     return this.repo.grantedOrgUserIds(orgId, await this.targetsOf(orgId, contentId));
   }

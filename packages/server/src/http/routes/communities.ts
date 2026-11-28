@@ -39,7 +39,7 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
       operationId: 'listCommunities',
       tags,
       summary: 'List communities',
-      description: `Requires one of \`communities:read\`, \`communities:moderate\`. Pages every community in the organization, drafts included, filtered by \`status\` and searched by title.`,
+      description: `Requires one of \`communities:read\`, \`communities:moderate\`. Pages the communities you hold \`communities:read\` on, drafts included, and the published communities you hold \`communities:moderate\` on and are a member of, through a grant to the community or to a bundle holding it, filtered by \`status\` and searched by title. Each community carries \`spaceCount\`, the number of its spaces.`,
       querystring: CommunitiesQuery,
       response: { 200: CommunitiesPage, ...refusals(400, 403) },
     },

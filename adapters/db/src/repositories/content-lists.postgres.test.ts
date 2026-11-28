@@ -94,4 +94,40 @@ describe.skipIf(!url)("content lists on Postgres", () => {
     expect([...first.rows, ...second.rows].map((row) => row.id)).toEqual(ids.course);
     expect(first.total).toBe(3);
   });
+
+  it("counts each community's spaces on its row, and no space of another organization", async () => {
+    const [busy, quiet] = ids.community as [string, string];
+    for (const name of ["Questions", "Show and tell", "Announcements"]) {
+      await content.createSpace(org, busy, { name, accessRule: "all_members" });
+    }
+    const elsewhere = genId("organization");
+    const owner = genId("user");
+    await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
+    await pool.query(
+      "insert into organizations (id, name, slug, owner_id) values ($1, 'Glaze Lab', $1, $2)",
+      [elsewhere, owner],
+    );
+    await pool.query("insert into content_items (org_id, id, type) values ($1, $2, 'community')", [
+      elsewhere,
+      quiet,
+    ]);
+    await pool.query(
+      "insert into communities (org_id, id, title, slug) values ($1, $2, 'Same', $2)",
+      [elsewhere, quiet],
+    );
+    await content.createSpace(elsewhere, quiet, { name: "Elsewhere", accessRule: "all_members" });
+
+    const page = await content.listCommunities(org, { page: 1, pageSize: 20, sort: "createdAt" });
+    expect(page.rows.map((row) => [row.id, row.spaceCount])).toEqual([
+      [busy, 3],
+      [quiet, 0],
+    ]);
+    const one = await content.listCommunities(
+      org,
+      { page: 2, pageSize: 1, sort: "createdAt" },
+      { readIds: [busy, quiet], memberIds: [], moderated: [] },
+    );
+    expect(one.rows.map((row) => [row.id, row.spaceCount])).toEqual([[quiet, 0]]);
+    expect(one.total).toBe(2);
+  });
 });

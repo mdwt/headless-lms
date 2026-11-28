@@ -656,12 +656,6 @@ function harness(options?: {
     async isCommunityMember(communityId, actor) {
       return opens(actor, communityId);
     },
-    async openCommunityIds() {
-      return [];
-    },
-    async countCommunityMembers() {
-      return 0;
-    },
     async canOpenSpace() {
       return true;
     },

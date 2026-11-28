@@ -179,8 +179,6 @@ export interface OpenableSpace {
 
 export interface CommunityAccess {
   isCommunityMember(communityId: string, actor: Actor): Promise<boolean>;
-  openCommunityIds(actor: Actor): Promise<string[]>;
-  countCommunityMembers(communityId: string, actor: Actor): Promise<number>;
   canOpenSpace(spaceId: string, actor: Actor): Promise<boolean>;
   canOpen(space: OpenableSpace, actor: Actor): Promise<boolean>;
   openSpaceIds(communityId: string, actor: Actor): Promise<string[]>;
@@ -671,29 +669,12 @@ export interface CommunityModerationCounts {
   flaggedMessages: number;
 }
 
-export interface ModeratedCommunitySummary {
-  communityId: string;
-  title: string;
-  spaces: number | null;
-  members: number | null;
-  moderation: CommunityModerationCounts | null;
-}
-
-export interface ModerationSummary {
-  communities: ModeratedCommunitySummary[];
-}
-
-export interface CommunitySpaceCounter {
-  countSpaces(communityId: string, actor: Actor): Promise<number>;
+export interface CommunitySpaceNames {
   spaceNames(
     communityId: string,
     spaceIds: string[],
     actor: Actor,
   ): Promise<Record<string, string>>;
-  listContentTitles(
-    orgId: string,
-    query: { ids?: string[]; type?: ('community' | 'course' | 'download' | 'event' | 'bundle')[] },
-  ): Promise<{ id: string; title: string }[]>;
 }
 
 export interface ModerationService {
@@ -708,7 +689,6 @@ export interface ModerationService {
     actor: Actor,
   ): Promise<Page<ModerationItem<CommentAuthor>>>;
   moderationCounts(communityId: string, actor: Actor): Promise<CommunityModerationCounts | null>;
-  summary(actor: Actor): Promise<ModerationSummary>;
 }
 
 export interface FlaggedMessage {

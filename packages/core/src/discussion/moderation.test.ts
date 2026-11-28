@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { actorWith } from '../organizations/index.js';
-import type { Actor, EffectivePermissions } from '../shared/actor.js';
+import type { EffectivePermissions } from '../shared/actor.js';
 import { ForbiddenError, NotFoundError } from '../shared/errors.js';
 import { createFileUrls } from '../assets/index.js';
 import type { OrgUserProfile } from '../organizations/index.js';
@@ -182,8 +182,6 @@ function harness(options?: { member?: boolean }) {
   const access = {
     isCommunityMember: vi.fn(async () => options?.member ?? true),
     openSpaceIds: vi.fn(async () => ['spc_1', 'spc_2']),
-    openCommunityIds: vi.fn(async () => ['cmy_2', 'cmy_1', 'cmy_3']),
-    countCommunityMembers: vi.fn(async () => 7),
   };
   const permissionsOfMany = vi.fn(
     async (_orgId: string, ids: string[]) =>
@@ -192,20 +190,8 @@ function harness(options?: { member?: boolean }) {
       ) as Map<string, EffectivePermissions>,
   );
   const spaces = {
-    countSpaces: vi.fn(async (communityId: string, actor: Actor) => {
-      if (
-        !actor.permissions.has('communities:read', communityId) &&
-        !actor.permissions.has('communities:moderate', communityId)
-      ) {
-        throw new ForbiddenError('You cannot see spaces');
-      }
-      return 2;
-    }),
     spaceNames: vi.fn(async (_communityId: string, ids: string[]) =>
       Object.fromEntries(ids.map((id) => [id, id === 'spc_1' ? 'Questions' : 'Show and tell'])),
-    ),
-    listContentTitles: vi.fn(async (_orgId: string, query: { ids?: string[] }) =>
-      (query.ids ?? []).map((id) => ({ id, title: id === 'cmy_2' ? 'Alpha' : 'Pottery club' })),
     ),
   };
   const svc = new ModerationServiceImpl({
@@ -356,31 +342,6 @@ describe('moderation items', () => {
     const outside = harness({ member: false });
     await expect(outside.svc.moderationCounts('cmy_1', moderator)).resolves.toBeNull();
     expect(outside.access.openSpaceIds).not.toHaveBeenCalled();
-  });
-
-  it('summarizes every community the caller moderates as a member, by title', async () => {
-    const { svc } = harness();
-    const scoped = actorWith({
-      id: 'ou_mod',
-      orgId: ORG,
-      content: { cmy_1: ['communities:moderate'], cmy_2: ['communities:moderate'] },
-    });
-    const summary = await svc.summary(scoped);
-    expect(summary.communities.map((row) => [row.communityId, row.title, row.spaces])).toEqual([
-      ['cmy_2', 'Alpha', 2],
-      ['cmy_1', 'Pottery club', 2],
-    ]);
-    expect(summary.communities[1]?.moderation?.flaggedMessages).toBe(4);
-    expect(summary.communities.map((row) => row.members)).toEqual([null, null]);
-    const lead = actorWith({
-      id: 'ou_mod',
-      orgId: ORG,
-      org: ['access:read'],
-      content: { cmy_1: ['communities:moderate'] },
-    });
-    const led = await svc.summary(lead);
-    expect(led.communities.map((row) => [row.communityId, row.members])).toEqual([['cmy_1', 7]]);
-    await expect(svc.summary(member)).resolves.toEqual({ communities: [] });
   });
 
   it('counts the items per space and kind, and the flagged messages', async () => {

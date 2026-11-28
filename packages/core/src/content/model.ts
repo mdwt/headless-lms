@@ -11,6 +11,7 @@ export type {
   Community,
   CommunitySettings,
   CommunityView,
+  CommunityListItem,
   CommunityStatus,
   ContentItem,
   ContentType,

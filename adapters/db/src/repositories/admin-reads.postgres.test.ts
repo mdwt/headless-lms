@@ -550,11 +550,6 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
       await expect(repo.downloadFileTotals(org, genId("download"))).resolves.toBeNull();
     });
 
-    it("count a community's spaces", async () => {
-      await expect(content.countSpaces(org, community)).resolves.toBe(Object.keys(spaces).length);
-      await expect(content.countSpaces(org, genId("community"))).resolves.toBe(0);
-    });
-
     it("count a community's spaces and the people with active access to it, once each", async () => {
       const repo = new DrizzleAdminRepository(drizzle(pool));
       await expect(repo.communitySpaceCount(org, community)).resolves.toBe(

@@ -263,7 +263,6 @@ export interface EntitlementsService extends CommunityAccessReader {
   communityIdsOpenedFor(orgId: string, orgUserId: string): Promise<string[]>;
   openCommunityIds(actor: Actor): Promise<string[]>;
   communityMemberIds(orgId: string, communityId: string): Promise<string[]>;
-  countCommunityMembers(communityId: string, actor: Actor): Promise<number>;
   grantedOrgUserIds(orgId: string, contentId: string): Promise<string[]>;
   countActiveSpaceMembers(orgId: string, spaceId: string): Promise<number>;
   /** Org users who open every space of the community, so hold no place in its spaces. */
@@ -349,7 +348,6 @@ export interface EntitlementsRepository {
   ): Promise<string[]>;
   claimNotice(orgId: string, notice: EntitlementNotice, now: Date): Promise<boolean>;
   communityMemberIds(orgId: string, targetIds: string[], readerIds: string[]): Promise<string[]>;
-  countGrantHolders(orgId: string, targetIds: string[]): Promise<number>;
   grantedOrgUserIds(orgId: string, targetIds: string[]): Promise<string[]>;
   lockCapacity(orgId: string, id: string): Promise<void>;
 }

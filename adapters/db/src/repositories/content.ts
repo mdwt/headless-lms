@@ -27,6 +27,7 @@ import type {
   BundleItem,
   Community,
   CommunityDigest,
+  CommunityListScope,
   CommunityStatus,
   CommunityWithBundles,
   BundleItemView,
@@ -207,6 +208,19 @@ function toSpace(row: typeof spaces.$inferSelect): Space {
     accessRule: row.accessRule as SpaceAccessRule,
     settings: { ...spaceSettingsDefaults, ...row.settings },
   };
+}
+
+function idAmong(column: AnyColumn, ids: string[]): SQL {
+  return ids.length > 0 ? inArray(column, ids) : sql`false`;
+}
+
+function communityInScope(scope: CommunityListScope): SQL {
+  const member = idAmong(communities.id, scope.memberIds);
+  const moderated =
+    scope.moderated === "all"
+      ? member
+      : sql`(${member} and ${idAmong(communities.id, scope.moderated)})`;
+  return sql`(${idAmong(communities.id, scope.readIds)} or ${moderated})`;
 }
 
 const communitySortColumns: Record<SortField<CommunitySort>, AnyColumn | SQL> = {
@@ -1723,14 +1737,11 @@ export class DrizzleContentRepository implements ContentRepository {
   async listCommunities(
     orgId: string,
     query: ListCommunitiesQuery,
-    ids?: string[],
-  ): Promise<Page<Community>> {
-    if (ids?.length === 0) {
-      return { rows: [], total: 0, page: query.page, pageSize: query.pageSize };
-    }
+    scope?: CommunityListScope,
+  ): Promise<Page<Community & { spaceCount: number }>> {
     const conditions: SQL[] = [eq(communities.orgId, orgId)];
-    if (ids) {
-      conditions.push(inArray(communities.id, ids));
+    if (scope) {
+      conditions.push(communityInScope(scope));
     }
     if (query.status) {
       conditions.push(inArray(communities.status, query.status));
@@ -1748,8 +1759,12 @@ export class DrizzleContentRepository implements ContentRepository {
     const where = and(...conditions);
     const { field, direction } = parseSort(query.sort ?? "-createdAt");
     const order = direction === "desc" ? desc : asc;
+    const spaceCount = sql<number>`(
+      select cast(count(*) as int) from ${spaces}
+      where ${spaces.orgId} = ${communities.orgId} and ${spaces.communityId} = ${communities.id}
+    )`;
     const rows = await this.db
-      .select({ community: communities, settingsValue: settings.value })
+      .select({ community: communities, settingsValue: settings.value, spaceCount })
       .from(communities)
       .leftJoin(settings, communitySettingsJoin)
       .where(where)
@@ -1758,7 +1773,10 @@ export class DrizzleContentRepository implements ContentRepository {
       .offset((query.page - 1) * query.pageSize);
     const [totalRow] = await this.db.select({ value: count() }).from(communities).where(where);
     return {
-      rows: rows.map((row) => toCommunity(row.community, row.settingsValue)),
+      rows: rows.map((row) => ({
+        ...toCommunity(row.community, row.settingsValue),
+        spaceCount: row.spaceCount,
+      })),
       total: totalRow?.value ?? 0,
       page: query.page,
       pageSize: query.pageSize,
@@ -2011,14 +2029,6 @@ export class DrizzleContentRepository implements ContentRepository {
         ),
       );
     return Object.fromEntries(rows.map((row) => [row.id, row.name]));
-  }
-
-  async countSpaces(orgId: string, communityId: string): Promise<number> {
-    const [row] = await this.db
-      .select({ value: count() })
-      .from(spaces)
-      .where(and(eq(spaces.orgId, orgId), eq(spaces.communityId, communityId)));
-    return row?.value ?? 0;
   }
 
   async findSpace(orgId: string, spaceId: string): Promise<SpaceDetail | null> {

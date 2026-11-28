@@ -105,7 +105,6 @@ function makeRepo(): ContentRepository {
     listSpaces: vi.fn().mockResolvedValue([]),
     listSpacePage: vi.fn(),
     spaceNames: vi.fn(),
-    countSpaces: vi.fn().mockResolvedValue(0),
     findSpace: vi.fn(),
     lockSpace: vi.fn(),
     createSpace: vi.fn(),
@@ -197,10 +196,15 @@ function fakePostTopics() {
   return { topicsInUse: vi.fn(async (): Promise<string[]> => []) };
 }
 
+function fakeMemberships() {
+  return { openCommunityIds: vi.fn(async (): Promise<string[]> => []) };
+}
+
 function build(repo = makeRepo(), assets: ContentAssetReader = libraryAssets) {
   const { uow, append, appended } = fakeUow(repo);
   const scheduler = fakeScheduler();
   const postTopics = fakePostTopics();
+  const memberships = fakeMemberships();
   const svc = new ContentService({
     repo,
     uow,
@@ -209,8 +213,9 @@ function build(repo = makeRepo(), assets: ContentAssetReader = libraryAssets) {
     fileUrls,
     scheduler,
     postTopics: () => postTopics,
+    memberships: () => memberships,
   });
-  return { svc, repo, append, appended, scheduler, postTopics };
+  return { svc, repo, append, appended, scheduler, postTopics, memberships };
 }
 
 function makeActivity(over: Partial<Activity> = {}): Activity {
@@ -848,6 +853,7 @@ describe('logging', () => {
       fileUrls,
       scheduler: fakeScheduler(),
       postTopics: () => fakePostTopics(),
+      memberships: () => fakeMemberships(),
       logger,
     });
 
@@ -881,6 +887,7 @@ describe('logging', () => {
       fileUrls,
       scheduler: fakeScheduler(),
       postTopics: () => fakePostTopics(),
+      memberships: () => fakeMemberships(),
       logger,
     });
 
@@ -914,6 +921,7 @@ describe('logging', () => {
       fileUrls,
       scheduler: fakeScheduler(),
       postTopics: () => fakePostTopics(),
+      memberships: () => fakeMemberships(),
       logger,
     });
 
@@ -1468,6 +1476,7 @@ describe('spaces', () => {
       fileUrls,
       scheduler: fakeScheduler(),
       postTopics: () => fakePostTopics(),
+      memberships: () => fakeMemberships(),
     });
     const input = {
       topics: [
@@ -1498,6 +1507,7 @@ describe('spaces', () => {
       fileUrls,
       scheduler: fakeScheduler(),
       postTopics: () => postTopics,
+      memberships: () => fakeMemberships(),
     });
 
     await expect(
@@ -1552,6 +1562,7 @@ describe('spaces', () => {
       fileUrls,
       scheduler: fakeScheduler(),
       postTopics: () => postTopics,
+      memberships: () => fakeMemberships(),
     });
 
     await svc.setSpaceTopics(
@@ -2415,21 +2426,6 @@ describe('a moderator reads the community', () => {
     await expect(svc.spaceNames('cmy_2', ['spc_1'], MODERATOR)).rejects.toThrow(ForbiddenError);
   });
 
-  it('counts the spaces of a community with the permission that lists them, and 404s an unknown one', async () => {
-    const repo = makeRepo();
-    vi.mocked(repo.findCommunityById).mockResolvedValue(makeCommunity({ id: 'cmy_1' }));
-    vi.mocked(repo.countSpaces).mockResolvedValue(4);
-    const { svc } = build(repo);
-
-    await expect(svc.countSpaces('cmy_1', MODERATOR)).resolves.toBe(4);
-    expect(repo.countSpaces).toHaveBeenCalledWith('org1', 'cmy_1');
-    await expect(svc.countSpaces('cmy_1', actorWith({ orgId: 'org1' }))).rejects.toThrow(
-      ForbiddenError,
-    );
-    vi.mocked(repo.findCommunityById).mockResolvedValue(null);
-    await expect(svc.countSpaces('cmy_1', MODERATOR)).rejects.toThrow(NotFoundError);
-  });
-
   it('refuses another community to a moderator of one', async () => {
     const repo = makeRepo();
     const { svc } = build(repo);
@@ -2442,7 +2438,7 @@ describe('a moderator reads the community', () => {
     expect(repo.findCommunityById).not.toHaveBeenCalled();
   });
 
-  it('lists the union of the communities a person reads and moderates', async () => {
+  it('lists what a person reads, and what they moderate only where entitlements makes them a member', async () => {
     const repo = makeRepo();
     vi.mocked(repo.listCommunities).mockResolvedValue({
       rows: [],
@@ -2450,8 +2446,10 @@ describe('a moderator reads the community', () => {
       page: 1,
       pageSize: 20,
     });
-    const { svc } = build(repo);
+    const { svc, memberships } = build(repo);
+    memberships.openCommunityIds.mockResolvedValue(['cmy_1', 'cmy_3']);
     const both = actorWith({
+      id: 'ou_both',
       orgId: 'org1',
       content: { cmy_1: ['communities:moderate'], cmy_2: ['communities:read'] },
     });
@@ -2460,16 +2458,22 @@ describe('a moderator reads the community', () => {
       org: ['communities:moderate'],
       content: { cmy_2: ['communities:read'] },
     });
+    const reader = actorWith({ orgId: 'org1', org: ['communities:read'] });
+    const readsOne = actorWith({ orgId: 'org1', content: { cmy_2: ['communities:read'] } });
 
-    await svc.listCommunities({ page: 1, pageSize: 20 }, MODERATOR);
     await svc.listCommunities({ page: 1, pageSize: 20 }, both);
     await svc.listCommunities({ page: 1, pageSize: 20 }, moderatesOnOrg);
+    await svc.listCommunities({ page: 1, pageSize: 20 }, reader);
+    await svc.listCommunities({ page: 1, pageSize: 20 }, readsOne);
 
+    const memberIds = ['cmy_1', 'cmy_3'];
     expect(vi.mocked(repo.listCommunities).mock.calls.map((call) => call[2])).toEqual([
-      ['cmy_1'],
-      ['cmy_2', 'cmy_1'],
+      { readIds: ['cmy_2'], memberIds, moderated: ['cmy_1'] },
+      { readIds: ['cmy_2'], memberIds, moderated: 'all' },
       undefined,
+      { readIds: ['cmy_2'], memberIds: [], moderated: [] },
     ]);
+    expect(memberships.openCommunityIds.mock.calls).toEqual([[both], [moderatesOnOrg]]);
   });
 });
 

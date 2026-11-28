@@ -12,6 +12,7 @@ export type {
   Community,
   CommunitySettings,
   CommunityView,
+  CommunityListItem,
   CommunityStatus,
   CreateCommunityInput,
   CreateSpaceInput,

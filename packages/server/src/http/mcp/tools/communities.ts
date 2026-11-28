@@ -20,7 +20,7 @@ export const communityTools: Tool[] = [
     name: 'list_communities',
     title: 'List communities',
     description:
-      'Search and page through the communities, drafts included, each with its status and direct-message settings. Filter by status, search by title.',
+      'Search and page through the communities, drafts included, each with its status, direct-message settings and number of spaces. Filter by status, search by title.',
     kind: 'read',
     idempotent: true,
     openWorld: false,

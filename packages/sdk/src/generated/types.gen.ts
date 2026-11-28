@@ -3658,6 +3658,10 @@ export type ListCommunitiesResponses = {
       createdAt: string;
       updatedAt: string;
       thumbnailUrl: string | null;
+      /**
+       * How many spaces the community has
+       */
+      spaceCount: number;
     }>;
     total: number;
     page: number;
@@ -7396,87 +7400,6 @@ export type GetCommunitySummaryResponses = {
 
 export type GetCommunitySummaryResponse =
   GetCommunitySummaryResponses[keyof GetCommunitySummaryResponses];
-
-export type GetModerationSummaryData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: "/api/moderation/summary";
-};
-
-export type GetModerationSummaryErrors = {
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type GetModerationSummaryError =
-  GetModerationSummaryErrors[keyof GetModerationSummaryErrors];
-
-export type GetModerationSummaryResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    /**
-     * Each community you moderate and are a member of, by title.
-     */
-    communities: Array<{
-      /**
-       * Spaces in the community. Null unless you hold `communities:read` or `communities:moderate` on it.
-       */
-      spaces: number | null;
-      /**
-       * People with active access to the community, directly or through a bundle. Null without `access:read`.
-       */
-      members: number | null;
-      /**
-       * Null unless you hold `communities:moderate` on the community and are a member of it.
-       */
-      moderation: {
-        /**
-         * For each space you can open: posts awaiting review, and posts and comments with open flags.
-         */
-        spaces: Array<{
-          spaceId: string;
-          pendingPosts: number;
-          flaggedPosts: number;
-          flaggedComments: number;
-        }>;
-        /**
-         * Messages with open flags in the community.
-         */
-        flaggedMessages: number;
-      } | null;
-      communityId: string;
-      title: string;
-    }>;
-  };
-};
-
-export type GetModerationSummaryResponse =
-  GetModerationSummaryResponses[keyof GetModerationSummaryResponses];
 
 export type ApproveCommunityPostData = {
   body?: never;

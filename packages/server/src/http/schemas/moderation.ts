@@ -127,14 +127,3 @@ export const CommunitySummary = z.object({
       'Null unless you hold `communities:moderate` on the community and are a member of it.',
     ),
 });
-
-export const ModerationSummary = z.object({
-  communities: z
-    .array(
-      CommunitySummary.extend({
-        communityId: z.string(),
-        title: z.string(),
-      }),
-    )
-    .describe('Each community you moderate and are a member of, by title.'),
-});

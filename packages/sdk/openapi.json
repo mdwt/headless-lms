@@ -9514,7 +9514,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "Requires one of `communities:read`, `communities:moderate`. Pages every community in the organization, drafts included, filtered by `status` and searched by title.",
+        "description": "Requires one of `communities:read`, `communities:moderate`. Pages the communities you hold `communities:read` on, drafts included, and the published communities you hold `communities:moderate` on and are a member of, through a grant to the community or to a bundle holding it, filtered by `status` and searched by title. Each community carries `spaceCount`, the number of its spaces.",
         "parameters": [
           {
             "schema": {
@@ -9741,6 +9741,12 @@
                           "thumbnailUrl": {
                             "nullable": true,
                             "type": "string"
+                          },
+                          "spaceCount": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "How many spaces the community has"
                           }
                         },
                         "required": [
@@ -9755,9 +9761,11 @@
                           "settings",
                           "createdAt",
                           "updatedAt",
-                          "thumbnailUrl"
+                          "thumbnailUrl",
+                          "spaceCount"
                         ],
-                        "additionalProperties": false
+                        "additionalProperties": false,
+                        "description": "A community with `spaceCount`, the number of spaces it has."
                       }
                     },
                     "total": {
@@ -21883,198 +21891,6 @@
             }
           },
           "404": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/moderation/summary": {
-      "get": {
-        "operationId": "getModerationSummary",
-        "summary": "Summarize the communities you moderate",
-        "tags": [
-          "Communities"
-        ],
-        "description": "Each community you hold `communities:moderate` on and are a member of, with its title and its community summary, by title. Empty when there is none.",
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "communities": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "spaces": {
-                            "nullable": true,
-                            "description": "Spaces in the community. Null unless you hold `communities:read` or `communities:moderate` on it.",
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          },
-                          "members": {
-                            "nullable": true,
-                            "description": "People with active access to the community, directly or through a bundle. Null without `access:read`.",
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          },
-                          "moderation": {
-                            "nullable": true,
-                            "description": "Null unless you hold `communities:moderate` on the community and are a member of it.",
-                            "type": "object",
-                            "properties": {
-                              "spaces": {
-                                "type": "array",
-                                "items": {
-                                  "type": "object",
-                                  "properties": {
-                                    "spaceId": {
-                                      "type": "string"
-                                    },
-                                    "pendingPosts": {
-                                      "type": "integer",
-                                      "minimum": -9007199254740991,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "flaggedPosts": {
-                                      "type": "integer",
-                                      "minimum": -9007199254740991,
-                                      "maximum": 9007199254740991
-                                    },
-                                    "flaggedComments": {
-                                      "type": "integer",
-                                      "minimum": -9007199254740991,
-                                      "maximum": 9007199254740991
-                                    }
-                                  },
-                                  "required": [
-                                    "spaceId",
-                                    "pendingPosts",
-                                    "flaggedPosts",
-                                    "flaggedComments"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                "description": "For each space you can open: posts awaiting review, and posts and comments with open flags."
-                              },
-                              "flaggedMessages": {
-                                "type": "integer",
-                                "minimum": -9007199254740991,
-                                "maximum": 9007199254740991,
-                                "description": "Messages with open flags in the community."
-                              }
-                            },
-                            "required": [
-                              "spaces",
-                              "flaggedMessages"
-                            ],
-                            "additionalProperties": false
-                          },
-                          "communityId": {
-                            "type": "string"
-                          },
-                          "title": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "spaces",
-                          "members",
-                          "moderation",
-                          "communityId",
-                          "title"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "description": "Each community you moderate and are a member of, by title."
-                    }
-                  },
-                  "required": [
-                    "communities"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
             "description": "Default Response",
             "content": {
               "application/json": {

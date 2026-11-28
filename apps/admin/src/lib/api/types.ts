@@ -43,6 +43,7 @@ import type {
   ListConnectedAppsResponse,
   ListBundleItemsResponse,
   ListBundlesResponse,
+  ListCommunitiesResponse,
   ListConnectionsResponse,
   ListCommunityMembersResponse,
   ListCourseLearnersData,
@@ -50,7 +51,6 @@ import type {
   ListCommunitySpaceMembersResponse,
   GetCommunitySpaceSummaryResponse,
   GetCommunitySummaryResponse,
-  GetModerationSummaryResponse,
   ListCommunityModerationItemsData,
   ListCommunityModerationItemsResponse,
   ListCommunitySpacesResponse,
@@ -244,6 +244,7 @@ export type CommentSettings = NonNullable<CourseSettings["comments"]>;
 // --- community ---------------------------------------------------------------
 
 export type Community = GetCommunityResponse;
+export type CommunityRow = ListCommunitiesResponse["rows"][number];
 export type CommunityStatus = Community["status"];
 export type DmSettings = Community["settings"]["dm"];
 export type DigestSchedule = NonNullable<Community["settings"]["digest"]>;
@@ -263,7 +264,6 @@ export type SpaceMemberStatus = SpaceMember["status"];
 export type SpaceMemberCounts = GetCommunitySpaceSummaryResponse["members"];
 
 export type CommunitySummary = GetCommunitySummaryResponse;
-export type ModerationSummary = GetModerationSummaryResponse;
 export type ModerationItemsPage = ListCommunityModerationItemsResponse;
 export type ModerationItem = ModerationItemsPage["rows"][number];
 export type ModerationKind = ModerationItem["kind"];

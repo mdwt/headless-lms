@@ -13,16 +13,12 @@ export default async function CommunitiesPage({
   const { permissions } = await requirePermission(["communities:read", "communities:moderate"]);
 
   if (!permissions.anywhere("communities:read")) {
-    const { communities } = await serverApi.moderationSummary();
-    return (
-      <ModeratedCommunities
-        communities={communities.map((c) => ({
-          id: c.communityId,
-          title: c.title,
-          spaceCount: c.spaces ?? 0,
-        }))}
-      />
-    );
+    const params = parseListParams(await searchParams, {
+      pageSize: 20,
+      initialSort: [{ id: "title", desc: false }],
+    });
+    const { rows, total } = await serverApi.listCommunities(params);
+    return <ModeratedCommunities communities={rows} total={total} pageSize={params.pageSize} />;
   }
 
   const params = parseListParams(await searchParams, {
