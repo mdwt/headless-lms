@@ -357,3 +357,95 @@ describe.skipIf(!url)("students named through organizations on Postgres", () => 
     }
   });
 });
+
+describe.skipIf(!url)("students with many invited and one team invite on Postgres", () => {
+  let pool: pg.Pool;
+  let admin: AdminReportServiceImpl;
+  let system: Actor;
+  const statements: { text: string; values: unknown[] }[] = [];
+  const org = genId("organization");
+  const run = genId("user").slice(-8).toLowerCase();
+  const invitedStudents = Array.from({ length: 300 }, (_, i) => `student${i}.${run}@example.com`);
+  const tutorEmail = `tutor.${run}@example.com`;
+  const tutor = genId("orgUser");
+
+  beforeAll(async () => {
+    await runMigrations(url!);
+    pool = new pg.Pool({ connectionString: url });
+    const owner = genId("user");
+    await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
+    await pool.query(
+      "insert into organizations (id, name, slug, owner_id) values ($1, 'Pottery School', $1, $2)",
+      [org, owner],
+    );
+    const rows = [
+      ...invitedStudents.map((email) => ({
+        email,
+        inviteEmail: email,
+        orgUserId: genId("orgUser"),
+        role: "member",
+      })),
+      {
+        email: tutorEmail,
+        inviteEmail: tutorEmail.toUpperCase(),
+        orgUserId: tutor,
+        role: "instructor",
+      },
+    ];
+    for (const row of rows) {
+      const userId = genId("user");
+      await pool.query("insert into users (id, email) values ($1, $2)", [userId, row.email]);
+      await pool.query(
+        "insert into org_users (org_id, id, user_id, status) values ($1, $2, $3, 'invited')",
+        [org, row.orgUserId, userId],
+      );
+      await pool.query(
+        "insert into invites (org_id, id, email, role, status, invited_by) values ($1, $2, $3, $4, 'pending', $5)",
+        [org, genId("invite"), row.inviteEmail, row.role, owner],
+      );
+    }
+    const recorded = Object.assign(Object.create(pool) as pg.Pool, {
+      query: (...args: unknown[]) => {
+        const [first, second] = args as [
+          string | { text: string; values?: unknown[] },
+          unknown[] | undefined,
+        ];
+        statements.push(
+          typeof first === "string"
+            ? { text: first, values: second ?? [] }
+            : { text: first.text, values: first.values ?? second ?? [] },
+        );
+        return (pool.query as (...a: unknown[]) => unknown)(...args);
+      },
+    });
+    const reports = adminReportsOn(drizzle(recorded));
+    admin = reports.admin;
+    system = reports.organizations.systemActor(org);
+  });
+
+  afterAll(async () => {
+    await pool?.end();
+  });
+
+  it("reads identity only for the team invite's email and leaves that person out", async () => {
+    statements.length = 0;
+    const page = await admin.listStudents({ page: 1, pageSize: 20, sort: "-avgProgress" }, system);
+
+    expect(page.total).toBe(300);
+    expect(page.rows.map((row) => row.id)).not.toContain(tutor);
+    const identityReads = statements.filter((statement) => /from "users"/.test(statement.text));
+    const valuesRead = JSON.stringify(identityReads.map((statement) => statement.values));
+    expect(valuesRead).toContain(tutorEmail);
+    expect(invitedStudents.filter((email) => valuesRead.includes(email))).toEqual([]);
+    const largest = Math.max(
+      ...identityReads.map(
+        (statement) =>
+          statement.values.flatMap((value) => (Array.isArray(value) ? value : [value])).length,
+      ),
+    );
+    expect(largest).toBeLessThanOrEqual(20);
+    expect(
+      identityReads.filter((statement) => /lower\("users"\."email"\)/.test(statement.text)),
+    ).toHaveLength(1);
+  });
+});

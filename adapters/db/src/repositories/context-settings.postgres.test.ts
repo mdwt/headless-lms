@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
-import { drizzle } from "drizzle-orm/node-postgres";
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { genId } from "@headless-lms/core/shared/id";
 import { ConflictError } from "@headless-lms/core/shared/errors";
-import { ContentService } from "@headless-lms/core/content";
+import { ContentService, type PostTopicReader } from "@headless-lms/core/content";
 import { actorWith } from "@headless-lms/core/organizations";
 import { createFileUrls } from "@headless-lms/core/assets";
 import { runMigrations } from "../migrate.js";
@@ -21,6 +21,7 @@ describe.skipIf(!url)("settings and topics kept by the context that owns them", 
   let organizations: DrizzleOrganizationsRepository;
   let discussion: DrizzleDiscussionRepository;
   let service: ContentService;
+  let serviceWith: (postTopics: PostTopicReader, db?: NodePgDatabase) => ContentService;
   const org = genId("organization");
   const sarah = genId("orgUser");
   const course = genId("course");
@@ -36,22 +37,24 @@ describe.skipIf(!url)("settings and topics kept by the context that owns them", 
     content = new DrizzleContentRepository(db);
     organizations = new DrizzleOrganizationsRepository(db);
     discussion = new DrizzleDiscussionRepository(db);
-    service = new ContentService({
-      repo: content,
-      uow: new DrizzleUnitOfWork(db, (tx) => ({
-        content: new DrizzleContentRepository(tx),
-        outbox: new DrizzleOutboxAppender(tx),
-      })),
-      libraryAssets: { libraryAssetsFor: async () => [] },
-      files: {
-        readyFiles: async () => ({}),
-        fileLinks: async () => ({}),
-        syncPublicImages: async () => {},
-      },
-      fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
-      scheduler: { at: async () => {}, cancel: async () => {} },
-      postTopics: () => discussion,
-    });
+    serviceWith = (postTopics, on = db) =>
+      new ContentService({
+        repo: new DrizzleContentRepository(on),
+        uow: new DrizzleUnitOfWork(on, (tx) => ({
+          content: new DrizzleContentRepository(tx),
+          outbox: new DrizzleOutboxAppender(tx),
+        })),
+        libraryAssets: { libraryAssetsFor: async () => [] },
+        files: {
+          readyFiles: async () => ({}),
+          fileLinks: async () => ({}),
+          syncPublicImages: async () => {},
+        },
+        fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
+        scheduler: { at: async () => {}, cancel: async () => {} },
+        postTopics: () => postTopics,
+      });
+    service = serviceWith(discussion);
     const owner = genId("user");
     const user = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2), ($3, $4)", [
@@ -164,4 +167,68 @@ describe.skipIf(!url)("settings and topics kept by the context that owns them", 
     );
     expect(view.topics.map((topic) => topic.id)).toEqual([usedTopic]);
   });
+
+  it("refuses through the posts foreign key when a post takes the topic after discussion was asked", async () => {
+    const raceSpace = genId("space");
+    const raceTopic = genId("topic");
+    await pool.query(
+      "insert into spaces (org_id, id, community_id, name, seq) values ($1, $2, $3, 'Race', 2)",
+      [org, raceSpace, community],
+    );
+    await pool.query(
+      "insert into space_topics (org_id, id, space_id, name, seq) values ($1, $2, $3, 'Late', 0)",
+      [org, raceTopic, raceSpace],
+    );
+    const late = serviceWith({
+      topicsInUse: async (orgId, spaceId, topicIds) => {
+        const used = await discussion.topicsInUse(orgId, spaceId, topicIds);
+        await pool.query(
+          `insert into posts (org_id, id, community_id, space_id, org_user_id, topic_id, title, body)
+           values ($1, $2, $3, $4, $5, $6, 'Just in', 'Now')`,
+          [org, genId("post"), community, raceSpace, sarah, raceTopic],
+        );
+        return used;
+      },
+    });
+    const owner = actorWith({ owner: true, orgId: org, id: sarah });
+
+    await expect(late.setSpaceTopics(community, raceSpace, { topics: [] }, owner)).rejects.toThrow(
+      new ConflictError("A topic used by a post cannot be removed"),
+    );
+    const left = await pool.query<{ id: string }>(
+      "select id from space_topics where org_id = $1 and space_id = $2",
+      [org, raceSpace],
+    );
+    expect(left.rows.map((row) => row.id)).toEqual([raceTopic]);
+  });
+
+  it("sets topics on a pool of one connection: discussion is not asked while the transaction holds it", async () => {
+    const single = new pg.Pool({ connectionString: url, max: 1 });
+    try {
+      const onOne = drizzle(single);
+      const oneService = serviceWith(new DrizzleDiscussionRepository(onOne), onOne);
+      const lonelySpace = genId("space");
+      const lonelyTopic = genId("topic");
+      await pool.query(
+        "insert into spaces (org_id, id, community_id, name, seq) values ($1, $2, $3, 'Lonely', 3)",
+        [org, lonelySpace, community],
+      );
+      await pool.query(
+        "insert into space_topics (org_id, id, space_id, name, seq) values ($1, $2, $3, 'Gone', 0)",
+        [org, lonelyTopic, lonelySpace],
+      );
+      const owner = actorWith({ owner: true, orgId: org, id: sarah });
+
+      const view = await oneService.setSpaceTopics(
+        community,
+        lonelySpace,
+        { topics: [{ name: "Kept" }] },
+        owner,
+      );
+
+      expect(view.topics.map((topic) => topic.name)).toEqual(["Kept"]);
+    } finally {
+      await single.end();
+    }
+  }, 10_000);
 });

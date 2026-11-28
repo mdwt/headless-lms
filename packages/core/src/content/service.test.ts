@@ -107,7 +107,6 @@ function makeRepo(): ContentRepository {
     deleteSpace: vi.fn(),
     reorderSpaces: vi.fn(),
     setSpaceTopics: vi.fn(),
-    lockTopics: vi.fn().mockResolvedValue(undefined),
     addSpaceLink: vi.fn(),
     removeSpaceLink: vi.fn(),
     reorderSpaceLinks: vi.fn(),
@@ -1388,7 +1387,7 @@ describe('spaces', () => {
       return space;
     });
     const svc = new ContentService({
-      repo: makeRepo(),
+      repo,
       uow,
       libraryAssets,
       files,
@@ -1409,13 +1408,23 @@ describe('spaces', () => {
     expect(repo.setSpaceTopics).toHaveBeenCalledWith('org1', 'spc_1', input);
   });
 
-  it('refuses to remove a topic a post uses and writes nothing', async () => {
+  it('refuses to remove a topic a post uses before opening the transaction', async () => {
     const repo = makeRepo();
     const space = makeSpace();
-    vi.mocked(repo.lockSpace).mockResolvedValue(space);
     vi.mocked(repo.findSpace).mockResolvedValue(space);
-    const { svc, append, postTopics } = build(repo);
+    const postTopics = fakePostTopics();
+    const run = vi.fn();
+    const uow: ContentUnitOfWork = { run };
     postTopics.topicsInUse.mockResolvedValue(['top_b']);
+    const svc = new ContentService({
+      repo,
+      uow,
+      libraryAssets,
+      files,
+      fileUrls,
+      scheduler: fakeScheduler(),
+      postTopics: () => postTopics,
+    });
 
     await expect(
       svc.setSpaceTopics(
@@ -1424,27 +1433,51 @@ describe('spaces', () => {
         { topics: [{ id: 'top_a', name: 'Wins' }] },
         ownerIn('org1'),
       ),
-    ).rejects.toThrow(ConflictError);
-    expect(repo.lockTopics).toHaveBeenCalledWith('org1', 'spc_1', ['top_b']);
+    ).rejects.toThrow(new ConflictError('A topic used by a post cannot be removed'));
     expect(postTopics.topicsInUse).toHaveBeenCalledWith('org1', 'spc_1', ['top_b']);
+    expect(run).not.toHaveBeenCalled();
     expect(repo.setSpaceTopics).not.toHaveBeenCalled();
-    expect(append).not.toHaveBeenCalled();
   });
 
-  it('removes a topic no post uses', async () => {
+  it('asks discussion about the removed topics before the transaction and never inside it', async () => {
     const repo = makeRepo();
     const space = makeSpace();
-    vi.mocked(repo.lockSpace).mockResolvedValue(space);
     vi.mocked(repo.findSpace).mockResolvedValue(space);
-    vi.mocked(repo.setSpaceTopics).mockResolvedValue(makeSpace({ topics: [space.topics[0]!] }));
-    const { svc, appended, postTopics } = build(repo);
+    vi.mocked(repo.lockSpace).mockResolvedValue(space);
     const order: string[] = [];
-    vi.mocked(repo.lockTopics).mockImplementation(async () => {
-      order.push('lock');
+    vi.mocked(repo.setSpaceTopics).mockImplementation(async () => {
+      order.push('write');
+      return makeSpace({ topics: [space.topics[0]!] });
     });
+    const postTopics = fakePostTopics();
     postTopics.topicsInUse.mockImplementation(async () => {
       order.push('posts');
       return [];
+    });
+    const appended: NewDomainEvent[] = [];
+    const uow: ContentUnitOfWork = {
+      run: async (fn) => {
+        order.push('begin');
+        const result = await fn({
+          content: repo,
+          outbox: {
+            append: vi.fn(async (events: NewDomainEvent[]) => {
+              appended.push(...events);
+            }),
+          },
+        });
+        order.push('commit');
+        return result;
+      },
+    };
+    const svc = new ContentService({
+      repo,
+      uow,
+      libraryAssets,
+      files,
+      fileUrls,
+      scheduler: fakeScheduler(),
+      postTopics: () => postTopics,
     });
 
     await svc.setSpaceTopics(
@@ -1454,9 +1487,29 @@ describe('spaces', () => {
       ownerIn('org1'),
     );
 
-    expect(order).toEqual(['lock', 'posts']);
+    expect(order).toEqual(['posts', 'begin', 'write', 'commit']);
     expect(postTopics.topicsInUse).toHaveBeenCalledWith('org1', 'spc_1', ['top_b']);
     expect(appended[0]).toMatchObject({ type: 'content.community.space.updated' });
+  });
+
+  it('does not ask discussion when no topic is removed', async () => {
+    const repo = makeRepo();
+    const space = makeSpace();
+    vi.mocked(repo.findSpace).mockResolvedValue(space);
+    vi.mocked(repo.lockSpace).mockResolvedValue(space);
+    vi.mocked(repo.setSpaceTopics).mockResolvedValue(space);
+    const { svc, postTopics } = build(repo);
+
+    await svc.setSpaceTopics(
+      'cmy_1',
+      'spc_1',
+      {
+        topics: [{ id: 'top_a', name: 'Wins' }, { id: 'top_b', name: 'Help' }, { name: 'New' }],
+      },
+      ownerIn('org1'),
+    );
+
+    expect(postTopics.topicsInUse).not.toHaveBeenCalled();
   });
 
   it('refuses topics for a space of another community', async () => {

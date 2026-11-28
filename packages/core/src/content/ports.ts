@@ -497,7 +497,6 @@ export interface ContentRepository {
   deleteSpace(orgId: string, communityId: string, spaceId: string): Promise<boolean>;
   reorderSpaces(orgId: string, communityId: string, orderedIds: string[]): Promise<SpaceDetail[]>;
   setSpaceTopics(orgId: string, spaceId: string, input: SetSpaceTopicsInput): Promise<SpaceDetail>;
-  lockTopics(orgId: string, spaceId: string, topicIds: string[]): Promise<void>;
   addSpaceLink(orgId: string, spaceId: string, contentId: string): Promise<SpaceDetail>;
   removeSpaceLink(orgId: string, spaceId: string, linkId: string): Promise<SpaceDetail>;
   reorderSpaceLinks(orgId: string, spaceId: string, orderedIds: string[]): Promise<SpaceDetail>;

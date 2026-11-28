@@ -467,7 +467,7 @@ describe('AutomationsService.runAction', () => {
       recipients: ['s1'],
     });
     expect(mailer.send).toHaveBeenCalledWith(
-      'bob@example.com',
+      { email: 'bob@example.com', orgUserId: 's1' },
       'accessGranted',
       { contentTitle: 'Intro', contentId: 'c1', contentType: 'course' },
       'org-1',
@@ -513,7 +513,7 @@ describe('AutomationsService.runAction', () => {
     );
     expect(result.status).toBe('completed');
     expect(mailer.send).toHaveBeenCalledWith(
-      'bob@example.com',
+      { email: 'bob@example.com', orgUserId: 's1' },
       'accessRevoked',
       { contentTitle: 'Intro' },
       'org-1',

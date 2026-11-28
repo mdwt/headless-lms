@@ -65,7 +65,10 @@ export interface PermissionsReader {
   ): Promise<Map<string, EffectivePermissions>>;
 }
 
-export type PeopleReader = Pick<OrganizationService, 'getOrgUserProfilesByIds' | 'listOrgUserIds'>;
+export type PeopleReader = Pick<
+  OrganizationService,
+  'getOrgUserProfilesByIds' | 'listOrgUserIds' | 'getOrgUsersByEmails'
+>;
 
 export interface SpaceOpenersReader {
   everySpaceOpeners(orgId: string, communityId: string): Promise<string[]>;

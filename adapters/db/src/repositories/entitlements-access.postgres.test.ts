@@ -3,7 +3,7 @@ import pg from "pg";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { EntitlementsServiceImpl, type ContentReader } from "@headless-lms/core/entitlements";
 import { actorWith } from "@headless-lms/core/organizations";
-import { ConflictError } from "@headless-lms/core/shared/errors";
+import { ConflictError, NotFoundError } from "@headless-lms/core/shared/errors";
 import { genId } from "@headless-lms/core/shared/id";
 import type { Tx } from "../client.js";
 import { runMigrations } from "../migrate.js";
@@ -97,10 +97,10 @@ describe.skipIf(!url)("access resolution on Postgres", () => {
     return community.id;
   }
 
-  function serviceOn(slowCount = false): EntitlementsServiceImpl {
+  function serviceOn(slowCount = false, reader?: ContentReader): EntitlementsServiceImpl {
     return new EntitlementsServiceImpl({
       repo: grants,
-      content: contentReader(content),
+      content: reader ?? contentReader(content),
       people: { getOrgUserProfilesByIds: async () => [], listOrgUserIds: async () => [] },
       permissions: {
         holders: async (orgId, permission) =>
@@ -275,6 +275,78 @@ describe.skipIf(!url)("access resolution on Postgres", () => {
       items.inBundle,
     ]);
     await content.updateCommunity(org, items.community, { status: "published" });
+  });
+
+  it("counts no grant of another organization, even to the same ids", async () => {
+    const elsewhere = genId("organization");
+    await addOrg(elsewhere);
+    await addPerson(elsewhere, people.tom);
+    await pool.query("insert into content_items (org_id, id, type) values ($1, $2, 'community')", [
+      elsewhere,
+      items.community,
+    ]);
+    await pool.query(
+      "insert into communities (org_id, id, title, slug, status) values ($1, $2, 'Bakers Circle', $2, 'published')",
+      [elsewhere, items.community],
+    );
+    await grant(elsewhere, people.tom, { contentId: items.community });
+    const otherSpace = await content.createSpace(elsewhere, items.community, {
+      name: "Starter clinic",
+      accessRule: "by_request",
+    });
+    await pool.query(
+      `insert into space_members (org_id, id, community_id, space_id, org_user_id, status, source)
+       values ($1, $2, $3, $4, $5, 'active', 'manual')`,
+      [elsewhere, genId("spaceMember"), items.community, otherSpace.id, people.tom],
+    );
+
+    await expect(
+      grants.accessAmong(org, [items.community], otherSpace.id, [people.tom]),
+    ).resolves.toEqual([{ orgUserId: people.tom, granted: false, activeInSpace: false }]);
+    await expect(
+      grants.accessAmong(elsewhere, [items.community], otherSpace.id, [people.tom]),
+    ).resolves.toEqual([{ orgUserId: people.tom, granted: true, activeInSpace: true }]);
+    await expect(
+      service.communityMembersAmong(org, items.community, [people.tom]),
+    ).resolves.toEqual([]);
+    await expect(service.isCommunityMember(items.community, member(people.tom))).resolves.toBe(
+      false,
+    );
+  });
+
+  it("refuses a place in a space deleted after it was read, as a space that is not there", async () => {
+    const doomed = (
+      await content.createSpace(org, items.community, {
+        name: "Closing soon",
+        accessRule: "by_request",
+      })
+    ).id;
+    const reader = contentReader(content);
+    const deleting = serviceOn(false, {
+      ...reader,
+      getSpace: async (spaceId, actor) => {
+        const read = await reader.getSpace(spaceId, actor);
+        if (spaceId === doomed) {
+          await pool.query("delete from spaces where org_id = $1 and id = $2", [org, doomed]);
+        }
+        return read;
+      },
+    });
+
+    const refused = await deleting
+      .addSpaceMember(items.community, doomed, people.sarah, system)
+      .catch((err: unknown) => err);
+
+    expect(refused).toBeInstanceOf(NotFoundError);
+    expect((refused as NotFoundError).message).toBe(new NotFoundError("Space", doomed).message);
+    await expect(
+      deleting.addSpaceMember(items.community, doomed, people.sarah, system),
+    ).rejects.toThrow(new NotFoundError("Space", doomed).message);
+    const { rows } = await pool.query(
+      "select 1 from space_members where org_id = $1 and space_id = $2",
+      [org, doomed],
+    );
+    expect(rows).toEqual([]);
   });
 
   it("counts only the places whose holder still holds the community", async () => {

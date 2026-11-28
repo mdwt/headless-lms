@@ -98,6 +98,7 @@ export function emailChannel(deps: {
   mailer: Pick<Mailer, 'send'>;
   types: NotificationTypeRegistry;
   emailOf: (orgId: string, userId: string) => Promise<string | null>;
+  orgUserIdOf: (orgId: string, userId: string) => Promise<string | null>;
 }): NotificationChannel {
   return {
     key: EMAIL,
@@ -119,8 +120,9 @@ export function emailChannel(deps: {
         };
       }
       try {
+        const orgUserId = await deps.orgUserIdOf(notification.orgId, notification.userId);
         await deps.mailer.send(
-          to.email,
+          { email: to.email, orgUserId },
           template,
           emailParams(notification) as unknown as EmailTemplateParams[typeof template],
           notification.orgId,
@@ -208,6 +210,7 @@ export function buildNotificationRegistries(deps: {
   defaults: { community: NotificationCategory[]; org: NotificationCategory[] };
   mailer: Pick<Mailer, 'send'> | null;
   emailOf: (orgId: string, userId: string) => Promise<string | null>;
+  orgUserIdOf: (orgId: string, userId: string) => Promise<string | null>;
   push: { sender: PushSender; activeDevices: ActiveDevices } | null;
   channels: NotificationChannel[];
 }): { types: NotificationTypeRegistry; channels: ChannelRegistry } {
@@ -219,7 +222,16 @@ export function buildNotificationRegistries(deps: {
   ];
   const types = buildNotificationTypeRegistry(deps.declarations, deps.defaults, configured);
   const channels = buildChannelRegistry([
-    ...(deps.mailer ? [emailChannel({ mailer: deps.mailer, types, emailOf: deps.emailOf })] : []),
+    ...(deps.mailer
+      ? [
+          emailChannel({
+            mailer: deps.mailer,
+            types,
+            emailOf: deps.emailOf,
+            orgUserIdOf: deps.orgUserIdOf,
+          }),
+        ]
+      : []),
     ...(deps.push ? [pushChannel({ ...deps.push, types })] : []),
     ...deps.channels,
   ]);

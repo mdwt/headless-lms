@@ -344,6 +344,7 @@ export async function buildContainer(
     organization: (orgId) => organizations.getById(orgId),
     apps: (orgId) => apps.of(orgId),
     person: (address) => identity.getUserByEmail(address),
+    orgUsers: (orgId, orgUserIds) => organizations.getOrgUserProfilesByIds(orgId, orgUserIds),
   });
   const mailer = new Mailer(
     templates,
@@ -472,6 +473,8 @@ export async function buildContainer(
     defaults: { community: DEFAULT_COMMUNITY_CATEGORIES, org: DEFAULT_ORG_CATEGORIES },
     mailer: options?.adapters?.email ? mailer : null,
     emailOf: async (_orgId, userId) => (await identity.getUserById(userId))?.email ?? null,
+    orgUserIdOf: async (orgId, userId) =>
+      (await organizations.getOrgUsersByUserIds(orgId, [userId]))[0]?.id ?? null,
     push: pushSender
       ? {
           sender: pushSender,

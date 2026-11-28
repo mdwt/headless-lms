@@ -267,20 +267,12 @@ export class AdminReportServiceImpl implements AdminReportService {
   }
 
   private async invitedTeam(orgId: string): Promise<string[]> {
-    const emails = new Set(
-      (await this.repo.listTeamInviteEmails(orgId, MEMBER_ROLE_KEY)).map((email) =>
-        email.toLowerCase(),
-      ),
-    );
-    if (emails.size === 0) {
+    const emails = await this.repo.listTeamInviteEmails(orgId, MEMBER_ROLE_KEY);
+    if (emails.length === 0) {
       return [];
     }
-    const invited = await this.people.listOrgUserIds(orgId, { status: 'invited' });
-    const persons =
-      invited.length > 0 ? await this.people.getOrgUserProfilesByIds(orgId, invited) : [];
-    return persons.flatMap((person) =>
-      person.email && emails.has(person.email.toLowerCase()) ? [person.id] : [],
-    );
+    const orgUsers = await this.people.getOrgUsersByEmails(orgId, emails);
+    return orgUsers.flatMap((orgUser) => (orgUser.status === 'invited' ? [orgUser.id] : []));
   }
 
   private async withItemRoles(orgId: string, rows: StudentRow[]): Promise<Student[]> {

@@ -95,6 +95,18 @@ export class DrizzleIdentityRepository implements IdentityRepository {
     return findUsersByIds(this.db, ids);
   }
 
+  async findUsersByEmails(emails: string[]): Promise<User[]> {
+    if (emails.length === 0) {
+      return [];
+    }
+    return this.db
+      .select()
+      .from(users)
+      .where(
+        sql`lower(${users.email}) = any(${sql.param(emails.map((email) => email.toLowerCase()))}::text[])`,
+      );
+  }
+
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]> {
     return assetsInUse(this.db, orgId, assetIds);
   }

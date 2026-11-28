@@ -98,6 +98,7 @@ export interface UserIdsQuery {
 // Inbound port (use cases the service exposes).
 export interface IdentityService extends UserProvisioner, UserResolver, UserEditor {
   getUsersByIds(ids: string[]): Promise<UserDetails[]>;
+  getUsersByEmails(emails: string[]): Promise<User[]>;
   listUserIds(query: UserIdsQuery): Promise<string[]>;
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
   profileOf(actor: MemberActor): Promise<UserProfileView>;
@@ -113,6 +114,7 @@ export interface IdentityRepository {
   findUserByExternalId(externalId: string): Promise<User | null>;
   findUserByEmail(email: string): Promise<User | null>;
   findUsersByIds(ids: string[]): Promise<UserDetails[]>;
+  findUsersByEmails(emails: string[]): Promise<User[]>;
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
   findUserIds(query: UserIdsQuery): Promise<string[]>;
   findProfile(userId: string): Promise<UserProfile | null>;

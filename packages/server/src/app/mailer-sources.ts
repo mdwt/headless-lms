@@ -14,6 +14,10 @@ type MailerSourceReads = {
     firstName: string | null;
     lastName: string | null;
   } | null>;
+  orgUsers: (
+    orgId: string,
+    orgUserIds: string[],
+  ) => Promise<{ id: string; firstName: string | null; lastName: string | null }[]>;
 };
 
 export function createMailerSources(reads: MailerSourceReads): MailerSources {
@@ -37,6 +41,12 @@ export function createMailerSources(reads: MailerSourceReads): MailerSources {
     },
     recipient: async (address) => {
       const person = await reads.person(address);
+      return person
+        ? { id: person.id, firstName: person.firstName, lastName: person.lastName }
+        : null;
+    },
+    orgUser: async (orgId, orgUserId) => {
+      const [person] = await reads.orgUsers(orgId, [orgUserId]);
       return person
         ? { id: person.id, firstName: person.firstName, lastName: person.lastName }
         : null;

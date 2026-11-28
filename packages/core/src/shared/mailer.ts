@@ -20,7 +20,10 @@ export interface MailerSources {
     orgId: string,
   ): Promise<{ organization: TemplateOrganization; apps: MailerApp[] } | null>;
   recipient(email: string): Promise<Omit<TemplateRecipient, 'email'> | null>;
+  orgUser(orgId: string, orgUserId: string): Promise<Omit<TemplateRecipient, 'email'> | null>;
 }
+
+type MailRecipient = string | { email: string; orgUserId: string | null };
 
 function templateApp(app: MailerApp | undefined): TemplateApp | null {
   return app ? { id: app.id, name: app.name, slug: app.slug, domain: app.domain } : null;
@@ -79,13 +82,14 @@ export class Mailer {
   ) {}
 
   async send<K extends EmailTemplateId>(
-    to: string,
+    recipient: MailRecipient,
     id: K,
     params: EmailTemplateParams[K],
     orgId?: string,
     appId?: string,
   ): Promise<void> {
-    const ctx = await this.context(to, orgId, appId);
+    const to = typeof recipient === 'string' ? recipient : recipient.email;
+    const ctx = await this.context(recipient, orgId, appId);
     let content: Awaited<ReturnType<TemplateRenderer['render']>>;
     try {
       content = await this.templates.render(id, ctx, params);
@@ -95,10 +99,15 @@ export class Mailer {
     await this.email.send({ to, subject: content.subject, text: content.text, html: content.html });
   }
 
-  private async context(to: string, orgId?: string, appId?: string): Promise<TemplateContext> {
+  private async context(
+    recipient: MailRecipient,
+    orgId?: string,
+    appId?: string,
+  ): Promise<TemplateContext> {
+    const to = typeof recipient === 'string' ? recipient : recipient.email;
     const [org, person] = await Promise.all([
       orgId && this.sources ? this.sources.organization(orgId) : null,
-      this.sources ? this.sources.recipient(to) : null,
+      this.recipient(recipient, orgId),
     ]);
     const apps = org?.apps ?? [];
     return {
@@ -114,5 +123,18 @@ export class Mailer {
         lastName: person?.lastName ?? null,
       },
     };
+  }
+
+  private async recipient(
+    recipient: MailRecipient,
+    orgId?: string,
+  ): Promise<Omit<TemplateRecipient, 'email'> | null> {
+    if (!this.sources) {
+      return null;
+    }
+    if (typeof recipient === 'string') {
+      return this.sources.recipient(recipient);
+    }
+    return orgId && recipient.orgUserId ? this.sources.orgUser(orgId, recipient.orgUserId) : null;
   }
 }

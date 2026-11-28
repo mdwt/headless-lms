@@ -457,17 +457,20 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
   }
 
   async insertSpaceMember(orgId: string, input: InsertSpaceMemberInput): Promise<SpaceMember> {
-    const [row] = await this.db
-      .insert(spaceMembers)
-      .values({
-        orgId,
-        communityId: input.communityId,
-        spaceId: input.spaceId,
-        orgUserId: input.orgUserId,
-        status: input.status,
-        source: input.source,
-      })
-      .returning();
+    const [row] = await spaceMustExist(
+      input.spaceId,
+      this.db
+        .insert(spaceMembers)
+        .values({
+          orgId,
+          communityId: input.communityId,
+          spaceId: input.spaceId,
+          orgUserId: input.orgUserId,
+          status: input.status,
+          source: input.source,
+        })
+        .returning(),
+    );
     if (!row) {
       throw new Error("failed to insert space member");
     }
@@ -701,6 +704,23 @@ async function orgUserMustExist<T>(orgUserId: string, query: PromiseLike<T>): Pr
     const pg = pgErrorFields(err);
     if (pg?.code === "23503" && pg.constraint === ORG_USER_FK) {
       throw new NotFoundError("Org user", orgUserId);
+    }
+    throw err;
+  }
+}
+
+const SPACE_FKS = new Set([
+  "space_members_org_id_space_id_community_id_spaces_org_id_id_com",
+  "space_members_org_id_community_id_communities_org_id_id_fk",
+]);
+
+async function spaceMustExist<T>(spaceId: string, query: PromiseLike<T>): Promise<T> {
+  try {
+    return await query;
+  } catch (err) {
+    const pg = pgErrorFields(err);
+    if (pg?.code === "23503" && pg.constraint && SPACE_FKS.has(pg.constraint)) {
+      throw new NotFoundError("Space", spaceId);
     }
     throw err;
   }

@@ -392,6 +392,17 @@ export class OrganizationServiceImpl implements OrganizationService {
     return unique.length > 0 ? this.repo.findOrgUsers(orgId, { userIds: unique }) : [];
   }
 
+  async getOrgUsersByEmails(orgId: string, emails: string[]): Promise<OrgUser[]> {
+    if (emails.length === 0) {
+      return [];
+    }
+    const users = await this.people.getUsersByEmails(emails);
+    return this.getOrgUsersByUserIds(
+      orgId,
+      users.map((user) => user.id),
+    );
+  }
+
   async getOrgUserProfilesByIds(orgId: string, ids: string[]): Promise<OrgUserProfile[]> {
     const unique = [...new Set(ids)];
     if (unique.length === 0) {
@@ -1399,7 +1410,7 @@ export class OrganizationServiceImpl implements OrganizationService {
     });
     if (sendEmail) {
       try {
-        await this.sendInviteEmail(invite, token, role, domain);
+        await this.sendInviteEmail(invite, orgUserId, token, role, domain);
       } catch (err) {
         this.logger.error('failed to send invite email', {
           orgId,
@@ -1443,7 +1454,7 @@ export class OrganizationServiceImpl implements OrganizationService {
     if (!refreshed) {
       throw new NotFoundError('Invite', invite.id);
     }
-    await this.sendInviteEmail(refreshed, token, role, inviteDomain);
+    await this.sendInviteEmail(refreshed, orgUserId, token, role, inviteDomain);
     this.logger.info('invite resent', {
       orgId,
       orgUserId,
@@ -1994,6 +2005,7 @@ export class OrganizationServiceImpl implements OrganizationService {
 
   private async sendInviteEmail(
     invite: Invite,
+    orgUserId: string,
     token: string,
     role: OrgRole,
     domain: string | null,
@@ -2012,14 +2024,14 @@ export class OrganizationServiceImpl implements OrganizationService {
     const inviteUrl = `${base}?${query.toString()}`;
     if (learner) {
       await this.mailer.send(
-        invite.email,
+        { email: invite.email, orgUserId },
         'studentInvite',
         { inviteUrl, studentName: invite.email },
         invite.orgId,
       );
     } else {
       await this.mailer.send(
-        invite.email,
+        { email: invite.email, orgUserId },
         'memberInvite',
         { inviteUrl, inviterName: 'Your team', role: role.name },
         invite.orgId,

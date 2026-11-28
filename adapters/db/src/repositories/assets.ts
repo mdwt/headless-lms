@@ -1,4 +1,5 @@
-import { and, eq, ilike, inArray, lt, sql, asc, desc, type SQL } from "drizzle-orm";
+import { and, eq, inArray, lt, sql, asc, desc, type SQL } from "drizzle-orm";
+import { contains } from "./contains.js";
 import type { AssetsRepository } from "@headless-lms/core/assets";
 import type {
   Asset,
@@ -87,7 +88,7 @@ export class DrizzleAssetsRepository implements AssetsRepository {
     }
     const q = query.search?.trim();
     if (q) {
-      filters.push(ilike(assets.filename, `%${q}%`));
+      filters.push(contains(assets.filename, q));
     }
     const where = and(...filters);
 

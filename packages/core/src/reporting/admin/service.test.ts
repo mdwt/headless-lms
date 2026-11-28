@@ -130,6 +130,19 @@ function orgPeople() {
       }
       return [...named, ...matches.filter((one) => one.status === 'invited')].map((one) => one.id);
     }),
+    getOrgUsersByEmails: vi.fn(async (orgId: string, emails: string[]) => {
+      const wanted = new Set(emails.map((email) => email.toLowerCase()));
+      return PEOPLE.filter((one) => one.email && wanted.has(one.email.toLowerCase())).map(
+        (one) => ({
+          id: one.id,
+          orgId,
+          userId: `usr_${one.id}`,
+          status: one.status,
+          createdAt: EVENT_STARTS,
+          updatedAt: EVENT_STARTS,
+        }),
+      );
+    }),
   };
 }
 
@@ -265,6 +278,68 @@ describe('AdminReportService', () => {
       lastName: null,
       email: 'lucy@invite.test',
       image: null,
+    });
+  });
+
+  it('resolves only the team invite emails to org users, however many students are invited', async () => {
+    const repo = fakeRepo();
+    const invitedStudents = Array.from({ length: 500 }, (_, i) =>
+      person(`ou_student_${i}`, { status: 'invited', email: `student${i}@invite.test` }),
+    );
+    const everyone = [...PEOPLE, ...invitedStudents];
+    const lookups = {
+      getOrgUserProfilesByIds: vi.fn(async (_orgId: string, ids: string[]) =>
+        ids.flatMap((id) => everyone.filter((one) => one.id === id)),
+      ),
+      listOrgUserIds: vi.fn(async () => everyone.map((one) => one.id)),
+      getOrgUsersByEmails: orgPeople().getOrgUsersByEmails,
+    };
+    const svc = new AdminReportServiceImpl({
+      repo,
+      permissions: people,
+      people: lookups,
+      spaces,
+      events,
+      fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
+    });
+    vi.mocked(repo.listTeamInviteEmails).mockResolvedValue(['TUTOR@invite.test']);
+    vi.mocked(repo.listStudents).mockResolvedValue({ rows: [], total: 0, ...PAGE });
+
+    await svc.listStudents(
+      { ...PAGE, sort: '-avgProgress' },
+      actorWith({ orgId: 'org_1', org: ['people:read'] }),
+    );
+
+    expect(lookups.getOrgUsersByEmails).toHaveBeenCalledTimes(1);
+    expect(lookups.getOrgUsersByEmails).toHaveBeenCalledWith('org_1', ['TUTOR@invite.test']);
+    expect(lookups.listOrgUserIds).not.toHaveBeenCalled();
+    expect(lookups.getOrgUserProfilesByIds).not.toHaveBeenCalledWith(
+      'org_1',
+      expect.arrayContaining(['ou_student_0']),
+    );
+    expect(vi.mocked(repo.listStudents).mock.lastCall?.[1]).toMatchObject({
+      invitedTeam: ['ou_tutor'],
+    });
+  });
+
+  it('leaves an active org user with a pending team invite among the students', async () => {
+    const { svc, repo, lookups } = build();
+    vi.mocked(repo.listTeamInviteEmails).mockResolvedValue([
+      'emma@example.com',
+      'tutor@invite.test',
+    ]);
+
+    await svc.listStudents(
+      { ...PAGE, sort: '-avgProgress' },
+      actorWith({ orgId: 'org_1', org: ['people:read'] }),
+    );
+
+    expect(lookups.getOrgUsersByEmails).toHaveBeenCalledWith('org_1', [
+      'emma@example.com',
+      'tutor@invite.test',
+    ]);
+    expect(vi.mocked(repo.listStudents).mock.lastCall?.[1]).toMatchObject({
+      invitedTeam: ['ou_tutor'],
     });
   });
 

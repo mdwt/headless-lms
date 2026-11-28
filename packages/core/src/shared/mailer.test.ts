@@ -46,17 +46,31 @@ const APPS = [
 
 function sources(apps = APPS) {
   const asked: string[] = [];
+  const identityAsked: string[] = [];
   const mailerSources: MailerSources = {
     organization: async (orgId) => {
       asked.push(orgId);
       return orgId === ACME.id ? { organization: ACME, apps } : null;
     },
-    recipient: async (email) =>
-      email === 'sarah@example.com'
+    recipient: async (email) => {
+      identityAsked.push(email);
+      return email === 'sarah@example.com' || email === 'new@example.com'
         ? { id: 'usr_sarah', firstName: 'Sarah', lastName: 'Lee' }
-        : null,
+        : null;
+    },
+    orgUser: async (orgId, orgUserId) => {
+      if (orgId !== ACME.id) {
+        return null;
+      }
+      if (orgUserId === 'ou_sarah') {
+        return { id: 'ou_sarah', firstName: 'Sarah', lastName: 'Lee' };
+      }
+      return orgUserId === 'ou_invited'
+        ? { id: 'ou_invited', firstName: null, lastName: null }
+        : null;
+    },
   };
-  return { asked, mailerSources };
+  return { asked, identityAsked, mailerSources };
 }
 
 describe('Mailer', () => {
@@ -98,15 +112,21 @@ describe('Mailer', () => {
     expect(sent).toEqual([]);
   });
 
-  it('gives a template the organization, its apps and the recipient when the send names one', async () => {
+  it('gives a template the organization, its apps and the org user as the organization sees them', async () => {
     const { rendered, templates, email } = fakes();
-    const { asked, mailerSources } = sources();
+    const { asked, identityAsked, mailerSources } = sources();
     const mailer = new Mailer(templates, email, BRANDING, mailerSources);
 
-    await mailer.send('sarah@example.com', 'courseCompleted', { courseTitle: 'Spanish' }, ACME.id);
+    await mailer.send(
+      { email: 'sarah@example.com', orgUserId: 'ou_sarah' },
+      'courseCompleted',
+      { courseTitle: 'Spanish' },
+      ACME.id,
+    );
     await mailer.send('s@e.com', 'magicLink', { url: 'http://x/y' });
 
     expect(asked).toEqual([ACME.id]);
+    expect(identityAsked).toEqual(['s@e.com']);
     expect(rendered[0]?.ctx).toEqual({
       ...BRANDING,
       organization: ACME,
@@ -115,12 +135,66 @@ describe('Mailer', () => {
       requestedApp: null,
       recipient: {
         email: 'sarah@example.com',
-        id: 'usr_sarah',
+        id: 'ou_sarah',
         firstName: 'Sarah',
         lastName: 'Lee',
       },
     });
     expect(rendered[1]?.ctx).toEqual(CTX);
+  });
+
+  it('names no invited org user, even when identity knows the address', async () => {
+    const { rendered, sent, templates, email } = fakes();
+    const { identityAsked, mailerSources } = sources();
+    const mailer = new Mailer(templates, email, BRANDING, mailerSources);
+
+    await mailer.send(
+      { email: 'new@example.com', orgUserId: 'ou_invited' },
+      'studentInvite',
+      { inviteUrl: 'http://x/welcome', studentName: 'new@example.com' },
+      ACME.id,
+    );
+    await mailer.send(
+      { email: 'gone@example.com', orgUserId: null },
+      'courseCompleted',
+      { courseTitle: 'Spanish' },
+      ACME.id,
+    );
+
+    expect(identityAsked).toEqual([]);
+    expect(rendered[0]?.ctx.recipient).toEqual({
+      email: 'new@example.com',
+      id: 'ou_invited',
+      firstName: null,
+      lastName: null,
+    });
+    expect(rendered[1]?.ctx.recipient).toEqual({
+      email: 'gone@example.com',
+      id: null,
+      firstName: null,
+      lastName: null,
+    });
+    expect(sent.map((message) => message.to)).toEqual(['new@example.com', 'gone@example.com']);
+  });
+
+  it('names the person from their own account for mail about it', async () => {
+    const { rendered, templates, email } = fakes();
+    const mailer = new Mailer(templates, email, BRANDING, sources().mailerSources);
+
+    await mailer.send(
+      'sarah@example.com',
+      'passwordReset',
+      { resetUrl: 'http://x/r' },
+      ACME.id,
+      LEARN.id,
+    );
+
+    expect(rendered[0]?.ctx.recipient).toEqual({
+      email: 'sarah@example.com',
+      id: 'usr_sarah',
+      firstName: 'Sarah',
+      lastName: 'Lee',
+    });
   });
 
   it('gives a template the app the email was requested on', async () => {

@@ -109,6 +109,7 @@ function actorMetadata(actor: Actor): { actorId: string } {
   return { actorId: actor.id };
 }
 
+const TOPIC_IN_USE = 'A topic used by a post cannot be removed';
 const COMMUNITY_READERS: readonly Permission[] = ['communities:read', 'communities:moderate'];
 const contentTypes: ContentType[] = ['course', 'download', 'community', 'event'];
 
@@ -2031,30 +2032,31 @@ export class ContentService
     if (new Set(names).size !== names.length) {
       throw new InvalidInputError('A space topic name is already used');
     }
+    const notFound = (): NotFoundError => {
+      this.logger.warn('space topics rejected — space not found', {
+        orgId,
+        communityId,
+        spaceId,
+        actorId: actor.id,
+      });
+      return new NotFoundError('Space', spaceId);
+    };
+    const current = await this.repo.findSpace(orgId, spaceId);
+    if (!current || current.communityId !== communityId) {
+      throw notFound();
+    }
+    const kept = new Set(input.topics.flatMap((topic) => (topic.id ? [topic.id] : [])));
+    const removed = current.topics.filter((topic) => !kept.has(topic.id)).map((topic) => topic.id);
+    if (
+      removed.length > 0 &&
+      (await this.postTopics().topicsInUse(orgId, spaceId, removed)).length > 0
+    ) {
+      throw new ConflictError(TOPIC_IN_USE);
+    }
     const space = await this.uow.run(async ({ content, outbox }) => {
       const locked = await content.lockSpace(orgId, spaceId);
       if (!locked || locked.communityId !== communityId) {
-        this.logger.warn('space topics rejected — space not found', {
-          orgId,
-          communityId,
-          spaceId,
-          actorId: actor.id,
-        });
-        throw new NotFoundError('Space', spaceId);
-      }
-      const current = await content.findSpace(orgId, spaceId);
-      if (!current) {
-        throw new NotFoundError('Space', spaceId);
-      }
-      const kept = new Set(input.topics.flatMap((topic) => (topic.id ? [topic.id] : [])));
-      const removed = current.topics
-        .filter((topic) => !kept.has(topic.id))
-        .map((topic) => topic.id);
-      if (removed.length > 0) {
-        await content.lockTopics(orgId, spaceId, removed);
-        if ((await this.postTopics().topicsInUse(orgId, spaceId, removed)).length > 0) {
-          throw new ConflictError('A topic used by a post cannot be removed');
-        }
+        throw notFound();
       }
       const updated = await content.setSpaceTopics(orgId, spaceId, input);
       await outbox.append([

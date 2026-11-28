@@ -9,7 +9,6 @@ import {
   count,
   asc,
   desc,
-  ilike,
   or,
   inArray,
   gt,
@@ -100,6 +99,7 @@ import {
 } from "../schema/content.js";
 import { settings } from "../schema/settings.js";
 import { deepMerge } from "./deep-merge.js";
+import { contains } from "./contains.js";
 import { genId } from "@headless-lms/core/shared/id";
 import type { Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";
@@ -117,6 +117,18 @@ function refusedLink(err: unknown): ConflictError | undefined {
   const missing = pg.detail?.match(MISSING_ASSET_DETAIL)?.[1];
   const message = missing ? `${LIBRARY_ONLY}. Not available: ${missing}` : LIBRARY_ONLY;
   return Object.assign(new ConflictError(message), { cause: err });
+}
+
+const POST_TOPIC_FK = "posts_org_id_space_id_topic_id_space_topics_org_id_space_id_id_";
+
+function topicInUse(err: unknown): ConflictError | undefined {
+  const pg = pgErrorFields(err);
+  if (pg?.code !== "23503" || pg.constraint !== POST_TOPIC_FK) {
+    return undefined;
+  }
+  return Object.assign(new ConflictError("A topic used by a post cannot be removed"), {
+    cause: err,
+  });
 }
 
 // A course's settings live in the shared `settings` table (namespace
@@ -319,7 +331,7 @@ export class DrizzleContentRepository implements ContentRepository {
     const search = query.search?.trim();
     const result = await this.db.execute(
       sql`select id, type, title from (${sql.join(parts, sql` union all `)}) as titles
-        ${search ? sql`where title ilike ${`%${search}%`}` : sql``}
+        ${search ? sql`where ${contains(sql`title`, search)}` : sql``}
         order by lower(title), id`,
     );
     return result.rows as { id: string; type: ContentType | "bundle"; title: string }[];
@@ -349,7 +361,7 @@ export class DrizzleContentRepository implements ContentRepository {
         conditions.push(inArray(table.id, query.ids));
       }
       if (search) {
-        conditions.push(ilike(table.title, `%${search}%`));
+        conditions.push(contains(table.title, search));
       }
       return sql`select ${table.id} as id, ${type}::text as type, ${table.title} as title, ${table.status}::text as status from ${table} where ${and(...conditions)}`;
     });
@@ -385,8 +397,7 @@ export class DrizzleContentRepository implements ContentRepository {
 
     const search = query.search?.trim();
     if (search) {
-      const like = `%${search}%`;
-      const match = or(ilike(courses.title, like), ilike(courses.category, like));
+      const match = or(contains(courses.title, search), contains(courses.category, search));
       if (match) {
         conditions.push(match);
       }
@@ -905,8 +916,7 @@ export class DrizzleContentRepository implements ContentRepository {
 
     const search = query.search?.trim();
     if (search) {
-      const like = `%${search}%`;
-      const match = or(ilike(downloads.title, like), ilike(downloads.category, like));
+      const match = or(contains(downloads.title, search), contains(downloads.category, search));
       if (match) {
         conditions.push(match);
       }
@@ -1151,7 +1161,7 @@ export class DrizzleContentRepository implements ContentRepository {
     }
     const search = query.search?.trim();
     if (search) {
-      conditions.push(ilike(events.title, `%${search}%`));
+      conditions.push(contains(events.title, search));
     }
     const where = and(...conditions);
 
@@ -1394,7 +1404,7 @@ export class DrizzleContentRepository implements ContentRepository {
 
     const search = query.search?.trim();
     if (search) {
-      conditions.push(ilike(bundles.name, `%${search}%`));
+      conditions.push(contains(bundles.name, search));
     }
 
     const where = and(...conditions);
@@ -1681,8 +1691,10 @@ export class DrizzleContentRepository implements ContentRepository {
     }
     const search = query.search?.trim();
     if (search) {
-      const like = `%${search}%`;
-      const match = or(ilike(communities.title, like), ilike(communities.description, like));
+      const match = or(
+        contains(communities.title, search),
+        contains(communities.description, search),
+      );
       if (match) {
         conditions.push(match);
       }
@@ -2068,9 +2080,13 @@ export class DrizzleContentRepository implements ContentRepository {
       }
       const removed = existing.filter((topic) => !kept.has(topic.id)).map((topic) => topic.id);
       if (removed.length) {
-        await tx
-          .delete(spaceTopics)
-          .where(and(eq(spaceTopics.orgId, orgId), inArray(spaceTopics.id, removed)));
+        try {
+          await tx
+            .delete(spaceTopics)
+            .where(and(eq(spaceTopics.orgId, orgId), inArray(spaceTopics.id, removed)));
+        } catch (err) {
+          throw topicInUse(err) ?? err;
+        }
       }
       for (let seq = 0; seq < input.topics.length; seq++) {
         const topic = input.topics[seq]!;
@@ -2089,23 +2105,6 @@ export class DrizzleContentRepository implements ContentRepository {
       throw new NotFoundError("Space", spaceId);
     }
     return space;
-  }
-
-  async lockTopics(orgId: string, spaceId: string, topicIds: string[]): Promise<void> {
-    if (topicIds.length === 0) {
-      return;
-    }
-    await this.db
-      .select({ id: spaceTopics.id })
-      .from(spaceTopics)
-      .where(
-        and(
-          eq(spaceTopics.orgId, orgId),
-          eq(spaceTopics.spaceId, spaceId),
-          inArray(spaceTopics.id, topicIds),
-        ),
-      )
-      .for("update");
   }
 
   async addSpaceLink(orgId: string, spaceId: string, contentId: string): Promise<SpaceDetail> {

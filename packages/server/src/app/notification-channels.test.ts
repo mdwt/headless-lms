@@ -113,6 +113,7 @@ describe('channel registry', () => {
       defaults,
       mailer: null,
       emailOf: async () => null,
+      orgUserIdOf: async (_orgId, userId) => (userId === 'usr_sarah' ? 'ou_sarah' : null),
       push: null,
       channels: [],
     });
@@ -125,6 +126,7 @@ describe('channel registry', () => {
       defaults,
       mailer: { send: vi.fn() },
       emailOf: async () => null,
+      orgUserIdOf: async (_orgId, userId) => (userId === 'usr_sarah' ? 'ou_sarah' : null),
       push: null,
       channels: [channel('sms')],
     });
@@ -140,6 +142,7 @@ describe('email channel', () => {
       defaults,
       mailer: { send },
       emailOf: async (_orgId, userId) => (userId === 'usr_sarah' ? 'sarah@example.com' : null),
+      orgUserIdOf: async (_orgId, userId) => (userId === 'usr_sarah' ? 'ou_sarah' : null),
       push: null,
       channels: [],
     });
@@ -152,7 +155,7 @@ describe('email channel', () => {
       deadDeviceIds: [],
     });
     expect(send).toHaveBeenCalledWith(
-      'sarah@example.com',
+      { email: 'sarah@example.com', orgUserId: 'ou_sarah' },
       'replyToYourComment',
       {
         commentId: 'cmt_1',
@@ -167,7 +170,7 @@ describe('email channel', () => {
     );
     await email.deliver(notification({ matchedReason: 'post_author' }), to!);
     expect(send).toHaveBeenLastCalledWith(
-      'sarah@example.com',
+      { email: 'sarah@example.com', orgUserId: 'ou_sarah' },
       'newCommentOnPost',
       expect.anything(),
       'org_1',
@@ -186,6 +189,7 @@ describe('email channel', () => {
       defaults,
       mailer: { send },
       emailOf: async () => 'sarah@example.com',
+      orgUserIdOf: async (_orgId, userId) => (userId === 'usr_sarah' ? 'ou_sarah' : null),
       push: null,
       channels: [],
     });
@@ -209,6 +213,7 @@ describe('email channel', () => {
       defaults,
       mailer: { send },
       emailOf: async () => 'sarah@example.com',
+      orgUserIdOf: async (_orgId, userId) => (userId === 'usr_sarah' ? 'ou_sarah' : null),
       push: null,
       channels: [],
     });
@@ -273,6 +278,7 @@ describe('push channel', () => {
       defaults,
       mailer: { send: vi.fn() },
       emailOf: async () => null,
+      orgUserIdOf: async (_orgId, userId) => (userId === 'usr_sarah' ? 'ou_sarah' : null),
       push: { sender: { send }, activeDevices },
       channels: [channel('sms')],
     });

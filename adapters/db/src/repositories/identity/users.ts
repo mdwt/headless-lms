@@ -1,4 +1,5 @@
-import { and, eq, getTableColumns, ilike, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, getTableColumns, or, sql, type SQL } from "drizzle-orm";
+import { contains } from "../contains.js";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { UserDetails, UserIdsQuery, UserSort } from "@headless-lms/core/identity";
@@ -62,7 +63,7 @@ export async function findUserIds(db: NodePgDatabase, query: UserIdsQuery): Prom
   if (query.ids.length === 0) {
     return [];
   }
-  const like = query.search ? `%${query.search}%` : null;
+  const search = query.search;
   const rows = await db
     .select({ id: users.id })
     .from(users)
@@ -70,13 +71,13 @@ export async function findUserIds(db: NodePgDatabase, query: UserIdsQuery): Prom
     .where(
       and(
         idIn(query.ids),
-        like
+        search
           ? or(
-              ilike(users.firstName, like),
-              ilike(users.lastName, like),
-              ilike(users.email, like),
-              ilike(userProfiles.displayName, like),
-              sql`concat_ws(' ', ${users.firstName}, ${users.lastName}) ilike ${like}`,
+              contains(users.firstName, search),
+              contains(users.lastName, search),
+              contains(users.email, search),
+              contains(userProfiles.displayName, search),
+              contains(sql`concat_ws(' ', ${users.firstName}, ${users.lastName})`, search),
             )
           : undefined,
       ),

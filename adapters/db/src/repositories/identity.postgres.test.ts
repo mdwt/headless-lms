@@ -70,6 +70,20 @@ describe.skipIf(!url)("people on Postgres", () => {
     await expect(repo.findUsersByIds([])).resolves.toEqual([]);
   });
 
+  it("read people by their email whatever its case, and nobody else", async () => {
+    const found = await repo.findUsersByEmails([
+      emailOf("sarah"),
+      emailOf("james"),
+      `missing.${run}@example.com`,
+    ]);
+    expect(found.map((user) => user.id).sort()).toEqual([people.sarah.id, people.james.id].sort());
+    await expect(repo.findUsersByEmails([])).resolves.toEqual([]);
+    await pool.query("update users set email = upper(email) where id = $1", [people.emma.id]);
+    const [emma] = await repo.findUsersByEmails([emailOf("emma")]);
+    expect(emma?.id).toBe(people.emma.id);
+    await pool.query("update users set email = lower(email) where id = $1", [people.emma.id]);
+  });
+
   it("search the given people by first name, last name, full name, display name or email", async () => {
     const search = (term: string) => repo.findUserIds({ ids: ids(), search: term });
     await expect(search("emm")).resolves.toEqual([people.emma.id]);
@@ -78,6 +92,38 @@ describe.skipIf(!url)("people on Postgres", () => {
     await expect(search("chef")).resolves.toEqual([people.sarah.id]);
     await expect(search(`nobody.${run}`)).resolves.toEqual([people.nobody.id]);
     await expect(repo.findUserIds({ ids: [people.james.id], search: "emma" })).resolves.toEqual([]);
+  });
+
+  it("match '_', '%' and '\\' in a search literally, never as wildcards", async () => {
+    const literal = {
+      underscore: genId("user"),
+      letter: genId("user"),
+      percent: genId("user"),
+      digits: genId("user"),
+      slash: genId("user"),
+    };
+    const rows: [string, string, string][] = [
+      [literal.underscore, "Ann_Lee", "literal-underscore"],
+      [literal.letter, "AnnxLee", "literal-letter"],
+      [literal.percent, "100% Joy", "literal-percent"],
+      [literal.digits, "1000 Joy", "literal-digits"],
+      [literal.slash, "Back\\slash", "literal-slash"],
+    ];
+    for (const [id, first, name] of rows) {
+      await pool.query(
+        "insert into users (id, external_id, email, first_name) values ($1, $2, $3, $4)",
+        [id, `ba_${id}`, emailOf(name), first],
+      );
+    }
+    const all = Object.values(literal);
+    const search = (term: string) => repo.findUserIds({ ids: all, search: term });
+
+    await expect(search("n_L")).resolves.toEqual([literal.underscore]);
+    await expect(search("0%")).resolves.toEqual([literal.percent]);
+    await expect(search("%")).resolves.toEqual([literal.percent]);
+    await expect(search("_")).resolves.toEqual([literal.underscore]);
+    await expect(search("k\\s")).resolves.toEqual([literal.slash]);
+    await expect(search("ack")).resolves.toEqual([literal.slash]);
   });
 
   it("sort by first name, last name, email or the shown name, unnamed people last both ways", async () => {

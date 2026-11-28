@@ -49,6 +49,7 @@ const registries = buildNotificationRegistries({
   defaults: { community: DEFAULT_COMMUNITY_CATEGORIES, org: DEFAULT_ORG_CATEGORIES },
   mailer: { send: async () => {} },
   emailOf: async () => null,
+  orgUserIdOf: async () => null,
   push: null,
   channels: [],
 });

@@ -37,6 +37,7 @@ function fakeRepo(over?: Partial<IdentityRepository>): IdentityRepository {
     findUserByExternalId: vi.fn().mockResolvedValue(null),
     findUserByEmail: vi.fn().mockResolvedValue(null),
     findUsersByIds: vi.fn().mockResolvedValue([]),
+    findUsersByEmails: vi.fn().mockResolvedValue([]),
     assetsInUse: vi.fn().mockResolvedValue([]),
     findUserIds: vi.fn().mockResolvedValue([]),
     findProfile: vi.fn().mockResolvedValue(null),
@@ -379,6 +380,14 @@ describe('people by id', () => {
     expect(repo.findUsersByIds).toHaveBeenCalledWith(['usr_a', 'usr_b']);
     await expect(service.getUsersByIds([])).resolves.toEqual([]);
     expect(repo.findUsersByIds).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads people by email once each in lower case and asks nothing for no emails', async () => {
+    const { service, repo } = build();
+    await service.getUsersByEmails(['Ada@Example.com', 'ada@example.com', 'bo@example.com']);
+    expect(repo.findUsersByEmails).toHaveBeenCalledWith(['ada@example.com', 'bo@example.com']);
+    await expect(service.getUsersByEmails([])).resolves.toEqual([]);
+    expect(repo.findUsersByEmails).toHaveBeenCalledTimes(1);
   });
 
   it('searches and sorts the given people, trimming the search and dropping a blank one', async () => {

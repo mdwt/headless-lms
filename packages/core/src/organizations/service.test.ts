@@ -535,6 +535,10 @@ function store(
       [...people.values()].find((p) => p.externalId === id) ?? null,
     getUserByEmail: async (email: string) =>
       [...people.values()].find((p) => p.email === email) ?? null,
+    getUsersByEmails: async (emails: string[]) =>
+      [...people.values()].filter((p) =>
+        emails.some((email) => email.toLowerCase() === p.email.toLowerCase()),
+      ),
     createUser: async (input: { email: string; firstName?: string; lastName?: string }) => {
       const p: Person = {
         id: next('usr'),
@@ -1136,7 +1140,7 @@ describe('invites', () => {
       s.liam.person.id,
     );
     expect(w.send).toHaveBeenCalledWith(
-      'ivy@example.com',
+      { email: 'ivy@example.com', orgUserId: w.findByEmail('ivy@example.com').id },
       'studentInvite',
       expect.objectContaining({
         inviteUrl: expect.stringContaining('https://club.test/welcome?token='),
@@ -1150,7 +1154,7 @@ describe('invites', () => {
       'https://learn.test',
     );
     expect(w.send).toHaveBeenLastCalledWith(
-      'ivy@example.com',
+      { email: 'ivy@example.com', orgUserId: w.findByEmail('ivy@example.com').id },
       'studentInvite',
       expect.objectContaining({
         inviteUrl: expect.stringContaining('https://learn.test/welcome?token='),
@@ -1201,7 +1205,7 @@ describe('invites', () => {
         s.liam.person.id,
       );
       expect(w.send).toHaveBeenCalledWith(
-        'ivy@example.com',
+        { email: 'ivy@example.com', orgUserId: w.findByEmail('ivy@example.com').id },
         'studentInvite',
         expect.objectContaining({
           inviteUrl: expect.stringContaining('https://club.test/welcome?token='),
@@ -1231,7 +1235,7 @@ describe('invites', () => {
         s.sarah.person.id,
       );
       expect(w.send).toHaveBeenCalledWith(
-        'ivy@example.com',
+        { email: 'ivy@example.com', orgUserId: w.findByEmail('ivy@example.com').id },
         'memberInvite',
         expect.objectContaining({
           inviteUrl: expect.stringContaining('https://admin.test/invite?token='),
@@ -1251,7 +1255,7 @@ describe('invites', () => {
     expect(w.findByEmail('ivy@example.com').status).toBe('invited');
     expect(invite.orgUserId).toBe(w.findByEmail('ivy@example.com').id);
     expect(w.send).toHaveBeenCalledWith(
-      'ivy@example.com',
+      { email: 'ivy@example.com', orgUserId: w.findByEmail('ivy@example.com').id },
       'studentInvite',
       expect.objectContaining({
         inviteUrl: expect.stringContaining('https://learn.test/welcome?token='),
@@ -1284,7 +1288,7 @@ describe('invites', () => {
       s.liam.person.id,
     );
     expect(w.send).toHaveBeenCalledWith(
-      'ivy@example.com',
+      { email: 'ivy@example.com', orgUserId: w.findByEmail('ivy@example.com').id },
       'memberInvite',
       expect.objectContaining({
         role: 'Tutor',
@@ -2307,6 +2311,26 @@ describe('people through organizations', () => {
     await expect(
       w.service.getOrgUsersByUserIds(ORG, [s.james.person.id, 'usr_missing', s.james.person.id]),
     ).resolves.toEqual([s.james.orgUser]);
+  });
+
+  it('find org users by their email, in any case, and nobody outside the organization', async () => {
+    const ivy = await invitedInstructor();
+    await expect(
+      w.service.getOrgUsersByEmails(ORG, [
+        'JAMES@example.com',
+        'ivy@example.com',
+        'nobody@example.com',
+      ]),
+    ).resolves.toEqual(
+      expect.arrayContaining([
+        s.james.orgUser,
+        expect.objectContaining({ id: ivy.orgUser.id, status: 'invited' }),
+      ]),
+    );
+    await expect(w.service.getOrgUsersByEmails(ORG, [])).resolves.toEqual([]);
+    await expect(
+      w.service.getOrgUsersByEmails('org_other', ['james@example.com']),
+    ).resolves.toEqual([]);
   });
 
   it('page the team, with titles from content and the invited role for invited people', async () => {

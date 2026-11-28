@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, ilike, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { contains } from "../contains.js";
 import type { DbExecutor } from "../../client.js";
 import type {
   CommentReactions,
@@ -451,7 +452,7 @@ export async function listComments(
     conditions.push(eq(comments.orgUserId, query.orgUserId));
   }
   if (query.search) {
-    conditions.push(ilike(comments.body, `%${query.search}%`));
+    conditions.push(contains(comments.body, query.search));
   }
   const filtered = and(...conditions);
   const hasOpenReport = sql`exists (
