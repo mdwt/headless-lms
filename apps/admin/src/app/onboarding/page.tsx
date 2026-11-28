@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { getServerSession } from "@/lib/auth/server-session";
 import { logger } from "@/lib/log";
+import { nextStep } from "./next-step";
 import { SessionReset } from "./session-reset";
 
 const log = logger.child({ name: "onboarding" });
@@ -15,9 +16,8 @@ export const metadata: Metadata = { title: "Setting up — Headless LMS" };
 export default async function OnboardingPage() {
   const session = await getServerSession();
   log.debug({ status: session?.status ?? "none" }, "onboarding routing");
-  if (session?.status === "authenticated") redirect("/");
-  if (session?.status === "no-active-org") redirect("/onboarding/select-organization");
-  if (session?.status === "no-organization") redirect("/onboarding/create-organization");
+  const next = nextStep(session);
+  if (next) redirect(next);
   log.warn({ status: session?.status ?? "none" }, "session cannot be routed, resetting");
   return <SessionReset />;
 }

@@ -704,27 +704,33 @@
         },
         {
           "name": "status",
-          "type": "\"draft\" | \"published\"",
+          "type": "string",
           "required": false,
-          "description": null
+          "description": "Comma-separated for several, e.g. `draft,published`"
         },
         {
           "name": "category",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "Comma-separated for several, e.g. `Design,Data`"
         }
       ]
     },
     {
-      "name": "list_modules",
-      "title": "List modules",
-      "description": "The modules of a course, in order.",
+      "name": "get_course_outline",
+      "title": "Get course outline",
+      "description": "A course's modules in order, each with its activities in order, published or not. Each activity carries only the settings keys asked for, such as `title,published`.",
       "group": "Courses",
       "kind": "read",
       "idempotent": true,
       "openWorld": false,
       "fields": [
+        {
+          "name": "keys",
+          "type": "string",
+          "required": true,
+          "description": "Comma-separated top-level settings keys to keep, at most 20, e.g. `title,published`"
+        },
         {
           "name": "courseId",
           "type": "string",
@@ -988,15 +994,15 @@
         },
         {
           "name": "status",
-          "type": "\"draft\" | \"published\"",
+          "type": "string",
           "required": false,
-          "description": null
+          "description": "Comma-separated for several, e.g. `draft,published`"
         },
         {
           "name": "category",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "Comma-separated for several, e.g. `Design,Data`"
         }
       ]
     },
@@ -1217,7 +1223,7 @@
     {
       "name": "list_bundles",
       "title": "List bundles",
-      "description": "Search and page through bundles: sets of courses, downloads, communities and events granted together.",
+      "description": "Search and page through bundles: sets of courses, downloads, communities and events granted together, each with the number of items in it.",
       "group": "Downloads, bundles and media",
       "kind": "read",
       "idempotent": true,
@@ -1469,9 +1475,9 @@
         },
         {
           "name": "status",
-          "type": "\"draft\" | \"published\" | \"canceled\"",
+          "type": "string",
           "required": false,
-          "description": null
+          "description": "Comma-separated for several, e.g. `draft,published`"
         },
         {
           "name": "from",
@@ -2016,15 +2022,15 @@
         },
         {
           "name": "status",
-          "type": "\"active\" | \"expired\" | \"revoked\"",
+          "type": "string",
           "required": false,
-          "description": null
+          "description": "Comma-separated for several, e.g. `active,expired`"
         },
         {
           "name": "source",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "Comma-separated for several, e.g. `manual,import`"
         },
         {
           "name": "orgUserId",
@@ -2284,12 +2290,55 @@
     {
       "name": "list_roles",
       "title": "List roles",
-      "description": "The organization's roles with their levels, permissions and how many people hold each.",
+      "description": "The organization's roles with their levels, permissions and how many people hold each, paged, searched by name or description, filtered by level, team or givable, and sorted by name or holders.",
       "group": "Organization, roles and team",
       "kind": "read",
       "idempotent": true,
       "openWorld": false,
-      "fields": []
+      "fields": [
+        {
+          "name": "page",
+          "type": "integer",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "pageSize",
+          "type": "integer",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "search",
+          "type": "string",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "sort",
+          "type": "\"name\" | \"-name\" | \"holders\" | \"-holders\"",
+          "required": false,
+          "description": "Sort field, `-` for descending. Without it, the deployment's roles come first in the deployment's order, then the roles the organization added, in the order they were added."
+        },
+        {
+          "name": "level",
+          "type": "\"org\" | \"course\" | \"download\" | \"community\" | \"event\"",
+          "required": false,
+          "description": "Only the roles that can be given at this level"
+        },
+        {
+          "name": "team",
+          "type": "string",
+          "required": false,
+          "description": "`true` for team roles only, `false` for the others"
+        },
+        {
+          "name": "givable",
+          "type": "string",
+          "required": false,
+          "description": "`true` for the roles that can be given, `false` for the owner role only"
+        }
+      ]
     },
     {
       "name": "get_role",
@@ -2473,20 +2522,20 @@
           "name": "roleKey",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "People holding any of these roles, on the org or on an item, comma-separated"
         },
         {
           "name": "status",
-          "type": "\"active\" | \"invited\"",
+          "type": "string",
           "required": false,
-          "description": null
+          "description": "Comma-separated for several, e.g. `active,invited`"
         }
       ]
     },
     {
       "name": "list_person_roles",
       "title": "List a person's roles",
-      "description": "A person's org role and every role they hold on a content item.",
+      "description": "A person's org role first, then every role they hold on a content item, in the order they were given, paged.",
       "group": "Organization, roles and team",
       "kind": "read",
       "idempotent": true,
@@ -2496,6 +2545,18 @@
           "name": "orgUserId",
           "type": "string",
           "required": true,
+          "description": null
+        },
+        {
+          "name": "page",
+          "type": "integer",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "pageSize",
+          "type": "integer",
+          "required": false,
           "description": null
         }
       ]
@@ -2909,15 +2970,27 @@
         },
         {
           "name": "sort",
-          "type": "\"name\" | \"-name\" | \"createdAt\" | \"-createdAt\" | \"updatedAt\" | \"-updatedAt\"",
+          "type": "\"name\" | \"-name\" | \"createdAt\" | \"-createdAt\" | \"updatedAt\" | \"-updatedAt\" | \"trigger\" | \"-trigger\" | \"steps\" | \"-steps\"",
           "required": false,
-          "description": "Default `-createdAt`"
+          "description": "Default `-createdAt`. `trigger` sorts by the first trigger, `steps` by the number of actions."
         },
         {
           "name": "kind",
           "type": "\"workflow\" | \"webhook\"",
           "required": false,
           "description": null
+        },
+        {
+          "name": "enabled",
+          "type": "string",
+          "required": false,
+          "description": "`true` for enabled ones only, `false` for disabled"
+        },
+        {
+          "name": "trigger",
+          "type": "string",
+          "required": false,
+          "description": "Only the ones with any of these triggers, comma-separated, e.g. `entitlement.created,message.sent`"
         }
       ]
     },
@@ -2956,9 +3029,9 @@
         },
         {
           "name": "status",
-          "type": "\"running\" | \"completed\" | \"failed\"",
+          "type": "string",
           "required": false,
-          "description": null
+          "description": "Comma-separated for several, e.g. `completed,failed`"
         }
       ]
     },
@@ -3328,9 +3401,9 @@
         },
         {
           "name": "status",
-          "type": "\"draft\" | \"published\"",
+          "type": "string",
           "required": false,
-          "description": null
+          "description": "Comma-separated for several, e.g. `draft,published`"
         }
       ]
     },
@@ -4089,7 +4162,7 @@
     {
       "name": "get_community_summary",
       "title": "Get community summary",
-      "description": "How many posts await review and how many posts and comments carry open flags in each space of a community, and how many messages carry open flags.",
+      "description": "How many spaces a community has, and for a moderator who is a member: how many posts await review and how many posts and comments carry open flags in each space, and how many messages carry open flags.",
       "group": "Community moderation",
       "kind": "read",
       "idempotent": true,

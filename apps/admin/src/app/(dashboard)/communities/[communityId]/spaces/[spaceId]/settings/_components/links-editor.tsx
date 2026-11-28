@@ -19,14 +19,19 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { ContentType, SpaceLinkRow } from "@/lib/api/types";
+import { usePermissions } from "@/lib/auth/permissions-context";
+import { titleOf } from "@/lib/format";
+import { readableTypes } from "@/lib/permissions";
 
 import {
   addSpaceLinkAction,
   removeSpaceLinkAction,
   reorderSpaceLinksAction,
-  searchLinkableContentAction,
 } from "../../../../../actions";
+import { searchContentAction } from "../../../../../../entitlements/actions";
 import { SortableList, SortableRow } from "./sortable-row";
+
+const LINK_TYPES = ["course", "download", "community"] as const;
 
 const TYPE: Record<ContentType, { label: string; group: string; icon: typeof BookOpen }> = {
   course: { label: "Course", group: "Courses", icon: BookOpen },
@@ -55,7 +60,7 @@ export function LinksEditor({
     setLinks(initial);
   }
 
-  const linked = new Set([communityId, ...links.map((l) => l.contentId)]);
+  const linked = new Set(links.map((l) => l.contentId));
 
   function reorder(next: SpaceLinkRow[]) {
     setLinks(next);
@@ -95,17 +100,17 @@ export function LinksEditor({
             const type = TYPE[link.type];
             const Icon = type.icon;
             return (
-              <SortableRow key={link.id} id={link.id} label={link.title}>
+              <SortableRow key={link.id} id={link.id} label={titleOf(link)}>
                 <Icon className="size-4 shrink-0 text-ink-4" aria-hidden />
                 <div className="flex min-w-0 flex-1 items-baseline gap-2">
-                  <p className="truncate text-sm font-medium text-ink">{link.title}</p>
+                  <p className="truncate text-sm font-medium text-ink">{titleOf(link)}</p>
                   <p className="shrink-0 text-sm text-ink-4">{type.label}</p>
                 </div>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={`Remove ${link.title}`}
+                  aria-label={`Remove ${titleOf(link)}`}
                   disabled={isPending}
                   onClick={() => remove(link)}
                 >
@@ -130,6 +135,7 @@ export function LinksEditor({
       <AddLinkDialog
         open={adding}
         onOpenChange={setAdding}
+        communityId={communityId}
         linked={linked}
         onAdd={(contentId) => addSpaceLinkAction(communityId, spaceId, contentId)}
       />
@@ -140,26 +146,35 @@ export function LinksEditor({
 function AddLinkDialog({
   open,
   onOpenChange,
+  communityId,
   linked,
   onAdd,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  communityId: string;
   linked: Set<string>;
   onAdd: (contentId: string) => Promise<void>;
 }) {
   const [contentId, setContentId] = useState("");
   const [isPending, startTransition] = useTransition();
+  const types = readableTypes(usePermissions(), LINK_TYPES);
   const content = useRemoteOptions(
     async (search) =>
-      (await searchLinkableContentAction(search)).map((c) => ({
+      (await searchContentAction(search, types)).map((c) => ({
         value: c.id,
         label: c.title,
         group: TYPE[c.type].group,
       })),
     open,
   );
-  const options = content.options.filter((o) => !linked.has(o.value));
+  const options = content.options.map((o) =>
+    o.value === communityId
+      ? { ...o, description: "This community", disabled: true }
+      : linked.has(o.value)
+        ? { ...o, description: "Already linked", disabled: true }
+        : o,
+  );
 
   function submit() {
     startTransition(async () => {

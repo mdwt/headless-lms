@@ -48,13 +48,6 @@ import type {
   ReactionEmoji,
 } from './types.js';
 
-/** An activity's comments as this reader may see them, with the config that
- *  decided it. */
-export interface ActivityComments {
-  config: CommentsConfig;
-  comments: CommentView[];
-}
-
 export interface CommentReactions {
   reactions: ReactionCounts;
   viewerReaction?: ReactionEmoji;
@@ -112,7 +105,11 @@ export interface DiscussionService {
   publish(commentId: string, within: CommentWithin, actor: Actor): Promise<Comment>;
 
   /** The activity's comments as this reader may see them. */
-  activityComments(activityId: string, actor: Actor): Promise<ActivityComments>;
+  activityComments(activityId: string, query: PageQuery, actor: Actor): Promise<Page<CommentView>>;
+
+  activityCommentSettings(activityId: string, actor: Actor): Promise<CommentsConfig>;
+
+  activityCommentSummary(activityId: string, actor: Actor): Promise<ActivityCommentSummary>;
 
   /** One page of top-level comments, oldest first, each with its replies. */
   postComments(postId: string, query: PageQuery, actor: Actor): Promise<Page<CommentView>>;
@@ -197,12 +194,21 @@ export interface DiscussionRepository {
     patch: Partial<Pick<Comment, 'body' | 'status' | 'removedBy' | 'updatedAt'>>,
   ): Promise<Comment | null>;
   /** Every comment on the activity, oldest first, including removed ones. */
-  listCommentsByActivity(orgId: string, activityId: string): Promise<Comment[]>;
+  listCommentThreadsByActivity(
+    orgId: string,
+    activityId: string,
+    query: CommentThreadsQuery,
+  ): Promise<Page<Comment>>;
+  countActivityComments(
+    orgId: string,
+    activityId: string,
+    reader: Pick<CommentThreadsQuery, 'viewerId' | 'seesHeld'>,
+  ): Promise<number>;
   /** A page of the post's top-level threads the viewer can see, oldest first, with their replies. `total` counts threads. */
   listCommentThreadsByPost(
     orgId: string,
     postId: string,
-    query: PostThreadsQuery,
+    query: CommentThreadsQuery,
   ): Promise<Page<Comment>>;
 
   commentReactionsOf(
@@ -549,7 +555,11 @@ export interface PostReactions {
 
 export type PageQuery = Pick<FeedQuery, 'page' | 'pageSize'>;
 
-export interface PostThreadsQuery extends PageQuery {
+export interface ActivityCommentSummary {
+  comments: number;
+}
+
+export interface CommentThreadsQuery extends PageQuery {
   viewerId: string;
   seesHeld: boolean;
 }
@@ -624,8 +634,10 @@ export type ModerationItem<P = Person> =
       kind: 'flagged_message';
       spaceId: null;
       message: MessageView;
-      chat: Chat;
+      chat: ModerationChat;
     });
+
+export type ModerationChat = Chat & { memberCount: number };
 
 export interface SpaceModerationCounts {
   spaceId: string;
@@ -635,10 +647,15 @@ export interface SpaceModerationCounts {
 }
 
 export interface CommunitySummary {
+  spaces: number;
   moderation: {
     spaces: SpaceModerationCounts[];
     flaggedMessages: number;
-  };
+  } | null;
+}
+
+export interface CommunitySpaceCounter {
+  countSpaces(communityId: string, actor: Actor): Promise<number>;
 }
 
 export interface ModerationService {
@@ -660,7 +677,7 @@ export interface ModerationService {
 
 export interface FlaggedMessage {
   message: MessageView;
-  chat: Chat;
+  chat: ModerationChat;
   flags: MessageFlag[];
 }
 
@@ -717,11 +734,7 @@ export interface PostService {
     actor: Actor,
   ): Promise<Page<PostView>>;
   listOwn(communityId: string, query: OwnPostsQuery, actor: Actor): Promise<Page<PostView>>;
-  listBookmarked(
-    communityId: string,
-    query: BookmarksQuery,
-    actor: Actor,
-  ): Promise<Page<PostView>>;
+  listBookmarked(communityId: string, query: BookmarksQuery, actor: Actor): Promise<Page<PostView>>;
   /** Signed URL of the post's cover, for whoever can read the post. */
   getPost(postId: string, actor: Actor): Promise<PostView>;
   visible(postId: string, actor: Actor): Promise<{ post: Post; space: SpaceDetail }>;

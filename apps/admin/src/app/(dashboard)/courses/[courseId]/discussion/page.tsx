@@ -34,15 +34,19 @@ export default async function CourseCommentsTab({
     initialSort: [{ id: "createdAt", desc: true }],
   });
 
-  const page = await serverApi.listComments(courseId, listParams);
+  const [page, summary] = await Promise.all([
+    serverApi.listComments(courseId, listParams),
+    serverApi.courseSummary(courseId),
+  ]);
 
   const path = basePath(courseId);
   const nodes = nest(page.rows);
   const selectableIds = nodes.map((n) => n.comment.id);
   const lastPage = Math.max(1, Math.ceil(page.total / listParams.pageSize));
+  const comments = summary.comments ?? { pending: 0, published: 0, removed: 0, reported: 0 };
   const counts = {
-    ...page.counts,
-    all: page.counts.pending + page.counts.published + page.counts.removed,
+    ...comments,
+    all: comments.pending + comments.published + comments.removed,
   };
 
   return (
@@ -79,6 +83,7 @@ export default async function CourseCommentsTab({
                 removed={comment.status === "removed"}
                 actions={
                   <RowActions
+                    key={comment.id}
                     id={comment.id}
                     status={comment.status}
                     flagged={comment.reports.length > 0}

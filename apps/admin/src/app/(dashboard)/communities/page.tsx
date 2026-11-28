@@ -18,14 +18,12 @@ export default async function CommunitiesPage({
       pageSize: 100,
       sort: [{ id: "title", desc: false }],
     });
-    const membership = await Promise.all(rows.map((c) => serverApi.isCommunityMember(c.id)));
-    const joined = rows.filter((_, i) => membership[i]);
-    const spaces = await Promise.all(joined.map((c) => serverApi.communitySpaces(c.id)));
-    const communities = joined.map((c, i) => ({
-      id: c.id,
-      title: c.title,
-      spaceCount: spaces[i].length,
-    }));
+    const summaries = await Promise.all(rows.map((c) => serverApi.communitySummary(c.id)));
+    const communities = rows.flatMap((c, i) =>
+      summaries[i].moderation
+        ? [{ id: c.id, title: c.title, spaceCount: summaries[i].spaces }]
+        : [],
+    );
     return <ModeratedCommunities communities={communities} />;
   }
 

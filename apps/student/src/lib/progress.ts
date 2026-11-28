@@ -73,6 +73,11 @@ export function isLessonLocked(
   return idx > firstIncomplete;
 }
 
+export function resumeLesson(course: Course, completion: Completion): Lesson | undefined {
+  const flat = flattenLessons(course);
+  return flat.find((l) => lessonStatus(completion, l.id) !== "completed") ?? flat[0];
+}
+
 export function findLesson(course: Course, lessonId: string): Lesson | undefined {
   return flattenLessons(course).find((l) => l.id === lessonId);
 }

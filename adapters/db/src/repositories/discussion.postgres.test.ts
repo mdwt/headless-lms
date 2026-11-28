@@ -241,4 +241,65 @@ describe.skipIf(!url)("DrizzleDiscussionRepository as one repository on Postgres
       ]);
     });
   });
+
+  describe("lesson comment threads", () => {
+    const threads: Record<string, Comment> = {};
+
+    beforeAll(async () => {
+      const on = { activityId: glazing };
+      threads.first = await repo.insertComment(org, comment({ ...on, body: "Which kiln?" }));
+      threads.held = await repo.insertComment(
+        org,
+        comment({ ...on, body: "Mine, held", status: "pending", orgUserId: james }),
+      );
+      threads.second = await repo.insertComment(org, comment({ ...on, body: "Cone 6?" }));
+      threads.reply = await repo.insertComment(
+        org,
+        comment({ ...on, parentId: threads.second.id, body: "Yes", orgUserId: james }),
+      );
+      threads.gone = await repo.insertComment(
+        org,
+        comment({ ...on, body: "Spam", status: "removed" }),
+      );
+      threads.third = await repo.insertComment(org, comment({ ...on, body: "Glaze thickness" }));
+    });
+
+    it("pages the activity's top-level comments oldest first, each with its replies", async () => {
+      const query = { page: 1, pageSize: 2, viewerId: sarah, seesHeld: false };
+      const first = await repo.listCommentThreadsByActivity(org, glazing, query);
+      expect(first.total).toBe(4);
+      expect(first.rows.map((row) => row.body)).toEqual(["Which glaze?", "Which kiln?"]);
+      const second = await repo.listCommentThreadsByActivity(org, glazing, { ...query, page: 2 });
+      expect(second.rows.map((row) => row.body)).toEqual(["Cone 6?", "Glaze thickness", "Yes"]);
+    });
+
+    it("shows a held comment to its author and to moderators only", async () => {
+      const page = { page: 1, pageSize: 20 };
+      const author = await repo.listCommentThreadsByActivity(org, glazing, {
+        ...page,
+        viewerId: james,
+        seesHeld: false,
+      });
+      expect(author.rows.map((row) => row.id)).toContain(threads.held!.id);
+      const moderator = await repo.listCommentThreadsByActivity(org, glazing, {
+        ...page,
+        viewerId: sarah,
+        seesHeld: true,
+      });
+      expect(moderator.total).toBe(5);
+      expect(moderator.rows.map((row) => row.id)).not.toContain(threads.gone!.id);
+    });
+
+    it("counts the comments and replies a reader can read, removed ones never", async () => {
+      expect(
+        await repo.countActivityComments(org, glazing, { viewerId: sarah, seesHeld: false }),
+      ).toBe(5);
+      expect(
+        await repo.countActivityComments(org, glazing, { viewerId: james, seesHeld: false }),
+      ).toBe(6);
+      expect(
+        await repo.countActivityComments(org, glazing, { viewerId: sarah, seesHeld: true }),
+      ).toBe(6);
+    });
+  });
 });

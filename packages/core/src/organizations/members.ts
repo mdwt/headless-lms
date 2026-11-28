@@ -47,8 +47,8 @@ export interface MembersQuery {
   pageSize: number;
   search?: string | undefined;
   sort?: TeamSort | undefined;
-  roleKey?: string | undefined;
-  status?: MemberStatus | undefined;
+  roleKey?: string[] | undefined;
+  status?: MemberStatus[] | undefined;
 }
 
 export interface Page<T> {
@@ -112,6 +112,57 @@ export interface RoleHoldersQuery {
   pageSize: number;
   search?: string | undefined;
   sort?: RoleHolderSort | undefined;
+}
+
+export const ROLE_SORTS = ['name', 'holders'] as const;
+export type RoleSortField = (typeof ROLE_SORTS)[number];
+export type RoleSort = SortKey<RoleSortField>;
+
+export interface RolesQuery {
+  page: number;
+  pageSize: number;
+  search?: string | undefined;
+  sort?: RoleSort | undefined;
+  level?: Level | undefined;
+  team?: boolean | undefined;
+  givable?: boolean | undefined;
+}
+
+export const API_KEY_ROLE_SORTS = ['name'] as const;
+export type ApiKeyRoleSort = SortKey<(typeof API_KEY_ROLE_SORTS)[number]>;
+
+export interface ApiKeyRolesQuery {
+  page: number;
+  pageSize: number;
+  search?: string | undefined;
+  sort?: ApiKeyRoleSort | undefined;
+}
+
+export interface PersonRolesQuery {
+  page: number;
+  pageSize: number;
+}
+
+export const API_KEY_SORTS = ['name', 'createdAt', 'lastUsedAt', 'expiresAt'] as const;
+export type ApiKeySortField = (typeof API_KEY_SORTS)[number];
+export type ApiKeySort = SortKey<ApiKeySortField>;
+
+export interface ApiKeysQuery {
+  page: number;
+  pageSize: number;
+  search?: string | undefined;
+  sort?: ApiKeySort | undefined;
+}
+
+export const CONNECTED_APP_SORTS = ['name', 'connectedAt'] as const;
+export type ConnectedAppSortField = (typeof CONNECTED_APP_SORTS)[number];
+export type ConnectedAppSort = SortKey<ConnectedAppSortField>;
+
+export interface ConnectedAppsQuery {
+  page: number;
+  pageSize: number;
+  search?: string | undefined;
+  sort?: ConnectedAppSort | undefined;
 }
 
 export interface ViewerPermissions {

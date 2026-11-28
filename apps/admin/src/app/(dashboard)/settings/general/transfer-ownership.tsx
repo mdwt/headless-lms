@@ -32,11 +32,9 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>;
 
 export function TransferOwnership({
-  ownerEmail,
   roles,
   defaultRoleKey,
 }: {
-  ownerEmail: string;
   roles: OrgRole[];
   defaultRoleKey: string;
 }) {
@@ -55,10 +53,11 @@ export function TransferOwnership({
   const [picking, setPicking] = useState(false);
   const candidates = useRemoteOptions(
     async (search) =>
-      (await searchOwnershipCandidatesAction(search, ownerEmail)).map((c) => ({
+      (await searchOwnershipCandidatesAction(search)).map((c) => ({
         value: c.id,
         label: c.name,
-        description: c.email ?? undefined,
+        description: c.current ? "Owner" : (c.email ?? undefined),
+        disabled: c.current,
       })),
     picking,
   );

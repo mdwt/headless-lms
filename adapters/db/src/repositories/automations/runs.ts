@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, ne, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, ne, sql, type SQL } from "drizzle-orm";
 import type {
   AutomationRun,
   AutomationRunsQuery,
@@ -153,7 +153,7 @@ export async function listRuns(
     eq(automationRuns.automationId, automationId),
   ];
   if (query.status) {
-    conditions.push(eq(automationRuns.status, query.status));
+    conditions.push(inArray(automationRuns.status, query.status));
   }
   const where = and(...conditions);
 

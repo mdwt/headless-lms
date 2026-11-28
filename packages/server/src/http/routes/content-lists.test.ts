@@ -127,7 +127,7 @@ describe('content lists', () => {
     expect(calls).toEqual([
       [
         'listCourses',
-        { page: 1, pageSize: 20, sort: '-updatedAt', search: 'wheel', status: 'published' },
+        { page: 1, pageSize: 20, sort: '-updatedAt', search: 'wheel', status: ['published'] },
       ],
     ]);
   });

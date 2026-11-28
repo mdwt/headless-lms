@@ -5,14 +5,18 @@ import { serverApi } from "@/lib/api/server";
 import type { SpaceMemberStatus } from "@/lib/api/types";
 
 import { SpaceMembers } from "./_components/space-members";
-import { ROSTER_PAGE_SIZE, rosterPageOf, type RosterSearchParams } from "./_lib/roster-url";
+import {
+  SPACE_MEMBERS_PAGE_SIZE,
+  spaceMembersPageOf,
+  type SpaceMembersSearchParams,
+} from "./_lib/space-members-url";
 
 export default async function SpaceMembersTab({
   params,
   searchParams,
 }: {
   params: Promise<{ communityId: string; spaceId: string }>;
-  searchParams: Promise<RosterSearchParams>;
+  searchParams: Promise<SpaceMembersSearchParams>;
 }) {
   const { communityId, spaceId } = await params;
   await requirePermission("communities:moderate", communityId);
@@ -36,16 +40,17 @@ export default async function SpaceMembersTab({
   const search = await searchParams;
   const waiting: SpaceMemberStatus = space.accessRule === "by_invite" ? "invited" : "requested";
   const query = typeof search.q === "string" ? search.q : "";
-  const [pending, members] = await Promise.all([
-    serverApi.spaceRoster(communityId, spaceId, {
+  const [counts, pending, members] = await Promise.all([
+    serverApi.spaceSummary(communityId, spaceId),
+    serverApi.spaceMembers(communityId, spaceId, {
       status: waiting,
-      page: rosterPageOf(search, waiting),
-      pageSize: ROSTER_PAGE_SIZE,
+      page: spaceMembersPageOf(search, waiting),
+      pageSize: SPACE_MEMBERS_PAGE_SIZE,
     }),
-    serverApi.spaceRoster(communityId, spaceId, {
+    serverApi.spaceMembers(communityId, spaceId, {
       status: "active",
-      page: rosterPageOf(search, "active"),
-      pageSize: ROSTER_PAGE_SIZE,
+      page: spaceMembersPageOf(search, "active"),
+      pageSize: SPACE_MEMBERS_PAGE_SIZE,
       search: query,
     }),
   ]);
@@ -56,7 +61,7 @@ export default async function SpaceMembersTab({
       space={space}
       waiting={{ status: waiting, page: pending }}
       members={members}
-      activeCount={pending.counts.active}
+      counts={counts}
       search={query}
     />
   );

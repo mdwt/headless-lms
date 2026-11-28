@@ -7,57 +7,78 @@ import { toast } from "sonner";
 import { NameAvatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatNumber, fullName, relativeTime } from "@/lib/format";
-import type { CommunityModeration, MessageQueueEntry } from "@/lib/api/types";
+import { formatNumber, personLines, relativeTime } from "@/lib/format";
+import type { ModerationItem, ModerationItemsPage, ModerationKind } from "@/lib/api/types";
 
 import {
   dismissMessageFlagsAction,
-  loadModerationAction,
+  loadModerationItemsAction,
   moderateCommentAction,
   moderatePostAction,
   setChatLockedAction,
 } from "../../../../actions";
-import { QUEUE_STEP } from "../_lib/queue";
+import { MODERATION_PAGE_SIZE } from "../_lib/queue";
 
-type Person = {
-  firstName: string | null;
-  lastName: string | null;
-  displayName: string | null;
-  imageUrl: string | null;
-  image: string | null;
-};
+type Person = ModerationItem["person"];
+type ItemOf<K extends ModerationKind> = Extract<ModerationItem, { kind: K }>;
+
+export type ModerationCounts = Record<ModerationKind, number>;
+type ModerationPages = Partial<Record<ModerationKind, ModerationItemsPage>>;
 
 function nameOf(person: Person): string {
-  return person.displayName || fullName(person) || "Unknown person";
+  return personLines(person, "Unknown person").name;
+}
+
+function reasonsOf(item: ModerationItem): string[] {
+  return item.flags.map((flag) => flag.reason);
 }
 
 export function ModerationQueue({
   communityId,
-  moderation,
+  spaceNames,
+  counts,
+  pages,
 }: {
   communityId: string;
-  moderation: CommunityModeration;
+  spaceNames: Record<string, string>;
+  counts: ModerationCounts;
+  pages: ModerationPages;
 }) {
-  const [server, setServer] = useState(moderation);
-  const [data, setData] = useState(moderation);
+  const [server, setServer] = useState(pages);
+  const [data, setData] = useState(pages);
   const [loading, startLoading] = useTransition();
 
-  if (moderation !== server) {
-    setServer(moderation);
-    setData(moderation);
+  if (pages !== server) {
+    setServer(pages);
+    setData(pages);
   }
 
-  const { pending, flaggedPosts, flaggedComments, messages, totals } = data;
-
-  function loadMore() {
+  function loadMore(kind: ModerationKind) {
+    const current = data[kind];
+    if (!current) return;
     startLoading(async () => {
       try {
-        setData(await loadModerationAction(communityId, data.limit + QUEUE_STEP));
+        const next = await loadModerationItemsAction(communityId, kind, current.page + 1);
+        setData((d) => ({ ...d, [kind]: { ...next, rows: [...current.rows, ...next.rows] } }));
       } catch (err) {
         toast.error("Couldn't load more", { description: (err as Error).message });
       }
     });
   }
+
+  const spaceName = (spaceId: string) => spaceNames[spaceId] ?? "Space";
+  const rowsOf = <K extends ModerationKind>(kind: K) => (data[kind]?.rows ?? []) as ItemOf<K>[];
+  const section = (kind: ModerationKind) => ({
+    count: counts[kind],
+    remaining: Math.max(0, counts[kind] - (data[kind]?.rows.length ?? 0)),
+    loading,
+    onMore: () => loadMore(kind),
+  });
+
+  const pending = rowsOf("pending_post");
+  const flaggedPosts = rowsOf("flagged_post");
+  const flaggedComments = rowsOf("flagged_comment");
+  const messages = rowsOf("flagged_message");
 
   if (pending.length + flaggedPosts.length + flaggedComments.length + messages.length === 0) {
     return (
@@ -79,21 +100,19 @@ export function ModerationQueue({
         <QueueSection
           title="Awaiting review"
           items={pending}
-          count={totals.pending}
-          loading={loading}
-          onMore={loadMore}
+          {...section("pending_post")}
           render={(entry) => (
             <QueueItem
-              key={entry.id}
-              person={entry.author}
+              key={entry.post.id}
+              person={entry.person}
               meta={
                 <>
-                  <Badge variant="outline">{entry.space.name}</Badge>
-                  {entry.createdAt ? <span>{relativeTime(entry.createdAt)}</span> : null}
+                  <Badge variant="outline">{spaceName(entry.spaceId)}</Badge>
+                  <span>{relativeTime(entry.createdAt)}</span>
                 </>
               }
-              title={entry.title}
-              body={entry.excerpt}
+              title={entry.post.title}
+              body={entry.post.body}
               actions={
                 <ItemActions
                   actions={[
@@ -102,14 +121,14 @@ export function ModerationQueue({
                       icon: <Check />,
                       variant: "primary",
                       done: "Post published",
-                      run: () => moderatePostAction(communityId, entry.id, "approve"),
+                      run: () => moderatePostAction(communityId, entry.post.id, "approve"),
                     },
                     {
                       label: "Remove",
                       icon: <Trash2 />,
                       variant: "destructive",
                       done: "Post removed",
-                      run: () => moderatePostAction(communityId, entry.id, "remove"),
+                      run: () => moderatePostAction(communityId, entry.post.id, "remove"),
                     },
                   ]}
                 />
@@ -123,23 +142,21 @@ export function ModerationQueue({
         <QueueSection
           title="Flagged posts"
           items={flaggedPosts}
-          count={totals.flaggedPosts}
-          loading={loading}
-          onMore={loadMore}
+          {...section("flagged_post")}
           render={(entry) => (
             <QueueItem
-              key={entry.id}
+              key={entry.post.id}
               flagged
-              person={entry.author}
+              person={entry.person}
               meta={
                 <>
-                  <Badge variant="outline">{entry.space.name}</Badge>
-                  {entry.createdAt ? <span>{relativeTime(entry.createdAt)}</span> : null}
+                  <Badge variant="outline">{spaceName(entry.spaceId)}</Badge>
+                  <span>{relativeTime(entry.post.createdAt)}</span>
                 </>
               }
-              flags={entry.flags}
-              title={entry.title}
-              body={entry.excerpt}
+              flags={reasonsOf(entry)}
+              title={entry.post.title}
+              body={entry.post.body}
               actions={
                 <ItemActions
                   actions={[
@@ -148,14 +165,14 @@ export function ModerationQueue({
                       icon: <X />,
                       variant: "ghost",
                       done: "Flags dismissed",
-                      run: () => moderatePostAction(communityId, entry.id, "dismiss"),
+                      run: () => moderatePostAction(communityId, entry.post.id, "dismiss"),
                     },
                     {
                       label: "Remove post",
                       icon: <Trash2 />,
                       variant: "destructive",
                       done: "Post removed",
-                      run: () => moderatePostAction(communityId, entry.id, "remove"),
+                      run: () => moderatePostAction(communityId, entry.post.id, "remove"),
                     },
                   ]}
                 />
@@ -169,17 +186,15 @@ export function ModerationQueue({
         <QueueSection
           title="Flagged comments"
           items={flaggedComments}
-          count={totals.flaggedComments}
-          loading={loading}
-          onMore={loadMore}
+          {...section("flagged_comment")}
           render={(entry) => (
             <QueueItem
-              key={entry.id}
+              key={entry.comment.id}
               flagged
-              person={entry.author}
-              meta={<Badge variant="outline">{entry.space.name}</Badge>}
-              flags={entry.flags}
-              body={entry.excerpt}
+              person={entry.person}
+              meta={<Badge variant="outline">{spaceName(entry.spaceId)}</Badge>}
+              flags={reasonsOf(entry)}
+              body={entry.comment.body}
               actions={
                 <ItemActions
                   actions={[
@@ -188,14 +203,14 @@ export function ModerationQueue({
                       icon: <X />,
                       variant: "ghost",
                       done: "Flags dismissed",
-                      run: () => moderateCommentAction(communityId, entry.id, "dismiss"),
+                      run: () => moderateCommentAction(communityId, entry.comment.id, "dismiss"),
                     },
                     {
                       label: "Remove comment",
                       icon: <Trash2 />,
                       variant: "destructive",
                       done: "Comment removed",
-                      run: () => moderateCommentAction(communityId, entry.id, "remove"),
+                      run: () => moderateCommentAction(communityId, entry.comment.id, "remove"),
                     },
                   ]}
                 />
@@ -209,7 +224,7 @@ export function ModerationQueue({
         <QueueSection
           title="Flagged messages"
           items={messages}
-          count={messages.length}
+          {...section("flagged_message")}
           render={(entry) => (
             <MessageItem key={entry.message.id} communityId={communityId} entry={entry} />
           )}
@@ -219,19 +234,23 @@ export function ModerationQueue({
   );
 }
 
-function MessageItem({ communityId, entry }: { communityId: string; entry: MessageQueueEntry }) {
-  const { message, chat, flags } = entry;
+function MessageItem({
+  communityId,
+  entry,
+}: {
+  communityId: string;
+  entry: ItemOf<"flagged_message">;
+}) {
+  const { message, chat } = entry;
   const locked = chat.lockedAt !== null;
   return (
     <QueueItem
       flagged
-      person={message.sender}
+      person={entry.person}
       meta={
         <>
           <Badge variant="outline">
-            {chat.kind === "direct"
-              ? "Direct message"
-              : `Group chat · ${entry.participantIds.length}`}
+            {chat.kind === "direct" ? "Direct message" : `Group chat · ${chat.memberCount}`}
           </Badge>
           {locked && (
             <Badge variant="warning">
@@ -242,7 +261,7 @@ function MessageItem({ communityId, entry }: { communityId: string; entry: Messa
           <span>{relativeTime(message.createdAt)}</span>
         </>
       }
-      flags={flags.map((f) => f.reason)}
+      flags={reasonsOf(entry)}
       body={message.body}
       actions={
         <ItemActions
@@ -280,20 +299,19 @@ function QueueSection<T>({
   title,
   items,
   count,
-  loading = false,
+  remaining,
+  loading,
   onMore,
   render,
 }: {
   title: string;
   items: T[];
   count: number;
-  loading?: boolean;
-  onMore?: () => void;
+  remaining: number;
+  loading: boolean;
+  onMore: () => void;
   render: (item: T) => ReactNode;
 }) {
-  const [visible, setVisible] = useState(QUEUE_STEP);
-  const shown = Math.min(visible, items.length);
-  const hidden = count - shown;
   return (
     <section className="flex flex-col gap-4">
       <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
@@ -301,20 +319,13 @@ function QueueSection<T>({
         <span className="font-normal text-ink-4 tabular-nums">{formatNumber(count)}</span>
       </h2>
       <ul role="list" className="flex flex-col gap-3">
-        {items.slice(0, shown).map(render)}
+        {items.map(render)}
       </ul>
-      {hidden > 0 && (shown < items.length || onMore) ? (
-        <Button
-          variant="secondary"
-          size="sm"
-          className="w-fit"
-          disabled={loading}
-          onClick={() => {
-            setVisible((v) => v + QUEUE_STEP);
-            if (shown + QUEUE_STEP > items.length) onMore?.();
-          }}
-        >
-          {loading ? "Loading…" : `Show ${formatNumber(Math.min(QUEUE_STEP, hidden))} more`}
+      {remaining > 0 ? (
+        <Button variant="secondary" size="sm" className="w-fit" disabled={loading} onClick={onMore}>
+          {loading
+            ? "Loading…"
+            : `Show ${formatNumber(Math.min(MODERATION_PAGE_SIZE, remaining))} more`}
         </Button>
       ) : null}
     </section>
@@ -347,7 +358,7 @@ function QueueItem({
           : "flex gap-3 rounded-card border border-line bg-surface p-4"
       }
     >
-      <NameAvatar name={name} image={person.imageUrl ?? person.image} className="size-9" />
+      <NameAvatar name={name} image={person.image} className="size-9" />
       <div className="flex min-w-0 flex-1 flex-col gap-2.5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-3">
           <span className="font-semibold text-ink">{name}</span>

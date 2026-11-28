@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { UrlPagination } from "@/components/data-table/url-pagination";
 import { SettingRow, SettingsSection, SettingsSurface } from "@/components/forms/settings-section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,7 +15,15 @@ import { formatDate } from "@/lib/format";
 
 import { revokeConnectedAppAction } from "./actions";
 
-export function ConnectedAppsView({ apps }: { apps: ConnectedApp[] }) {
+export function ConnectedAppsView({
+  apps,
+  total,
+  pageSize,
+}: {
+  apps: ConnectedApp[];
+  total: number;
+  pageSize: number;
+}) {
   const router = useRouter();
   const [target, setTarget] = useState<ConnectedApp | null>(null);
   const [pending, startTransition] = useTransition();
@@ -67,6 +76,7 @@ export function ConnectedAppsView({ apps }: { apps: ConnectedApp[] }) {
             </div>
           ))
         )}
+        <UrlPagination pageSize={pageSize} total={total} />
       </SettingsSection>
 
       <ConfirmDialog

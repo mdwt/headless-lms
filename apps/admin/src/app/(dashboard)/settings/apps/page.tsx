@@ -3,7 +3,6 @@ import { requirePermission } from "@/lib/auth/server-permissions";
 import { parseListParams } from "@/lib/table/parse-list-params";
 
 import { AppsTable } from "./apps-table";
-import { shapeAppsList } from "./list-utils";
 
 export default async function AppsPage({
   searchParams,
@@ -17,8 +16,7 @@ export default async function AppsPage({
     initialSort: [{ id: "name", desc: false }],
   });
 
-  const apps = await serverApi.listApps();
-  const { rows, total } = shapeAppsList(apps, params);
+  const { rows, total } = await serverApi.listApps(params);
 
-  return <AppsTable rows={rows} total={total} params={params} apps={apps} />;
+  return <AppsTable rows={rows} total={total} params={params} apps={rows} />;
 }

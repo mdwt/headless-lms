@@ -29,8 +29,9 @@ export default async function EventAttendeesTab({
   const { permissions } = await requirePermission("events:read", eventId);
   const listParams = parseListParams(await searchParams, { pageSize: 20, initialSort: [] });
 
-  const [event, page] = await Promise.all([
+  const [event, analytics, page] = await Promise.all([
     serverApi.getEvent(eventId),
+    serverApi.eventAnalytics(eventId),
     serverApi.eventAttendees(eventId, listParams),
   ]);
   const canRun = permissions.has("events:write", eventId) && event.status !== "canceled";
@@ -44,7 +45,7 @@ export default async function EventAttendeesTab({
       params={listParams}
       canRemove={canRun}
       canAdd={canAdd}
-      addBlockedReason={addBlockedReason(event, page.total, requestTime())}
+      addBlockedReason={addBlockedReason(event, analytics.attendees, requestTime())}
       notifies={event.settings.notifications}
     />
   );

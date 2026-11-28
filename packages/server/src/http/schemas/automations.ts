@@ -25,7 +25,7 @@ import {
   webhookSecretSchema,
   webhookSortSchema,
 } from '@headless-lms/core/schemas';
-import { ListQuery, PageQuery, paginated } from './shared.js';
+import { anyOf, ListQuery, PageQuery, paginated } from './shared.js';
 
 /** One step of an automation: which action, and its input per that action's inputSchema. */
 export const AutomationAction = automationActionSchema;
@@ -42,8 +42,18 @@ export const Automation = automationSchema;
 export type Automation = z.infer<typeof Automation>;
 
 export const AutomationsQuery = ListQuery.extend({
-  sort: automationSortSchema.optional().describe('Default `-createdAt`'),
+  sort: automationSortSchema
+    .optional()
+    .describe(
+      'Default `-createdAt`. `trigger` sorts by the first trigger, `steps` by the number of actions.',
+    ),
   kind: AutomationKind.optional(),
+  enabled: z.stringbool().optional().describe('`true` for enabled ones only, `false` for disabled'),
+  trigger: anyOf(z.string().max(200))
+    .optional()
+    .describe(
+      'Only the ones with any of these triggers, comma-separated, e.g. `entitlement.created,message.sent`',
+    ),
 });
 export type AutomationsQuery = z.infer<typeof AutomationsQuery>;
 
@@ -82,7 +92,9 @@ export type AutomationRun = z.infer<typeof AutomationRun>;
 
 export const AutomationRunsQuery = PageQuery.extend({
   sort: automationRunSortSchema.optional().describe('Default `-startedAt`'),
-  status: AutomationRunStatus.optional(),
+  status: anyOf(AutomationRunStatus)
+    .optional()
+    .describe('Comma-separated for several, e.g. `completed,failed`'),
 });
 export type AutomationRunsQuery = z.infer<typeof AutomationRunsQuery>;
 
@@ -93,7 +105,15 @@ export const Webhook = webhookSchema;
 export type Webhook = z.infer<typeof Webhook>;
 
 export const WebhooksQuery = ListQuery.extend({
-  sort: webhookSortSchema.optional().describe('Default `-createdAt`'),
+  sort: webhookSortSchema
+    .optional()
+    .describe('Default `-createdAt`. `events` sorts by the number of events.'),
+  enabled: z.stringbool().optional().describe('`true` for enabled ones only, `false` for disabled'),
+  event: anyOf(z.string().max(200))
+    .optional()
+    .describe(
+      'Only the ones sent for any of these events, comma-separated, e.g. `entitlement.created,entitlement.deleted`',
+    ),
 });
 export type WebhooksQuery = z.infer<typeof WebhooksQuery>;
 

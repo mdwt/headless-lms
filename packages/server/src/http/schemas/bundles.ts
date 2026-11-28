@@ -5,6 +5,7 @@ import { z } from 'zod';
 import {
   bundleItemSchema,
   bundleItemViewSchema,
+  bundleListItemSchema,
   bundleSchema,
   bundleSortSchema,
   idSchema,
@@ -37,7 +38,12 @@ export const BundlesQuery = ListQuery.extend({
 });
 export type BundlesQuery = z.infer<typeof BundlesQuery>;
 
-export const BundlesPage = paginated(Bundle);
+export const BundleListItem = bundleListItemSchema.describe(
+  'A bundle with `itemCount`, the number of products it contains.',
+);
+export type BundleListItem = z.infer<typeof BundleListItem>;
+
+export const BundlesPage = paginated(BundleListItem);
 export type BundlesPage = z.infer<typeof BundlesPage>;
 
 export const AddBundleItem = z.object({

@@ -85,6 +85,21 @@ export type ListQuery = z.infer<typeof ListQuery>;
 
 export { sortSchema, parseSort, type SortKey, type SortField } from '@headless-lms/core/schemas';
 
+export function anyOf<T extends z.ZodTypeAny>(value: T) {
+  return z
+    .string()
+    .max(2000)
+    .transform((list) => [
+      ...new Set(
+        list
+          .split(',')
+          .map((part) => part.trim())
+          .filter((part) => part.length > 0),
+      ),
+    ])
+    .pipe(z.array(value).min(1).max(50) as unknown as z.ZodType<z.output<T>[], string[]>);
+}
+
 /** Wrap a row schema into the standard paginated envelope. */
 export function paginated<T extends z.ZodTypeAny>(row: T) {
   return z.object({

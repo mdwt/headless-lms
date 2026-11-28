@@ -2,19 +2,59 @@
 // and Module payloads (identical wire shape to the back-office API, including
 // the opaque activity `settings` blob) so one renderer path serves both.
 import { z } from 'zod';
-import { progressReportItemSchema } from '@headless-lms/core/schemas';
+import {
+  memberCourseProgressSchema,
+  memberCourseSortSchema,
+  memberDownloadSortSchema,
+  progressReportItemSchema,
+} from '@headless-lms/core/schemas';
 import { Course } from './content.js';
-import { Module } from './activities.js';
 import { Download, DownloadFile } from './downloads.js';
 import { permissionSchema } from '@headless-lms/core/schemas';
+import { ListQuery, paginated } from './shared.js';
 
 /** Courses the authenticated student is actively enrolled in (published only). */
-export const MemberCourses = z.array(Course);
-export type MemberCourses = z.infer<typeof MemberCourses>;
+export const MemberCourse = Course.extend({
+  totalActivities: z.int().min(0).describe("The course's published activities"),
+  completedActivities: z.int().min(0).describe('The published activities you completed'),
+  inProgressActivities: z
+    .int()
+    .min(0)
+    .describe('The published activities you started and have not completed'),
+});
+export type MemberCourse = z.infer<typeof MemberCourse>;
 
-/** One enrolled course's module→activity tree (published activities only). */
-export const MemberModules = z.array(Module);
-export type MemberModules = z.infer<typeof MemberModules>;
+export const MemberCoursesQuery = ListQuery.extend({
+  sort: memberCourseSortSchema
+    .optional()
+    .describe(
+      'Sort field, `-` for descending. Defaults to `-lastActivityAt`. `progress` is the share of the published lessons done, a started lesson counting half. Courses never opened sort last by `lastActivityAt` both ways.',
+    ),
+  progress: memberCourseProgressSchema
+    .optional()
+    .describe(
+      '`not_started`: no lesson opened. `completed`: every published lesson completed. `in_progress`: the rest.',
+    ),
+});
+export type MemberCoursesQuery = z.infer<typeof MemberCoursesQuery>;
+
+export const MemberCoursesPage = paginated(MemberCourse);
+export type MemberCoursesPage = z.infer<typeof MemberCoursesPage>;
+
+const courseCount = z.int().min(0);
+
+export const MemberSummary = z.object({
+  courses: z
+    .object({
+      notStarted: courseCount.describe('Courses with no lesson opened'),
+      inProgress: courseCount.describe('Courses opened and not completed'),
+      completed: courseCount.describe('Courses with every published lesson completed'),
+    })
+    .describe(
+      'The published courses you hold, directly or through a bundle, by your progress on each',
+    ),
+});
+export type MemberSummary = z.infer<typeof MemberSummary>;
 
 export const MemberCourseIdParam = z.object({ courseId: z.string() });
 export type MemberCourseIdParam = z.infer<typeof MemberCourseIdParam>;
@@ -23,8 +63,20 @@ export const LearnActivityAssetParams = z.object({ activityId: z.string(), asset
 export type LearnActivityAssetParams = z.infer<typeof LearnActivityAssetParams>;
 
 /** Downloads the authenticated student is actively entitled to (published only). */
-export const MemberDownloads = z.array(Download);
-export type MemberDownloads = z.infer<typeof MemberDownloads>;
+export const MemberDownloadRow = Download.extend({
+  fileCount: z.int().min(0).describe('The files you can download from it'),
+});
+export type MemberDownloadRow = z.infer<typeof MemberDownloadRow>;
+
+export const MemberDownloadsQuery = ListQuery.extend({
+  sort: memberDownloadSortSchema
+    .optional()
+    .describe('Sort field, `-` for descending. Defaults to `title`.'),
+});
+export type MemberDownloadsQuery = z.infer<typeof MemberDownloadsQuery>;
+
+export const MemberDownloadsPage = paginated(MemberDownloadRow);
+export type MemberDownloadsPage = z.infer<typeof MemberDownloadsPage>;
 
 /** One entitled download plus its ordered assets. */
 export const MemberDownload = z.object({

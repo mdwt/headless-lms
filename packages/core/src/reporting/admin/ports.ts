@@ -12,6 +12,7 @@ import type {
   CourseLearnerRow,
   CourseLearnersQuery,
   CourseSummary,
+  DownloadFileTotals,
   DownloadSummary,
   LearnerGrantStatus,
   EnrollmentPoint,
@@ -95,6 +96,8 @@ export interface AdminReportRepository {
     courseId: string,
   ): Promise<Record<LearnerGrantStatus, number> | null>;
   downloadAccessCount(orgId: string, downloadId: string): Promise<number | null>;
+  /** Ready files linked to the download and their total size; null when the download does not exist. */
+  downloadFileTotals(orgId: string, downloadId: string): Promise<DownloadFileTotals | null>;
   /** Active and invited org users with no org assignment, except those in `invitedTeam`. */
   listStudents(
     orgId: string,

@@ -233,8 +233,8 @@ export async function communityModerationRoutes(
     schema: {
       operationId: 'getCommunitySummary',
       tags,
-      summary: 'Summarize what awaits moderation in a community',
-      description: `Requires \`communities:moderate\` on the community, as a member of it. For each space you can open, how many posts await review and how many posts and comments carry open flags, and how many messages carry open flags.`,
+      summary: 'Summarize a community',
+      description: `Requires one of \`communities:read\`, \`communities:moderate\`. How many spaces the community has. For a holder of \`communities:moderate\` who is a member of the community, also what awaits moderation: for each space they can open, how many posts await review and how many posts and comments carry open flags, and how many messages carry open flags; otherwise \`moderation\` is null. 404 for an unknown community.`,
       params: CommunityIdParam,
       response: { 200: CommunitySummary, ...refusals(403, 404) },
     },

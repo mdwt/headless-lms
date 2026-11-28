@@ -161,6 +161,14 @@ export interface DeviceView extends PushDevice {
   lastSeenAt: Date;
 }
 
+export type DeviceSort = 'lastSeenAt' | '-lastSeenAt' | 'createdAt' | '-createdAt';
+
+export interface DevicesQuery {
+  page: number;
+  pageSize: number;
+  sort?: DeviceSort;
+}
+
 export interface PushConfig {
   apns?: { teamId: string; keyId: string; key: string; bundleIds: string[] };
   fcm?: { serviceAccount: Record<string, unknown> };

@@ -103,7 +103,7 @@ export async function updateActivitySettingsAction(
   patch: Partial<ActivitySettings>,
 ): Promise<SaveRefusal | null> {
   const headers = await authHeaders();
-  const activity = await Content.getActivity({ courseId, activityId }, headers);
+  const activity = await Content.getCourseActivity({ courseId, activityId }, headers);
   if (activity.moduleId !== moduleId) throw new Error("Activity not found");
 
   const settings: ActivitySettings = {
@@ -139,7 +139,7 @@ export async function setActivityPublishedAction(
   published: boolean,
 ): Promise<void> {
   const headers = await authHeaders();
-  const activity = await Content.getActivity({ courseId, activityId }, headers);
+  const activity = await Content.getCourseActivity({ courseId, activityId }, headers);
   if (activity.moduleId !== moduleId) throw new Error("Activity not found");
 
   const settings: ActivitySettings = {
@@ -178,19 +178,40 @@ export async function setCoursePublishedAction(
   return course;
 }
 
+const COPY_PAGE_SIZE = 100;
+
+async function courseActivities(
+  courseId: string,
+  headers: Awaited<ReturnType<typeof authHeaders>>,
+) {
+  const first = await Content.listActivities(
+    { courseId, page: 1, pageSize: COPY_PAGE_SIZE },
+    headers,
+  );
+  const pages = Math.ceil(first.total / COPY_PAGE_SIZE);
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, pages - 1) }, (_, i) =>
+      Content.listActivities({ courseId, page: i + 2, pageSize: COPY_PAGE_SIZE }, headers),
+    ),
+  );
+  return [first, ...rest].flatMap((page) => page.rows);
+}
+
 /**
  * Duplicate a course by composing existing endpoints: create the course, copy
- * its settings and thumbnail, then recreate every module and activity in seq
- * order (activities carry their settings blob and asset links verbatim).
+ * its settings and thumbnail, then recreate every module and activity in
+ * course order (activities carry their settings blob and asset links verbatim).
  */
 export async function duplicateCourseAction(courseId: string): Promise<Course> {
   const headers = await authHeaders();
   const [course, modules, activities, links] = await Promise.all([
     Content.getCourse({ id: courseId }, headers),
-    Content.listModules({ courseId }, headers),
-    Content.listActivities({ courseId }, headers),
+    Content.getCourseOutline({ courseId, keys: "title" }, headers),
+    courseActivities(courseId, headers),
     Content.listActivityAssets({ courseId }, headers),
   ]);
+  const activitiesByModule = Map.groupBy(activities, (activity) => activity.moduleId);
+  const linksByActivity = Map.groupBy(links, (link) => link.activityId);
 
   const copy = await Content.createCourse(
     { title: `${course.title} (copy)`, description: course.description, category: course.category },
@@ -202,17 +223,14 @@ export async function duplicateCourseAction(courseId: string): Promise<Course> {
   }
 
   const copiedModuleIds = new Set<string>();
-  for (const mod of [...modules].sort((a, b) => a.seq - b.seq)) {
+  for (const mod of modules) {
     const created = await Content.createModule({ courseId: copy.id, title: mod.title }, headers);
     const newModule = created.find((m) => !copiedModuleIds.has(m.id));
     if (!newModule) throw new Error("Couldn't resolve the duplicated module");
     copiedModuleIds.add(newModule.id);
 
-    const moduleActivities = activities
-      .filter((a) => a.moduleId === mod.id)
-      .sort((a, b) => a.seq - b.seq);
-    for (const activity of moduleActivities) {
-      const assetIds = links.filter((l) => l.activityId === activity.id).map((l) => l.assetId);
+    for (const activity of activitiesByModule.get(mod.id) ?? []) {
+      const assetIds = (linksByActivity.get(activity.id) ?? []).map((link) => link.assetId);
       const original = (activity.settings ?? {}) as ActivitySettings;
       const settings: ActivitySettings = { ...original, published: activityPublished(original) };
       await Content.createActivity(

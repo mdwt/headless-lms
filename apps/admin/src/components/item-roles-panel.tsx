@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -9,11 +9,13 @@ import { toast } from "sonner";
 import { UserCog } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { UrlPagination } from "@/components/data-table/url-pagination";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { Field } from "@/components/forms/field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
+import { peopleOptions } from "@/components/people-options";
 import { useRemoteOptions } from "@/components/ui/use-remote-options";
 import {
   Select,
@@ -38,6 +40,7 @@ export type ItemRoleRow = {
   email: string | null;
   roleKey: string;
   roleName: string;
+  hasCommunityAccess: boolean | null;
 };
 
 const schema = z.object({
@@ -47,31 +50,33 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
+type ItemRolesPanelProps = {
+  contentId: string;
+  contentType: ContentType;
+  contentNoun: string;
+  rows: ItemRoleRow[];
+  total: number;
+  pageSize: number;
+  roles: OrgRole[];
+  canWrite: boolean;
+};
+
 export function ItemRolesPanel({
   contentId,
   contentType,
   contentNoun,
   rows,
+  total,
+  pageSize,
   roles,
   canWrite,
-  memberIds,
-}: {
-  contentId: string;
-  contentType: ContentType;
-  contentNoun: string;
-  rows: ItemRoleRow[];
-  roles: OrgRole[];
-  canWrite: boolean;
-  memberIds?: string[] | null;
-}) {
+}: ItemRolesPanelProps) {
   const router = useRouter();
   const [giving, setGiving] = useState(false);
   const [removing, setRemoving] = useState<ItemRoleRow | null>(null);
   const [pending, startTransition] = useTransition();
-  const members = useMemo(() => (memberIds ? new Set(memberIds) : null), [memberIds]);
   const community = contentType === "community";
-  const offered = roles.filter((r) => r.givable && r.levels.includes(contentType));
-  const canGive = canWrite && offered.length > 0;
+  const canGive = canWrite && roles.length > 0;
 
   function onRemove(row: ItemRoleRow) {
     startTransition(async () => {
@@ -145,7 +150,7 @@ export function ItemRolesPanel({
                     <td className="px-3 py-3.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge variant="neutral">{row.roleName}</Badge>
-                        {community && members && !members.has(row.orgUserId) ? (
+                        {community && row.hasCommunityAccess === false ? (
                           <Badge variant="warning">Not a member yet</Badge>
                         ) : null}
                       </div>
@@ -164,6 +169,7 @@ export function ItemRolesPanel({
           </div>
         </div>
       )}
+      <UrlPagination pageSize={pageSize} total={total} />
 
       {canGive ? (
         <GiveRoleDialog
@@ -172,7 +178,7 @@ export function ItemRolesPanel({
           contentId={contentId}
           contentNoun={contentNoun}
           community={community}
-          roles={offered}
+          roles={roles}
         />
       ) : null}
 
@@ -224,12 +230,7 @@ function GiveRoleDialog({
   }, [open, reset, roles]);
 
   const people = useRemoteOptions(
-    async (search) =>
-      (await searchPeopleAction(search)).map((p) => ({
-        value: p.id,
-        label: p.name,
-        description: p.email ?? undefined,
-      })),
+    async (search) => peopleOptions(await searchPeopleAction(search)),
     open,
   );
 

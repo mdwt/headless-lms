@@ -11,7 +11,7 @@ export default async function NewAutomationPage() {
     serverApi.automationActions(),
     serverApi.listConnections(),
   ]);
-  const [triggers, actions, connections] = await dataPromise;
+  const [triggers, actions, { rows: connections }] = await dataPromise;
 
   return (
     <AutomationEditor

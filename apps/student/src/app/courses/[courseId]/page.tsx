@@ -1,13 +1,24 @@
 import { notFound } from "next/navigation";
-import type { ReactNode } from "react";
 
 import { requireAuth } from "@/lib/auth/server-session";
 import { memberApi } from "@/lib/api/server";
 import { adaptCourse } from "@/lib/adapt";
+import { resumeLesson } from "@/lib/progress";
+import type { ActivitySettings } from "@/lib/api/types";
 import { renderActivityContent } from "@/components/player/content/render-activity";
-import { CoursePlayer } from "@/components/player/course-player";
+import { RenderedLesson } from "@/components/player/rendered-lesson";
 
-export default async function CoursePlayerPage({
+async function resumeActivityId(courseId: string): Promise<string | null> {
+  const [course, outline, progress] = await Promise.all([
+    memberApi.getCourse(courseId),
+    memberApi.courseOutline(courseId),
+    memberApi.courseProgress(courseId),
+  ]);
+  if (!course || !outline) notFound();
+  return resumeLesson(adaptCourse(course, outline), progress?.activities ?? {})?.id ?? null;
+}
+
+export default async function CourseLessonPage({
   params,
   searchParams,
 }: {
@@ -16,45 +27,20 @@ export default async function CoursePlayerPage({
 }) {
   const { courseId } = await params;
   const { activity } = await searchParams;
-  const session = await requireAuth();
-  const [course, modules, activities, org, viewer, progress] = await Promise.all([
-    memberApi.getCourse(courseId),
-    memberApi.listModules(courseId),
-    memberApi.listActivities(courseId),
-    memberApi.org(),
-    memberApi.viewer(),
-    memberApi.courseProgress(courseId),
-  ]);
-  if (!course || !modules || !activities) notFound();
+  await requireAuth();
 
-  const adapted = adaptCourse(course, modules, activities);
-  // Where the student left off: the first activity in course order they
-  // haven't completed.
-  const completion = progress?.activities ?? {};
-  const lessons = adapted.modules.flatMap((m) => m.lessons);
-  const resumeLessonId = (lessons.find((l) => completion[l.id] !== "completed") ?? lessons[0])?.id;
-  const linkedLessonId =
-    typeof activity === "string" && lessons.some((l) => l.id === activity) ? activity : null;
-  // Render each activity's Plate content on the server so the client player
-  // receives ready-made nodes (no client re-execution → no hydration mismatch).
-  // Media nodes take their URLs from the activity's `assetUrls`, served with it.
-  const renderedContent: Record<string, ReactNode> = {};
-  for (const mod of adapted.modules) {
-    for (const lesson of mod.lessons) {
-      renderedContent[lesson.id] = renderActivityContent(lesson.content ?? null, lesson.assetUrls);
-    }
+  const linked = typeof activity === "string" ? activity : null;
+  let lesson = linked ? await memberApi.getActivity(courseId, linked) : null;
+  if (!lesson) {
+    const resumeId = await resumeActivityId(courseId);
+    lesson = resumeId ? await memberApi.getActivity(courseId, resumeId) : null;
   }
+  if (!lesson) return null;
 
+  const content = (lesson.settings as ActivitySettings | null)?.content ?? null;
   return (
-    <CoursePlayer
-      course={adapted}
-      studentName={session.user.name}
-      orgUserId={viewer.orgUserId}
-      orgName={org.name}
-      renderedContent={renderedContent}
-      initialCompletion={completion}
-      initialPositions={progress?.positions ?? {}}
-      initialLessonId={linkedLessonId ?? resumeLessonId}
-    />
+    <RenderedLesson lessonId={lesson.id}>
+      {renderActivityContent(content, lesson.assetUrls)}
+    </RenderedLesson>
   );
 }

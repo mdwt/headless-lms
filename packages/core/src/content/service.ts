@@ -5,6 +5,7 @@ import type {
   Bundle,
   BundleItem,
   BundleItemView,
+  BundleListItem,
   Community,
   CommunityStatus,
   CommunityView,
@@ -489,6 +490,16 @@ export class ContentService
     return course ? this.withThumbnail(course) : null;
   }
 
+  async findCourses(ids: string[], actor: Actor): Promise<CourseView[]> {
+    for (const id of ids) {
+      this.require(actor, 'courses:read', id);
+    }
+    if (ids.length === 0) {
+      return [];
+    }
+    return this.withThumbnails(await this.repo.findCoursesByIds(actor.orgId, ids));
+  }
+
   async createCourse(input: CreateCourseInput, actor: Actor): Promise<CourseView> {
     this.require(actor, 'courses:write');
     const orgId = actor.orgId;
@@ -933,6 +944,16 @@ export class ContentService
     this.require(actor, 'downloads:read', id);
     const download = await this.repo.getDownload(actor.orgId, id);
     return download ? this.withThumbnail(download) : null;
+  }
+
+  async findDownloads(ids: string[], actor: Actor): Promise<DownloadView[]> {
+    for (const id of ids) {
+      this.require(actor, 'downloads:read', id);
+    }
+    if (ids.length === 0) {
+      return [];
+    }
+    return this.withThumbnails(await this.repo.findDownloadsByIds(actor.orgId, ids));
   }
 
   async createDownload(input: CreateDownloadInput, actor: Actor): Promise<DownloadView> {
@@ -1470,7 +1491,7 @@ export class ContentService
 
   // --- bundles --------------------------------------------------------------
 
-  async listBundles(query: ListBundlesQuery, actor: Actor): Promise<Page<Bundle>> {
+  async listBundles(query: ListBundlesQuery, actor: Actor): Promise<Page<BundleListItem>> {
     this.require(actor, 'bundles:read');
     return this.repo.listBundles(actor.orgId, query);
   }
@@ -1701,6 +1722,15 @@ export class ContentService
     }
     const spaces = await this.repo.listSpaces(actor.orgId, communityId);
     return this.spaceViews(spaces, community.status === 'published', actor);
+  }
+
+  async countSpaces(communityId: string, actor: Actor): Promise<number> {
+    this.requireAny(actor, COMMUNITY_READERS, communityId);
+    const community = await this.repo.findCommunityById(actor.orgId, communityId);
+    if (!community) {
+      throw new NotFoundError('Community', communityId);
+    }
+    return this.repo.countSpaces(actor.orgId, communityId);
   }
 
   async getDmSettings(communityId: string, actor: Actor): Promise<DmSettings | null> {

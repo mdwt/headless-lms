@@ -163,10 +163,10 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
   async list(orgId: string, query: GrantsQuery): Promise<Page<Entitlement>> {
     const conditions: SQL[] = [eq(entitlements.orgId, orgId)];
     if (query.status) {
-      conditions.push(sql`${derivedStatus} = ${query.status}`);
+      conditions.push(inArray(derivedStatus, query.status));
     }
     if (query.source) {
-      conditions.push(eq(entitlements.source, query.source));
+      conditions.push(inArray(entitlements.source, query.source));
     }
     if (query.orgUserId) {
       conditions.push(eq(entitlements.orgUserId, query.orgUserId));

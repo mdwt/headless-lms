@@ -12,7 +12,7 @@ import { useDataTable } from "@/components/data-table/use-data-table";
 import type { Entitlement, ListParams } from "@/lib/api/types";
 
 import { entitlementColumns } from "./entitlements-columns";
-import { personLines } from "@/lib/format";
+import { personLines, titleOf } from "@/lib/format";
 import { GrantAccessDialog } from "./_components/grant-access-dialog";
 import { grantEntitlementAction, revokeEntitlementAction } from "./actions";
 
@@ -162,7 +162,7 @@ function EntitlementsTableInner({
         title="Revoke access?"
         description={
           revokeTarget
-            ? `${personLines(revokeTarget, "This student").name} will immediately lose access to ${revokeTarget.content.title}. You can reinstate it later.`
+            ? `${personLines(revokeTarget.person, "This student").name} will immediately lose access to ${titleOf(revokeTarget.target)}. You can reinstate it later.`
             : ""
         }
         confirmLabel="Revoke access"

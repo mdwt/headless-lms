@@ -176,7 +176,14 @@ export interface CourseSummary {
 }
 
 export interface DownloadSummary {
-  people: number;
+  people: number | null;
+  files: number | null;
+  size: number | null;
+}
+
+export interface DownloadFileTotals {
+  files: number;
+  size: number;
 }
 
 export interface CommentCounts {

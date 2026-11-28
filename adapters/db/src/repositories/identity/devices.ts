@@ -1,7 +1,8 @@
-import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { NewDevice } from "@headless-lms/core/identity";
-import type { DeviceView, Logger } from "@headless-lms/core/types";
+import type { DevicesQuery, DeviceView, Logger, Page } from "@headless-lms/core/types";
+import { parseSort } from "@headless-lms/core/schemas";
 import { devices } from "../../schema/identity.js";
 
 type Row = typeof devices.$inferSelect;
@@ -64,6 +65,29 @@ export async function findDevices(
     .where(and(...conditions))
     .orderBy(desc(devices.lastSeenAt), asc(devices.id));
   return rows.map(toDevice);
+}
+
+export async function findDevicePage(
+  db: NodePgDatabase,
+  orgId: string,
+  userId: string,
+  query: DevicesQuery,
+): Promise<Page<DeviceView>> {
+  const where = and(eq(devices.orgId, orgId), eq(devices.userId, userId));
+  const { field, direction } = parseSort(query.sort ?? "-lastSeenAt");
+  const order = direction === "desc" ? desc : asc;
+  const column = { lastSeenAt: devices.lastSeenAt, createdAt: devices.createdAt }[field];
+  const [rows, [{ total } = { total: 0 }]] = await Promise.all([
+    db
+      .select()
+      .from(devices)
+      .where(where)
+      .orderBy(order(column), order(devices.id))
+      .limit(query.pageSize)
+      .offset((query.page - 1) * query.pageSize),
+    db.select({ total: count() }).from(devices).where(where),
+  ]);
+  return { rows: rows.map(toDevice), total, page: query.page, pageSize: query.pageSize };
 }
 
 export async function findUsersWithDevices(

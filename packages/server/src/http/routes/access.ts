@@ -4,10 +4,13 @@ import { z } from 'zod';
 import type { Container } from '../../app/container.js';
 import {
   ApiKeyIdParam,
-  ApiKeyList,
-  ApiKeyRoleList,
+  ApiKeyRolesPage,
+  ApiKeyRolesQuery,
+  ApiKeysPage,
+  ApiKeysQuery,
   ClientIdParam,
-  ConnectedAppList,
+  ConnectedAppsPage,
+  ConnectedAppsQuery,
   CreateApiKey,
   CreatedApiKey,
   PermissionDefinitionList,
@@ -60,10 +63,12 @@ export async function accessRoutes(app: FastifyInstance, container: Container): 
       operationId: 'listConnectedApps',
       tags,
       summary: 'Apps connected to this organization as you',
-      description: `Any active member of the organization. The apps you connected to this organization, each with the scopes you granted and when.`,
-      response: { 200: ConnectedAppList, ...refusals(403) },
+      description: `Any active member of the organization. The apps you connected to this organization, each with the scopes you granted and when. Searched by app name.`,
+      querystring: ConnectedAppsQuery,
+      response: { 200: ConnectedAppsPage, ...refusals(400, 403) },
     },
-    handler: async (req) => organizations.listConnectedApps(await resolveActor(container, req)),
+    handler: async (req) =>
+      organizations.listConnectedApps(req.query, await resolveActor(container, req)),
   });
 
   r.route({
@@ -95,10 +100,12 @@ export async function accessRoutes(app: FastifyInstance, container: Container): 
       operationId: 'listApiKeys',
       tags,
       summary: 'Your API keys for this organization',
-      description: `Requires \`api_keys:read\`. Your keys for this organization with their role and expiry. The key itself is never returned again after it is created.`,
-      response: { 200: ApiKeyList, ...refusals(403) },
+      description: `Requires \`api_keys:read\`. Your keys for this organization with their role and expiry, searched by name. The key itself is never returned again after it is created.`,
+      querystring: ApiKeysQuery,
+      response: { 200: ApiKeysPage, ...refusals(400, 403) },
     },
-    handler: async (req) => organizations.listApiKeys(await resolveActor(container, req)),
+    handler: async (req) =>
+      organizations.listApiKeys(req.query, await resolveActor(container, req)),
   });
 
   r.route({
@@ -109,10 +116,12 @@ export async function accessRoutes(app: FastifyInstance, container: Container): 
       operationId: 'listApiKeyRoles',
       tags,
       summary: 'The roles you can put on an API key',
-      description: `Requires \`api_keys:write\`. The organization's roles whose every permission you hold somewhere.`,
-      response: { 200: ApiKeyRoleList, ...refusals(403) },
+      description: `Requires \`api_keys:write\`. The organization's roles whose every permission you hold somewhere, searched by name and description.`,
+      querystring: ApiKeyRolesQuery,
+      response: { 200: ApiKeyRolesPage, ...refusals(400, 403) },
     },
-    handler: async (req) => organizations.listApiKeyRoles(await resolveActor(container, req)),
+    handler: async (req) =>
+      organizations.listApiKeyRoles(req.query, await resolveActor(container, req)),
   });
 
   r.route({

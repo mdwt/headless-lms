@@ -12,6 +12,8 @@ import { Input } from "@/components/ui/input";
 import { Combobox } from "@/components/ui/combobox";
 import { useRemoteOptions } from "@/components/ui/use-remote-options";
 import { grantTargetOf, grantTargetValue } from "@/lib/api/compose";
+import { usePermissions } from "@/lib/auth/permissions-context";
+import { readableTypes } from "@/lib/permissions";
 import {
   Select,
   SelectContent,
@@ -22,11 +24,13 @@ import {
 
 import {
   grantEntitlementAction,
-  searchGrantTargetsAction,
+  searchContentAction,
   type PickerTarget,
 } from "../../entitlements/actions";
 
 const FORM_ID = "student-grant-access-form";
+
+const TARGET_TYPES = ["course", "download", "community", "event", "bundle"] as const;
 
 const GROUP_LABEL: Record<PickerTarget["type"], string> = {
   course: "Courses",
@@ -59,6 +63,7 @@ export function GrantAccessDialog({
   studentId: string;
 }) {
   const [pending, startTransition] = useTransition();
+  const targetTypes = readableTypes(usePermissions(), TARGET_TYPES);
 
   const {
     control,
@@ -79,10 +84,13 @@ export function GrantAccessDialog({
 
   const targets = useRemoteOptions(
     async (search) =>
-      (await searchGrantTargetsAction(search)).map((c) => ({
+      (await searchContentAction(search, targetTypes)).map((c) => ({
         value: grantTargetValue(c),
         label: c.title,
-        description: c.itemTitles?.length ? c.itemTitles.join(", ") : undefined,
+        description:
+          c.itemCount === undefined
+            ? undefined
+            : `${c.itemCount} ${c.itemCount === 1 ? "item" : "items"}`,
         group: GROUP_LABEL[c.type],
       })),
     open,

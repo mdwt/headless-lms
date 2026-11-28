@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  deviceSortSchema,
   digestScheduleSchema,
   jsonValueSchema,
   notificationCategoryKeySchema,
@@ -260,7 +261,13 @@ const DeviceFields = {
 };
 
 export const Device = z.object(DeviceFields);
-export const DeviceList = z.array(z.object({ ...DeviceFields, lastSeenAt: z.coerce.date() }));
+export const DevicesQuery = PageQuery.extend({
+  sort: deviceSortSchema
+    .optional()
+    .describe('Sort field, `-` for descending. Defaults to `-lastSeenAt`.'),
+});
+export type DevicesQuery = z.infer<typeof DevicesQuery>;
+export const DevicesPage = paginated(z.object({ ...DeviceFields, lastSeenAt: z.coerce.date() }));
 export const DeviceIdParam = z.object({ deviceId: z.string() });
 
 export const RegisterDevice = z

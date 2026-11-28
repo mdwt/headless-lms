@@ -30,6 +30,7 @@ import type {
   CommunityStatus,
   CommunityWithBundles,
   BundleItemView,
+  BundleListItem,
   ContentRepository,
   Course,
   CourseSettings,
@@ -353,10 +354,10 @@ export class DrizzleContentRepository implements ContentRepository {
       conditions.push(inArray(courses.id, ids));
     }
     if (query.status) {
-      conditions.push(eq(courses.status, query.status));
+      conditions.push(inArray(courses.status, query.status));
     }
     if (query.category) {
-      conditions.push(eq(courses.category, query.category));
+      conditions.push(inArray(courses.category, query.category));
     }
 
     const search = query.search?.trim();
@@ -399,6 +400,18 @@ export class DrizzleContentRepository implements ContentRepository {
       .where(and(eq(courses.orgId, orgId), eq(courses.id, id)))
       .limit(1);
     return row ? toCourse(row.course, row.settingsValue) : null;
+  }
+
+  async findCoursesByIds(orgId: string, ids: string[]): Promise<Course[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+    const rows = await this.db
+      .select({ course: courses, settingsValue: settings.value })
+      .from(courses)
+      .leftJoin(settings, courseSettingsJoin)
+      .where(and(eq(courses.orgId, orgId), inArray(courses.id, ids)));
+    return rows.map((row) => toCourse(row.course, row.settingsValue));
   }
 
   async createCourse(orgId: string, input: CreateCourseInput, slug: string): Promise<Course> {
@@ -888,10 +901,10 @@ export class DrizzleContentRepository implements ContentRepository {
       conditions.push(inArray(downloads.id, ids));
     }
     if (query.status) {
-      conditions.push(eq(downloads.status, query.status));
+      conditions.push(inArray(downloads.status, query.status));
     }
     if (query.category) {
-      conditions.push(eq(downloads.category, query.category));
+      conditions.push(inArray(downloads.category, query.category));
     }
 
     const search = query.search?.trim();
@@ -932,6 +945,17 @@ export class DrizzleContentRepository implements ContentRepository {
       .where(and(eq(downloads.orgId, orgId), eq(downloads.id, id)))
       .limit(1);
     return row ? toDownload(row) : null;
+  }
+
+  async findDownloadsByIds(orgId: string, ids: string[]): Promise<Download[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+    const rows = await this.db
+      .select()
+      .from(downloads)
+      .where(and(eq(downloads.orgId, orgId), inArray(downloads.id, ids)));
+    return rows.map(toDownload);
   }
 
   async createDownload(orgId: string, input: CreateDownloadInput, slug: string): Promise<Download> {
@@ -1120,7 +1144,7 @@ export class DrizzleContentRepository implements ContentRepository {
       conditions.push(inArray(events.id, ids));
     }
     if (query.status) {
-      conditions.push(eq(events.status, query.status));
+      conditions.push(inArray(events.status, query.status));
     }
     if (query.from) {
       conditions.push(gt(events.endsAt, query.from));
@@ -1367,7 +1391,7 @@ export class DrizzleContentRepository implements ContentRepository {
 
   // --- bundles ----------------------------------------------------------
 
-  async listBundles(orgId: string, query: ListBundlesQuery): Promise<Page<Bundle>> {
+  async listBundles(orgId: string, query: ListBundlesQuery): Promise<Page<BundleListItem>> {
     const conditions: SQL[] = [eq(bundles.orgId, orgId)];
 
     const search = query.search?.trim();
@@ -1380,8 +1404,12 @@ export class DrizzleContentRepository implements ContentRepository {
     const { field, direction } = parseSort(query.sort ?? "-createdAt");
     const order = direction === "desc" ? desc : asc;
 
+    const itemCount = sql<number>`(
+      select cast(count(*) as int) from ${bundleItems}
+      where ${bundleItems.orgId} = ${bundles.orgId} and ${bundleItems.bundleId} = ${bundles.id}
+    )`;
     const rows = await this.db
-      .select()
+      .select({ ...getTableColumns(bundles), itemCount })
       .from(bundles)
       .where(where)
       .orderBy(order(bundleSortColumns[field]), order(bundles.id))
@@ -1637,7 +1665,7 @@ export class DrizzleContentRepository implements ContentRepository {
       conditions.push(inArray(communities.id, ids));
     }
     if (query.status) {
-      conditions.push(eq(communities.status, query.status));
+      conditions.push(inArray(communities.status, query.status));
     }
     const search = query.search?.trim();
     if (search) {
@@ -1868,6 +1896,14 @@ export class DrizzleContentRepository implements ContentRepository {
       .where(and(eq(spaces.orgId, orgId), eq(spaces.communityId, communityId)))
       .orderBy(asc(spaces.seq));
     return this.withSpaceParts(orgId, rows.map(toSpace));
+  }
+
+  async countSpaces(orgId: string, communityId: string): Promise<number> {
+    const [row] = await this.db
+      .select({ value: count() })
+      .from(spaces)
+      .where(and(eq(spaces.orgId, orgId), eq(spaces.communityId, communityId)));
+    return row?.value ?? 0;
   }
 
   async findSpace(orgId: string, spaceId: string): Promise<SpaceDetail | null> {

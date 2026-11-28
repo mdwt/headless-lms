@@ -16,9 +16,15 @@ const PUSH: PushConfig = {
 function harness(push: PushConfig = PUSH) {
   const rows: (DeviceView & { userId: string; createdAt: Date })[] = [];
   let next = 1;
+  const pages: unknown[][] = [];
   const repo: Pick<
     IdentityRepository,
-    'upsertDevice' | 'findDevices' | 'findUsersWithDevices' | 'deleteOwnDevice' | 'deleteDevices'
+    | 'upsertDevice'
+    | 'findDevices'
+    | 'findDevicePage'
+    | 'findUsersWithDevices'
+    | 'deleteOwnDevice'
+    | 'deleteDevices'
   > = {
     upsertDevice: async (_orgId, device, at) => {
       const existing = rows.find(
@@ -34,6 +40,11 @@ function harness(push: PushConfig = PUSH) {
     },
     findDevices: async (_orgId, userId, since) =>
       rows.filter((row) => row.userId === userId && (since === null || row.lastSeenAt >= since)),
+    findDevicePage: async (orgId, userId, query) => {
+      pages.push([orgId, userId, query]);
+      const mine = rows.filter((row) => row.userId === userId);
+      return { rows: mine, total: mine.length, page: query.page, pageSize: query.pageSize };
+    },
     findUsersWithDevices: async (_orgId, userIds, since) => [
       ...new Set(
         rows
@@ -58,9 +69,10 @@ function harness(push: PushConfig = PUSH) {
       }
     },
   };
-  return { service: new DevicesServiceImpl({ repo, push }), rows };
+  return { service: new DevicesServiceImpl({ repo, push }), rows, pages };
 }
 
+const FIRST = { page: 1, pageSize: 20 };
 const sarah = { ...actorWith({ id: 'ou_sarah', orgId: 'org_1' }), userId: 'usr_sarah' };
 const james = { ...actorWith({ id: 'ou_james', orgId: 'org_1' }), userId: 'usr_james' };
 const iphone = {
@@ -99,8 +111,18 @@ describe('devices', () => {
     const { service } = harness();
     await service.register(iphone, sarah);
     await service.register(iphone, james);
-    await expect(service.list(sarah)).resolves.toEqual([]);
-    await expect(service.list(james)).resolves.toMatchObject([{ id: 'dev_1' }]);
+    await expect(service.list(FIRST, sarah)).resolves.toMatchObject({ rows: [], total: 0 });
+    await expect(service.list(FIRST, james)).resolves.toMatchObject({
+      rows: [{ id: 'dev_1' }],
+      total: 1,
+    });
+  });
+
+  it("pages the caller's own devices in the database, with the sort asked for", async () => {
+    const { service, pages } = harness();
+    await service.register(iphone, sarah);
+    await service.list({ page: 2, pageSize: 5, sort: 'createdAt' }, sarah);
+    expect(pages).toEqual([['org_1', 'usr_sarah', { page: 2, pageSize: 5, sort: 'createdAt' }]]);
   });
 
   it('stores web push keys with a browser subscription', async () => {
@@ -165,7 +187,7 @@ describe('devices', () => {
     const device = await service.register(iphone, sarah);
     await expect(service.remove(device.id, james)).rejects.toBeInstanceOf(NotFoundError);
     await service.remove(device.id, sarah);
-    await expect(service.list(sarah)).resolves.toEqual([]);
+    await expect(service.list(FIRST, sarah)).resolves.toMatchObject({ rows: [], total: 0 });
   });
 
   it('gives the push channel only the devices seen since the cutoff', async () => {

@@ -1,5 +1,6 @@
 import {
   CourseIdPathParam,
+  CourseOutlineQuery,
   CoursesQuery,
   CreateCourse,
   CreateModule,
@@ -24,15 +25,16 @@ export const courseTools: Tool[] = [
     call: (input, { container, caller }) => container.content.listCourses(input, caller.actor),
   }),
   defineTool({
-    name: 'list_modules',
-    title: 'List modules',
-    description: 'The modules of a course, in order.',
+    name: 'get_course_outline',
+    title: 'Get course outline',
+    description:
+      "A course's modules in order, each with its activities in order, published or not. Each activity carries only the settings keys asked for, such as `title,published`.",
     kind: 'read',
     idempotent: true,
     openWorld: false,
-    input: CourseIdPathParam,
-    call: ({ courseId }, { container, caller }) =>
-      container.content.listCourseModules(courseId, caller.actor),
+    input: CourseOutlineQuery.extend(CourseIdPathParam.shape),
+    call: ({ courseId, keys }, { container, caller }) =>
+      container.content.getCourseOutline(courseId, keys, caller.actor),
   }),
   defineTool({
     name: 'create_course',

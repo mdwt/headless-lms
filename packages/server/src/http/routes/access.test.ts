@@ -65,20 +65,28 @@ const container = {
       org: ['courses:read'],
       content: {},
     }),
-    listConnectedApps: record('listConnectedApps', [
-      {
-        clientId: 'client_1',
-        name: 'Claude',
-        iconUrl: null,
-        scopes: ['courses:read'],
-        connectedAt: NOW,
-      },
-    ]),
+    listConnectedApps: record('listConnectedApps', {
+      rows: [
+        {
+          clientId: 'client_1',
+          name: 'Claude',
+          iconUrl: null,
+          scopes: ['courses:read'],
+          connectedAt: NOW,
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    }),
     revokeConnectedApp: record('revokeConnectedApp', undefined),
-    listApiKeys: record('listApiKeys', [KEY]),
-    listApiKeyRoles: record('listApiKeyRoles', [
-      { key: 'instructor', name: 'Instructor', description: 'Teaches courses' },
-    ]),
+    listApiKeys: record('listApiKeys', { rows: [KEY], total: 1, page: 1, pageSize: 20 }),
+    listApiKeyRoles: record('listApiKeyRoles', {
+      rows: [{ key: 'instructor', name: 'Instructor', description: 'Teaches courses' }],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    }),
     createApiKey: record('createApiKey', { ...KEY, key: 'secret' }),
     deleteApiKey: record('deleteApiKey', undefined),
   },
@@ -141,25 +149,46 @@ describe('access routes', () => {
   });
 
   it('passes the actor to the connected-app methods', async () => {
-    const listed = await app.inject({ method: 'GET', url: '/api/access/connected-apps' });
+    const listed = await app.inject({
+      method: 'GET',
+      url: '/api/access/connected-apps?search=cla&sort=name',
+    });
     expect(listed.statusCode).toBe(200);
+    expect(listed.json()).toMatchObject({ total: 1, rows: [{ clientId: 'client_1' }] });
     const revoked = await app.inject({
       method: 'DELETE',
       url: '/api/access/connected-apps/client_1',
     });
     expect(revoked.statusCode).toBe(204);
     expect(calls).toEqual([
-      ['listConnectedApps', actor],
+      ['listConnectedApps', { page: 1, pageSize: 20, search: 'cla', sort: 'name' }, actor],
       ['revokeConnectedApp', 'client_1', actor],
     ]);
   });
 
+  it('refuses a sort key outside the list set', async () => {
+    for (const url of [
+      '/api/access/api-keys?sort=role',
+      '/api/access/api-keys/roles?sort=holders',
+      '/api/access/connected-apps?sort=scopes',
+    ]) {
+      expect((await app.inject({ method: 'GET', url })).statusCode, url).toBe(400);
+    }
+    expect(calls).toEqual([]);
+  });
+
   it('lists, creates and revokes api keys through organizations', async () => {
-    expect((await app.inject({ method: 'GET', url: '/api/access/api-keys' })).statusCode).toBe(200);
+    expect(
+      (await app.inject({ method: 'GET', url: '/api/access/api-keys?sort=-lastUsedAt&page=2' }))
+        .statusCode,
+    ).toBe(200);
     const roles = await app.inject({ method: 'GET', url: '/api/access/api-keys/roles' });
-    expect(roles.json()).toEqual([
-      { key: 'instructor', name: 'Instructor', description: 'Teaches courses' },
-    ]);
+    expect(roles.json()).toEqual({
+      rows: [{ key: 'instructor', name: 'Instructor', description: 'Teaches courses' }],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    });
     const created = await app.inject({
       method: 'POST',
       url: '/api/access/api-keys',
@@ -172,8 +201,8 @@ describe('access routes', () => {
       (await app.inject({ method: 'DELETE', url: '/api/access/api-keys/key_1' })).statusCode,
     ).toBe(204);
     expect(calls).toEqual([
-      ['listApiKeys', actor],
-      ['listApiKeyRoles', actor],
+      ['listApiKeys', { page: 2, pageSize: 20, sort: '-lastUsedAt' }, actor],
+      ['listApiKeyRoles', { page: 1, pageSize: 20 }, actor],
       ['createApiKey', { name: 'CI', role: 'instructor', expiresInDays: 90 }, actor],
       ['deleteApiKey', 'key_1', actor],
     ]);

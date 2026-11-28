@@ -3,7 +3,11 @@
 // connect/reconnect, stored encrypted server-side, and never appear in any
 // response — responses carry configuration and state only.
 import { z } from 'zod';
-import { connectionSchema, connectionSortSchema, jsonRecordSchema } from '@headless-lms/core/schemas';
+import {
+  connectionSchema,
+  connectionSortSchema,
+  jsonRecordSchema,
+} from '@headless-lms/core/schemas';
 import { ListQuery, paginated } from './shared.js';
 
 /** An action an integration can be invoked with; schemas are JSON Schema. */

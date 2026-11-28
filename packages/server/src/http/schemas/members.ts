@@ -7,10 +7,18 @@ import {
 } from '@headless-lms/core/schemas';
 import {
   ROLE_HOLDER_SORTS,
+  ROLE_SORTS,
   TEAM_SORTS,
   type RoleHolder as DomainRoleHolder,
 } from '@headless-lms/core/organizations';
-import { ListQuery, paginated, OrgUserProfileSchema, sortSchema, type Matches } from './shared.js';
+import {
+  anyOf,
+  ListQuery,
+  paginated,
+  OrgUserProfileSchema,
+  sortSchema,
+  type Matches,
+} from './shared.js';
 
 export const MemberStatus = z.enum(['active', 'invited']);
 export type MemberStatus = z.infer<typeof MemberStatus>;
@@ -41,8 +49,12 @@ export const MembersQuery = ListQuery.extend({
     .describe(
       'Sort field, `-` for descending. Defaults to `name`. People without a name sort last; on `joinedAt`, invited people sort last.',
     ),
-  roleKey: z.string().optional(),
-  status: MemberStatus.optional(),
+  roleKey: anyOf(z.string().max(100))
+    .optional()
+    .describe('People holding any of these roles, on the org or on an item, comma-separated'),
+  status: anyOf(MemberStatus)
+    .optional()
+    .describe('Comma-separated for several, e.g. `active,invited`'),
 });
 export type MembersQuery = z.infer<typeof MembersQuery>;
 
@@ -62,6 +74,7 @@ export const Assignment = z.object({
   contentType: contentTypeSchema.nullable(),
 });
 export const AssignmentList = z.array(Assignment);
+export const AssignmentsPage = paginated(Assignment);
 
 export const RoleHolder = Assignment.omit({ orgUserId: true }).extend({
   person: OrgUserProfileSchema,
@@ -103,7 +116,23 @@ export const OrgRoleView = z.object({
       'Whether the role can be given. False for the owner role, which moves only by transfer.',
     ),
 });
-export const OrgRoleList = z.array(OrgRoleView);
+export const RolesQuery = ListQuery.extend({
+  sort: sortSchema(ROLE_SORTS)
+    .optional()
+    .describe(
+      "Sort field, `-` for descending. Without it, the deployment's roles come first in the deployment's order, then the roles the organization added, in the order they were added.",
+    ),
+  level: z
+    .enum(['org', ...contentTypeSchema.options])
+    .optional()
+    .describe('Only the roles that can be given at this level'),
+  team: z.stringbool().optional().describe('`true` for team roles only, `false` for the others'),
+  givable: z
+    .stringbool()
+    .optional()
+    .describe('`true` for the roles that can be given, `false` for the owner role only'),
+});
+export const OrgRolesPage = paginated(OrgRoleView);
 
 const PermissionChoices = z.partialRecord(permissionSchema, z.boolean());
 

@@ -1,4 +1,5 @@
 import type { ResolvedChannel } from '../../shared/notification-settings.js';
+import type { CourseView, DownloadView } from '../../content/index.js';
 // reporting/member — read model. Reuses the content domain's Course/Module
 // entities (identical wire shape); adds the enrollment reference the service
 // resolves against the content service.
@@ -14,6 +15,8 @@ import type {
 
 export type {
   EventAttendee,
+  MemberCoursesQuery,
+  MemberDownloadsQuery,
   MemberEvent,
   MemberEventSummary,
   MemberEventsQuery,
@@ -24,7 +27,7 @@ export type {
   CourseView,
   DownloadFile,
   DownloadView,
-  Module,
+  OutlineModule,
 } from '../../content/index.js';
 
 /** Per-course progress for the student surface. Derived on read against the
@@ -130,6 +133,33 @@ export interface CourseProgressView {
   completed: boolean;
   /** Per-activity reported state (the record's position map); absent key = none reported. */
   positions: Record<string, unknown>;
+}
+
+export interface CourseActivityCounts {
+  totalActivities: number;
+  completedActivities: number;
+  inProgressActivities: number;
+}
+
+export type MemberCourseView = CourseView & CourseActivityCounts;
+
+export type MemberCourseRow = { id: string } & CourseActivityCounts;
+
+export interface MemberCourseCounts {
+  notStarted: number;
+  inProgress: number;
+  completed: number;
+}
+
+export interface MemberSummary {
+  courses: MemberCourseCounts;
+}
+
+export type MemberDownloadView = DownloadView & { fileCount: number };
+
+export interface MemberDownloadRow {
+  id: string;
+  fileCount: number;
 }
 
 export interface NotificationItemView {

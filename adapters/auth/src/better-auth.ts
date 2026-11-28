@@ -40,7 +40,8 @@ import { cimd } from "@better-auth/cimd";
 import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { apiKey } from "@better-auth/api-key";
 import { getIP } from "@better-auth/core/utils/ip";
-import { and, count, eq, sql } from "drizzle-orm";
+import { and, count, eq, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import { parseSort } from "@headless-lms/core/schemas";
 import { ac, OWNER_MEMBERSHIP, PARTICIPANT_MEMBERSHIP, roles } from "./access.js";
 import {
   accessTokenAuthorization,
@@ -56,11 +57,14 @@ import {
   ALL_PERMISSIONS,
   type Accounts,
   type ApiKeys,
+  type ApiKeysQuery,
   type AuthHeaders,
   type AuthOrganization,
+  type ConnectedAppsQuery,
   type NewApiKey,
   type OrgAdmin,
   OrganizationRuleError,
+  type Page,
   type PlatformAccount,
   type StoredApiKey,
   type UpdateOrganizationInput,
@@ -445,6 +449,11 @@ function toStored(key: ApiKeyRow): StoredApiKey {
   };
 }
 
+function contains(column: SQLWrapper, search: string): SQL {
+  const pattern = `%${search.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+  return sql`${column} ilike ${pattern} escape '\\'`;
+}
+
 function apiKeyHeader(headers: HeaderBag): string | null {
   const header = headers["x-api-key"];
   if (typeof header === "string" && header.length > 0) {
@@ -635,8 +644,41 @@ export class BetterAuth
     return keys.filter((key) => orgIdFromMetadata(key.metadata) === orgId);
   }
 
-  async list(orgId: string, userExternalId: string): Promise<StoredApiKey[]> {
-    return (await this.ownKeys(orgId, userExternalId)).map(toStored);
+  async list(
+    orgId: string,
+    userExternalId: string,
+    query: ApiKeysQuery,
+  ): Promise<Page<StoredApiKey>> {
+    const key = authSchema.apikey;
+    const where = and(
+      eq(key.referenceId, userExternalId),
+      sql`${key.metadata}::jsonb ->> 'organizationId' = ${orgId}`,
+      query.search ? contains(key.name, query.search) : undefined,
+    );
+    const { field, direction } = parseSort(query.sort ?? "-createdAt");
+    const way = direction === "desc" ? sql`desc` : sql`asc`;
+    const column = {
+      name: sql`lower(${key.name})`,
+      createdAt: sql`${key.createdAt}`,
+      lastUsedAt: sql`${key.lastRequest}`,
+      expiresAt: sql`${key.expiresAt}`,
+    }[field];
+    const [rows, [totals]] = await Promise.all([
+      this.db
+        .select()
+        .from(key)
+        .where(where)
+        .orderBy(sql`${column} ${way} nulls last`, sql`${key.id} ${way}`)
+        .limit(query.pageSize)
+        .offset((query.page - 1) * query.pageSize),
+      this.db.select({ total: count() }).from(key).where(where),
+    ]);
+    return {
+      rows: rows.map(toStored),
+      total: totals?.total ?? 0,
+      page: query.page,
+      pageSize: query.pageSize,
+    };
   }
 
   async create(
@@ -689,37 +731,53 @@ export class BetterAuth
     await ctx.adapter.delete({ model: "apikey", where: [{ field: "id", value: keyId }] });
   }
 
-  async listConnectedApps(orgId: string, userExternalId: string): Promise<ConnectedApp[]> {
+  async listConnectedApps(
+    orgId: string,
+    userExternalId: string,
+    query: ConnectedAppsQuery,
+  ): Promise<Page<ConnectedApp>> {
+    const empty = { rows: [], total: 0, page: query.page, pageSize: query.pageSize };
     if (!this.mcp.oauthEnabled) {
-      return [];
+      return empty;
     }
-    const ctx = await this.auth.$context;
-    const consents = await ctx.adapter.findMany<{
-      clientId: string;
-      scopes: string[];
-      createdAt: Date | null;
-    }>({
-      model: "oauthConsent",
-      where: [
-        { field: "userId", value: userExternalId },
-        { field: "referenceId", value: orgId },
-      ],
-    });
-    return Promise.all(
-      consents.map(async (consent) => {
-        const client = await ctx.adapter.findOne<{ name: string | null; icon: string | null }>({
-          model: "oauthClient",
-          where: [{ field: "clientId", value: consent.clientId }],
-        });
-        return {
-          clientId: consent.clientId,
-          name: client?.name ?? consent.clientId,
-          iconUrl: client?.icon ?? null,
-          scopes: consent.scopes,
-          connectedAt: consent.createdAt ?? new Date(0),
-        };
-      }),
+    const consent = authSchema.oauthConsent;
+    const client = authSchema.oauthClient;
+    const name = sql<string>`coalesce(${client.name}, ${consent.clientId})`;
+    const where = and(
+      eq(consent.userId, userExternalId),
+      eq(consent.referenceId, orgId),
+      query.search ? contains(name, query.search) : undefined,
     );
+    const { field, direction } = parseSort(query.sort ?? "-connectedAt");
+    const way = direction === "desc" ? sql`desc` : sql`asc`;
+    const column = field === "name" ? sql`lower(${name})` : sql`${consent.createdAt}`;
+    const [rows, [totals]] = await Promise.all([
+      this.db
+        .select({
+          clientId: consent.clientId,
+          name,
+          iconUrl: client.icon,
+          scopes: consent.scopes,
+          connectedAt: consent.createdAt,
+        })
+        .from(consent)
+        .leftJoin(client, eq(client.clientId, consent.clientId))
+        .where(where)
+        .orderBy(sql`${column} ${way} nulls last`, sql`${consent.id} ${way}`)
+        .limit(query.pageSize)
+        .offset((query.page - 1) * query.pageSize),
+      this.db
+        .select({ total: count() })
+        .from(consent)
+        .leftJoin(client, eq(client.clientId, consent.clientId))
+        .where(where),
+    ]);
+    return {
+      rows: rows.map((row) => ({ ...row, connectedAt: row.connectedAt ?? new Date(0) })),
+      total: totals?.total ?? 0,
+      page: query.page,
+      pageSize: query.pageSize,
+    };
   }
 
   async revokeConnectedApp(orgId: string, userExternalId: string, clientId: string): Promise<void> {

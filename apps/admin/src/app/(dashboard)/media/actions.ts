@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { Assets } from "@headless-lms/sdk";
 
 import { authHeaders } from "@/lib/api/server-call";
-import { toQuery } from "@/lib/api/shared";
+import { SORTS, toQuery } from "@/lib/api/shared";
 import type { Asset, ListParams, Paginated, UploadTicket } from "@/lib/api/types";
 
 /**
@@ -18,7 +18,10 @@ export async function listAssetsAction(
   params: ListParams,
   contentId?: string,
 ): Promise<Paginated<Asset>> {
-  return await Assets.listAssets({ ...toQuery(params, ["kind"]), contentId }, await authHeaders());
+  return await Assets.listAssets(
+    { ...toQuery(params, ["kind"], SORTS.assets), contentId },
+    await authHeaders(),
+  );
 }
 
 export async function deleteAssetAction(id: string): Promise<void> {

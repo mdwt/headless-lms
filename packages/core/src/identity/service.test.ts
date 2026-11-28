@@ -59,6 +59,7 @@ function fakeRepo(over?: Partial<IdentityRepository>): IdentityRepository {
     findSwitchedOn: vi.fn().mockResolvedValue([]),
     upsertDevice: vi.fn(),
     findDevices: vi.fn().mockResolvedValue([]),
+    findDevicePage: vi.fn(),
     findUsersWithDevices: vi.fn().mockResolvedValue([]),
     deleteOwnDevice: vi.fn().mockResolvedValue(false),
     deleteDevices: vi.fn(),

@@ -10,21 +10,32 @@ import "server-only";
  * here: the SDK's error mapping redirects to /session/reset, which revokes the
  * rejected session before handing over to /login.
  */
+import { cache } from "react";
 import { unstable_rethrow } from "next/navigation";
-import { Content, Organizations, Progress } from "@headless-lms/sdk";
+import {
+  Content,
+  Organizations,
+  Progress,
+  type ListMemberCoursesData,
+  type ListMemberDownloadsData,
+} from "@headless-lms/sdk";
 
 import { statusOf } from "./shared";
 import { authHeaders } from "./server-call";
 import type {
   Activity,
   Course,
-  CourseSummary,
-  Download,
+  CoursesPage,
   DownloadDetail,
-  Module,
+  DownloadsPage,
+  MemberSummary,
   Org,
+  OutlineModule,
   Viewer,
 } from "./types";
+
+export type CoursesQuery = NonNullable<ListMemberCoursesData["query"]>;
+export type DownloadsQuery = NonNullable<ListMemberDownloadsData["query"]>;
 
 /** Run a member read, mapping a 404 to `null` and rethrowing anything else. */
 async function orNullOn404<T>(read: () => Promise<T>): Promise<T | null> {
@@ -48,41 +59,52 @@ async function orNull<T>(read: () => Promise<T>): Promise<T | null> {
   }
 }
 
-export const memberApi = {
-  async listCourses(): Promise<CourseSummary[]> {
-    return await Content.listMemberCourses(await authHeaders());
-  },
-  async org(): Promise<Org> {
-    return await Organizations.getMemberOrg(await authHeaders());
-  },
-  async viewer(): Promise<Viewer> {
-    return await Organizations.getMemberViewer(await authHeaders());
-  },
-  async getCourse(courseId: string): Promise<Course | null> {
-    const headers = await authHeaders();
-    return orNullOn404(() => Content.getMemberCourse({ courseId }, headers));
-  },
-  async listModules(courseId: string): Promise<Module[] | null> {
-    const headers = await authHeaders();
-    return orNullOn404(() => Content.listMemberModules({ courseId }, headers));
-  },
-  /** Published activities of an enrolled course, each with its files' URLs. */
-  async listActivities(courseId: string): Promise<Activity[] | null> {
-    const headers = await authHeaders();
-    return orNullOn404(() => Content.listMemberActivities({ courseId }, headers));
-  },
-  /** Progress is decoration on an otherwise-renderable page, so any failure
-   *  (other than the 401 redirect) degrades to "no progress" rather than
-   *  taking the page down. */
-  async courseProgress(courseId: string): Promise<{
+const org = cache(async (): Promise<Org> => Organizations.getMemberOrg(await authHeaders()));
+
+const viewer = cache(async (): Promise<Viewer> =>
+  Organizations.getMemberViewer(await authHeaders()),
+);
+
+const getCourse = cache(async (courseId: string): Promise<Course | null> => {
+  const headers = await authHeaders();
+  return orNullOn404(() => Content.getMemberCourse({ courseId }, headers));
+});
+
+const courseOutline = cache(async (courseId: string): Promise<OutlineModule[] | null> => {
+  const headers = await authHeaders();
+  return orNullOn404(() => Content.getMemberCourseOutline({ courseId, keys: "title" }, headers));
+});
+
+const courseProgress = cache(
+  async (
+    courseId: string,
+  ): Promise<{
     activities: Record<string, "in-progress" | "completed">;
     positions: Record<string, unknown>;
-  } | null> {
+  } | null> => {
     const headers = await authHeaders();
     return orNull(() => Progress.getMemberCourseProgress({ courseId }, headers));
   },
-  async listDownloads(): Promise<Download[]> {
-    return await Content.listMemberDownloads(await authHeaders());
+);
+
+export const memberApi = {
+  async listCourses(query: CoursesQuery): Promise<CoursesPage> {
+    return await Content.listMemberCourses(query, await authHeaders());
+  },
+  async summary(): Promise<MemberSummary> {
+    return await Content.getMemberSummary(await authHeaders());
+  },
+  org,
+  viewer,
+  getCourse,
+  courseOutline,
+  async getActivity(courseId: string, activityId: string): Promise<Activity | null> {
+    const headers = await authHeaders();
+    return orNullOn404(() => Content.getMemberCourseActivity({ courseId, activityId }, headers));
+  },
+  courseProgress,
+  async listDownloads(query: DownloadsQuery): Promise<DownloadsPage> {
+    return await Content.listMemberDownloads(query, await authHeaders());
   },
   async getDownload(downloadId: string): Promise<DownloadDetail | null> {
     const headers = await authHeaders();

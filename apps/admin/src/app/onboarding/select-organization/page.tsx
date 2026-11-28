@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { getServerSession } from "@/lib/auth/server-session";
 import { isOAuthFlow } from "@/lib/auth/oauth-flow";
+import { nextStep } from "../next-step";
 import { OrgPicker } from "./org-picker";
 
 export const metadata: Metadata = { title: "Choose an organization — Headless LMS" };
@@ -16,7 +17,7 @@ export default async function SelectOrganizationPage({
   const session = await getServerSession();
   // Outside OAuth this page serves no-active-org; in OAuth, any session with an organization. Every other state is /onboarding's to route.
   if (!session || (oauth ? session.organizations.length === 0 : session.status !== "no-active-org"))
-    redirect("/onboarding");
+    redirect(nextStep(session) ?? "/onboarding");
 
   return (
     <>

@@ -14,7 +14,7 @@ import type {
 } from './types.js';
 import { activityTitle } from '../content/index.js';
 import type {
-  ActivityComments,
+  ActivityCommentSummary,
   ActivityGetter,
   Actor,
   AuthorPermissionReader,
@@ -607,24 +607,51 @@ export class DiscussionServiceImpl implements DiscussionService {
     return comment;
   }
 
-  async activityComments(activityId: string, actor: Actor): Promise<ActivityComments> {
+  async activityComments(
+    activityId: string,
+    query: PageQuery,
+    actor: Actor,
+  ): Promise<Page<CommentView>> {
+    const orgId = actor.orgId;
     const activity = await this.requireActivityOpen(activityId, actor);
-    const config = await this.configOf(actor.orgId, activity);
+    const config = await this.configOf(orgId, activity);
     if (!config.enabled) {
-      return { config, comments: [] };
+      return { rows: [], total: 0, page: query.page, pageSize: query.pageSize };
     }
-    const rows = await this.repo.listCommentsByActivity(actor.orgId, activityId);
-    return {
-      config,
-      comments: await this.thread(
-        actor.orgId,
-        rows,
-        actor,
-        activity.courseId,
-        config.reactions,
-        actor.permissions.has('courses:moderate', activity.courseId),
-      ),
-    };
+    const seesHeld = actor.permissions.has('courses:moderate', activity.courseId);
+    const page = await this.repo.listCommentThreadsByActivity(orgId, activityId, {
+      ...query,
+      viewerId: actor.id,
+      seesHeld,
+    });
+    const comments = await this.thread(
+      orgId,
+      page.rows,
+      actor,
+      activity.courseId,
+      config.reactions,
+      seesHeld,
+    );
+    return { ...page, rows: comments };
+  }
+
+  async activityCommentSettings(activityId: string, actor: Actor): Promise<CommentsConfig> {
+    const activity = await this.requireActivityOpen(activityId, actor);
+    return this.configOf(actor.orgId, activity);
+  }
+
+  async activityCommentSummary(activityId: string, actor: Actor): Promise<ActivityCommentSummary> {
+    const orgId = actor.orgId;
+    const activity = await this.requireActivityOpen(activityId, actor);
+    const config = await this.configOf(orgId, activity);
+    if (!config.enabled) {
+      return { comments: 0 };
+    }
+    const comments = await this.repo.countActivityComments(orgId, activityId, {
+      viewerId: actor.id,
+      seesHeld: actor.permissions.has('courses:moderate', activity.courseId),
+    });
+    return { comments };
   }
 
   async edit(commentId: string, body: string, actor: Actor): Promise<CommentView> {

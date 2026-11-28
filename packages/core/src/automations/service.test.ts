@@ -1341,6 +1341,28 @@ describe('AutomationsService webhooks', () => {
     expect(await svc.getWebhook('atm_wh', ADMIN)).toEqual(WEBHOOK);
   });
 
+  it('filters webhooks by event and enabled state and sorts them by number of events', async () => {
+    const { svc, repo } = buildWebhooks();
+    await svc.listWebhooks(
+      {
+        page: 1,
+        pageSize: 20,
+        sort: '-events',
+        event: ['entitlement.created', 'entitlement.deleted'],
+        enabled: true,
+      },
+      ADMIN,
+    );
+    expect(repo.listByOrg).toHaveBeenCalledWith('org-1', {
+      page: 1,
+      pageSize: 20,
+      kind: 'webhook',
+      enabled: true,
+      trigger: ['entitlement.created', 'entitlement.deleted'],
+      sort: '-triggerCount',
+    });
+  });
+
   it('does not treat a workflow as a webhook', async () => {
     const { svc, repo, credentials } = build();
     await expect(svc.getWebhook('atm_1', ADMIN)).rejects.toThrow(NotFoundError);

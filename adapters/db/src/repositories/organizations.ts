@@ -15,6 +15,7 @@ import type {
   OrgUser,
   OrgUsersQuery,
   Page,
+  PersonRolesQuery,
   RoleHoldersPageQuery,
   StoredOrgRole,
   TeamQuery,
@@ -504,6 +505,14 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
     return roles.assignmentsOf(this.db, orgId, orgUserId);
   }
 
+  assignmentPageOf(
+    orgId: string,
+    orgUserId: string,
+    query: PersonRolesQuery & { defaultOrgRole: string },
+  ): Promise<Page<AssignmentRow>> {
+    return roles.assignmentPageOf(this.db, orgId, orgUserId, query);
+  }
+
   assignmentsOfMany(orgId: string, orgUserIds: string[]): Promise<Map<string, AssignmentRow[]>> {
     return roles.assignmentsOfMany(this.db, orgId, orgUserIds);
   }
@@ -564,8 +573,8 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
     return roles.countHolders(this.db, orgId, roleKey, contentType);
   }
 
-  holderCounts(orgId: string): Promise<Record<string, number>> {
-    return roles.holderCounts(this.db, orgId);
+  holderCounts(orgId: string, roleKeys: string[]): Promise<Record<string, number>> {
+    return roles.holderCounts(this.db, orgId, roleKeys);
   }
 
   ownerOrgUserId(orgId: string): Promise<string | null> {

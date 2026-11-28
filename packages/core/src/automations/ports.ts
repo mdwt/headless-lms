@@ -13,6 +13,7 @@ import type {
 import type {
   AutomationRunsQuery,
   AutomationsQuery,
+  AutomationListQuery,
   WebhooksQuery,
   AvailableActions,
   AvailableTriggers,
@@ -190,7 +191,7 @@ export interface AutomationsRepository {
   /** Returns the deleted row (the event snapshot), or null if it didn't exist. */
   delete(orgId: string, id: string): Promise<Automation | null>;
   findById(orgId: string, id: string): Promise<Automation | null>;
-  listByOrg(orgId: string, query: AutomationsQuery): Promise<Page<Automation>>;
+  listByOrg(orgId: string, query: AutomationListQuery): Promise<Page<Automation>>;
   /** All rows whose triggers include `trigger`, enabled and disabled alike — the service filters to `enabled`. */
   listByTrigger(orgId: string, trigger: string): Promise<Automation[]>;
   listSchedules(): Promise<ScheduledAutomation[]>;

@@ -1,13 +1,13 @@
-import type { OrgRole } from "./api/types";
+import type { OrgRole, RolesQuery } from "./api/types";
 
-export function givableOrgRoles(roles: OrgRole[]): OrgRole[] {
-  return roles.filter((role) => role.givable && role.levels.includes("org"));
-}
+export const ROLE_CATALOGUE_SIZE = 100;
+
+export const GIVABLE_ORG_ROLES: RolesQuery = {
+  level: "org",
+  givable: "true",
+  pageSize: ROLE_CATALOGUE_SIZE,
+};
 
 export function defaultOrgRole(roles: OrgRole[]): OrgRole | undefined {
   return roles.find((role) => role.system && role.permissions.length === 0);
-}
-
-export function teamRoleKeys(roles: OrgRole[]): Set<string> {
-  return new Set(roles.filter((role) => role.team).map((role) => role.key));
 }

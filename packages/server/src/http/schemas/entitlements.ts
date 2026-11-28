@@ -9,7 +9,7 @@ import {
   entitlementSortSchema,
   idSchema,
 } from '@headless-lms/core/schemas';
-import { DateTimeInput, ListQuery, paginated } from './shared.js';
+import { anyOf, DateTimeInput, ListQuery, paginated } from './shared.js';
 
 export const EntitlementStatus = z.enum(['active', 'expired', 'revoked']);
 export type EntitlementStatus = z.infer<typeof EntitlementStatus>;
@@ -35,8 +35,12 @@ export const EntitlementsQuery = ListQuery.extend({
     .describe(
       'Sort field, `-` for descending. Defaults to `-grantedAt`. `name` and `email` sort the holder, people without a name last; `title` sorts what the grant opens, products the caller cannot read last.',
     ),
-  status: EntitlementStatus.optional(),
-  source: z.string().optional(),
+  status: anyOf(EntitlementStatus)
+    .optional()
+    .describe('Comma-separated for several, e.g. `active,expired`'),
+  source: anyOf(z.string().max(100))
+    .optional()
+    .describe('Comma-separated for several, e.g. `manual,import`'),
   /** Scope to a single student (used by the student detail view). */
   orgUserId: z.string().optional(),
   /** Scope to a single piece of content. */

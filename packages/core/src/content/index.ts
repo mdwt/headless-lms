@@ -52,6 +52,7 @@ export type {
   Bundle,
   BundleItem,
   BundleItemView,
+  BundleListItem,
   Community,
   CommunityStatus,
   CommunityView,

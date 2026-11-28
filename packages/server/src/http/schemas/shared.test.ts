@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ListQuery, parseSort, sortSchema } from './shared.js';
+import { z } from 'zod';
+import { anyOf, ListQuery, parseSort, sortSchema } from './shared.js';
 
 const Query = ListQuery.extend({ sort: sortSchema(['title', 'createdAt']).optional() });
 
@@ -33,5 +34,20 @@ describe('list query', () => {
   it('splits a sort key into field and direction', () => {
     expect(parseSort('title')).toEqual({ field: 'title', direction: 'asc' });
     expect(parseSort('-title')).toEqual({ field: 'title', direction: 'desc' });
+  });
+});
+
+describe('comma-separated filters', () => {
+  const Filter = anyOf(z.enum(['draft', 'published', 'canceled']));
+
+  it('read one value or several, trimmed and without repeats', () => {
+    expect(Filter.parse('draft')).toEqual(['draft']);
+    expect(Filter.parse('draft, published,draft')).toEqual(['draft', 'published']);
+  });
+
+  it('refuse an empty list and a value outside the set', () => {
+    expect(Filter.safeParse('').success).toBe(false);
+    expect(Filter.safeParse(',').success).toBe(false);
+    expect(Filter.safeParse('draft,archived').success).toBe(false);
   });
 });

@@ -82,11 +82,18 @@ type _CommentSettingsMatchesDomain = Matches<DomainCommentSettings, CommentSetti
 export const CommentsConfig = CommentSettings;
 export type CommentsConfig = z.infer<typeof CommentsConfig>;
 
-export const ActivityComments = z.object({
-  config: CommentsConfig,
-  comments: z.array(CommentView),
+export const ActivityCommentSummary = z.object({
+  comments: z
+    .int()
+    .min(0)
+    .describe(
+      'The comments and replies you can read on the activity: the published ones and your own held for review (every held one for a moderator of the course). Removed comments are not counted; 0 when comments are off.',
+    ),
 });
-export type ActivityComments = z.infer<typeof ActivityComments>;
+export type ActivityCommentSummary = z.infer<typeof ActivityCommentSummary>;
+
+export const ActivityCommentsPage = paginated(CommentView);
+export type ActivityCommentsPage = z.infer<typeof ActivityCommentsPage>;
 
 export const PostComment = z
   .object({

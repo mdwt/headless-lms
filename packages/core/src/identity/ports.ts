@@ -1,8 +1,10 @@
 import type { User, UserProfile, UserProfileView } from './model.js';
 import type { CreateUserInput, UpdateUserInput } from './types.js';
 import type {
+  DevicesQuery,
   DeviceView,
   JsonValue,
+  Page,
   NotificationCategory,
   PushDevice,
   PushProvider,
@@ -140,6 +142,7 @@ export interface IdentityRepository {
   ): Promise<string[]>;
   upsertDevice(orgId: string, device: NewDevice, at: Date): Promise<DeviceView>;
   findDevices(orgId: string, userId: string, since: Date | null): Promise<DeviceView[]>;
+  findDevicePage(orgId: string, userId: string, query: DevicesQuery): Promise<Page<DeviceView>>;
   findUsersWithDevices(orgId: string, userIds: string[], since: Date): Promise<string[]>;
   deleteOwnDevice(orgId: string, userId: string, deviceId: string): Promise<boolean>;
   deleteDevices(orgId: string, deviceIds: string[]): Promise<void>;
@@ -208,7 +211,7 @@ export interface DeviceRegistration {
 
 export interface DevicesService {
   register(input: DeviceRegistration, actor: MemberActor): Promise<PushDevice>;
-  list(actor: MemberActor): Promise<DeviceView[]>;
+  list(query: DevicesQuery, actor: MemberActor): Promise<Page<DeviceView>>;
   remove(deviceId: string, actor: MemberActor): Promise<void>;
   activeDevices(orgId: string, userId: string, since: Date): Promise<PushDevice[]>;
   withActiveDevices(orgId: string, userIds: string[], since: Date): Promise<string[]>;

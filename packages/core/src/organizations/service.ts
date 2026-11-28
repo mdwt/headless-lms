@@ -29,9 +29,14 @@ import { servesCourses, type OrgApps } from './apps.js';
 import {
   InviteError,
   OrganizationRuleError,
+  type ApiKeyRolesQuery,
+  type ApiKeysQuery,
   type AssignmentView,
+  type ConnectedAppsQuery,
+  type PersonRolesQuery,
   type RoleHolder,
   type RoleHoldersQuery,
+  type RolesQuery,
   type CreateRoleInput,
   type InviteDetails,
   type Member,
@@ -180,6 +185,29 @@ function platformDetails(org: Organization): PlatformOrganizationDetails {
     metadata: org.metadata,
     createdAt: org.createdAt,
   };
+}
+
+function pageOf<T>(rows: T[], query: { page: number; pageSize: number }): Page<T> {
+  const from = (query.page - 1) * query.pageSize;
+  return {
+    rows: rows.slice(from, from + query.pageSize),
+    total: rows.length,
+    page: query.page,
+    pageSize: query.pageSize,
+  };
+}
+
+function matchesSearch(search: string | undefined, ...fields: string[]): boolean {
+  const term = search?.trim().toLowerCase();
+  return !term || fields.some((field) => field.toLowerCase().includes(term));
+}
+
+function byName<T extends { key: string; name: string }>(direction: 'asc' | 'desc') {
+  const way = direction === 'desc' ? -1 : 1;
+  return (a: T, b: T): number =>
+    way *
+    (a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) ||
+      a.key.localeCompare(b.key));
 }
 
 function roleView(role: OrgRole, holders: number): RoleView {
@@ -668,15 +696,42 @@ export class OrganizationServiceImpl implements OrganizationService {
     return dangling;
   }
 
-  async listRoles(actor: Actor): Promise<RoleView[]> {
+  async listRoles(query: RolesQuery, actor: Actor): Promise<Page<RoleView>> {
     actor.permissions.require('roles:read');
-    const [stored, counts] = await Promise.all([
-      this.repo.storedRoles(actor.orgId),
-      this.repo.holderCounts(actor.orgId),
-    ]);
-    return resolveOrgRoles(this.catalog, stored).map((role) =>
-      roleView(role, counts[role.key] ?? 0),
+    const orgId = actor.orgId;
+    const roles = resolveOrgRoles(this.catalog, await this.repo.storedRoles(orgId))
+      .map((role) => roleView(role, 0))
+      .filter(
+        (role) =>
+          matchesSearch(query.search, role.name, role.description) &&
+          (query.level === undefined || role.levels.includes(query.level)) &&
+          (query.team === undefined || role.team === query.team) &&
+          (query.givable === undefined || role.givable === query.givable),
+      );
+    const sort = query.sort ? parseSort(query.sort) : null;
+    if (sort?.field === 'holders') {
+      const counts = await this.repo.holderCounts(
+        orgId,
+        roles.map((role) => role.key),
+      );
+      const way = sort.direction === 'desc' ? -1 : 1;
+      const counted = roles
+        .map((role) => ({ ...role, holders: counts[role.key] ?? 0 }))
+        .sort((a, b) => way * (a.holders - b.holders || a.key.localeCompare(b.key)));
+      return pageOf(counted, query);
+    }
+    if (sort?.field === 'name') {
+      roles.sort(byName(sort.direction));
+    }
+    const page = pageOf(roles, query);
+    const counts = await this.repo.holderCounts(
+      orgId,
+      page.rows.map((role) => role.key),
     );
+    return {
+      ...page,
+      rows: page.rows.map((role) => ({ ...role, holders: counts[role.key] ?? 0 })),
+    };
   }
 
   async getRole(key: string, actor: Actor): Promise<RoleView> {
@@ -884,8 +939,8 @@ export class OrganizationServiceImpl implements OrganizationService {
         const invite = roleOfEmail.get(emails.get(orgUser.userId) ?? '');
         return invite ? [{ orgUserId: orgUser.id, roleKey: invite.roleKey }] : [];
       }),
-      roleKey: query.roleKey,
-      status: query.status,
+      roleKeys: query.roleKey,
+      statuses: query.status,
     };
     const search = query.search?.trim() || undefined;
     const byPerson = sort.field === 'name' || sort.field === 'email';
@@ -957,9 +1012,28 @@ export class OrganizationServiceImpl implements OrganizationService {
     };
   }
 
-  async listAssignments(orgUserId: string, actor: Actor): Promise<AssignmentView[]> {
+  async listAssignments(
+    orgUserId: string,
+    query: PersonRolesQuery,
+    actor: Actor,
+  ): Promise<Page<AssignmentView>> {
     actor.permissions.require('people:read');
-    return this.assignmentViews(actor.orgId, orgUserId);
+    const orgId = actor.orgId;
+    const [page, stored] = await Promise.all([
+      this.repo.assignmentPageOf(orgId, orgUserId, { ...query, defaultOrgRole: MEMBER_ROLE_KEY }),
+      this.repo.storedRoles(orgId),
+    ]);
+    const roles = this.roleMap(stored);
+    return {
+      ...page,
+      rows: page.rows.map((row) => ({
+        orgUserId,
+        roleKey: row.roleKey,
+        roleName: roles.get(row.roleKey)?.name ?? row.roleKey,
+        contentId: row.contentId,
+        contentType: row.contentType,
+      })),
+    };
   }
 
   async listAssignmentsOn(
@@ -1691,25 +1765,31 @@ export class OrganizationServiceImpl implements OrganizationService {
     return current?.roleKey ?? MEMBER_ROLE_KEY;
   }
 
-  async listApiKeys(actor: Actor): Promise<ApiKeySummary[]> {
+  async listApiKeys(query: ApiKeysQuery, actor: Actor): Promise<Page<ApiKeySummary>> {
     actor.permissions.require('api_keys:read');
     const { orgExternalId, userExternalId } = await this.externalIdsOf(actor);
     const [keys, stored] = await Promise.all([
-      this.apiKeys().list(orgExternalId, userExternalId),
+      this.apiKeys().list(orgExternalId, userExternalId, query),
       this.repo.storedRoles(actor.orgId),
     ]);
     const roles = this.roleMap(stored);
-    return keys.map((key) => keySummary(key, roles));
+    return { ...keys, rows: keys.rows.map((key) => keySummary(key, roles)) };
   }
 
-  async listApiKeyRoles(actor: Actor): Promise<ApiKeyRole[]> {
+  async listApiKeyRoles(query: ApiKeyRolesQuery, actor: Actor): Promise<Page<ApiKeyRole>> {
     actor.permissions.require('api_keys:write');
     const stored = await this.repo.storedRoles(actor.orgId);
-    return resolveOrgRoles(this.catalog, stored)
-      .filter((role) =>
-        role.permissions.every((permission) => actor.permissions.anywhere(permission)),
+    const roles = resolveOrgRoles(this.catalog, stored)
+      .filter(
+        (role) =>
+          role.permissions.every((permission) => actor.permissions.anywhere(permission)) &&
+          matchesSearch(query.search, role.name, role.description),
       )
       .map((role) => ({ key: role.key, name: role.name, description: role.description }));
+    if (query.sort) {
+      roles.sort(byName(parseSort(query.sort).direction));
+    }
+    return pageOf(roles, query);
   }
 
   async createApiKey(input: CreateApiKeyInput, actor: Actor): Promise<CreatedApiKey> {
@@ -1760,9 +1840,9 @@ export class OrganizationServiceImpl implements OrganizationService {
     this.logger.info('api key revoked', { orgId: actor.orgId, actorId: actor.id, keyId });
   }
 
-  async listConnectedApps(actor: Actor): Promise<ConnectedApp[]> {
+  async listConnectedApps(query: ConnectedAppsQuery, actor: Actor): Promise<Page<ConnectedApp>> {
     const { orgExternalId, userExternalId } = await this.externalIdsOf(actor);
-    return this.apiKeys().listConnectedApps(orgExternalId, userExternalId);
+    return this.apiKeys().listConnectedApps(orgExternalId, userExternalId, query);
   }
 
   async revokeConnectedApp(clientId: string, actor: Actor): Promise<void> {

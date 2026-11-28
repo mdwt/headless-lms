@@ -4,7 +4,7 @@ import { TOOLS } from './index.js';
 
 const NAMES = [
   'list_courses',
-  'list_modules',
+  'get_course_outline',
   'create_course',
   'update_course',
   'update_course_settings',

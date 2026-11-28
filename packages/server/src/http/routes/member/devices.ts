@@ -7,7 +7,8 @@ import { resolveActor, resolveCaller } from '../../scope.js';
 import {
   Device,
   DeviceIdParam,
-  DeviceList,
+  DevicesPage,
+  DevicesQuery,
   PushConfigView,
   RegisterDevice,
   refusals,
@@ -34,11 +35,12 @@ export async function memberDeviceRoutes(
       tags,
       summary: 'List the devices you registered for push notifications',
       description:
-        'For anyone signed in to the organization. Each app install or browser that registered, most recently seen first. A device not seen for 30 days receives no push until it registers again.',
-      response: { 200: DeviceList, ...refusals(403) },
+        'For anyone signed in to the organization. A page of the app installs and browsers that registered, most recently seen first by default. A device not seen for 30 days receives no push until it registers again.',
+      querystring: DevicesQuery,
+      response: { 200: DevicesPage, ...refusals(400, 403) },
     },
     handler: async (req) => {
-      return container.devices.list(await memberOf(req));
+      return container.devices.list(req.query, await memberOf(req));
     },
   });
 

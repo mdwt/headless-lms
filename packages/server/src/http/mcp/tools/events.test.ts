@@ -14,7 +14,7 @@ const cases: ToolCase[] = [
     args: { status: 'published', from: '2026-05-01T00:00:00Z' },
     service: 'content.listEvents',
     expected: [
-      { page: 1, pageSize: 20, status: 'published', from: new Date('2026-05-01T00:00:00Z') },
+      { page: 1, pageSize: 20, status: ['published'], from: new Date('2026-05-01T00:00:00Z') },
       OWNER,
     ],
   },

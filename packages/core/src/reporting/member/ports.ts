@@ -16,8 +16,16 @@ import type {
   MemberEvent,
   MemberEventSummary,
   MemberEventsQuery,
+  MemberCourseCounts,
+  MemberCourseRow,
+  MemberCoursesQuery,
+  MemberSummary,
+  MemberCourseView,
+  MemberDownloadRow,
+  MemberDownloadsQuery,
+  MemberDownloadView,
   MemberViewer,
-  Module,
+  OutlineModule,
   NotificationView,
   NotificationsView,
   NotificationUnreadCounts,
@@ -31,12 +39,17 @@ import type { EventFaces } from '../events/index.js';
 export interface MemberReportService {
   /** Who the caller is in the org, and the permissions they hold. */
   viewer(actor: Actor): MemberViewer;
-  listCourses(actor: Actor): Promise<CourseView[]>;
+  listCourses(query: MemberCoursesQuery, actor: Actor): Promise<Page<MemberCourseView>>;
+  summary(actor: Actor): Promise<MemberSummary>;
   getCourse(courseId: string, actor: Actor): Promise<CourseView>;
-  listModules(courseId: string, actor: Actor): Promise<Module[]>;
-  listActivities(courseId: string, actor: Actor): Promise<ActivityView[]>;
+  getCourseOutline(
+    courseId: string,
+    settingsKeys: string[],
+    actor: Actor,
+  ): Promise<OutlineModule[]>;
+  getCourseActivity(courseId: string, activityId: string, actor: Actor): Promise<ActivityView>;
   courseProgress(courseId: string, actor: Actor): Promise<CourseProgressView>;
-  listDownloads(actor: Actor): Promise<DownloadView[]>;
+  listDownloads(query: MemberDownloadsQuery, actor: Actor): Promise<Page<MemberDownloadView>>;
   getDownload(
     downloadId: string,
     actor: Actor,
@@ -73,6 +86,17 @@ export interface MemberReportService {
 }
 
 export interface MemberReportRepository {
+  courses(
+    orgId: string,
+    orgUserId: string,
+    query: MemberCoursesQuery,
+  ): Promise<Page<MemberCourseRow>>;
+  courseCounts(orgId: string, orgUserId: string): Promise<MemberCourseCounts>;
+  downloads(
+    orgId: string,
+    orgUserId: string,
+    query: MemberDownloadsQuery,
+  ): Promise<Page<MemberDownloadRow>>;
   directory(
     orgId: string,
     communityId: string,

@@ -1,11 +1,23 @@
-import { and, asc, desc, eq, inArray, isNull, ne, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  ne,
+  or,
+  sql,
+  type SQL,
+  type SQLWrapper,
+} from "drizzle-orm";
 import { parseSort } from "@headless-lms/core/schemas";
 import { contains } from "../contains.js";
 import type { DbExecutor } from "../../client.js";
 import type {
   CommentReactions,
   CommentCounts,
-  PostThreadsQuery,
+  CommentThreadsQuery,
 } from "@headless-lms/core/discussion";
 import type {
   Comment,
@@ -113,24 +125,51 @@ export async function updateComment(
   return row ? toComment(row) : null;
 }
 
-export async function listCommentsByActivity(
+export function listCommentThreadsByActivity(
   db: DbExecutor,
   orgId: string,
   activityId: string,
-): Promise<Comment[]> {
-  const rows = await db
-    .select()
-    .from(comments)
-    .where(and(eq(comments.orgId, orgId), eq(comments.activityId, activityId)))
-    .orderBy(comments.createdAt);
-  return rows.map(toComment);
+  query: CommentThreadsQuery,
+): Promise<Page<Comment>> {
+  return commentThreads(db, orgId, eq(comments.activityId, activityId), query);
 }
 
-export async function listCommentThreadsByPost(
+export async function countActivityComments(
+  db: DbExecutor,
+  orgId: string,
+  activityId: string,
+  reader: Pick<CommentThreadsQuery, "viewerId" | "seesHeld">,
+): Promise<number> {
+  const [{ total } = { total: 0 }] = await db
+    .select({ total: sql<number>`cast(count(*) as int)` })
+    .from(comments)
+    .where(
+      and(
+        eq(comments.orgId, orgId),
+        eq(comments.activityId, activityId),
+        ne(comments.status, "removed"),
+        reader.seesHeld
+          ? undefined
+          : or(eq(comments.status, "published"), eq(comments.orgUserId, reader.viewerId)),
+      ),
+    );
+  return total;
+}
+
+export function listCommentThreadsByPost(
   db: DbExecutor,
   orgId: string,
   postId: string,
-  query: PostThreadsQuery,
+  query: CommentThreadsQuery,
+): Promise<Page<Comment>> {
+  return commentThreads(db, orgId, eq(comments.postId, postId), query);
+}
+
+async function commentThreads(
+  db: DbExecutor,
+  orgId: string,
+  on: SQL,
+  query: CommentThreadsQuery,
 ): Promise<Page<Comment>> {
   const rootReadable = query.seesHeld
     ? undefined
@@ -140,7 +179,7 @@ export async function listCommentThreadsByPost(
     : sql` and (rep.status = 'published' or rep.org_user_id = ${query.viewerId})`;
   const where = and(
     eq(comments.orgId, orgId),
-    eq(comments.postId, postId),
+    on,
     isNull(comments.parentId),
     rootReadable,
     or(

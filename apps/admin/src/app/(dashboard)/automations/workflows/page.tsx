@@ -3,11 +3,7 @@ import { serverApi } from "@/lib/api/server";
 import { parseListParams } from "@/lib/table/parse-list-params";
 
 import { AutomationsTable } from "./automations-table";
-import { shapeAutomationsList } from "./list-utils";
 
-// Workflows list page. The list endpoint returns the org's full set (no
-// server pagination), so search/facets/sort/slice are applied here, in the
-// RSC, off the same URL params every other list uses.
 export default async function WorkflowsPage({
   searchParams,
 }: {
@@ -22,11 +18,10 @@ export default async function WorkflowsPage({
   await requirePermission("automations:read");
 
   const dataPromise = Promise.all([
-    serverApi.listAutomations("workflow"),
+    serverApi.listAutomations("workflow", params),
     serverApi.automationTriggers(),
   ]);
-  const [all, triggers] = await dataPromise;
-  const { rows, total } = shapeAutomationsList(all, params);
+  const [{ rows, total }, triggers] = await dataPromise;
 
   return <AutomationsTable rows={rows} total={total} params={params} triggers={triggers} />;
 }

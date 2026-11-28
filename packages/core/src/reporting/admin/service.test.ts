@@ -39,6 +39,7 @@ function fakeRepo(): AdminReportRepository {
     courseLearners: vi.fn(async () => ({ rows: [], total: 0, ...PAGE })),
     courseLearnerCounts: vi.fn(async () => ({ active: 3, expired: 1, revoked: 0 })),
     downloadAccessCount: vi.fn(async () => 4),
+    downloadFileTotals: vi.fn(async () => ({ files: 2, size: 2048 })),
     spaceInCommunity: vi.fn(async () => true),
     listStudents: vi.fn(async () => ({ rows: [STUDENT], total: 1, ...PAGE })),
     getStudent: vi.fn(async () => STUDENT),
@@ -482,10 +483,35 @@ describe('AdminReportService', () => {
   it('counts the people with access to a download with access:read', async () => {
     const { svc, repo } = build();
     const reader = actorWith({ orgId: 'org_1', org: ['access:read'] });
-    await expect(svc.downloadSummary('dwn_1', reader)).resolves.toEqual({ people: 4 });
+    await expect(svc.downloadSummary('dwn_1', reader)).resolves.toEqual({
+      people: 4,
+      files: null,
+      size: null,
+    });
     expect(repo.downloadAccessCount).toHaveBeenCalledWith('org_1', 'dwn_1');
+    expect(repo.downloadFileTotals).not.toHaveBeenCalled();
     vi.mocked(repo.downloadAccessCount).mockResolvedValue(null);
     await expect(svc.downloadSummary('dwn_9', reader)).rejects.toThrow(NotFoundError);
+  });
+
+  it('gives a download reader its file count and size and an access reader both parts', async () => {
+    const { svc, repo } = build();
+    const author = actorWith({ orgId: 'org_1', content: { dwn_1: ['downloads:read'] } });
+    await expect(svc.downloadSummary('dwn_1', author)).resolves.toEqual({
+      people: null,
+      files: 2,
+      size: 2048,
+    });
+    expect(repo.downloadAccessCount).not.toHaveBeenCalled();
+    await expect(svc.downloadSummary('dwn_2', author)).rejects.toThrow(ForbiddenError);
+    const admin = actorWith({ orgId: 'org_1', org: ['access:read', 'downloads:read'] });
+    await expect(svc.downloadSummary('dwn_1', admin)).resolves.toEqual({
+      people: 4,
+      files: 2,
+      size: 2048,
+    });
+    vi.mocked(repo.downloadFileTotals).mockResolvedValue(null);
+    await expect(svc.downloadSummary('dwn_1', author)).rejects.toThrow(NotFoundError);
   });
 
   it("lists a course's learners with progress:read on that course and refuses another course", async () => {

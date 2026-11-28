@@ -93,13 +93,12 @@ function teamSource(orgId: string, scope: TeamScope): SQL {
 function teamFilters(scope: TeamScope): SQL {
   const orgRole = sql`coalesce(i.role_key, held.org_role_key, ${scope.memberRoleKey})`;
   const filters: SQL[] = [];
-  if (scope.status) {
-    filters.push(sql`and ou.status = ${scope.status}`);
+  if (scope.statuses) {
+    filters.push(sql`and ou.status = any(${textArray(scope.statuses)})`);
   }
-  if (scope.roleKey) {
-    filters.push(
-      sql`and (${orgRole} = ${scope.roleKey} or ${scope.roleKey} = any(held.item_role_keys))`,
-    );
+  if (scope.roleKeys) {
+    const keys = textArray(scope.roleKeys);
+    filters.push(sql`and (${orgRole} = any(${keys}) or held.item_role_keys && ${keys})`);
   }
   return sql.join(filters, sql` `);
 }

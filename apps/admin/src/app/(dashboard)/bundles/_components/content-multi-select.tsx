@@ -26,7 +26,10 @@ import {
 import type { ContentType } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
-import { searchBundleContentAction } from "../actions";
+import { usePermissions } from "@/lib/auth/permissions-context";
+import { readableTypes } from "@/lib/permissions";
+
+import { searchContentAction } from "../../entitlements/actions";
 
 export type LiteContent = { id: string; title: string; type: ContentType };
 
@@ -35,6 +38,8 @@ type ContentOption = { value: string; label: string; type: ContentType };
 function optionOf(item: LiteContent): ContentOption {
   return { value: item.id, label: item.title, type: item.type };
 }
+
+const CONTENT_TYPES = ["course", "download", "community", "event"] as const;
 
 const GROUPS: [string, ContentType][] = [
   ["Courses", "course"],
@@ -72,8 +77,9 @@ export function ContentMultiSelect({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const types = readableTypes(usePermissions(), CONTENT_TYPES);
   const content = useRemoteOptions<ContentOption>(
-    async (search) => (await searchBundleContentAction(search)).map(optionOf),
+    async (search) => (await searchContentAction(search, types)).map(optionOf),
     open,
     known.map(optionOf),
   );

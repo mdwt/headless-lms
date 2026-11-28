@@ -5,6 +5,7 @@ import type {
   ActivityGetter,
   AuthorPermissionReader,
   CommentReactions,
+  CommentThreadsQuery,
   ContentAccessReader,
   DiscussionRepository,
   DiscussionUnitOfWork,
@@ -13,7 +14,7 @@ import { discussionRepository, profileReader } from './testing.js';
 import type { OrgUserProfile } from '../organizations/index.js';
 import type { ActivityCommentsRule, Comment, CommentReport, CommentSettings } from './model.js';
 import type { NewDiscussionEvent } from './events.js';
-import type { ListCommentsQuery, ReactionEmoji } from './types.js';
+import type { ListCommentsQuery, Page, ReactionEmoji } from './types.js';
 import { createFileUrls } from '../assets/index.js';
 import { actorWith, type ActorShape } from '../organizations/index.js';
 import type { CourseSettings, PostStatus } from '../types/index.js';
@@ -89,6 +90,32 @@ function person(shape: ActorShape & { id: string }): Actor {
   return actor;
 }
 
+function threadsOf(rows: Comment[], query: CommentThreadsQuery): Page<Comment> {
+  const onItem = [...rows].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  const replyReadable = (c: Comment) =>
+    c.status === 'published' ||
+    (c.status === 'pending' && (query.seesHeld || c.orgUserId === query.viewerId));
+  const roots = onItem.filter(
+    (c) =>
+      c.parentId === null &&
+      (query.seesHeld || c.status !== 'pending' || c.orgUserId === query.viewerId) &&
+      (c.status !== 'removed' ||
+        onItem.some((reply) => reply.parentId === c.id && replyReadable(reply))),
+  );
+  const from = (query.page - 1) * query.pageSize;
+  const pageRoots = roots.slice(from, from + query.pageSize);
+  const ids = new Set(pageRoots.map((c) => c.id));
+  return {
+    rows: [...pageRoots, ...onItem.filter((c) => c.parentId !== null && ids.has(c.parentId))].map(
+      (c) => ({ ...c }),
+    ),
+    total: roots.length,
+    page: query.page,
+    pageSize: query.pageSize,
+  };
+}
+
+const FIRST_PAGE = { page: 1, pageSize: 20 };
 const learner = person({ id: 'ou_learner' });
 const other = person({ id: 'ou_other' });
 /** Moderates the lesson comments of c1, and nothing else. */
@@ -195,38 +222,26 @@ export function fakeRepo() {
       Object.assign(c, patch);
       return { ...c };
     },
-    async listCommentsByActivity(orgId, activityId) {
-      return comments
-        .filter((c) => c.orgId === orgId && c.activityId === activityId)
-        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
-        .map((c) => ({ ...c }));
+    async listCommentThreadsByActivity(orgId, activityId, query) {
+      return threadsOf(
+        comments.filter((c) => c.orgId === orgId && c.activityId === activityId),
+        query,
+      );
+    },
+    async countActivityComments(orgId, activityId, reader) {
+      return comments.filter(
+        (c) =>
+          c.orgId === orgId &&
+          c.activityId === activityId &&
+          c.status !== 'removed' &&
+          (reader.seesHeld || c.status === 'published' || c.orgUserId === reader.viewerId),
+      ).length;
     },
     async listCommentThreadsByPost(orgId, postId, query) {
-      const onPost = comments
-        .filter((c) => c.orgId === orgId && c.postId === postId)
-        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-      const replyReadable = (c: Comment) =>
-        c.status === 'published' ||
-        (c.status === 'pending' && (query.seesHeld || c.orgUserId === query.viewerId));
-      const roots = onPost.filter(
-        (c) =>
-          c.parentId === null &&
-          (query.seesHeld || c.status !== 'pending' || c.orgUserId === query.viewerId) &&
-          (c.status !== 'removed' ||
-            onPost.some((reply) => reply.parentId === c.id && replyReadable(reply))),
+      return threadsOf(
+        comments.filter((c) => c.orgId === orgId && c.postId === postId),
+        query,
       );
-      const from = (query.page - 1) * query.pageSize;
-      const pageRoots = roots.slice(from, from + query.pageSize);
-      const ids = new Set(pageRoots.map((c) => c.id));
-      return {
-        rows: [
-          ...pageRoots,
-          ...onPost.filter((c) => c.parentId !== null && ids.has(c.parentId)),
-        ].map((c) => ({ ...c })),
-        total: roots.length,
-        page: query.page,
-        pageSize: query.pageSize,
-      };
     },
     async commentReactionsOf(_orgId, commentIds, viewerId) {
       const out: Record<string, CommentReactions> = {};
@@ -502,7 +517,7 @@ async function openCourse() {
 }
 
 async function configOf(service: DiscussionServiceImpl, activityId: string) {
-  return (await service.activityComments(activityId, learner)).config;
+  return service.activityCommentSettings(activityId, learner);
 }
 
 describe('settings', () => {
@@ -666,15 +681,16 @@ describe('activityComments', () => {
   it('serves nothing at all when the activity has comments switched off', async () => {
     const { service, activitySettings } = await openCourse();
     setActivityComments(activitySettings, 'a1', 'never');
-    const { config, comments } = await service.activityComments('a1', learner);
+    const config = await service.activityCommentSettings('a1', learner);
+    const page = await service.activityComments('a1', FIRST_PAGE, learner);
     expect(config.enabled).toBe(false);
-    expect(comments).toEqual([]);
+    expect(page).toEqual({ rows: [], total: 0, page: 1, pageSize: 20 });
   });
 
   it('badges the author by the role they hold on the course', async () => {
     const { service } = await openCourse();
     await service.postComment({ activityId: 'a1', parentId: null, body: 'hello' }, staff);
-    const { comments } = await service.activityComments('a1', learner);
+    const { rows: comments } = await service.activityComments('a1', FIRST_PAGE, learner);
     expect(comments[0]?.author.id).toBe(staff.id);
     expect(comments[0]?.author).toMatchObject({ team: true, roleName: 'Instructor' });
   });
@@ -709,7 +725,7 @@ describe('activityComments', () => {
     });
     await service.postComment({ activityId: 'a1', parentId: null, body: 'a' }, learner);
     await service.postComment({ activityId: 'a1', parentId: null, body: 'b' }, other);
-    const { comments } = await service.activityComments('a1', staff);
+    const { rows: comments } = await service.activityComments('a1', FIRST_PAGE, staff);
     expect(comments[0]?.author).toEqual({
       id: learner.id,
       firstName: 'Sarah',
@@ -733,18 +749,72 @@ describe('activityComments', () => {
   it('never serves an author email', async () => {
     const { service } = await openCourse();
     await service.postComment({ activityId: 'a1', parentId: null, body: 'hello' }, learner);
-    const { comments } = await service.activityComments('a1', learner);
+    const { rows: comments } = await service.activityComments('a1', FIRST_PAGE, learner);
     expect(comments[0]).not.toHaveProperty('authorEmail');
     expect(JSON.stringify(comments[0]?.author)).not.toContain('@');
+  });
+
+  it('pages by top-level comment, each page with the replies of its comments', async () => {
+    const { service } = await openCourse();
+    const first = await service.postComment(
+      { activityId: 'a1', parentId: null, body: 'first' },
+      learner,
+    );
+    const second = await service.postComment(
+      { activityId: 'a1', parentId: null, body: 'second' },
+      other,
+    );
+    const reply = await service.postComment(
+      { activityId: 'a1', parentId: second.id, body: 'reply' },
+      learner,
+    );
+    const third = await service.postComment(
+      { activityId: 'a1', parentId: null, body: 'third' },
+      other,
+    );
+    const pageOne = await service.activityComments('a1', { page: 1, pageSize: 2 }, learner);
+    expect(pageOne).toMatchObject({ total: 3, page: 1, pageSize: 2 });
+    expect(pageOne.rows.map((c) => c.id)).toEqual([first.id, second.id, reply.id]);
+    const pageTwo = await service.activityComments('a1', { page: 2, pageSize: 2 }, learner);
+    expect(pageTwo).toMatchObject({ total: 3, page: 2, pageSize: 2 });
+    expect(pageTwo.rows.map((c) => c.id)).toEqual([third.id]);
+  });
+
+  it("serves the activity's resolved comment settings on their own", async () => {
+    const { service, activitySettings } = await openCourse();
+    expect(await service.activityCommentSettings('a1', learner)).toMatchObject({ enabled: true });
+    setActivityComments(activitySettings, 'a1', 'never');
+    expect(await service.activityCommentSettings('a1', learner)).toMatchObject({ enabled: false });
+  });
+
+  it('counts the comments each reader can read in the activity summary', async () => {
+    const { service, settings, activitySettings } = await openCourse();
+    const root = await service.postComment(
+      { activityId: 'a1', parentId: null, body: 'first' },
+      learner,
+    );
+    await service.postComment({ activityId: 'a1', parentId: root.id, body: 'reply' }, other);
+    const gone = await service.postComment(
+      { activityId: 'a1', parentId: null, body: 'gone' },
+      other,
+    );
+    await service.remove(gone.id, 'any', other);
+    await setSettings(settings, 'c1', { requireReview: true });
+    await service.postComment({ activityId: 'a1', parentId: null, body: 'held' }, learner);
+    expect(await service.activityCommentSummary('a1', learner)).toEqual({ comments: 3 });
+    expect(await service.activityCommentSummary('a1', other)).toEqual({ comments: 2 });
+    expect(await service.activityCommentSummary('a1', staff)).toEqual({ comments: 3 });
+    setActivityComments(activitySettings, 'a1', 'never');
+    expect(await service.activityCommentSummary('a1', learner)).toEqual({ comments: 0 });
   });
 
   it('shows a pending comment to its author and to the course’s moderators, nobody else', async () => {
     const { service, settings } = await openCourse();
     await setSettings(settings, 'c1', { requireReview: true });
     await service.postComment({ activityId: 'a1', parentId: null, body: 'held' }, learner);
-    expect((await service.activityComments('a1', learner)).comments).toHaveLength(1);
-    expect((await service.activityComments('a1', staff)).comments).toHaveLength(1);
-    expect((await service.activityComments('a1', other)).comments).toHaveLength(0);
+    expect((await service.activityComments('a1', FIRST_PAGE, learner)).rows).toHaveLength(1);
+    expect((await service.activityComments('a1', FIRST_PAGE, staff)).rows).toHaveLength(1);
+    expect((await service.activityComments('a1', FIRST_PAGE, other)).rows).toHaveLength(0);
   });
 
   it('nulls a removed comment body but still names who removed it', async () => {
@@ -756,7 +826,7 @@ describe('activityComments', () => {
     await service.postComment({ activityId: 'a1', parentId: root.id, body: 'reply' }, other);
     await service.remove(root.id, 'any', staff);
 
-    const { comments } = await service.activityComments('a1', learner);
+    const { rows: comments } = await service.activityComments('a1', FIRST_PAGE, learner);
     const placeholder = comments.find((c) => c.id === root.id);
     expect(placeholder?.body).toBeNull();
     expect(placeholder?.removedBy?.id).toBe(staff.id);
@@ -775,7 +845,7 @@ describe('activityComments', () => {
     expect(edited.author.imageUrl).toBe(fileUrls.publicImage('o1', learner.id, 'ast_learner'));
     await service.postComment({ activityId: 'a1', parentId: root.id, body: 'reply' }, other);
     await service.remove(root.id, 'any', staff);
-    const { comments } = await service.activityComments('a1', learner);
+    const { rows: comments } = await service.activityComments('a1', FIRST_PAGE, learner);
     const placeholder = comments.find((c) => c.id === root.id);
     expect(placeholder?.author).toMatchObject({
       imageAssetId: 'ast_learner',
@@ -796,7 +866,7 @@ describe('activityComments', () => {
       learner,
     );
     await service.remove(root.id, 'any', learner);
-    expect((await service.activityComments('a1', learner)).comments).toHaveLength(0);
+    expect((await service.activityComments('a1', FIRST_PAGE, learner)).rows).toHaveLength(0);
   });
 
   it('never serves a removed reply', async () => {
@@ -810,7 +880,7 @@ describe('activityComments', () => {
       other,
     );
     await service.remove(reply.id, 'any', other);
-    const { comments } = await service.activityComments('a1', learner);
+    const { rows: comments } = await service.activityComments('a1', FIRST_PAGE, learner);
     expect(comments.map((c) => c.id)).toEqual([root.id]);
   });
 
@@ -827,8 +897,8 @@ describe('activityComments', () => {
     );
     await service.remove(root.id, 'any', staff);
 
-    expect((await service.activityComments('a1', learner)).comments).toHaveLength(2);
-    expect((await service.activityComments('a1', other)).comments).toHaveLength(0);
+    expect((await service.activityComments('a1', FIRST_PAGE, learner)).rows).toHaveLength(2);
+    expect((await service.activityComments('a1', FIRST_PAGE, other)).rows).toHaveLength(0);
   });
 
   it('serves reaction counts with the reader own kind marked', async () => {
@@ -841,11 +911,11 @@ describe('activityComments', () => {
     await service.setReaction(c.id, 'like', other);
     await service.setReaction(c.id, 'curious', staff);
 
-    const mine = (await service.activityComments('a1', learner)).comments[0];
+    const mine = (await service.activityComments('a1', FIRST_PAGE, learner)).rows[0];
     expect(mine?.reactions).toEqual({ like: 2, curious: 1 });
     expect(mine?.viewerReaction).toBe('like');
 
-    const theirs = (await service.activityComments('a1', staff)).comments[0];
+    const theirs = (await service.activityComments('a1', FIRST_PAGE, staff)).rows[0];
     expect(theirs?.reactions).toEqual({ like: 2, curious: 1 });
     expect(theirs?.viewerReaction).toBe('curious');
   });
@@ -857,7 +927,7 @@ describe('activityComments', () => {
       learner,
     );
     await service.setReaction(c.id, 'like', other);
-    const view = (await service.activityComments('a1', learner)).comments[0];
+    const view = (await service.activityComments('a1', FIRST_PAGE, learner)).rows[0];
     expect(view?.viewerReaction).toBeUndefined();
   });
 
@@ -869,7 +939,7 @@ describe('activityComments', () => {
     );
     await service.setReaction(c.id, 'like', learner);
     await setSettings(settings, 'c1', { reactions: false });
-    const view = (await service.activityComments('a1', learner)).comments[0];
+    const view = (await service.activityComments('a1', FIRST_PAGE, learner)).rows[0];
     expect(view?.reactions).toEqual({});
     expect(view?.viewerReaction).toBeUndefined();
   });
@@ -880,7 +950,9 @@ describe('activityComments', () => {
     await setSettings(s.settings, 'c1', { enabled: true });
     await s.service.postComment({ activityId: 'a1', parentId: null, body: 'hello' }, learner);
     fake.profiles.getOrgUserProfilesByIds = async () => [];
-    await expect(s.service.activityComments('a1', learner)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(s.service.activityComments('a1', FIRST_PAGE, learner)).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
   });
 });
 
@@ -1669,14 +1741,16 @@ describe('course access', () => {
     bar(reader.id, 'c1');
     bar(readerElsewhere.id, 'c1');
     bar(learner.id, 'c1');
-    await expect(service.activityComments('a1', reader)).resolves.toBeDefined();
+    await expect(service.activityComments('a1', FIRST_PAGE, reader)).resolves.toBeDefined();
     await expect(
       service.postComment({ activityId: 'a1', parentId: null, body: 'x' }, reader),
     ).resolves.toBeDefined();
-    await expect(service.activityComments('a1', readerElsewhere)).rejects.toBeInstanceOf(
+    await expect(
+      service.activityComments('a1', FIRST_PAGE, readerElsewhere),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(service.activityComments('a1', FIRST_PAGE, learner)).rejects.toBeInstanceOf(
       ForbiddenError,
     );
-    await expect(service.activityComments('a1', learner)).rejects.toBeInstanceOf(ForbiddenError);
   });
 });
 
@@ -1739,10 +1813,10 @@ describe('lesson comment moderation is courses:moderate on the comment’s cours
     const { service, settings } = await openCourse();
     await setSettings(settings, 'c1', { requireReview: true });
     await service.postComment({ activityId: 'a1', parentId: null, body: 'held' }, learner);
-    expect((await service.activityComments('a1', staff)).comments).toHaveLength(1);
-    expect((await service.activityComments('a1', moderator)).comments).toHaveLength(1);
-    expect((await service.activityComments('a1', elsewhere)).comments).toHaveLength(0);
-    expect((await service.activityComments('a1', other)).comments).toHaveLength(0);
+    expect((await service.activityComments('a1', FIRST_PAGE, staff)).rows).toHaveLength(1);
+    expect((await service.activityComments('a1', FIRST_PAGE, moderator)).rows).toHaveLength(1);
+    expect((await service.activityComments('a1', FIRST_PAGE, elsewhere)).rows).toHaveLength(0);
+    expect((await service.activityComments('a1', FIRST_PAGE, other)).rows).toHaveLength(0);
   });
 
   it('approves only for a moderator of the course', async () => {
@@ -1847,11 +1921,15 @@ describe('team on lesson comments', () => {
     );
     expect(basics.author).toMatchObject({ team: true, roleName: 'Instructor' });
     expect(grammar.author).toMatchObject({ team: false, roleName: null });
-    expect((await service.activityComments('a1', learner)).comments[0]?.author).toMatchObject({
+    expect(
+      (await service.activityComments('a1', FIRST_PAGE, learner)).rows[0]?.author,
+    ).toMatchObject({
       team: true,
       roleName: 'Instructor',
     });
-    expect((await service.activityComments('b1', learner)).comments[0]?.author).toMatchObject({
+    expect(
+      (await service.activityComments('b1', FIRST_PAGE, learner)).rows[0]?.author,
+    ).toMatchObject({
       team: false,
       roleName: null,
     });

@@ -58,7 +58,7 @@ export default async function DownloadDetailPage({
           >
             <div className="min-w-0">
               <div className="truncate text-[14.5px] font-medium">
-                {asset.displayName ?? `File ${i + 1}`}
+                {asset.displayName ?? asset.filename}
               </div>
             </div>
             <Button asChild variant="brand" size="pillSm" className="shrink-0">

@@ -1,6 +1,8 @@
-// Courses-page derivation. Pure functions over the server-fetched course list
-// and per-course progress, plus the URL vocabulary the toolbar writes into.
-import type { Completion, CourseSummaryVM } from "./types";
+// Courses-page derivation. Pure functions over the server-fetched course list,
+// plus the URL vocabulary the toolbar writes into.
+import type { CourseSummaryVM } from "./types";
+import type { CourseSummary } from "./api/types";
+import { adaptCourseSummary } from "./adapt";
 import { percentOf } from "./progress";
 
 export type CourseState = "in-progress" | "not-started" | "completed" | "expired";
@@ -61,12 +63,19 @@ export function dashboardHref(params: DashboardParams): string {
   return qs ? `/?${qs}` : "/";
 }
 
-export function toCourseView(course: CourseSummaryVM, completion: Completion): CourseView {
-  const statuses = Object.values(completion);
-  const done = statuses.filter((s) => s === "completed").length;
-  const started = statuses.filter((s) => s === "in-progress").length;
-  const percent = percentOf(done, started, course.lessonCount);
-  return { course, percent, done, state: stateOf(percent, done, started) };
+export interface LessonCounts {
+  completed: number;
+  inProgress: number;
+}
+
+export function toCourseView(course: CourseSummaryVM, lessons: LessonCounts): CourseView {
+  const percent = percentOf(lessons.completed, lessons.inProgress, course.lessonCount);
+  return {
+    course,
+    percent,
+    done: lessons.completed,
+    state: stateOf(percent, lessons.completed, lessons.inProgress),
+  };
 }
 
 function stateOf(percent: number, done: number, started: number): CourseState {
@@ -75,30 +84,35 @@ function stateOf(percent: number, done: number, started: number): CourseState {
   return "in-progress";
 }
 
-export function filterCourses(views: CourseView[], filter: FilterValue): CourseView[] {
-  if (filter === "inprogress") return views.filter((v) => v.state === "in-progress");
-  if (filter === "completed") return views.filter((v) => v.state === "completed");
-  return views;
+export const COURSES_PAGE_SIZE = 24;
+
+export interface CoursesListQuery {
+  sort: "-lastActivityAt" | "-progress" | "title";
+  progress?: "in_progress" | "completed";
 }
 
-/** "recent" is source order — the API already returns most-recent-first. */
-export function sortCourses(views: CourseView[], sort: SortValue): CourseView[] {
-  if (sort === "progress") return [...views].sort((a, b) => b.percent - a.percent);
-  if (sort === "title")
-    return [...views].sort((a, b) => a.course.title.localeCompare(b.course.title));
-  return views;
+const SORT_KEYS = {
+  recent: "-lastActivityAt",
+  progress: "-progress",
+  title: "title",
+} as const satisfies Record<SortValue, CoursesListQuery["sort"]>;
+
+const PROGRESS_FILTERS = {
+  all: undefined,
+  inprogress: "in_progress",
+  completed: "completed",
+} as const satisfies Record<FilterValue, CoursesListQuery["progress"]>;
+
+export function coursesQuery(params: DashboardParams): CoursesListQuery {
+  const progress = PROGRESS_FILTERS[params.filter];
+  return { sort: SORT_KEYS[params.sort], ...(progress && { progress }) };
 }
 
-export function countByState(views: CourseView[]): { inProgress: number; completed: number } {
-  return {
-    inProgress: views.filter((v) => v.state === "in-progress").length,
-    completed: views.filter((v) => v.state === "completed").length,
-  };
-}
-
-/** The resume hero's subject: the first course already under way. */
-export function pickHero(views: CourseView[]): CourseView | undefined {
-  return views.find((v) => v.state === "in-progress");
+export function courseViewOf(course: CourseSummary): CourseView {
+  return toCourseView(adaptCourseSummary(course), {
+    completed: course.completedActivities,
+    inProgress: course.inProgressActivities,
+  });
 }
 
 export function courseHref(courseId: string): string {

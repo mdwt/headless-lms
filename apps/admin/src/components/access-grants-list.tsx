@@ -26,7 +26,7 @@ const columns: ColumnDef<Entitlement, unknown>[] = [
     enableSorting: false,
     enableHiding: false,
     cell: ({ row }) => {
-      const person = personLines(row.original, "Student");
+      const person = personLines(row.original.person, "Student");
       return (
         <div className="flex flex-col">
           <span className="font-medium text-ink">{person.name}</span>

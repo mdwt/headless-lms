@@ -14,11 +14,13 @@ const cases: ToolCase[] = [
   },
   {
     tool: 'list_roles',
-    args: {},
+    args: { search: 'inst', level: 'course', team: 'true', sort: '-holders' },
     service: 'organizations.listRoles',
-    expected: [OWNER],
-    returns: [],
-    shown: { roles: [] },
+    expected: [
+      { page: 1, pageSize: 20, search: 'inst', level: 'course', team: true, sort: '-holders' },
+      OWNER,
+    ],
+    returns: { rows: [], total: 0, page: 1, pageSize: 20 },
   },
   {
     tool: 'delete_role',
@@ -29,11 +31,10 @@ const cases: ToolCase[] = [
   },
   {
     tool: 'list_person_roles',
-    args: { orgUserId: 'ou_9' },
+    args: { orgUserId: 'ou_9', page: 2 },
     service: 'organizations.listAssignments',
-    expected: ['ou_9', OWNER],
-    returns: [],
-    shown: { roles: [] },
+    expected: ['ou_9', { page: 2, pageSize: 20 }, OWNER],
+    returns: { rows: [], total: 0, page: 2, pageSize: 20 },
   },
   {
     tool: 'list_roles_on_content',

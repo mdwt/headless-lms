@@ -3,8 +3,14 @@ export { MemberReportServiceImpl } from './service.js';
 export type { MemberReportService, MemberReportRepository } from './ports.js';
 export type {
   CourseView,
-  Module,
   CourseProgressView,
+  CourseActivityCounts,
+  MemberCourseCounts,
+  MemberCourseRow,
+  MemberSummary,
+  MemberCourseView,
+  MemberDownloadRow,
+  MemberDownloadView,
   DirectoryEntry,
   DirectoryQuery,
   DirectoryRow,

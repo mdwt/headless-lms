@@ -1,6 +1,12 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
-import { DownloadIdParam, MemberDownload, MemberDownloads, refusals } from '../../schemas/index.js';
+import {
+  DownloadIdParam,
+  MemberDownload,
+  MemberDownloadsPage,
+  MemberDownloadsQuery,
+  refusals,
+} from '../../schemas/index.js';
 import type { Container } from '../../../app/container.js';
 import { resolveActor } from '../../scope.js';
 
@@ -20,12 +26,13 @@ export async function memberDownloadsRoutes(
       tags: ['Content'],
       summary: 'List the downloads you can open',
       description:
-        'For a member of the organization. Published downloads you hold, directly or through a bundle.',
-      response: { 200: MemberDownloads, ...refusals(403) },
+        'For a member of the organization. A page of the published downloads you hold, directly or through a bundle, each with the number of files you can download from it.',
+      querystring: MemberDownloadsQuery,
+      response: { 200: MemberDownloadsPage, ...refusals(400, 403) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return member.listDownloads(actor);
+      return member.listDownloads(req.query, actor);
     },
   });
 

@@ -41,6 +41,24 @@ export function permissionsOf(data: MyPermissions): Permissions {
   };
 }
 
+const TARGET_READERS: Record<"course" | "download" | "community" | "event", Permission[]> = {
+  course: ["courses:read"],
+  download: ["downloads:read"],
+  community: ["communities:read", "communities:moderate"],
+  event: ["events:read"],
+};
+
+export function readableTypes<T extends "course" | "download" | "community" | "event" | "bundle">(
+  permissions: Permissions,
+  types: readonly T[],
+): T[] {
+  return types.filter((type) =>
+    type === "bundle"
+      ? permissions.has("bundles:read")
+      : permissions.anywhereAny(TARGET_READERS[type as Exclude<T, "bundle">]),
+  );
+}
+
 export function permissionGroupLabel(group: string): string {
   return group.charAt(0).toUpperCase() + group.slice(1);
 }

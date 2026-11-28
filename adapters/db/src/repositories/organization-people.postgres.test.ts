@@ -158,6 +158,27 @@ describe.skipIf(!url)("people through organizations on Postgres", () => {
     await pool?.end();
   });
 
+  it("page a person's roles in the database, their org role first", async () => {
+    const actor = organizations.systemActor(orgs.a);
+    const adam = people.adam!.orgUserId;
+    const first = await organizations.listAssignments(adam, { page: 1, pageSize: 1 }, actor);
+    expect(first).toMatchObject({ total: 2, page: 1, pageSize: 1 });
+    expect(first.rows).toEqual([expect.objectContaining({ orgUserId: adam, contentId: null })]);
+    const second = await organizations.listAssignments(adam, { page: 2, pageSize: 1 }, actor);
+    expect(second.rows).toEqual([
+      expect.objectContaining({ roleKey: "instructor", contentId: course, contentType: "course" }),
+    ]);
+  });
+
+  it("count the holders of the roles on the page", async () => {
+    const actor = organizations.systemActor(orgs.a);
+    const page = await organizations.listRoles(
+      { page: 1, pageSize: 20, search: "instructor" },
+      actor,
+    );
+    expect(page.rows).toEqual([expect.objectContaining({ key: "instructor", holders: 1 })]);
+  });
+
   it("identity returns each person with their profile", async () => {
     const [isla] = await identity.getUsersByIds([people.isla!.userId, people.isla!.userId]);
     expect(isla).toMatchObject({
@@ -299,11 +320,17 @@ describe.skipIf(!url)("people through organizations on Postgres", () => {
     const ids = async (query: Partial<Parameters<typeof organizations.listTeam>[0]>) =>
       (await team(query)).rows.map((row) => row.id);
     const { adam, owner_a: owner, isla_a: isla } = people;
-    await expect(ids({ roleKey: "instructor" })).resolves.toEqual([
+    await expect(ids({ roleKey: ["instructor"] })).resolves.toEqual([
       adam!.orgUserId,
       isla!.orgUserId,
     ]);
-    await expect(ids({ status: "invited" })).resolves.toEqual([isla!.orgUserId]);
+    await expect(ids({ status: ["invited"] })).resolves.toEqual([isla!.orgUserId]);
+    await expect(ids({ status: ["active", "invited"] })).resolves.toHaveLength(3);
+    await expect(ids({ roleKey: ["instructor", "owner"], sort: "-name" })).resolves.toEqual([
+      owner!.orgUserId,
+      adam!.orgUserId,
+      isla!.orgUserId,
+    ]);
     await expect(ids({ search: "olivia" })).resolves.toEqual([owner!.orgUserId]);
     await expect(ids({ search: "isla" })).resolves.toEqual([isla!.orgUserId]);
     await expect(ids({ search: "moore" })).resolves.toEqual([]);
@@ -323,7 +350,7 @@ describe.skipIf(!url)("people through organizations on Postgres", () => {
       isla!.orgUserId,
     ]);
     await expect(ids({ sort: "status" })).resolves.toEqual([
-      ...(await ids({ status: "active" })).sort(),
+      ...(await ids({ status: ["active"] })).sort(),
       isla!.orgUserId,
     ]);
     await expect(ids({ sort: "joinedAt" })).resolves.toHaveLength(3);

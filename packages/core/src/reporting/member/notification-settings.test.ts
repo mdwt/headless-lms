@@ -56,6 +56,9 @@ function build(options: {
   const svc = new MemberReportServiceImpl({
     repo: {
       directory: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
+      courses: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
+      courseCounts: async () => ({ notStarted: 0, inProgress: 0, completed: 0 }),
+      downloads: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
       spaceMemberCounts: async () => ({}),
       eventAttendees: async () => ({ rows: [], total: 0, page: 1, pageSize: 10 }),
       eventFaces: async () => ({}),

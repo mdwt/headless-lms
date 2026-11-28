@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -9,9 +9,9 @@ import { toast } from "sonner";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { Field } from "@/components/forms/field";
 import { Input } from "@/components/ui/input";
-import type { BundleRow } from "@/lib/api/types";
+import type { BundleItem, BundleRow } from "@/lib/api/types";
 
-import { createBundleAction, updateBundleAction } from "../actions";
+import { bundleItemsAction, createBundleAction, updateBundleAction } from "../actions";
 import { ContentMultiSelect } from "./content-multi-select";
 
 const schema = z.object({
@@ -35,6 +35,8 @@ export function BundleFormDialog({
 }) {
   const isEdit = Boolean(bundle);
   const [pending, startTransition] = useTransition();
+  const [items, setItems] = useState<{ bundleId: string; rows: BundleItem[] } | null>(null);
+  const loadedItems = bundle && items?.bundleId === bundle.id ? items.rows : null;
 
   const {
     register,
@@ -53,7 +55,22 @@ export function BundleFormDialog({
   // identical data, and depending on it would wipe in-progress edits.
   useEffect(() => {
     if (!open) return;
-    reset({ name: bundle?.name ?? "", contentIds: bundle?.contentIds ?? [] });
+    reset({ name: bundle?.name ?? "", contentIds: [] });
+    if (!bundle) return;
+    let stale = false;
+    bundleItemsAction(bundle.id).then(
+      (rows) => {
+        if (stale) return;
+        setItems({ bundleId: bundle.id, rows });
+        reset({ name: bundle.name, contentIds: rows.map((item) => item.contentId) });
+      },
+      (err: Error) => {
+        if (!stale) toast.error("Couldn't load the bundle's content", { description: err.message });
+      },
+    );
+    return () => {
+      stale = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, bundle?.id]);
 
@@ -62,12 +79,13 @@ export function BundleFormDialog({
     startTransition(async () => {
       try {
         if (isEdit && bundle) {
-          const before = new Set(bundle.contentIds);
+          const current = (loadedItems ?? []).map((item) => item.contentId);
+          const before = new Set(current);
           const after = new Set(values.contentIds);
           await updateBundleAction(bundle.id, {
             name: name !== bundle.name ? name : undefined,
             addContentIds: values.contentIds.filter((id) => !before.has(id)),
-            removeContentIds: bundle.contentIds.filter((id) => !after.has(id)),
+            removeContentIds: current.filter((id) => !after.has(id)),
           });
         } else {
           await createBundleAction({ name, contentIds: values.contentIds });
@@ -90,6 +108,7 @@ export function BundleFormDialog({
       formId={FORM_ID}
       submitLabel={isEdit ? "Save" : "Create bundle"}
       pending={pending}
+      submitDisabled={isEdit && loadedItems === null}
     >
       <form id={FORM_ID} onSubmit={onSubmit} className="flex flex-col gap-5">
         <Field id="name" label="Name" required error={errors.name?.message}>
@@ -115,7 +134,8 @@ export function BundleFormDialog({
                 id="contentIds"
                 value={field.value}
                 onValueChange={field.onChange}
-                known={(bundle?.items ?? []).map((item) => ({
+                disabled={isEdit && loadedItems === null}
+                known={(loadedItems ?? []).map((item) => ({
                   id: item.contentId,
                   title: item.title,
                   type: item.type,

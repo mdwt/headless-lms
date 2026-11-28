@@ -11,6 +11,9 @@ import { Field } from "@/components/forms/field";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { useRemoteOptions } from "@/components/ui/use-remote-options";
+import { usePermissions } from "@/lib/auth/permissions-context";
+
+import { peopleOptions } from "@/components/people-options";
 
 import { searchPeopleAction } from "../../../settings/team/actions";
 import { addEventAttendeeAction } from "../../actions";
@@ -44,13 +47,9 @@ function AddAttendeeDialog({
     if (open) reset({ orgUserId: "" });
   }, [open, reset]);
 
+  const withoutAccessTo = usePermissions().has("access:read", eventId) ? eventId : undefined;
   const people = useRemoteOptions(
-    async (search) =>
-      (await searchPeopleAction(search, eventId)).map((p) => ({
-        value: p.id,
-        label: p.name,
-        description: p.email ?? undefined,
-      })),
+    async (search) => peopleOptions(await searchPeopleAction(search, withoutAccessTo)),
     open,
   );
 

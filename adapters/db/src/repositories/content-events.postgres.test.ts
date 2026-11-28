@@ -119,8 +119,15 @@ describe.skipIf(!url)("DrizzleContentRepository events on Postgres", () => {
     const latestFirst = await repo.listEvents(org, { page: 1, pageSize: 20, sort: "-startsAt" });
     expect(latestFirst.rows[0]?.title).toBe("Short call");
 
-    const canceled = await repo.listEvents(org, { page: 1, pageSize: 20, status: "canceled" });
+    const canceled = await repo.listEvents(org, { page: 1, pageSize: 20, status: ["canceled"] });
     expect(canceled.rows.map((row) => row.title)).toEqual(["Workshop"]);
+    const notCanceled = await repo.listEvents(org, {
+      page: 1,
+      pageSize: 20,
+      status: ["draft", "published"],
+    });
+    expect(notCanceled.rows.map((row) => row.title)).not.toContain("Workshop");
+    expect(notCanceled.total + canceled.total).toBe(latestFirst.total);
 
     const searched = await repo.listEvents(org, { page: 1, pageSize: 20, search: "office" });
     expect(searched.rows.map((row) => row.title)).toEqual(["Office hours"]);

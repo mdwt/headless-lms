@@ -15,7 +15,7 @@ export function panelFromParam(value: string | undefined): BuilderPanel | "none"
 export async function loadLesson(courseId: string, activityId: string) {
   await requireAuth();
   if (!(await getPermissions()).has("courses:write", courseId)) return null;
-  const activity = await serverApi.getActivity(courseId, activityId);
+  const activity = await serverApi.getCourseActivity(courseId, activityId);
   if (!activity) notFound();
   return activity;
 }
@@ -26,8 +26,8 @@ export async function loadActivity(courseId: string, activityId: string) {
 
   const [course, modules, activity] = await Promise.all([
     serverApi.getCourse(courseId),
-    serverApi.moduleTree(courseId),
-    serverApi.getActivity(courseId, activityId),
+    serverApi.courseOutline(courseId),
+    serverApi.getCourseActivity(courseId, activityId),
   ]);
   const parent = activity ? modules.find((m) => m.id === activity.moduleId) : undefined;
   if (!parent || !activity) notFound();

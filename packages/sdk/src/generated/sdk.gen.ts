@@ -169,6 +169,10 @@ import type {
   FlagMessageResponses,
   FlagPostErrors,
   FlagPostResponses,
+  GetActivityCommentSettingsErrors,
+  GetActivityCommentSettingsResponses,
+  GetActivityCommentSummaryErrors,
+  GetActivityCommentSummaryResponses,
   GetAppErrors,
   GetAppResponses,
   GetAssetErrors,
@@ -227,7 +231,11 @@ import type {
   GetMemberCommunityHomeResponses,
   GetMemberCommunityNotificationSettingsErrors,
   GetMemberCommunityNotificationSettingsResponses,
+  GetMemberCourseActivityErrors,
+  GetMemberCourseActivityResponses,
   GetMemberCourseErrors,
+  GetMemberCourseOutlineErrors,
+  GetMemberCourseOutlineResponses,
   GetMemberCourseProgressErrors,
   GetMemberCourseProgressResponses,
   GetMemberCourseResponses,
@@ -253,6 +261,8 @@ import type {
   GetMemberPushConfigResponses,
   GetMemberSpaceErrors,
   GetMemberSpaceResponses,
+  GetMemberSummaryErrors,
+  GetMemberSummaryResponses,
   GetMemberViewerErrors,
   GetMemberViewerResponses,
   GetMyPermissionsErrors,
@@ -356,8 +366,6 @@ import type {
   ListEventAttendeesResponses,
   ListEventsErrors,
   ListEventsResponses,
-  ListMemberActivitiesErrors,
-  ListMemberActivitiesResponses,
   ListMemberChatsErrors,
   ListMemberChatsResponses,
   ListMemberCoursesErrors,
@@ -374,8 +382,6 @@ import type {
   ListMemberEventsResponses,
   ListMemberModerationItemsErrors,
   ListMemberModerationItemsResponses,
-  ListMemberModulesErrors,
-  ListMemberModulesResponses,
   ListMemberNotificationsErrors,
   ListMemberNotificationsResponses,
   ListNotificationChannelsErrors,
@@ -812,11 +818,36 @@ export class Roles {
   /**
    * The organization's roles
    *
-   * Requires `roles:read`. Each role with its levels, permissions and the number of people who hold it.
+   * Requires `roles:read`. Each role with its levels, permissions and the number of people who hold it, searched by name and description.
    */
   public static listRoles<ThrowOnError extends boolean = false>(
+    parameters?: {
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      sort?: "name" | "-name" | "holders" | "-holders";
+      level?: "org" | "course" | "download" | "community" | "event";
+      team?: string;
+      givable?: string;
+    },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListRolesResponses, ListRolesErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "sort" },
+            { in: "query", key: "level" },
+            { in: "query", key: "team" },
+            { in: "query", key: "givable" },
+          ],
+        },
+      ],
+    );
     return (options?.client ?? client).get<
       ListRolesResponses,
       ListRolesErrors,
@@ -826,6 +857,7 @@ export class Roles {
       responseStyle: "data",
       url: "/api/organizations/roles",
       ...options,
+      ...params,
     });
   }
 
@@ -1025,7 +1057,7 @@ export class People {
         | "joinedAt"
         | "-joinedAt";
       roleKey?: string;
-      status?: "active" | "invited";
+      status?: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListTeamResponses, ListTeamErrors, ThrowOnError, "data"> {
@@ -1057,15 +1089,28 @@ export class People {
   /**
    * A person's roles
    *
-   * Requires `people:read`. Their org role and every role they hold on a content item.
+   * Requires `people:read`. Their org role first, then every role they hold on a content item, in the order they were given.
    */
   public static listPersonRoles<ThrowOnError extends boolean = false>(
     parameters: {
       orgUserId: string;
+      page?: number;
+      pageSize?: number;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListPersonRolesResponses, ListPersonRolesErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "orgUserId" }] }]);
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "orgUserId" },
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+          ],
+        },
+      ],
+    );
     return (options?.client ?? client).get<
       ListPersonRolesResponses,
       ListPersonRolesErrors,
@@ -2213,11 +2258,28 @@ export class Notifications {
   /**
    * List the devices you registered for push notifications
    *
-   * For anyone signed in to the organization. Each app install or browser that registered, most recently seen first. A device not seen for 30 days receives no push until it registers again.
+   * For anyone signed in to the organization. A page of the app installs and browsers that registered, most recently seen first by default. A device not seen for 30 days receives no push until it registers again.
    */
   public static listMemberDevices<ThrowOnError extends boolean = false>(
+    parameters?: {
+      page?: number;
+      pageSize?: number;
+      sort?: "lastSeenAt" | "-lastSeenAt" | "createdAt" | "-createdAt";
+    },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListMemberDevicesResponses, ListMemberDevicesErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "sort" },
+          ],
+        },
+      ],
+    );
     return (options?.client ?? client).get<
       ListMemberDevicesResponses,
       ListMemberDevicesErrors,
@@ -2227,6 +2289,7 @@ export class Notifications {
       responseStyle: "data",
       url: "/api/member/devices",
       ...options,
+      ...params,
     });
   }
 
@@ -2530,7 +2593,7 @@ export class Content {
         | "-createdAt"
         | "updatedAt"
         | "-updatedAt";
-      status?: "draft" | "published";
+      status?: string;
       category?: string;
     },
     options?: Options<never, ThrowOnError>,
@@ -2781,7 +2844,7 @@ export class Content {
         | "-createdAt"
         | "updatedAt"
         | "-updatedAt";
-      status?: "draft" | "published";
+      status?: string;
       category?: string;
     },
     options?: Options<never, ThrowOnError>,
@@ -3152,7 +3215,7 @@ export class Content {
   /**
    * List bundles
    *
-   * Requires `bundles:read`.
+   * Requires `bundles:read`. Each bundle with `itemCount`, the number of products in it.
    */
   public static listBundles<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -3439,11 +3502,44 @@ export class Content {
   /**
    * List the courses you can open
    *
-   * For a member of the organization. Published courses you hold, directly or through a bundle.
+   * For a member of the organization. A page of the published courses you hold, directly or through a bundle, each with its published lessons and how many you completed and started.
    */
   public static listMemberCourses<ThrowOnError extends boolean = false>(
+    parameters?: {
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      sort?:
+        | "title"
+        | "-title"
+        | "category"
+        | "-category"
+        | "progress"
+        | "-progress"
+        | "lastActivityAt"
+        | "-lastActivityAt"
+        | "createdAt"
+        | "-createdAt"
+        | "updatedAt"
+        | "-updatedAt";
+      progress?: "not_started" | "in_progress" | "completed";
+    },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListMemberCoursesResponses, ListMemberCoursesErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "sort" },
+            { in: "query", key: "progress" },
+          ],
+        },
+      ],
+    );
     return (options?.client ?? client).get<
       ListMemberCoursesResponses,
       ListMemberCoursesErrors,
@@ -3452,6 +3548,27 @@ export class Content {
     >({
       responseStyle: "data",
       url: "/api/member/courses",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Get your learning summary
+   *
+   * For a member of the organization. How many of the published courses you hold are not started, in progress and completed, by the same rules as the `progress` filter on your course list.
+   */
+  public static getMemberSummary<ThrowOnError extends boolean = false>(
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<GetMemberSummaryResponses, GetMemberSummaryErrors, ThrowOnError, "data"> {
+    return (options?.client ?? client).get<
+      GetMemberSummaryResponses,
+      GetMemberSummaryErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/member/summary",
       ...options,
     });
   }
@@ -3482,55 +3599,82 @@ export class Content {
   }
 
   /**
-   * List the modules and activities of a course you can open
+   * Get the outline of a course you can open
    *
-   * For a member of the organization who holds the course, or holds `courses:read` on it. Published activities only. 404 otherwise.
+   * For a member of the organization who holds the course, or holds `courses:read` on it. The course's modules in order, each with its published activities in order. Each activity carries only the settings keys asked for and no file links; settings that are not an object come back as null. Read one activity for its whole settings. 404 otherwise.
    */
-  public static listMemberModules<ThrowOnError extends boolean = false>(
+  public static getMemberCourseOutline<ThrowOnError extends boolean = false>(
     parameters: {
       courseId: string;
+      keys: string;
     },
     options?: Options<never, ThrowOnError>,
-  ): RequestResult<ListMemberModulesResponses, ListMemberModulesErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "courseId" }] }]);
+  ): RequestResult<
+    GetMemberCourseOutlineResponses,
+    GetMemberCourseOutlineErrors,
+    ThrowOnError,
+    "data"
+  > {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "courseId" },
+            { in: "query", key: "keys" },
+          ],
+        },
+      ],
+    );
     return (options?.client ?? client).get<
-      ListMemberModulesResponses,
-      ListMemberModulesErrors,
+      GetMemberCourseOutlineResponses,
+      GetMemberCourseOutlineErrors,
       ThrowOnError,
       "data"
     >({
       responseStyle: "data",
-      url: "/api/member/courses/{courseId}/modules",
+      url: "/api/member/courses/{courseId}/outline",
       ...options,
       ...params,
     });
   }
 
   /**
-   * List the published activities of a course you can open
+   * Get one activity of a course you can open
    *
-   * For a member of the organization who holds the course, or holds `courses:read` on it. 404 otherwise.
+   * For a member of the organization who holds the course, or holds `courses:read` on it. The published activity with its whole settings and the file links of the files it shows. 404 when the course does not open for you or has no such published activity.
    */
-  public static listMemberActivities<ThrowOnError extends boolean = false>(
+  public static getMemberCourseActivity<ThrowOnError extends boolean = false>(
     parameters: {
       courseId: string;
+      activityId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<
-    ListMemberActivitiesResponses,
-    ListMemberActivitiesErrors,
+    GetMemberCourseActivityResponses,
+    GetMemberCourseActivityErrors,
     ThrowOnError,
     "data"
   > {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "courseId" }] }]);
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "courseId" },
+            { in: "path", key: "activityId" },
+          ],
+        },
+      ],
+    );
     return (options?.client ?? client).get<
-      ListMemberActivitiesResponses,
-      ListMemberActivitiesErrors,
+      GetMemberCourseActivityResponses,
+      GetMemberCourseActivityErrors,
       ThrowOnError,
       "data"
     >({
       responseStyle: "data",
-      url: "/api/member/courses/{courseId}/activities",
+      url: "/api/member/courses/{courseId}/activities/{activityId}",
       ...options,
       ...params,
     });
@@ -3539,11 +3683,38 @@ export class Content {
   /**
    * List the downloads you can open
    *
-   * For a member of the organization. Published downloads you hold, directly or through a bundle.
+   * For a member of the organization. A page of the published downloads you hold, directly or through a bundle, each with the number of files you can download from it.
    */
   public static listMemberDownloads<ThrowOnError extends boolean = false>(
+    parameters?: {
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      sort?:
+        | "title"
+        | "-title"
+        | "category"
+        | "-category"
+        | "createdAt"
+        | "-createdAt"
+        | "updatedAt"
+        | "-updatedAt";
+    },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListMemberDownloadsResponses, ListMemberDownloadsErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "sort" },
+          ],
+        },
+      ],
+    );
     return (options?.client ?? client).get<
       ListMemberDownloadsResponses,
       ListMemberDownloadsErrors,
@@ -3553,6 +3724,7 @@ export class Content {
       responseStyle: "data",
       url: "/api/member/downloads",
       ...options,
+      ...params,
     });
   }
 
@@ -4073,7 +4245,7 @@ export class Communities {
         | "-createdAt"
         | "updatedAt"
         | "-updatedAt";
-      status?: "draft" | "published";
+      status?: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListCommunitiesResponses, ListCommunitiesErrors, ThrowOnError, "data"> {
@@ -5255,9 +5427,9 @@ export class Communities {
   }
 
   /**
-   * Summarize what awaits moderation in a community
+   * Summarize a community
    *
-   * Requires `communities:moderate` on the community, as a member of it. For each space you can open, how many posts await review and how many posts and comments carry open flags, and how many messages carry open flags.
+   * Requires one of `communities:read`, `communities:moderate`. How many spaces the community has. For a holder of `communities:moderate` who is a member of the community, also what awaits moderation: for each space they can open, how many posts await review and how many posts and comments carry open flags, and how many messages carry open flags; otherwise `moderation` is null. 404 for an unknown community.
    */
   public static getCommunitySummary<ThrowOnError extends boolean = false>(
     parameters: {
@@ -6268,9 +6440,9 @@ export class Communities {
 
 export class Reporting {
   /**
-   * How many people have access to a download
+   * Summarize a download
    *
-   * Requires `access:read`. The people with active access to the download, directly or through a bundle.
+   * Requires `access:read` or `downloads:read` on the download. The people with active access to it, directly or through a bundle (with `access:read`), and the number and total size of its files (with `downloads:read`); a part the caller cannot read is null. 404 for an unknown download.
    */
   public static getDownloadSummary<ThrowOnError extends boolean = false>(
     parameters: {
@@ -6519,7 +6691,7 @@ export class Events {
       page?: number;
       pageSize?: number;
       search?: string;
-      status?: "draft" | "published" | "canceled";
+      status?: string;
       from?: string;
       to?: string;
       sort?: "startsAt" | "-startsAt" | "title" | "-title";
@@ -9941,11 +10113,13 @@ export class Discussion {
   /**
    * Read an activity's comments
    *
-   * For anyone who can open the course: through a grant, or with `courses:read` on it. Returns the activity's resolved comment settings with the comments; removed comments keep their place without their body.
+   * For anyone who can open the course: through a grant, or with `courses:read` on it. Pages by top-level comment, oldest first. Each page carries its top-level comments and all of their replies; `total` counts top-level comments. Removed comments keep their place without their body. Empty when comments are off on the activity.
    */
   public static listActivityComments<ThrowOnError extends boolean = false>(
     parameters: {
       activityId: string;
+      page?: number;
+      pageSize?: number;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<
@@ -9954,7 +10128,18 @@ export class Discussion {
     ThrowOnError,
     "data"
   > {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "activityId" }] }]);
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "activityId" },
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+          ],
+        },
+      ],
+    );
     return (options?.client ?? client).get<
       ListActivityCommentsResponses,
       ListActivityCommentsErrors,
@@ -10008,6 +10193,66 @@ export class Discussion {
         ...options?.headers,
         ...params.headers,
       },
+    });
+  }
+
+  /**
+   * An activity's comment settings
+   *
+   * For anyone who can open the course: through a grant, or with `courses:read` on it. The course's comment settings with the activity's own rule applied: `enabled` says whether comments are on for this activity.
+   */
+  public static getActivityCommentSettings<ThrowOnError extends boolean = false>(
+    parameters: {
+      activityId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<
+    GetActivityCommentSettingsResponses,
+    GetActivityCommentSettingsErrors,
+    ThrowOnError,
+    "data"
+  > {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "activityId" }] }]);
+    return (options?.client ?? client).get<
+      GetActivityCommentSettingsResponses,
+      GetActivityCommentSettingsErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/member/activities/{activityId}/comment-settings",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * An activity's comment summary
+   *
+   * For anyone who can open the course: through a grant, or with `courses:read` on it. How many comments and replies on the activity you can read.
+   */
+  public static getActivityCommentSummary<ThrowOnError extends boolean = false>(
+    parameters: {
+      activityId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<
+    GetActivityCommentSummaryResponses,
+    GetActivityCommentSummaryErrors,
+    ThrowOnError,
+    "data"
+  > {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "activityId" }] }]);
+    return (options?.client ?? client).get<
+      GetActivityCommentSummaryResponses,
+      GetActivityCommentSummaryErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/member/activities/{activityId}/comment-summary",
+      ...options,
+      ...params,
     });
   }
 
@@ -10776,7 +11021,7 @@ export class Entitlements {
         | "-email"
         | "title"
         | "-title";
-      status?: "active" | "expired" | "revoked";
+      status?: string;
       source?: string;
       orgUserId?: string;
       contentId?: string;
@@ -10908,15 +11153,27 @@ export class Automations {
   /**
    * List automations
    *
-   * Requires `automations:read`. Optionally only workflows or only webhooks, searched by name and description.
+   * Requires `automations:read`. Optionally only workflows or only webhooks, only enabled or disabled ones, or only those with a trigger; searched by name and description. Sorted by name, first trigger, number of steps or date.
    */
   public static listAutomations<ThrowOnError extends boolean = false>(
     parameters?: {
       page?: number;
       pageSize?: number;
       search?: string;
-      sort?: "name" | "-name" | "createdAt" | "-createdAt" | "updatedAt" | "-updatedAt";
+      sort?:
+        | "name"
+        | "-name"
+        | "createdAt"
+        | "-createdAt"
+        | "updatedAt"
+        | "-updatedAt"
+        | "trigger"
+        | "-trigger"
+        | "steps"
+        | "-steps";
       kind?: "workflow" | "webhook";
+      enabled?: string;
+      trigger?: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListAutomationsResponses, ListAutomationsErrors, ThrowOnError, "data"> {
@@ -10930,6 +11187,8 @@ export class Automations {
             { in: "query", key: "search" },
             { in: "query", key: "sort" },
             { in: "query", key: "kind" },
+            { in: "query", key: "enabled" },
+            { in: "query", key: "trigger" },
           ],
         },
       ],
@@ -11170,7 +11429,7 @@ export class Automations {
       page?: number;
       pageSize?: number;
       sort?: "startedAt" | "-startedAt" | "finishedAt" | "-finishedAt" | "status" | "-status";
-      status?: "running" | "completed" | "failed";
+      status?: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListAutomationRunsResponses, ListAutomationRunsErrors, ThrowOnError, "data"> {
@@ -11240,14 +11499,24 @@ export class Automations {
   /**
    * List the organization's webhooks
    *
-   * Requires `automations:read`. Searched by URL and description. Signing secrets are not included.
+   * Requires `automations:read`. Searched by URL and description, filtered by enabled state and event, sorted by URL, number of events or date. Signing secrets are not included.
    */
   public static listWebhooks<ThrowOnError extends boolean = false>(
     parameters?: {
       page?: number;
       pageSize?: number;
       search?: string;
-      sort?: "url" | "-url" | "createdAt" | "-createdAt" | "updatedAt" | "-updatedAt";
+      sort?:
+        | "url"
+        | "-url"
+        | "createdAt"
+        | "-createdAt"
+        | "updatedAt"
+        | "-updatedAt"
+        | "events"
+        | "-events";
+      enabled?: string;
+      event?: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListWebhooksResponses, ListWebhooksErrors, ThrowOnError, "data"> {
@@ -11260,6 +11529,8 @@ export class Automations {
             { in: "query", key: "pageSize" },
             { in: "query", key: "search" },
             { in: "query", key: "sort" },
+            { in: "query", key: "enabled" },
+            { in: "query", key: "event" },
           ],
         },
       ],
@@ -11824,11 +12095,30 @@ export class Access {
   /**
    * Apps connected to this organization as you
    *
-   * Any active member of the organization. The apps you connected to this organization, each with the scopes you granted and when.
+   * Any active member of the organization. The apps you connected to this organization, each with the scopes you granted and when. Searched by app name.
    */
   public static listConnectedApps<ThrowOnError extends boolean = false>(
+    parameters?: {
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      sort?: "name" | "-name" | "connectedAt" | "-connectedAt";
+    },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListConnectedAppsResponses, ListConnectedAppsErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "sort" },
+          ],
+        },
+      ],
+    );
     return (options?.client ?? client).get<
       ListConnectedAppsResponses,
       ListConnectedAppsErrors,
@@ -11838,6 +12128,7 @@ export class Access {
       responseStyle: "data",
       url: "/api/access/connected-apps",
       ...options,
+      ...params,
     });
   }
 
@@ -11869,11 +12160,38 @@ export class Access {
   /**
    * Your API keys for this organization
    *
-   * Requires `api_keys:read`. Your keys for this organization with their role and expiry. The key itself is never returned again after it is created.
+   * Requires `api_keys:read`. Your keys for this organization with their role and expiry, searched by name. The key itself is never returned again after it is created.
    */
   public static listApiKeys<ThrowOnError extends boolean = false>(
+    parameters?: {
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      sort?:
+        | "name"
+        | "-name"
+        | "createdAt"
+        | "-createdAt"
+        | "lastUsedAt"
+        | "-lastUsedAt"
+        | "expiresAt"
+        | "-expiresAt";
+    },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListApiKeysResponses, ListApiKeysErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "sort" },
+          ],
+        },
+      ],
+    );
     return (options?.client ?? client).get<
       ListApiKeysResponses,
       ListApiKeysErrors,
@@ -11883,6 +12201,7 @@ export class Access {
       responseStyle: "data",
       url: "/api/access/api-keys",
       ...options,
+      ...params,
     });
   }
 
@@ -11932,11 +12251,30 @@ export class Access {
   /**
    * The roles you can put on an API key
    *
-   * Requires `api_keys:write`. The organization's roles whose every permission you hold somewhere.
+   * Requires `api_keys:write`. The organization's roles whose every permission you hold somewhere, searched by name and description.
    */
   public static listApiKeyRoles<ThrowOnError extends boolean = false>(
+    parameters?: {
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      sort?: "name" | "-name";
+    },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListApiKeyRolesResponses, ListApiKeyRolesErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "sort" },
+          ],
+        },
+      ],
+    );
     return (options?.client ?? client).get<
       ListApiKeyRolesResponses,
       ListApiKeyRolesErrors,
@@ -11946,6 +12284,7 @@ export class Access {
       responseStyle: "data",
       url: "/api/access/api-keys/roles",
       ...options,
+      ...params,
     });
   }
 

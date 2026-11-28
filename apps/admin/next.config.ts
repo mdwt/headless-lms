@@ -18,6 +18,41 @@ const nextConfig: NextConfig = {
         destination: "/courses/:courseId/content",
         permanent: false,
       },
+      {
+        source: "/downloads/:downloadId",
+        destination: "/downloads/:downloadId/assets",
+        permanent: false,
+      },
+      {
+        source: "/settings",
+        destination: "/settings/general",
+        permanent: false,
+      },
+      {
+        source: "/events/:eventId",
+        destination: "/events/:eventId/details",
+        permanent: false,
+      },
+      {
+        source: "/communities/:communityId",
+        destination: "/communities/:communityId/spaces",
+        permanent: false,
+      },
+      {
+        source: "/communities/:communityId/spaces/:spaceId",
+        destination: "/communities/:communityId/spaces/:spaceId/settings",
+        permanent: false,
+      },
+      {
+        source: "/automations",
+        destination: "/automations/workflows",
+        permanent: false,
+      },
+      {
+        source: "/automations/webhooks/:webhookId",
+        destination: "/automations/webhooks/:webhookId/settings",
+        permanent: false,
+      },
     ];
   },
 };

@@ -62,7 +62,9 @@ function moderationItem<P extends z.ZodTypeAny>(person: P) {
       kind: z.literal('flagged_message'),
       spaceId: z.null(),
       message: MessageView,
-      chat: Chat,
+      chat: Chat.extend({
+        memberCount: z.number().int().describe('People in the chat who have not left it.'),
+      }),
       ...base,
     }),
   ]);
@@ -74,17 +76,25 @@ export const MemberModerationItem = moderationItem(commentAuthorSchema);
 export const MemberModerationItemsPage = paginated(MemberModerationItem);
 
 export const CommunitySummary = z.object({
-  moderation: z.object({
-    spaces: z
-      .array(
-        z.object({
-          spaceId: z.string(),
-          pendingPosts: z.number().int(),
-          flaggedPosts: z.number().int(),
-          flaggedComments: z.number().int(),
-        }),
-      )
-      .describe('For each space you can open: posts awaiting review, and posts and comments with open flags.'),
-    flaggedMessages: z.number().int().describe('Messages with open flags in the community.'),
-  }),
+  spaces: z.number().int().describe('Spaces in the community.'),
+  moderation: z
+    .object({
+      spaces: z
+        .array(
+          z.object({
+            spaceId: z.string(),
+            pendingPosts: z.number().int(),
+            flaggedPosts: z.number().int(),
+            flaggedComments: z.number().int(),
+          }),
+        )
+        .describe(
+          'For each space you can open: posts awaiting review, and posts and comments with open flags.',
+        ),
+      flaggedMessages: z.number().int().describe('Messages with open flags in the community.'),
+    })
+    .nullable()
+    .describe(
+      'Null unless you hold `communities:moderate` on the community and are a member of it.',
+    ),
 });

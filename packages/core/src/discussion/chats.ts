@@ -132,7 +132,12 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     };
     const saved = await this.uow.run(async ({ discussion, outbox }) => {
       await discussion.lockDirectPair(orgId, input.communityId, actor.id, input.orgUserId);
-      const existing = await discussion.findDirectChat(orgId, input.communityId, actor.id, input.orgUserId);
+      const existing = await discussion.findDirectChat(
+        orgId,
+        input.communityId,
+        actor.id,
+        input.orgUserId,
+      );
       if (existing) {
         const users = await discussion.chatParticipants(orgId, existing.id);
         const rejoin = users.some((user) => user.orgUserId === actor.id && user.leftAt !== null);
@@ -140,7 +145,16 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
           user.orgUserId === actor.id ? { ...user, leftAt: null } : user,
         );
         if (first) {
-          await this.assertMaySend(discussion, orgId, actor, existing, present, settings, first, teams);
+          await this.assertMaySend(
+            discussion,
+            orgId,
+            actor,
+            existing,
+            present,
+            settings,
+            first,
+            teams,
+          );
         }
         if (rejoin) {
           await discussion.joinChat(
@@ -873,7 +887,12 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     const summaries = await this.repo.chatSummaries(orgId, [
       ...new Set(messages.map((message) => message.chatId)),
     ]);
-    const byChat = new Map(summaries.map((summary) => [summary.chat.id, summary.chat]));
+    const byChat = new Map(
+      summaries.map((summary) => [
+        summary.chat.id,
+        { ...summary.chat, memberCount: summary.participantIds.length },
+      ]),
+    );
     const views = await this.withSenders(orgId, actor, messages);
     return views.flatMap((message) => {
       const chat = byChat.get(message.chatId);

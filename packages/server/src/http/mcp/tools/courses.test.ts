@@ -10,11 +10,11 @@ const cases: ToolCase[] = [
     expected: [{ page: 2, pageSize: 20 }, OWNER],
   },
   {
-    tool: 'list_modules',
-    args: { courseId: 'crs_1' },
-    service: 'content.listCourseModules',
-    expected: ['crs_1', OWNER],
-    returns: [{ id: 'mod_1' }],
+    tool: 'get_course_outline',
+    args: { courseId: 'crs_1', keys: 'title,published' },
+    service: 'content.getCourseOutline',
+    expected: ['crs_1', ['title', 'published'], OWNER],
+    returns: [{ id: 'mod_1', activities: [] }],
   },
   {
     tool: 'create_course',
@@ -75,7 +75,7 @@ describe('course tools', () => {
   it('declare their operation and hints', () => {
     expect(toolSpecs(courseTools)).toEqual([
       ['list_courses', 'read', true, false],
-      ['list_modules', 'read', true, false],
+      ['get_course_outline', 'read', true, false],
       ['create_course', 'write', false, false],
       ['update_course', 'write', true, false],
       ['update_course_settings', 'write', true, false],

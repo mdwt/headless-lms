@@ -720,25 +720,25 @@ function harness(options?: {
     },
     authors: outsideTx('authors', authors),
     profiles: profileReader(async (_orgId, orgUserIds) =>
-        Object.fromEntries(
-          orgUserIds.map((id) => [
+      Object.fromEntries(
+        orgUserIds.map((id) => [
+          id,
+          {
             id,
-            {
-              id,
-              status: 'active' as const,
-              bio: null,
-              firstName: id,
-              lastName: null,
-              email: `${id}@example.com`,
-              image: null,
-              displayName: id === member.id ? 'Sarah' : null,
-              headline: null,
-              imageAssetOrgId: id === member.id ? 'org_elsewhere' : id === other.id ? ORG : null,
-              imageAssetId:
-                id === member.id ? 'ast_photo' : id === other.id ? 'ast_other_photo' : null,
-            },
-          ]),
-        ),
+            status: 'active' as const,
+            bio: null,
+            firstName: id,
+            lastName: null,
+            email: `${id}@example.com`,
+            image: null,
+            displayName: id === member.id ? 'Sarah' : null,
+            headline: null,
+            imageAssetOrgId: id === member.id ? 'org_elsewhere' : id === other.id ? ORG : null,
+            imageAssetId:
+              id === member.id ? 'ast_photo' : id === other.id ? 'ast_other_photo' : null,
+          },
+        ]),
+      ),
     ),
     images: outsideTx('images', {
       fileLinks: async (_orgId: string, files: readonly FileLinkRequest[]) =>
@@ -1669,6 +1669,7 @@ describe('chats', () => {
     expect(queue.map((entry) => entry.message.attachments)).toEqual([
       [{ assetId: 'asset_2', url: signedLink('asset_2') }],
     ]);
+    expect(queue.map((entry) => entry.chat.memberCount)).toEqual([3]);
     dropMember(other.id);
     await expect(svc.messages(chat.id, { page: 1, pageSize: 20 }, other)).rejects.toThrow(
       'You are not a member of this community',

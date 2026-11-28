@@ -14,10 +14,10 @@ import type {
   ListCommentsResponse,
   GetBundleResponse,
   GetCommunityAnalyticsResponse,
-  GetCommunityMessageQueueResponse,
   GetCommunityNotificationCategoriesResponse,
   GetCommunityResponse,
   GetDownloadResponse,
+  GetDownloadSummaryResponse,
   GetEventAnalyticsResponse,
   GetEventResponse,
   GetCourseAnalyticsResponse,
@@ -27,9 +27,11 @@ import type {
   GetStudentResponse,
   GetWebhookResponse,
   GrantEntitlementResponse,
-  GetActivityResponse,
+  GetCourseActivityResponse,
+  GetCourseOutlineResponse,
+  GetCourseSummaryResponse,
+  CreateModuleResponse,
   ListActivityAssetsResponse,
-  ListActivityOutlineResponse,
   ListAssetsResponse,
   ListAutomationActionsResponse,
   ListAutomationRunsResponse,
@@ -45,7 +47,11 @@ import type {
   ListCommunityMembersResponse,
   ListCourseLearnersData,
   ListCourseLearnersResponse,
-  ListCommunitySpaceRosterResponse,
+  ListCommunitySpaceMembersResponse,
+  GetCommunitySpaceSummaryResponse,
+  GetCommunitySummaryResponse,
+  ListCommunityModerationItemsData,
+  ListCommunityModerationItemsResponse,
   ListCommunitySpacesResponse,
   ListNotificationTypesResponse,
   ListCoursesResponse,
@@ -56,9 +62,9 @@ import type {
   ListEventAttendeesResponse,
   ListEventsResponse,
   ListTeamResponse,
+  ListRolesData,
   ListRolesResponse,
   ListRolesOnResponse,
-  ListModulesResponse,
   ListStudentsResponse,
   RequestUploadResponse,
   UpdateCourseSettingsResponse,
@@ -66,10 +72,10 @@ import type {
 
 // --- entities (straight from the SDK responses) ----------------------------
 
-export type ConnectedApp = ListConnectedAppsResponse[number];
-export type OrgApp = ListAppsResponse[number];
-export type ApiKeySummary = ListApiKeysResponse[number];
-export type ApiKeyRole = ListApiKeyRolesResponse[number];
+export type ConnectedApp = ListConnectedAppsResponse["rows"][number];
+export type OrgApp = ListAppsResponse["rows"][number];
+export type ApiKeySummary = ListApiKeysResponse["rows"][number];
+export type ApiKeyRole = ListApiKeyRolesResponse["rows"][number];
 
 export type Course = GetCourseResponse;
 export type CourseStatus = Course["status"];
@@ -80,6 +86,7 @@ export type Download = GetDownloadResponse;
 export type DownloadStatus = Download["status"];
 /** A download's file as the API serves it: the link row with its file's name, type, size and URL. */
 export type DownloadAsset = ListDownloadAssetsResponse[number];
+export type DownloadSummary = GetDownloadSummaryResponse;
 
 export type EventItem = GetEventResponse;
 export type EventStatus = EventItem["status"];
@@ -94,22 +101,19 @@ export type EventAnalytics = GetEventAnalyticsResponse;
 
 export type Bundle = GetBundleResponse;
 /** Bare bundle→content link row, exactly as the API stores it. */
-export type BundleItem = ListBundleItemsResponse[number];
-/** A bundle as the list serves it, with what it contains, plus those items' ids. */
-export type BundleRow = ListBundlesResponse["rows"][number] & { contentIds: string[] };
+export type BundleItem = ListBundleItemsResponse["rows"][number];
+export type BundleRow = ListBundlesResponse["rows"][number];
 
-export type Module = ListModulesResponse[number];
+export type Module = CreateModuleResponse[number];
 
 /**
  * An activity as the API serves it: a row whose content-specific data lives in
  * the opaque `settings` blob, with `assetUrls` for the files it links.
  */
-export type Activity = GetActivityResponse;
+export type Activity = GetCourseActivityResponse;
 export type ActivityAssetLink = ListActivityAssetsResponse[number];
-export type ActivityNode = ListActivityOutlineResponse[number];
-
-/** The module→activity tree, composed client-side from the modules and the outline. */
-export type ModuleTree = Module & { activities: ActivityNode[] };
+export type ModuleTree = GetCourseOutlineResponse[number];
+export type ActivityNode = ModuleTree["activities"][number];
 
 /**
  * The activity's authored content, stored inside `settings.content`. `config`
@@ -166,17 +170,16 @@ export type EntitlementStatus = EntitlementGrant["status"] | "expired";
 /** The type of a single grantable, bundleable content item. */
 export type ContentType = "course" | "download" | "community" | "event";
 
-/** A grant row with its derived status and the id of what it opens. */
-export type Entitlement = Omit<EntitlementGrant, "status"> & {
-  status: EntitlementStatus;
-  content: { id: string; type: ContentType | "bundle"; title: string };
-};
+export type Entitlement = Omit<EntitlementGrant, "status"> & { status: EntitlementStatus };
+export type GrantTarget = EntitlementGrant["target"];
+export type TargetType = GrantTarget["type"];
 
 export type Member = ListTeamResponse["rows"][number];
 export type MemberStatus = Member["status"];
 export type ItemRole = Member["items"][number];
-export type OrgRole = ListRolesResponse[number];
-export type RoleOnItem = ListRolesOnResponse[number];
+export type OrgRole = ListRolesResponse["rows"][number];
+export type RolesQuery = NonNullable<ListRolesData["query"]>;
+export type RoleOnItem = ListRolesOnResponse["rows"][number];
 
 export type OverviewStats = GetOverviewResponse;
 export type EnrollmentSeries = GetEnrollmentSeriesResponse;
@@ -186,7 +189,8 @@ export type CourseActivityEngagement = CourseAnalytics["activities"][number];
 export type CourseLearnersPage = ListCourseLearnersResponse;
 export type CourseLearner = CourseLearnersPage["rows"][number];
 export type CourseLearnerSort = NonNullable<ListCourseLearnersData["query"]>["sort"] & string;
-export type LearnerCounts = CourseLearnersPage["counts"];
+export type CourseSummary = GetCourseSummaryResponse;
+export type LearnerCounts = NonNullable<CourseSummary["learners"]>;
 export type StudentAnalytics = GetStudentAnalyticsResponse;
 export type StudentCourseProgress = StudentAnalytics["courses"][number];
 
@@ -195,7 +199,7 @@ export type StudentCourseProgress = StudentAnalytics["courses"][number];
 // --- integrations -----------------------------------------------------------
 
 export type AvailableIntegration = ListAvailableIntegrationsResponse[number];
-export type IntegrationConnection = ListConnectionsResponse[number];
+export type IntegrationConnection = ListConnectionsResponse["rows"][number];
 export type IntegrationStatus = "connected" | "inactive" | "not_connected";
 
 // --- automations ------------------------------------------------------------
@@ -249,39 +253,16 @@ export type SpaceSettings = Space["settings"];
 export type SpaceTopic = Space["topics"][number];
 export type SpaceLinkRow = Space["links"][number];
 
-export type SpaceRosterPage = ListCommunitySpaceRosterResponse;
-export type SpaceRosterEntry = SpaceRosterPage["rows"][number];
-export type SpaceMemberStatus = SpaceRosterEntry["status"];
-export type SpaceRosterCounts = SpaceRosterPage["counts"];
+export type SpaceMembersPage = ListCommunitySpaceMembersResponse;
+export type SpaceMember = SpaceMembersPage["rows"][number];
+export type SpaceMemberStatus = SpaceMember["status"];
+export type SpaceMemberCounts = GetCommunitySpaceSummaryResponse["members"];
 
-export type MessageQueueEntry = GetCommunityMessageQueueResponse["entries"][number];
-
-export interface QueuePerson {
-  firstName: string | null;
-  lastName: string | null;
-  displayName: string | null;
-  imageUrl: string | null;
-  image: string | null;
-}
-
-export interface QueueEntry {
-  id: string;
-  space: { id: string; name: string };
-  author: QueuePerson;
-  title: string | null;
-  excerpt: string;
-  createdAt: string | null;
-  flags: string[];
-}
-
-export interface CommunityModeration {
-  pending: QueueEntry[];
-  flaggedPosts: QueueEntry[];
-  flaggedComments: QueueEntry[];
-  totals: { pending: number; flaggedPosts: number; flaggedComments: number };
-  limit: number;
-  messages: MessageQueueEntry[];
-}
+export type CommunitySummary = GetCommunitySummaryResponse;
+export type ModerationItemsPage = ListCommunityModerationItemsResponse;
+export type ModerationItem = ModerationItemsPage["rows"][number];
+export type ModerationKind = ModerationItem["kind"];
+export type ModerationItemsQuery = NonNullable<ListCommunityModerationItemsData["query"]>;
 
 // --- auth / session (not part of the resource API) -------------------------
 

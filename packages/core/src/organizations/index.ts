@@ -59,9 +59,30 @@ export type {
   Invite,
 } from './model.js';
 export type { Person } from '../types/index.js';
-export { InviteError, OrganizationRuleError, ROLE_HOLDER_SORTS, TEAM_SORTS } from './members.js';
+export {
+  API_KEY_ROLE_SORTS,
+  API_KEY_SORTS,
+  CONNECTED_APP_SORTS,
+  InviteError,
+  OrganizationRuleError,
+  ROLE_HOLDER_SORTS,
+  ROLE_SORTS,
+  TEAM_SORTS,
+} from './members.js';
 export type {
+  ApiKeyRoleSort,
+  ApiKeyRolesQuery,
+  ApiKeySort,
+  ApiKeySortField,
+  ApiKeysQuery,
   AssignmentView,
+  ConnectedAppSort,
+  ConnectedAppSortField,
+  ConnectedAppsQuery,
+  PersonRolesQuery,
+  RoleSort,
+  RoleSortField,
+  RolesQuery,
   RoleHolder,
   RoleHolderSort,
   RoleHolderSortField,

@@ -17,7 +17,7 @@ export default async function IntegrationsPage() {
 
   const rows = available.map((integration) => ({
     integration,
-    connection: connections.find((c) => c.integrationId === integration.id) ?? null,
+    connection: connections.rows.find((c) => c.integrationId === integration.id) ?? null,
   }));
 
   return <IntegrationsView rows={rows} />;

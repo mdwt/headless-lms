@@ -34,7 +34,7 @@ import type {
   SubjectRef,
 } from '../../types/index.js';
 import type { Actor } from '../../shared/actor.js';
-import type { EventFile, Page, Permission } from '../../types/index.js';
+import type { EventFile, JsonValue, Page, Permission } from '../../types/index.js';
 import type {
   ActivityView,
   CommunityHome,
@@ -50,8 +50,13 @@ import type {
   MemberEvent,
   MemberEventSummary,
   MemberEventsQuery,
+  MemberCoursesQuery,
+  MemberCourseView,
+  MemberSummary,
+  MemberDownloadsQuery,
+  MemberDownloadView,
   MemberViewer,
-  Module,
+  OutlineModule,
   NotificationItemView,
   NotificationView,
   NotificationsView,
@@ -94,6 +99,13 @@ function isActivityPublished(settings: unknown): boolean {
   return (settings as { published?: boolean } | null)?.published !== false;
 }
 
+function keptSettings(settings: JsonValue | null, keys: Set<string>): JsonValue | null {
+  if (settings === null || typeof settings !== 'object' || Array.isArray(settings)) {
+    return null;
+  }
+  return Object.fromEntries(Object.entries(settings).filter(([key]) => keys.has(key)));
+}
+
 type MemberAccess = Pick<
   EntitlementsService,
   | 'isCommunityMember'
@@ -109,10 +121,12 @@ type MemberAccess = Pick<
 type MemberContent = Pick<
   ContentServicePort,
   | 'findCourse'
-  | 'listCourseModules'
-  | 'listCourseActivityViews'
+  | 'findCourses'
+  | 'getCourseOutline'
+  | 'getActivityView'
   | 'listCourseActivities'
   | 'findDownload'
+  | 'findDownloads'
   | 'listDownloadAssets'
   | 'findCommunity'
   | 'listSpaces'
@@ -396,11 +410,24 @@ export class MemberReportServiceImpl implements MemberReportService {
     return download && (reads || download.status === 'published') ? download : null;
   }
 
-  async listCourses(actor: Actor): Promise<CourseView[]> {
-    const ids = await this.access.listAccessibleContent(actor.orgId, actor.id, 'course');
-    const system = this.system(actor);
-    const courses = await Promise.all(ids.map((id) => this.content.findCourse(id, system)));
-    return courses.filter((c): c is CourseView => c !== null && c.status === 'published');
+  async listCourses(query: MemberCoursesQuery, actor: Actor): Promise<Page<MemberCourseView>> {
+    const page = await this.repo.courses(actor.orgId, actor.id, query);
+    const found = await this.content.findCourses(
+      page.rows.map((row) => row.id),
+      this.system(actor),
+    );
+    const byId = new Map(found.map((course) => [course.id, course]));
+    return {
+      ...page,
+      rows: page.rows.flatMap(({ id, ...counts }) => {
+        const course = byId.get(id);
+        return course ? [{ ...course, ...counts }] : [];
+      }),
+    };
+  }
+
+  async summary(actor: Actor): Promise<MemberSummary> {
+    return { courses: await this.repo.courseCounts(actor.orgId, actor.id) };
   }
 
   private async requireCourse(courseId: string, actor: Actor): Promise<CourseView> {
@@ -415,15 +442,34 @@ export class MemberReportServiceImpl implements MemberReportService {
     return this.requireCourse(courseId, actor);
   }
 
-  async listModules(courseId: string, actor: Actor): Promise<Module[]> {
+  async getCourseOutline(
+    courseId: string,
+    settingsKeys: string[],
+    actor: Actor,
+  ): Promise<OutlineModule[]> {
     await this.requireCourse(courseId, actor);
-    return this.content.listCourseModules(courseId, this.system(actor));
+    const asked = new Set(settingsKeys);
+    const keys = asked.has('published') ? settingsKeys : [...settingsKeys, 'published'];
+    const modules = await this.content.getCourseOutline(courseId, keys, this.system(actor));
+    return modules.map((module) => ({
+      ...module,
+      activities: module.activities
+        .filter((activity) => isActivityPublished(activity.settings))
+        .map((activity) => ({ ...activity, settings: keptSettings(activity.settings, asked) })),
+    }));
   }
 
-  async listActivities(courseId: string, actor: Actor): Promise<ActivityView[]> {
+  async getCourseActivity(
+    courseId: string,
+    activityId: string,
+    actor: Actor,
+  ): Promise<ActivityView> {
     await this.requireCourse(courseId, actor);
-    const activities = await this.content.listCourseActivityViews(courseId, this.system(actor));
-    return activities.filter((a) => isActivityPublished(a.settings));
+    const activity = await this.content.getActivityView(courseId, activityId, this.system(actor));
+    if (!isActivityPublished(activity.settings)) {
+      throw new NotFoundError('Activity', activityId);
+    }
+    return activity;
   }
 
   async courseProgress(courseId: string, actor: Actor): Promise<CourseProgressView> {
@@ -460,11 +506,23 @@ export class MemberReportServiceImpl implements MemberReportService {
     };
   }
 
-  async listDownloads(actor: Actor): Promise<DownloadView[]> {
-    const ids = await this.access.listAccessibleContent(actor.orgId, actor.id, 'download');
-    const system = this.system(actor);
-    const rows = await Promise.all(ids.map((id) => this.content.findDownload(id, system)));
-    return rows.filter((d): d is DownloadView => d !== null && d.status === 'published');
+  async listDownloads(
+    query: MemberDownloadsQuery,
+    actor: Actor,
+  ): Promise<Page<MemberDownloadView>> {
+    const page = await this.repo.downloads(actor.orgId, actor.id, query);
+    const found = await this.content.findDownloads(
+      page.rows.map((row) => row.id),
+      this.system(actor),
+    );
+    const byId = new Map(found.map((download) => [download.id, download]));
+    return {
+      ...page,
+      rows: page.rows.flatMap(({ id, fileCount }) => {
+        const download = byId.get(id);
+        return download ? [{ ...download, fileCount }] : [];
+      }),
+    };
   }
 
   async getDownload(

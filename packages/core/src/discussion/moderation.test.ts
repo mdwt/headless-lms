@@ -1,12 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 import { actorWith } from '../organizations/index.js';
-import type { EffectivePermissions } from '../shared/actor.js';
+import type { Actor, EffectivePermissions } from '../shared/actor.js';
 import { ForbiddenError, NotFoundError } from '../shared/errors.js';
 import { createFileUrls } from '../assets/index.js';
 import type { OrgUserProfile } from '../organizations/index.js';
-import type { Chat, MessageView, PostView } from '../types/index.js';
+import type { MessageView, PostView } from '../types/index.js';
 import type { Comment, CommentReport } from './model.js';
-import type { FlaggedMessage, ModerationItemRef, ModerationItemsScope } from './ports.js';
+import type {
+  FlaggedMessage,
+  ModerationChat,
+  ModerationItemRef,
+  ModerationItemsScope,
+} from './ports.js';
 import { ModerationServiceImpl } from './moderation.js';
 import { discussionRepository, profileReader } from './testing.js';
 
@@ -93,7 +98,7 @@ const commentReport: CommentReport = {
 
 const flaggedMessage: FlaggedMessage = {
   message: { id: 'msg_1', orgUserId: 'ou_emma', communityId: 'cmy_1', body: 'Rude' } as MessageView,
-  chat: { id: 'cht_1' } as Chat,
+  chat: { id: 'cht_1', memberCount: 3 } as ModerationChat,
   flags: [
     {
       orgId: ORG,
@@ -184,9 +189,21 @@ function harness(options?: { member?: boolean }) {
         ids.map((id) => [id, (id === 'ou_mod' ? moderator : member).permissions] as const),
       ) as Map<string, EffectivePermissions>,
   );
+  const spaces = {
+    countSpaces: vi.fn(async (communityId: string, actor: Actor) => {
+      if (
+        !actor.permissions.has('communities:read', communityId) &&
+        !actor.permissions.has('communities:moderate', communityId)
+      ) {
+        throw new ForbiddenError('You cannot see spaces');
+      }
+      return 2;
+    }),
+  };
   const svc = new ModerationServiceImpl({
     repo,
     access,
+    spaces,
     posts,
     chats,
     authors: { permissionsOfMany },
@@ -300,9 +317,29 @@ describe('moderation items', () => {
     );
   });
 
+  it('gives a community reader the space count and no moderation counts', async () => {
+    const { svc, access } = harness();
+    const reader = actorWith({
+      id: 'ou_reader',
+      orgId: ORG,
+      content: { cmy_1: ['communities:read'] },
+    });
+    await expect(svc.communitySummary('cmy_1', reader)).resolves.toEqual({
+      spaces: 2,
+      moderation: null,
+    });
+    expect(access.openSpaceIds).not.toHaveBeenCalled();
+    const outside = harness({ member: false });
+    await expect(outside.svc.communitySummary('cmy_1', moderator)).resolves.toEqual({
+      spaces: 2,
+      moderation: null,
+    });
+  });
+
   it('summarizes the items per space and kind, and the flagged messages', async () => {
     const { svc } = harness();
     await expect(svc.communitySummary('cmy_1', moderator)).resolves.toEqual({
+      spaces: 2,
       moderation: {
         spaces: [
           { spaceId: 'spc_1', pendingPosts: 2, flaggedPosts: 0, flaggedComments: 3 },

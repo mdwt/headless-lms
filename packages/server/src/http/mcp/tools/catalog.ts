@@ -125,7 +125,7 @@ export const catalogTools: Tool[] = [
     name: 'list_bundles',
     title: 'List bundles',
     description:
-      'Search and page through bundles: sets of courses, downloads, communities and events granted together.',
+      'Search and page through bundles: sets of courses, downloads, communities and events granted together, each with the number of items in it.',
     kind: 'read',
     idempotent: true,
     openWorld: false,

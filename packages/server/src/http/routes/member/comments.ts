@@ -2,13 +2,16 @@ import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import {
-  ActivityComments,
+  ActivityCommentSummary,
+  ActivityCommentsPage,
   Comment,
   CommentIdParam,
+  CommentsConfig,
   CommentReport,
   CommentView,
   DiscussionActivityParam,
   EditComment,
+  PageQuery,
   PostComment,
   Reactions,
   ReportComment,
@@ -36,13 +39,52 @@ export async function memberCommentsRoutes(
       tags,
       summary: "Read an activity's comments",
       description:
-        "For anyone who can open the course: through a grant, or with `courses:read` on it. Returns the activity's resolved comment settings with the comments; removed comments keep their place without their body.",
+        'For anyone who can open the course: through a grant, or with `courses:read` on it. Pages by top-level comment, oldest first. Each page carries its top-level comments and all of their replies; `total` counts top-level comments. Removed comments keep their place without their body. Empty when comments are off on the activity.',
       params: DiscussionActivityParam,
-      response: { 200: ActivityComments, ...refusals(403, 404) },
+      querystring: PageQuery,
+      response: { 200: ActivityCommentsPage, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return discussion.activityComments(req.params.activityId, actor);
+      return discussion.activityComments(req.params.activityId, req.query, actor);
+    },
+  });
+
+  r.route({
+    method: 'GET',
+    url: '/api/member/activities/:activityId/comment-settings',
+    preHandler: app.requireOrgSession,
+    schema: {
+      operationId: 'getActivityCommentSettings',
+      tags,
+      summary: "An activity's comment settings",
+      description:
+        "For anyone who can open the course: through a grant, or with `courses:read` on it. The course's comment settings with the activity's own rule applied: `enabled` says whether comments are on for this activity.",
+      params: DiscussionActivityParam,
+      response: { 200: CommentsConfig, ...refusals(403, 404) },
+    },
+    handler: async (req) => {
+      const actor = await resolveActor(container, req);
+      return discussion.activityCommentSettings(req.params.activityId, actor);
+    },
+  });
+
+  r.route({
+    method: 'GET',
+    url: '/api/member/activities/:activityId/comment-summary',
+    preHandler: app.requireOrgSession,
+    schema: {
+      operationId: 'getActivityCommentSummary',
+      tags,
+      summary: "An activity's comment summary",
+      description:
+        'For anyone who can open the course: through a grant, or with `courses:read` on it. How many comments and replies on the activity you can read.',
+      params: DiscussionActivityParam,
+      response: { 200: ActivityCommentSummary, ...refusals(403, 404) },
+    },
+    handler: async (req) => {
+      const actor = await resolveActor(container, req);
+      return discussion.activityCommentSummary(req.params.activityId, actor);
     },
   });
 

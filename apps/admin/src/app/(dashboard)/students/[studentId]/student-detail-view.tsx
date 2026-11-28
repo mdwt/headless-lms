@@ -10,7 +10,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Pagination } from "@/components/data-table/pagination";
 import { RowActions } from "@/components/data-table/row-actions";
 import { useDataTable } from "@/components/data-table/use-data-table";
-import { EntitlementStatusBadge } from "@/components/status-badge";
+import { EntitlementStatusBadge, MemberStatusBadge } from "@/components/status-badge";
 import { NameAvatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ import {
   personLines,
   relativeTime,
   relativeTimeCompact,
+  titleOf,
 } from "@/lib/format";
 import type {
   Entitlement,
@@ -207,7 +208,7 @@ export function StudentDetailView({
           revokeTarget ? (
             <>
               <span className="font-medium text-ink">{fullName(student)}</span> will immediately
-              lose access to {revokeTarget.content.title}. You can reinstate it later.
+              lose access to {titleOf(revokeTarget.target)}. You can reinstate it later.
             </>
           ) : (
             ""
@@ -255,7 +256,7 @@ function StudentHeader({
   const stats: { label: string; value: string }[] = [
     { label: "Entitlements", value: String(student.entitlementCount) },
     { label: "Avg. progress", value: `${Math.round(student.avgProgress)}%` },
-    { label: "Last active", value: relativeTimeCompact(student.lastActiveAt) },
+    { label: "Last active", value: relativeTimeCompact(student.lastActivityAt) },
   ];
 
   const person = personLines(student, "Student");
@@ -270,7 +271,7 @@ function StudentHeader({
               <h1 className="truncate text-xl font-semibold tracking-tight text-ink text-balance">
                 {person.name}
               </h1>
-              {pending && <Badge variant="warning">Invite pending</Badge>}
+              {pending && <MemberStatusBadge status={student.status} />}
             </div>
             {person.email ? <p className="truncate text-sm text-ink-3">{person.email}</p> : null}
             <p className="text-xs text-ink-4">
@@ -328,7 +329,7 @@ function EntitlementRow({
     <li className="flex flex-col gap-3 py-4 first:pt-1 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
       <div className="flex min-w-0 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="truncate font-medium text-ink">{e.content.title}</span>
+          <span className="truncate font-medium text-ink">{titleOf(e.target)}</span>
           <EntitlementStatusBadge status={e.status} />
         </div>
         <p className="text-xs text-ink-3">

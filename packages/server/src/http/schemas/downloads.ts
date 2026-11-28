@@ -12,7 +12,7 @@ import {
   reorderDownloadAssetsInputSchema,
   idSchema,
 } from '@headless-lms/core/schemas';
-import { ListQuery, paginated } from './shared.js';
+import { anyOf, ListQuery, paginated } from './shared.js';
 
 export const DownloadStatus = downloadStatusSchema;
 export type DownloadStatus = z.infer<typeof DownloadStatus>;
@@ -41,8 +41,12 @@ export type UpdateDownload = z.infer<typeof UpdateDownload>;
 
 export const DownloadsQuery = ListQuery.extend({
   sort: downloadSortSchema.optional().describe('Default `-createdAt`'),
-  status: DownloadStatus.optional(),
-  category: z.string().trim().max(100).optional(),
+  status: anyOf(DownloadStatus)
+    .optional()
+    .describe('Comma-separated for several, e.g. `draft,published`'),
+  category: anyOf(z.string().max(100))
+    .optional()
+    .describe('Comma-separated for several, e.g. `Design,Data`'),
 });
 export type DownloadsQuery = z.infer<typeof DownloadsQuery>;
 
@@ -74,6 +78,19 @@ export const DownloadSummary = z.object({
   people: z
     .number()
     .int()
-    .describe('People with active access to the download, directly or through a bundle.'),
+    .nullable()
+    .describe(
+      'People with active access to the download, directly or through a bundle. Null without `access:read` on the download.',
+    ),
+  files: z
+    .number()
+    .int()
+    .nullable()
+    .describe('Files ready to download. Null without `downloads:read` on the download.'),
+  size: z
+    .number()
+    .int()
+    .nullable()
+    .describe('Total size of those files in bytes. Null without `downloads:read` on the download.'),
 });
 export type DownloadSummary = z.infer<typeof DownloadSummary>;

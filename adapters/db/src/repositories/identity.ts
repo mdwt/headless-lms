@@ -14,8 +14,10 @@ import type {
 } from "@headless-lms/core/identity";
 import type {
   CreateUserInput,
+  DevicesQuery,
   DeviceView,
   Logger,
+  Page,
   StoredSetting,
   UpdateUserInput,
   User,
@@ -30,6 +32,7 @@ import {
   deleteDevices,
   deleteOwnDevice,
   findDevices,
+  findDevicePage,
   findUsersWithDevices,
   upsertDevice,
 } from "./identity/devices.js";
@@ -206,6 +209,10 @@ export class DrizzleIdentityRepository implements IdentityRepository {
 
   findDevices(orgId: string, userId: string, since: Date | null): Promise<DeviceView[]> {
     return findDevices(this.db, orgId, userId, since);
+  }
+
+  findDevicePage(orgId: string, userId: string, query: DevicesQuery): Promise<Page<DeviceView>> {
+    return findDevicePage(this.db, orgId, userId, query);
   }
 
   findUsersWithDevices(orgId: string, userIds: string[], since: Date): Promise<string[]> {

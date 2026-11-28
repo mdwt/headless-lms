@@ -34,7 +34,7 @@ export function CommentBody({
         <span className={cn("text-sm font-semibold", removed ? "text-ink-3" : "text-ink")}>
           {fullName(comment.author)}
         </span>
-        <span className="truncate text-xs text-ink-3">{comment.authorEmail}</span>
+        <span className="truncate text-xs text-ink-3">{comment.author.email}</span>
         <span className="text-ink-faint">·</span>
         <span className="text-xs text-ink-3">{relativeTime(comment.createdAt)}</span>
       </div>
@@ -71,9 +71,7 @@ function ReportsBadge({ reports }: { reports: CommentListItem["reports"] }) {
         </Badge>
       </TooltipTrigger>
       <TooltipContent>
-        {reports
-          .map((r) => `${fullName(r.reporter)}${r.reason ? ` — ${r.reason}` : ""}`)
-          .join(" · ")}
+        {reports.map((r) => `${fullName(r.person)}${r.reason ? ` — ${r.reason}` : ""}`).join(" · ")}
       </TooltipContent>
     </Tooltip>
   );

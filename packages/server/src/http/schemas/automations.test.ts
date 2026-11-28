@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AutomationsQuery,
   CreateAutomationBody,
   CreateWebhookBody,
   UpdateAutomationBody,
   UpdateWebhookBody,
+  WebhooksQuery,
 } from './automations.js';
 
 const action = { type: 'sendEmail', input: { template: 'accessGranted' } };
@@ -51,5 +53,32 @@ describe('webhook bodies', () => {
     expect(CreateWebhookBody.safeParse({ url, events: ['entitlement.created'] }).success).toBe(
       true,
     );
+  });
+});
+
+describe('automation and webhook list queries', () => {
+  it('filter workflows by enabled state and trigger and sort by trigger and steps', () => {
+    expect(
+      AutomationsQuery.parse({ enabled: 'false', trigger: 'message.sent', sort: '-steps' }),
+    ).toEqual({ page: 1, pageSize: 20, enabled: false, trigger: ['message.sent'], sort: '-steps' });
+    expect(AutomationsQuery.safeParse({ sort: 'trigger' }).success).toBe(true);
+    expect(AutomationsQuery.safeParse({ sort: 'events' }).success).toBe(false);
+  });
+
+  it('filter webhooks by enabled state and event and sort by number of events', () => {
+    expect(
+      WebhooksQuery.parse({ enabled: 'true', event: 'entitlement.created', sort: 'events' }),
+    ).toEqual({
+      page: 1,
+      pageSize: 20,
+      enabled: true,
+      event: ['entitlement.created'],
+      sort: 'events',
+    });
+    expect(WebhooksQuery.safeParse({ trigger: 'entitlement.created' }).success).toBe(false);
+    expect(
+      WebhooksQuery.parse({ event: 'entitlement.created, entitlement.deleted,entitlement.created' })
+        .event,
+    ).toEqual(['entitlement.created', 'entitlement.deleted']);
   });
 });

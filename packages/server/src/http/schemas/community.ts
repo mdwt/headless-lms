@@ -31,6 +31,7 @@ import type {
   DirectoryEntry as DomainDirectoryEntry,
 } from '@headless-lms/core/reporting/member';
 import {
+  anyOf,
   ListQuery,
   OrgUserProfileSchema,
   paginated,
@@ -41,7 +42,9 @@ import {
 export const Community = communityViewSchema;
 export const CommunitiesQuery = ListQuery.extend({
   sort: communitySortSchema.optional().describe('Default `-createdAt`'),
-  status: communityStatusSchema.optional(),
+  status: anyOf(communityStatusSchema)
+    .optional()
+    .describe('Comma-separated for several, e.g. `draft,published`'),
 });
 export const CommunitiesPage = paginated(Community);
 export const CreateCommunity = createCommunityInputSchema;

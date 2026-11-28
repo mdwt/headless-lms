@@ -28,6 +28,7 @@ import { DEFAULT_ROLES, RoleSetError, type RoleDefinition } from './default-role
 
 const ORG = 'org_1';
 const OWNER_KEY = 'owner';
+const FIRST_PAGE = { page: 1, pageSize: 20 };
 const LEARN: App = {
   orgId: ORG,
   id: 'app_learn',
@@ -110,10 +111,10 @@ function store(
       const effective = pending ?? orgRoleKey ?? query.memberRoleKey;
       if (
         !team ||
-        (query.status && u.status !== query.status) ||
-        (query.roleKey &&
-          effective !== query.roleKey &&
-          !own.some((a) => a.contentId !== null && a.roleKey === query.roleKey))
+        (query.statuses && !query.statuses.includes(u.status)) ||
+        (query.roleKeys &&
+          !query.roleKeys.includes(effective) &&
+          !own.some((a) => a.contentId !== null && query.roleKeys!.includes(a.roleKey)))
       ) {
         continue;
       }
@@ -428,6 +429,23 @@ function store(
       return true;
     },
     assignmentsOf: async (_orgId, id) => assignments.filter((a) => a.orgUserId === id),
+    assignmentPageOf: async (_orgId, id, query) => {
+      const own = assignments.filter((a) => a.orgUserId === id).map(toRow);
+      const orgLevel = own.filter((a) => a.contentId === null);
+      const rows = [
+        ...(orgLevel.length > 0
+          ? orgLevel
+          : [{ roleKey: query.defaultOrgRole, contentId: null, contentType: null }]),
+        ...own.filter((a) => a.contentId !== null),
+      ];
+      const from = (query.page - 1) * query.pageSize;
+      return {
+        rows: rows.slice(from, from + query.pageSize),
+        total: rows.length,
+        page: query.page,
+        pageSize: query.pageSize,
+      };
+    },
     assignmentsOfMany: async (_orgId, ids) => {
       const out = new Map<string, AssignmentRow[]>();
       for (const a of assignments.filter((x) => ids.includes(x.orgUserId))) {
@@ -521,9 +539,9 @@ function store(
           (level === undefined ||
             (level === 'org' ? a.contentId === null : a.contentType === level)),
       ).length,
-    holderCounts: async () => {
+    holderCounts: async (_orgId, roleKeys) => {
       const out: Record<string, number> = {};
-      for (const a of assignments) {
+      for (const a of assignments.filter((x) => roleKeys.includes(x.roleKey))) {
         out[a.roleKey] = (out[a.roleKey] ?? 0) + 1;
       }
       return out;
@@ -640,8 +658,11 @@ function store(
   } satisfies OrgAdmin;
   const keys: (StoredApiKey & { orgId: string; userExternalId: string })[] = [];
   const apiKeys = {
-    list: vi.fn(async (orgId: string, userExternalId: string) =>
-      keys.filter((k) => k.orgId === orgId && k.userExternalId === userExternalId),
+    list: vi.fn(
+      async (orgId: string, userExternalId: string, query: { page: number; pageSize: number }) => {
+        const own = keys.filter((k) => k.orgId === orgId && k.userExternalId === userExternalId);
+        return { rows: own, total: own.length, page: query.page, pageSize: query.pageSize };
+      },
     ),
     create: vi.fn(
       async (
@@ -670,7 +691,7 @@ function store(
         keys.filter((k) => k.orgId === orgId && k.roleKey === roleKey).length,
     ),
     revoke: vi.fn(async () => {}),
-    listConnectedApps: vi.fn(async () => []),
+    listConnectedApps: vi.fn(async () => ({ rows: [], total: 0, page: 1, pageSize: 20 })),
     revokeConnectedApp: vi.fn(async () => {}),
     revokeAllFor: vi.fn(async () => {}),
   } satisfies ApiKeys;
@@ -1024,9 +1045,35 @@ describe('roles', () => {
     expect(w.storedRoles.some((r) => r.key === ta.key)).toBe(false);
   });
 
+  it('pages, searches, filters and sorts the roles', async () => {
+    const owner = await w.actor(s.sarah.orgUser.id);
+    const all = await w.service.listRoles({ page: 1, pageSize: 100 }, owner);
+    const page = await w.service.listRoles({ page: 2, pageSize: 2 }, owner);
+    expect(page.total).toBe(all.total);
+    expect(page.rows.map((role) => role.key)).toEqual(all.rows.slice(2, 4).map((role) => role.key));
+    const course = await w.service.listRoles({ page: 1, pageSize: 100, level: 'course' }, owner);
+    expect(course.rows.length).toBeGreaterThan(0);
+    expect(course.rows.every((role) => role.levels.includes('course'))).toBe(true);
+    const team = await w.service.listRoles({ page: 1, pageSize: 100, team: false }, owner);
+    expect(team.rows.every((role) => !role.team)).toBe(true);
+    const notGivable = await w.service.listRoles({ page: 1, pageSize: 100, givable: false }, owner);
+    expect(notGivable.rows.map((role) => role.key)).toEqual(['owner']);
+    const found = await w.service.listRoles({ page: 1, pageSize: 100, search: 'INSTRUC' }, owner);
+    expect(found.rows.map((role) => role.key)).toEqual(['instructor']);
+    const byName = await w.service.listRoles({ page: 1, pageSize: 100, sort: '-name' }, owner);
+    const names = byName.rows.map((role) => role.name);
+    expect(names).toEqual(
+      [...names].sort((a, b) => b.localeCompare(a, undefined, { sensitivity: 'base' })),
+    );
+    await w.service.assignRole(s.james.orgUser.id, 'crs_1', 'instructor', owner);
+    await w.service.assignRole(s.emma.orgUser.id, 'crs_1', 'instructor', owner);
+    const held = await w.service.listRoles({ page: 1, pageSize: 1, sort: '-holders' }, owner);
+    expect(held.rows[0]).toMatchObject({ key: 'instructor', holders: 2 });
+  });
+
   it('marks every role givable except the owner, on every role read and write', async () => {
     const owner = await w.actor(s.sarah.orgUser.id);
-    const roles = await w.service.listRoles(owner);
+    const { rows: roles } = await w.service.listRoles({ page: 1, pageSize: 100 }, owner);
     expect(roles.filter((role) => !role.givable).map((role) => role.key)).toEqual(['owner']);
     expect(roles.find((role) => role.key === 'member')?.givable).toBe(true);
     await expect(w.service.getRole('owner', owner)).resolves.toMatchObject({ givable: false });
@@ -1056,6 +1103,28 @@ describe('roles', () => {
 });
 
 describe('giving roles', () => {
+  it("pages a person's roles, their org role first", async () => {
+    const owner = await w.actor(s.sarah.orgUser.id);
+    await w.service.assignRole(s.james.orgUser.id, 'crs_1', 'instructor', owner);
+    const first = await w.service.listAssignments(
+      s.james.orgUser.id,
+      { page: 1, pageSize: 1 },
+      owner,
+    );
+    expect(first).toMatchObject({ total: 2, page: 1, pageSize: 1 });
+    expect(first.rows).toEqual([
+      expect.objectContaining({ roleKey: 'member', contentId: null, roleName: 'Member' }),
+    ]);
+    const second = await w.service.listAssignments(
+      s.james.orgUser.id,
+      { page: 2, pageSize: 1 },
+      owner,
+    );
+    expect(second.rows).toEqual([
+      expect.objectContaining({ roleKey: 'instructor', contentId: 'crs_1' }),
+    ]);
+  });
+
   it('gives Instructor on a course and refuses it on a community', async () => {
     const owner = await w.actor(s.sarah.orgUser.id);
     await w.service.assignRole(s.james.orgUser.id, 'crs_1', 'instructor', owner);
@@ -1637,14 +1706,16 @@ describe('api keys and the organization', () => {
     const owner = await w.actor(s.sarah.orgUser.id);
     await w.service.setOrgRole(s.james.orgUser.id, 'instructor', owner);
     const james = await w.actor(s.james.orgUser.id);
-    const keys = (await w.service.listApiKeyRoles(james)).map((role) => role.key);
+    const keys = (await w.service.listApiKeyRoles(FIRST_PAGE, james)).rows.map((role) => role.key);
     expect(keys).toContain('instructor');
     expect(keys).toContain('member');
     expect(keys).not.toContain('admin');
     expect(keys).not.toContain('owner');
-    expect((await w.service.listApiKeyRoles(owner)).map((role) => role.key)).toContain('owner');
+    expect(
+      (await w.service.listApiKeyRoles(FIRST_PAGE, owner)).rows.map((role) => role.key),
+    ).toContain('owner');
     await expect(
-      w.service.listApiKeyRoles(await w.actor(s.oliver.orgUser.id)),
+      w.service.listApiKeyRoles(FIRST_PAGE, await w.actor(s.oliver.orgUser.id)),
     ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
@@ -1652,9 +1723,12 @@ describe('api keys and the organization', () => {
     const owner = await w.actor(s.sarah.orgUser.id);
     await w.service.createApiKey({ name: 'CI', role: 'instructor' }, owner);
     await w.service.updateRole('instructor', { name: 'Tutor' }, owner);
-    expect(await w.service.listApiKeys(owner)).toEqual([
-      expect.objectContaining({ name: 'CI', role: { key: 'instructor', name: 'Tutor' } }),
-    ]);
+    expect(await w.service.listApiKeys(FIRST_PAGE, owner)).toEqual({
+      rows: [expect.objectContaining({ name: 'CI', role: { key: 'instructor', name: 'Tutor' } })],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    });
   });
 
   it("gives a key its role's current permissions, never beyond its creator", async () => {
@@ -1823,14 +1897,14 @@ describe('deny by default', () => {
     const before = { events: w.events.length, assignments: w.assignments.length };
     const calls: Record<string, () => Promise<unknown>> = {
       updateOrganization: () => w.service.updateOrganization({ name: 'x' }, nobody),
-      listRoles: () => w.service.listRoles(nobody),
+      listRoles: () => w.service.listRoles(FIRST_PAGE, nobody),
       getRole: () => w.service.getRole('admin', nobody),
       updateRole: () => w.service.updateRole('instructor', { name: 'Tutor' }, nobody),
       createRole: () => w.service.createRole({ base: 'moderator', name: 'Host' }, nobody),
       resetRole: () => w.service.resetRole('instructor', nobody),
       deleteRole: () => w.service.deleteRole('instructor', nobody),
       listTeam: () => w.service.listTeam({ page: 1, pageSize: 20 }, nobody),
-      listAssignments: () => w.service.listAssignments(s.james.orgUser.id, nobody),
+      listAssignments: () => w.service.listAssignments(s.james.orgUser.id, FIRST_PAGE, nobody),
       listAssignmentsOn: () =>
         w.service.listAssignmentsOn('crs_1', { page: 1, pageSize: 20 }, nobody),
       setOrgRole: () => w.service.setOrgRole(s.james.orgUser.id, 'member', nobody),
@@ -1841,7 +1915,7 @@ describe('deny by default', () => {
         w.service.createInvite({ email: 'max@example.com' }, nobody, s.oliver.person.id),
       resendInvite: () => w.service.resendInvite(ivy, nobody, s.oliver.person.id),
       cancelInvite: () => w.service.cancelInvite(ivy, nobody),
-      listApiKeys: () => w.service.listApiKeys(nobody),
+      listApiKeys: () => w.service.listApiKeys(FIRST_PAGE, nobody),
       createApiKey: () => w.service.createApiKey({ name: 'x', role: 'member' }, nobody),
       deleteApiKey: () => w.service.deleteApiKey('key_1', nobody),
     };
@@ -2421,7 +2495,7 @@ describe('people through organizations', () => {
     expect(last.rows[1]).toMatchObject({ firstName: null, joinedAt: null });
     expect(last.rows[1]?.invitedAt).not.toBeNull();
     const instructors = await w.service.listTeam(
-      { page: 1, pageSize: 20, roleKey: 'instructor', sort: '-name' },
+      { page: 1, pageSize: 20, roleKey: ['instructor'], sort: '-name' },
       owner,
     );
     expect(instructors.rows.map((row) => row.id)).toEqual([s.james.orgUser.id, ivy.orgUser.id]);

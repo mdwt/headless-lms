@@ -69,9 +69,9 @@ export async function downloadsRoutes(app: FastifyInstance, container: Container
     schema: {
       operationId: 'getDownloadSummary',
       tags: ['Reporting'],
-      summary: 'How many people have access to a download',
+      summary: 'Summarize a download',
       description:
-        'Requires `access:read`. The people with active access to the download, directly or through a bundle.',
+        'Requires `access:read` or `downloads:read` on the download. The people with active access to it, directly or through a bundle (with `access:read`), and the number and total size of its files (with `downloads:read`); a part the caller cannot read is null. 404 for an unknown download.',
       params: DownloadIdParam,
       response: { 200: DownloadSummary, ...refusals(403, 404) },
     },

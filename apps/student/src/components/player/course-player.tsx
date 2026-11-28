@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import { initials } from "@/lib/format";
 import {
@@ -33,7 +33,7 @@ import type { MediaTrackingEvent } from "@headless-lms/editor";
 import { PlayerHeader } from "./player-header";
 import { CurriculumSidebar, type SidebarStyle } from "./curriculum-sidebar";
 import { FooterNav } from "./footer-nav";
-import { ContentArea } from "./content/content-area";
+import { CurrentLessonContext } from "./rendered-lesson";
 import { DiscussionPanel } from "./discussion/discussion-panel";
 import { useIsNarrow } from "./use-viewport";
 
@@ -43,14 +43,12 @@ export interface CoursePlayerProps {
   orgUserId: string;
   /** Portal org name — the header brand. */
   orgName: string;
-  /** Server-rendered activity content, keyed by lesson id (see render-activity). */
-  renderedContent: Record<string, ReactNode>;
+  children: ReactNode;
   /** Server-derived completion — the initial value of the player's own state. */
   initialCompletion?: Completion;
   /** Server-hydrated per-activity position maps (activity id → asset id → state). */
   initialPositions?: Record<string, unknown>;
-  /** Where the student left off — server-derived from their progress records. */
-  initialLessonId?: string;
+  resumeLessonId?: string;
   sidebarStyle?: SidebarStyle;
   sequentialLocking?: boolean;
   autoAdvance?: boolean;
@@ -71,10 +69,10 @@ export function CoursePlayer({
   studentName,
   orgUserId,
   orgName,
-  renderedContent,
+  children,
   initialCompletion,
   initialPositions,
-  initialLessonId,
+  resumeLessonId,
   sidebarStyle = "detailed",
   sequentialLocking = true,
   autoAdvance = true,
@@ -84,8 +82,10 @@ export function CoursePlayer({
   const isNarrow = useIsNarrow();
 
   const flat = useMemo(() => flattenLessons(course), [course]);
+  const linkedLessonId = useSearchParams().get("activity");
   const startLessonId =
-    (initialLessonId && flat.some((l) => l.id === initialLessonId) ? initialLessonId : null) ??
+    (linkedLessonId && flat.some((l) => l.id === linkedLessonId) ? linkedLessonId : null) ??
+    resumeLessonId ??
     flat[0]?.id ??
     "";
 
@@ -189,8 +189,10 @@ export function CoursePlayer({
 
   // Tell the server the lesson was opened. Purely an outbound side effect —
   // the local status is set by whoever navigated (or by the initial state).
+  const reportedLessonId = useRef("");
   useEffect(() => {
-    if (!curLessonId) return;
+    if (!curLessonId || reportedLessonId.current === curLessonId) return;
+    reportedLessonId.current = curLessonId;
     reporter?.opened();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- report on lesson change only
   }, [curLessonId]);
@@ -201,8 +203,14 @@ export function CoursePlayer({
       setLessonId(id);
       markOpened(id);
       setExpanded((e) => (mod ? { ...e, [mod.id]: true } : e));
+      router.replace(
+        `/courses/${encodeURIComponent(course.id)}?activity=${encodeURIComponent(id)}`,
+        {
+          scroll: false,
+        },
+      );
     },
-    [course, markOpened],
+    [course, markOpened, router],
   );
 
   const selectLesson = useCallback(
@@ -327,7 +335,7 @@ export function CoursePlayer({
                 </div>
               )}
               <editorMedia.MediaProvider onEvent={onMediaEvent} startPosition={startPosition}>
-                <ContentArea node={curLesson ? renderedContent[curLessonId] : null} />
+                <CurrentLessonContext value={curLessonId}>{children}</CurrentLessonContext>
               </editorMedia.MediaProvider>
               {curLessonId && (
                 <DiscussionPanel

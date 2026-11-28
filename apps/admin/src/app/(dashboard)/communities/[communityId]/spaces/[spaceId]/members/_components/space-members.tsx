@@ -22,7 +22,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatNumber, personLines, relativeTime } from "@/lib/format";
-import type { Space, SpaceMemberStatus, SpaceRosterEntry, SpaceRosterPage } from "@/lib/api/types";
+import type {
+  Space,
+  SpaceMember,
+  SpaceMemberCounts,
+  SpaceMembersPage,
+  SpaceMemberStatus,
+} from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
 import {
@@ -30,19 +36,19 @@ import {
   searchSpaceCandidatesAction,
   type SpaceMemberMove,
 } from "../../../../../actions";
-import { MEMBER_PAGE_KEYS, rosterHref } from "../_lib/roster-url";
+import { MEMBER_PAGE_KEYS, spaceMembersHref } from "../_lib/space-members-url";
 
 type SpaceMembersProps = {
   communityId: string;
   space: Space;
-  waiting: { status: SpaceMemberStatus; page: SpaceRosterPage };
-  members: SpaceRosterPage;
-  activeCount: number;
+  waiting: { status: SpaceMemberStatus; page: SpaceMembersPage };
+  members: SpaceMembersPage;
+  counts: SpaceMemberCounts;
   search: string;
 };
 
-function nameOf(member: SpaceRosterEntry): string {
-  return personLines(member).name;
+function nameOf(member: SpaceMember): string {
+  return personLines(member.person).name;
 }
 
 export function SpaceMembers(props: SpaceMembersProps) {
@@ -58,18 +64,19 @@ function SpaceMembersInner({
   space,
   waiting,
   members,
-  activeCount,
+  counts,
   search,
 }: SpaceMembersProps) {
+  const activeCount = counts.active;
   const [isPending, startTransition] = useTransition();
   const [placing, setPlacing] = useState<"add" | "invite" | null>(null);
-  const [removing, setRemoving] = useState<SpaceRosterEntry | null>(null);
+  const [removing, setRemoving] = useState<SpaceMember | null>(null);
 
-  function move(member: { id: string }, to: SpaceMemberMove, done: string) {
+  function move(orgUserId: string, to: SpaceMemberMove, done: string) {
     return new Promise<boolean>((resolve) => {
       startTransition(async () => {
         try {
-          await moveSpaceMemberAction(communityId, space.id, member.id, to);
+          await moveSpaceMemberAction(communityId, space.id, orgUserId, to);
           toast.success(done);
           resolve(true);
         } catch (err) {
@@ -106,12 +113,13 @@ function SpaceMembersInner({
         <MemberSection
           title="Requests"
           status="requested"
+          count={counts.requested}
           page={waiting.page}
           empty="No one is waiting to join."
         >
           {waiting.page.rows.map((m) => (
             <MemberRow
-              key={m.placementId}
+              key={m.id}
               member={m}
               detail={`Asked ${relativeTime(m.createdAt)}`}
               actions={
@@ -120,7 +128,7 @@ function SpaceMembersInner({
                     size="sm"
                     variant="secondary"
                     disabled={isPending}
-                    onClick={() => move(m, "approve", `${nameOf(m)} approved`)}
+                    onClick={() => move(m.orgUserId, "approve", `${nameOf(m)} approved`)}
                   >
                     <Check />
                     Approve
@@ -129,7 +137,7 @@ function SpaceMembersInner({
                     size="sm"
                     variant="ghost"
                     disabled={isPending}
-                    onClick={() => move(m, "decline", "Request declined")}
+                    onClick={() => move(m.orgUserId, "decline", "Request declined")}
                   >
                     <X />
                     Decline
@@ -145,12 +153,13 @@ function SpaceMembersInner({
         <MemberSection
           title="Invitations"
           status="invited"
+          count={counts.invited}
           page={waiting.page}
           empty="No open invitations."
         >
           {waiting.page.rows.map((m) => (
             <MemberRow
-              key={m.placementId}
+              key={m.id}
               member={m}
               detail={`Invited ${relativeTime(m.createdAt)}`}
               actions={
@@ -158,7 +167,7 @@ function SpaceMembersInner({
                   size="sm"
                   variant="ghost"
                   disabled={isPending}
-                  onClick={() => move(m, "remove", "Invitation cancelled")}
+                  onClick={() => move(m.orgUserId, "remove", "Invitation cancelled")}
                 >
                   <X />
                   Cancel invitation
@@ -172,6 +181,7 @@ function SpaceMembersInner({
       <MemberSection
         title="Members"
         status="active"
+        count={counts.active}
         page={members}
         empty={search ? `No members match “${search}”.` : "No one is in this space yet."}
         toolbar={
@@ -186,7 +196,7 @@ function SpaceMembersInner({
       >
         {members.rows.map((m) => (
           <MemberRow
-            key={m.placementId}
+            key={m.id}
             member={m}
             detail={`Joined ${relativeTime(m.updatedAt)}`}
             actions={
@@ -214,7 +224,7 @@ function SpaceMembersInner({
         onSubmit={async (orgUserId) => {
           const mode = placing ?? "add";
           const ok = await move(
-            { id: orgUserId },
+            orgUserId,
             mode,
             mode === "invite" ? "Invitation sent" : "Added to the space",
           );
@@ -240,7 +250,7 @@ function SpaceMembersInner({
         destructive
         pending={isPending}
         onConfirm={async () => {
-          if (removing && (await move(removing, "remove", `${nameOf(removing)} removed`)))
+          if (removing && (await move(removing.orgUserId, "remove", `${nameOf(removing)} removed`)))
             setRemoving(null);
         }}
       />
@@ -251,6 +261,7 @@ function SpaceMembersInner({
 function MemberSection({
   title,
   status,
+  count,
   page,
   empty,
   toolbar,
@@ -258,7 +269,8 @@ function MemberSection({
 }: {
   title: string;
   status: SpaceMemberStatus;
-  page: SpaceRosterPage;
+  count: number;
+  page: SpaceMembersPage;
   empty: string;
   toolbar?: ReactNode;
   children: ReactNode;
@@ -267,14 +279,14 @@ function MemberSection({
   const searchParams = useSearchParams();
   const lastPage = Math.max(1, Math.ceil(page.total / page.pageSize));
   const hrefFor = (to: number) =>
-    rosterHref(pathname, new URLSearchParams(searchParams), { status, page: to });
+    spaceMembersHref(pathname, new URLSearchParams(searchParams), { status, page: to });
 
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
           {title}
-          <span className="font-normal text-ink-4 tabular-nums">{formatNumber(page.total)}</span>
+          <span className="font-normal text-ink-4 tabular-nums">{formatNumber(count)}</span>
         </h2>
         {toolbar}
       </div>
@@ -333,15 +345,15 @@ function MemberRow({
   detail,
   actions,
 }: {
-  member: SpaceRosterEntry;
+  member: SpaceMember;
   detail: string;
   actions: ReactNode;
 }) {
-  const { name, email } = personLines(member);
+  const { name, email } = personLines(member.person);
   return (
     <li className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-center gap-3">
-        <NameAvatar name={name} image={member.image} className="size-8" />
+        <NameAvatar name={name} image={member.person.image} className="size-8" />
         <div className="flex min-w-0 flex-col">
           <p className="truncate text-sm font-medium text-ink">{name}</p>
           <p className="truncate text-sm text-ink-4">

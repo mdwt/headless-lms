@@ -93,7 +93,11 @@ const container = {
   },
   notificationSettings: { set: record('set') },
   devices: {
-    list: record('list', () => [{ ...device, lastSeenAt: '2026-11-03T12:00:00.000Z' }]),
+    list: record('list', (query) => ({
+      rows: [{ ...device, lastSeenAt: '2026-11-03T12:00:00.000Z' }],
+      total: 1,
+      ...(query as object),
+    })),
     register: record('register', () => device),
     remove: record('remove'),
     pushConfig: () => ({ vapidPublicKey: 'BPub' }),
@@ -209,7 +213,25 @@ describe('member device routes', () => {
     expect(res.json()).toEqual(device);
     expect(last('register')).toEqual([body, MEMBER]);
     const list = await app.inject({ method: 'GET', url: '/api/member/devices' });
-    expect(list.json()).toEqual([{ ...device, lastSeenAt: '2026-11-03T12:00:00.000Z' }]);
+    expect(list.json()).toEqual({
+      rows: [{ ...device, lastSeenAt: '2026-11-03T12:00:00.000Z' }],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    });
+    expect(last('list')).toEqual([{ page: 1, pageSize: 20 }, MEMBER]);
+  });
+
+  it('pages devices with a fixed sort and refuses anything else', async () => {
+    await app.inject({
+      method: 'GET',
+      url: '/api/member/devices?page=2&pageSize=5&sort=createdAt',
+    });
+    expect(last('list')).toEqual([{ page: 2, pageSize: 5, sort: 'createdAt' }, MEMBER]);
+    for (const query of ['sort=token', 'search=phone', 'pageSize=0']) {
+      const res = await app.inject({ method: 'GET', url: `/api/member/devices?${query}` });
+      expect(res.statusCode).toBe(400);
+    }
   });
 
   it('answers 422 for a registration identity refuses, and 400 for an unknown provider', async () => {

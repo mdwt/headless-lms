@@ -52,6 +52,7 @@ function makeRepo(): ContentRepository {
     listContentTitles: vi.fn(),
     listCourses: vi.fn(),
     findCourseById: vi.fn(),
+    findCoursesByIds: vi.fn(async () => []),
     createCourse: vi.fn(),
     updateCourse: vi.fn(),
     patchCourseSettings: vi.fn(),
@@ -72,6 +73,7 @@ function makeRepo(): ContentRepository {
     deleteActivity: vi.fn(),
     listDownloads: vi.fn(),
     getDownload: vi.fn(),
+    findDownloadsByIds: vi.fn(async () => []),
     createDownload: vi.fn(),
     updateDownload: vi.fn(),
     deleteDownload: vi.fn(),
@@ -101,6 +103,7 @@ function makeRepo(): ContentRepository {
     deleteCommunity: vi.fn(),
     deleteCommunitySettings: vi.fn(),
     listSpaces: vi.fn().mockResolvedValue([]),
+    countSpaces: vi.fn().mockResolvedValue(0),
     findSpace: vi.fn(),
     lockSpace: vi.fn(),
     createSpace: vi.fn(),
@@ -1363,7 +1366,7 @@ describe('spaces', () => {
     );
   });
 
-  it("names a linked item only to someone who can read it", async () => {
+  it('names a linked item only to someone who can read it', async () => {
     const repo = makeRepo();
     const link = (contentId: string, type: 'course' | 'download', title: string) => ({
       orgId: 'org1',
@@ -2040,6 +2043,7 @@ describe('permissions', () => {
       'listCourses',
       'getCourse',
       'findCourse',
+      'findCourses',
       'createCourse',
       'updateCourse',
       'patchCourseSettings',
@@ -2062,6 +2066,7 @@ describe('permissions', () => {
       'listDownloads',
       'getDownload',
       'findDownload',
+      'findDownloads',
       'createDownload',
       'updateDownload',
       'removeDownload',
@@ -2124,6 +2129,27 @@ describe('permissions', () => {
       await expect(method.call(svc, ...args, nobody), name).rejects.toThrow(ForbiddenError);
     }
     expect(append).not.toHaveBeenCalled();
+  });
+
+  it('finds several courses and downloads at once, each needing its read permission', async () => {
+    const repo = makeRepo();
+    vi.mocked(repo.findCoursesByIds).mockResolvedValue([makeCourse({ id: 'crs_1' })]);
+    vi.mocked(repo.findDownloadsByIds).mockResolvedValue([]);
+    const { svc } = build(repo);
+    const reader = actorWith({
+      orgId: 'org1',
+      content: { crs_1: ['courses:read'], dl_1: ['downloads:read'] },
+    });
+
+    expect((await svc.findCourses(['crs_1'], reader)).map((course) => course.id)).toEqual([
+      'crs_1',
+    ]);
+    expect(await svc.findDownloads(['dl_1'], reader)).toEqual([]);
+    expect(await svc.findCourses([], reader)).toEqual([]);
+    await expect(svc.findCourses(['crs_1', 'crs_2'], reader)).rejects.toThrow(ForbiddenError);
+    await expect(svc.findDownloads(['dl_2'], reader)).rejects.toThrow(ForbiddenError);
+    expect(vi.mocked(repo.findCoursesByIds).mock.calls).toEqual([['org1', ['crs_1']]]);
+    expect(vi.mocked(repo.findDownloadsByIds).mock.calls).toEqual([['org1', ['dl_1']]]);
   });
 
   it('lets an Instructor on one course list only that course', async () => {
@@ -2295,6 +2321,21 @@ describe('a moderator reads the community', () => {
 
     await expect(svc.getCommunity('cmy_1', MODERATOR)).resolves.toMatchObject({ id: 'cmy_1' });
     await expect(svc.listSpaces('cmy_1', MODERATOR)).resolves.toEqual([]);
+  });
+
+  it('counts the spaces of a community with the permission that lists them, and 404s an unknown one', async () => {
+    const repo = makeRepo();
+    vi.mocked(repo.findCommunityById).mockResolvedValue(makeCommunity({ id: 'cmy_1' }));
+    vi.mocked(repo.countSpaces).mockResolvedValue(4);
+    const { svc } = build(repo);
+
+    await expect(svc.countSpaces('cmy_1', MODERATOR)).resolves.toBe(4);
+    expect(repo.countSpaces).toHaveBeenCalledWith('org1', 'cmy_1');
+    await expect(svc.countSpaces('cmy_1', actorWith({ orgId: 'org1' }))).rejects.toThrow(
+      ForbiddenError,
+    );
+    vi.mocked(repo.findCommunityById).mockResolvedValue(null);
+    await expect(svc.countSpaces('cmy_1', MODERATOR)).rejects.toThrow(NotFoundError);
   });
 
   it('refuses another community to a moderator of one', async () => {

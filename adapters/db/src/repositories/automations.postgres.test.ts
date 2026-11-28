@@ -171,7 +171,7 @@ describe.skipIf(!url)("DrizzleAutomationsRepository on Postgres", () => {
     const completed = await repo.listRuns(org, automation.id, {
       page: 1,
       pageSize: 10,
-      status: "completed",
+      status: ["completed"],
       sort: "startedAt",
     });
     expect(completed.total).toBe(3);
@@ -246,6 +246,66 @@ describe.skipIf(!url)("DrizzleAutomationsRepository on Postgres", () => {
     expect(await names({ page: 1, pageSize: 10, search: "weekly" })).toEqual([digest.id]);
     expect(await names({ page: 1, pageSize: 10, search: "CRM.example" })).toEqual([hook.id]);
     expect((await repo.listByOrg(other, { page: 1, pageSize: 10 })).total).toBe(0);
+  });
+
+  it("filters automations by enabled state and trigger and sorts by trigger, steps and trigger count", async () => {
+    const club = genId("organization");
+    await pool.query(
+      "insert into organizations (id, external_id, name, slug, owner_id) values ($1, $2, 'Filter Club', $1, $3)",
+      [club, `ba_${club}`, sarah.user],
+    );
+    const step = { type: "sendEmail" as const, input: { template: "accessGranted" } };
+    const alpha = await repo.insert(club, {
+      ...workflow(["progress.record.completed", "message.sent"]),
+      name: "Alpha",
+      actions: [step, step, step],
+    });
+    const beta = await repo.insert(club, {
+      ...workflow(["message.sent"]),
+      name: "Beta",
+      actions: [step],
+    });
+    const gamma = await repo.insert(club, {
+      ...workflow(["entitlement.granted"]),
+      name: "Gamma",
+      actions: [step, step],
+    });
+    await repo.update(club, beta.id, { enabled: false });
+    const ids = async (query: Parameters<typeof repo.listByOrg>[1]) =>
+      (await repo.listByOrg(club, query)).rows.map((row) => row.id);
+    expect(await ids({ page: 1, pageSize: 10, enabled: false })).toEqual([beta.id]);
+    expect(await ids({ page: 1, pageSize: 10, enabled: true, sort: "name" })).toEqual([
+      alpha.id,
+      gamma.id,
+    ]);
+    expect(await ids({ page: 1, pageSize: 10, trigger: ["message.sent"], sort: "name" })).toEqual([
+      alpha.id,
+      beta.id,
+    ]);
+    expect(
+      (await repo.listByOrg(club, { page: 1, pageSize: 10, trigger: ["message.sent"] })).total,
+    ).toBe(2);
+    expect(
+      await ids({
+        page: 1,
+        pageSize: 10,
+        trigger: ["entitlement.granted", "progress.record.completed"],
+        sort: "name",
+      }),
+    ).toEqual([alpha.id, gamma.id]);
+    expect(await ids({ page: 1, pageSize: 10, sort: "trigger" })).toEqual([
+      gamma.id,
+      beta.id,
+      alpha.id,
+    ]);
+    expect(await ids({ page: 1, pageSize: 10, sort: "-steps" })).toEqual([
+      alpha.id,
+      gamma.id,
+      beta.id,
+    ]);
+    const byCount = await ids({ page: 1, pageSize: 10, sort: "triggerCount" });
+    expect(byCount[2]).toBe(alpha.id);
+    expect(new Set(byCount.slice(0, 2))).toEqual(new Set([beta.id, gamma.id]));
   });
 
   it("answers the recent recipients of completed runs for one chat", async () => {

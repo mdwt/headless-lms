@@ -21,6 +21,7 @@ export type ComboboxOption = {
   description?: string;
   /** Optional group heading; options keep their given order inside a group. */
   group?: string;
+  disabled?: boolean;
 };
 
 /** Lists run to thousands of rows; only this many are put in the DOM at once. */
@@ -143,6 +144,7 @@ export function Combobox({
                   <CommandItem
                     key={option.value}
                     value={option.value}
+                    disabled={option.disabled}
                     onSelect={() => {
                       setPicked(option);
                       onValueChange(option.value);

@@ -1,5 +1,7 @@
 import { requirePermission } from "@/lib/auth/server-permissions";
 import { serverApi } from "@/lib/api/server";
+import type { RolesQuery } from "@/lib/api/types";
+import { GIVABLE_ORG_ROLES, ROLE_CATALOGUE_SIZE } from "@/lib/org-roles";
 import { parseListParams } from "@/lib/table/parse-list-params";
 
 import { MembersTable } from "./members-table";
@@ -16,10 +18,24 @@ export default async function MembersPage({
     initialSort: [{ id: "status", desc: false }],
   });
 
-  const [{ rows, total }, roles] = await Promise.all([
+  const readsRoles = permissions.has("roles:read");
+  const rolesOf = (query: RolesQuery) =>
+    readsRoles ? serverApi.listRoles(query).then((page) => page.rows) : Promise.resolve([]);
+  const [{ rows, total }, roles, givable, team] = await Promise.all([
     serverApi.listMembers(params),
-    permissions.has("roles:read") ? serverApi.listRoles() : Promise.resolve([]),
+    rolesOf({ level: "org", pageSize: ROLE_CATALOGUE_SIZE }),
+    rolesOf(GIVABLE_ORG_ROLES),
+    rolesOf({ level: "org", team: "true", pageSize: ROLE_CATALOGUE_SIZE }),
   ]);
 
-  return <MembersTable rows={rows} total={total} params={params} roles={roles} />;
+  return (
+    <MembersTable
+      rows={rows}
+      total={total}
+      params={params}
+      roles={roles}
+      givableRoles={givable}
+      teamRoleKeys={team.map((role) => role.key)}
+    />
+  );
 }

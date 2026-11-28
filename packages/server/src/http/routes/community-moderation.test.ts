@@ -102,6 +102,7 @@ const container = {
   moderation: {
     listItems: record('listItems', () => ({ rows: [], total: 0, page: 1, pageSize: 20 })),
     communitySummary: record('communitySummary', () => ({
+      spaces: 4,
       moderation: {
         spaces: [{ spaceId: 'spc_1', pendingPosts: 3, flaggedPosts: 1, flaggedComments: 0 }],
         flaggedMessages: 2,
@@ -306,6 +307,7 @@ describe('community moderation routes', () => {
     const res = await app.inject({ method: 'GET', url: '/api/communities/cmy_1/summary' });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
+      spaces: 4,
       moderation: {
         spaces: [{ spaceId: 'spc_1', pendingPosts: 3, flaggedPosts: 1, flaggedComments: 0 }],
         flaggedMessages: 2,

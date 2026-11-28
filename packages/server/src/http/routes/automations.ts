@@ -35,7 +35,7 @@ export async function automationsRoutes(app: FastifyInstance, container: Contain
       operationId: 'listAutomations',
       tags,
       summary: 'List automations',
-      description: `Requires \`automations:read\`. Optionally only workflows or only webhooks, searched by name and description.`,
+      description: `Requires \`automations:read\`. Optionally only workflows or only webhooks, only enabled or disabled ones, or only those with a trigger; searched by name and description. Sorted by name, first trigger, number of steps or date.`,
       querystring: AutomationsQuery,
       response: { 200: AutomationsPage, ...refusals(400, 403) },
     },

@@ -34,7 +34,8 @@ export async function bundlesRoutes(app: FastifyInstance, container: Container):
       operationId: 'listBundles',
       tags: ['Content'],
       summary: 'List bundles',
-      description: 'Requires `bundles:read`.',
+      description:
+        'Requires `bundles:read`. Each bundle with `itemCount`, the number of products in it.',
       querystring: BundlesQuery,
       response: { 200: BundlesPage, ...refusals(400, 403) },
     },

@@ -3,6 +3,7 @@ export type {
   CreateAutomationInput,
   UpdateAutomationInput,
   AutomationsQuery,
+  AutomationListQuery,
   WebhooksQuery,
   AutomationRunsQuery,
   AvailableAction,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { personLines } from "./format";
+import { personLines, titleOf } from "./format";
 
 describe("personLines", () => {
   it("shows a named person's name with the address under it", () => {
@@ -24,5 +24,13 @@ describe("personLines", () => {
       name: "Student",
       email: null,
     });
+  });
+});
+
+describe("titleOf", () => {
+  it("shows an item's title, and names its type when the caller cannot read it", () => {
+    expect(titleOf({ type: "course", title: "Pottery basics" })).toBe("Pottery basics");
+    expect(titleOf({ type: "download", title: null })).toBe("Download you can't view");
+    expect(titleOf({ type: "bundle", title: null })).toBe("Bundle you can't view");
   });
 });

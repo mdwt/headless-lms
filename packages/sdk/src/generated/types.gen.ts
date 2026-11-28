@@ -245,11 +245,46 @@ export type TransferOwnershipResponses = {
 export type ListRolesData = {
   body?: never;
   path?: never;
-  query?: never;
+  query?: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    /**
+     * Sort field, `-` for descending. Without it, the deployment's roles come first in the deployment's order, then the roles the organization added, in the order they were added.
+     */
+    sort?: "name" | "-name" | "holders" | "-holders";
+    /**
+     * Only the roles that can be given at this level
+     */
+    level?: "org" | "course" | "download" | "community" | "event";
+    /**
+     * `true` for team roles only, `false` for the others
+     */
+    team?: string;
+    /**
+     * `true` for the roles that can be given, `false` for the owner role only
+     */
+    givable?: string;
+  };
   url: "/api/organizations/roles";
 };
 
 export type ListRolesErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
   /**
    * Default Response
    */
@@ -282,67 +317,72 @@ export type ListRolesResponses = {
   /**
    * Default Response
    */
-  200: Array<{
-    key: string;
-    name: string;
-    description: string;
-    base: string;
-    levels: Array<"org" | "course" | "download" | "community" | "event">;
-    team: boolean;
-    permissions: Array<
-      | "organizations:read"
-      | "organizations:write"
-      | "api_keys:read"
-      | "api_keys:write"
-      | "api_keys:delete"
-      | "notification_categories:read"
-      | "notification_categories:write"
-      | "integrations:read"
-      | "integrations:write"
-      | "integrations:delete"
-      | "analytics:read"
-      | "people:read"
-      | "people:write"
-      | "people:delete"
-      | "roles:read"
-      | "roles:write"
-      | "roles:delete"
-      | "access:read"
-      | "access:write"
-      | "bundles:read"
-      | "bundles:write"
-      | "bundles:delete"
-      | "media:read"
-      | "media:write"
-      | "media:delete"
-      | "courses:read"
-      | "courses:write"
-      | "courses:delete"
-      | "courses:moderate"
-      | "progress:read"
-      | "downloads:read"
-      | "downloads:write"
-      | "downloads:delete"
-      | "communities:read"
-      | "communities:write"
-      | "communities:delete"
-      | "communities:moderate"
-      | "events:read"
-      | "events:write"
-      | "events:delete"
-      | "automations:read"
-      | "automations:write"
-      | "automations:delete"
-    >;
-    system: boolean;
-    added: boolean;
-    customized: boolean;
-    holders: number;
-    /**
-     * Whether the role can be given. False for the owner role, which moves only by transfer.
-     */
-    givable: boolean;
-  }>;
+  200: {
+    rows: Array<{
+      key: string;
+      name: string;
+      description: string;
+      base: string;
+      levels: Array<"org" | "course" | "download" | "community" | "event">;
+      team: boolean;
+      permissions: Array<
+        | "organizations:read"
+        | "organizations:write"
+        | "api_keys:read"
+        | "api_keys:write"
+        | "api_keys:delete"
+        | "notification_categories:read"
+        | "notification_categories:write"
+        | "integrations:read"
+        | "integrations:write"
+        | "integrations:delete"
+        | "analytics:read"
+        | "people:read"
+        | "people:write"
+        | "people:delete"
+        | "roles:read"
+        | "roles:write"
+        | "roles:delete"
+        | "access:read"
+        | "access:write"
+        | "bundles:read"
+        | "bundles:write"
+        | "bundles:delete"
+        | "media:read"
+        | "media:write"
+        | "media:delete"
+        | "courses:read"
+        | "courses:write"
+        | "courses:delete"
+        | "courses:moderate"
+        | "progress:read"
+        | "downloads:read"
+        | "downloads:write"
+        | "downloads:delete"
+        | "communities:read"
+        | "communities:write"
+        | "communities:delete"
+        | "communities:moderate"
+        | "events:read"
+        | "events:write"
+        | "events:delete"
+        | "automations:read"
+        | "automations:write"
+        | "automations:delete"
+      >;
+      system: boolean;
+      added: boolean;
+      customized: boolean;
+      holders: number;
+      /**
+       * Whether the role can be given. False for the owner role, which moves only by transfer.
+       */
+      givable: boolean;
+    }>;
+    total: number;
+    page: number;
+    pageSize: number;
+  };
 };
 
 export type ListRolesResponse = ListRolesResponses[keyof ListRolesResponses];
@@ -995,8 +1035,14 @@ export type ListTeamData = {
       | "-status"
       | "joinedAt"
       | "-joinedAt";
+    /**
+     * People holding any of these roles, on the org or on an item, comma-separated
+     */
     roleKey?: string;
-    status?: "active" | "invited";
+    /**
+     * Comma-separated for several, e.g. `active,invited`
+     */
+    status?: string;
   };
   url: "/api/organizations/people";
 };
@@ -1091,7 +1137,10 @@ export type ListPersonRolesData = {
   path: {
     orgUserId: string;
   };
-  query?: never;
+  query?: {
+    page?: number;
+    pageSize?: number;
+  };
   url: "/api/organizations/people/{orgUserId}/roles";
 };
 
@@ -1143,13 +1192,18 @@ export type ListPersonRolesResponses = {
   /**
    * Default Response
    */
-  200: Array<{
-    orgUserId: string;
-    roleKey: string;
-    roleName: string;
-    contentId: string | null;
-    contentType: "course" | "download" | "community" | "event";
-  }>;
+  200: {
+    rows: Array<{
+      orgUserId: string;
+      roleKey: string;
+      roleName: string;
+      contentId: string | null;
+      contentType: "course" | "download" | "community" | "event";
+    }>;
+    total: number;
+    page: number;
+    pageSize: number;
+  };
 };
 
 export type ListPersonRolesResponse = ListPersonRolesResponses[keyof ListPersonRolesResponses];
@@ -2942,7 +2996,13 @@ export type ListCoursesData = {
       | "-createdAt"
       | "updatedAt"
       | "-updatedAt";
-    status?: "draft" | "published";
+    /**
+     * Comma-separated for several, e.g. `draft,published`
+     */
+    status?: string;
+    /**
+     * Comma-separated for several, e.g. `Design,Data`
+     */
     category?: string;
   };
   url: "/api/courses";
@@ -3497,7 +3557,10 @@ export type ListCommunitiesData = {
       | "-createdAt"
       | "updatedAt"
       | "-updatedAt";
-    status?: "draft" | "published";
+    /**
+     * Comma-separated for several, e.g. `draft,published`
+     */
+    status?: string;
   };
   url: "/api/communities";
 };
@@ -7148,6 +7211,10 @@ export type ListCommunityModerationItemsResponses = {
             lockedBy: string | null;
             createdAt: string;
             updatedAt: string;
+            /**
+             * People in the chat who have not left it.
+             */
+            memberCount: number;
           };
           /**
            * When the item came into the queue: when a pending post was made, or when its oldest open flag was raised.
@@ -7258,6 +7325,13 @@ export type GetCommunitySummaryResponses = {
    * Default Response
    */
   200: {
+    /**
+     * Spaces in the community.
+     */
+    spaces: number;
+    /**
+     * Null unless you hold `communities:moderate` on the community and are a member of it.
+     */
     moderation: {
       /**
        * For each space you can open: posts awaiting review, and posts and comments with open flags.
@@ -7272,7 +7346,7 @@ export type GetCommunitySummaryResponses = {
        * Messages with open flags in the community.
        */
       flaggedMessages: number;
-    };
+    } | null;
   };
 };
 
@@ -8330,7 +8404,13 @@ export type ListDownloadsData = {
       | "-createdAt"
       | "updatedAt"
       | "-updatedAt";
-    status?: "draft" | "published";
+    /**
+     * Comma-separated for several, e.g. `draft,published`
+     */
+    status?: string;
+    /**
+     * Comma-separated for several, e.g. `Design,Data`
+     */
     category?: string;
   };
   url: "/api/downloads";
@@ -8807,9 +8887,17 @@ export type GetDownloadSummaryResponses = {
    */
   200: {
     /**
-     * People with active access to the download, directly or through a bundle.
+     * People with active access to the download, directly or through a bundle. Null without `access:read` on the download.
      */
-    people: number;
+    people: number | null;
+    /**
+     * Files ready to download. Null without `downloads:read` on the download.
+     */
+    files: number | null;
+    /**
+     * Total size of those files in bytes. Null without `downloads:read` on the download.
+     */
+    size: number | null;
   };
 };
 
@@ -9260,7 +9348,10 @@ export type ListEventsData = {
     page?: number;
     pageSize?: number;
     search?: string;
-    status?: "draft" | "published" | "canceled";
+    /**
+     * Comma-separated for several, e.g. `draft,published`
+     */
+    status?: string;
     /**
      * Events that end after this time
      */
@@ -11074,6 +11165,7 @@ export type ListBundlesResponses = {
       name: string;
       createdAt: string;
       updatedAt: string;
+      itemCount: number;
     }>;
     total: number;
     page: number;
@@ -14363,6 +14455,10 @@ export type ListMemberModerationItemsResponses = {
             lockedBy: string | null;
             createdAt: string;
             updatedAt: string;
+            /**
+             * People in the chat who have not left it.
+             */
+            memberCount: number;
           };
           /**
            * When the item came into the queue: when a pending post was made, or when its oldest open flag was raised.
@@ -19592,11 +19688,50 @@ export type BlockMemberResponses = {
 export type ListMemberCoursesData = {
   body?: never;
   path?: never;
-  query?: never;
+  query?: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    /**
+     * Sort field, `-` for descending. Defaults to `-lastActivityAt`. `progress` is the share of the published lessons done, a started lesson counting half. Courses never opened sort last by `lastActivityAt` both ways.
+     */
+    sort?:
+      | "title"
+      | "-title"
+      | "category"
+      | "-category"
+      | "progress"
+      | "-progress"
+      | "lastActivityAt"
+      | "-lastActivityAt"
+      | "createdAt"
+      | "-createdAt"
+      | "updatedAt"
+      | "-updatedAt";
+    /**
+     * `not_started`: no lesson opened. `completed`: every published lesson completed. `in_progress`: the rest.
+     */
+    progress?: "not_started" | "in_progress" | "completed";
+  };
   url: "/api/member/courses";
 };
 
 export type ListMemberCoursesErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
   /**
    * Default Response
    */
@@ -19629,33 +19764,113 @@ export type ListMemberCoursesResponses = {
   /**
    * Default Response
    */
-  200: Array<{
-    orgId: string;
-    id: string;
-    type: "course";
-    title: string;
-    slug: string;
-    description: string;
-    status: "draft" | "published";
-    category: string;
-    thumbnailAssetId: string | null;
-    settings: {
-      transcriptDownloads: boolean;
-      comments?: {
-        enabled: boolean;
-        threaded: boolean;
-        requireReview: boolean;
-        reactions: boolean;
+  200: {
+    rows: Array<{
+      orgId: string;
+      id: string;
+      type: "course";
+      title: string;
+      slug: string;
+      description: string;
+      status: "draft" | "published";
+      category: string;
+      thumbnailAssetId: string | null;
+      settings: {
+        transcriptDownloads: boolean;
+        comments?: {
+          enabled: boolean;
+          threaded: boolean;
+          requireReview: boolean;
+          reactions: boolean;
+        };
       };
-    };
-    createdAt: string;
-    updatedAt: string;
-    thumbnailUrl: string | null;
-  }>;
+      createdAt: string;
+      updatedAt: string;
+      thumbnailUrl: string | null;
+      /**
+       * The course's published activities
+       */
+      totalActivities: number;
+      /**
+       * The published activities you completed
+       */
+      completedActivities: number;
+      /**
+       * The published activities you started and have not completed
+       */
+      inProgressActivities: number;
+    }>;
+    total: number;
+    page: number;
+    pageSize: number;
+  };
 };
 
 export type ListMemberCoursesResponse =
   ListMemberCoursesResponses[keyof ListMemberCoursesResponses];
+
+export type GetMemberSummaryData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/member/summary";
+};
+
+export type GetMemberSummaryErrors = {
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type GetMemberSummaryError = GetMemberSummaryErrors[keyof GetMemberSummaryErrors];
+
+export type GetMemberSummaryResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The published courses you hold, directly or through a bundle, by your progress on each
+     */
+    courses: {
+      /**
+       * Courses with no lesson opened
+       */
+      notStarted: number;
+      /**
+       * Courses opened and not completed
+       */
+      inProgress: number;
+      /**
+       * Courses with every published lesson completed
+       */
+      completed: number;
+    };
+  };
+};
+
+export type GetMemberSummaryResponse = GetMemberSummaryResponses[keyof GetMemberSummaryResponses];
 
 export type GetMemberCourseData = {
   body?: never;
@@ -19749,16 +19964,21 @@ export type GetMemberCourseResponses = {
 
 export type GetMemberCourseResponse = GetMemberCourseResponses[keyof GetMemberCourseResponses];
 
-export type ListMemberModulesData = {
+export type GetMemberCourseOutlineData = {
   body?: never;
   path: {
     courseId: string;
   };
-  query?: never;
-  url: "/api/member/courses/{courseId}/modules";
+  query: {
+    /**
+     * Comma-separated top-level settings keys to keep, at most 20, e.g. `title,published`
+     */
+    keys: string;
+  };
+  url: "/api/member/courses/{courseId}/outline";
 };
 
-export type ListMemberModulesErrors = {
+export type GetMemberCourseOutlineErrors = {
   /**
    * Default Response
    */
@@ -19808,9 +20028,10 @@ export type ListMemberModulesErrors = {
   };
 };
 
-export type ListMemberModulesError = ListMemberModulesErrors[keyof ListMemberModulesErrors];
+export type GetMemberCourseOutlineError =
+  GetMemberCourseOutlineErrors[keyof GetMemberCourseOutlineErrors];
 
-export type ListMemberModulesResponses = {
+export type GetMemberCourseOutlineResponses = {
   /**
    * Default Response
    */
@@ -19822,22 +20043,33 @@ export type ListMemberModulesResponses = {
     seq: number;
     createdAt: string;
     updatedAt: string;
+    activities: Array<{
+      orgId: string;
+      id: string;
+      moduleId: string;
+      courseId: string;
+      seq: number;
+      settings: JsonValue;
+      createdAt: string;
+      updatedAt: string;
+    }>;
   }>;
 };
 
-export type ListMemberModulesResponse =
-  ListMemberModulesResponses[keyof ListMemberModulesResponses];
+export type GetMemberCourseOutlineResponse =
+  GetMemberCourseOutlineResponses[keyof GetMemberCourseOutlineResponses];
 
-export type ListMemberActivitiesData = {
+export type GetMemberCourseActivityData = {
   body?: never;
   path: {
     courseId: string;
+    activityId: string;
   };
   query?: never;
-  url: "/api/member/courses/{courseId}/activities";
+  url: "/api/member/courses/{courseId}/activities/{activityId}";
 };
 
-export type ListMemberActivitiesErrors = {
+export type GetMemberCourseActivityErrors = {
   /**
    * Default Response
    */
@@ -19887,14 +20119,14 @@ export type ListMemberActivitiesErrors = {
   };
 };
 
-export type ListMemberActivitiesError =
-  ListMemberActivitiesErrors[keyof ListMemberActivitiesErrors];
+export type GetMemberCourseActivityError =
+  GetMemberCourseActivityErrors[keyof GetMemberCourseActivityErrors];
 
-export type ListMemberActivitiesResponses = {
+export type GetMemberCourseActivityResponses = {
   /**
    * Default Response
    */
-  200: Array<{
+  200: {
     orgId: string;
     id: string;
     moduleId: string;
@@ -19906,11 +20138,11 @@ export type ListMemberActivitiesResponses = {
     assetUrls: {
       [key: string]: string;
     };
-  }>;
+  };
 };
 
-export type ListMemberActivitiesResponse =
-  ListMemberActivitiesResponses[keyof ListMemberActivitiesResponses];
+export type GetMemberCourseActivityResponse =
+  GetMemberCourseActivityResponses[keyof GetMemberCourseActivityResponses];
 
 export type ReportProgressData = {
   body: {
@@ -20075,7 +20307,10 @@ export type ListActivityCommentsData = {
   path: {
     activityId: string;
   };
-  query?: never;
+  query?: {
+    page?: number;
+    pageSize?: number;
+  };
   url: "/api/member/activities/{activityId}/comments";
 };
 
@@ -20137,13 +20372,7 @@ export type ListActivityCommentsResponses = {
    * Default Response
    */
   200: {
-    config: {
-      enabled: boolean;
-      threaded: boolean;
-      requireReview: boolean;
-      reactions: boolean;
-    };
-    comments: Array<{
+    rows: Array<{
       id: string;
       activityId: string | null;
       postId: string | null;
@@ -20186,6 +20415,9 @@ export type ListActivityCommentsResponses = {
       createdAt: string;
       updatedAt: string;
     }>;
+    total: number;
+    page: number;
+    pageSize: number;
   };
 };
 
@@ -20309,6 +20541,160 @@ export type PostCommentResponses = {
 };
 
 export type PostCommentResponse = PostCommentResponses[keyof PostCommentResponses];
+
+export type GetActivityCommentSettingsData = {
+  body?: never;
+  path: {
+    activityId: string;
+  };
+  query?: never;
+  url: "/api/member/activities/{activityId}/comment-settings";
+};
+
+export type GetActivityCommentSettingsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type GetActivityCommentSettingsError =
+  GetActivityCommentSettingsErrors[keyof GetActivityCommentSettingsErrors];
+
+export type GetActivityCommentSettingsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    enabled: boolean;
+    threaded: boolean;
+    requireReview: boolean;
+    reactions: boolean;
+  };
+};
+
+export type GetActivityCommentSettingsResponse =
+  GetActivityCommentSettingsResponses[keyof GetActivityCommentSettingsResponses];
+
+export type GetActivityCommentSummaryData = {
+  body?: never;
+  path: {
+    activityId: string;
+  };
+  query?: never;
+  url: "/api/member/activities/{activityId}/comment-summary";
+};
+
+export type GetActivityCommentSummaryErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type GetActivityCommentSummaryError =
+  GetActivityCommentSummaryErrors[keyof GetActivityCommentSummaryErrors];
+
+export type GetActivityCommentSummaryResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The comments and replies you can read on the activity: the published ones and your own held for review (every held one for a moderator of the course). Removed comments are not counted; 0 when comments are off.
+     */
+    comments: number;
+  };
+};
+
+export type GetActivityCommentSummaryResponse =
+  GetActivityCommentSummaryResponses[keyof GetActivityCommentSummaryResponses];
 
 export type DeleteCommentData = {
   body?: never;
@@ -21347,11 +21733,42 @@ export type DeleteMemberUploadResponses = {
 export type ListMemberDownloadsData = {
   body?: never;
   path?: never;
-  query?: never;
+  query?: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    /**
+     * Sort field, `-` for descending. Defaults to `title`.
+     */
+    sort?:
+      | "title"
+      | "-title"
+      | "category"
+      | "-category"
+      | "createdAt"
+      | "-createdAt"
+      | "updatedAt"
+      | "-updatedAt";
+  };
   url: "/api/member/downloads";
 };
 
 export type ListMemberDownloadsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
   /**
    * Default Response
    */
@@ -21384,20 +21801,29 @@ export type ListMemberDownloadsResponses = {
   /**
    * Default Response
    */
-  200: Array<{
-    orgId: string;
-    id: string;
-    type: "download";
-    title: string;
-    slug: string;
-    description: string;
-    status: "draft" | "published";
-    category: string;
-    thumbnailAssetId: string | null;
-    createdAt: string;
-    updatedAt: string;
-    thumbnailUrl: string | null;
-  }>;
+  200: {
+    rows: Array<{
+      orgId: string;
+      id: string;
+      type: "download";
+      title: string;
+      slug: string;
+      description: string;
+      status: "draft" | "published";
+      category: string;
+      thumbnailAssetId: string | null;
+      createdAt: string;
+      updatedAt: string;
+      thumbnailUrl: string | null;
+      /**
+       * The files you can download from it
+       */
+      fileCount: number;
+    }>;
+    total: number;
+    page: number;
+    pageSize: number;
+  };
 };
 
 export type ListMemberDownloadsResponse =
@@ -24437,11 +24863,33 @@ export type SetMemberNotificationSettingsResponses = {
 export type ListMemberDevicesData = {
   body?: never;
   path?: never;
-  query?: never;
+  query?: {
+    page?: number;
+    pageSize?: number;
+    /**
+     * Sort field, `-` for descending. Defaults to `-lastSeenAt`.
+     */
+    sort?: "lastSeenAt" | "-lastSeenAt" | "createdAt" | "-createdAt";
+  };
   url: "/api/member/devices";
 };
 
 export type ListMemberDevicesErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
   /**
    * Default Response
    */
@@ -24474,16 +24922,21 @@ export type ListMemberDevicesResponses = {
   /**
    * Default Response
    */
-  200: Array<{
-    id: string;
-    provider: "apns" | "fcm" | "webpush";
-    token: string;
-    p256dh: string | null;
-    auth: string | null;
-    appId: string | null;
-    environment: "production" | "sandbox";
-    lastSeenAt: string;
-  }>;
+  200: {
+    rows: Array<{
+      id: string;
+      provider: "apns" | "fcm" | "webpush";
+      token: string;
+      p256dh: string | null;
+      auth: string | null;
+      appId: string | null;
+      environment: "production" | "sandbox";
+      lastSeenAt: string;
+    }>;
+    total: number;
+    page: number;
+    pageSize: number;
+  };
 };
 
 export type ListMemberDevicesResponse =
@@ -26529,7 +26982,13 @@ export type ListEntitlementsData = {
       | "-email"
       | "title"
       | "-title";
-    status?: "active" | "expired" | "revoked";
+    /**
+     * Comma-separated for several, e.g. `active,expired`
+     */
+    status?: string;
+    /**
+     * Comma-separated for several, e.g. `manual,import`
+     */
     source?: string;
     orgUserId?: string;
     contentId?: string;
@@ -26818,10 +27277,28 @@ export type ListAutomationsData = {
     pageSize?: number;
     search?: string;
     /**
-     * Default `-createdAt`
+     * Default `-createdAt`. `trigger` sorts by the first trigger, `steps` by the number of actions.
      */
-    sort?: "name" | "-name" | "createdAt" | "-createdAt" | "updatedAt" | "-updatedAt";
+    sort?:
+      | "name"
+      | "-name"
+      | "createdAt"
+      | "-createdAt"
+      | "updatedAt"
+      | "-updatedAt"
+      | "trigger"
+      | "-trigger"
+      | "steps"
+      | "-steps";
     kind?: "workflow" | "webhook";
+    /**
+     * `true` for enabled ones only, `false` for disabled
+     */
+    enabled?: string;
+    /**
+     * Only the ones with any of these triggers, comma-separated, e.g. `entitlement.created,message.sent`
+     */
+    trigger?: string;
   };
   url: "/api/automations";
 };
@@ -27391,7 +27868,10 @@ export type ListAutomationRunsData = {
      * Default `-startedAt`
      */
     sort?: "startedAt" | "-startedAt" | "finishedAt" | "-finishedAt" | "status" | "-status";
-    status?: "running" | "completed" | "failed";
+    /**
+     * Comma-separated for several, e.g. `completed,failed`
+     */
+    status?: string;
   };
   url: "/api/automations/{id}/runs";
 };
@@ -27601,9 +28081,25 @@ export type ListWebhooksData = {
     pageSize?: number;
     search?: string;
     /**
-     * Default `-createdAt`
+     * Default `-createdAt`. `events` sorts by the number of events.
      */
-    sort?: "url" | "-url" | "createdAt" | "-createdAt" | "updatedAt" | "-updatedAt";
+    sort?:
+      | "url"
+      | "-url"
+      | "createdAt"
+      | "-createdAt"
+      | "updatedAt"
+      | "-updatedAt"
+      | "events"
+      | "-events";
+    /**
+     * `true` for enabled ones only, `false` for disabled
+     */
+    enabled?: string;
+    /**
+     * Only the ones sent for any of these events, comma-separated, e.g. `entitlement.created,entitlement.deleted`
+     */
+    event?: string;
   };
   url: "/api/automations/webhooks";
 };
@@ -30050,11 +30546,34 @@ export type GetMyPermissionsResponse = GetMyPermissionsResponses[keyof GetMyPerm
 export type ListConnectedAppsData = {
   body?: never;
   path?: never;
-  query?: never;
+  query?: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    /**
+     * Sort field, `-` for descending. Defaults to `-connectedAt`.
+     */
+    sort?: "name" | "-name" | "connectedAt" | "-connectedAt";
+  };
   url: "/api/access/connected-apps";
 };
 
 export type ListConnectedAppsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
   /**
    * Default Response
    */
@@ -30087,13 +30606,18 @@ export type ListConnectedAppsResponses = {
   /**
    * Default Response
    */
-  200: Array<{
-    clientId: string;
-    name: string;
-    iconUrl: string | null;
-    scopes: Array<string>;
-    connectedAt: string;
-  }>;
+  200: {
+    rows: Array<{
+      clientId: string;
+      name: string;
+      iconUrl: string | null;
+      scopes: Array<string>;
+      connectedAt: string;
+    }>;
+    total: number;
+    page: number;
+    pageSize: number;
+  };
 };
 
 export type ListConnectedAppsResponse =
@@ -30162,11 +30686,42 @@ export type RevokeConnectedAppResponses = {
 export type ListApiKeysData = {
   body?: never;
   path?: never;
-  query?: never;
+  query?: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    /**
+     * Sort field, `-` for descending. Defaults to `-createdAt`. Keys never used, or that do not expire, sort last.
+     */
+    sort?:
+      | "name"
+      | "-name"
+      | "createdAt"
+      | "-createdAt"
+      | "lastUsedAt"
+      | "-lastUsedAt"
+      | "expiresAt"
+      | "-expiresAt";
+  };
   url: "/api/access/api-keys";
 };
 
 export type ListApiKeysErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
   /**
    * Default Response
    */
@@ -30199,30 +30754,35 @@ export type ListApiKeysResponses = {
   /**
    * Default Response
    */
-  200: Array<{
-    id: string;
-    name: string | null;
-    /**
-     * The first characters of the key, for telling keys apart
-     */
-    start: string | null;
-    /**
-     * The role whose permissions the key holds, limited to its creator's
-     */
-    role: {
-      key: string;
-      /**
-       * Null when the organization no longer has the role
-       */
+  200: {
+    rows: Array<{
+      id: string;
       name: string | null;
-    } | null;
-    createdAt: string;
-    lastUsedAt: string | null;
-    /**
-     * Null for a key that does not expire
-     */
-    expiresAt: string | null;
-  }>;
+      /**
+       * The first characters of the key, for telling keys apart
+       */
+      start: string | null;
+      /**
+       * The role whose permissions the key holds, limited to its creator's
+       */
+      role: {
+        key: string;
+        /**
+         * Null when the organization no longer has the role
+         */
+        name: string | null;
+      } | null;
+      createdAt: string;
+      lastUsedAt: string | null;
+      /**
+       * Null for a key that does not expire
+       */
+      expiresAt: string | null;
+    }>;
+    total: number;
+    page: number;
+    pageSize: number;
+  };
 };
 
 export type ListApiKeysResponse = ListApiKeysResponses[keyof ListApiKeysResponses];
@@ -30335,11 +30895,34 @@ export type CreateApiKeyResponse = CreateApiKeyResponses[keyof CreateApiKeyRespo
 export type ListApiKeyRolesData = {
   body?: never;
   path?: never;
-  query?: never;
+  query?: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    /**
+     * Sort field, `-` for descending. Without it, the deployment's roles come first in the deployment's order, then the roles the organization added, in the order they were added.
+     */
+    sort?: "name" | "-name";
+  };
   url: "/api/access/api-keys/roles";
 };
 
 export type ListApiKeyRolesErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
   /**
    * Default Response
    */
@@ -30372,11 +30955,16 @@ export type ListApiKeyRolesResponses = {
   /**
    * Default Response
    */
-  200: Array<{
-    key: string;
-    name: string;
-    description: string;
-  }>;
+  200: {
+    rows: Array<{
+      key: string;
+      name: string;
+      description: string;
+    }>;
+    total: number;
+    page: number;
+    pageSize: number;
+  };
 };
 
 export type ListApiKeyRolesResponse = ListApiKeyRolesResponses[keyof ListApiKeyRolesResponses];

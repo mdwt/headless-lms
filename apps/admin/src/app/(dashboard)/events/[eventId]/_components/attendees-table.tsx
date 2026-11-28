@@ -12,7 +12,8 @@ import { useDataTable } from "@/components/data-table/use-data-table";
 import { NameAvatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { relativeTime } from "@/lib/format";
+import { ColumnHeader } from "@/components/data-table/column-header";
+import { personLines, relativeTime } from "@/lib/format";
 import type { EventAttendee, ListParams } from "@/lib/api/types";
 
 import { removeEventAttendeeAction } from "../../actions";
@@ -25,6 +26,10 @@ const SOURCE_LABEL: Record<EventAttendee["source"], string> = {
   bundle: "Bundle",
 };
 
+function nameOf(attendee: EventAttendee): string {
+  return personLines(attendee.person, "Attendee").name;
+}
+
 function sameParams(a: ListParams, b: ListParams): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
@@ -36,13 +41,17 @@ function columnsFor(
   return [
     {
       id: "name",
-      header: "Attendee",
-      enableSorting: false,
+      accessorFn: nameOf,
+      header: ({ column }) => <ColumnHeader column={column} title="Attendee" />,
       enableHiding: false,
       cell: ({ row }) => (
         <div className="flex min-w-0 items-center gap-3">
-          <NameAvatar name={row.original.name} image={row.original.avatarUrl} className="size-8" />
-          <span className="truncate font-medium text-ink">{row.original.name}</span>
+          <NameAvatar
+            name={nameOf(row.original)}
+            image={row.original.person.image}
+            className="size-8"
+          />
+          <span className="truncate font-medium text-ink">{nameOf(row.original)}</span>
         </div>
       ),
     },
@@ -54,8 +63,8 @@ function columnsFor(
     },
     {
       id: "grantedAt",
-      header: "Going since",
-      enableSorting: false,
+      accessorKey: "grantedAt",
+      header: ({ column }) => <ColumnHeader column={column} title="Going since" />,
       cell: ({ row }) => (
         <span className="whitespace-nowrap text-ink-3">{relativeTime(row.original.grantedAt)}</span>
       ),
@@ -108,8 +117,8 @@ function AttendeesTableInner({
     const attendee = removing;
     startTransition(async () => {
       try {
-        await removeEventAttendeeAction(eventId, attendee.orgUserId);
-        toast.success(`${attendee.name} removed`);
+        await removeEventAttendeeAction(eventId, attendee.person.id);
+        toast.success(`${nameOf(attendee)} removed`);
         setRemoving(null);
       } catch (e) {
         toast.error("Couldn't remove attendee", { description: (e as Error).message });
@@ -138,8 +147,8 @@ function AttendeesTableInner({
         isFetching={!sameParams(table.params, params) || isPending}
         isError={false}
         refetch={() => router.refresh()}
-        getRowId={(a) => a.orgUserId}
-        searchable={false}
+        getRowId={(a) => a.person.id}
+        searchPlaceholder="Search by name or email…"
         emptyTitle="No one is going yet"
         emptyDescription="People who register, are added, or get the event in a bundle appear here."
       />
@@ -150,7 +159,8 @@ function AttendeesTableInner({
         title="Remove attendee?"
         description={
           <>
-            <span className="font-medium text-ink">{removing?.name}</span> will no longer be going.
+            <span className="font-medium text-ink">{removing ? nameOf(removing) : ""}</span> will no
+            longer be going.
             {notifies ? " They'll be told." : ""}
           </>
         }

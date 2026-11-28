@@ -27,7 +27,7 @@ export const communityModerationTools: Tool[] = [
     name: 'get_community_summary',
     title: 'Get community summary',
     description:
-      'How many posts await review and how many posts and comments carry open flags in each space of a community, and how many messages carry open flags.',
+      'How many spaces a community has, and for a moderator who is a member: how many posts await review and how many posts and comments carry open flags in each space, and how many messages carry open flags.',
     kind: 'read',
     idempotent: true,
     openWorld: false,

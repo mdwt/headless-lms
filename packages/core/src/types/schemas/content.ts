@@ -39,6 +39,11 @@ export const bundleSchema = z
 export type Bundle = z.output<typeof bundleSchema>;
 export type BundleInput = z.input<typeof bundleSchema>;
 
+export const bundleListItemSchema = bundleSchema
+  .extend({ itemCount: z.number().int().min(0) })
+  .strict();
+export type BundleListItem = z.output<typeof bundleListItemSchema>;
+
 export const bundleItemSchema = z
   .object({
     orgId: idSchema,
@@ -200,8 +205,8 @@ export const listCoursesQuerySchema = z
     pageSize: z.number().int().min(1),
     search: z.string().optional(),
     sort: courseSortSchema.optional(),
-    status: courseStatusSchema.optional(),
-    category: z.string().optional(),
+    status: z.array(courseStatusSchema).optional(),
+    category: z.array(z.string()).optional(),
   })
   .strict();
 export type ListCoursesQuery = z.infer<typeof listCoursesQuerySchema>;
@@ -293,8 +298,8 @@ export const listDownloadsQuerySchema = z
     pageSize: z.number().int().min(1),
     search: z.string().optional(),
     sort: downloadSortSchema.optional(),
-    status: downloadStatusSchema.optional(),
-    category: z.string().optional(),
+    status: z.array(downloadStatusSchema).optional(),
+    category: z.array(z.string()).optional(),
   })
   .strict();
 export type ListDownloadsQuery = z.infer<typeof listDownloadsQuerySchema>;
@@ -531,7 +536,7 @@ export const listCommunitiesQuerySchema = z
     pageSize: z.number().int().min(1),
     search: z.string().optional(),
     sort: communitySortSchema.optional(),
-    status: communityStatusSchema.optional(),
+    status: z.array(communityStatusSchema).optional(),
   })
   .strict();
 export type ListCommunitiesQuery = z.infer<typeof listCommunitiesQuerySchema>;
@@ -769,7 +774,7 @@ export const listEventsQuerySchema = z
     pageSize: z.number().int().min(1),
     search: z.string().optional(),
     sort: eventSortSchema.optional(),
-    status: eventStatusSchema.optional(),
+    status: z.array(eventStatusSchema).optional(),
     from: z.coerce.date().optional(),
     to: z.coerce.date().optional(),
   })
@@ -900,6 +905,43 @@ export const memberEventsQuerySchema = z
   })
   .strict();
 export type MemberEventsQuery = z.infer<typeof memberEventsQuerySchema>;
+
+export const memberCourseSortSchema = sortSchema([
+  'title',
+  'category',
+  'progress',
+  'lastActivityAt',
+  'createdAt',
+  'updatedAt',
+]);
+export type MemberCourseSort = z.infer<typeof memberCourseSortSchema>;
+
+export const memberCourseProgressSchema = z.enum(['not_started', 'in_progress', 'completed']);
+export type MemberCourseProgress = z.infer<typeof memberCourseProgressSchema>;
+
+export const memberCoursesQuerySchema = z
+  .object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    search: z.string().optional(),
+    sort: memberCourseSortSchema.optional(),
+    progress: memberCourseProgressSchema.optional(),
+  })
+  .strict();
+export type MemberCoursesQuery = z.infer<typeof memberCoursesQuerySchema>;
+
+export const memberDownloadSortSchema = sortSchema(['title', 'category', 'createdAt', 'updatedAt']);
+export type MemberDownloadSort = z.infer<typeof memberDownloadSortSchema>;
+
+export const memberDownloadsQuerySchema = z
+  .object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    search: z.string().optional(),
+    sort: memberDownloadSortSchema.optional(),
+  })
+  .strict();
+export type MemberDownloadsQuery = z.infer<typeof memberDownloadsQuerySchema>;
 
 export const eventAnalyticsSchema = z
   .object({

@@ -13,7 +13,6 @@ import { useCurrentUser } from "@/lib/auth/session-context";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import type { Member, ListParams, OrgRole } from "@/lib/api/types";
 import { fullName } from "@/lib/format";
-import { givableOrgRoles, teamRoleKeys } from "@/lib/org-roles";
 
 import { memberColumns } from "./members-columns";
 import { InviteDialog } from "./_components/invite-dialog";
@@ -39,11 +38,15 @@ function MembersTableInner({
   total,
   params,
   roles,
+  givableRoles,
+  teamRoleKeys,
 }: {
   rows: Member[];
   total: number;
   params: ListParams;
   roles: OrgRole[];
+  givableRoles: OrgRole[];
+  teamRoleKeys: string[];
 }) {
   const router = useRouter();
   const user = useCurrentUser();
@@ -63,8 +66,8 @@ function MembersTableInner({
   const [removeTarget, setRemoveTarget] = useState<Member | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Member | null>(null);
 
-  const orgRoles = useMemo(() => givableOrgRoles(roles), [roles]);
-  const teamKeys = useMemo(() => teamRoleKeys(roles), [roles]);
+  const orgRoles = givableRoles;
+  const teamKeys = useMemo(() => new Set(teamRoleKeys), [teamRoleKeys]);
   const canWrite = permissions.has("people:write");
   const canSetRole = canWrite && orgRoles.length > 0;
   const canInvite = canWrite && orgRoles.length > 0;
@@ -236,6 +239,8 @@ export function MembersTable(props: {
   total: number;
   params: ListParams;
   roles: OrgRole[];
+  givableRoles: OrgRole[];
+  teamRoleKeys: string[];
 }) {
   // `useDataTable` reads `useSearchParams()`, which requires a Suspense boundary.
   return (

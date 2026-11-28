@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import type { NotificationCategory, Reason, SubjectRef } from '../notifications.js';
+import type { DeviceSort, NotificationCategory, Reason, SubjectRef } from '../notifications.js';
+import { sortSchema } from './shared.js';
+
+export const deviceSortSchema = sortSchema([
+  'lastSeenAt',
+  'createdAt',
+]) satisfies z.ZodType<DeviceSort>;
 
 export const reasonSchema = z.enum([
   'subject',

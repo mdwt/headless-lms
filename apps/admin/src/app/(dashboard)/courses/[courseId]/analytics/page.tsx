@@ -21,16 +21,18 @@ export default async function CourseAnalyticsTab({
   const sp = await searchParams;
   const range = ENROLLMENT_RANGES.find((r) => r.key === sp.range) ?? ENROLLMENT_RANGES[1];
 
-  const [analytics, enrollments] = await Promise.all([
+  const [analytics, enrollments, summary] = await Promise.all([
     serverApi.courseAnalytics(courseId),
     serverApi.courseEnrollmentSeries(courseId, range.days),
+    serverApi.courseSummary(courseId),
   ]);
+  const enrolled = summary.learners?.active ?? 0;
 
   return (
     <section className="flex flex-col gap-8">
       <AnalyticsStats
         stats={[
-          { label: "Enrolled", value: formatNumber(analytics.enrolled) },
+          { label: "Enrolled", value: formatNumber(enrolled) },
           { label: "Started", value: formatNumber(analytics.started) },
           { label: "Completed", value: formatNumber(analytics.completed) },
           { label: "Avg. progress", value: `${analytics.avgProgress}%` },
@@ -39,7 +41,7 @@ export default async function CourseAnalyticsTab({
 
       <EnrollmentsChart data={enrollments} range={range.key} />
 
-      <ActivityEngagementTable activities={analytics.activities} enrolled={analytics.enrolled} />
+      <ActivityEngagementTable activities={analytics.activities} enrolled={enrolled} />
     </section>
   );
 }

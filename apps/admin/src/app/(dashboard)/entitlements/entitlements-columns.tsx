@@ -8,7 +8,7 @@ import { NameAvatar } from "@/components/ui/avatar";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { ColumnHeader } from "@/components/data-table/column-header";
 import { RowActions } from "@/components/data-table/row-actions";
-import { personLines, relativeTime } from "@/lib/format";
+import { personLines, relativeTime, titleOf } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Entitlement } from "@/lib/api/types";
 
@@ -38,11 +38,12 @@ export function entitlementColumns(
 ): ColumnDef<Entitlement, unknown>[] {
   return [
     {
-      accessorKey: "firstName",
+      id: "name",
+      accessorFn: (row) => personLines(row.person, "Student").name,
       header: ({ column }) => <ColumnHeader column={column} title="Student" />,
       cell: ({ row }) => {
         const e = row.original;
-        const person = personLines(e, "Student");
+        const person = personLines(e.person, "Student");
         return (
           <div className="flex min-w-0 items-center gap-2.5">
             <NameAvatar name={person.name} className="size-7 shrink-0" />
@@ -57,12 +58,12 @@ export function entitlementColumns(
       },
     },
     {
-      id: "contentTitle",
-      accessorFn: (row) => row.content.title,
+      id: "title",
+      accessorFn: (row) => titleOf(row.target),
       header: ({ column }) => <ColumnHeader column={column} title="Content" />,
       cell: ({ row }) => (
         <span className="block max-w-[18rem] truncate text-ink-2">
-          {row.original.content.title}
+          {titleOf(row.original.target)}
         </span>
       ),
     },

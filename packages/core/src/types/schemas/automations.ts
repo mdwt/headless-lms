@@ -59,7 +59,13 @@ export const updateAutomationInputSchema = createAutomationInputSchema.partial()
 });
 export type UpdateAutomationInput = z.infer<typeof updateAutomationInputSchema>;
 
-export const automationSortSchema = sortSchema(['name', 'createdAt', 'updatedAt']);
+export const automationSortSchema = sortSchema([
+  'name',
+  'createdAt',
+  'updatedAt',
+  'trigger',
+  'steps',
+]);
 export type AutomationSort = z.infer<typeof automationSortSchema>;
 
 export const automationsQuerySchema = z
@@ -69,11 +75,13 @@ export const automationsQuerySchema = z
     search: z.string().optional(),
     sort: automationSortSchema.optional(),
     kind: automationKindSchema.optional(),
+    enabled: z.boolean().optional(),
+    trigger: z.array(z.string()).optional(),
   })
   .strict();
 export type AutomationsQuery = z.infer<typeof automationsQuerySchema>;
 
-export const webhookSortSchema = sortSchema(['url', 'createdAt', 'updatedAt']);
+export const webhookSortSchema = sortSchema(['url', 'createdAt', 'updatedAt', 'events']);
 export type WebhookSort = z.infer<typeof webhookSortSchema>;
 
 export const webhooksQuerySchema = z
@@ -82,9 +90,22 @@ export const webhooksQuerySchema = z
     pageSize: z.number().int().min(1),
     search: z.string().optional(),
     sort: webhookSortSchema.optional(),
+    enabled: z.boolean().optional(),
+    event: z.array(z.string()).optional(),
   })
   .strict();
 export type WebhooksQuery = z.infer<typeof webhooksQuerySchema>;
+
+export const automationListSortSchema = sortSchema([
+  'name',
+  'createdAt',
+  'updatedAt',
+  'trigger',
+  'steps',
+  'triggerCount',
+]);
+export type AutomationListSort = z.infer<typeof automationListSortSchema>;
+export type AutomationListQuery = Omit<AutomationsQuery, 'sort'> & { sort?: AutomationListSort };
 
 export const automationRunSortSchema = sortSchema(['startedAt', 'finishedAt', 'status']);
 export type AutomationRunSort = z.infer<typeof automationRunSortSchema>;
@@ -93,7 +114,7 @@ export const automationRunsQuerySchema = z
   .object({
     page: z.number().int().min(1),
     pageSize: z.number().int().min(1),
-    status: z.enum(['running', 'completed', 'failed']).optional(),
+    status: z.array(z.enum(['running', 'completed', 'failed'])).optional(),
     sort: automationRunSortSchema.optional(),
   })
   .strict();

@@ -9,7 +9,7 @@ import {
   courseViewSchema,
   idSchema,
 } from '@headless-lms/core/schemas';
-import { ListQuery, paginated } from './shared.js';
+import { anyOf, ListQuery, paginated } from './shared.js';
 
 export const CourseStatus = courseStatusSchema;
 export type CourseStatus = z.infer<typeof CourseStatus>;
@@ -42,8 +42,12 @@ export type UpdateCourse = z.infer<typeof UpdateCourse>;
 
 export const CoursesQuery = ListQuery.extend({
   sort: courseSortSchema.optional().describe('Default `-createdAt`'),
-  status: CourseStatus.optional(),
-  category: z.string().trim().max(100).optional(),
+  status: anyOf(CourseStatus)
+    .optional()
+    .describe('Comma-separated for several, e.g. `draft,published`'),
+  category: anyOf(z.string().max(100))
+    .optional()
+    .describe('Comma-separated for several, e.g. `Design,Data`'),
 });
 export type CoursesQuery = z.infer<typeof CoursesQuery>;
 

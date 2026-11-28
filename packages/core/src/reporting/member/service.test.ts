@@ -139,6 +139,9 @@ function activity(id: string, seq: number, settings: unknown = {}): Activity {
 function fakeRepo(): MemberReportRepository {
   return {
     directory: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
+    courses: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
+    courseCounts: async () => ({ notStarted: 0, inProgress: 0, completed: 0 }),
+    downloads: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
     spaceMemberCounts: async () => ({}),
     eventAttendees: async () => ({ rows: [], total: 0, page: 1, pageSize: 10 }),
     eventFaces: async () => ({}),
@@ -305,6 +308,9 @@ function fakeContentService(over: Partial<ContentServicePort> = {}): ContentServ
 function fakeEntitlementReader(over: Partial<MemberReportRepository> = {}): MemberReportRepository {
   return {
     directory: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
+    courses: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
+    courseCounts: async () => ({ notStarted: 0, inProgress: 0, completed: 0 }),
+    downloads: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
     spaceMemberCounts: async () => ({}),
     eventAttendees: async () => ({ rows: [], total: 0, page: 1, pageSize: 10 }),
     eventFaces: async () => ({}),
@@ -315,19 +321,91 @@ function fakeEntitlementReader(over: Partial<MemberReportRepository> = {}): Memb
 }
 
 describe('MemberReportServiceImpl', () => {
-  it('lists only published courses the student is enrolled in', async () => {
+  const counts = (total: number, completed: number, inProgress: number) => ({
+    totalActivities: total,
+    completedActivities: completed,
+    inProgressActivities: inProgress,
+  });
+
+  it("pages the student's courses in the repository's order, each with its lesson counts", async () => {
+    const asked: unknown[][] = [];
+    const found: unknown[][] = [];
     const svc = new MemberReportServiceImpl({
-      repo: fakeRepo(),
-      content: fakeContent({ c1: course('c1', 'published'), c2: course('c2', 'draft') }, {}),
+      repo: fakeEntitlementReader({
+        courses: async (...args) => {
+          asked.push(args);
+          return {
+            rows: [
+              { id: 'c2', ...counts(4, 2, 1) },
+              { id: 'c1', ...counts(3, 0, 0) },
+            ],
+            total: 7,
+            page: 2,
+            pageSize: 2,
+          };
+        },
+      }),
+      content: fakeContentService({
+        findCourses: async (ids, actor) => {
+          found.push([ids, actor]);
+          return [
+            { ...course('c1'), thumbnailUrl: null },
+            { ...course('c2'), thumbnailUrl: null },
+          ];
+        },
+      }),
       progress: fakeProgress([]),
       ...deps,
-      access: grantedAccess([
-        { orgId: 'o1', contentId: 'c1' },
-        { orgId: 'o1', contentId: 'c2' },
-      ]),
     });
-    const rows = await svc.listCourses(stu);
-    expect(rows.map((c) => c.id)).toEqual(['c1']);
+    const query = {
+      page: 2,
+      pageSize: 2,
+      sort: 'title' as const,
+      progress: 'in_progress' as const,
+    };
+    const page = await svc.listCourses(query, stu);
+    expect(asked).toEqual([['o1', stu.id, query]]);
+    expect(found).toEqual([[['c2', 'c1'], SYSTEM]]);
+    expect({ ...page, rows: undefined }).toEqual({
+      rows: undefined,
+      total: 7,
+      page: 2,
+      pageSize: 2,
+    });
+    expect(
+      page.rows.map(({ id, totalActivities, completedActivities, inProgressActivities }) => ({
+        id,
+        totalActivities,
+        completedActivities,
+        inProgressActivities,
+      })),
+    ).toEqual([
+      { id: 'c2', ...counts(4, 2, 1) },
+      { id: 'c1', ...counts(3, 0, 0) },
+    ]);
+  });
+
+  it('leaves out a course the content read no longer finds', async () => {
+    const svc = new MemberReportServiceImpl({
+      repo: fakeEntitlementReader({
+        courses: async () => ({
+          rows: [
+            { id: 'c1', ...counts(1, 0, 0) },
+            { id: 'c_gone', ...counts(1, 0, 0) },
+          ],
+          total: 2,
+          page: 1,
+          pageSize: 20,
+        }),
+      }),
+      content: fakeContentService({
+        findCourses: async () => [{ ...course('c1'), thumbnailUrl: null }],
+      }),
+      progress: fakeProgress([]),
+      ...deps,
+    });
+    const page = await svc.listCourses({ page: 1, pageSize: 20 }, stu);
+    expect(page.rows.map((row) => row.id)).toEqual(['c1']);
   });
 
   it('throws NotFoundError for a course the student is not enrolled in', async () => {
@@ -339,10 +417,11 @@ describe('MemberReportServiceImpl', () => {
       access: grantedAccess([{ orgId: 'o1', contentId: 'c1' }]),
     });
     await expect(svc.getCourse('cX', stu)).rejects.toThrow(NotFoundError);
-    await expect(svc.listModules('cX', stu)).rejects.toThrow(NotFoundError);
+    await expect(svc.getCourseOutline('cX', ['title'], stu)).rejects.toThrow(NotFoundError);
+    await expect(svc.getCourseActivity('cX', 'a1', stu)).rejects.toThrow(NotFoundError);
   });
 
-  it('does not return a course enrolled in another org', async () => {
+  it('does not open a course enrolled in another org', async () => {
     const svc = new MemberReportServiceImpl({
       repo: fakeRepo(),
       content: fakeContent({ c1: course('c1') }, {}),
@@ -350,8 +429,134 @@ describe('MemberReportServiceImpl', () => {
       ...deps,
       access: grantedAccess([{ orgId: 'o2', contentId: 'c1' }]),
     });
-    expect(await svc.listCourses(stu)).toEqual([]);
     await expect(svc.getCourse('c1', stu)).rejects.toThrow(NotFoundError);
+  });
+
+  it("pages the student's downloads in the repository's order, each with its file count", async () => {
+    const asked: unknown[][] = [];
+    const svc = new MemberReportServiceImpl({
+      repo: fakeEntitlementReader({
+        downloads: async (...args) => {
+          asked.push(args);
+          return {
+            rows: [
+              { id: 'd2', fileCount: 0 },
+              { id: 'd1', fileCount: 3 },
+              { id: 'd_gone', fileCount: 1 },
+            ],
+            total: 3,
+            page: 1,
+            pageSize: 20,
+          };
+        },
+      }),
+      content: fakeContentService({
+        findDownloads: async (ids) =>
+          ids.flatMap((id) => (id === 'd_gone' ? [] : [{ id, status: 'published' } as never])),
+      }),
+      progress: fakeProgress([]),
+      ...deps,
+    });
+    const query = { page: 1, pageSize: 20, search: 'recipe' };
+    const page = await svc.listDownloads(query, stu);
+    expect(asked).toEqual([['o1', stu.id, query]]);
+    expect(page.total).toBe(3);
+    expect(page.rows.map(({ id, fileCount }) => ({ id, fileCount }))).toEqual([
+      { id: 'd2', fileCount: 0 },
+      { id: 'd1', fileCount: 3 },
+    ]);
+  });
+});
+
+describe('MemberReportServiceImpl.summary', () => {
+  it("counts the caller's courses by their progress on each", async () => {
+    const asked: unknown[][] = [];
+    const svc = new MemberReportServiceImpl({
+      repo: fakeEntitlementReader({
+        courseCounts: async (...args) => {
+          asked.push(args);
+          return { notStarted: 3, inProgress: 2, completed: 1 };
+        },
+      }),
+      content: fakeContentService(),
+      progress: fakeProgress([]),
+      ...deps,
+    });
+    expect(await svc.summary(stu)).toEqual({
+      courses: { notStarted: 3, inProgress: 2, completed: 1 },
+    });
+    expect(asked).toEqual([['o1', stu.id]]);
+  });
+});
+
+describe('MemberReportServiceImpl.getCourseOutline', () => {
+  const module = (id: string, seq: number, activities: Activity[]) => ({
+    orgId: 'o1',
+    id,
+    courseId: 'c1',
+    title: id,
+    seq,
+    createdAt: AT,
+    updatedAt: AT,
+    activities,
+  });
+  const outline = [
+    module('m1', 0, [
+      activity('a1', 0, { title: 'Centring', published: true }),
+      activity('a2', 1, { title: 'Glaze', published: false }),
+      activity('a3', 2, null),
+    ]),
+    module('m2', 1, [activity('a4', 0, ['title']), activity('a5', 1, { title: 'Firing' })]),
+    module('m3', 2, []),
+  ];
+
+  it('keeps the published lessons with the settings keys asked for, asking content for published too', async () => {
+    const asked: unknown[][] = [];
+    const svc = new MemberReportServiceImpl({
+      repo: fakeRepo(),
+      content: fakeContentService({
+        findCourse: async () => ({ ...course('c1'), thumbnailUrl: null }),
+        getCourseOutline: async (...args) => {
+          asked.push(args);
+          return outline;
+        },
+      }),
+      progress: fakeProgress([]),
+      ...deps,
+      access: grantedAccess([{ orgId: 'o1', contentId: 'c1' }]),
+    });
+    const modules = await svc.getCourseOutline('c1', ['title'], stu);
+    expect(asked).toEqual([['c1', ['title', 'published'], SYSTEM]]);
+    expect(modules.map((m) => m.id)).toEqual(['m1', 'm2', 'm3']);
+    expect(modules.map((m) => m.activities.map((a) => [a.id, a.settings]))).toEqual([
+      [
+        ['a1', { title: 'Centring' }],
+        ['a3', null],
+      ],
+      [
+        ['a4', null],
+        ['a5', { title: 'Firing' }],
+      ],
+      [],
+    ]);
+  });
+
+  it('returns published when asked for', async () => {
+    const svc = new MemberReportServiceImpl({
+      repo: fakeRepo(),
+      content: fakeContentService({
+        findCourse: async () => ({ ...course('c1'), thumbnailUrl: null }),
+        getCourseOutline: async (_courseId, keys) => {
+          expect(keys).toEqual(['published', 'title']);
+          return outline;
+        },
+      }),
+      progress: fakeProgress([]),
+      ...deps,
+      access: grantedAccess([{ orgId: 'o1', contentId: 'c1' }]),
+    });
+    const [first] = await svc.getCourseOutline('c1', ['published', 'title'], stu);
+    expect(first!.activities[0]!.settings).toEqual({ title: 'Centring', published: true });
   });
 });
 
@@ -474,34 +679,47 @@ describe('MemberReportServiceImpl.courseProgress', () => {
 });
 
 describe('file URLs', () => {
-  it('serves the published activity views of an enrolled course', async () => {
-    const views: ActivityView[] = [
-      { ...activity('a1', 0), assetUrls: { ast_video: 'https://signed/ast_video' } },
-      { ...activity('a2', 1, { published: false }), assetUrls: {} },
-    ];
+  it('serves one published lesson of an enrolled course with its file links', async () => {
+    const views: Record<string, ActivityView> = {
+      a1: { ...activity('a1', 0), assetUrls: { ast_video: 'https://signed/ast_video' } },
+      a2: { ...activity('a2', 1, { published: false }), assetUrls: {} },
+    };
+    const asked: unknown[][] = [];
     const svc = new MemberReportServiceImpl({
       repo: fakeEntitlementReader(),
       content: fakeContentService({
         findCourse: async () => ({ ...course('c1'), thumbnailUrl: null }),
-        listCourseActivityViews: async () => views,
+        getActivityView: async (courseId, activityId, actor) => {
+          asked.push([courseId, activityId, actor]);
+          const view = views[activityId];
+          if (!view) {
+            throw new NotFoundError('Activity', activityId);
+          }
+          return view;
+        },
       }),
       progress: fakeProgress([]),
       ...deps,
       access: grantedAccess([{ orgId: 'o1', contentId: 'c1' }]),
     });
 
-    expect(await svc.listActivities('c1', stu)).toEqual([views[0]]);
+    expect(await svc.getCourseActivity('c1', 'a1', stu)).toEqual(views.a1);
+    expect(asked).toEqual([['c1', 'a1', SYSTEM]]);
+    await expect(svc.getCourseActivity('c1', 'a2', stu)).rejects.toThrow(NotFoundError);
+    await expect(svc.getCourseActivity('c1', 'a9', stu)).rejects.toThrow(NotFoundError);
   });
 
-  it('returns no activities for a course the student is not enrolled in', async () => {
+  it('serves no lesson of a course the student is not enrolled in', async () => {
+    const getActivityView = vi.fn();
     const svc = new MemberReportServiceImpl({
       repo: fakeEntitlementReader(),
-      content: fakeContentService(),
+      content: fakeContentService({ getActivityView }),
       progress: fakeProgress([]),
       ...deps,
     });
 
-    await expect(svc.listActivities('c1', stu)).rejects.toThrow(NotFoundError);
+    await expect(svc.getCourseActivity('c1', 'a1', stu)).rejects.toThrow(NotFoundError);
+    expect(getActivityView).not.toHaveBeenCalled();
   });
 
   it('serves an entitled download with the files content signed', async () => {
@@ -1066,7 +1284,7 @@ describe('read permissions open content without a grant', () => {
       repo: fakeRepo(),
       content: fakeContentService({
         findCourse: async (id) => (id === 'c1' || id === 'c2' ? { ...draftCourse, id } : null),
-        listCourseModules: async () => progressModules,
+        getCourseOutline: async () => progressModules.map((m) => ({ ...m, activities: [] })),
         findDownload: async (id) => ({ id, status: 'draft', thumbnailAssetId: 'ast_dl' }) as never,
         listDownloadAssets: async () => [],
         findCommunity: async (id) =>
@@ -1076,10 +1294,12 @@ describe('read permissions open content without a grant', () => {
       ...deps,
     });
 
-  it('opens an unpublished course and its modules with courses:read on it', async () => {
+  it('opens an unpublished course and its outline with courses:read on it', async () => {
     const svc = build();
     expect(await svc.getCourse('c1', james)).toMatchObject({ id: 'c1' });
-    expect(await svc.listModules('c1', james)).toEqual(progressModules);
+    expect(await svc.getCourseOutline('c1', ['title'], james)).toEqual(
+      progressModules.map((m) => ({ ...m, activities: [] })),
+    );
     await expect(svc.getCourse('c2', james)).rejects.toThrow(NotFoundError);
     await expect(svc.getCourse('c1', stu)).rejects.toThrow(NotFoundError);
   });
@@ -1099,26 +1319,42 @@ describe('a learner with a grant', () => {
       return value;
     };
     const svc = new MemberReportServiceImpl({
-      repo: fakeRepo(),
       content: fakeContentService({
         findCourse: async (id, actor) =>
           record(actor, id === 'c1' ? { ...course('c1'), thumbnailUrl: null } : null),
-        listCourseModules: async (_id, actor) => record(actor, progressModules),
-        listCourseActivityViews: async (_id, actor) =>
+        findCourses: async (ids, actor) =>
           record(
             actor,
-            progressActivities.map((a) => ({ ...a, assetUrls: {} })),
+            ids.map((id) => ({ ...course(id), thumbnailUrl: null })),
           ),
+        getCourseOutline: async (_id, _keys, actor) =>
+          record(actor, [{ ...progressModules[0]!, activities: progressActivities }]),
+        getActivityView: async (_courseId, activityId, actor) =>
+          record(actor, {
+            ...progressActivities.find((a) => a.id === activityId)!,
+            assetUrls: {},
+          }),
         listCourseActivities: async (_id, actor) => record(actor, progressActivities),
       }),
       progress: fakeProgress([]),
       ...deps,
+      repo: fakeEntitlementReader({
+        courses: async () => ({
+          rows: [{ id: 'c1', totalActivities: 2, completedActivities: 0, inProgressActivities: 0 }],
+          total: 1,
+          page: 1,
+          pageSize: 20,
+        }),
+      }),
       access: grantedAccess([{ orgId: 'o1', contentId: 'c1' }]),
     });
-    expect((await svc.listCourses(stu)).map((c) => c.id)).toEqual(['c1']);
+    expect((await svc.listCourses({ page: 1, pageSize: 20 }, stu)).rows.map((c) => c.id)).toEqual([
+      'c1',
+    ]);
     expect(await svc.getCourse('c1', stu)).toMatchObject({ id: 'c1' });
-    expect(await svc.listModules('c1', stu)).toEqual(progressModules);
-    expect((await svc.listActivities('c1', stu))?.map((a) => a.id)).toEqual(['a1', 'a2']);
+    const [module] = await svc.getCourseOutline('c1', ['title'], stu);
+    expect(module!.activities.map((a) => a.id)).toEqual(['a1', 'a2']);
+    expect(await svc.getCourseActivity('c1', 'a2', stu)).toMatchObject({ id: 'a2' });
     expect(await svc.courseProgress('c1', stu)).toMatchObject({ percent: 0 });
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.every((actor) => actor === SYSTEM)).toBe(true);

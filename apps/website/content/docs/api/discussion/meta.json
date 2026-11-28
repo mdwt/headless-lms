@@ -4,6 +4,8 @@
   "pages": [
     "listActivityComments",
     "postComment",
+    "getActivityCommentSettings",
+    "getActivityCommentSummary",
     "editComment",
     "deleteComment",
     "clearCommentReaction",

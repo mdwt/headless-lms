@@ -596,6 +596,7 @@ export async function buildContainer(
   const moderation = new ModerationServiceImpl({
     repo: discussionReads,
     access: entitlements,
+    spaces: content,
     posts,
     chats,
     authors,

@@ -129,7 +129,7 @@ function CourseLearnersTableInner({
   courseId: string;
   rows: CourseLearner[];
   total: number;
-  counts: LearnerCounts;
+  counts: LearnerCounts | null;
   params: ListParams;
   canGrant: boolean;
 }) {
@@ -147,7 +147,7 @@ function CourseLearnersTableInner({
           <GrantAccessButton contentId={courseId} contentNoun="course" variant="secondary" />
         )}
       </div>
-      <StatusTabs state={table} counts={counts} />
+      {counts && <StatusTabs state={table} counts={counts} />}
       <DataTable<CourseLearner>
         columns={memoColumns}
         rows={rows}
@@ -170,7 +170,7 @@ export function CourseLearnersTable(props: {
   courseId: string;
   rows: CourseLearner[];
   total: number;
-  counts: LearnerCounts;
+  counts: LearnerCounts | null;
   params: ListParams;
   canGrant: boolean;
 }) {

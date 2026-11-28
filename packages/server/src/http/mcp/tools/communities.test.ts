@@ -7,7 +7,7 @@ const cases: ToolCase[] = [
     tool: 'list_communities',
     args: { status: 'published' },
     service: 'content.listCommunities',
-    expected: [{ page: 1, pageSize: 20, status: 'published' }, OWNER],
+    expected: [{ page: 1, pageSize: 20, status: ['published'] }, OWNER],
   },
   {
     tool: 'list_spaces',

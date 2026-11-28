@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { UrlPagination } from "@/components/data-table/url-pagination";
 import { SettingRow, SettingsSection, SettingsSurface } from "@/components/forms/settings-section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,11 +23,15 @@ function expiryOf(key: ApiKeySummary): string {
 
 export function ApiKeysView({
   keys,
+  total,
+  pageSize,
   roles,
   canCreate,
   canRevoke,
 }: {
   keys: ApiKeySummary[];
+  total: number;
+  pageSize: number;
   roles: ApiKeyRole[];
   canCreate: boolean;
   canRevoke: boolean;
@@ -88,6 +93,7 @@ export function ApiKeysView({
             ) : null}
           </div>
         ))}
+        <UrlPagination pageSize={pageSize} total={total} />
       </SettingsSection>
 
       {canCreate ? (

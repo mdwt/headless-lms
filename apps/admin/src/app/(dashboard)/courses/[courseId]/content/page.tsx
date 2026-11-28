@@ -13,7 +13,7 @@ export default async function CourseContentTab({
   const { courseId } = await params;
   const { permissions } = await requirePermission("courses:read", courseId);
 
-  const modules = await serverApi.moduleTree(courseId);
+  const modules = await serverApi.courseOutline(courseId);
 
   return (
     <section className="flex flex-col gap-3">

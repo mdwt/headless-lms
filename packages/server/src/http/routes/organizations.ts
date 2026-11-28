@@ -5,6 +5,7 @@ import {
   AcceptInvite,
   AcceptInviteResult,
   AssignmentList,
+  AssignmentsPage,
   RoleHoldersPage,
   RoleHoldersQuery,
   ContentIdParam,
@@ -22,13 +23,15 @@ import {
   MembersQuery,
   GetInviteResult,
   InviteTokenParam,
-  OrgRoleList,
+  OrgRolesPage,
   OrgRoleView,
   OrgUserContentParam,
   OrgUserIdParam,
   Organization,
+  PageQuery,
   ResendInvite,
   RoleKeyParam,
+  RolesQuery,
   SetRole,
   TransferOwnership,
   UpdateOrganization,
@@ -138,10 +141,11 @@ export async function organizationsRoutes(
       operationId: 'listRoles',
       tags: roleTags,
       summary: "The organization's roles",
-      description: `Requires \`roles:read\`. Each role with its levels, permissions and the number of people who hold it.`,
-      response: { 200: OrgRoleList, ...refusals(403) },
+      description: `Requires \`roles:read\`. Each role with its levels, permissions and the number of people who hold it, searched by name and description.`,
+      querystring: RolesQuery,
+      response: { 200: OrgRolesPage, ...refusals(400, 403) },
     },
-    handler: async (req) => organizations.listRoles(await resolveActor(container, req)),
+    handler: async (req) => organizations.listRoles(req.query, await resolveActor(container, req)),
   });
 
   r.route({
@@ -252,12 +256,17 @@ export async function organizationsRoutes(
       operationId: 'listPersonRoles',
       tags: peopleTags,
       summary: "A person's roles",
-      description: `Requires \`people:read\`. Their org role and every role they hold on a content item.`,
+      description: `Requires \`people:read\`. Their org role first, then every role they hold on a content item, in the order they were given.`,
       params: OrgUserIdParam,
-      response: { 200: AssignmentList, ...refusals(403) },
+      querystring: PageQuery,
+      response: { 200: AssignmentsPage, ...refusals(400, 403) },
     },
     handler: async (req) =>
-      organizations.listAssignments(req.params.orgUserId, await resolveActor(container, req)),
+      organizations.listAssignments(
+        req.params.orgUserId,
+        req.query,
+        await resolveActor(container, req),
+      ),
   });
 
   r.route({

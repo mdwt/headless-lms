@@ -34,7 +34,9 @@ export default async function EditAutomationPage({
   let automation: Automation;
   let connections: IntegrationConnection[];
   try {
-    [triggers, actions, automation, connections] = await dataPromise;
+    let page: { rows: IntegrationConnection[] };
+    [triggers, actions, automation, page] = await dataPromise;
+    connections = page.rows;
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) notFound();
     throw err;

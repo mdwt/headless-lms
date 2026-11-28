@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { CommentView, CommentsConfig } from "@/lib/api/types";
+import type { ActivityCommentsPage, CommentView, CommentsConfig } from "@/lib/api/types";
 import { groupComments, initialCommentsState, permissions, commentsReducer } from "./comment-state";
 
 const author = {
@@ -133,11 +133,17 @@ describe("permissions", () => {
   });
 });
 
+function pageOf(rows: CommentView[], page = 1, total = rows.length): ActivityCommentsPage {
+  return { rows, total, page, pageSize: 20 };
+}
+
 describe("commentsReducer", () => {
   it("marks comments off when they are disabled for this activity", () => {
     const next = commentsReducer(initialCommentsState, {
       kind: "loaded",
-      view: { config: { ...open, enabled: false }, comments: [] },
+      config: { ...open, enabled: false },
+      summary: { comments: 0 },
+      page: pageOf([]),
     });
     expect(next.status).toBe("off");
   });
@@ -145,7 +151,9 @@ describe("commentsReducer", () => {
   it("appends an inserted comment and replaces it once the server answers", () => {
     const loaded = commentsReducer(initialCommentsState, {
       kind: "loaded",
-      view: { config: open, comments: [] },
+      config: open,
+      summary: { comments: 0 },
+      page: pageOf([]),
     });
     const optimistic = commentsReducer(loaded, {
       kind: "inserted",
@@ -164,7 +172,9 @@ describe("commentsReducer", () => {
   it("marks a removal locally rather than deleting the row", () => {
     const loaded = commentsReducer(initialCommentsState, {
       kind: "loaded",
-      view: { config: open, comments: [mine({ id: "r1" })] },
+      config: open,
+      summary: { comments: 0 },
+      page: pageOf([mine({ id: "r1" })]),
     });
     const next = commentsReducer(loaded, { kind: "removed", id: "r1", by: author });
     expect(next.comments[0]?.status).toBe("removed");
@@ -175,7 +185,9 @@ describe("commentsReducer", () => {
   it("takes the server's counts verbatim rather than computing them", () => {
     const loaded = commentsReducer(initialCommentsState, {
       kind: "loaded",
-      view: { config: open, comments: [comment({ id: "r1" })] },
+      config: open,
+      summary: { comments: 0 },
+      page: pageOf([comment({ id: "r1" })]),
     });
     const on = commentsReducer(loaded, {
       kind: "reacted",
@@ -194,7 +206,9 @@ describe("commentsReducer", () => {
   it("leaves other comments untouched when one is reacted to", () => {
     const loaded = commentsReducer(initialCommentsState, {
       kind: "loaded",
-      view: { config: open, comments: [comment({ id: "r1" }), comment({ id: "r2" })] },
+      config: open,
+      summary: { comments: 0 },
+      page: pageOf([comment({ id: "r1" }), comment({ id: "r2" })]),
     });
     const next = commentsReducer(loaded, {
       kind: "reacted",
@@ -206,24 +220,46 @@ describe("commentsReducer", () => {
     expect(next.comments[1]?.viewerReaction).toBeUndefined();
   });
 
+  it("starts the count from the summary and keeps it with posts and removals", () => {
+    const seeded = [comment({ id: "r1" }), comment({ id: "r2" })];
+    const loaded = commentsReducer(initialCommentsState, {
+      kind: "loaded",
+      config: open,
+      summary: { comments: 40 },
+      page: pageOf(seeded, 1, 30),
+    });
+    expect(loaded.count).toBe(40);
+    const posted = commentsReducer(loaded, { kind: "inserted", comment: mine({ id: "c9" }) });
+    expect(posted.count).toBe(41);
+    const removed = commentsReducer(posted, { kind: "removed", id: "r1", by: author });
+    expect(removed.count).toBe(40);
+    const again = commentsReducer(removed, { kind: "removed", id: "r1", by: author });
+    expect(again.count).toBe(40);
+  });
+
   it("restores a snapshot on rollback", () => {
     const seeded = [comment({ id: "r1" })];
     const loaded = commentsReducer(initialCommentsState, {
       kind: "loaded",
-      view: { config: open, comments: seeded },
+      config: open,
+      summary: { comments: 0 },
+      page: pageOf(seeded),
     });
     const optimistic = commentsReducer(loaded, {
       kind: "inserted",
       comment: comment({ id: "temp_1" }),
     });
-    const rolled = commentsReducer(optimistic, { kind: "restored", comments: seeded });
+    const rolled = commentsReducer(optimistic, { kind: "restored", comments: seeded, count: 0 });
     expect(rolled.comments.map((c) => c.id)).toEqual(["r1"]);
+    expect(rolled.count).toBe(0);
   });
 
   it("records a failure without discarding what is already on screen", () => {
     const loaded = commentsReducer(initialCommentsState, {
       kind: "loaded",
-      view: { config: open, comments: [comment({ id: "r1" })] },
+      config: open,
+      summary: { comments: 0 },
+      page: pageOf([comment({ id: "r1" })]),
     });
     const failed = commentsReducer(loaded, { kind: "failed", message: "offline" });
     expect(failed.error).toBe("offline");
@@ -231,6 +267,35 @@ describe("commentsReducer", () => {
     // A failed mutation on already-ready comments must not knock them back to
     // "error" — comments stay on screen, just with an error message set.
     expect(failed.status).toBe("ready");
+  });
+
+  it("offers the next page while top-level comments remain", () => {
+    const loaded = commentsReducer(initialCommentsState, {
+      kind: "loaded",
+      config: open,
+      summary: { comments: 0 },
+      page: pageOf([comment({ id: "r1" })], 1, 21),
+    });
+    expect(loaded.nextPage).toBe(2);
+    const loading = commentsReducer(loaded, { kind: "loadingMore" });
+    expect(loading.loadingMore).toBe(true);
+    const more = commentsReducer(loading, {
+      kind: "more",
+      page: pageOf([comment({ id: "r1" }), comment({ id: "r2" })], 2, 21),
+    });
+    expect(more.comments.map((c) => c.id)).toEqual(["r1", "r2"]);
+    expect(more.nextPage).toBeNull();
+    expect(more.loadingMore).toBe(false);
+  });
+
+  it("offers no next page once every top-level comment is loaded", () => {
+    const loaded = commentsReducer(initialCommentsState, {
+      kind: "loaded",
+      config: open,
+      summary: { comments: 0 },
+      page: pageOf([comment({ id: "r1" })]),
+    });
+    expect(loaded.nextPage).toBeNull();
   });
 
   it("moves to error status when the initial load itself fails", () => {

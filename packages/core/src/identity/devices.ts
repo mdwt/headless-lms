@@ -1,4 +1,4 @@
-import type { DeviceView, PushConfig, PushDevice } from '../types/index.js';
+import type { DevicesQuery, DeviceView, Page, PushConfig, PushDevice } from '../types/index.js';
 import type { Logger } from '../shared/ports.js';
 import { NotFoundError, ValidationError, type ValidationProblem } from '../shared/errors.js';
 import { noopLogger } from '../shared/logger.js';
@@ -23,7 +23,12 @@ function pushDevice(device: DeviceView): PushDevice {
 
 type DevicesRepository = Pick<
   IdentityRepository,
-  'upsertDevice' | 'findDevices' | 'findUsersWithDevices' | 'deleteOwnDevice' | 'deleteDevices'
+  | 'upsertDevice'
+  | 'findDevices'
+  | 'findDevicePage'
+  | 'findUsersWithDevices'
+  | 'deleteOwnDevice'
+  | 'deleteDevices'
 >;
 
 export type DevicesServiceParams = {
@@ -71,8 +76,8 @@ export class DevicesServiceImpl implements DevicesService {
     return pushDevice(device);
   }
 
-  list(actor: MemberActor): Promise<DeviceView[]> {
-    return this.repo.findDevices(actor.orgId, actor.userId, null);
+  list(query: DevicesQuery, actor: MemberActor): Promise<Page<DeviceView>> {
+    return this.repo.findDevicePage(actor.orgId, actor.userId, query);
   }
 
   async remove(deviceId: string, actor: MemberActor): Promise<void> {

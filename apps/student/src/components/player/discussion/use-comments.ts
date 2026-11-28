@@ -15,6 +15,7 @@ function message(err: unknown): string {
 }
 
 export interface UseComments extends CommentsPanelState {
+  loadMore: () => Promise<void>;
   post: (body: string, parentId: string | null) => Promise<void>;
   edit: (id: string, body: string) => Promise<void>;
   remove: (id: string, by: CommentAuthor) => Promise<void>;
@@ -31,9 +32,11 @@ export function useComments(activityId: string): UseComments {
   // render — two optimistic calls issued before a render commits must not
   // share (and clobber each other via) the same rollback snapshot.
   const commentsRef = useRef(state.comments);
+  const countRef = useRef(state.count);
   useEffect(() => {
     commentsRef.current = state.comments;
-  }, [state.comments]);
+    countRef.current = state.count;
+  }, [state.comments, state.count]);
 
   useEffect(() => {
     if (!activityId) return;
@@ -41,10 +44,14 @@ export function useComments(activityId: string): UseComments {
     ensureClientSdk();
     dispatch({ kind: "loading" });
     let cancelled = false;
-    void Discussion.listActivityComments({ activityId })
-      .then((view) => {
+    void Promise.all([
+      Discussion.getActivityCommentSettings({ activityId }),
+      Discussion.getActivityCommentSummary({ activityId }),
+      Discussion.listActivityComments({ activityId }),
+    ])
+      .then(([config, summary, page]) => {
         if (cancelled || current.current !== activityId) return;
-        dispatch({ kind: "loaded", view });
+        dispatch({ kind: "loaded", config, summary, page });
       })
       .catch((err: unknown) => {
         if (cancelled || current.current !== activityId) return;
@@ -55,14 +62,30 @@ export function useComments(activityId: string): UseComments {
     };
   }, [activityId]);
 
+  const nextPage = state.nextPage;
+  const loadMore = useCallback(async () => {
+    if (nextPage === null) return;
+    ensureClientSdk();
+    dispatch({ kind: "loadingMore" });
+    try {
+      const page = await Discussion.listActivityComments({ activityId, page: nextPage });
+      if (current.current !== activityId) return;
+      dispatch({ kind: "more", page });
+    } catch (err: unknown) {
+      if (current.current !== activityId) return;
+      dispatch({ kind: "failed", message: message(err) });
+    }
+  }, [activityId, nextPage]);
+
   /** Apply locally, call the server, put the snapshot back if it refuses. */
   const optimistic = useCallback(async (apply: () => void, call: () => Promise<void>) => {
     const snapshot = commentsRef.current;
+    const count = countRef.current;
     apply();
     try {
       await call();
     } catch (err: unknown) {
-      dispatch({ kind: "restored", comments: snapshot });
+      dispatch({ kind: "restored", comments: snapshot, count });
       dispatch({ kind: "failed", message: message(err) });
     }
   }, []);
@@ -135,7 +158,7 @@ export function useComments(activityId: string): UseComments {
     }
   }, []);
 
-  return { ...state, post, edit, remove, react, report };
+  return { ...state, loadMore, post, edit, remove, react, report };
 }
 
 export type { CommentView };

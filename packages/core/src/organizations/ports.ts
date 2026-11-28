@@ -6,6 +6,11 @@ import type {
   OrgUserProfile,
 } from './model.js';
 import type {
+  ApiKeyRolesQuery,
+  ApiKeysQuery,
+  ConnectedAppsQuery,
+  PersonRolesQuery,
+  RolesQuery,
   RoleHolder,
   AssignmentView,
   CreateRoleInput,
@@ -157,7 +162,7 @@ export interface OrganizationService {
   viewerPermissions(actor: Actor): ViewerPermissions;
   auditRoleKeys(): Promise<number>;
 
-  listRoles(actor: Actor): Promise<RoleView[]>;
+  listRoles(query: RolesQuery, actor: Actor): Promise<Page<RoleView>>;
   getRole(key: string, actor: Actor): Promise<RoleView>;
   updateRole(key: string, input: UpdateRoleInput, actor: Actor): Promise<RoleView>;
   createRole(input: CreateRoleInput, actor: Actor): Promise<RoleView>;
@@ -165,7 +170,11 @@ export interface OrganizationService {
   deleteRole(key: string, actor: Actor): Promise<void>;
 
   listTeam(query: MembersQuery, actor: Actor): Promise<Page<Member>>;
-  listAssignments(orgUserId: string, actor: Actor): Promise<AssignmentView[]>;
+  listAssignments(
+    orgUserId: string,
+    query: PersonRolesQuery,
+    actor: Actor,
+  ): Promise<Page<AssignmentView>>;
   listAssignmentsOn(
     contentId: string,
     query: RoleHoldersQuery,
@@ -198,11 +207,11 @@ export interface OrganizationService {
   describeInvite(token: string, at: AppAt | null): Promise<InviteDetails>;
   acceptInvite(input: AcceptInviteInput, headers: AuthHeaders): Promise<OrgUser>;
 
-  listApiKeys(actor: Actor): Promise<ApiKeySummary[]>;
-  listApiKeyRoles(actor: Actor): Promise<ApiKeyRole[]>;
+  listApiKeys(query: ApiKeysQuery, actor: Actor): Promise<Page<ApiKeySummary>>;
+  listApiKeyRoles(query: ApiKeyRolesQuery, actor: Actor): Promise<Page<ApiKeyRole>>;
   createApiKey(input: CreateApiKeyInput, actor: Actor): Promise<CreatedApiKey>;
   deleteApiKey(keyId: string, actor: Actor): Promise<void>;
-  listConnectedApps(actor: Actor): Promise<ConnectedApp[]>;
+  listConnectedApps(query: ConnectedAppsQuery, actor: Actor): Promise<Page<ConnectedApp>>;
   revokeConnectedApp(clientId: string, actor: Actor): Promise<void>;
 
   createPlatformOrganization(input: PlatformOrganizationInput): Promise<PlatformOrganization>;
@@ -257,8 +266,8 @@ export interface RoleHoldersPageQuery {
 export interface TeamScope {
   memberRoleKey: string;
   invited: { orgUserId: string; roleKey: string }[];
-  roleKey?: string | undefined;
-  status?: OrgUserStatus | undefined;
+  roleKeys?: string[] | undefined;
+  statuses?: OrgUserStatus[] | undefined;
 }
 
 export interface TeamQuery extends TeamScope {
@@ -347,6 +356,11 @@ export interface OrganizationsRepository {
   saveStoredRole(orgId: string, role: StoredOrgRole): Promise<void>;
   deleteStoredRole(orgId: string, key: string): Promise<boolean>;
   assignmentsOf(orgId: string, orgUserId: string): Promise<RoleAssignment[]>;
+  assignmentPageOf(
+    orgId: string,
+    orgUserId: string,
+    query: PersonRolesQuery & { defaultOrgRole: string },
+  ): Promise<Page<AssignmentRow>>;
   assignmentsOfMany(orgId: string, orgUserIds: string[]): Promise<Map<string, AssignmentRow[]>>;
   holdersOn(
     orgId: string,
@@ -375,7 +389,7 @@ export interface OrganizationsRepository {
     contentId: string,
   ): Promise<RoleAssignment | null>;
   countHolders(orgId: string, roleKey: string, contentType?: ContentType | 'org'): Promise<number>;
-  holderCounts(orgId: string): Promise<Record<string, number>>;
+  holderCounts(orgId: string, roleKeys: string[]): Promise<Record<string, number>>;
   ownerOrgUserId(orgId: string): Promise<string | null>;
   roleKeyUsage(): Promise<
     { orgId: string; roleKey: string; level: string; count: number; stored: boolean }[]
@@ -431,7 +445,7 @@ export interface NewApiKey {
 }
 
 export interface ApiKeys {
-  list(orgId: string, userExternalId: string): Promise<StoredApiKey[]>;
+  list(orgId: string, userExternalId: string, query: ApiKeysQuery): Promise<Page<StoredApiKey>>;
   create(
     orgId: string,
     userExternalId: string,
@@ -439,7 +453,11 @@ export interface ApiKeys {
   ): Promise<StoredApiKey & { key: string }>;
   countWithRole(orgId: string, roleKey: string): Promise<number>;
   revoke(orgId: string, userExternalId: string, keyId: string): Promise<void>;
-  listConnectedApps(orgId: string, userExternalId: string): Promise<ConnectedApp[]>;
+  listConnectedApps(
+    orgId: string,
+    userExternalId: string,
+    query: ConnectedAppsQuery,
+  ): Promise<Page<ConnectedApp>>;
   revokeConnectedApp(orgId: string, userExternalId: string, clientId: string): Promise<void>;
   revokeAllFor(orgId: string, userExternalId: string): Promise<void>;
 }

@@ -20,9 +20,11 @@ Domains own per-entity facts: progress knows one student's progress through one 
 
 The person in the member product. A student in a course, a member in a community, and a moderator all call this service. One org user. The course screen and the community screen call it for different methods. The screen does not choose a second reporting service, and the person's roles do not either. Entitlements decide what that person can see, and the read permission of a content type opens it without a grant.
 
-- The courses, modules, and activities they can open.
+- **Courses** — the published courses they hold, directly or through a bundle, each with its published lessons and how many of them the person completed and started; searched by title and category, filtered by their progress (not started, in progress, completed), sorted by title, category, progress, last activity or date, and paged in the database.
+- **Summary** — how many of those courses are not started, in progress and completed, by the same rules as the progress filter, in one query. The course list carries no counts; a screen's figures come from here.
+- **Course outline and one lesson** — a course's modules in order with its published lessons and only the settings asked for, and one published lesson with its whole settings and the links of its own files.
 - Their progress in a course.
-- The downloads they can open, and the paywall in front of a download.
+- **Downloads** — the published downloads they hold, each with the number of files ready to download, searched, sorted and paged in the database; and one download with its files.
 - **Directory** — the people in one community: members from their grants and holders of `communities:read` on it, each with their profile and, for team, the name of their role there, in name order and searched by the name each shows, never by an email. No write-context owns this join.
 - **Community home** — every space of the community with its topics, links, post defaults, member count and where the person stands with it, plus the community's description and direct-message settings, and whether the person can create events. The community's thumbnail and the spaces' images show while the community is published, and to holders of `communities:read` on it before then. One space can be read on its own in the same shape.
 - **Events** — an event as the person may see it. A holder of `events:read` on it sees it in any status, with everything. An attendee, directly or through a bundle, sees a published or canceled event with its location and files, and its recording after the end when replay is on. Anyone else in the org sees a published `public` event without its location, files and recording. Each event carries its attendee count, the faces of up to ten attendees, the places left, and what the person can do with it: whether they attend, can register, can open it, can manage its attendees, can edit, cancel or delete it. The events can be listed upcoming or past, and only the ones the person attends.
@@ -55,7 +57,7 @@ The person in the admin app, whatever their role. Each report needs a permission
 
 ## Build state
 
-`reporting/member` and `reporting/admin` are built. The member service answers courses, modules, activities, course progress, downloads, the community directory, the community home and events with their calendar file and attendees, each with the signed links of the files it shows, and the notification list, the unread counts and the notification settings. The admin service answers the org overview, the enrollment series, course analytics, course learners and the course summary, the download summary, the students, a learner's record, community members, community analytics, and event attendees and analytics.
+`reporting/member` and `reporting/admin` are built. The member service answers courses, the course outline and one lesson, course progress, downloads, the community directory, the community home and events with their calendar file and attendees, each with the signed links of the files it shows, and the notification list, the unread counts and the notification settings. The admin service answers the org overview, the enrollment series, course analytics, course learners and the course summary, the download summary, the students, a learner's record, community members, community analytics, and event attendees and analytics.
 
 ## Boundaries
 

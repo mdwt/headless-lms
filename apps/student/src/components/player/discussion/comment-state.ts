@@ -2,9 +2,10 @@
 // permissions and the optimistic transitions. Kept separate so the rules are
 // testable without a renderer, the way lib/video-tracking.ts is.
 import type {
-  ActivityComments,
+  ActivityCommentsPage,
   CommentAuthor,
   CommentsConfig,
+  CommentSummary,
   CommentView,
   ReactionCounts,
   ReactionEmoji,
@@ -16,6 +17,9 @@ export interface CommentsPanelState {
   status: CommentsStatus;
   config: CommentsConfig | null;
   comments: CommentView[];
+  count: number;
+  nextPage: number | null;
+  loadingMore: boolean;
   /** Set by a failed mutation; the comments stay on screen. */
   error: string | null;
 }
@@ -24,19 +28,33 @@ export const initialCommentsState: CommentsPanelState = {
   status: "loading",
   config: null,
   comments: [],
+  count: 0,
+  nextPage: null,
+  loadingMore: false,
   error: null,
 };
 
 export type CommentsAction =
   | { kind: "loading" }
-  | { kind: "loaded"; view: ActivityComments }
+  | {
+      kind: "loaded";
+      config: CommentsConfig;
+      summary: CommentSummary;
+      page: ActivityCommentsPage;
+    }
+  | { kind: "loadingMore" }
+  | { kind: "more"; page: ActivityCommentsPage }
   | { kind: "failed"; message: string }
   | { kind: "inserted"; comment: CommentView }
   | { kind: "replaced"; id: string; comment: CommentView }
   | { kind: "removed"; id: string; by: CommentAuthor }
   | { kind: "reacted"; id: string; reactions: ReactionCounts; viewerReaction?: ReactionEmoji }
   /** Rollback: put back the snapshot taken before an optimistic change. */
-  | { kind: "restored"; comments: CommentView[] };
+  | { kind: "restored"; comments: CommentView[]; count: number };
+
+function nextPageOf(page: ActivityCommentsPage): number | null {
+  return page.page * page.pageSize < page.total ? page.page + 1 : null;
+}
 
 function mapOne(
   comments: CommentView[],
@@ -54,20 +72,46 @@ export function commentsReducer(
     case "loading":
       return { ...state, status: "loading", error: null };
     case "loaded": {
-      const { config, comments } = action.view;
+      const { config, summary, page } = action;
       // Disabled for the course and hidden on the activity look the same to a
       // reader: the section renders nothing at all, not an empty state.
       const off = !config.enabled;
-      return { status: off ? "off" : "ready", config, comments, error: null };
+      return {
+        status: off ? "off" : "ready",
+        config,
+        comments: page.rows,
+        count: summary.comments,
+        nextPage: nextPageOf(page),
+        loadingMore: false,
+        error: null,
+      };
+    }
+    case "loadingMore":
+      return { ...state, loadingMore: true };
+    case "more": {
+      const known = new Set(state.comments.map((c) => c.id));
+      return {
+        ...state,
+        comments: [...state.comments, ...action.page.rows.filter((c) => !known.has(c.id))],
+        nextPage: nextPageOf(action.page),
+        loadingMore: false,
+        error: null,
+      };
     }
     case "failed":
       return {
         ...state,
         status: state.status === "loading" ? "error" : state.status,
+        loadingMore: false,
         error: action.message,
       };
     case "inserted":
-      return { ...state, comments: [...state.comments, action.comment], error: null };
+      return {
+        ...state,
+        comments: [...state.comments, action.comment],
+        count: state.count + 1,
+        error: null,
+      };
     case "replaced":
       return { ...state, comments: mapOne(state.comments, action.id, () => action.comment) };
     case "removed":
@@ -75,6 +119,9 @@ export function commentsReducer(
       // and groupComments decides whether it is still shown.
       return {
         ...state,
+        count: state.comments.some((c) => c.id === action.id && c.status !== "removed")
+          ? Math.max(state.count - 1, 0)
+          : state.count,
         comments: mapOne(state.comments, action.id, (c) => ({
           ...c,
           status: "removed",
@@ -92,7 +139,7 @@ export function commentsReducer(
         })),
       };
     case "restored":
-      return { ...state, comments: action.comments };
+      return { ...state, comments: action.comments, count: action.count };
   }
 }
 

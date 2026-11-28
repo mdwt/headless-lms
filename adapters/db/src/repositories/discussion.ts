@@ -17,7 +17,7 @@ import type {
   PostGuard,
   PostPatch,
   PostReactions,
-  PostThreadsQuery,
+  CommentThreadsQuery,
   PublishedPost,
   ReactionChange,
 } from "@headless-lms/core/discussion";
@@ -80,14 +80,26 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     return commentQueries.updateComment(this.db, orgId, id, patch);
   }
 
-  listCommentsByActivity(orgId: string, activityId: string): Promise<Comment[]> {
-    return commentQueries.listCommentsByActivity(this.db, orgId, activityId);
+  listCommentThreadsByActivity(
+    orgId: string,
+    activityId: string,
+    query: CommentThreadsQuery,
+  ): Promise<Page<Comment>> {
+    return commentQueries.listCommentThreadsByActivity(this.db, orgId, activityId, query);
+  }
+
+  countActivityComments(
+    orgId: string,
+    activityId: string,
+    reader: Pick<CommentThreadsQuery, "viewerId" | "seesHeld">,
+  ): Promise<number> {
+    return commentQueries.countActivityComments(this.db, orgId, activityId, reader);
   }
 
   listCommentThreadsByPost(
     orgId: string,
     postId: string,
-    query: PostThreadsQuery,
+    query: CommentThreadsQuery,
   ): Promise<Page<Comment>> {
     return commentQueries.listCommentThreadsByPost(this.db, orgId, postId, query);
   }
@@ -215,7 +227,6 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
   ): Promise<Page<Post>> {
     return postQueries.listBookmarkedPosts(this.db, orgId, orgUserId, spaceIds, query);
   }
-
 
   pendingPostCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>> {
     return postQueries.pendingPostCounts(this.db, orgId, spaceIds);

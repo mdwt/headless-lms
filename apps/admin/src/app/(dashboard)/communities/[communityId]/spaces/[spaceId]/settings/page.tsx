@@ -1,4 +1,6 @@
-import { requirePermission } from "@/lib/auth/server-permissions";
+import { redirect } from "next/navigation";
+
+import { getPermissions, requirePermission } from "@/lib/auth/server-permissions";
 import { serverApi } from "@/lib/api/server";
 import { SettingsSurface } from "@/components/forms/settings-section";
 
@@ -15,6 +17,9 @@ export default async function SpaceSettingsTab({
   params: Promise<{ communityId: string; spaceId: string }>;
 }) {
   const { communityId, spaceId } = await params;
+  if (!(await getPermissions()).has("communities:write", communityId)) {
+    redirect(`/communities/${communityId}/spaces/${spaceId}/members`);
+  }
   await requirePermission("communities:write", communityId);
   const space = await serverApi.getSpace(communityId, spaceId);
 

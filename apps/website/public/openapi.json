@@ -666,140 +666,294 @@
         "tags": [
           "Roles"
         ],
-        "description": "Requires `roles:read`. Each role with its levels, permissions and the number of people who hold it.",
+        "description": "Requires `roles:read`. Each role with its levels, permissions and the number of people who hold it, searched by name and description.",
+        "parameters": [
+          {
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "page",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "in": "query",
+            "name": "pageSize",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "search",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "-name",
+                "holders",
+                "-holders"
+              ]
+            },
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "description": "Sort field, `-` for descending. Without it, the deployment's roles come first in the deployment's order, then the roles the organization added, in the order they were added."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "org",
+                "course",
+                "download",
+                "community",
+                "event"
+              ]
+            },
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "description": "Only the roles that can be given at this level"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "team",
+            "required": false,
+            "description": "`true` for team roles only, `false` for the others"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "givable",
+            "required": false,
+            "description": "`true` for the roles that can be given, `false` for the owner role only"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Default Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "key": {
-                        "type": "string"
-                      },
-                      "name": {
-                        "type": "string"
-                      },
-                      "description": {
-                        "type": "string"
-                      },
-                      "base": {
-                        "type": "string"
-                      },
-                      "levels": {
-                        "type": "array",
-                        "items": {
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "enum": [
-                                "org"
-                              ]
-                            },
-                            {
-                              "type": "string",
-                              "enum": [
-                                "course",
-                                "download",
-                                "community",
-                                "event"
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "base": {
+                            "type": "string"
+                          },
+                          "levels": {
+                            "type": "array",
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "org"
+                                  ]
+                                },
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "course",
+                                    "download",
+                                    "community",
+                                    "event"
+                                  ]
+                                }
                               ]
                             }
-                          ]
-                        }
-                      },
-                      "team": {
-                        "type": "boolean"
-                      },
-                      "permissions": {
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "enum": [
-                            "organizations:read",
-                            "organizations:write",
-                            "api_keys:read",
-                            "api_keys:write",
-                            "api_keys:delete",
-                            "notification_categories:read",
-                            "notification_categories:write",
-                            "integrations:read",
-                            "integrations:write",
-                            "integrations:delete",
-                            "analytics:read",
-                            "people:read",
-                            "people:write",
-                            "people:delete",
-                            "roles:read",
-                            "roles:write",
-                            "roles:delete",
-                            "access:read",
-                            "access:write",
-                            "bundles:read",
-                            "bundles:write",
-                            "bundles:delete",
-                            "media:read",
-                            "media:write",
-                            "media:delete",
-                            "courses:read",
-                            "courses:write",
-                            "courses:delete",
-                            "courses:moderate",
-                            "progress:read",
-                            "downloads:read",
-                            "downloads:write",
-                            "downloads:delete",
-                            "communities:read",
-                            "communities:write",
-                            "communities:delete",
-                            "communities:moderate",
-                            "events:read",
-                            "events:write",
-                            "events:delete",
-                            "automations:read",
-                            "automations:write",
-                            "automations:delete"
-                          ]
-                        }
-                      },
-                      "system": {
-                        "type": "boolean"
-                      },
-                      "added": {
-                        "type": "boolean"
-                      },
-                      "customized": {
-                        "type": "boolean"
-                      },
-                      "holders": {
-                        "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991
-                      },
-                      "givable": {
-                        "type": "boolean",
-                        "description": "Whether the role can be given. False for the owner role, which moves only by transfer."
+                          },
+                          "team": {
+                            "type": "boolean"
+                          },
+                          "permissions": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "organizations:read",
+                                "organizations:write",
+                                "api_keys:read",
+                                "api_keys:write",
+                                "api_keys:delete",
+                                "notification_categories:read",
+                                "notification_categories:write",
+                                "integrations:read",
+                                "integrations:write",
+                                "integrations:delete",
+                                "analytics:read",
+                                "people:read",
+                                "people:write",
+                                "people:delete",
+                                "roles:read",
+                                "roles:write",
+                                "roles:delete",
+                                "access:read",
+                                "access:write",
+                                "bundles:read",
+                                "bundles:write",
+                                "bundles:delete",
+                                "media:read",
+                                "media:write",
+                                "media:delete",
+                                "courses:read",
+                                "courses:write",
+                                "courses:delete",
+                                "courses:moderate",
+                                "progress:read",
+                                "downloads:read",
+                                "downloads:write",
+                                "downloads:delete",
+                                "communities:read",
+                                "communities:write",
+                                "communities:delete",
+                                "communities:moderate",
+                                "events:read",
+                                "events:write",
+                                "events:delete",
+                                "automations:read",
+                                "automations:write",
+                                "automations:delete"
+                              ]
+                            }
+                          },
+                          "system": {
+                            "type": "boolean"
+                          },
+                          "added": {
+                            "type": "boolean"
+                          },
+                          "customized": {
+                            "type": "boolean"
+                          },
+                          "holders": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "givable": {
+                            "type": "boolean",
+                            "description": "Whether the role can be given. False for the owner role, which moves only by transfer."
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "name",
+                          "description",
+                          "base",
+                          "levels",
+                          "team",
+                          "permissions",
+                          "system",
+                          "added",
+                          "customized",
+                          "holders",
+                          "givable"
+                        ],
+                        "additionalProperties": false
                       }
                     },
-                    "required": [
-                      "key",
-                      "name",
-                      "description",
-                      "base",
-                      "levels",
-                      "team",
-                      "permissions",
-                      "system",
-                      "added",
-                      "customized",
-                      "holders",
-                      "givable"
-                    ],
-                    "additionalProperties": false
-                  }
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -2497,23 +2651,23 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 2000
             },
             "in": "query",
             "name": "roleKey",
-            "required": false
+            "required": false,
+            "description": "People holding any of these roles, on the org or on an item, comma-separated"
           },
           {
             "schema": {
               "type": "string",
-              "enum": [
-                "active",
-                "invited"
-              ]
+              "maxLength": 2000
             },
             "in": "query",
             "name": "status",
-            "required": false
+            "required": false,
+            "description": "Comma-separated for several, e.g. `active,invited`"
           }
         ],
         "responses": {
@@ -2796,8 +2950,30 @@
         "tags": [
           "People"
         ],
-        "description": "Requires `people:read`. Their org role and every role they hold on a content item.",
+        "description": "Requires `people:read`. Their org role first, then every role they hold on a content item, in the order they were given.",
         "parameters": [
+          {
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "page",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "in": "query",
+            "name": "pageSize",
+            "required": false
+          },
           {
             "schema": {
               "type": "string"
@@ -2813,43 +2989,70 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "orgUserId": {
-                        "type": "string"
-                      },
-                      "roleKey": {
-                        "type": "string"
-                      },
-                      "roleName": {
-                        "type": "string"
-                      },
-                      "contentId": {
-                        "nullable": true,
-                        "type": "string"
-                      },
-                      "contentType": {
-                        "nullable": true,
-                        "type": "string",
-                        "enum": [
-                          "course",
-                          "download",
-                          "community",
-                          "event"
-                        ]
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "orgUserId": {
+                            "type": "string"
+                          },
+                          "roleKey": {
+                            "type": "string"
+                          },
+                          "roleName": {
+                            "type": "string"
+                          },
+                          "contentId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "contentType": {
+                            "nullable": true,
+                            "type": "string",
+                            "enum": [
+                              "course",
+                              "download",
+                              "community",
+                              "event"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "orgUserId",
+                          "roleKey",
+                          "roleName",
+                          "contentId",
+                          "contentType"
+                        ],
+                        "additionalProperties": false
                       }
                     },
-                    "required": [
-                      "orgUserId",
-                      "roleKey",
-                      "roleName",
-                      "contentId",
-                      "contentType"
-                    ],
-                    "additionalProperties": false
-                  }
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -7599,23 +7802,22 @@
           {
             "schema": {
               "type": "string",
-              "enum": [
-                "draft",
-                "published"
-              ]
+              "maxLength": 2000
             },
             "in": "query",
             "name": "status",
-            "required": false
+            "required": false,
+            "description": "Comma-separated for several, e.g. `draft,published`"
           },
           {
             "schema": {
               "type": "string",
-              "maxLength": 100
+              "maxLength": 2000
             },
             "in": "query",
             "name": "category",
-            "required": false
+            "required": false,
+            "description": "Comma-separated for several, e.g. `Design,Data`"
           }
         ],
         "responses": {
@@ -9294,14 +9496,12 @@
           {
             "schema": {
               "type": "string",
-              "enum": [
-                "draft",
-                "published"
-              ]
+              "maxLength": 2000
             },
             "in": "query",
             "name": "status",
-            "required": false
+            "required": false,
+            "description": "Comma-separated for several, e.g. `draft,published`"
           }
         ],
         "responses": {
@@ -20974,6 +21174,12 @@
                                   "updatedAt": {
                                     "type": "string",
                                     "format": "date-time"
+                                  },
+                                  "memberCount": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991,
+                                    "description": "People in the chat who have not left it."
                                   }
                                 },
                                 "required": [
@@ -20986,7 +21192,8 @@
                                   "lockedAt",
                                   "lockedBy",
                                   "createdAt",
-                                  "updatedAt"
+                                  "updatedAt",
+                                  "memberCount"
                                 ],
                                 "additionalProperties": false
                               },
@@ -21286,11 +21493,11 @@
     "/api/communities/{communityId}/summary": {
       "get": {
         "operationId": "getCommunitySummary",
-        "summary": "Summarize what awaits moderation in a community",
+        "summary": "Summarize a community",
         "tags": [
           "Communities"
         ],
-        "description": "Requires `communities:moderate` on the community, as a member of it. For each space you can open, how many posts await review and how many posts and comments carry open flags, and how many messages carry open flags.",
+        "description": "Requires one of `communities:read`, `communities:moderate`. How many spaces the community has. For a holder of `communities:moderate` who is a member of the community, also what awaits moderation: for each space they can open, how many posts await review and how many posts and comments carry open flags, and how many messages carry open flags; otherwise `moderation` is null. 404 for an unknown community.",
         "parameters": [
           {
             "schema": {
@@ -21309,7 +21516,15 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "spaces": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Spaces in the community."
+                    },
                     "moderation": {
+                      "nullable": true,
+                      "description": "Null unless you hold `communities:moderate` on the community and are a member of it.",
                       "type": "object",
                       "properties": {
                         "spaces": {
@@ -21361,6 +21576,7 @@
                     }
                   },
                   "required": [
+                    "spaces",
                     "moderation"
                   ],
                   "additionalProperties": false
@@ -24948,23 +25164,22 @@
           {
             "schema": {
               "type": "string",
-              "enum": [
-                "draft",
-                "published"
-              ]
+              "maxLength": 2000
             },
             "in": "query",
             "name": "status",
-            "required": false
+            "required": false,
+            "description": "Comma-separated for several, e.g. `draft,published`"
           },
           {
             "schema": {
               "type": "string",
-              "maxLength": 100
+              "maxLength": 2000
             },
             "in": "query",
             "name": "category",
-            "required": false
+            "required": false,
+            "description": "Comma-separated for several, e.g. `Design,Data`"
           }
         ],
         "responses": {
@@ -26184,11 +26399,11 @@
     "/api/downloads/{downloadId}/summary": {
       "get": {
         "operationId": "getDownloadSummary",
-        "summary": "How many people have access to a download",
+        "summary": "Summarize a download",
         "tags": [
           "Reporting"
         ],
-        "description": "Requires `access:read`. The people with active access to the download, directly or through a bundle.",
+        "description": "Requires `access:read` or `downloads:read` on the download. The people with active access to it, directly or through a bundle (with `access:read`), and the number and total size of its files (with `downloads:read`); a part the caller cannot read is null. 404 for an unknown download.",
         "parameters": [
           {
             "schema": {
@@ -26208,14 +26423,31 @@
                   "type": "object",
                   "properties": {
                     "people": {
+                      "nullable": true,
+                      "description": "People with active access to the download, directly or through a bundle. Null without `access:read` on the download.",
                       "type": "integer",
                       "minimum": -9007199254740991,
-                      "maximum": 9007199254740991,
-                      "description": "People with active access to the download, directly or through a bundle."
+                      "maximum": 9007199254740991
+                    },
+                    "files": {
+                      "nullable": true,
+                      "description": "Files ready to download. Null without `downloads:read` on the download.",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "size": {
+                      "nullable": true,
+                      "description": "Total size of those files in bytes. Null without `downloads:read` on the download.",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
                     }
                   },
                   "required": [
-                    "people"
+                    "people",
+                    "files",
+                    "size"
                   ],
                   "additionalProperties": false
                 }
@@ -27738,15 +27970,12 @@
           {
             "schema": {
               "type": "string",
-              "enum": [
-                "draft",
-                "published",
-                "canceled"
-              ]
+              "maxLength": 2000
             },
             "in": "query",
             "name": "status",
-            "required": false
+            "required": false,
+            "description": "Comma-separated for several, e.g. `draft,published`"
           },
           {
             "schema": {
@@ -32690,7 +32919,7 @@
         "tags": [
           "Content"
         ],
-        "description": "Requires `bundles:read`.",
+        "description": "Requires `bundles:read`. Each bundle with `itemCount`, the number of products in it.",
         "parameters": [
           {
             "schema": {
@@ -32772,6 +33001,11 @@
                           "updatedAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "itemCount": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
                           }
                         },
                         "required": [
@@ -32779,9 +33013,11 @@
                           "id",
                           "name",
                           "createdAt",
-                          "updatedAt"
+                          "updatedAt",
+                          "itemCount"
                         ],
-                        "additionalProperties": false
+                        "additionalProperties": false,
+                        "description": "A bundle with `itemCount`, the number of products it contains."
                       }
                     },
                     "total": {
@@ -43151,6 +43387,12 @@
                                   "updatedAt": {
                                     "type": "string",
                                     "format": "date-time"
+                                  },
+                                  "memberCount": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991,
+                                    "description": "People in the chat who have not left it."
                                   }
                                 },
                                 "required": [
@@ -43163,7 +43405,8 @@
                                   "lockedAt",
                                   "lockedBy",
                                   "createdAt",
-                                  "updatedAt"
+                                  "updatedAt",
+                                  "memberCount"
                                 ],
                                 "additionalProperties": false
                               },
@@ -60568,121 +60811,417 @@
         "tags": [
           "Content"
         ],
-        "description": "For a member of the organization. Published courses you hold, directly or through a bundle.",
+        "description": "For a member of the organization. A page of the published courses you hold, directly or through a bundle, each with its published lessons and how many you completed and started.",
+        "parameters": [
+          {
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "page",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "in": "query",
+            "name": "pageSize",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "search",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "title",
+                "-title",
+                "category",
+                "-category",
+                "progress",
+                "-progress",
+                "lastActivityAt",
+                "-lastActivityAt",
+                "createdAt",
+                "-createdAt",
+                "updatedAt",
+                "-updatedAt"
+              ]
+            },
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "description": "Sort field, `-` for descending. Defaults to `-lastActivityAt`. `progress` is the share of the published lessons done, a started lesson counting half. Courses never opened sort last by `lastActivityAt` both ways."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "not_started",
+                "in_progress",
+                "completed"
+              ]
+            },
+            "in": "query",
+            "name": "progress",
+            "required": false,
+            "description": "`not_started`: no lesson opened. `completed`: every published lesson completed. `in_progress`: the rest."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Default Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "orgId": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "id": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "type": {
-                        "type": "string",
-                        "enum": [
-                          "course"
-                        ]
-                      },
-                      "title": {
-                        "type": "string"
-                      },
-                      "slug": {
-                        "type": "string"
-                      },
-                      "description": {
-                        "type": "string"
-                      },
-                      "status": {
-                        "type": "string",
-                        "enum": [
-                          "draft",
-                          "published"
-                        ]
-                      },
-                      "category": {
-                        "type": "string"
-                      },
-                      "thumbnailAssetId": {
-                        "nullable": true,
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "settings": {
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
                         "type": "object",
                         "properties": {
-                          "transcriptDownloads": {
-                            "type": "boolean"
+                          "orgId": {
+                            "type": "string",
+                            "minLength": 1
                           },
-                          "comments": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "course"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "draft",
+                              "published"
+                            ]
+                          },
+                          "category": {
+                            "type": "string"
+                          },
+                          "thumbnailAssetId": {
+                            "nullable": true,
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "settings": {
                             "type": "object",
                             "properties": {
-                              "enabled": {
+                              "transcriptDownloads": {
                                 "type": "boolean"
                               },
-                              "threaded": {
-                                "type": "boolean"
-                              },
-                              "requireReview": {
-                                "type": "boolean"
-                              },
-                              "reactions": {
-                                "type": "boolean"
+                              "comments": {
+                                "type": "object",
+                                "properties": {
+                                  "enabled": {
+                                    "type": "boolean"
+                                  },
+                                  "threaded": {
+                                    "type": "boolean"
+                                  },
+                                  "requireReview": {
+                                    "type": "boolean"
+                                  },
+                                  "reactions": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "enabled",
+                                  "threaded",
+                                  "requireReview",
+                                  "reactions"
+                                ],
+                                "additionalProperties": false
                               }
                             },
                             "required": [
-                              "enabled",
-                              "threaded",
-                              "requireReview",
-                              "reactions"
+                              "transcriptDownloads"
                             ],
                             "additionalProperties": false
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "thumbnailUrl": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "totalActivities": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "The course's published activities"
+                          },
+                          "completedActivities": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "The published activities you completed"
+                          },
+                          "inProgressActivities": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "The published activities you started and have not completed"
                           }
                         },
                         "required": [
-                          "transcriptDownloads"
+                          "orgId",
+                          "id",
+                          "type",
+                          "title",
+                          "slug",
+                          "description",
+                          "status",
+                          "category",
+                          "thumbnailAssetId",
+                          "settings",
+                          "createdAt",
+                          "updatedAt",
+                          "thumbnailUrl",
+                          "totalActivities",
+                          "completedActivities",
+                          "inProgressActivities"
                         ],
                         "additionalProperties": false
-                      },
-                      "createdAt": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "updatedAt": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "thumbnailUrl": {
-                        "nullable": true,
-                        "type": "string"
                       }
                     },
-                    "required": [
-                      "orgId",
-                      "id",
-                      "type",
-                      "title",
-                      "slug",
-                      "description",
-                      "status",
-                      "category",
-                      "thumbnailAssetId",
-                      "settings",
-                      "createdAt",
-                      "updatedAt",
-                      "thumbnailUrl"
-                    ],
-                    "additionalProperties": false
-                  }
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/member/summary": {
+      "get": {
+        "operationId": "getMemberSummary",
+        "summary": "Get your learning summary",
+        "tags": [
+          "Content"
+        ],
+        "description": "For a member of the organization. How many of the published courses you hold are not started, in progress and completed, by the same rules as the `progress` filter on your course list.",
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "courses": {
+                      "type": "object",
+                      "properties": {
+                        "notStarted": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Courses with no lesson opened"
+                        },
+                        "inProgress": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Courses opened and not completed"
+                        },
+                        "completed": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Courses with every published lesson completed"
+                        }
+                      },
+                      "required": [
+                        "notStarted",
+                        "inProgress",
+                        "completed"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The published courses you hold, directly or through a bundle, by your progress on each"
+                    }
+                  },
+                  "required": [
+                    "courses"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -61046,15 +61585,25 @@
         }
       }
     },
-    "/api/member/courses/{courseId}/modules": {
+    "/api/member/courses/{courseId}/outline": {
       "get": {
-        "operationId": "listMemberModules",
-        "summary": "List the modules and activities of a course you can open",
+        "operationId": "getMemberCourseOutline",
+        "summary": "Get the outline of a course you can open",
         "tags": [
           "Content"
         ],
-        "description": "For a member of the organization who holds the course, or holds `courses:read` on it. Published activities only. 404 otherwise.",
+        "description": "For a member of the organization who holds the course, or holds `courses:read` on it. The course's modules in order, each with its published activities in order. Each activity carries only the settings keys asked for and no file links; settings that are not an object come back as null. Read one activity for its whole settings. 404 otherwise.",
         "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_]+(,[A-Za-z0-9_]+){0,19}$"
+            },
+            "in": "query",
+            "name": "keys",
+            "required": true,
+            "description": "Comma-separated top-level settings keys to keep, at most 20, e.g. `title,published`"
+          },
           {
             "schema": {
               "type": "string"
@@ -61101,6 +61650,61 @@
                       "updatedAt": {
                         "type": "string",
                         "format": "date-time"
+                      },
+                      "activities": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "orgId": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "id": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "moduleId": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "courseId": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "seq": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "settings": {
+                              "allOf": [
+                                {
+                                  "$ref": "#/components/schemas/JsonValue"
+                                }
+                              ]
+                            },
+                            "createdAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "updatedAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            }
+                          },
+                          "required": [
+                            "orgId",
+                            "id",
+                            "moduleId",
+                            "courseId",
+                            "seq",
+                            "settings",
+                            "createdAt",
+                            "updatedAt"
+                          ],
+                          "additionalProperties": false
+                        }
                       }
                     },
                     "required": [
@@ -61110,7 +61714,8 @@
                       "title",
                       "seq",
                       "createdAt",
-                      "updatedAt"
+                      "updatedAt",
+                      "activities"
                     ],
                     "additionalProperties": false
                   }
@@ -61266,14 +61871,14 @@
         }
       }
     },
-    "/api/member/courses/{courseId}/activities": {
+    "/api/member/courses/{courseId}/activities/{activityId}": {
       "get": {
-        "operationId": "listMemberActivities",
-        "summary": "List the published activities of a course you can open",
+        "operationId": "getMemberCourseActivity",
+        "summary": "Get one activity of a course you can open",
         "tags": [
           "Content"
         ],
-        "description": "For a member of the organization who holds the course, or holds `courses:read` on it. 404 otherwise.",
+        "description": "For a member of the organization who holds the course, or holds `courses:read` on it. The published activity with its whole settings and the file links of the files it shows. 404 when the course does not open for you or has no such published activity.",
         "parameters": [
           {
             "schema": {
@@ -61281,6 +61886,14 @@
             },
             "in": "path",
             "name": "courseId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "activityId",
             "required": true
           }
         ],
@@ -61290,66 +61903,63 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "orgId": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "id": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "moduleId": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "courseId": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "seq": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 9007199254740991
-                      },
-                      "settings": {
-                        "allOf": [
-                          {
-                            "$ref": "#/components/schemas/JsonValue"
-                          }
-                        ]
-                      },
-                      "createdAt": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "updatedAt": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "assetUrls": {
-                        "type": "object",
-                        "additionalProperties": {
-                          "type": "string"
-                        }
-                      }
+                  "type": "object",
+                  "properties": {
+                    "orgId": {
+                      "type": "string",
+                      "minLength": 1
                     },
-                    "required": [
-                      "orgId",
-                      "id",
-                      "moduleId",
-                      "courseId",
-                      "seq",
-                      "settings",
-                      "createdAt",
-                      "updatedAt",
-                      "assetUrls"
-                    ],
-                    "additionalProperties": false
-                  }
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "moduleId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "courseId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "seq": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "settings": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "assetUrls": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "orgId",
+                    "id",
+                    "moduleId",
+                    "courseId",
+                    "seq",
+                    "settings",
+                    "createdAt",
+                    "updatedAt",
+                    "assetUrls"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -61934,8 +62544,30 @@
         "tags": [
           "Discussion"
         ],
-        "description": "For anyone who can open the course: through a grant, or with `courses:read` on it. Returns the activity's resolved comment settings with the comments; removed comments keep their place without their body.",
+        "description": "For anyone who can open the course: through a grant, or with `courses:read` on it. Pages by top-level comment, oldest first. Each page carries its top-level comments and all of their replies; `total` counts top-level comments. Removed comments keep their place without their body. Empty when comments are off on the activity.",
         "parameters": [
+          {
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "page",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "in": "query",
+            "name": "pageSize",
+            "required": false
+          },
           {
             "schema": {
               "type": "string"
@@ -61953,31 +62585,7 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "config": {
-                      "type": "object",
-                      "properties": {
-                        "enabled": {
-                          "type": "boolean"
-                        },
-                        "threaded": {
-                          "type": "boolean"
-                        },
-                        "requireReview": {
-                          "type": "boolean"
-                        },
-                        "reactions": {
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "enabled",
-                        "threaded",
-                        "requireReview",
-                        "reactions"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "comments": {
+                    "rows": {
                       "type": "array",
                       "items": {
                         "type": "object",
@@ -62192,11 +62800,28 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
                     }
                   },
                   "required": [
-                    "config",
-                    "comments"
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
                   ],
                   "additionalProperties": false
                 }
@@ -62610,6 +63235,393 @@
                     "mentions",
                     "createdAt",
                     "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/member/activities/{activityId}/comment-settings": {
+      "get": {
+        "operationId": "getActivityCommentSettings",
+        "summary": "An activity's comment settings",
+        "tags": [
+          "Discussion"
+        ],
+        "description": "For anyone who can open the course: through a grant, or with `courses:read` on it. The course's comment settings with the activity's own rule applied: `enabled` says whether comments are on for this activity.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "activityId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "threaded": {
+                      "type": "boolean"
+                    },
+                    "requireReview": {
+                      "type": "boolean"
+                    },
+                    "reactions": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "threaded",
+                    "requireReview",
+                    "reactions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/member/activities/{activityId}/comment-summary": {
+      "get": {
+        "operationId": "getActivityCommentSummary",
+        "summary": "An activity's comment summary",
+        "tags": [
+          "Discussion"
+        ],
+        "description": "For anyone who can open the course: through a grant, or with `courses:read` on it. How many comments and replies on the activity you can read.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "activityId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "comments": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "The comments and replies you can read on the activity: the published ones and your own held for review (every held one for a moderator of the course). Removed comments are not counted; 0 when comments are off."
+                    }
+                  },
+                  "required": [
+                    "comments"
                   ],
                   "additionalProperties": false
                 }
@@ -65855,84 +66867,215 @@
         "tags": [
           "Content"
         ],
-        "description": "For a member of the organization. Published downloads you hold, directly or through a bundle.",
+        "description": "For a member of the organization. A page of the published downloads you hold, directly or through a bundle, each with the number of files you can download from it.",
+        "parameters": [
+          {
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "page",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "in": "query",
+            "name": "pageSize",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "search",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "title",
+                "-title",
+                "category",
+                "-category",
+                "createdAt",
+                "-createdAt",
+                "updatedAt",
+                "-updatedAt"
+              ]
+            },
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "description": "Sort field, `-` for descending. Defaults to `title`."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Default Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "orgId": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "id": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "type": {
-                        "type": "string",
-                        "enum": [
-                          "download"
-                        ]
-                      },
-                      "title": {
-                        "type": "string"
-                      },
-                      "slug": {
-                        "type": "string"
-                      },
-                      "description": {
-                        "type": "string"
-                      },
-                      "status": {
-                        "type": "string",
-                        "enum": [
-                          "draft",
-                          "published"
-                        ]
-                      },
-                      "category": {
-                        "type": "string"
-                      },
-                      "thumbnailAssetId": {
-                        "nullable": true,
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "createdAt": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "updatedAt": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "thumbnailUrl": {
-                        "nullable": true,
-                        "type": "string"
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "orgId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "download"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "slug": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "draft",
+                              "published"
+                            ]
+                          },
+                          "category": {
+                            "type": "string"
+                          },
+                          "thumbnailAssetId": {
+                            "nullable": true,
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "thumbnailUrl": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "fileCount": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "The files you can download from it"
+                          }
+                        },
+                        "required": [
+                          "orgId",
+                          "id",
+                          "type",
+                          "title",
+                          "slug",
+                          "description",
+                          "status",
+                          "category",
+                          "thumbnailAssetId",
+                          "createdAt",
+                          "updatedAt",
+                          "thumbnailUrl",
+                          "fileCount"
+                        ],
+                        "additionalProperties": false
                       }
                     },
-                    "required": [
-                      "orgId",
-                      "id",
-                      "type",
-                      "title",
-                      "slug",
-                      "description",
-                      "status",
-                      "category",
-                      "thumbnailAssetId",
-                      "createdAt",
-                      "updatedAt",
-                      "thumbnailUrl"
-                    ],
-                    "additionalProperties": false
-                  }
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -74261,68 +75404,179 @@
         "tags": [
           "Notifications"
         ],
-        "description": "For anyone signed in to the organization. Each app install or browser that registered, most recently seen first. A device not seen for 30 days receives no push until it registers again.",
+        "description": "For anyone signed in to the organization. A page of the app installs and browsers that registered, most recently seen first by default. A device not seen for 30 days receives no push until it registers again.",
+        "parameters": [
+          {
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "page",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "in": "query",
+            "name": "pageSize",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "lastSeenAt",
+                "-lastSeenAt",
+                "createdAt",
+                "-createdAt"
+              ]
+            },
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "description": "Sort field, `-` for descending. Defaults to `-lastSeenAt`."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Default Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string"
-                      },
-                      "provider": {
-                        "type": "string",
-                        "enum": [
-                          "apns",
-                          "fcm",
-                          "webpush"
-                        ]
-                      },
-                      "token": {
-                        "type": "string"
-                      },
-                      "p256dh": {
-                        "nullable": true,
-                        "type": "string"
-                      },
-                      "auth": {
-                        "nullable": true,
-                        "type": "string"
-                      },
-                      "appId": {
-                        "nullable": true,
-                        "type": "string"
-                      },
-                      "environment": {
-                        "nullable": true,
-                        "type": "string",
-                        "enum": [
-                          "production",
-                          "sandbox"
-                        ]
-                      },
-                      "lastSeenAt": {
-                        "type": "string",
-                        "format": "date-time"
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "provider": {
+                            "type": "string",
+                            "enum": [
+                              "apns",
+                              "fcm",
+                              "webpush"
+                            ]
+                          },
+                          "token": {
+                            "type": "string"
+                          },
+                          "p256dh": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "auth": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "appId": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "environment": {
+                            "nullable": true,
+                            "type": "string",
+                            "enum": [
+                              "production",
+                              "sandbox"
+                            ]
+                          },
+                          "lastSeenAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "provider",
+                          "token",
+                          "p256dh",
+                          "auth",
+                          "appId",
+                          "environment",
+                          "lastSeenAt"
+                        ],
+                        "additionalProperties": false
                       }
                     },
-                    "required": [
-                      "id",
-                      "provider",
-                      "token",
-                      "p256dh",
-                      "auth",
-                      "appId",
-                      "environment",
-                      "lastSeenAt"
-                    ],
-                    "additionalProperties": false
-                  }
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -80582,23 +81836,22 @@
           {
             "schema": {
               "type": "string",
-              "enum": [
-                "active",
-                "expired",
-                "revoked"
-              ]
+              "maxLength": 2000
             },
             "in": "query",
             "name": "status",
-            "required": false
+            "required": false,
+            "description": "Comma-separated for several, e.g. `active,expired`"
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 2000
             },
             "in": "query",
             "name": "source",
-            "required": false
+            "required": false,
+            "description": "Comma-separated for several, e.g. `manual,import`"
           },
           {
             "schema": {
@@ -81506,7 +82759,7 @@
         "tags": [
           "Automations"
         ],
-        "description": "Requires `automations:read`. Optionally only workflows or only webhooks, searched by name and description.",
+        "description": "Requires `automations:read`. Optionally only workflows or only webhooks, only enabled or disabled ones, or only those with a trigger; searched by name and description. Sorted by name, first trigger, number of steps or date.",
         "parameters": [
           {
             "schema": {
@@ -81548,13 +82801,17 @@
                 "createdAt",
                 "-createdAt",
                 "updatedAt",
-                "-updatedAt"
+                "-updatedAt",
+                "trigger",
+                "-trigger",
+                "steps",
+                "-steps"
               ]
             },
             "in": "query",
             "name": "sort",
             "required": false,
-            "description": "Default `-createdAt`"
+            "description": "Default `-createdAt`. `trigger` sorts by the first trigger, `steps` by the number of actions."
           },
           {
             "schema": {
@@ -81567,6 +82824,25 @@
             "in": "query",
             "name": "kind",
             "required": false
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "enabled",
+            "required": false,
+            "description": "`true` for enabled ones only, `false` for disabled"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "in": "query",
+            "name": "trigger",
+            "required": false,
+            "description": "Only the ones with any of these triggers, comma-separated, e.g. `entitlement.created,message.sent`"
           }
         ],
         "responses": {
@@ -83229,15 +84505,12 @@
           {
             "schema": {
               "type": "string",
-              "enum": [
-                "running",
-                "completed",
-                "failed"
-              ]
+              "maxLength": 2000
             },
             "in": "query",
             "name": "status",
-            "required": false
+            "required": false,
+            "description": "Comma-separated for several, e.g. `completed,failed`"
           },
           {
             "schema": {
@@ -83921,7 +85194,7 @@
         "tags": [
           "Automations"
         ],
-        "description": "Requires `automations:read`. Searched by URL and description. Signing secrets are not included.",
+        "description": "Requires `automations:read`. Searched by URL and description, filtered by enabled state and event, sorted by URL, number of events or date. Signing secrets are not included.",
         "parameters": [
           {
             "schema": {
@@ -83963,13 +85236,34 @@
                 "createdAt",
                 "-createdAt",
                 "updatedAt",
-                "-updatedAt"
+                "-updatedAt",
+                "events",
+                "-events"
               ]
             },
             "in": "query",
             "name": "sort",
             "required": false,
-            "description": "Default `-createdAt`"
+            "description": "Default `-createdAt`. `events` sorts by the number of events."
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "enabled",
+            "required": false,
+            "description": "`true` for enabled ones only, `false` for disabled"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "in": "query",
+            "name": "event",
+            "required": false,
+            "description": "Only the ones sent for any of these events, comma-separated, e.g. `entitlement.created,entitlement.deleted`"
           }
         ],
         "responses": {
@@ -90424,47 +91718,167 @@
         "tags": [
           "Access"
         ],
-        "description": "Any active member of the organization. The apps you connected to this organization, each with the scopes you granted and when.",
+        "description": "Any active member of the organization. The apps you connected to this organization, each with the scopes you granted and when. Searched by app name.",
+        "parameters": [
+          {
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "page",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "in": "query",
+            "name": "pageSize",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "search",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "-name",
+                "connectedAt",
+                "-connectedAt"
+              ]
+            },
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "description": "Sort field, `-` for descending. Defaults to `-connectedAt`."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Default Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "clientId": {
-                        "type": "string"
-                      },
-                      "name": {
-                        "type": "string"
-                      },
-                      "iconUrl": {
-                        "nullable": true,
-                        "type": "string"
-                      },
-                      "scopes": {
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      "connectedAt": {
-                        "type": "string",
-                        "format": "date-time"
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "clientId": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "iconUrl": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "scopes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "connectedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "clientId",
+                          "name",
+                          "iconUrl",
+                          "scopes",
+                          "connectedAt"
+                        ],
+                        "additionalProperties": false
                       }
                     },
-                    "required": [
-                      "clientId",
-                      "name",
-                      "iconUrl",
-                      "scopes",
-                      "connectedAt"
-                    ],
-                    "additionalProperties": false
-                  }
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -90704,76 +92118,200 @@
         "tags": [
           "Access"
         ],
-        "description": "Requires `api_keys:read`. Your keys for this organization with their role and expiry. The key itself is never returned again after it is created.",
+        "description": "Requires `api_keys:read`. Your keys for this organization with their role and expiry, searched by name. The key itself is never returned again after it is created.",
+        "parameters": [
+          {
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "page",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "in": "query",
+            "name": "pageSize",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "search",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "-name",
+                "createdAt",
+                "-createdAt",
+                "lastUsedAt",
+                "-lastUsedAt",
+                "expiresAt",
+                "-expiresAt"
+              ]
+            },
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "description": "Sort field, `-` for descending. Defaults to `-createdAt`. Keys never used, or that do not expire, sort last."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Default Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string"
-                      },
-                      "name": {
-                        "nullable": true,
-                        "type": "string"
-                      },
-                      "start": {
-                        "nullable": true,
-                        "description": "The first characters of the key, for telling keys apart",
-                        "type": "string"
-                      },
-                      "role": {
-                        "nullable": true,
-                        "description": "The role whose permissions the key holds, limited to its creator's",
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
                         "type": "object",
                         "properties": {
-                          "key": {
+                          "id": {
                             "type": "string"
                           },
                           "name": {
                             "nullable": true,
-                            "description": "Null when the organization no longer has the role",
+                            "type": "string"
+                          },
+                          "start": {
+                            "nullable": true,
+                            "description": "The first characters of the key, for telling keys apart",
+                            "type": "string"
+                          },
+                          "role": {
+                            "nullable": true,
+                            "description": "The role whose permissions the key holds, limited to its creator's",
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "nullable": true,
+                                "description": "Null when the organization no longer has the role",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "lastUsedAt": {
+                            "nullable": true,
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "expiresAt": {
+                            "nullable": true,
+                            "description": "Null for a key that does not expire",
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "start",
+                          "role",
+                          "createdAt",
+                          "lastUsedAt",
+                          "expiresAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
                             "type": "string"
                           }
                         },
                         "required": [
-                          "key",
-                          "name"
+                          "path",
+                          "message"
                         ],
                         "additionalProperties": false
-                      },
-                      "createdAt": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "lastUsedAt": {
-                        "nullable": true,
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "expiresAt": {
-                        "nullable": true,
-                        "description": "Null for a key that does not expire",
-                        "type": "string",
-                        "format": "date-time"
                       }
-                    },
-                    "required": [
-                      "id",
-                      "name",
-                      "start",
-                      "role",
-                      "createdAt",
-                      "lastUsedAt",
-                      "expiresAt"
-                    ],
-                    "additionalProperties": false
-                  }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -91124,34 +92662,152 @@
         "tags": [
           "Access"
         ],
-        "description": "Requires `api_keys:write`. The organization's roles whose every permission you hold somewhere.",
+        "description": "Requires `api_keys:write`. The organization's roles whose every permission you hold somewhere, searched by name and description.",
+        "parameters": [
+          {
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "page",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "in": "query",
+            "name": "pageSize",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "search",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "-name"
+              ]
+            },
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "description": "Sort field, `-` for descending. Without it, the deployment's roles come first in the deployment's order, then the roles the organization added, in the order they were added."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Default Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "key": {
-                        "type": "string"
-                      },
-                      "name": {
-                        "type": "string"
-                      },
-                      "description": {
-                        "type": "string"
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "name",
+                          "description"
+                        ],
+                        "additionalProperties": false
                       }
                     },
-                    "required": [
-                      "key",
-                      "name",
-                      "description"
-                    ],
-                    "additionalProperties": false
-                  }
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }

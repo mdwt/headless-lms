@@ -9,6 +9,7 @@ import { toast } from "sonner";
 
 import { Field } from "@/components/forms/field";
 import { FormDialog } from "@/components/forms/form-dialog";
+import { UrlPagination } from "@/components/data-table/url-pagination";
 import { SettingsSurface } from "@/components/forms/settings-section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,10 +40,14 @@ type FormValues = z.infer<typeof schema>;
 
 export function RolesView({
   roles,
+  total,
+  pageSize,
   catalogue,
   canRename,
 }: {
   roles: OrgRole[];
+  total: number;
+  pageSize: number;
   catalogue: PermissionDefinition[];
   canRename: boolean;
 }) {
@@ -65,6 +70,7 @@ export function RolesView({
           onRename={canRename ? () => setRenaming(role) : undefined}
         />
       ))}
+      <UrlPagination pageSize={pageSize} total={total} />
       <RenameRoleDialog role={renaming} onOpenChange={(open) => !open && setRenaming(null)} />
     </SettingsSurface>
   );

@@ -1,14 +1,11 @@
 import { requireAuth } from "@/lib/auth/server-session";
 import { memberApi } from "@/lib/api/server";
-import { adaptCourseSummary } from "@/lib/adapt";
 import {
-  countByState,
+  COURSES_PAGE_SIZE,
+  courseViewOf,
+  coursesQuery,
   dashboardHref,
-  filterCourses,
   parseDashboardParams,
-  pickHero,
-  sortCourses,
-  toCourseView,
   type SearchParams,
 } from "@/lib/dashboard";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
@@ -18,28 +15,27 @@ import { Toolbar } from "@/components/dashboard/toolbar";
 import { CourseCollection } from "@/components/dashboard/course-collection";
 
 export default async function Page({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const coursesPromise = memberApi.listCourses();
+  const view = parseDashboardParams(await searchParams);
+  const query = coursesQuery(view);
+  const coursesPromise = memberApi.listCourses({ ...query, pageSize: COURSES_PAGE_SIZE });
+  const heroPromise = memberApi.listCourses({
+    progress: "in_progress",
+    sort: "-lastActivityAt",
+    pageSize: 1,
+  });
+  const summaryPromise = memberApi.summary();
   const orgPromise = memberApi.org();
-  const paramsPromise = searchParams;
-  const session = await requireAuth(coursesPromise, orgPromise);
-  // Promise.all (not sequential awaits) so one read rejecting still marks the
-  // other as handled — no unhandledRejection noise while the request unwinds.
-  const [rawCourses, org, sp] = await Promise.all([coursesPromise, orgPromise, paramsPromise]);
-
-  // Progress and activities are per-course on the API; fan out so the whole
-  // page — hero, stat chips, every bar — renders on the server instead of
-  // waiting on the client store to be seeded.
-  const [progress, activityLists] = await Promise.all([
-    Promise.all(rawCourses.map((c) => memberApi.courseProgress(c.id))),
-    Promise.all(rawCourses.map((c) => memberApi.listActivities(c.id))),
+  const session = await requireAuth(coursesPromise, heroPromise, summaryPromise, orgPromise);
+  const [courses, inProgress, summary, org] = await Promise.all([
+    coursesPromise,
+    heroPromise,
+    summaryPromise,
+    orgPromise,
   ]);
-  const courses = rawCourses.map((c, i) => adaptCourseSummary(c, activityLists[i]?.length ?? 0));
-  const views = courses.map((course, i) => toCourseView(course, progress[i]?.activities ?? {}));
+  const counts = summary.courses;
 
-  const view = parseDashboardParams(sp);
-  const totals = countByState(views);
-  const hero = pickHero(views);
-  const visible = sortCourses(filterCourses(views, view.filter), view.sort);
+  const heroCourse = inProgress.rows[0];
+  const hero = heroCourse ? courseViewOf(heroCourse) : undefined;
 
   return (
     <>
@@ -52,8 +48,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
         <GreetingStats
           studentName={session.user.name}
           stats={[
-            { value: String(totals.inProgress), label: "in progress" },
-            { value: String(totals.completed), label: "completed" },
+            { value: String(counts.inProgress), label: "in progress" },
+            { value: String(counts.completed), label: "completed" },
           ]}
         />
 
@@ -62,9 +58,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
         <Toolbar {...view} />
 
         <CourseCollection
-          views={visible}
+          key={JSON.stringify(query)}
+          first={courses}
+          query={query}
           layout={view.layout}
-          enrolled={courses.length > 0}
+          enrolled={counts.notStarted + counts.inProgress + counts.completed > 0}
           showAllHref={dashboardHref({ ...view, filter: "all" })}
         />
       </main>

@@ -14,6 +14,7 @@ import type {
   AuthorProfileReader,
   ChatService,
   CommunityAccess,
+  CommunitySpaceCounter,
   CommunitySummary,
   DiscussionRepository,
   ModerationFlag,
@@ -28,6 +29,7 @@ import type { Page } from './types.js';
 export type ModerationServiceParams = {
   repo: DiscussionRepository;
   access: Pick<CommunityAccess, 'isCommunityMember' | 'openSpaceIds'>;
+  spaces: CommunitySpaceCounter;
   posts: Pick<PostService, 'moderationPosts'>;
   chats: Pick<ChatService, 'flaggedMessages'>;
   authors: Pick<AuthorPermissionReader, 'permissionsOfMany'>;
@@ -48,6 +50,7 @@ interface RawFlag {
 export class ModerationServiceImpl implements ModerationService {
   private readonly repo: DiscussionRepository;
   private readonly access: ModerationServiceParams['access'];
+  private readonly spaces: CommunitySpaceCounter;
   private readonly posts: ModerationServiceParams['posts'];
   private readonly chats: ModerationServiceParams['chats'];
   private readonly authors: ModerationServiceParams['authors'];
@@ -58,6 +61,7 @@ export class ModerationServiceImpl implements ModerationService {
   constructor(params: ModerationServiceParams) {
     this.repo = params.repo;
     this.access = params.access;
+    this.spaces = params.spaces;
     this.posts = params.posts;
     this.chats = params.chats;
     this.authors = params.authors;
@@ -85,8 +89,25 @@ export class ModerationServiceImpl implements ModerationService {
   }
 
   async communitySummary(communityId: string, actor: Actor): Promise<CommunitySummary> {
+    const [spaces, moderation] = await Promise.all([
+      this.spaces.countSpaces(communityId, actor),
+      this.moderationCounts(communityId, actor),
+    ]);
+    return { spaces, moderation };
+  }
+
+  private async moderationCounts(
+    communityId: string,
+    actor: Actor,
+  ): Promise<CommunitySummary['moderation']> {
+    if (
+      !actor.permissions.has('communities:moderate', communityId) ||
+      !(await this.access.isCommunityMember(communityId, actor))
+    ) {
+      return null;
+    }
     const orgId = actor.orgId;
-    const spaceIds = await this.openSpaces(communityId, actor);
+    const spaceIds = await this.access.openSpaceIds(communityId, actor);
     const [pending, posts, comments, flaggedMessages] = await Promise.all([
       this.repo.pendingPostCounts(orgId, spaceIds),
       this.repo.flaggedPostCounts(orgId, spaceIds),
@@ -94,15 +115,13 @@ export class ModerationServiceImpl implements ModerationService {
       this.repo.flaggedMessageCount(orgId, communityId),
     ]);
     return {
-      moderation: {
-        spaces: spaceIds.map((spaceId) => ({
-          spaceId,
-          pendingPosts: pending[spaceId] ?? 0,
-          flaggedPosts: posts[spaceId] ?? 0,
-          flaggedComments: comments[spaceId] ?? 0,
-        })),
-        flaggedMessages,
-      },
+      spaces: spaceIds.map((spaceId) => ({
+        spaceId,
+        pendingPosts: pending[spaceId] ?? 0,
+        flaggedPosts: posts[spaceId] ?? 0,
+        flaggedComments: comments[spaceId] ?? 0,
+      })),
+      flaggedMessages,
     };
   }
 

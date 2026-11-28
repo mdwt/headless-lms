@@ -7,7 +7,7 @@ import { RowActions } from "@/components/data-table/row-actions";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { NameAvatar } from "@/components/ui/avatar";
 import { personLines, relativeTime } from "@/lib/format";
-import { ItemRoleBadges } from "@/components/status-badge";
+import { ItemRoleBadges, MemberStatusBadge } from "@/components/status-badge";
 import type { Student } from "@/lib/api/types";
 
 import { ProgressCell } from "./progress-meter";
@@ -67,6 +67,12 @@ export function studentColumns({
       meta: { align: "right" },
     },
     {
+      id: "status",
+      header: ({ column }) => <ColumnHeader column={column} title="Status" />,
+      enableSorting: false,
+      cell: ({ row }) => <MemberStatusBadge status={row.original.status} />,
+    },
+    {
       accessorKey: "joinedAt",
       header: ({ column }) => <ColumnHeader column={column} title="Joined" />,
       cell: ({ row }) => (
@@ -74,11 +80,11 @@ export function studentColumns({
       ),
     },
     {
-      accessorKey: "lastActiveAt",
+      accessorKey: "lastActivityAt",
       header: ({ column }) => <ColumnHeader column={column} title="Last active" />,
       cell: ({ row }) => (
         <span className="whitespace-nowrap text-ink-3">
-          {relativeTime(row.original.lastActiveAt)}
+          {relativeTime(row.original.lastActivityAt)}
         </span>
       ),
     },

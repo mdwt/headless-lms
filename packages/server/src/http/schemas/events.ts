@@ -21,6 +21,7 @@ import {
   type AdminEventAttendee as DomainAdminEventAttendee,
 } from '@headless-lms/core/reporting/admin';
 import {
+  anyOf,
   DateTimeInput,
   ListQuery,
   OrgUserProfileSchema,
@@ -75,7 +76,9 @@ export const UpdateEvent = z.object({
 export type UpdateEvent = z.infer<typeof UpdateEvent>;
 
 export const EventsQuery = ListQuery.extend({
-  status: EventStatus.optional(),
+  status: anyOf(EventStatus)
+    .optional()
+    .describe('Comma-separated for several, e.g. `draft,published`'),
   from: DateTimeInput.optional().describe('Events that end after this time'),
   to: DateTimeInput.optional().describe('Events that start before this time'),
   sort: eventSortSchema.optional().describe('Default `startsAt`'),

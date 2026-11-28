@@ -11,6 +11,7 @@ import type {
   CourseAnalytics,
   CourseEnrollmentPoint,
   CourseLearnerRow,
+  DownloadFileTotals,
   CourseLearnerSort,
   CourseLearnersQuery,
   EnrollmentPoint,
@@ -31,9 +32,11 @@ import {
   communities,
   contentItems,
   courses,
+  downloadAssets,
   downloads,
   spaces,
 } from "../schema/content.js";
+import { assets } from "../schema/assets.js";
 import {
   commentFlags,
   comments,
@@ -520,6 +523,35 @@ export class DrizzleAdminRepository implements AdminReportRepository {
       .from(contentAccess)
       .where(and(eq(contentAccess.orgId, orgId), eq(contentAccess.contentId, downloadId)));
     return Number(row?.total ?? 0);
+  }
+
+  async downloadFileTotals(orgId: string, downloadId: string): Promise<DownloadFileTotals | null> {
+    const [download] = await this.db
+      .select({ id: downloads.id })
+      .from(downloads)
+      .where(and(eq(downloads.orgId, orgId), eq(downloads.id, downloadId)))
+      .limit(1);
+    if (!download) {
+      return null;
+    }
+    const [row] = await this.db
+      .select({
+        files: sql<number>`cast(count(*) as int)`,
+        size: sql<number>`cast(coalesce(sum(${assets.size}), 0) as bigint)`,
+      })
+      .from(downloadAssets)
+      .innerJoin(
+        assets,
+        and(eq(assets.orgId, downloadAssets.orgId), eq(assets.id, downloadAssets.assetId)),
+      )
+      .where(
+        and(
+          eq(downloadAssets.orgId, orgId),
+          eq(downloadAssets.downloadId, downloadId),
+          eq(assets.status, "ready"),
+        ),
+      );
+    return { files: Number(row?.files ?? 0), size: Number(row?.size ?? 0) };
   }
 
   private learnerGrants(orgId: string, courseId: string) {

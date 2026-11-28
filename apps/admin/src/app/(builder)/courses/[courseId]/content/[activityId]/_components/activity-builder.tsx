@@ -147,6 +147,7 @@ export function ActivityBuilder({
     if (initialPanel === "none") return null;
     return PANELS.find((p) => p.id === initialPanel)?.id ?? DEFAULT_PANEL;
   });
+  const initialPanelParam = useRef(panel ?? "none");
   const [sheetPanel, setSheetPanel] = useState<BuilderPanel | null>(null);
   const [toolbarEl, setToolbarEl] = useState<HTMLDivElement | null>(null);
   const [blocksEl, setBlocksEl] = useState<HTMLDivElement | null>(null);
@@ -186,7 +187,9 @@ export function ActivityBuilder({
 
   useEffect(() => {
     const url = new URL(window.location.href);
-    url.searchParams.set("panel", panel ?? "none");
+    const wanted = panel ?? "none";
+    if ((url.searchParams.get("panel") ?? initialPanelParam.current) === wanted) return;
+    url.searchParams.set("panel", wanted);
     window.history.replaceState(null, "", url);
   }, [panel]);
 

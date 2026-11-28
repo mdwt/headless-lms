@@ -7,6 +7,7 @@ import {
   type CallerFacts,
   type OrgUser,
   type Page,
+  type PersonRolesQuery,
   type RoleHoldersPageQuery,
   type StoredOrgRole,
 } from "@headless-lms/core/organizations";
@@ -169,7 +170,11 @@ export async function callerFacts(
 }
 
 export async function storedRoles(db: NodePgDatabase, orgId: string): Promise<StoredOrgRole[]> {
-  const rows = await db.select().from(orgRoles).where(eq(orgRoles.orgId, orgId));
+  const rows = await db
+    .select()
+    .from(orgRoles)
+    .where(eq(orgRoles.orgId, orgId))
+    .orderBy(orgRoles.createdAt, orgRoles.id);
   return rows.map(toStored);
 }
 
@@ -214,6 +219,43 @@ export async function assignmentsOf(
     .from(roleAssignments)
     .where(and(eq(roleAssignments.orgId, orgId), eq(roleAssignments.orgUserId, orgUserId)));
   return rows.map(toAssignment);
+}
+
+export async function assignmentPageOf(
+  db: NodePgDatabase,
+  orgId: string,
+  orgUserId: string,
+  query: PersonRolesQuery & { defaultOrgRole: string },
+): Promise<Page<AssignmentRow>> {
+  const held = sql`
+    with own as (
+      select role_key, content_id, content_type, created_at, id
+      from role_assignments
+      where org_id = ${orgId} and org_user_id = ${orgUserId}
+    )
+    select role_key, content_id, content_type, created_at, id from own
+    union all
+    select ${query.defaultOrgRole}, null, null, null, ''
+    where not exists (select 1 from own where content_id is null)
+  `;
+  const [page, counted] = await Promise.all([
+    db.execute<{ role_key: string; content_id: string | null; content_type: string | null }>(sql`
+      select role_key, content_id, content_type from (${held}) as held
+      order by content_id is not null, created_at nulls first, id
+      limit ${query.pageSize} offset ${(query.page - 1) * query.pageSize}
+    `),
+    db.execute<{ total: number }>(
+      sql`select cast(count(*) as int) as total from (${held}) as held`,
+    ),
+  ]);
+  return {
+    rows: page.rows.map((row) =>
+      toRow({ roleKey: row.role_key, contentId: row.content_id, contentType: row.content_type }),
+    ),
+    total: Number(counted.rows[0]?.total ?? 0),
+    page: query.page,
+    pageSize: query.pageSize,
+  };
 }
 
 export async function assignmentsOfMany(
@@ -423,14 +465,18 @@ export async function countHolders(
 export async function holderCounts(
   db: NodePgDatabase,
   orgId: string,
+  roleKeys: string[],
 ): Promise<Record<string, number>> {
+  if (roleKeys.length === 0) {
+    return {};
+  }
   const rows = await db
     .select({
       roleKey: roleAssignments.roleKey,
       n: sql<number>`count(distinct ${roleAssignments.orgUserId})::int`,
     })
     .from(roleAssignments)
-    .where(eq(roleAssignments.orgId, orgId))
+    .where(and(eq(roleAssignments.orgId, orgId), inArray(roleAssignments.roleKey, roleKeys)))
     .groupBy(roleAssignments.roleKey);
   return Object.fromEntries(rows.map((row) => [row.roleKey, row.n]));
 }

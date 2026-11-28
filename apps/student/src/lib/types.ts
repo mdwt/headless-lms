@@ -1,7 +1,5 @@
 // View-model the presentational components are driven by. Adapted from the
 // member wire types in `adapt.ts`.
-import type { ActivityContent } from "./api/types";
-
 export type LessonStatus = "not-started" | "in-progress" | "completed";
 export type CoverTone = "indigo" | "slate" | "teal" | "espresso" | "plum" | "ink";
 
@@ -9,10 +7,6 @@ export interface Lesson {
   id: string;
   title: string;
   order: number;
-  /** The activity's `settings.content` Plate value, or null when unset. */
-  content: ActivityContent | null;
-  /** URLs for the files the activity links, keyed by asset id. */
-  assetUrls: Record<string, string>;
 }
 
 export interface Module {

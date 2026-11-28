@@ -137,13 +137,23 @@ export class AdminReportServiceImpl implements AdminReportService {
   }
 
   async downloadSummary(downloadId: string, actor: Actor): Promise<DownloadSummary> {
-    actor.permissions.require('access:read');
-    const people = found(
-      await this.repo.downloadAccessCount(actor.orgId, downloadId),
-      'Download',
-      downloadId,
-    );
-    return { people };
+    const access = actor.permissions.has('access:read', downloadId);
+    const files = actor.permissions.has('downloads:read', downloadId);
+    if (!access && !files) {
+      throw new ForbiddenError('You need access:read or downloads:read on this download');
+    }
+    const [people, totals] = await Promise.all([
+      access ? this.repo.downloadAccessCount(actor.orgId, downloadId) : undefined,
+      files ? this.repo.downloadFileTotals(actor.orgId, downloadId) : undefined,
+    ]);
+    if (people === null || totals === null) {
+      throw new NotFoundError('Download', downloadId);
+    }
+    return {
+      people: people ?? null,
+      files: totals?.files ?? null,
+      size: totals?.size ?? null,
+    };
   }
 
   async listStudents(query: StudentsQuery, actor: Actor): Promise<Page<Student>> {

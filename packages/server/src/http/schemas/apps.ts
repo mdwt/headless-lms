@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { appNameSchema, appSlugSchema, appSortSchema, domainSchema } from '@headless-lms/core/schemas';
+import {
+  appNameSchema,
+  appSlugSchema,
+  appSortSchema,
+  domainSchema,
+} from '@headless-lms/core/schemas';
 import { ListQuery, paginated } from './shared.js';
 import type { App as StoredApp } from '@headless-lms/core/types';
 

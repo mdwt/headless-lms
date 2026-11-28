@@ -12,7 +12,7 @@ import { DataTable } from "@/components/data-table/data-table";
 import { useDataTable } from "@/components/data-table/use-data-table";
 import { usePermissions } from "@/lib/auth/permissions-context";
 import type { ListParams, OrgRole, Student } from "@/lib/api/types";
-import { defaultOrgRole, givableOrgRoles } from "@/lib/org-roles";
+import { defaultOrgRole } from "@/lib/org-roles";
 import { fullName } from "@/lib/format";
 
 import { studentColumns } from "./_components/student-columns";
@@ -35,7 +35,7 @@ function StudentsTableInner({
 }) {
   const permissions = usePermissions();
   const canWrite = permissions.has("people:write");
-  const orgRoles = useMemo(() => givableOrgRoles(roles), [roles]);
+  const orgRoles = roles;
   const memberKey = defaultOrgRole(roles)?.key ?? "";
   const [roleTarget, setRoleTarget] = useState<Student | null>(null);
   const router = useRouter();

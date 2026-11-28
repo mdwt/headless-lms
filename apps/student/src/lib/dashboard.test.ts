@@ -1,23 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  countByState,
+  DEFAULT_PARAMS,
+  courseViewOf,
+  coursesQuery,
   dashboardHref,
-  filterCourses,
   parseDashboardParams,
-  pickHero,
-  sortCourses,
   toCourseView,
-  type CourseView,
 } from "./dashboard";
-import type { Completion, CourseSummaryVM } from "./types";
+import type { CourseSummaryVM } from "./types";
 
 function course(id: string, title: string, lessonCount: number): CourseSummaryVM {
   return { id, title, description: "", category: "General", tone: "indigo", lessonCount };
-}
-
-function view(id: string, state: CourseView["state"], percent: number, title = id): CourseView {
-  return { course: course(id, title, 10), percent, done: 0, state };
 }
 
 describe("parseDashboardParams", () => {
@@ -60,93 +54,58 @@ describe("dashboardHref", () => {
 
 describe("toCourseView", () => {
   it("counts in-progress lessons as half", () => {
-    const completion: Completion = { a: "completed", b: "completed", c: "in-progress" };
-    const v = toCourseView(course("c1", "Course", 10), completion);
+    const v = toCourseView(course("c1", "Course", 10), { completed: 2, inProgress: 1 });
     expect(v.percent).toBe(25);
     expect(v.done).toBe(2);
     expect(v.state).toBe("in-progress");
   });
 
   it("is not-started with no reported lessons", () => {
-    const v = toCourseView(course("c1", "Course", 4), {});
+    const v = toCourseView(course("c1", "Course", 4), { completed: 0, inProgress: 0 });
     expect(v).toMatchObject({ percent: 0, done: 0, state: "not-started" });
   });
 
   it("is completed once every lesson is done", () => {
-    const v = toCourseView(course("c1", "Course", 2), { a: "completed", b: "completed" });
+    const v = toCourseView(course("c1", "Course", 2), { completed: 2, inProgress: 0 });
     expect(v).toMatchObject({ percent: 100, state: "completed" });
   });
 
   it("stays at 0 percent for a course with no lessons", () => {
-    expect(toCourseView(course("c1", "Course", 0), {}).percent).toBe(0);
+    expect(toCourseView(course("c1", "Course", 0), { completed: 0, inProgress: 0 }).percent).toBe(
+      0,
+    );
   });
 });
 
-describe("filterCourses", () => {
-  const views = [
-    view("a", "in-progress", 40),
-    view("b", "completed", 100),
-    view("c", "not-started", 0),
-  ];
-
-  it("passes everything through on all", () => {
-    expect(filterCourses(views, "all")).toHaveLength(3);
+describe("coursesQuery", () => {
+  it("asks for recently opened courses first by default", () => {
+    expect(coursesQuery(DEFAULT_PARAMS)).toEqual({ sort: "-lastActivityAt" });
   });
 
-  it("narrows to in-progress", () => {
-    expect(filterCourses(views, "inprogress").map((v) => v.course.id)).toEqual(["a"]);
+  it("maps each sort to the list's sort key", () => {
+    expect(coursesQuery({ ...DEFAULT_PARAMS, sort: "progress" }).sort).toBe("-progress");
+    expect(coursesQuery({ ...DEFAULT_PARAMS, sort: "title" }).sort).toBe("title");
   });
 
-  it("narrows to completed", () => {
-    expect(filterCourses(views, "completed").map((v) => v.course.id)).toEqual(["b"]);
+  it("maps each filter to the list's progress filter", () => {
+    expect(coursesQuery({ ...DEFAULT_PARAMS, filter: "inprogress" }).progress).toBe("in_progress");
+    expect(coursesQuery({ ...DEFAULT_PARAMS, filter: "completed" }).progress).toBe("completed");
+    expect(coursesQuery({ ...DEFAULT_PARAMS, filter: "all" })).not.toHaveProperty("progress");
   });
 });
 
-describe("sortCourses", () => {
-  const views = [view("a", "in-progress", 40, "Zebra"), view("b", "completed", 100, "Alpha")];
-
-  it("keeps source order for recent", () => {
-    expect(sortCourses(views, "recent").map((v) => v.course.id)).toEqual(["a", "b"]);
-  });
-
-  it("orders by descending progress", () => {
-    expect(sortCourses(views, "progress").map((v) => v.course.id)).toEqual(["b", "a"]);
-  });
-
-  it("orders by title", () => {
-    expect(sortCourses(views, "title").map((v) => v.course.title)).toEqual(["Alpha", "Zebra"]);
-  });
-
-  it("does not mutate its input", () => {
-    const input = [...views];
-    sortCourses(input, "progress");
-    expect(input.map((v) => v.course.id)).toEqual(["a", "b"]);
-  });
-});
-
-describe("countByState", () => {
-  it("tallies the two stat chips", () => {
-    const views = [
-      view("a", "in-progress", 40),
-      view("b", "in-progress", 10),
-      view("c", "completed", 100),
-      view("d", "not-started", 0),
-    ];
-    expect(countByState(views)).toEqual({ inProgress: 2, completed: 1 });
-  });
-});
-
-describe("pickHero", () => {
-  it("takes the first in-progress course", () => {
-    const views = [
-      view("a", "not-started", 0),
-      view("b", "in-progress", 40),
-      view("c", "in-progress", 80),
-    ];
-    expect(pickHero(views)?.course.id).toBe("b");
-  });
-
-  it("is undefined when nothing is under way", () => {
-    expect(pickHero([view("a", "not-started", 0)])).toBeUndefined();
+describe("courseViewOf", () => {
+  it("derives the card from the row's lesson counts", () => {
+    const v = courseViewOf({
+      id: "c1",
+      title: "Course",
+      description: "",
+      category: "General",
+      totalActivities: 4,
+      completedActivities: 1,
+      inProgressActivities: 2,
+    } as Parameters<typeof courseViewOf>[0]);
+    expect(v).toMatchObject({ percent: 50, done: 1, state: "in-progress" });
+    expect(v.course).toMatchObject({ id: "c1", lessonCount: 4 });
   });
 });

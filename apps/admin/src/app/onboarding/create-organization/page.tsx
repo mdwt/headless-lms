@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { getServerSession } from "@/lib/auth/server-session";
+import { nextStep } from "../next-step";
 import { CreateOrgForm } from "./create-org-form";
 
 export const metadata: Metadata = { title: "Create your organization — Headless LMS" };
@@ -9,7 +10,7 @@ export const metadata: Metadata = { title: "Create your organization — Headles
 export default async function CreateOrganizationPage() {
   const session = await getServerSession();
   // This page serves one state; every other one is /onboarding's to route.
-  if (session?.status !== "no-organization") redirect("/onboarding");
+  if (session?.status !== "no-organization") redirect(nextStep(session) ?? "/onboarding");
 
   return (
     <>

@@ -142,6 +142,7 @@ export function memberColumns({
       id: "invitedAt",
       accessorKey: "invitedAt",
       header: ({ column }) => <ColumnHeader column={column} title="Invited" />,
+      enableSorting: false,
       cell: ({ row }) => (
         <span className="text-ink-3">
           {row.original.status === "invited" ? relativeTime(row.original.invitedAt) : "—"}

@@ -48,7 +48,7 @@ export function bundlesColumns(opts: {
       header: ({ column }) => <ColumnHeader column={column} title="Content" />,
       enableSorting: false,
       cell: ({ row }) => {
-        const count = row.original.contentIds.length;
+        const count = row.original.itemCount;
         return (
           <span className="text-ink-2">
             {count} {count === 1 ? "item" : "items"}

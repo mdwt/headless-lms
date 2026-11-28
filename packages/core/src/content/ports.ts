@@ -5,6 +5,7 @@ import type {
   Bundle,
   BundleItem,
   BundleItemView,
+  BundleListItem,
   Community,
   CommunityStatus,
   CommunityView,
@@ -119,6 +120,8 @@ export interface ContentAssetReader {
 export interface CommunityReader {
   getSpace(spaceId: string, actor: Actor): Promise<SpaceView | null>;
   listSpaces(communityId: string, actor: Actor): Promise<SpaceView[]>;
+  /** How many spaces the community has; the same permission as listing them. */
+  countSpaces(communityId: string, actor: Actor): Promise<number>;
   getDmSettings(communityId: string, actor: Actor): Promise<DmSettings | null>;
 }
 
@@ -185,6 +188,7 @@ export interface CourseManagementService {
   listCourses(query: ListCoursesQuery, actor: Actor): Promise<Page<CourseView>>;
   getCourse(id: string, actor: Actor): Promise<CourseView>;
   findCourse(id: string, actor: Actor): Promise<CourseView | null>;
+  findCourses(ids: string[], actor: Actor): Promise<CourseView[]>;
   createCourse(input: CreateCourseInput, actor: Actor): Promise<CourseView>;
   /** @throws NotFoundError when no course with this id exists in the org. */
   updateCourse(id: string, patch: UpdateCourseInput, actor: Actor): Promise<CourseView>;
@@ -253,6 +257,7 @@ export interface DownloadablesService {
   listDownloads(query: ListDownloadsQuery, actor: Actor): Promise<Page<DownloadView>>;
   getDownload(id: string, actor: Actor): Promise<DownloadView>;
   findDownload(id: string, actor: Actor): Promise<DownloadView | null>;
+  findDownloads(ids: string[], actor: Actor): Promise<DownloadView[]>;
   createDownload(input: CreateDownloadInput, actor: Actor): Promise<DownloadView>;
   /** @throws NotFoundError when no download with this id exists in the org. */
   updateDownload(id: string, patch: UpdateDownloadInput, actor: Actor): Promise<DownloadView>;
@@ -307,7 +312,7 @@ export interface EventsService {
 export type EventPatch = Omit<UpdateEventInput, 'status' | 'settings'> & { status?: EventStatus };
 
 export interface BundlesService {
-  listBundles(query: ListBundlesQuery, actor: Actor): Promise<Page<Bundle>>;
+  listBundles(query: ListBundlesQuery, actor: Actor): Promise<Page<BundleListItem>>;
   getBundle(id: string, actor: Actor): Promise<Bundle>;
   findBundle(id: string, actor: Actor): Promise<Bundle | null>;
   /** Bundle and its initial items are created together, or not at all.
@@ -344,6 +349,7 @@ export interface ContentRepository {
   ): Promise<Record<string, unknown>>;
   listCourses(orgId: string, query: ListCoursesQuery, ids?: string[]): Promise<Page<Course>>;
   findCourseById(orgId: string, id: string): Promise<Course | null>;
+  findCoursesByIds(orgId: string, ids: string[]): Promise<Course[]>;
   createCourse(orgId: string, input: CreateCourseInput, slug: string): Promise<Course>;
   updateCourse(orgId: string, id: string, patch: UpdateCourseInput): Promise<Course | null>;
   patchCourseSettings(
@@ -402,6 +408,7 @@ export interface ContentRepository {
 
   listDownloads(orgId: string, query: ListDownloadsQuery, ids?: string[]): Promise<Page<Download>>;
   getDownload(orgId: string, id: string): Promise<Download | null>;
+  findDownloadsByIds(orgId: string, ids: string[]): Promise<Download[]>;
   createDownload(orgId: string, input: CreateDownloadInput, slug: string): Promise<Download>;
   updateDownload(orgId: string, id: string, patch: UpdateDownloadInput): Promise<Download | null>;
   deleteDownload(orgId: string, id: string): Promise<boolean>;
@@ -450,7 +457,7 @@ export interface ContentRepository {
   ): Promise<EventAsset[]>;
   reorderEventAssets(orgId: string, eventId: string, assetIds: string[]): Promise<EventAsset[]>;
 
-  listBundles(orgId: string, query: ListBundlesQuery): Promise<Page<Bundle>>;
+  listBundles(orgId: string, query: ListBundlesQuery): Promise<Page<BundleListItem>>;
   findBundleById(orgId: string, id: string): Promise<Bundle | null>;
   createBundle(orgId: string, input: CreateBundleInput): Promise<Bundle>;
   updateBundle(orgId: string, id: string, patch: UpdateBundleInput): Promise<Bundle | null>;
@@ -497,6 +504,7 @@ export interface ContentRepository {
   deleteCommunitySettings(orgId: string, id: string): Promise<void>;
 
   listSpaces(orgId: string, communityId: string): Promise<SpaceDetail[]>;
+  countSpaces(orgId: string, communityId: string): Promise<number>;
   findSpace(orgId: string, spaceId: string): Promise<SpaceDetail | null>;
   lockSpace(orgId: string, spaceId: string): Promise<Space | null>;
   createSpace(orgId: string, communityId: string, input: CreateSpaceInput): Promise<SpaceDetail>;

@@ -3,7 +3,6 @@ import { serverApi } from "@/lib/api/server";
 import { parseListParams } from "@/lib/table/parse-list-params";
 
 import { WebhooksTable } from "./webhooks-table";
-import { shapeWebhooksList } from "./list-utils";
 
 export default async function WebhooksPage({
   searchParams,
@@ -18,9 +17,8 @@ export default async function WebhooksPage({
 
   await requirePermission("automations:read");
 
-  const dataPromise = Promise.all([serverApi.listWebhooks(), serverApi.automationTriggers()]);
-  const [all, triggers] = await dataPromise;
-  const { rows, total } = shapeWebhooksList(all, params);
+  const dataPromise = Promise.all([serverApi.listWebhooks(params), serverApi.automationTriggers()]);
+  const [{ rows, total }, triggers] = await dataPromise;
 
   return <WebhooksTable rows={rows} total={total} params={params} triggers={triggers} />;
 }

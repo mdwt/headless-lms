@@ -1,26 +1,29 @@
 import { z } from 'zod';
 import {
   AssignmentList,
+  AssignmentsPage,
   ContentIdParam,
   CreateInvite,
   CreateRole,
   Invite,
   MembersPage,
   MembersQuery,
-  OrgRoleList,
+  OrgRolesPage,
   OrgRoleView,
   OrgUserContentParam,
   OrgUserIdParam,
   Organization,
+  PageQuery,
   ResendInvite,
   RoleHoldersPage,
   RoleHoldersQuery,
   RoleKeyParam,
+  RolesQuery,
   SetRole,
   UpdateOrganization,
   UpdateRole,
 } from '../../schemas/index.js';
-import { defineTool, noInput, type Tool } from '../tool.js';
+import { defineTool, type Tool } from '../tool.js';
 
 export const organizationTools: Tool[] = [
   defineTool({
@@ -46,15 +49,13 @@ export const organizationTools: Tool[] = [
     name: 'list_roles',
     title: 'List roles',
     description:
-      "The organization's roles with their levels, permissions and how many people hold each.",
+      "The organization's roles with their levels, permissions and how many people hold each, paged, searched by name or description, filtered by level, team or givable, and sorted by name or holders.",
     kind: 'read',
     idempotent: true,
     openWorld: false,
-    input: noInput,
-    output: z.object({ roles: OrgRoleList }),
-    call: async (_input, { container, caller }) => ({
-      roles: await container.organizations.listRoles(caller.actor),
-    }),
+    input: RolesQuery,
+    output: OrgRolesPage,
+    call: (input, { container, caller }) => container.organizations.listRoles(input, caller.actor),
   }),
   defineTool({
     name: 'get_role',
@@ -127,15 +128,15 @@ export const organizationTools: Tool[] = [
   defineTool({
     name: 'list_person_roles',
     title: "List a person's roles",
-    description: "A person's org role and every role they hold on a content item.",
+    description:
+      "A person's org role first, then every role they hold on a content item, in the order they were given, paged.",
     kind: 'read',
     idempotent: true,
     openWorld: false,
-    input: OrgUserIdParam,
-    output: z.object({ roles: AssignmentList }),
-    call: async ({ orgUserId }, { container, caller }) => ({
-      roles: await container.organizations.listAssignments(orgUserId, caller.actor),
-    }),
+    input: PageQuery.extend(OrgUserIdParam.shape),
+    output: AssignmentsPage,
+    call: ({ orgUserId, ...query }, { container, caller }) =>
+      container.organizations.listAssignments(orgUserId, query, caller.actor),
   }),
   defineTool({
     name: 'list_roles_on_content',

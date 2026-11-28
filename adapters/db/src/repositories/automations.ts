@@ -4,14 +4,14 @@
 // column of their own in the domain type (mirrors the `Entitlement` shape) —
 // `AutomationRun` is the one exception, since it's the run's own `orgId`
 // field the service reads back off `handle`'s event.
-import { and, arrayContains, asc, count, desc, eq, or, sql, type SQL } from "drizzle-orm";
+import { and, arrayContains, arrayOverlaps, asc, count, desc, eq, or, sql, type SQL } from "drizzle-orm";
 import type { DbExecutor } from "../client.js";
 import type {
   Automation,
   AutomationKind,
   AutomationRun,
   AutomationRunsQuery,
-  AutomationsQuery,
+  AutomationListQuery,
   AutomationsRepository,
   ListedNotification,
   NewAutomation,
@@ -164,14 +164,23 @@ export class DrizzleAutomationsRepository implements AutomationsRepository {
     return row ? toAutomation(row) : null;
   }
 
-  async listByOrg(orgId: string, query: AutomationsQuery): Promise<Page<Automation>> {
+  async listByOrg(orgId: string, query: AutomationListQuery): Promise<Page<Automation>> {
     const conditions: SQL[] = [eq(automations.orgId, orgId)];
     if (query.kind) {
       conditions.push(eq(automations.kind, query.kind));
     }
+    if (query.enabled !== undefined) {
+      conditions.push(eq(automations.enabled, query.enabled));
+    }
+    if (query.trigger !== undefined) {
+      conditions.push(arrayOverlaps(automations.triggers, query.trigger));
+    }
     const search = query.search?.trim();
     if (search) {
-      const match = or(contains(automations.name, search), contains(automations.description, search));
+      const match = or(
+        contains(automations.name, search),
+        contains(automations.description, search),
+      );
       if (match) {
         conditions.push(match);
       }
@@ -180,9 +189,12 @@ export class DrizzleAutomationsRepository implements AutomationsRepository {
     const { field, direction } = parseSort(query.sort ?? "-createdAt");
     const order = direction === "desc" ? desc : asc;
     const column = {
-      name: automations.name,
-      createdAt: automations.createdAt,
-      updatedAt: automations.updatedAt,
+      name: sql`${automations.name}`,
+      createdAt: sql`${automations.createdAt}`,
+      updatedAt: sql`${automations.updatedAt}`,
+      trigger: sql`coalesce(${automations.triggers}[1], '')`,
+      steps: sql`jsonb_array_length(${automations.actions})`,
+      triggerCount: sql`cardinality(${automations.triggers})`,
     }[field];
     const [rows, [totalRow]] = await Promise.all([
       this.db

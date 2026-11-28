@@ -320,6 +320,7 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
       await content.addBundleItem(org, bundle, download);
       const page = await content.listBundles(org, { page: 1, pageSize: 20, sort: "name" });
       expect(page.rows.map((row) => row.name)).toEqual(["Empty Pass", "Studio Pass"]);
+      expect(page.rows.map((row) => row.itemCount)).toEqual([0, 2]);
       expect(page.rows[0]).not.toHaveProperty("items");
       const first = await content.listBundleItemPage(org, bundle, { page: 1, pageSize: 1 });
       const second = await content.listBundleItemPage(org, bundle, { page: 2, pageSize: 1 });
@@ -510,6 +511,39 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
       await expect(repo.downloadAccessCount(org, download)).resolves.toBe(held.rowCount);
       expect(held.rowCount).toBeGreaterThanOrEqual(before ?? 0);
       await expect(repo.downloadAccessCount(org, genId("download"))).resolves.toBeNull();
+    });
+
+    it("count a download's ready files and their total size", async () => {
+      const repo = new DrizzleAdminRepository(drizzle(pool));
+      const empty = genId("download");
+      await contentItem(empty, "download");
+      await pool.query(
+        "insert into downloads (org_id, id, title, slug) values ($1, $2, 'Empty Pack', $2)",
+        [org, empty],
+      );
+      await expect(repo.downloadFileTotals(org, empty)).resolves.toEqual({ files: 0, size: 0 });
+      const files = [
+        { id: genId("asset"), size: 1500, status: "ready" },
+        { id: genId("asset"), size: 2500, status: "ready" },
+        { id: genId("asset"), size: 9000, status: "pending" },
+      ];
+      for (const [seq, file] of files.entries()) {
+        await pool.query(
+          "insert into assets (org_id, id, key, kind, filename, content_type, size, status, uploaded_by) values ($1, $2, $2, 'document', 'sheet.pdf', 'application/pdf', $3, $4, $5)",
+          [org, file.id, file.size, file.status, people.oliver],
+        );
+        await pool.query(
+          "insert into download_assets (org_id, id, download_id, asset_id, seq) values ($1, $2, $3, $4, $5)",
+          [org, genId("downloadAsset"), empty, file.id, seq],
+        );
+      }
+      await expect(repo.downloadFileTotals(org, empty)).resolves.toEqual({ files: 2, size: 4000 });
+      await expect(repo.downloadFileTotals(org, genId("download"))).resolves.toBeNull();
+    });
+
+    it("count a community's spaces", async () => {
+      await expect(content.countSpaces(org, community)).resolves.toBe(Object.keys(spaces).length);
+      await expect(content.countSpaces(org, genId("community"))).resolves.toBe(0);
     });
 
     it("know a space only in its own community", async () => {

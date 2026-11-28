@@ -17,34 +17,48 @@ export interface PickerPerson {
   email: string | null;
 }
 
+export interface PickerPeople {
+  team: PickerPerson[];
+  students: PickerPerson[];
+}
+
 export async function searchPeopleAction(
   search: string,
   withoutAccessTo?: string,
-): Promise<PickerPerson[]> {
+): Promise<PickerPeople> {
   const headers = await authHeaders();
-  const query = { page: 1, pageSize: PICKER_SIZE, search: search || undefined, sort: "name" };
+  const query = {
+    page: 1,
+    pageSize: PICKER_SIZE,
+    search: search || undefined,
+    sort: "name" as const,
+  };
   const [team, students] = await Promise.all([
     People.listTeam(query, headers),
     People.listStudents({ ...query, ...(withoutAccessTo ? { withoutAccessTo } : {}) }, headers),
   ]);
-  const people = new Map<string, PickerPerson>();
-  for (const person of [...team.rows, ...students.rows]) {
-    people.set(person.id, { id: person.id, ...personLines(person) });
-  }
-  return [...people.values()].sort((a, b) => a.name.localeCompare(b.name)).slice(0, PICKER_SIZE);
+  return {
+    team: team.rows.map((m) => ({ id: m.id, ...personLines(m) })),
+    students: students.rows.map((s) => ({ id: s.id, ...personLines(s) })),
+  };
+}
+
+export interface OwnershipCandidate extends PickerPerson {
+  current: boolean;
 }
 
 export async function searchOwnershipCandidatesAction(
   search: string,
-  excludeEmail: string,
-): Promise<PickerPerson[]> {
+): Promise<OwnershipCandidate[]> {
   const page = await People.listTeam(
     { page: 1, pageSize: PICKER_SIZE, search: search || undefined, sort: "name", status: "active" },
     await authHeaders(),
   );
-  return page.rows
-    .filter((m) => !m.isOwner && m.email?.toLowerCase() !== excludeEmail.toLowerCase())
-    .map((m) => ({ id: m.id, ...personLines(m, "Team member") }));
+  return page.rows.map((m) => ({
+    id: m.id,
+    ...personLines(m, "Team member"),
+    current: m.isOwner,
+  }));
 }
 
 function revalidatePeople() {

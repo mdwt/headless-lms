@@ -53,7 +53,11 @@ import type {
 } from './ports.js';
 import type { CredentialStore, DomainEvent, Logger } from '../shared/ports.js';
 import type { JsonValue, ScheduledAutomation } from '../types/index.js';
-import { deliverWebhookInputSchema } from '../types/schemas/index.js';
+import {
+  deliverWebhookInputSchema,
+  type AutomationListSort,
+  type WebhookSort,
+} from '../types/schemas/index.js';
 import { ConflictError, InvalidInputError, NotFoundError } from '../shared/errors.js';
 import { noopLogger } from '../shared/logger.js';
 import type { Mailer, MailerLookups } from '../shared/mailer.js';
@@ -174,6 +178,17 @@ function toAutomationView(automation: Automation): Automation {
 function webhookTarget(automation: Automation): DeliverWebhookInput {
   return deliverWebhookInputSchema.parse(automation.actions[0]?.input);
 }
+
+const WEBHOOK_SORT: Record<WebhookSort, AutomationListSort> = {
+  url: 'name',
+  '-url': '-name',
+  createdAt: 'createdAt',
+  '-createdAt': '-createdAt',
+  updatedAt: 'updatedAt',
+  '-updatedAt': '-updatedAt',
+  events: 'triggerCount',
+  '-events': '-triggerCount',
+};
 
 function toWebhook(automation: Automation): Webhook {
   return {
@@ -676,11 +691,12 @@ export class AutomationsServiceImpl implements AutomationsService, AutomationExe
 
   async listWebhooks(query: WebhooksQuery, actor: Actor): Promise<Page<Webhook>> {
     actor.permissions.require('automations:read');
-    const { sort, ...rest } = query;
+    const { sort, event, ...rest } = query;
     const page = await this.repo.listByOrg(actor.orgId, {
       ...rest,
       kind: 'webhook',
-      sort: sort === 'url' ? 'name' : sort === '-url' ? '-name' : sort,
+      ...(event !== undefined && { trigger: event }),
+      ...(sort && { sort: WEBHOOK_SORT[sort] }),
     });
     return { ...page, rows: page.rows.map(toWebhook) };
   }

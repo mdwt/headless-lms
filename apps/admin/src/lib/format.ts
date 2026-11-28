@@ -20,6 +20,18 @@ export function personLines(
   return { name: p.email || fallback, email: null };
 }
 
+const UNREADABLE: Record<string, string> = {
+  course: "Course you can't view",
+  download: "Download you can't view",
+  community: "Community you can't view",
+  event: "Event you can't view",
+  bundle: "Bundle you can't view",
+};
+
+export function titleOf(item: { type: string; title: string | null }): string {
+  return item.title ?? UNREADABLE[item.type] ?? "Item you can't view";
+}
+
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "?";

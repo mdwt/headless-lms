@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { permissionsOf } from "./permissions";
+import { permissionsOf, readableTypes } from "./permissions";
 
 const james = permissionsOf({
   orgRole: { key: "member", name: "Member" },
@@ -38,5 +38,23 @@ describe("permissionsOf", () => {
       permissionsOf({ orgRole: { key: "m", name: "Member" }, isOwner: false, org: [], content: {} })
         .manages,
     ).toBe(false);
+  });
+});
+
+describe("readableTypes", () => {
+  it("keeps the content types the person can list", () => {
+    const all = ["course", "download", "community", "event", "bundle"] as const;
+    expect(readableTypes(james, all)).toEqual(["course"]);
+    expect(
+      readableTypes(
+        permissionsOf({
+          orgRole: { key: "admin", name: "Admin" },
+          isOwner: false,
+          org: ["downloads:read", "bundles:read"],
+          content: { cmy_1: ["communities:moderate"] },
+        }),
+        all,
+      ),
+    ).toEqual(["download", "community", "bundle"]);
   });
 });

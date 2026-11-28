@@ -58,7 +58,7 @@ export function DiscussionPanel({
 
   const config = panel.config;
   const nodes = groupComments(panel.comments);
-  const count = nodes.reduce((n, node) => n + 1 + node.replies.length, 0);
+  const count = panel.count;
   const open = canPost(config);
 
   return (
@@ -143,6 +143,16 @@ export function DiscussionPanel({
                 }
               />
             ))}
+            {panel.nextPage !== null && (
+              <button
+                type="button"
+                onClick={() => void panel.loadMore()}
+                disabled={panel.loadingMore}
+                className="self-start rounded-md px-2.5 py-1.5 text-[13px] font-medium text-ink-3 transition-colors hover:bg-hover-surface hover:text-ink disabled:opacity-40"
+              >
+                {panel.loadingMore ? "Loading…" : "Show more comments"}
+              </button>
+            )}
           </div>
         )}
       </div>

@@ -6,16 +6,14 @@ import { revalidatePath } from "next/cache";
 import { Content } from "@headless-lms/sdk";
 
 import { authHeaders } from "@/lib/api/server-call";
-import type { Bundle } from "@/lib/api/types";
+import type { Bundle, BundleItem } from "@/lib/api/types";
 
-export async function searchBundleContentAction(
-  search: string,
-): Promise<{ id: string; title: string; type: "course" | "download" | "community" | "event" }[]> {
-  const page = await Content.listContent(
-    { page: 1, pageSize: 20, sort: "title", search: search || undefined },
+export async function bundleItemsAction(bundleId: string): Promise<BundleItem[]> {
+  const page = await Content.listBundleItems(
+    { bundleId, page: 1, pageSize: 100 },
     await authHeaders(),
   );
-  return page.rows.map(({ id, title, type }) => ({ id, title, type }));
+  return page.rows;
 }
 
 function revalidateBundles(): void {
