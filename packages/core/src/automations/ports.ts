@@ -76,7 +76,6 @@ export interface NotificationReads extends Omit<CommunityMailReads, 'recentMessa
     activityId: string,
   ): Promise<{ title: string; moduleTitle: string; courseId: string; courseTitle: string } | null>;
   userIdsOf(orgId: string, orgUserIds: string[]): Promise<Record<string, string>>;
-  emailOf(orgId: string, userId: string): Promise<string | null>;
   message(
     orgId: string,
     messageId: string,
@@ -152,28 +151,6 @@ export interface NotificationsService {
   markAllRead(filter: NotificationFilter, actor: MemberActor): Promise<{ marked: number }>;
 }
 
-export interface NotificationsRepository {
-  insert(orgId: string, rows: NewNotification[], deliveries: NewDelivery[]): Promise<void>;
-  pendingDeliveriesForEvent(orgId: string, sourceEventId: string): Promise<{ id: string }[]>;
-  findDelivery(
-    orgId: string,
-    deliveryId: string,
-  ): Promise<{ delivery: Delivery; notification: StoredNotification } | null>;
-  markSent(orgId: string, deliveryId: string, at: Date): Promise<void>;
-  recordError(orgId: string, deliveryId: string, error: string): Promise<void>;
-  markFailed(orgId: string, deliveryId: string, error: string): Promise<void>;
-  page(
-    orgId: string,
-    userId: string,
-    filter: NotificationFilter,
-    page: { page: number; pageSize: number },
-  ): Promise<NotificationPage>;
-  find(orgId: string, userId: string, notificationId: string): Promise<ListedNotification | null>;
-  unreadCounts(orgId: string, userId: string, communityIds: string[]): Promise<UnreadCounts>;
-  markRead(orgId: string, userId: string, notificationId: string, at: Date): Promise<boolean>;
-  markAllRead(orgId: string, userId: string, filter: NotificationFilter, at: Date): Promise<number>;
-}
-
 /** A run row before persistence assigns its id and event_id. */
 export type NewAutomationRun = Omit<AutomationRun, 'id' | 'eventId'>;
 
@@ -216,15 +193,12 @@ export interface AutomationsRepository {
   /** All rows whose triggers include `trigger`, enabled and disabled alike — the service filters to `enabled`. */
   listByTrigger(orgId: string, trigger: string): Promise<Automation[]>;
   listSchedules(): Promise<ScheduledAutomation[]>;
-}
-
-export interface AutomationRunsRepository {
   /** Keyed by (orgId, automationId, event.id); returns `null` if this event was already run for this automation (duplicate). */
-  insert(orgId: string, run: NewAutomationRun): Promise<AutomationRun | null>;
-  findById(orgId: string, id: string): Promise<AutomationRun | null>;
+  insertRun(orgId: string, run: NewAutomationRun): Promise<AutomationRun | null>;
+  findRunById(orgId: string, id: string): Promise<AutomationRun | null>;
   /** Puts a finished run back to running with no results; `null` if it's missing or still running. */
-  restart(orgId: string, id: string, startedAt: Date): Promise<AutomationRun | null>;
-  recordOutcome(
+  restartRun(orgId: string, id: string, startedAt: Date): Promise<AutomationRun | null>;
+  recordRunOutcome(
     orgId: string,
     id: string,
     outcome: {
@@ -233,7 +207,7 @@ export interface AutomationRunsRepository {
       finishedAt: Date;
     },
   ): Promise<AutomationRun | null>;
-  list(
+  listRuns(
     orgId: string,
     automationId: string,
     query: AutomationRunsQuery,
@@ -244,6 +218,33 @@ export interface AutomationRunsRepository {
     chatId: string,
     since: Date,
   ): Promise<string[]>;
+  insertNotifications(
+    orgId: string,
+    rows: NewNotification[],
+    deliveries: NewDelivery[],
+  ): Promise<void>;
+  pendingDeliveriesForEvent(orgId: string, sourceEventId: string): Promise<{ id: string }[]>;
+  findDelivery(
+    orgId: string,
+    deliveryId: string,
+  ): Promise<{ delivery: Delivery; notification: StoredNotification } | null>;
+  markDeliverySent(orgId: string, deliveryId: string, at: Date): Promise<void>;
+  recordDeliveryError(orgId: string, deliveryId: string, error: string): Promise<void>;
+  markDeliveryFailed(orgId: string, deliveryId: string, error: string): Promise<void>;
+  listNotifications(
+    orgId: string,
+    userId: string,
+    filter: NotificationFilter,
+    page: { page: number; pageSize: number },
+  ): Promise<NotificationPage>;
+  findNotification(
+    orgId: string,
+    userId: string,
+    notificationId: string,
+  ): Promise<ListedNotification | null>;
+  unreadCounts(orgId: string, userId: string, communityIds: string[]): Promise<UnreadCounts>;
+  markRead(orgId: string, userId: string, notificationId: string, at: Date): Promise<boolean>;
+  markAllRead(orgId: string, userId: string, filter: NotificationFilter, at: Date): Promise<number>;
 }
 
 /** Tx-scoped port bundle for this context's mutating use cases — every member
@@ -251,7 +252,6 @@ export interface AutomationRunsRepository {
  *  append commit or roll back as one. */
 export interface AutomationsTxScope {
   automations: AutomationsRepository;
-  runs: AutomationRunsRepository;
   credentials: CredentialStore;
   outbox: OutboxAppender;
 }

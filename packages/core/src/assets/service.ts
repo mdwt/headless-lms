@@ -19,9 +19,11 @@ import type {
   UploadTicket,
 } from './model.js';
 import type {
+  AssetUsageReader,
   AssetsRepository,
   AssetsService,
   AssetsUnitOfWork,
+  ContentTypeReader,
   FileLinkRequest,
   MemberUpload,
   MemberUploadInput,
@@ -93,6 +95,8 @@ export type AssetsServiceParams = {
   storage: ObjectStorage;
   repo: AssetsRepository;
   uow: AssetsUnitOfWork;
+  content: () => ContentTypeReader;
+  usage: () => AssetUsageReader[];
   memberImageMaxBytes: number;
   memberFileMaxBytes: number;
   /** Lifetime of a file link, seconds, from when the read signs it. */
@@ -104,6 +108,8 @@ export class AssetsServiceImpl implements AssetsService {
   private readonly storage: ObjectStorage;
   private readonly repo: AssetsRepository;
   private readonly uow: AssetsUnitOfWork;
+  private readonly content: () => ContentTypeReader;
+  private readonly usage: () => AssetUsageReader[];
   private readonly memberImageMaxBytes: number;
   private readonly memberFileMaxBytes: number;
   private readonly downloadLinkExpirySeconds: number;
@@ -131,6 +137,8 @@ export class AssetsServiceImpl implements AssetsService {
     this.storage = params.storage;
     this.repo = params.repo;
     this.uow = params.uow;
+    this.content = params.content;
+    this.usage = params.usage;
     this.memberImageMaxBytes = params.memberImageMaxBytes;
     this.memberFileMaxBytes = params.memberFileMaxBytes;
     this.downloadLinkExpirySeconds = params.downloadLinkExpirySeconds;
@@ -142,7 +150,7 @@ export class AssetsServiceImpl implements AssetsService {
     if (input.contentId === undefined) {
       actor.permissions.require('media:write');
     } else {
-      const type = await this.repo.contentTypeOf(orgId, input.contentId);
+      const type = await this.content().contentTypeOf(orgId, input.contentId);
       if (!type) {
         throw new NotFoundError('Content item', input.contentId);
       }
@@ -455,7 +463,7 @@ export class AssetsServiceImpl implements AssetsService {
   }
 
   private async requireItemWrite(orgId: string, contentId: string, actor: Actor): Promise<void> {
-    const type = await this.repo.contentTypeOf(orgId, contentId);
+    const type = await this.content().contentTypeOf(orgId, contentId);
     if (!type || !actor.permissions.has(WRITE_PERMISSION[type], contentId)) {
       this.logger.warn('asset refused', { orgId, contentId, orgUserId: actor.id });
       throw new ForbiddenError(
@@ -465,7 +473,7 @@ export class AssetsServiceImpl implements AssetsService {
   }
 
   async removeUnattached(orgId: string, now: Date): Promise<number> {
-    const stale = await this.repo.listUnreferencedMemberUploads(orgId, graceCutoff(now));
+    const stale = await this.unreferencedMemberUploads(orgId, graceCutoff(now));
     let removed = 0;
     let failed = 0;
     for (const asset of stale) {
@@ -504,6 +512,18 @@ export class AssetsServiceImpl implements AssetsService {
       });
     }
     return removed + stray + orphans.length;
+  }
+
+  private async unreferencedMemberUploads(orgId: string, before: Date): Promise<Asset[]> {
+    const uploads = await this.repo.listMemberUploadsBefore(orgId, before);
+    if (uploads.length === 0) {
+      return [];
+    }
+    const ids = uploads.map((asset) => asset.id);
+    const used = new Set(
+      (await Promise.all(this.usage().map((reader) => reader.assetsInUse(orgId, ids)))).flat(),
+    );
+    return uploads.filter((asset) => !used.has(asset.id));
   }
 
   private async orphanPublicImages(orgId: string): Promise<string[]> {

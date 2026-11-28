@@ -18,31 +18,30 @@ import type {
   AuthorPermissionReader,
   ChatInboxRow,
   ChatListItem,
-  ChatRepository,
-  ChatUnitOfWork,
+  DiscussionRepository,
+  DiscussionUnitOfWork,
   CommunityAccess,
-  MentionsRepository,
   SendMessageInput,
-  SubscriptionsRepository,
 } from './ports.js';
 import type { Chat, ChatUser, Message, MessageFlag, Page, Subscription } from '../types/index.js';
+import { discussionRepository, profileReader } from './testing.js';
 
 function mentionStore() {
   const rows: { itemType: string; itemId: string; orgUserId: string; createdAt: Date }[] = [];
   const of = (itemType: string, itemId: string) =>
     rows.filter((row) => row.itemType === itemType && row.itemId === itemId);
-  const repo: MentionsRepository = {
-    async ofItem(_orgId, itemType, itemId) {
+  const repo = {
+    async mentionsOfItem(_orgId, itemType, itemId) {
       return of(itemType, itemId).map((row) => row.orgUserId);
     },
-    async forItems(_orgId, itemType, itemIds) {
+    async mentionsForItems(_orgId, itemType, itemIds) {
       return Object.fromEntries(
         itemIds
           .map((itemId) => [itemId, of(itemType, itemId).map((row) => row.orgUserId)] as const)
           .filter(([, people]) => people.length > 0),
       );
     },
-    async sync(_orgId, itemType, itemId, orgUserIds, at) {
+    async syncMentions(_orgId, itemType, itemId, orgUserIds, at) {
       for (const row of of(itemType, itemId)) {
         if (!orgUserIds.includes(row.orgUserId)) {
           rows.splice(rows.indexOf(row), 1);
@@ -53,12 +52,12 @@ function mentionStore() {
       rows.push(...added.map((orgUserId) => ({ itemType, itemId, orgUserId, createdAt: at })));
       return added;
     },
-    async removeItem(_orgId, itemType, itemId) {
+    async removeMentions(_orgId, itemType, itemId) {
       for (const row of of(itemType, itemId)) {
         rows.splice(rows.indexOf(row), 1);
       }
     },
-  };
+  } satisfies Partial<DiscussionRepository>;
   return { rows, repo };
 }
 
@@ -66,8 +65,8 @@ function subscriptionStore() {
   const rows: Subscription[] = [];
   const same = (row: Subscription, orgUserId: string, itemType: string, itemId: string) =>
     row.orgUserId === orgUserId && row.itemType === itemType && row.itemId === itemId;
-  const repo: SubscriptionsRepository = {
-    async upsert(_orgId, subscription) {
+  const repo = {
+    async upsertSubscription(_orgId, subscription) {
       const index = rows.findIndex((row) =>
         same(row, subscription.orgUserId, subscription.itemType, subscription.itemId),
       );
@@ -81,19 +80,19 @@ function subscriptionStore() {
       }
       rows.push({ ...subscription });
     },
-    async remove(_orgId, orgUserId, itemType, itemId) {
+    async removeSubscription(_orgId, orgUserId, itemType, itemId) {
       const index = rows.findIndex((row) => same(row, orgUserId, itemType, itemId));
       if (index >= 0) {
         rows.splice(index, 1);
       }
     },
-    async forViewer(_orgId, orgUserId, itemType, itemIds) {
+    async subscriptionsForViewer(_orgId, orgUserId, itemType, itemIds) {
       return rows.filter(
         (row) =>
           row.orgUserId === orgUserId && row.itemType === itemType && itemIds.includes(row.itemId),
       );
     },
-    async ofItem(_orgId, itemType, itemId) {
+    async subscriptionsOfItem(_orgId, itemType, itemId) {
       return rows.filter((row) => row.itemType === itemType && row.itemId === itemId);
     },
     async followerIds(_orgId, postId) {
@@ -115,7 +114,7 @@ function subscriptionStore() {
         )
         .map((row) => row.orgUserId);
     },
-  };
+  } satisfies Partial<DiscussionRepository>;
   return { rows, repo };
 }
 
@@ -294,9 +293,9 @@ function harness(options?: {
     return { orgUserId, unread: { unread: unread + requests, requests }, chats: states };
   };
 
-  const repo: ChatRepository = {
+  const repo = {
     async lockDirectPair() {},
-    async findDirect(orgId, communityId, a, b) {
+    async findDirectChat(orgId, communityId, a, b) {
       const wanted = pair(a, b);
       const chat = chats.find((row) => {
         if (row.orgId !== orgId || row.communityId !== communityId || row.kind !== 'direct') {
@@ -323,7 +322,7 @@ function harness(options?: {
       const chat = chats.find((row) => row.orgId === orgId && row.id === id);
       return chat ? { ...chat } : null;
     },
-    async listForUser(orgId, communityId, orgUserId, query) {
+    async listChatsForUser(orgId, communityId, orgUserId, query) {
       const all = chats
         .filter(
           (chat) =>
@@ -341,11 +340,11 @@ function harness(options?: {
         pageSize: query.pageSize,
       };
     },
-    async inboxRow(orgId, chatId, orgUserId) {
+    async chatInboxRow(orgId, chatId, orgUserId) {
       const chat = chats.find((row) => row.orgId === orgId && row.id === chatId);
       return chat && activeIn(chatId, orgUserId) ? inboxRowOf(chat, orgUserId) : null;
     },
-    async participants(orgId, chatId) {
+    async chatParticipants(orgId, chatId) {
       const rows = users
         .filter((user) => user.orgId === orgId && user.chatId === chatId)
         .map((user) => ({ ...user }));
@@ -355,19 +354,19 @@ function harness(options?: {
       }
       return rows;
     },
-    async activeParticipants(orgId, chatId) {
+    async activeChatParticipants(orgId, chatId) {
       return users
         .filter((user) => user.orgId === orgId && user.chatId === chatId && !user.leftAt)
         .map((user) => user.orgUserId)
         .sort();
     },
-    async unreadSummary(_orgId, communityId, orgUserId, at) {
+    async chatUnreadSummary(_orgId, communityId, orgUserId, at) {
       return statesOf(communityId, orgUserId, at).unread;
     },
-    async memberStates(_orgId, communityId, orgUserIds, at) {
+    async chatMemberStates(_orgId, communityId, orgUserIds, at) {
       return orgUserIds.map((orgUserId) => statesOf(communityId, orgUserId, at));
     },
-    async findByClientId(orgId, chatId, orgUserId, clientId) {
+    async findMessageByClientId(orgId, chatId, orgUserId, clientId) {
       if (race.missClientId) {
         race.missClientId = false;
         return null;
@@ -381,7 +380,7 @@ function harness(options?: {
       );
       return message ? { ...message } : null;
     },
-    async join(_orgId, user) {
+    async joinChat(_orgId, user) {
       const existing = users.find(
         (row) => row.chatId === user.chatId && row.orgUserId === user.orgUserId,
       );
@@ -391,7 +390,7 @@ function harness(options?: {
       }
       users.push({ ...user });
     },
-    async markLeft(orgId, chatId, orgUserId, leftAt) {
+    async markLeftChat(orgId, chatId, orgUserId, leftAt) {
       const user = users.find(
         (row) => row.orgId === orgId && row.chatId === chatId && row.orgUserId === orgUserId,
       );
@@ -399,7 +398,7 @@ function harness(options?: {
         user.leftAt = leftAt;
       }
     },
-    async setRead(orgId, chatId, orgUserId, messageId) {
+    async setChatRead(orgId, chatId, orgUserId, messageId) {
       const user = users.find(
         (row) => row.orgId === orgId && row.chatId === chatId && row.orgUserId === orgUserId,
       );
@@ -411,7 +410,7 @@ function harness(options?: {
       user.lastReadMessageId = messageId;
       return true;
     },
-    async unreadFor(orgId, chatId, orgUserId) {
+    async chatUnreadFor(orgId, chatId, orgUserId) {
       const marker = users.find(
         (row) => row.orgId === orgId && row.chatId === chatId && row.orgUserId === orgUserId,
       )?.lastReadMessageId;
@@ -473,10 +472,10 @@ function harness(options?: {
       };
       return page;
     },
-    async attach(_orgId, _communityId, messageId, assetIds) {
+    async attachToMessage(_orgId, _communityId, messageId, assetIds) {
       attachments.push({ messageId, assetIds: [...assetIds] });
     },
-    async attachmentsOf(_orgId, messageIds) {
+    async messageAttachmentsOf(_orgId, messageIds) {
       return Object.fromEntries(
         messageIds.flatMap((messageId) => {
           const ids = attachments
@@ -497,7 +496,7 @@ function harness(options?: {
         ),
       );
     },
-    async setReaction(_orgId, _communityId, messageId, orgUserId, emoji) {
+    async setMessageReaction(_orgId, _communityId, messageId, orgUserId, emoji) {
       const index = reactions.findIndex(
         (row) => row.messageId === messageId && row.orgUserId === orgUserId,
       );
@@ -510,7 +509,7 @@ function harness(options?: {
       }
       return { inserted: index < 0 && emoji !== null, changed: before !== emoji };
     },
-    async reactionsOf(_orgId, messageIds, viewerId) {
+    async messageReactionsOf(_orgId, messageIds, viewerId) {
       const byMessage: Record<
         string,
         { reactions: Record<string, number>; viewerReaction?: string }
@@ -527,7 +526,7 @@ function harness(options?: {
       }
       return byMessage;
     },
-    async block(_orgId, communityId, blocker, blocked) {
+    async blockMember(_orgId, communityId, blocker, blocked) {
       if (
         !blocks.some(
           (row) =>
@@ -537,7 +536,7 @@ function harness(options?: {
         blocks.push({ communityId, blocker, blocked });
       }
     },
-    async unblock(_orgId, communityId, blocker, blocked) {
+    async unblockMember(_orgId, communityId, blocker, blocked) {
       const index = blocks.findIndex(
         (row) =>
           row.communityId === communityId && row.blocker === blocker && row.blocked === blocked,
@@ -563,7 +562,7 @@ function harness(options?: {
           orgUserIds.includes(row.blocked),
       );
     },
-    async findFlag(orgId, messageId, orgUserId) {
+    async findMessageFlag(orgId, messageId, orgUserId) {
       const flag = flags.find(
         (row) => row.orgId === orgId && row.messageId === messageId && row.orgUserId === orgUserId,
       );
@@ -580,7 +579,7 @@ function harness(options?: {
             .sort(),
         }));
     },
-    async insertFlag(_orgId, flag) {
+    async insertMessageFlag(_orgId, flag) {
       if (
         flags.some((row) => row.messageId === flag.messageId && row.orgUserId === flag.orgUserId)
       ) {
@@ -589,7 +588,7 @@ function harness(options?: {
       flags.push({ ...flag });
       return { ...flag };
     },
-    async listOpenFlags(orgId, communityId, limit) {
+    async listOpenMessageFlags(orgId, communityId, limit) {
       return flags
         .filter(
           (flag) => flag.orgId === orgId && flag.communityId === communityId && !flag.resolvedAt,
@@ -602,7 +601,7 @@ function harness(options?: {
         .filter((row) => row.orgId === orgId && ids.includes(row.id))
         .map((row) => ({ ...row }));
     },
-    async resolveFlags(orgId, messageId, resolved) {
+    async resolveMessageFlags(orgId, messageId, resolved) {
       for (const flag of flags) {
         if (flag.orgId === orgId && flag.messageId === messageId && !flag.resolvedAt) {
           flag.resolvedAt = resolved.resolvedAt;
@@ -623,7 +622,7 @@ function harness(options?: {
         }
       }
     },
-  };
+  } satisfies Partial<DiscussionRepository>;
 
   const opens = (actor: Actor, communityId: string) =>
     members.has(actor.id) || actor.permissions.has('communities:read', communityId);
@@ -661,15 +660,15 @@ function harness(options?: {
   };
 
   const mentions = mentionStore();
+  const discussion = discussionRepository(repo, mentions.repo, subscriptions.repo);
   const tx = { open: false };
   const escapes: string[] = [];
-  const uow: ChatUnitOfWork = {
+  const uow: DiscussionUnitOfWork = {
     run: async (fn) => {
       tx.open = true;
       try {
         return await fn({
-          chats: repo,
-          mentions: mentions.repo,
+          discussion,
           outbox: {
             async append(events: NewDomainEvent[]) {
               calls.push(events);
@@ -698,10 +697,8 @@ function harness(options?: {
     });
 
   const svc = new ChatServiceImpl({
-    repo,
+    repo: discussion,
     access: outsideTx('access', access),
-    subscriptions: subscriptions.repo,
-    mentions: mentions.repo,
     content: {
       async getDmSettings(communityId) {
         if (settings === null) {
@@ -714,13 +711,14 @@ function harness(options?: {
       },
     },
     authors: outsideTx('authors', authors),
-    profiles: {
-      async authorsOf(orgId, orgUserIds) {
-        return Object.fromEntries(
+    profiles: profileReader(async (_orgId, orgUserIds) =>
+        Object.fromEntries(
           orgUserIds.map((id) => [
             id,
             {
               id,
+              status: 'active' as const,
+              bio: null,
               firstName: id,
               lastName: null,
               email: `${id}@example.com`,
@@ -732,9 +730,8 @@ function harness(options?: {
                 id === member.id ? 'ast_photo' : id === other.id ? 'ast_other_photo' : null,
             },
           ]),
-        );
-      },
-    },
+        ),
+    ),
     images: outsideTx('images', {
       fileLinks: async (_orgId: string, files: readonly FileLinkRequest[]) =>
         Object.fromEntries(
@@ -1831,7 +1828,7 @@ describe('chats', () => {
       (await svc.listChats(COMMUNITY, PAGE, actor)).rows[0]?.subscription;
     expect(await listed(member)).toBeNull();
     const mute = (mutedUntil: Date | null) =>
-      subscriptions.repo.upsert(ORG, {
+      subscriptions.repo.upsertSubscription(ORG, {
         orgId: ORG,
         orgUserId: member.id,
         itemType: 'chat',
@@ -2570,7 +2567,7 @@ describe('chat reads for one chat', () => {
     await h.svc.send(group.id, messageInput('one'), other);
     await h.svc.send(group.id, messageInput('two'), third);
     await h.svc.send(muted.id, messageInput('quiet'), other);
-    await h.subscriptions.repo.upsert(ORG, {
+    await h.subscriptions.repo.upsertSubscription(ORG, {
       orgId: ORG,
       orgUserId: member.id,
       itemType: 'chat',

@@ -8,6 +8,7 @@ import type {
   ChatLiveEvent,
   ChatUnreadSummary,
   ChatUser,
+  CourseSettings,
   DigestRun,
   FlaggedComment,
   FlaggedCommentView,
@@ -29,6 +30,7 @@ import type {
   SubscriptionView,
 } from '../types/index.js';
 import type { CommunityDigest, DmSettings, SpaceDetail } from '../content/index.js';
+import type { OrgUserPerson } from '../organizations/index.js';
 import type { OutboxAppender, UnitOfWork } from '../shared/ports.js';
 import type { Actor, EffectivePermissions } from '../shared/actor.js';
 import type { Comment, CommentAuthor, CommentReport } from './model.js';
@@ -54,21 +56,11 @@ export interface CommentReactions {
   viewerReaction?: ReactionEmoji;
 }
 
-export interface CommentWithContext {
-  comment: Comment;
-  courseId: string;
-  activityTitle: string;
-}
-
 export interface CommentCounts {
   pending: number;
   published: number;
   removed: number;
   reported: number;
-}
-
-export interface CommentContextPage extends Page<CommentWithContext> {
-  counts: CommentCounts;
 }
 
 export interface CommentsPage extends Page<CommentListItem> {
@@ -81,20 +73,6 @@ export type PostCommentInput = {
   body: string;
 } & ({ activityId: string; postId?: undefined } | { postId: string; activityId?: undefined });
 
-/** A profile row as the repository loads it, keyed by `org_users.id`. `email`
- *  is stripped before comments are served and kept only for the moderation list. */
-export interface AuthorRecord {
-  id: string;
-  firstName: string | null;
-  lastName: string | null;
-  email: string;
-  image: string | null;
-  displayName: string | null;
-  headline: string | null;
-  imageAssetOrgId: string | null;
-  imageAssetId: string | null;
-}
-
 export interface ItemTitle {
   title: string;
   excerpt?: string;
@@ -105,7 +83,7 @@ export interface ItemTitles {
 }
 
 export interface AuthorProfileReader {
-  authorsOf(orgId: string, orgUserIds: string[]): Promise<Record<string, AuthorRecord>>;
+  getOrgUserProfilesByIds(orgId: string, ids: string[]): Promise<OrgUserPerson[]>;
 }
 
 /** Where a comment must be for a moderation call: in one community, on a
@@ -159,6 +137,7 @@ export interface DiscussionService {
     orgId: string,
     target: { postId: string } | { activityId: string },
   ): Promise<string[]>;
+  assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
 }
 
 export interface ContentAccessReader {
@@ -167,6 +146,12 @@ export interface ContentAccessReader {
 
 export interface ActivityGetter {
   getActivity(activityId: string, actor: Actor): Promise<Activity | null>;
+  getCourseSettings(orgId: string, courseId: string): Promise<CourseSettings | null>;
+  listActivityOutline(
+    filter: { courseIds?: string[]; ids?: string[] },
+    settingsKeys: string[],
+    actor: Actor,
+  ): Promise<Activity[]>;
 }
 
 export interface SpaceReader {
@@ -193,7 +178,7 @@ export interface CommunityAccess {
   spaceOpenersAmong(orgId: string, spaceId: string, orgUserIds: string[]): Promise<string[]>;
 }
 
-export interface DiscussionRepository extends PostCommentReader, AuthorProfileReader {
+export interface DiscussionRepository {
   insertComment(orgId: string, comment: Comment): Promise<Comment>;
   findComment(orgId: string, id: string): Promise<Comment | null>;
   commenterIds(
@@ -206,16 +191,20 @@ export interface DiscussionRepository extends PostCommentReader, AuthorProfileRe
     patch: Partial<Pick<Comment, 'body' | 'status' | 'removedBy' | 'updatedAt'>>,
   ): Promise<Comment | null>;
   /** Every comment on the activity, oldest first, including removed ones. */
-  listByActivity(orgId: string, activityId: string): Promise<Comment[]>;
+  listCommentsByActivity(orgId: string, activityId: string): Promise<Comment[]>;
   /** A page of the post's top-level threads the viewer can see, oldest first, with their replies. `total` counts threads. */
-  listThreadsByPost(orgId: string, postId: string, query: PostThreadsQuery): Promise<Page<Comment>>;
+  listCommentThreadsByPost(
+    orgId: string,
+    postId: string,
+    query: PostThreadsQuery,
+  ): Promise<Page<Comment>>;
 
-  reactionsOf(
+  commentReactionsOf(
     orgId: string,
     commentIds: string[],
     viewerId: string,
   ): Promise<Record<string, CommentReactions>>;
-  setReaction(
+  setCommentReaction(
     orgId: string,
     commentId: string,
     orgUserId: string,
@@ -223,10 +212,10 @@ export interface DiscussionRepository extends PostCommentReader, AuthorProfileRe
   ): Promise<boolean>;
 
   /** Returns null when this person has already reported this comment. */
-  insertReport(orgId: string, report: CommentReport): Promise<CommentReport | null>;
+  insertCommentReport(orgId: string, report: CommentReport): Promise<CommentReport | null>;
   /** Every unresolved report against the given comments. */
-  listOpenReports(orgId: string, commentIds: string[]): Promise<CommentReport[]>;
-  resolveReportsFor(
+  listOpenCommentReports(orgId: string, commentIds: string[]): Promise<CommentReport[]>;
+  resolveCommentReports(
     orgId: string,
     commentId: string,
     resolved: {
@@ -236,19 +225,244 @@ export interface DiscussionRepository extends PostCommentReader, AuthorProfileRe
     },
   ): Promise<void>;
 
-  /** `courseIds` limits the rows to those courses; undefined means every course. */
+  /** Lesson comments on the activities in `activityTitles`, sorted by those titles for `activityTitle`. */
   listComments(
     orgId: string,
     query: ListCommentsQuery,
-    courseIds?: string[],
-  ): Promise<CommentContextPage>;
+    activityTitles: Record<string, string>,
+  ): Promise<Page<Comment> & { counts: CommentCounts }>;
+  listOpenCommentFlagsForSpaces(
+    orgId: string,
+    spaceIds: string[],
+    limit: number,
+  ): Promise<FlaggedComment[]>;
+  flaggedCommentCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>>;
+  publishedCommentCounts(orgId: string, postIds: string[]): Promise<Record<string, number>>;
+  insertPost(orgId: string, post: Post): Promise<Post>;
+  updatePost(orgId: string, id: string, patch: PostPatch): Promise<Post | null>;
+  updatePostIf(orgId: string, id: string, guard: PostGuard, patch: PostPatch): Promise<Post | null>;
+  findPost(orgId: string, id: string): Promise<Post | null>;
+  findPosts(orgId: string, ids: string[]): Promise<Post[]>;
+  publishedPostsBetween(
+    orgId: string,
+    communityId: string,
+    from: Date,
+    to: Date,
+  ): Promise<PublishedPost[]>;
+  listPublishedPosts(orgId: string, spaceIds: string[], query: FeedQuery): Promise<Page<Post>>;
+  listPostsByAuthor(
+    orgId: string,
+    orgUserId: string,
+    spaceIds: string[],
+    query: PageQuery,
+  ): Promise<Page<Post>>;
+  listBookmarkedPosts(
+    orgId: string,
+    orgUserId: string,
+    spaceIds: string[],
+    query: BookmarkQuery,
+  ): Promise<Page<Post>>;
+  listPendingPosts(orgId: string, spaceIds: string[], limit: number): Promise<Post[]>;
+  pendingPostCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>>;
+  postReactionsOf(
+    orgId: string,
+    postIds: string[],
+    viewerId: string,
+  ): Promise<Record<string, PostReactions>>;
+  setPostReaction(
+    orgId: string,
+    postId: string,
+    orgUserId: string,
+    emoji: ReactionEmoji | null,
+  ): Promise<boolean>;
+  bookmarkPost(orgId: string, postId: string, orgUserId: string): Promise<void>;
+  unbookmarkPost(orgId: string, postId: string, orgUserId: string): Promise<void>;
+  bookmarkedPostsAmong(orgId: string, postIds: string[], orgUserId: string): Promise<string[]>;
+  topicsInUse(orgId: string, spaceId: string, topicIds: string[]): Promise<string[]>;
+  assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
+  insertPostFlag(orgId: string, flag: PostFlag): Promise<PostFlag | null>;
+  findPostFlag(orgId: string, postId: string, orgUserId: string): Promise<PostFlag | null>;
+  listOpenPostFlags(orgId: string, spaceIds: string[], limit: number): Promise<PostFlag[]>;
+  flaggedPostCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>>;
+  resolvePostFlags(
+    orgId: string,
+    postId: string,
+    resolved: { resolvedAt: Date; resolvedBy: string; resolution: PostFlagResolution },
+  ): Promise<void>;
+  lockDirectPair(
+    orgId: string,
+    communityId: string,
+    orgUserId: string,
+    otherOrgUserId: string,
+  ): Promise<void>;
+  findDirectChat(
+    orgId: string,
+    communityId: string,
+    orgUserId: string,
+    otherOrgUserId: string,
+  ): Promise<Chat | null>;
+  insertChat(orgId: string, chat: Chat): Promise<Chat>;
+  updateChat(
+    orgId: string,
+    id: string,
+    patch: Partial<Pick<Chat, 'status' | 'lockedAt' | 'lockedBy'>>,
+  ): Promise<Chat | null>;
+  findChat(orgId: string, id: string): Promise<Chat | null>;
+  listChatsForUser(
+    orgId: string,
+    communityId: string,
+    orgUserId: string,
+    query: ChatListQuery,
+  ): Promise<Page<ChatInboxRow>>;
+  /** The member's inbox row for one chat they are in, or null. */
+  chatInboxRow(orgId: string, chatId: string, orgUserId: string): Promise<ChatInboxRow | null>;
+  chatParticipants(orgId: string, chatId: string): Promise<ChatUser[]>;
+  activeChatParticipants(orgId: string, chatId: string): Promise<string[]>;
+  joinChat(orgId: string, user: ChatUser): Promise<void>;
+  markLeftChat(orgId: string, chatId: string, orgUserId: string, leftAt: Date): Promise<void>;
+  /** Moves the read mark to the message only when it is newer (by created
+   *  time, then id) than the current one. True when it moved. */
+  setChatRead(
+    orgId: string,
+    chatId: string,
+    orgUserId: string,
+    messageId: string,
+  ): Promise<boolean>;
+  chatUnreadFor(orgId: string, chatId: string, orgUserId: string): Promise<ChatUnread>;
+  /** Unread messages across the member's chats in the community that are
+   *  neither muted at `at` nor pending requests to them, plus those requests. */
+  chatUnreadSummary(
+    orgId: string,
+    communityId: string,
+    orgUserId: string,
+    at: Date,
+  ): Promise<ChatUnreadSummary>;
+  chatMemberStates(
+    orgId: string,
+    communityId: string,
+    orgUserIds: string[],
+    at: Date,
+  ): Promise<ChatMemberStates[]>;
+  findMessageByClientId(
+    orgId: string,
+    chatId: string,
+    orgUserId: string,
+    clientId: string,
+  ): Promise<Message | null>;
+  insertMessage(orgId: string, message: Message): Promise<Message>;
+  updateMessage(
+    orgId: string,
+    id: string,
+    patch: Partial<Pick<Message, 'body' | 'editedAt' | 'deletedAt'>>,
+  ): Promise<Message | null>;
+  findMessage(orgId: string, id: string): Promise<Message | null>;
+  listMessages(
+    orgId: string,
+    chatId: string,
+    query: Pick<FeedQuery, 'page' | 'pageSize'>,
+  ): Promise<Page<Message>>;
+  attachToMessage(
+    orgId: string,
+    communityId: string,
+    messageId: string,
+    assetIds: string[],
+  ): Promise<void>;
+  messageAttachmentsOf(orgId: string, messageIds: string[]): Promise<Record<string, string[]>>;
+  blockedWith(
+    orgId: string,
+    communityId: string,
+    orgUserId: string,
+    otherIds: string[],
+  ): Promise<string[]>;
+  setMessageReaction(
+    orgId: string,
+    communityId: string,
+    messageId: string,
+    orgUserId: string,
+    emoji: ReactionEmoji | null,
+  ): Promise<ReactionChange>;
+  messageReactionsOf(
+    orgId: string,
+    messageIds: string[],
+    viewerId: string,
+  ): Promise<Record<string, MessageReactions>>;
+  blockMember(
+    orgId: string,
+    communityId: string,
+    blockerOrgUserId: string,
+    blockedOrgUserId: string,
+  ): Promise<void>;
+  unblockMember(
+    orgId: string,
+    communityId: string,
+    blockerOrgUserId: string,
+    blockedOrgUserId: string,
+  ): Promise<void>;
+  isBlocked(orgId: string, communityId: string, a: string, b: string): Promise<boolean>;
+  anyBlockedAmong(orgId: string, communityId: string, orgUserIds: string[]): Promise<boolean>;
+  insertMessageFlag(orgId: string, flag: MessageFlag): Promise<MessageFlag | null>;
+  findMessageFlag(orgId: string, messageId: string, orgUserId: string): Promise<MessageFlag | null>;
+  listOpenMessageFlags(orgId: string, communityId: string, limit?: number): Promise<MessageFlag[]>;
+  messagesByIds(orgId: string, ids: string[]): Promise<Message[]>;
+  chatSummaries(orgId: string, chatIds: string[]): Promise<ChatSummary[]>;
+  resolveMessageFlags(
+    orgId: string,
+    messageId: string,
+    resolved: { resolvedAt: Date; resolvedBy: string; resolution: MessageFlagResolution },
+  ): Promise<void>;
+  resolveOpenFlagsForChat(
+    orgId: string,
+    chatId: string,
+    resolved: { resolvedAt: Date; resolvedBy: string; resolution: MessageFlagResolution },
+  ): Promise<void>;
+  upsertSubscription(orgId: string, subscription: Subscription): Promise<void>;
+  removeSubscription(
+    orgId: string,
+    orgUserId: string,
+    itemType: SubscriptionItemType,
+    itemId: string,
+  ): Promise<void>;
+  subscriptionsForViewer(
+    orgId: string,
+    orgUserId: string,
+    itemType: SubscriptionItemType,
+    itemIds: string[],
+  ): Promise<Subscription[]>;
+  subscriptionsOfItem(
+    orgId: string,
+    itemType: SubscriptionItemType,
+    itemId: string,
+  ): Promise<Subscription[]>;
+  followerIds(orgId: string, postId: string): Promise<string[]>;
+  mutedAmong(
+    orgId: string,
+    itemType: SubscriptionItemType,
+    itemId: string,
+    orgUserIds: string[],
+    at: Date,
+  ): Promise<string[]>;
+  mentionsOfItem(orgId: string, itemType: MentionItemType, itemId: string): Promise<string[]>;
+  mentionsForItems(
+    orgId: string,
+    itemType: MentionItemType,
+    itemIds: string[],
+  ): Promise<Record<string, string[]>>;
+  syncMentions(
+    orgId: string,
+    itemType: MentionItemType,
+    itemId: string,
+    orgUserIds: string[],
+    at: Date,
+  ): Promise<string[]>;
+  removeMentions(orgId: string, itemType: MentionItemType, itemId: string): Promise<void>;
+  listDigestRuns(): Promise<DigestRun[]>;
+  advanceDigestRun(orgId: string, communityId: string, dueAt: Date): Promise<boolean>;
 }
 
 /** Writes that emit events run through this scope so the row and the outbox
  *  entry commit in one transaction. */
 export interface DiscussionWriteScope {
   discussion: DiscussionRepository;
-  mentions: MentionsRepository;
   outbox: OutboxAppender;
 }
 export type DiscussionUnitOfWork = UnitOfWork<DiscussionWriteScope>;
@@ -344,16 +558,6 @@ export interface CommunityModerationQueue extends SpaceModerationQueue {
   counts: SpaceQueueCounts[];
 }
 
-export interface PostCommentReader {
-  listOpenFlagsForSpaces(
-    orgId: string,
-    spaceIds: string[],
-    limit: number,
-  ): Promise<FlaggedComment[]>;
-  flaggedCommentCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>>;
-  publishedCommentCounts(orgId: string, postIds: string[]): Promise<Record<string, number>>;
-}
-
 export interface PublishedPost {
   postId: string;
   spaceId: string;
@@ -364,6 +568,7 @@ export interface PublishedPost {
 
 export interface PostService {
   visibleTitles(postIds: string[], actor: Actor): Promise<Record<string, string>>;
+  topicsInUse(orgId: string, spaceId: string, topicIds: string[]): Promise<string[]>;
   publishedBetween(
     orgId: string,
     communityId: string,
@@ -429,79 +634,9 @@ export interface PostGuard {
   dueBy?: Date;
 }
 
-export interface PostRepository {
-  insert(orgId: string, post: Post): Promise<Post>;
-  update(orgId: string, id: string, patch: PostPatch): Promise<Post | null>;
-  updateIf(orgId: string, id: string, guard: PostGuard, patch: PostPatch): Promise<Post | null>;
-  find(orgId: string, id: string): Promise<Post | null>;
-  findMany(orgId: string, ids: string[]): Promise<Post[]>;
-  publishedBetween(
-    orgId: string,
-    communityId: string,
-    from: Date,
-    to: Date,
-  ): Promise<PublishedPost[]>;
-  listPublished(orgId: string, spaceIds: string[], query: FeedQuery): Promise<Page<Post>>;
-  listByAuthor(
-    orgId: string,
-    orgUserId: string,
-    spaceIds: string[],
-    query: PageQuery,
-  ): Promise<Page<Post>>;
-  listBookmarked(
-    orgId: string,
-    orgUserId: string,
-    spaceIds: string[],
-    query: BookmarkQuery,
-  ): Promise<Page<Post>>;
-  listPending(orgId: string, spaceIds: string[], limit: number): Promise<Post[]>;
-  pendingCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>>;
-  reactionsOf(
-    orgId: string,
-    postIds: string[],
-    viewerId: string,
-  ): Promise<Record<string, PostReactions>>;
-  setReaction(
-    orgId: string,
-    postId: string,
-    orgUserId: string,
-    emoji: ReactionEmoji | null,
-  ): Promise<boolean>;
-  bookmark(orgId: string, postId: string, orgUserId: string): Promise<void>;
-  unbookmark(orgId: string, postId: string, orgUserId: string): Promise<void>;
-  bookmarkedAmong(orgId: string, postIds: string[], orgUserId: string): Promise<string[]>;
-  insertFlag(orgId: string, flag: PostFlag): Promise<PostFlag | null>;
-  findFlag(orgId: string, postId: string, orgUserId: string): Promise<PostFlag | null>;
-  listOpenFlags(orgId: string, spaceIds: string[], limit: number): Promise<PostFlag[]>;
-  flaggedPostCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>>;
-  resolveFlags(
-    orgId: string,
-    postId: string,
-    resolved: { resolvedAt: Date; resolvedBy: string; resolution: PostFlagResolution },
-  ): Promise<void>;
-}
-
-export interface PostWriteScope {
-  posts: PostRepository;
-  mentions: MentionsRepository;
-  outbox: OutboxAppender;
-}
-export type PostUnitOfWork = UnitOfWork<PostWriteScope>;
-
 export interface DigestScheduleReader {
   communitiesWithDigest(): Promise<CommunityDigest[]>;
 }
-
-export interface DigestRunRepository {
-  listRuns(): Promise<DigestRun[]>;
-  advance(orgId: string, communityId: string, dueAt: Date): Promise<boolean>;
-}
-
-export interface DigestWriteScope {
-  digests: DigestRunRepository;
-  outbox: OutboxAppender;
-}
-export type DigestUnitOfWork = UnitOfWork<DigestWriteScope>;
 
 export interface DigestService {
   openDue(now: Date): Promise<void>;
@@ -663,142 +798,10 @@ export interface ChatService extends ChatLiveReads {
   messageQueue(communityId: string, actor: Actor): Promise<MessageQueue>;
 }
 
-export interface ChatRepository {
-  lockDirectPair(
-    orgId: string,
-    communityId: string,
-    orgUserId: string,
-    otherOrgUserId: string,
-  ): Promise<void>;
-  findDirect(
-    orgId: string,
-    communityId: string,
-    orgUserId: string,
-    otherOrgUserId: string,
-  ): Promise<Chat | null>;
-  insertChat(orgId: string, chat: Chat): Promise<Chat>;
-  updateChat(
-    orgId: string,
-    id: string,
-    patch: Partial<Pick<Chat, 'status' | 'lockedAt' | 'lockedBy'>>,
-  ): Promise<Chat | null>;
-  findChat(orgId: string, id: string): Promise<Chat | null>;
-  listForUser(
-    orgId: string,
-    communityId: string,
-    orgUserId: string,
-    query: ChatListQuery,
-  ): Promise<Page<ChatInboxRow>>;
-  /** The member's inbox row for one chat they are in, or null. */
-  inboxRow(orgId: string, chatId: string, orgUserId: string): Promise<ChatInboxRow | null>;
-  participants(orgId: string, chatId: string): Promise<ChatUser[]>;
-  activeParticipants(orgId: string, chatId: string): Promise<string[]>;
-  join(orgId: string, user: ChatUser): Promise<void>;
-  markLeft(orgId: string, chatId: string, orgUserId: string, leftAt: Date): Promise<void>;
-  /** Moves the read mark to the message only when it is newer (by created
-   *  time, then id) than the current one. True when it moved. */
-  setRead(orgId: string, chatId: string, orgUserId: string, messageId: string): Promise<boolean>;
-  unreadFor(orgId: string, chatId: string, orgUserId: string): Promise<ChatUnread>;
-  /** Unread messages across the member's chats in the community that are
-   *  neither muted at `at` nor pending requests to them, plus those requests. */
-  unreadSummary(
-    orgId: string,
-    communityId: string,
-    orgUserId: string,
-    at: Date,
-  ): Promise<ChatUnreadSummary>;
-  memberStates(
-    orgId: string,
-    communityId: string,
-    orgUserIds: string[],
-    at: Date,
-  ): Promise<ChatMemberStates[]>;
-  findByClientId(
-    orgId: string,
-    chatId: string,
-    orgUserId: string,
-    clientId: string,
-  ): Promise<Message | null>;
-  insertMessage(orgId: string, message: Message): Promise<Message>;
-  updateMessage(
-    orgId: string,
-    id: string,
-    patch: Partial<Pick<Message, 'body' | 'editedAt' | 'deletedAt'>>,
-  ): Promise<Message | null>;
-  findMessage(orgId: string, id: string): Promise<Message | null>;
-  listMessages(
-    orgId: string,
-    chatId: string,
-    query: Pick<FeedQuery, 'page' | 'pageSize'>,
-  ): Promise<Page<Message>>;
-  attach(orgId: string, communityId: string, messageId: string, assetIds: string[]): Promise<void>;
-  attachmentsOf(orgId: string, messageIds: string[]): Promise<Record<string, string[]>>;
-  blockedWith(
-    orgId: string,
-    communityId: string,
-    orgUserId: string,
-    otherIds: string[],
-  ): Promise<string[]>;
-  setReaction(
-    orgId: string,
-    communityId: string,
-    messageId: string,
-    orgUserId: string,
-    emoji: ReactionEmoji | null,
-  ): Promise<ReactionChange>;
-  reactionsOf(
-    orgId: string,
-    messageIds: string[],
-    viewerId: string,
-  ): Promise<Record<string, MessageReactions>>;
-  block(
-    orgId: string,
-    communityId: string,
-    blockerOrgUserId: string,
-    blockedOrgUserId: string,
-  ): Promise<void>;
-  unblock(
-    orgId: string,
-    communityId: string,
-    blockerOrgUserId: string,
-    blockedOrgUserId: string,
-  ): Promise<void>;
-  isBlocked(orgId: string, communityId: string, a: string, b: string): Promise<boolean>;
-  anyBlockedAmong(orgId: string, communityId: string, orgUserIds: string[]): Promise<boolean>;
-  insertFlag(orgId: string, flag: MessageFlag): Promise<MessageFlag | null>;
-  findFlag(orgId: string, messageId: string, orgUserId: string): Promise<MessageFlag | null>;
-  listOpenFlags(orgId: string, communityId: string, limit?: number): Promise<MessageFlag[]>;
-  messagesByIds(orgId: string, ids: string[]): Promise<Message[]>;
-  chatSummaries(orgId: string, chatIds: string[]): Promise<ChatSummary[]>;
-  resolveFlags(
-    orgId: string,
-    messageId: string,
-    resolved: { resolvedAt: Date; resolvedBy: string; resolution: MessageFlagResolution },
-  ): Promise<void>;
-  resolveOpenFlagsForChat(
-    orgId: string,
-    chatId: string,
-    resolved: { resolvedAt: Date; resolvedBy: string; resolution: MessageFlagResolution },
-  ): Promise<void>;
-}
-
-export interface ChatWriteScope {
-  chats: ChatRepository;
-  mentions: MentionsRepository;
-  outbox: OutboxAppender;
-}
-export type ChatUnitOfWork = UnitOfWork<ChatWriteScope>;
-
 export type SubscriptionInput =
   { state: 'following' } | { state: 'muted'; mutedUntil?: Date | null } | { state: 'none' };
 
 export type MuteInput = Exclude<SubscriptionInput, { state: 'following' }>;
-
-export interface SubscriptionWriteScope {
-  subscriptions: SubscriptionsRepository;
-  outbox: OutboxAppender;
-}
-export type SubscriptionUnitOfWork = UnitOfWork<SubscriptionWriteScope>;
 
 export interface SubscriptionService {
   setPost(postId: string, input: SubscriptionInput, actor: Actor): Promise<void>;
@@ -814,46 +817,4 @@ export interface SubscriptionService {
   followerIds(orgId: string, postId: string): Promise<string[]>;
   mutedAmong(orgId: string, item: SubjectRef, orgUserIds: string[], at: Date): Promise<string[]>;
   itemSubscriptions(orgId: string, item: SubjectRef): Promise<Subscription[]>;
-}
-
-export interface SubscriptionsRepository {
-  upsert(orgId: string, subscription: Subscription): Promise<void>;
-  remove(
-    orgId: string,
-    orgUserId: string,
-    itemType: SubscriptionItemType,
-    itemId: string,
-  ): Promise<void>;
-  forViewer(
-    orgId: string,
-    orgUserId: string,
-    itemType: SubscriptionItemType,
-    itemIds: string[],
-  ): Promise<Subscription[]>;
-  ofItem(orgId: string, itemType: SubscriptionItemType, itemId: string): Promise<Subscription[]>;
-  followerIds(orgId: string, postId: string): Promise<string[]>;
-  mutedAmong(
-    orgId: string,
-    itemType: SubscriptionItemType,
-    itemId: string,
-    orgUserIds: string[],
-    at: Date,
-  ): Promise<string[]>;
-}
-
-export interface MentionsRepository {
-  ofItem(orgId: string, itemType: MentionItemType, itemId: string): Promise<string[]>;
-  forItems(
-    orgId: string,
-    itemType: MentionItemType,
-    itemIds: string[],
-  ): Promise<Record<string, string[]>>;
-  sync(
-    orgId: string,
-    itemType: MentionItemType,
-    itemId: string,
-    orgUserIds: string[],
-    at: Date,
-  ): Promise<string[]>;
-  removeItem(orgId: string, itemType: MentionItemType, itemId: string): Promise<void>;
 }

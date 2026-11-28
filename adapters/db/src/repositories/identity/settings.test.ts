@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { DrizzleNotificationSettingsRepository } from "./notification-settings.js";
+import { DrizzleIdentityRepository } from "../identity.js";
 
 function capture(rows: unknown[][] = []) {
   const statements: { text: string; params: unknown[] }[] = [];
@@ -14,16 +14,16 @@ function capture(rows: unknown[][] = []) {
   };
   return {
     statements,
-    repo: new DrizzleNotificationSettingsRepository(drizzle({ client: client as never })),
+    repo: new DrizzleIdentityRepository(drizzle({ client: client as never })),
   };
 }
 
 const at = new Date("2026-11-03T12:00:00.000Z");
 
-describe("DrizzleNotificationSettingsRepository", () => {
+describe("DrizzleIdentityRepository", () => {
   it("reads people's settings in one community, narrowed to categories", async () => {
     const { repo, statements } = capture([["usr_1", "cmy_1", null, "mentions", "email", false]]);
-    await expect(repo.forUsers("org_1", ["usr_1"], "cmy_1", ["mentions"])).resolves.toEqual([
+    await expect(repo.findSettings("org_1", ["usr_1"], "cmy_1", ["mentions"])).resolves.toEqual([
       {
         userId: "usr_1",
         communityId: "cmy_1",
@@ -42,22 +42,22 @@ describe("DrizzleNotificationSettingsRepository", () => {
 
   it("reads org settings as the rows with no community", async () => {
     const { repo, statements } = capture();
-    await repo.forUsers("org_1", ["usr_1"], null, null);
+    await repo.findSettings("org_1", ["usr_1"], null, null);
     expect(statements[0]?.params).toEqual(["org_1", "usr_1", ""]);
     expect(statements[0]?.text).not.toContain(`"category" in`);
   });
 
   it("asks nothing for no people or no categories", async () => {
     const { repo, statements } = capture();
-    await expect(repo.forUsers("org_1", [], "cmy_1", null)).resolves.toEqual([]);
-    await expect(repo.forUsers("org_1", ["usr_1"], "cmy_1", [])).resolves.toEqual([]);
-    await repo.apply("org_1", "usr_1", [], [], at);
+    await expect(repo.findSettings("org_1", [], "cmy_1", null)).resolves.toEqual([]);
+    await expect(repo.findSettings("org_1", ["usr_1"], "cmy_1", [])).resolves.toEqual([]);
+    await repo.applySettings("org_1", "usr_1", [], [], at);
     expect(statements).toEqual([]);
   });
 
   it("deletes and upserts in one transaction against the expression key", async () => {
     const { repo, statements } = capture();
-    await repo.apply(
+    await repo.applySettings(
       "org_1",
       "usr_1",
       [
@@ -84,18 +84,18 @@ describe("DrizzleNotificationSettingsRepository", () => {
     expect(texts[3]).toBe("commit");
   });
 
-  it("lists the org users with a setting switched on at the space or all spaces", async () => {
-    const { repo, statements } = capture([["ou_1"]]);
-    await expect(repo.switchedOn("org_1", "cmy_1", "new_posts", "spc_1")).resolves.toEqual([
-      "ou_1",
+  it("lists the people with a setting switched on at the space or all spaces", async () => {
+    const { repo, statements } = capture([["usr_1"]]);
+    await expect(repo.findSwitchedOn("org_1", "cmy_1", "new_posts", "spc_1")).resolves.toEqual([
+      "usr_1",
     ]);
     expect(statements[0]?.text).toMatch(
-      /^select distinct "org_users"."id" from "notification_settings" inner join "org_users"/,
+      /^select distinct "user_id" from "notification_settings" where/,
     );
     expect(statements[0]?.text).toContain(`coalesce("notification_settings"."space_id", '') in ($`);
     expect(statements[0]?.text).toMatch(/and "notification_settings"."enabled"\)$/);
     expect(statements[0]?.params).toEqual(["org_1", "cmy_1", "new_posts", "spc_1", ""]);
-    await repo.switchedOn("org_1", "cmy_1", "new_posts", null);
+    await repo.findSwitchedOn("org_1", "cmy_1", "new_posts", null);
     expect(statements[1]?.params).toEqual(["org_1", "cmy_1", "new_posts", ""]);
   });
 });

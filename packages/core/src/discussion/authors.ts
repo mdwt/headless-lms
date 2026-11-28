@@ -1,20 +1,33 @@
 import type { FileUrls } from '../assets/index.js';
+import type { OrgUserPerson } from '../organizations/index.js';
 import type { CommentAuthor } from './model.js';
-import type { AuthorRecord } from './ports.js';
+import type { AuthorProfileReader } from './ports.js';
 import type { TeamBadge } from './rules.js';
 
-function imageOf(orgId: string, record: AuthorRecord): string | null {
+export async function authorsById(
+  profiles: AuthorProfileReader,
+  orgId: string,
+  orgUserIds: string[],
+): Promise<Record<string, OrgUserPerson>> {
+  if (orgUserIds.length === 0) {
+    return {};
+  }
+  const found = await profiles.getOrgUserProfilesByIds(orgId, orgUserIds);
+  return Object.fromEntries(found.map((person) => [person.id, person]));
+}
+
+function imageOf(orgId: string, record: OrgUserPerson): string | null {
   return record.imageAssetOrgId === orgId ? record.imageAssetId : null;
 }
 
-export function authorName(record: AuthorRecord): string | null {
+export function authorName(record: OrgUserPerson): string | null {
   const fullName = [record.firstName, record.lastName].filter(Boolean).join(' ');
   return record.displayName?.trim() || fullName || null;
 }
 
 export function authorView(
   orgId: string,
-  record: AuthorRecord,
+  record: OrgUserPerson,
   fileUrls: FileUrls,
   badge: TeamBadge,
 ): CommentAuthor {

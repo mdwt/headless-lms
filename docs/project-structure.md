@@ -33,10 +33,8 @@ adapters/
   workflow-hatchet/  @headless-lms/adapter-workflow-hatchet — AutomationEngine and Scheduler via Hatchet
 ```
 
-`@headless-lms/adapter-db` owns `drizzle.config.ts`, the generated `drizzle/`
-migrations and `check-sql.mts` (an ad-hoc script that runs the repository queries
-against a live database by hand). The root `db:generate` / `db:migrate` scripts
-filter to this package.
+`@headless-lms/adapter-db` owns `drizzle.config.ts` and the generated `drizzle/`
+migrations. The root `db:generate` / `db:migrate` scripts filter to this package.
 
 `@headless-lms/core` exposes subpaths only — one per context (`@headless-lms/core/content`),
 plus `/shared/*`, `/reporting/*`, `/types` and `/schemas`. There is no root entry, so a

@@ -4,14 +4,7 @@ import type { Logger } from '../shared/ports.js';
 import { noopLogger } from '../shared/logger.js';
 import type { EffectivePermissions } from '../shared/actor.js';
 import type { Comment, CommentReport, CommentSettings } from './model.js';
-import type {
-  Activity,
-  ActivitySettings,
-  CourseSettings,
-  MentionView,
-  Post,
-  SpaceDetail,
-} from '../types/index.js';
+import type { Activity, ActivitySettings, MentionView, Post, SpaceDetail } from '../types/index.js';
 import type {
   CommentsConfig,
   CommentView,
@@ -19,13 +12,13 @@ import type {
   Page,
   ReactionEmoji,
 } from './types.js';
-import { SettingsNamespace, type SettingsService } from '../shared/settings.js';
+import { activityTitle } from '../content/index.js';
 import type {
   ActivityComments,
   ActivityGetter,
   Actor,
   AuthorPermissionReader,
-  AuthorRecord,
+  AuthorProfileReader,
   CommentReactions,
   CommentWithin,
   CommunityAccess,
@@ -34,16 +27,16 @@ import type {
   DiscussionRepository,
   DiscussionService,
   DiscussionUnitOfWork,
-  MentionsRepository,
   PageQuery,
   PostCommentInput,
   PostService,
 } from './ports.js';
 import { discussionEvents } from './events.js';
-import { authorView } from './authors.js';
+import { authorView, authorsById } from './authors.js';
 import { keepAllowed, mentionTokens, mentionViews } from './mentions.js';
 import { skipsReview, teamBadge } from './rules.js';
 import type { FileUrls } from '../assets/index.js';
+import type { OrgUserPerson } from '../organizations/index.js';
 
 /** A course with no stored settings. Discussion is opt-in, so the common case
  *  persists no row at all and every existing course stays silent. */
@@ -67,9 +60,8 @@ export type DiscussionServiceParams = {
   posts: Pick<PostService, 'visible' | 'find'>;
   spaces: Pick<CommunityAccess, 'spaceOpenersAmong'>;
   authors: AuthorPermissionReader;
-  mentions: MentionsRepository;
+  profiles: AuthorProfileReader;
   uow: DiscussionUnitOfWork;
-  settings: SettingsService;
   fileUrls: FileUrls;
   logger?: Logger;
 };
@@ -81,9 +73,8 @@ export class DiscussionServiceImpl implements DiscussionService {
   private readonly posts: Pick<PostService, 'visible' | 'find'>;
   private readonly spaces: Pick<CommunityAccess, 'spaceOpenersAmong'>;
   private readonly authors: AuthorPermissionReader;
-  private readonly mentions: MentionsRepository;
+  private readonly profiles: AuthorProfileReader;
   private readonly uow: DiscussionUnitOfWork;
-  private readonly settings: SettingsService;
   private readonly fileUrls: FileUrls;
   private readonly logger: Logger;
 
@@ -94,21 +85,14 @@ export class DiscussionServiceImpl implements DiscussionService {
     this.posts = params.posts;
     this.spaces = params.spaces;
     this.authors = params.authors;
-    this.mentions = params.mentions;
+    this.profiles = params.profiles;
     this.uow = params.uow;
-    this.settings = params.settings;
     this.fileUrls = params.fileUrls;
     this.logger = params.logger ?? noopLogger;
   }
 
   private async configOf(orgId: string, activity: Activity): Promise<CommentsConfig> {
-    // The `content` namespace row is the whole CourseSettings, owned and written
-    // by content; this context only reads its `comments` key.
-    const stored = await this.settings.get<Partial<CourseSettings>>(
-      orgId,
-      SettingsNamespace.content,
-      activity.courseId,
-    );
+    const stored = await this.content.getCourseSettings(orgId, activity.courseId);
     const settings = { ...DEFAULT_SETTINGS, ...stored?.comments };
     // Comments off for the course cannot be overridden back on by an activity:
     // the course switch is the master.
@@ -132,7 +116,7 @@ export class DiscussionServiceImpl implements DiscussionService {
     orgId: string,
     comment: Comment,
     itemId: string,
-    authors: Record<string, AuthorRecord>,
+    authors: Record<string, OrgUserPerson>,
     permissions: Map<string, EffectivePermissions>,
     reactions: CommentReactions,
     mentions: MentionView[],
@@ -189,14 +173,14 @@ export class DiscussionServiceImpl implements DiscussionService {
     const orgId = actor.orgId;
     const people = this.peopleIn([comment]);
     const [authors, permissions, mentioned] = await Promise.all([
-      this.repo.authorsOf(orgId, people),
+      authorsById(this.profiles, orgId, people),
       this.badgesOf(orgId, people),
-      mentionViews(this.mentions, this.repo, orgId, 'comment', [comment.id]),
+      mentionViews(this.repo, this.profiles, orgId, 'comment', [comment.id]),
     ]);
     const stored =
       comment.status === 'removed'
         ? EMPTY_REACTIONS
-        : ((await this.repo.reactionsOf(orgId, [comment.id], actor.id))[comment.id] ??
+        : ((await this.repo.commentReactionsOf(orgId, [comment.id], actor.id))[comment.id] ??
           EMPTY_REACTIONS);
     return this.toView(
       orgId,
@@ -256,7 +240,7 @@ export class DiscussionServiceImpl implements DiscussionService {
       return [];
     }
     const [people, permissions] = await Promise.all([
-      this.repo.authorsOf(orgId, orgUserIds),
+      authorsById(this.profiles, orgId, orgUserIds),
       this.badgesOf(orgId, orgUserIds),
     ]);
     const opens = await Promise.all(
@@ -380,7 +364,7 @@ export class DiscussionServiceImpl implements DiscussionService {
     const mentioned = await this.courseOpeners(orgId, activity.courseId, mentionTokens(body));
     const saved = await this.uow.run(async (scope) => {
       const row = await scope.discussion.insertComment(orgId, comment);
-      await scope.mentions.sync(orgId, 'comment', row.id, mentioned, comment.createdAt);
+      await scope.discussion.syncMentions(orgId, 'comment', row.id, mentioned, comment.createdAt);
       await scope.outbox.append([
         discussionEvents.commentCreated.make({
           orgId,
@@ -437,7 +421,7 @@ export class DiscussionServiceImpl implements DiscussionService {
     const mentioned = await this.spaceOpeners(orgId, post.spaceId, mentionTokens(body));
     const saved = await this.uow.run(async (scope) => {
       const row = await scope.discussion.insertComment(orgId, comment);
-      await scope.mentions.sync(orgId, 'comment', row.id, mentioned, now);
+      await scope.discussion.syncMentions(orgId, 'comment', row.id, mentioned, now);
       await scope.outbox.append([
         discussionEvents.commentCreated.make({
           orgId,
@@ -465,7 +449,7 @@ export class DiscussionServiceImpl implements DiscussionService {
     const orgId = actor.orgId;
     const { post, space } = await this.posts.visible(postId, actor);
     const seesHeld = actor.permissions.has('communities:moderate', post.communityId);
-    const page = await this.repo.listThreadsByPost(orgId, postId, {
+    const page = await this.repo.listCommentThreadsByPost(orgId, postId, {
       ...query,
       viewerId: actor.id,
       seesHeld,
@@ -510,18 +494,18 @@ export class DiscussionServiceImpl implements DiscussionService {
     );
     const people = this.peopleIn(served);
     const [authors, permissions, reactions, mentioned] = await Promise.all([
-      this.repo.authorsOf(orgId, people),
+      authorsById(this.profiles, orgId, people),
       this.badgesOf(orgId, people),
       reactionsOn
-        ? this.repo.reactionsOf(
+        ? this.repo.commentReactionsOf(
             orgId,
             served.map((comment) => comment.id),
             actor.id,
           )
         : Promise.resolve<Record<string, CommentReactions>>({}),
       mentionViews(
-        this.mentions,
         this.repo,
+        this.profiles,
         orgId,
         'comment',
         served.map((comment) => comment.id),
@@ -628,7 +612,7 @@ export class DiscussionServiceImpl implements DiscussionService {
     if (!config.enabled) {
       return { config, comments: [] };
     }
-    const rows = await this.repo.listByActivity(actor.orgId, activityId);
+    const rows = await this.repo.listCommentsByActivity(actor.orgId, activityId);
     return {
       config,
       comments: await this.thread(
@@ -670,7 +654,13 @@ export class DiscussionServiceImpl implements DiscussionService {
         // the old body.
         throw new NotFoundError('Comment', commentId);
       }
-      const added = await scope.mentions.sync(orgId, 'comment', commentId, candidates, new Date());
+      const added = await scope.discussion.syncMentions(
+        orgId,
+        'comment',
+        commentId,
+        candidates,
+        new Date(),
+      );
       await scope.outbox.append([
         discussionEvents.commentUpdated.make({
           orgId,
@@ -715,7 +705,7 @@ export class DiscussionServiceImpl implements DiscussionService {
         throw new NotFoundError('Comment', commentId);
       }
       if (comment.orgUserId !== actor.id) {
-        await scope.discussion.resolveReportsFor(orgId, commentId, {
+        await scope.discussion.resolveCommentReports(orgId, commentId, {
           resolvedAt: new Date(),
           resolvedBy: actor.id,
           resolution: 'removed',
@@ -806,7 +796,7 @@ export class DiscussionServiceImpl implements DiscussionService {
       throw new ForbiddenError('A removed comment cannot be reacted to');
     }
     await this.uow.run(async (scope) => {
-      const first = await scope.discussion.setReaction(orgId, commentId, actor.id, emoji);
+      const first = await scope.discussion.setCommentReaction(orgId, commentId, actor.id, emoji);
       if (!first || emoji === null) {
         return;
       }
@@ -826,7 +816,7 @@ export class DiscussionServiceImpl implements DiscussionService {
         }),
       ]);
     });
-    const stored = await this.repo.reactionsOf(orgId, [commentId], actor.id);
+    const stored = await this.repo.commentReactionsOf(orgId, [commentId], actor.id);
     return stored[commentId] ?? EMPTY_REACTIONS;
   }
 
@@ -846,7 +836,7 @@ export class DiscussionServiceImpl implements DiscussionService {
     const mentioned = await this.openersOf(
       orgId,
       comment,
-      await this.mentions.ofItem(orgId, 'comment', commentId),
+      await this.repo.mentionsOfItem(orgId, 'comment', commentId),
     );
     return this.uow.run(async (scope) => {
       const updated = await scope.discussion.updateComment(orgId, commentId, {
@@ -888,7 +878,7 @@ export class DiscussionServiceImpl implements DiscussionService {
     const comment = await this.findIn(commentId, within, actor, 'reports resolve');
     const where = await this.whereOf(comment, actor);
     this.requireModerates(actor, where);
-    await this.repo.resolveReportsFor(actor.orgId, commentId, {
+    await this.repo.resolveCommentReports(actor.orgId, commentId, {
       resolvedAt: new Date(),
       resolvedBy: actor.id,
       resolution: 'dismissed',
@@ -923,12 +913,12 @@ export class DiscussionServiceImpl implements DiscussionService {
       updatedAt: now,
     };
     return this.uow.run(async (scope) => {
-      const saved = await scope.discussion.insertReport(orgId, report);
+      const saved = await scope.discussion.insertCommentReport(orgId, report);
       if (!saved) {
         // Already reported by this person. Return the report that actually
         // exists — a fabricated id resolves to nothing — and emit no second
         // event, which would double-count any threshold automation.
-        const open = await scope.discussion.listOpenReports(orgId, [commentId]);
+        const open = await scope.discussion.listOpenCommentReports(orgId, [commentId]);
         const mine = open.find((r) => r.orgUserId === actor.id);
         if (mine) {
           return mine;
@@ -954,18 +944,35 @@ export class DiscussionServiceImpl implements DiscussionService {
       this.logger.warn('comment list refused — moderates no course', { orgId, actorId: actor.id });
       throw new ForbiddenError('You need courses:moderate');
     }
-    const page = await this.repo.listComments(orgId, query, where.org ? undefined : where.content);
-    const rows = page.rows.map((r) => r.comment);
+    const moderated = where.org ? undefined : where.content;
+    const courseIds = query.courseId
+      ? (moderated ?? [query.courseId]).filter((id) => id === query.courseId)
+      : moderated;
+    const activities =
+      courseIds?.length === 0
+        ? []
+        : await this.content.listActivityOutline(
+            courseIds ? { courseIds } : {},
+            ['title'],
+            this.system(orgId),
+          );
+    const lessons = new Map(activities.map((activity) => [activity.id, activity]));
+    const page = await this.repo.listComments(
+      orgId,
+      query,
+      Object.fromEntries(activities.map((activity) => [activity.id, activityTitle(activity)])),
+    );
+    const rows = page.rows;
     if (rows.length === 0) {
       return { ...page, rows: [] };
     }
-    const reports = await this.repo.listOpenReports(
+    const reports = await this.repo.listOpenCommentReports(
       orgId,
       rows.map((c) => c.id),
     );
     const people = [...new Set([...this.peopleIn(rows), ...reports.map((r) => r.orgUserId)])];
     const [authors, permissions] = await Promise.all([
-      this.repo.authorsOf(orgId, people),
+      authorsById(this.profiles, orgId, people),
       this.badgesOf(orgId, people),
     ]);
     const urls = this.fileUrls;
@@ -977,7 +984,9 @@ export class DiscussionServiceImpl implements DiscussionService {
 
     return {
       ...page,
-      rows: page.rows.map(({ comment, courseId, activityTitle }) => {
+      rows: page.rows.map((comment) => {
+        const activity = lessons.get(this.activityIdOf(comment));
+        const courseId = activity?.courseId ?? '';
         const author = authors[comment.orgUserId];
         if (!author) {
           throw new NotFoundError('Member', comment.orgUserId);
@@ -986,7 +995,7 @@ export class DiscussionServiceImpl implements DiscussionService {
           id: comment.id,
           parentId: comment.parentId,
           activityId: this.activityIdOf(comment),
-          activityTitle,
+          activityTitle: activity ? activityTitle(activity) : '',
           courseId,
           body: comment.body,
           status: comment.status,
@@ -1018,5 +1027,9 @@ export class DiscussionServiceImpl implements DiscussionService {
 
   getComment(orgId: string, commentId: string): Promise<Comment | null> {
     return this.repo.findComment(orgId, commentId);
+  }
+
+  assetsInUse(orgId: string, assetIds: string[]): Promise<string[]> {
+    return this.repo.assetsInUse(orgId, assetIds);
   }
 }

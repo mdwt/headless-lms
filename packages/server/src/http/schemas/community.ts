@@ -67,6 +67,10 @@ export const CommunityMessageParam = z.object({ communityId: z.string(), message
 export const CommunityChatParam = z.object({ communityId: z.string(), chatId: z.string() });
 
 export const CommunityMember = OrgUserProfileSchema.extend({
+  email: z
+    .string()
+    .nullable()
+    .describe("An invited person's email is the one on the organization's own invite."),
   team: z.boolean().describe('Shown as team in the community.'),
   roleName: z
     .string()
@@ -95,6 +99,10 @@ export const SpaceRosterQuery = PageQuery.extend({
   status: SpacePlacementStatus.optional().describe('Only placements with this status.'),
 });
 export const SpaceRosterEntry = OrgUserProfileSchema.extend({
+  email: z
+    .string()
+    .nullable()
+    .describe("An invited person's email is the one on the organization's own invite."),
   placementId: z.string().describe("The id of the person's place in the space."),
   status: SpacePlacementStatus,
   source: z.enum(['request', 'invite', 'manual']),

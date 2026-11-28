@@ -7,6 +7,10 @@ export const OrgUserStatus = z.enum(['invited', 'active']);
 export type OrgUserStatus = z.infer<typeof OrgUserStatus>;
 
 export const Student = OrgUserProfileSchema.extend({
+  email: z
+    .string()
+    .nullable()
+    .describe("An invited person's email is the one on the organization's own invite."),
   entitlementCount: z.number().int(),
   /** 0–100, averaged across active entitlements. */
   avgProgress: z.number().int(),

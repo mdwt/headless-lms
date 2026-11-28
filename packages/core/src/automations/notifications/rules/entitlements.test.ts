@@ -61,7 +61,6 @@ function fakeReads(world: World = {}): NotificationReads {
     eventAttendees: async () => [],
     contentLostBy: async () => world.lost ?? ['crs_1'],
     activity: async () => null,
-    emailOf: async () => null,
     message: async () => null,
     postsPublished: async () => [],
     unreadInChat: async () => ({ count: 0, latest: null }),

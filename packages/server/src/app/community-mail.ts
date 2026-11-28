@@ -7,7 +7,7 @@ import type {
   SubscriptionService,
 } from '@headless-lms/core/discussion';
 import type { EntitlementsService } from '@headless-lms/core/entitlements';
-import type { IdentityService } from '@headless-lms/core/identity';
+import { UNNAMED_MEMBER } from '@headless-lms/core/identity';
 import type { OrganizationService } from '@headless-lms/core/organizations';
 import { NotFoundError } from '@headless-lms/core/shared/errors';
 import type { BodyParser } from '@headless-lms/core/shared/ports';
@@ -37,14 +37,13 @@ export type CommunityMailDeps = {
   organizations: Pick<
     OrganizationService,
     | 'getById'
-    | 'getOrgUserById'
+    | 'getOrgUserProfilesByIds'
     | 'actorFor'
     | 'systemActor'
     | 'holders'
     | 'getRole'
     | 'permissionsOfMany'
   >;
-  identity: Pick<IdentityService, 'displayName'>;
   posts: Pick<PostService, 'find'>;
   subscriptions: Pick<SubscriptionService, 'followerIds' | 'itemSubscriptions'>;
   discussion: Pick<DiscussionService, 'getComment'>;
@@ -122,8 +121,13 @@ export function communityMail(deps: CommunityMailDeps): {
       return event ? { title: event.title, type: event.type } : null;
     },
     async displayName(orgId, orgUserId) {
-      const orgUser = await deps.organizations.getOrgUserById(orgId, orgUserId);
-      return deps.identity.displayName(orgUser?.userId ?? null);
+      const [person] = await deps.organizations.getOrgUserProfilesByIds(orgId, [orgUserId]);
+      const named = person?.displayName?.trim();
+      if (named) {
+        return named;
+      }
+      const composed = [person?.firstName, person?.lastName].filter(Boolean).join(' ').trim();
+      return composed || UNNAMED_MEMBER;
     },
     postText: (body) => deps.bodies.parse(body).text,
     followerIds: (orgId, postId) => deps.subscriptions.followerIds(orgId, postId),

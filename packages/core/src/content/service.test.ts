@@ -45,6 +45,11 @@ function makeCourse(over: Partial<Course> = {}): Course {
 
 function makeRepo(): ContentRepository {
   return {
+    contentTypeOf: vi.fn(),
+    assetsInUse: vi.fn().mockResolvedValue([]),
+    findSettings: vi.fn().mockResolvedValue(null),
+    patchSettings: vi.fn(),
+    listContentTitles: vi.fn(),
     listContent: vi.fn(),
     listCourses: vi.fn(),
     findCourseById: vi.fn(),
@@ -54,6 +59,7 @@ function makeRepo(): ContentRepository {
     deleteCourse: vi.fn(),
     listCourseModules: vi.fn(),
     listActivitiesForCourse: vi.fn(),
+    listActivities: vi.fn(),
     listActivityAssetsForCourse: vi.fn().mockResolvedValue([]),
     findActivity: vi.fn(),
     findModule: vi.fn(),
@@ -99,7 +105,7 @@ function makeRepo(): ContentRepository {
     deleteSpace: vi.fn(),
     reorderSpaces: vi.fn(),
     setSpaceTopics: vi.fn(),
-    topicsInUse: vi.fn().mockResolvedValue([]),
+    lockTopics: vi.fn().mockResolvedValue(undefined),
     addSpaceLink: vi.fn(),
     removeSpaceLink: vi.fn(),
     reorderSpaceLinks: vi.fn(),
@@ -179,9 +185,14 @@ function fakeScheduler() {
   };
 }
 
+function fakePostTopics() {
+  return { topicsInUse: vi.fn(async (): Promise<string[]> => []) };
+}
+
 function build(repo = makeRepo(), assets: ContentAssetReader = libraryAssets) {
   const { uow, append, appended } = fakeUow(repo);
   const scheduler = fakeScheduler();
+  const postTopics = fakePostTopics();
   const svc = new ContentService({
     repo,
     uow,
@@ -189,8 +200,9 @@ function build(repo = makeRepo(), assets: ContentAssetReader = libraryAssets) {
     files,
     fileUrls,
     scheduler,
+    postTopics: () => postTopics,
   });
-  return { svc, repo, append, appended, scheduler };
+  return { svc, repo, append, appended, scheduler, postTopics };
 }
 
 function makeActivity(over: Partial<Activity> = {}): Activity {
@@ -825,6 +837,7 @@ describe('logging', () => {
       files,
       fileUrls,
       scheduler: fakeScheduler(),
+      postTopics: () => fakePostTopics(),
       logger,
     });
 
@@ -857,6 +870,7 @@ describe('logging', () => {
       files,
       fileUrls,
       scheduler: fakeScheduler(),
+      postTopics: () => fakePostTopics(),
       logger,
     });
 
@@ -889,6 +903,7 @@ describe('logging', () => {
       files,
       fileUrls,
       scheduler: fakeScheduler(),
+      postTopics: () => fakePostTopics(),
       logger,
     });
 
@@ -1377,6 +1392,7 @@ describe('spaces', () => {
       files,
       fileUrls,
       scheduler: fakeScheduler(),
+      postTopics: () => fakePostTopics(),
     });
     const input = {
       topics: [
@@ -1396,8 +1412,8 @@ describe('spaces', () => {
     const space = makeSpace();
     vi.mocked(repo.lockSpace).mockResolvedValue(space);
     vi.mocked(repo.findSpace).mockResolvedValue(space);
-    vi.mocked(repo.topicsInUse).mockResolvedValue(['top_b']);
-    const { svc, append } = build(repo);
+    const { svc, append, postTopics } = build(repo);
+    postTopics.topicsInUse.mockResolvedValue(['top_b']);
 
     await expect(
       svc.setSpaceTopics(
@@ -1407,7 +1423,8 @@ describe('spaces', () => {
         ownerIn('org1'),
       ),
     ).rejects.toThrow(ConflictError);
-    expect(repo.topicsInUse).toHaveBeenCalledWith('org1', 'spc_1', ['top_b']);
+    expect(repo.lockTopics).toHaveBeenCalledWith('org1', 'spc_1', ['top_b']);
+    expect(postTopics.topicsInUse).toHaveBeenCalledWith('org1', 'spc_1', ['top_b']);
     expect(repo.setSpaceTopics).not.toHaveBeenCalled();
     expect(append).not.toHaveBeenCalled();
   });
@@ -1418,7 +1435,15 @@ describe('spaces', () => {
     vi.mocked(repo.lockSpace).mockResolvedValue(space);
     vi.mocked(repo.findSpace).mockResolvedValue(space);
     vi.mocked(repo.setSpaceTopics).mockResolvedValue(makeSpace({ topics: [space.topics[0]!] }));
-    const { svc, appended } = build(repo);
+    const { svc, appended, postTopics } = build(repo);
+    const order: string[] = [];
+    vi.mocked(repo.lockTopics).mockImplementation(async () => {
+      order.push('lock');
+    });
+    postTopics.topicsInUse.mockImplementation(async () => {
+      order.push('posts');
+      return [];
+    });
 
     await svc.setSpaceTopics(
       'cmy_1',
@@ -1427,7 +1452,8 @@ describe('spaces', () => {
       ownerIn('org1'),
     );
 
-    expect(repo.topicsInUse).toHaveBeenCalledWith('org1', 'spc_1', ['top_b']);
+    expect(order).toEqual(['lock', 'posts']);
+    expect(postTopics.topicsInUse).toHaveBeenCalledWith('org1', 'spc_1', ['top_b']);
     expect(appended[0]).toMatchObject({ type: 'content.community.space.updated' });
   });
 
@@ -2739,5 +2765,31 @@ describe('event assets', () => {
     await svc.removeEventAsset('evn_1', 'a1', tom);
     expect(repo.renameEventAsset).toHaveBeenCalledWith('o1', 'evn_1', 'a1', 'Slides');
     expect(repo.removeEventAsset).toHaveBeenCalledWith('o1', 'evn_1', 'a1');
+  });
+});
+
+describe('reads for other contexts', () => {
+  it('gives a course its settings, and null for a course the org does not have', async () => {
+    const repo = makeRepo();
+    const settings = { transcriptDownloads: false, comments: { enabled: true } };
+    vi.mocked(repo.findCourseById).mockImplementation(async (_orgId, id) =>
+      id === 'c1' ? makeCourse({ settings: settings as Course['settings'] }) : null,
+    );
+    const { svc } = build(repo);
+
+    expect(await svc.getCourseSettings('org1', 'c1')).toEqual(settings);
+    expect(await svc.getCourseSettings('org1', 'c2')).toBeNull();
+    expect(repo.findCourseById).toHaveBeenCalledWith('org1', 'c1');
+  });
+
+  it('answers which of a set of files content uses in one read', async () => {
+    const repo = makeRepo();
+    vi.mocked(repo.assetsInUse).mockResolvedValue(['ast_1']);
+    const { svc } = build(repo);
+
+    expect(await svc.assetsInUse('org1', ['ast_1', 'ast_2'])).toEqual(['ast_1']);
+    expect(await svc.assetsInUse('org1', [])).toEqual([]);
+    expect(repo.assetsInUse).toHaveBeenCalledTimes(1);
+    expect(repo.assetsInUse).toHaveBeenCalledWith('org1', ['ast_1', 'ast_2']);
   });
 });

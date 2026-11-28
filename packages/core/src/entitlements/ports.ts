@@ -12,7 +12,8 @@ import type {
   SpaceMemberStatus,
 } from './model.js';
 import type { OutboxAppender, UnitOfWork } from '../shared/ports.js';
-import type { Event, Space, SpaceRowLock } from '../content/index.js';
+import type { ContentServicePort, Event, Space, SpaceRowLock } from '../content/index.js';
+import type { OrganizationService } from '../organizations/index.js';
 import type { Actor } from '../shared/actor.js';
 import type { Permission } from '../types/index.js';
 
@@ -70,11 +71,22 @@ export interface PermissionHolders {
   systemActor(orgId: string): Actor;
 }
 
-export interface ContentReader {
+export interface ContentReader extends Pick<
+  ContentServicePort,
+  'contentTypeOf' | 'listContentTitles'
+> {
   getSpace(spaceId: string, actor: Actor): Promise<Space | null>;
   listSpaces(communityId: string, actor: Actor): Promise<Space[]>;
   getEvent(eventId: string, actor: Actor): Promise<Event>;
 }
+
+export type PeopleReader = Pick<OrganizationService, 'getOrgUserProfilesByIds' | 'listOrgUserIds'>;
+
+export type GrantsQuery = Omit<EntitlementsQuery, 'search' | 'type'> & {
+  search?: { orgUserIds: string[]; targetIds: string[] };
+  targetIds?: string[];
+  order?: { orgUserIds: string[] } | { targetIds: string[] };
+};
 
 export interface RevokeGrantInput {
   orgUserId: string;
@@ -181,19 +193,14 @@ export interface EntitlementsService extends CommunityAccessReader {
 
 // Outbound port (persistence contract the repository fulfils).
 export interface EntitlementsRepository {
-  list(
-    orgId: string,
-    query: EntitlementsQuery,
-    options: { people: boolean },
-  ): Promise<Page<EntitlementListItem>>;
+  list(orgId: string, query: GrantsQuery): Promise<Page<Entitlement>>;
   insert(orgId: string, input: InsertGrantInput): Promise<Entitlement>;
   lockGrant(orgId: string, key: GrantKey): Promise<Entitlement | null>;
   revoke(orgId: string, id: string): Promise<Entitlement | null>;
   hasAccess(orgId: string, orgUserId: string, contentId: string): Promise<boolean>;
-  listAccessibleContent(orgId: string, orgUserId: string, type?: ContentType): Promise<string[]>;
+  listAccessibleContent(orgId: string, orgUserId: string): Promise<string[]>;
   hasCommunityAccess(orgId: string, orgUserId: string, communityId: string): Promise<boolean>;
   holdsAnyGrant(orgId: string, orgUserId: string): Promise<boolean>;
-  contentTypeOf(orgId: string, contentId: string): Promise<ContentType | null>;
   communitiesOpenedBy(orgId: string, grant: GrantTarget): Promise<string[]>;
   accessAmong(
     orgId: string,

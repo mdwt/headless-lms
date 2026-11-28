@@ -3,7 +3,7 @@ import type { ContentType, Level, Permission } from '../types/index.js';
 import type { NewDomainEvent } from '../shared/ports.js';
 import type { AssignmentRow } from './effective-permissions.js';
 import type { StoredOrgRole } from './org-roles.js';
-import type { OrganizationsRepository, OrganizationsUnitOfWork, RolesRepository } from './ports.js';
+import type { OrganizationsRepository, OrganizationsUnitOfWork } from './ports.js';
 import type { IdentityService } from '../identity/index.js';
 import { OrganizationServiceImpl } from './service.js';
 import { DEFAULT_ROLES, validateRoleSet, type RoleDefinition } from './default-roles.js';
@@ -73,14 +73,15 @@ function service(storedRoles: StoredOrgRole[] = []) {
   ]);
   const events: NewDomainEvent[] = [];
   const rowsOf = (id: string) => assignments.get(id) ?? [];
-  const roles = {
+  const repo = {
+    findOrgUserById: async (_orgId: string, id: string) =>
+      assignments.has(id) ? { id, orgId: ORG, userId: `usr_${id}`, status: 'active' } : null,
     actorFacts: async (_orgId: string, id: string) =>
       assignments.has(id)
         ? { orgUserId: id, status: 'active', assignments: rowsOf(id), storedRoles }
         : null,
     storedRoles: async () => storedRoles,
     assignmentsOf: async (_orgId: string, id: string) => rowsOf(id),
-    contentTypeOf: async (_orgId: string, id: string) => content.get(id) ?? null,
     lock: async () => {},
     holderCounts: async () => ({}),
     countHolders: async () => 0,
@@ -96,16 +97,11 @@ function service(storedRoles: StoredOrgRole[] = []) {
         { roleKey, contentId, contentType },
       ]);
     },
-  } as unknown as RolesRepository;
-  const repo = {
-    findOrgUserById: async (_orgId: string, id: string) =>
-      assignments.has(id) ? { id, orgId: ORG, userId: `usr_${id}`, status: 'active' } : null,
   } as unknown as OrganizationsRepository;
   const uow: OrganizationsUnitOfWork = {
     run: (fn) =>
       fn({
         organizations: repo,
-        roles,
         outbox: {
           append: async (e) => {
             events.push(...e);
@@ -115,10 +111,12 @@ function service(storedRoles: StoredOrgRole[] = []) {
   };
   const svc = new OrganizationServiceImpl({
     repo,
-    roles,
     apps: { find: async () => null },
-    membersRepo: { teamRows: async () => [] },
     people: {} as IdentityService,
+    content: () => ({
+      contentTypeOf: async (_orgId, id) => content.get(id) ?? null,
+      listContent: async () => ({ rows: [], total: 0, page: 1, pageSize: 1 }),
+    }),
     images: { syncPublicImages: async () => {} },
     uow,
     orgAdmin: () => {

@@ -4,13 +4,12 @@ import { OrgApps } from './apps.js';
 import type {
   Accounts,
   ApiKeys,
-  MembersRepository,
   OrgAdmin,
   OrganizationsRepository,
   OrganizationsUnitOfWork,
   PlatformAccount,
-  RolesRepository,
   StoredApiKey,
+  TeamRow,
 } from './ports.js';
 import type { Invite, Organization, OrgUser } from './model.js';
 import type { StoredOrgRole } from './org-roles.js';
@@ -74,12 +73,27 @@ function store(
     ['crs_2', 'course'],
     ['cmy_1', 'community'],
   ]);
+  const titles = new Map<string, string>([
+    ['crs_1', 'Spanish Basics'],
+    ['crs_2', 'Spanish Grammar'],
+    ['cmy_1', 'Spring cohort'],
+  ]);
   const events: NewDomainEvent[] = [];
   const blocked = new Set<string>();
   const holdsGrant = new Set<string>();
   let seq = 0;
   const next = (prefix: string) => `${prefix}_${++seq}`;
   const now = new Date('2026-01-01T00:00:00Z');
+
+  const save = (app: App): App => {
+    apps.set(app.id, app);
+    return app;
+  };
+  const toRow = (a: RoleAssignment): AssignmentRow => ({
+    roleKey: a.roleKey,
+    contentId: a.contentId,
+    contentType: a.contentType,
+  });
 
   const repo: OrganizationsRepository = {
     createApp: async (app) => save(app),
@@ -141,6 +155,8 @@ function store(
       orgs.set(id, updated);
       return updated;
     },
+    findSettings: async () => null,
+    patchSettings: async (_orgId, _scopeId, patch) => patch,
     upsertPendingInvite: async (orgId, input) => {
       const existing = [...invites.values()].find(
         (i) => i.orgId === orgId && i.email === input.email && i.status === 'pending',
@@ -249,25 +265,75 @@ function store(
       }
       return u;
     },
-  };
-
-  const save = (app: App): App => {
-    apps.set(app.id, app);
-    return app;
-  };
-  const toRow = (a: RoleAssignment): AssignmentRow => ({
-    roleKey: a.roleKey,
-    contentId: a.contentId,
-    contentType: a.contentType,
-  });
-
-  const roles: RolesRepository = {
-    callerFacts: async (authOrgId, authUserId) => {
+    findInvitesByEmails: async (orgId, emails) => {
+      const wanted = new Set(emails.map((email) => email.toLowerCase()));
+      const latest = new Map<string, Invite>();
+      for (const invite of invites.values()) {
+        const email = invite.email.toLowerCase();
+        if (invite.orgId !== orgId || !wanted.has(email)) {
+          continue;
+        }
+        const seen = latest.get(email);
+        if (!seen || (seen.status !== 'pending' && invite.status === 'pending')) {
+          latest.set(email, invite);
+        }
+      }
+      return [...latest.values()];
+    },
+    findOrgUsers: async (orgId, filter) =>
+      [...orgUsers.values()]
+        .filter(
+          (u) =>
+            u.orgId === orgId &&
+            (filter.status === undefined || u.status === filter.status) &&
+            (filter.ids === undefined || filter.ids.includes(u.id)) &&
+            (filter.userIds === undefined || filter.userIds.includes(u.userId)),
+        )
+        .sort((a, b) => a.id.localeCompare(b.id)),
+    findTeam: async (orgId, query) => {
+      const invitedRole = new Map(query.invited.map((row) => [row.orgUserId, row.roleKey]));
+      const rows: TeamRow[] = [];
+      for (const u of [...orgUsers.values()].sort((a, b) => a.id.localeCompare(b.id))) {
+        if (u.orgId !== orgId) {
+          continue;
+        }
+        const own = assignments.filter((a) => a.orgUserId === u.id);
+        const pending = u.status === 'invited' ? invitedRole.get(u.id) : undefined;
+        const team = own.length > 0 || (pending !== undefined && pending !== query.memberRoleKey);
+        const orgRoleKey = own.find((a) => a.contentId === null)?.roleKey ?? null;
+        const effective = pending ?? orgRoleKey ?? query.memberRoleKey;
+        if (
+          !team ||
+          (query.status && u.status !== query.status) ||
+          (query.roleKey &&
+            effective !== query.roleKey &&
+            !own.some((a) => a.contentId !== null && a.roleKey === query.roleKey))
+        ) {
+          continue;
+        }
+        rows.push({
+          id: u.id,
+          userId: u.userId,
+          status: u.status,
+          joinedAt: u.createdAt,
+          orgRoleKey,
+          items: own
+            .filter((a) => a.contentId !== null && a.contentType !== null)
+            .map((a) => ({
+              contentId: a.contentId!,
+              contentType: a.contentType!,
+              roleKey: a.roleKey,
+            })),
+        });
+      }
+      return rows;
+    },
+    callerFacts: async (authOrgId, userId) => {
       const org = [...orgs.values()].find((o) => o.externalId === authOrgId);
       if (!org) {
         return null;
       }
-      const user = [...people.values()].find((p) => p.externalId === authUserId);
+      const user = userId ? people.get(userId) : undefined;
       const orgUser = user
         ? [...orgUsers.values()].find((u) => u.orgId === org.id && u.userId === user.id)
         : undefined;
@@ -321,20 +387,7 @@ function store(
       }
       return out;
     },
-    holdersOn: async (_orgId, contentId) =>
-      assignments
-        .filter((a) => a.contentId === contentId)
-        .map((a) => ({
-          orgUserId: a.orgUserId,
-          roleKey: a.roleKey,
-          contentId: a.contentId,
-          contentType: a.contentType,
-          firstName: null,
-          lastName: null,
-          email: `${a.orgUserId}@example.com`,
-          image: null,
-          communityMember: a.contentType === 'community' ? false : null,
-        })),
+    holdersOn: async (_orgId, contentId) => assignments.filter((a) => a.contentId === contentId),
     holdersOf: async (_orgId, keys, contentId) => [
       ...new Set(
         assignments
@@ -408,7 +461,6 @@ function store(
       }
       return out;
     },
-    contentTypeOf: async (_orgId, id) => content.get(id) ?? null,
     ownerOrgUserId: async () => assignments.find((a) => a.roleKey === OWNER_KEY)?.orgUserId ?? null,
     roleKeyUsage: async () => {
       const out = new Map<
@@ -432,8 +484,52 @@ function store(
     },
     lock: async () => {},
   };
+  const roles = repo;
 
+  const details = (p: Person) => ({
+    ...p,
+    createdAt: now,
+    updatedAt: now,
+    image: null,
+    displayName: null,
+    headline: null,
+    bio: null,
+    imageAssetOrgId: null,
+    imageAssetId: null,
+  });
   const identity = {
+    getUsersByIds: async (ids: string[]) =>
+      ids.flatMap((id) => {
+        const p = people.get(id);
+        return p ? [details(p)] : [];
+      }),
+    listUserIds: async (query: { ids: string[]; search?: string; sort?: string }) => {
+      const needle = query.search?.toLowerCase();
+      const field = (query.sort?.replace(/^-/, '') ?? 'id') as 'firstName' | 'lastName' | 'email';
+      const direction = query.sort?.startsWith('-') ? -1 : 1;
+      return query.ids
+        .flatMap((id) => {
+          const p = people.get(id);
+          return p ? [p] : [];
+        })
+        .filter(
+          (p) =>
+            !needle ||
+            [p.firstName, p.lastName, p.email].some((v) => v?.toLowerCase().includes(needle)),
+        )
+        .sort((a, b) => {
+          const x = query.sort ? a[field] : a.id;
+          const y = query.sort ? b[field] : b.id;
+          return x === y
+            ? a.id.localeCompare(b.id)
+            : x === null
+              ? 1
+              : y === null
+                ? -1
+                : direction * x.localeCompare(y);
+        })
+        .map((p) => p.id);
+    },
     getUserById: async (id: string) => people.get(id) ?? null,
     getUserByExternalId: async (id: string) =>
       [...people.values()].find((p) => p.externalId === id) ?? null,
@@ -521,7 +617,6 @@ function store(
       return { externalId: p.id };
     }),
   } satisfies Accounts;
-  const membersRepo: MembersRepository = { teamRows: async () => [] };
   const tx = { open: false };
   const escapes: string[] = [];
   const uow: OrganizationsUnitOfWork = {
@@ -530,7 +625,6 @@ function store(
       try {
         return await fn({
           organizations: repo,
-          roles,
           outbox: {
             append: async (e) => {
               events.push(...e);
@@ -564,17 +658,31 @@ function store(
   };
   const service: OrganizationServiceImpl = new OrganizationServiceImpl({
     repo,
-    roles,
     apps: new OrgApps({ repo, reservedDomains: ['https://admin.platform.test'] }),
-    membersRepo,
     people: guardedPeople,
+    content: () => ({
+      contentTypeOf: async (_orgId, id) => content.get(id) ?? null,
+      listContent: async (query) => {
+        const rows = (query.ids ?? [...content.keys()]).flatMap((id) => {
+          const type = content.get(id);
+          return type
+            ? [{ id, type, title: titles.get(id) ?? id, status: 'published' as const }]
+            : [];
+        });
+        return { rows, total: rows.length, page: query.page, pageSize: query.pageSize };
+      },
+    }),
     images,
     uow,
     orgAdmin: () => orgAdmin,
     sessions: () => sessions,
     apiKeys: () => apiKeys,
     accounts: () => accounts,
-    grants: () => ({ holdsAnyGrant: async (_o, id) => holdsGrant.has(id) }),
+    grants: () => ({
+      holdsAnyGrant: async (_o, id) => holdsGrant.has(id),
+      communityMembersAmong: async (_o, _communityId, ids) =>
+        ids.filter((id) => holdsGrant.has(id)),
+    }),
     mailer: { send },
     inviteUrls: { adminAppUrl: 'https://admin.test' },
     ...opts,
@@ -2138,5 +2246,124 @@ describe('people on a domain', () => {
         }),
       );
     });
+  });
+});
+
+describe('people through organizations', () => {
+  async function invitedInstructor() {
+    const ivy = await w.person('Ivy', { status: 'invited' });
+    ivy.person.lastName = 'Moore';
+    await w.repo.upsertPendingInvite(ORG, {
+      email: 'IVY@example.com',
+      roleKey: 'instructor',
+      invitedBy: s.sarah.person.id,
+      tokenHash: 'hash_ivy',
+      expiresAt: new Date('2026-02-01T00:00:00Z'),
+    });
+    return ivy;
+  }
+
+  it('give an active person their profile and an invited one only the email on the invite', async () => {
+    const ivy = await invitedInstructor();
+    const profiles = await w.service.getOrgUserProfilesByIds(ORG, [
+      ivy.orgUser.id,
+      s.james.orgUser.id,
+      'orm_missing',
+    ]);
+    expect(profiles).toEqual([
+      expect.objectContaining({
+        id: ivy.orgUser.id,
+        status: 'invited',
+        email: 'IVY@example.com',
+        firstName: null,
+        lastName: null,
+        displayName: null,
+      }),
+      expect.objectContaining({
+        id: s.james.orgUser.id,
+        status: 'active',
+        email: 'james@example.com',
+        firstName: 'James',
+      }),
+    ]);
+    await expect(w.service.getOrgUserProfilesByIds(ORG, [])).resolves.toEqual([]);
+  });
+
+  it('list org user ids with invited people matched by their invite email only, after everyone named', async () => {
+    const ivy = await invitedInstructor();
+    await expect(w.service.listOrgUserIds(ORG, { search: 'moore' })).resolves.toEqual([]);
+    await expect(w.service.listOrgUserIds(ORG, { search: 'ivy@' })).resolves.toEqual([
+      ivy.orgUser.id,
+    ]);
+    const sorted = await w.service.listOrgUserIds(ORG, { sort: 'firstName' });
+    expect(sorted.at(-1)).toBe(ivy.orgUser.id);
+    expect(sorted.slice(0, 2)).toEqual([s.emma.orgUser.id, s.james.orgUser.id]);
+    await expect(
+      w.service.listOrgUserIds(ORG, { status: 'invited', sort: 'firstName' }),
+    ).resolves.toEqual([ivy.orgUser.id]);
+  });
+
+  it('find org users by their user ids', async () => {
+    await expect(
+      w.service.getOrgUsersByUserIds(ORG, [s.james.person.id, 'usr_missing', s.james.person.id]),
+    ).resolves.toEqual([s.james.orgUser]);
+  });
+
+  it('page the team, with titles from content and the invited role for invited people', async () => {
+    const ivy = await invitedInstructor();
+    await w.roles.setItemRole(ORG, s.james.orgUser.id, 'crs_1', 'course', 'instructor', 'system');
+    const owner = await w.actor(s.sarah.orgUser.id);
+    const page = await w.service.listTeam({ page: 1, pageSize: 2 }, owner);
+    expect(page.total).toBe(4);
+    expect(page.rows.map((row) => row.firstName)).toEqual(['James', 'Liam']);
+    expect(page.rows[0]?.items).toEqual([
+      {
+        contentId: 'crs_1',
+        contentType: 'course',
+        title: 'Spanish Basics',
+        roleKey: 'instructor',
+        roleName: 'Instructor',
+      },
+    ]);
+    const last = await w.service.listTeam({ page: 2, pageSize: 2 }, owner);
+    expect(last.rows.map((row) => [row.id, row.email, row.orgRole.key, row.status])).toEqual([
+      [s.sarah.orgUser.id, 'sarah@example.com', 'owner', 'active'],
+      [ivy.orgUser.id, 'IVY@example.com', 'instructor', 'invited'],
+    ]);
+    expect(last.rows[1]).toMatchObject({ firstName: null, joinedAt: null });
+    expect(last.rows[1]?.invitedAt).not.toBeNull();
+    const instructors = await w.service.listTeam(
+      { page: 1, pageSize: 20, roleKey: 'instructor', sort: '-firstName' },
+      owner,
+    );
+    expect(instructors.rows.map((row) => row.id)).toEqual([s.james.orgUser.id, ivy.orgUser.id]);
+    const byRole = await w.service.listTeam({ page: 1, pageSize: 20, sort: 'role' }, owner);
+    expect(byRole.rows.map((row) => row.orgRole.name)).toEqual([
+      'Admin',
+      'Instructor',
+      'Member',
+      'Owner',
+    ]);
+  });
+
+  it('name role holders and say on a community whether each can open it', async () => {
+    await w.roles.setItemRole(ORG, s.emma.orgUser.id, 'cmy_1', 'community', 'moderator', 'system');
+    await w.roles.setItemRole(ORG, s.james.orgUser.id, 'cmy_1', 'community', 'moderator', 'system');
+    w.holdsGrant.add(s.emma.orgUser.id);
+    const holders = await w.service.listAssignmentsOn('cmy_1', await w.actor(s.sarah.orgUser.id));
+    expect(holders.map((row) => [row.firstName, row.email, row.communityMember])).toEqual([
+      ['Emma', 'emma@example.com', true],
+      ['James', 'james@example.com', false],
+    ]);
+  });
+
+  it('resolve the caller from the person identity names, then the org facts', async () => {
+    const externalId = w.people.get(s.james.orgUser.userId)!.externalId!;
+    const callerFacts = vi.spyOn(w.roles, 'callerFacts');
+    await w.service.resolveCaller(
+      [...w.orgs.values()].find((o) => o.id === ORG)!.externalId!,
+      externalId,
+    );
+    expect(callerFacts).toHaveBeenCalledWith(expect.any(String), s.james.orgUser.userId);
   });
 });

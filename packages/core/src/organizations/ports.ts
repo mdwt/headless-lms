@@ -1,12 +1,13 @@
 import type { Invite, Organization, OrganizationMetadata, OrgUser } from './model.js';
 import type {
   RoleHolder,
-  RoleHolderRow,
   AssignmentView,
   CreateRoleInput,
   InviteDetails,
   Member,
   MembersQuery,
+  OrgUserIdsQuery,
+  OrgUserPerson,
   Page,
   RoleView,
   UpdateRoleInput,
@@ -21,7 +22,7 @@ import type {
   ConnectedApp,
   ContentType,
   CreatedApiKey,
-  OrgUserProfile,
+  OrgUserStatus,
   Permission,
   RoleAssignment,
 } from '../types/index.js';
@@ -44,6 +45,7 @@ export type CreatedInvite = Invite & { orgUserId: string };
 
 export type { AuthHeaders } from '../identity/index.js';
 import type { AuthHeaders } from '../identity/index.js';
+import type { ContentServicePort } from '../content/index.js';
 
 export interface TransferOwnershipInput {
   newOwnerOrgUserId: string;
@@ -115,6 +117,9 @@ export interface OrganizationService {
   getOrgUser(orgId: string, userId: string): Promise<OrgUser | null>;
   getOrgUserById(orgId: string, id: string): Promise<OrgUser | null>;
   getOrgUsersByIds(orgId: string, ids: string[]): Promise<OrgUser[]>;
+  getOrgUsersByUserIds(orgId: string, userIds: string[]): Promise<OrgUser[]>;
+  getOrgUserProfilesByIds(orgId: string, ids: string[]): Promise<OrgUserPerson[]>;
+  listOrgUserIds(orgId: string, query: OrgUserIdsQuery): Promise<string[]>;
   orgIds(): Promise<string[]>;
 
   appOfPerson(email: string, domains: readonly string[]): Promise<App | null>;
@@ -212,48 +217,30 @@ export interface ResolvedCaller {
   actor: Actor | null;
 }
 
-export interface RolesRepository {
-  actorFacts(orgId: string, orgUserId: string): Promise<ActorFacts | null>;
-  callerFacts(authOrgId: string, authUserId: string): Promise<CallerFacts | null>;
-  storedRoles(orgId: string): Promise<StoredOrgRole[]>;
-  saveStoredRole(orgId: string, role: StoredOrgRole): Promise<void>;
-  deleteStoredRole(orgId: string, key: string): Promise<boolean>;
-  assignmentsOf(orgId: string, orgUserId: string): Promise<RoleAssignment[]>;
-  assignmentsOfMany(orgId: string, orgUserIds: string[]): Promise<Map<string, AssignmentRow[]>>;
-  holdersOn(orgId: string, contentId: string): Promise<RoleHolderRow[]>;
-  holdersOf(orgId: string, roleKeys: string[], contentId?: string): Promise<string[]>;
-  setOrgRole(
-    orgId: string,
-    orgUserId: string,
-    roleKey: string | null,
-    assignedBy: string,
-  ): Promise<void>;
-  setItemRole(
-    orgId: string,
-    orgUserId: string,
-    contentId: string,
-    contentType: ContentType,
-    roleKey: string,
-    assignedBy: string,
-  ): Promise<void>;
-  removeItemRole(
-    orgId: string,
-    orgUserId: string,
-    contentId: string,
-  ): Promise<RoleAssignment | null>;
-  countHolders(orgId: string, roleKey: string, contentType?: ContentType | 'org'): Promise<number>;
-  holderCounts(orgId: string): Promise<Record<string, number>>;
-  contentTypeOf(orgId: string, contentId: string): Promise<ContentType | null>;
-  ownerOrgUserId(orgId: string): Promise<string | null>;
-  roleKeyUsage(): Promise<
-    { orgId: string; roleKey: string; level: string; count: number; stored: boolean }[]
-  >;
-  lock(keys: string[]): Promise<void>;
+export interface OrgUsersFilter {
+  status?: OrgUserStatus | undefined;
+  ids?: string[] | undefined;
+  userIds?: string[] | undefined;
+}
+
+export interface TeamRow {
+  id: string;
+  userId: string;
+  status: OrgUser['status'];
+  joinedAt: Date;
+  orgRoleKey: string | null;
+  items: { contentId: string; contentType: ContentType; roleKey: string }[];
+}
+
+export interface TeamQuery {
+  memberRoleKey: string;
+  invited: { orgUserId: string; roleKey: string }[];
+  roleKey?: string | undefined;
+  status?: OrgUserStatus | undefined;
 }
 
 export interface OrganizationsWriteScope {
   organizations: OrganizationsRepository;
-  roles: RolesRepository;
   outbox: OutboxAppender;
 }
 export type OrganizationsUnitOfWork = UnitOfWork<OrganizationsWriteScope>;
@@ -283,6 +270,12 @@ export interface OrganizationsRepository {
   findByExternalId(externalId: string): Promise<Organization | null>;
   findBySlug(slug: string): Promise<Organization | null>;
   setMetadata(id: string, metadata: OrganizationMetadata): Promise<Organization>;
+  findSettings(orgId: string, scopeId: string): Promise<Record<string, unknown> | null>;
+  patchSettings(
+    orgId: string,
+    scopeId: string,
+    patch: Record<string, unknown>,
+  ): Promise<Record<string, unknown>>;
   upsertPendingInvite(orgId: string, input: NewInviteRow): Promise<Invite>;
   setInviteStatus(orgId: string, id: string, status: string): Promise<Invite | null>;
   setInviteRole(
@@ -293,6 +286,7 @@ export interface OrganizationsRepository {
   ): Promise<Invite | null>;
   findInviteByTokenHash(tokenHash: string): Promise<Invite | null>;
   findPendingInvite(orgId: string, email: string): Promise<Invite | null>;
+  findInvitesByEmails(orgId: string, emails: string[]): Promise<Invite[]>;
   setInviteToken(
     orgId: string,
     id: string,
@@ -309,27 +303,58 @@ export interface OrganizationsRepository {
   deleteApp(orgId: string, id: string): Promise<App | null>;
   findOrgUserById(orgId: string, id: string): Promise<OrgUser | null>;
   findOrgUsersByIds(orgId: string, ids: string[]): Promise<OrgUser[]>;
+  findOrgUsers(orgId: string, filter: OrgUsersFilter): Promise<OrgUser[]>;
+  findTeam(orgId: string, query: TeamQuery): Promise<TeamRow[]>;
   createOrgUser(input: CreateOrgUserInput): Promise<OrgUser>;
   updateOrgUser(orgId: string, id: string, patch: UpdateOrgUserInput): Promise<OrgUser | null>;
   deleteOrgUser(orgId: string, id: string): Promise<OrgUser | null>;
+  actorFacts(orgId: string, orgUserId: string): Promise<ActorFacts | null>;
+  callerFacts(authOrgId: string, userId: string | null): Promise<CallerFacts | null>;
+  storedRoles(orgId: string): Promise<StoredOrgRole[]>;
+  saveStoredRole(orgId: string, role: StoredOrgRole): Promise<void>;
+  deleteStoredRole(orgId: string, key: string): Promise<boolean>;
+  assignmentsOf(orgId: string, orgUserId: string): Promise<RoleAssignment[]>;
+  assignmentsOfMany(orgId: string, orgUserIds: string[]): Promise<Map<string, AssignmentRow[]>>;
+  holdersOn(orgId: string, contentId: string): Promise<RoleAssignment[]>;
+  holdersOf(orgId: string, roleKeys: string[], contentId?: string): Promise<string[]>;
+  setOrgRole(
+    orgId: string,
+    orgUserId: string,
+    roleKey: string | null,
+    assignedBy: string,
+  ): Promise<void>;
+  setItemRole(
+    orgId: string,
+    orgUserId: string,
+    contentId: string,
+    contentType: ContentType,
+    roleKey: string,
+    assignedBy: string,
+  ): Promise<void>;
+  removeItemRole(
+    orgId: string,
+    orgUserId: string,
+    contentId: string,
+  ): Promise<RoleAssignment | null>;
+  countHolders(orgId: string, roleKey: string, contentType?: ContentType | 'org'): Promise<number>;
+  holderCounts(orgId: string): Promise<Record<string, number>>;
+  ownerOrgUserId(orgId: string): Promise<string | null>;
+  roleKeyUsage(): Promise<
+    { orgId: string; roleKey: string; level: string; count: number; stored: boolean }[]
+  >;
+  lock(keys: string[]): Promise<void>;
 }
 
 export interface GrantReader {
   holdsAnyGrant(orgId: string, orgUserId: string): Promise<boolean>;
+  communityMembersAmong(
+    orgId: string,
+    communityId: string,
+    orgUserIds: string[],
+  ): Promise<string[]>;
 }
 
-export interface TeamRow extends OrgUserProfile {
-  status: OrgUser['status'];
-  joinedAt: Date;
-  invitedAt: Date | null;
-  orgRoleKey: string | null;
-  inviteRoleKey: string | null;
-  items: { contentId: string; contentType: ContentType; title: string; roleKey: string }[];
-}
-
-export interface MembersRepository {
-  teamRows(orgId: string, memberRoleKey: string): Promise<TeamRow[]>;
-}
+export type ContentItemReader = Pick<ContentServicePort, 'listContent' | 'contentTypeOf'>;
 
 export type AuthOrganization = Pick<Organization, 'id' | 'name' | 'slug' | 'createdAt'>;
 

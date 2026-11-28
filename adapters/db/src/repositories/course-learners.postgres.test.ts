@@ -3,13 +3,16 @@ import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { genId } from "@headless-lms/core/shared/id";
 import { runMigrations } from "../migrate.js";
-import { DrizzleAdminRepository } from "./admin.js";
+import type { AdminReportServiceImpl } from "@headless-lms/core/reporting/admin";
+import type { Actor } from "@headless-lms/core/shared/actor";
+import { adminReportsOn } from "./reporting.testing.js";
 
 const url = process.env.TEST_DATABASE_URL;
 
 describe.skipIf(!url)("course learners on Postgres", () => {
   let pool: pg.Pool;
-  let admin: DrizzleAdminRepository;
+  let admin: AdminReportServiceImpl;
+  let system: Actor;
   const org = genId("organization");
   const course = genId("course");
   const people = {
@@ -53,7 +56,9 @@ describe.skipIf(!url)("course learners on Postgres", () => {
   beforeAll(async () => {
     await runMigrations(url!);
     pool = new pg.Pool({ connectionString: url });
-    admin = new DrizzleAdminRepository(drizzle(pool));
+    const reports = adminReportsOn(drizzle(pool));
+    admin = reports.admin;
+    system = reports.organizations.systemActor(org);
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
     await pool.query(
@@ -115,65 +120,84 @@ describe.skipIf(!url)("course learners on Postgres", () => {
   const names = (rows: { firstName: string | null }[]) => rows.map((row) => row.firstName);
 
   it("counts learners by grant status and totals the whole course", async () => {
-    const page = await admin.courseLearners(org, course, { page: 1, pageSize: 20 });
+    const page = await admin.courseLearners(course, { page: 1, pageSize: 20 }, system);
     expect(page?.counts).toEqual({ active: 3, expired: 1, revoked: 1 });
     expect(page?.total).toBe(5);
     expect(names(page!.rows)).toEqual(["Emma", "James", "Lucy", "Sarah", "Tom"]);
   });
 
   it("filters by grant status and totals that status, keeping every count", async () => {
-    const page = await admin.courseLearners(org, course, {
-      page: 1,
-      pageSize: 20,
-      status: "active",
-    });
+    const page = await admin.courseLearners(
+      course,
+      {
+        page: 1,
+        pageSize: 20,
+        status: "active",
+      },
+      system,
+    );
     expect(names(page!.rows)).toEqual(["Emma", "James", "Sarah"]);
     expect(page?.total).toBe(3);
     expect(page?.counts).toEqual({ active: 3, expired: 1, revoked: 1 });
   });
 
   it("counts only the learners the search matches", async () => {
-    const page = await admin.courseLearners(org, course, { page: 1, pageSize: 20, search: "lucy" });
+    const page = await admin.courseLearners(
+      course,
+      { page: 1, pageSize: 20, search: "lucy" },
+      system,
+    );
     expect(page?.counts).toEqual({ active: 0, expired: 0, revoked: 1 });
     expect(page?.total).toBe(1);
   });
 
   it("sorts by last activity, most recent first, learners without activity last", async () => {
-    const page = await admin.courseLearners(org, course, {
-      page: 1,
-      pageSize: 20,
-      sort: "-lastActivityAt",
-    });
+    const page = await admin.courseLearners(
+      course,
+      {
+        page: 1,
+        pageSize: 20,
+        sort: "-lastActivityAt",
+      },
+      system,
+    );
     expect(names(page!.rows).slice(0, 3)).toEqual(["James", "Sarah", "Tom"]);
     expect(page!.rows.slice(3).every((row) => row.lastActivityAt === null)).toBe(true);
   });
 
   it("sorts by progress and by grant date", async () => {
-    const byProgress = await admin.courseLearners(org, course, {
-      page: 1,
-      pageSize: 2,
-      sort: "-progress",
-    });
+    const byProgress = await admin.courseLearners(
+      course,
+      {
+        page: 1,
+        pageSize: 2,
+        sort: "-progress",
+      },
+      system,
+    );
     expect(names(byProgress!.rows)).toEqual(["Sarah", "Tom"]);
-    const newest = await admin.courseLearners(org, course, {
-      page: 1,
-      pageSize: 1,
-      sort: "-grantedAt",
-    });
+    const newest = await admin.courseLearners(
+      course,
+      {
+        page: 1,
+        pageSize: 1,
+        sort: "-grantedAt",
+      },
+      system,
+    );
     expect(names(newest!.rows)).toEqual(["Lucy"]);
   });
 
   it("lists as grant candidates only the students without active access to the course", async () => {
     const page = await admin.listStudents(
-      org,
       { page: 1, pageSize: 20, sort: "name", withoutAccessTo: course },
-      "member",
+      system,
     );
     expect(names(page.rows)).toEqual(["Lucy", "Tom"]);
   });
 
   it("gives a revoked grant's revoke date and none for the others", async () => {
-    const page = await admin.courseLearners(org, course, { page: 1, pageSize: 20 });
+    const page = await admin.courseLearners(course, { page: 1, pageSize: 20 }, system);
     const lucy = page!.rows.find((row) => row.id === people.lucy);
     expect(lucy?.status).toBe("revoked");
     expect(lucy?.revokedAt).toBe("2026-05-06T12:00:00.000Z");

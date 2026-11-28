@@ -4,25 +4,36 @@
 // column of their own in the domain type (mirrors the `Entitlement` shape) —
 // `AutomationRun` is the one exception, since it's the run's own `orgId`
 // field the service reads back off `handle`'s event.
-import { and, arrayContains, asc, desc, eq, gte, ne, sql, type SQL } from "drizzle-orm";
+import { and, arrayContains, desc, eq, sql, type SQL } from "drizzle-orm";
 import type { DbExecutor } from "../client.js";
 import type {
   Automation,
   AutomationKind,
   AutomationRun,
   AutomationRunsQuery,
-  AutomationRunsRepository,
   AutomationsRepository,
+  ListedNotification,
   NewAutomation,
   NewAutomationRun,
+  NewDelivery,
+  NewNotification,
+  NotificationPage,
   Page,
+  UnreadCounts,
   UpdateAutomationInput,
 } from "@headless-lms/core/automations";
-import type { ScheduledAutomation } from "@headless-lms/core/types";
-import { automations, automationRuns } from "../schema/index.js";
+import type {
+  Delivery,
+  NotificationFilter,
+  ScheduledAutomation,
+  StoredNotification,
+} from "@headless-lms/core/types";
+import { automations } from "../schema/index.js";
 import type { Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import { translateDbErrors } from "./pg-errors.js";
+import * as notificationQueries from "./automations/notifications.js";
+import * as runQueries from "./automations/runs.js";
 
 const automationSelection = {
   orgId: automations.orgId,
@@ -201,115 +212,20 @@ export class DrizzleAutomationsRepository implements AutomationsRepository {
     }
     return schedules;
   }
-}
 
-const runSelection = {
-  id: automationRuns.id,
-  orgId: automationRuns.orgId,
-  automationId: automationRuns.automationId,
-  trigger: automationRuns.trigger,
-  eventId: automationRuns.eventId,
-  event: automationRuns.event,
-  status: automationRuns.status,
-  actionResults: automationRuns.actionResults,
-  startedAt: automationRuns.startedAt,
-  finishedAt: automationRuns.finishedAt,
-  createdAt: automationRuns.createdAt,
-  updatedAt: automationRuns.updatedAt,
-};
-
-interface RunRow {
-  id: string;
-  orgId: string;
-  automationId: string;
-  trigger: string;
-  eventId: string;
-  event: AutomationRun["event"];
-  status: AutomationRun["status"];
-  actionResults: AutomationRun["actionResults"];
-  startedAt: Date;
-  finishedAt: Date | null;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-function toAutomationRun(row: RunRow): AutomationRun {
-  return {
-    id: row.id,
-    orgId: row.orgId,
-    automationId: row.automationId,
-    trigger: row.trigger,
-    eventId: row.eventId,
-    event: row.event,
-    status: row.status,
-    actionResults: row.actionResults,
-    startedAt: row.startedAt,
-    finishedAt: row.finishedAt,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  };
-}
-
-// Sortable columns by the client-facing field name. `-field` = desc.
-const sortColumns = {
-  startedAt: automationRuns.startedAt,
-  finishedAt: automationRuns.finishedAt,
-  status: automationRuns.status,
-} as const;
-
-export class DrizzleAutomationRunsRepository implements AutomationRunsRepository {
-  constructor(
-    private readonly db: DbExecutor,
-    private readonly logger: Logger = noopLogger,
-  ) {}
-
-  async insert(orgId: string, run: NewAutomationRun): Promise<AutomationRun | null> {
-    const [inserted] = await this.db
-      .insert(automationRuns)
-      .values({
-        orgId,
-        automationId: run.automationId,
-        trigger: run.trigger,
-        eventId: run.event.id,
-        event: run.event,
-        status: run.status,
-        actionResults: run.actionResults,
-        startedAt: run.startedAt,
-        finishedAt: run.finishedAt,
-      })
-      // A redelivered trigger event hits the unique (org, automation, event) index; no row comes back.
-      .onConflictDoNothing({
-        target: [automationRuns.orgId, automationRuns.automationId, automationRuns.eventId],
-      })
-      .returning(runSelection);
-    return inserted ? toAutomationRun(inserted) : null;
+  insertRun(orgId: string, run: NewAutomationRun): Promise<AutomationRun | null> {
+    return runQueries.insertRun(this.db, orgId, run);
   }
 
-  async findById(orgId: string, id: string): Promise<AutomationRun | null> {
-    const [row] = await this.db
-      .select(runSelection)
-      .from(automationRuns)
-      .where(and(eq(automationRuns.orgId, orgId), eq(automationRuns.id, id)))
-      .limit(1);
-    return row ? toAutomationRun(row) : null;
+  findRunById(orgId: string, id: string): Promise<AutomationRun | null> {
+    return runQueries.findRunById(this.db, orgId, id);
   }
 
-  async restart(orgId: string, id: string, startedAt: Date): Promise<AutomationRun | null> {
-    const [restarted] = await this.db
-      .update(automationRuns)
-      .set({ status: "running", actionResults: [], startedAt, finishedAt: null })
-      .where(
-        and(
-          eq(automationRuns.orgId, orgId),
-          eq(automationRuns.id, id),
-          ne(automationRuns.status, "running"),
-        ),
-      )
-      .returning(runSelection);
-    return restarted ? toAutomationRun(restarted) : null;
+  restartRun(orgId: string, id: string, startedAt: Date): Promise<AutomationRun | null> {
+    return runQueries.restartRun(this.db, orgId, id, startedAt);
   }
 
-  async recordOutcome(
+  recordRunOutcome(
     orgId: string,
     id: string,
     outcome: {
@@ -318,96 +234,89 @@ export class DrizzleAutomationRunsRepository implements AutomationRunsRepository
       finishedAt: Date;
     },
   ): Promise<AutomationRun | null> {
-    const [updated] = await this.db
-      .update(automationRuns)
-      .set({
-        status: outcome.status,
-        actionResults: outcome.actionResults,
-        finishedAt: outcome.finishedAt,
-      })
-      .where(and(eq(automationRuns.orgId, orgId), eq(automationRuns.id, id)))
-      .returning(runSelection);
-    return updated ? toAutomationRun(updated) : null;
+    return runQueries.recordRunOutcome(this.db, orgId, id, outcome);
   }
 
-  async list(
+  listRuns(
     orgId: string,
     automationId: string,
     query: AutomationRunsQuery,
   ): Promise<Page<AutomationRun>> {
-    const conditions: SQL[] = [
-      eq(automationRuns.orgId, orgId),
-      eq(automationRuns.automationId, automationId),
-    ];
-    if (query.status) {
-      conditions.push(eq(automationRuns.status, query.status));
-    }
-    const where = and(...conditions);
-
-    // Sort: `-field` for descending; default to most-recently started first.
-    let orderBy: SQL;
-    if (query.sort) {
-      const isDesc = query.sort.startsWith("-");
-      const field = (isDesc ? query.sort.slice(1) : query.sort) as keyof typeof sortColumns;
-      const col = sortColumns[field] ?? automationRuns.startedAt;
-      orderBy = isDesc ? desc(col) : asc(col);
-    } else {
-      orderBy = desc(automationRuns.startedAt);
-    }
-
-    const offset = (query.page - 1) * query.pageSize;
-
-    const rows = await this.db
-      .select(runSelection)
-      .from(automationRuns)
-      .where(where)
-      .orderBy(orderBy)
-      .limit(query.pageSize)
-      .offset(offset);
-
-    const [{ total } = { total: 0 }] = await this.db
-      .select({ total: sql<number>`cast(count(*) as int)` })
-      .from(automationRuns)
-      .where(where);
-
-    return {
-      rows: rows.map(toAutomationRun),
-      total,
-      page: query.page,
-      pageSize: query.pageSize,
-    };
+    return runQueries.listRuns(this.db, orgId, automationId, query);
   }
 
-  async recentRecipients(
+  recentRecipients(
     orgId: string,
     automationId: string,
     chatId: string,
     since: Date,
   ): Promise<string[]> {
-    const rows = await this.db
-      .select({
-        actionResults: automationRuns.actionResults,
-      })
-      .from(automationRuns)
-      .where(
-        and(
-          eq(automationRuns.orgId, orgId),
-          eq(automationRuns.automationId, automationId),
-          eq(automationRuns.status, "completed"),
-          gte(automationRuns.finishedAt, since),
-          sql`${automationRuns.event}->'data'->>'chatId' = ${chatId}`,
-        ),
-      );
-    const ids: string[] = [];
-    for (const row of rows) {
-      for (const result of row.actionResults) {
-        if (result.recipients) {
-          ids.push(...result.recipients);
-        }
-      }
-    }
-    return [...new Set(ids)];
+    return runQueries.recentRecipients(this.db, orgId, automationId, chatId, since);
+  }
+
+  insertNotifications(
+    orgId: string,
+    rows: NewNotification[],
+    deliveries: NewDelivery[],
+  ): Promise<void> {
+    return notificationQueries.insertNotifications(this.db, orgId, rows, deliveries);
+  }
+
+  pendingDeliveriesForEvent(orgId: string, sourceEventId: string): Promise<{ id: string }[]> {
+    return notificationQueries.pendingDeliveriesForEvent(this.db, orgId, sourceEventId);
+  }
+
+  findDelivery(
+    orgId: string,
+    deliveryId: string,
+  ): Promise<{ delivery: Delivery; notification: StoredNotification } | null> {
+    return notificationQueries.findDelivery(this.db, orgId, deliveryId);
+  }
+
+  markDeliverySent(orgId: string, deliveryId: string, at: Date): Promise<void> {
+    return notificationQueries.markDeliverySent(this.db, orgId, deliveryId, at);
+  }
+
+  recordDeliveryError(orgId: string, deliveryId: string, error: string): Promise<void> {
+    return notificationQueries.recordDeliveryError(this.db, orgId, deliveryId, error);
+  }
+
+  markDeliveryFailed(orgId: string, deliveryId: string, error: string): Promise<void> {
+    return notificationQueries.markDeliveryFailed(this.db, orgId, deliveryId, error);
+  }
+
+  listNotifications(
+    orgId: string,
+    userId: string,
+    filter: NotificationFilter,
+    page: { page: number; pageSize: number },
+  ): Promise<NotificationPage> {
+    return notificationQueries.listNotifications(this.db, orgId, userId, filter, page);
+  }
+
+  findNotification(
+    orgId: string,
+    userId: string,
+    notificationId: string,
+  ): Promise<ListedNotification | null> {
+    return notificationQueries.findNotification(this.db, orgId, userId, notificationId);
+  }
+
+  unreadCounts(orgId: string, userId: string, communityIds: string[]): Promise<UnreadCounts> {
+    return notificationQueries.unreadCounts(this.db, orgId, userId, communityIds);
+  }
+
+  markRead(orgId: string, userId: string, notificationId: string, at: Date): Promise<boolean> {
+    return notificationQueries.markRead(this.db, orgId, userId, notificationId, at);
+  }
+
+  markAllRead(
+    orgId: string,
+    userId: string,
+    filter: NotificationFilter,
+    at: Date,
+  ): Promise<number> {
+    return notificationQueries.markAllRead(this.db, orgId, userId, filter, at);
   }
 }
 translateDbErrors(DrizzleAutomationsRepository);
-translateDbErrors(DrizzleAutomationRunsRepository);

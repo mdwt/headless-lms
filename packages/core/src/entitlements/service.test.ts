@@ -3,6 +3,7 @@ import { EntitlementsServiceImpl } from './service.js';
 import type {
   EntitlementsRepository,
   EntitlementsUnitOfWork,
+  PeopleReader,
   PermissionHolders,
   SpaceMembersQuery,
   ContentReader,
@@ -127,7 +128,6 @@ function fakeRepo(over?: Partial<EntitlementsRepository>): EntitlementsRepositor
     listAccessibleContent: vi.fn().mockResolvedValue(['c1']),
     hasCommunityAccess,
     holdsAnyGrant: vi.fn().mockResolvedValue(false),
-    contentTypeOf: vi.fn().mockResolvedValue('course'),
     communitiesOpenedBy: vi.fn().mockResolvedValue([]),
     accessAmong: vi.fn(accessAmong),
     findSpaceMember,
@@ -164,9 +164,41 @@ function inviteLock(): SpaceRowLock {
 
 function fakeContent(over?: Partial<ContentReader>): ContentReader {
   return {
+    contentTypeOf: vi.fn(async (_orgId: string, id: string) =>
+      id.startsWith('evn_') ? ('event' as const) : ('course' as const),
+    ),
+    listContentTitles: vi.fn(async (_orgId: string, query: { ids?: string[] }) =>
+      (query.ids ?? []).map((id) => ({
+        id,
+        type: id.startsWith('b') ? ('bundle' as const) : ('course' as const),
+        title: `Title ${id}`,
+      })),
+    ),
     getSpace: vi.fn().mockResolvedValue(SPACE),
     listSpaces: vi.fn().mockResolvedValue([SPACE]),
     getEvent: vi.fn().mockResolvedValue(EVENT),
+    ...over,
+  };
+}
+
+function fakePeople(over?: Partial<PeopleReader>): PeopleReader {
+  return {
+    getOrgUserProfilesByIds: vi.fn(async (_orgId: string, ids: string[]) =>
+      [...new Set(ids)].map((id) => ({
+        id,
+        status: 'active' as const,
+        firstName: `First ${id}`,
+        lastName: `Last ${id}`,
+        email: `${id}@example.com`,
+        image: null,
+        displayName: null,
+        headline: null,
+        bio: null,
+        imageAssetOrgId: null,
+        imageAssetId: null,
+      })),
+    ),
+    listOrgUserIds: vi.fn().mockResolvedValue([]),
     ...over,
   };
 }
@@ -193,15 +225,17 @@ function build(
   content = fakeContent(),
   spaces?: SpaceRowLock,
   permissions = fakePermissions(),
+  people = fakePeople(),
 ) {
   const { uow, append, appended, lock } = fakeUow(repo, spaces);
   const svc = new EntitlementsServiceImpl({
     repo,
     content,
+    people,
     permissions,
     uow,
   });
-  return { svc, repo, content, append, appended, lock, permissions };
+  return { svc, repo, content, append, appended, lock, permissions, people };
 }
 
 describe('EntitlementsService', () => {
@@ -209,7 +243,7 @@ describe('EntitlementsService', () => {
     const { svc, repo, append } = build();
     const page = await svc.list({ page: 1, pageSize: 20 }, admin);
     expect(page.rows).toHaveLength(1);
-    expect(repo.list).toHaveBeenCalledWith('org-1', { page: 1, pageSize: 20 }, { people: false });
+    expect(repo.list).toHaveBeenCalledWith('org-1', { page: 1, pageSize: 20 });
     expect(append).not.toHaveBeenCalled();
   });
 
@@ -311,9 +345,11 @@ describe('EntitlementsService', () => {
 
   it('revokes a grant to a bundle without reading a content type', async () => {
     const bundleGrant = { ...SAMPLE, id: 'e2', contentId: null, bundleId: 'b1' };
-    const { svc, repo } = build(fakeRepo({ lockGrant: vi.fn().mockResolvedValue(bundleGrant) }));
+    const { svc, repo, content } = build(
+      fakeRepo({ lockGrant: vi.fn().mockResolvedValue(bundleGrant) }),
+    );
     await svc.revoke({ orgUserId: 's1', bundleId: 'b1' }, admin);
-    expect(repo.contentTypeOf).not.toHaveBeenCalled();
+    expect(content.contentTypeOf).not.toHaveBeenCalled();
     expect(repo.lockGrant).toHaveBeenCalledWith('org-1', {
       orgUserId: 's1',
       contentId: null,
@@ -368,10 +404,22 @@ describe('EntitlementsService', () => {
     expect(await svc.hasAccess('org-1', 'nobody', 'c1')).toBe(false);
   });
 
-  it('lists accessible content through the repository, passing the type filter', async () => {
-    const { svc, repo } = build();
-    expect(await svc.listAccessibleContent('org-1', 's1', 'course')).toEqual(['c1']);
-    expect(repo.listAccessibleContent).toHaveBeenCalledWith('org-1', 's1', 'course');
+  it('lists accessible content through the repository, keeping the type asked through content', async () => {
+    const content = fakeContent({
+      listContentTitles: vi.fn().mockResolvedValue([{ id: 'c2', type: 'download', title: 'Kit' }]),
+    });
+    const { svc, repo } = build(
+      fakeRepo({ listAccessibleContent: vi.fn().mockResolvedValue(['c1', 'c2']) }),
+      content,
+    );
+    expect(await svc.listAccessibleContent('org-1', 's1')).toEqual(['c1', 'c2']);
+    expect(content.listContentTitles).not.toHaveBeenCalled();
+    expect(await svc.listAccessibleContent('org-1', 's1', 'download')).toEqual(['c2']);
+    expect(repo.listAccessibleContent).toHaveBeenCalledWith('org-1', 's1');
+    expect(content.listContentTitles).toHaveBeenCalledWith('org-1', {
+      ids: ['c1', 'c2'],
+      type: ['download'],
+    });
   });
 });
 
@@ -386,6 +434,7 @@ describe('logging', () => {
     const svc = new EntitlementsServiceImpl({
       repo,
       content: fakeContent(),
+      people: fakePeople(),
       permissions: fakePermissions(),
       uow,
       logger,
@@ -1014,6 +1063,7 @@ describe('space member transitions', () => {
     const svc = new EntitlementsServiceImpl({
       repo,
       content: fakeContent(),
+      people: fakePeople(),
       permissions: fakePermissions(),
       uow,
     });
@@ -1186,7 +1236,10 @@ describe('permission checks', () => {
 
   it('refuses grant and revoke on content that is not an event before saying whether it exists', async () => {
     for (const type of ['course', null] as const) {
-      const { svc } = build(fakeRepo({ contentTypeOf: vi.fn().mockResolvedValue(type) }));
+      const { svc } = build(
+        fakeRepo(),
+        fakeContent({ contentTypeOf: vi.fn().mockResolvedValue(type) }),
+      );
       await expect(svc.grant(input, nobody)).rejects.toBeInstanceOf(ForbiddenError);
       await expect(svc.revoke({ orgUserId: 's1', contentId: 'c1' }, nobody)).rejects.toBeInstanceOf(
         ForbiddenError,
@@ -1205,7 +1258,7 @@ describe('permission checks', () => {
   });
 
   it('names the people on grant rows only for an actor who may see them', async () => {
-    const { svc, repo } = build();
+    const { svc, people } = build();
     const query = { page: 1, pageSize: 20 };
     const reader = actorWith({ orgId: 'org-1', org: ['access:read'] });
     const instructor = actorWith({
@@ -1214,17 +1267,133 @@ describe('permission checks', () => {
       content: { crs_1: ['progress:read'] },
     });
     const peopleReader = actorWith({ orgId: 'org-1', org: ['access:read', 'people:read'] });
-    await svc.list(query, reader);
-    await svc.list({ ...query, contentId: 'crs_1' }, reader);
-    await svc.list({ ...query, contentId: 'crs_1' }, instructor);
-    await svc.list(query, instructor);
-    await svc.list(query, peopleReader);
-    expect(vi.mocked(repo.list).mock.calls.map((call) => call[2])).toEqual([
-      { people: false },
-      { people: false },
-      { people: true },
-      { people: false },
-      { people: true },
+    const named = async (q: typeof query & { contentId?: string }, actor: Actor) =>
+      (await svc.list(q, actor)).rows[0]?.firstName ?? null;
+    expect([
+      await named(query, reader),
+      await named({ ...query, contentId: 'crs_1' }, reader),
+      await named({ ...query, contentId: 'crs_1' }, instructor),
+      await named(query, instructor),
+      await named(query, peopleReader),
+    ]).toEqual([null, null, 'First s1', null, 'First s1']);
+    expect(people.getOrgUserProfilesByIds).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads the people and the titles of a page in one call each', async () => {
+    const rows = [
+      SAMPLE,
+      { ...SAMPLE, id: 'e2', contentId: null, bundleId: 'b1' },
+      { ...SAMPLE, id: 'e3', orgUserId: 's2' },
+    ];
+    const { svc, people, content } = build(
+      fakeRepo({ list: vi.fn().mockResolvedValue({ rows, total: 3, page: 1, pageSize: 20 }) }),
+    );
+    const reader = actorWith({ orgId: 'org-1', org: ['access:read', 'people:read'] });
+    const page = await svc.list({ page: 1, pageSize: 20 }, reader);
+    expect(page.rows.map((row) => [row.id, row.firstName, row.target])).toEqual([
+      ['e1', 'First s1', { type: 'course', title: 'Title c1' }],
+      ['e2', 'First s1', { type: 'bundle', title: 'Title b1' }],
+      ['e3', 'First s2', { type: 'course', title: 'Title c1' }],
+    ]);
+    expect(people.getOrgUserProfilesByIds).toHaveBeenCalledTimes(1);
+    expect(people.getOrgUserProfilesByIds).toHaveBeenCalledWith('org-1', ['s1', 's1', 's2']);
+    expect(content.listContentTitles).toHaveBeenCalledTimes(1);
+    expect(content.listContentTitles).toHaveBeenCalledWith('org-1', { ids: ['c1', 'b1'] });
+  });
+
+  it('shows an invited holder by the invite email only', async () => {
+    const { svc } = build(
+      fakeRepo(),
+      fakeContent(),
+      undefined,
+      fakePermissions(),
+      fakePeople({
+        getOrgUserProfilesByIds: vi.fn().mockResolvedValue([
+          {
+            id: 's1',
+            status: 'invited',
+            firstName: null,
+            lastName: null,
+            email: 'invite@example.com',
+            image: null,
+            displayName: null,
+            headline: null,
+            bio: null,
+            imageAssetOrgId: null,
+            imageAssetId: null,
+          },
+        ]),
+      }),
+    );
+    const reader = actorWith({ orgId: 'org-1', org: ['access:read', 'people:read'] });
+    const [row] = (await svc.list({ page: 1, pageSize: 20 }, reader)).rows;
+    expect(row).toMatchObject({ firstName: null, lastName: null, email: 'invite@example.com' });
+  });
+
+  it('searches holders through organizations and titles through content, holders only for an actor who may see people', async () => {
+    const people = fakePeople({ listOrgUserIds: vi.fn().mockResolvedValue(['s1']) });
+    const content = fakeContent({
+      listContentTitles: vi.fn(async (_orgId: string, query: { ids?: string[] }) =>
+        query.ids ? [] : [{ id: 'c9', type: 'course' as const, title: 'Pottery' }],
+      ),
+    });
+    const { svc, repo } = build(fakeRepo(), content, undefined, fakePermissions(), people);
+    const reader = actorWith({ orgId: 'org-1', org: ['access:read'] });
+    const peopleReader = actorWith({ orgId: 'org-1', org: ['access:read', 'people:read'] });
+    await svc.list({ page: 1, pageSize: 20, search: ' emma ' }, peopleReader);
+    await svc.list({ page: 1, pageSize: 20, search: 'emma' }, reader);
+    expect(people.listOrgUserIds).toHaveBeenCalledTimes(1);
+    expect(people.listOrgUserIds).toHaveBeenCalledWith('org-1', { search: 'emma' });
+    expect(content.listContentTitles).toHaveBeenCalledWith('org-1', { search: 'emma' });
+    expect(vi.mocked(repo.list).mock.calls.map((call) => call[1])).toEqual([
+      { page: 1, pageSize: 20, search: { orgUserIds: ['s1'], targetIds: ['c9'] } },
+      { page: 1, pageSize: 20, search: { orgUserIds: [], targetIds: ['c9'] } },
+    ]);
+  });
+
+  it('filters by type through the ids content gives for it', async () => {
+    const content = fakeContent({
+      listContentTitles: vi.fn(async (_orgId: string, query: { ids?: string[] }) =>
+        query.ids ? [] : [{ id: 'evn_1', type: 'event' as const, title: 'Open Studio' }],
+      ),
+    });
+    const { svc, repo } = build(fakeRepo(), content);
+    await svc.list({ page: 1, pageSize: 20, type: 'event' }, admin);
+    expect(content.listContentTitles).toHaveBeenCalledWith('org-1', { type: ['event'] });
+    expect(repo.list).toHaveBeenCalledWith('org-1', {
+      page: 1,
+      pageSize: 20,
+      targetIds: ['evn_1'],
+    });
+  });
+
+  it('sorts by holder in the order organizations gives and by title in the order content gives', async () => {
+    const people = fakePeople({ listOrgUserIds: vi.fn().mockResolvedValue(['s2', 's1']) });
+    const content = fakeContent({
+      listContentTitles: vi.fn(async (_orgId: string, query: { ids?: string[] }) =>
+        query.ids
+          ? []
+          : [
+              { id: 'b1', type: 'bundle' as const, title: 'Apron' },
+              { id: 'c1', type: 'course' as const, title: 'Clay' },
+            ],
+      ),
+    });
+    const { svc, repo } = build(fakeRepo(), content, undefined, fakePermissions(), people);
+    const peopleReader = actorWith({ orgId: 'org-1', org: ['access:read', 'people:read'] });
+    const reader = actorWith({ orgId: 'org-1', org: ['access:read'] });
+    await svc.list({ page: 1, pageSize: 20, sort: '-lastName' }, peopleReader);
+    await svc.list({ page: 1, pageSize: 20, sort: 'contentTitle' }, reader);
+    await svc.list({ page: 1, pageSize: 20, sort: '-contentTitle' }, reader);
+    await svc.list({ page: 1, pageSize: 20, sort: '-email' }, reader);
+    await svc.list({ page: 1, pageSize: 20, sort: 'expiresAt' }, reader);
+    expect(people.listOrgUserIds).toHaveBeenCalledWith('org-1', { sort: '-lastName' });
+    expect(vi.mocked(repo.list).mock.calls.map((call) => call[1])).toEqual([
+      { page: 1, pageSize: 20, order: { orgUserIds: ['s2', 's1'] } },
+      { page: 1, pageSize: 20, order: { targetIds: ['b1', 'c1'] } },
+      { page: 1, pageSize: 20, order: { targetIds: ['c1', 'b1'] } },
+      { page: 1, pageSize: 20, sort: '-grantedAt' },
+      { page: 1, pageSize: 20, sort: 'expiresAt' },
     ]);
   });
 
@@ -1239,16 +1408,14 @@ describe('permission checks', () => {
       ForbiddenError,
     );
     await expect(svc.list(query, james)).rejects.toBeInstanceOf(ForbiddenError);
-    expect(repo.list).toHaveBeenCalledWith(
-      'org-1',
-      { ...query, contentId: 'crs_1' },
-      { people: true },
-    );
+    expect(repo.list).toHaveBeenCalledWith('org-1', { ...query, contentId: 'crs_1' });
   });
 
   it('refuses progress:read on the org for an item that is not a course', async () => {
-    const repo = fakeRepo({ contentTypeOf: vi.fn().mockResolvedValue('download') });
-    const { svc } = build(repo);
+    const { svc } = build(
+      fakeRepo(),
+      fakeContent({ contentTypeOf: vi.fn().mockResolvedValue('download') }),
+    );
     const viewer = actorWith({ orgId: 'org-1', org: ['progress:read'] });
     await expect(
       svc.list({ page: 1, pageSize: 20, contentId: 'dl_1' }, viewer),
@@ -1425,7 +1592,6 @@ describe('grants to an event', () => {
 
   function eventRepo(over?: Partial<EntitlementsRepository>) {
     return fakeRepo({
-      contentTypeOf: vi.fn().mockResolvedValue('event'),
       hasAccess: vi.fn().mockResolvedValue(false),
       lockGrant: vi.fn().mockResolvedValue(null),
       insert: vi.fn(async (_orgId, input) => ({
@@ -1481,7 +1647,10 @@ describe('grants to an event', () => {
 
     it('answers 404 on the event routes for an id that is no event', async () => {
       for (const type of [null, 'course'] as const) {
-        const { svc } = build(eventRepo({ contentTypeOf: vi.fn().mockResolvedValue(type) }));
+        const { svc } = build(
+          eventRepo(),
+          fakeContent({ contentTypeOf: vi.fn().mockResolvedValue(type) }),
+        );
         await expect(
           svc.grant({ ...register, contentType: 'event' }, james),
         ).rejects.toBeInstanceOf(NotFoundError);
@@ -1778,7 +1947,6 @@ describe('grants to an event', () => {
   describe('on the event routes', () => {
     it('answers 404 when the id is not an event, before any grant or revoke', async () => {
       const repo = fakeRepo({
-        contentTypeOf: vi.fn().mockResolvedValue('course'),
         lockGrant: vi.fn().mockResolvedValue(SAMPLE),
       });
       const { svc, append } = build(repo);
@@ -1793,7 +1961,10 @@ describe('grants to an event', () => {
     });
 
     it('answers 404 for an id that does not exist', async () => {
-      const { svc } = build(fakeRepo({ contentTypeOf: vi.fn().mockResolvedValue(null) }));
+      const { svc } = build(
+        fakeRepo(),
+        fakeContent({ contentTypeOf: vi.fn().mockResolvedValue(null) }),
+      );
       await expect(svc.grant({ ...addEmma, contentType: 'event' }, sarah)).rejects.toBeInstanceOf(
         NotFoundError,
       );

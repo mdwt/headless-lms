@@ -63,7 +63,15 @@ import type {
 } from './model.js';
 import type { MemberReportRepository, MemberReportService } from './ports.js';
 import { eventCalendar } from './calendar.js';
-import { attendeeFace, attendeeView, type EventFaces } from '../events/index.js';
+import {
+  attendeeFace,
+  attendeeView,
+  orgImageAssetId,
+  peopleById,
+  shownName,
+  type EventFaces,
+} from '../events/index.js';
+import type { OrgUserPerson } from '../../organizations/index.js';
 
 function refKey(ref: SubjectRef): string {
   return `${ref.type}:${ref.id}`;
@@ -114,7 +122,10 @@ type MemberContent = Pick<
   | 'eventFilesFor'
 >;
 
-type MemberPeople = Pick<OrganizationService, 'systemActor' | 'permissionsOfMany' | 'holders'>;
+type MemberPeople = Pick<
+  OrganizationService,
+  'systemActor' | 'permissionsOfMany' | 'holders' | 'getOrgUserProfilesByIds' | 'listOrgUserIds'
+>;
 
 type Owner = 'course' | 'download' | 'community' | 'event';
 
@@ -329,14 +340,14 @@ export class MemberReportServiceImpl implements MemberReportService {
     ]);
     const actorIds = [...new Set(rows.flatMap((row) => row.actorId ?? []))];
     const [people, discussionTitles, contentTitles] = await Promise.all([
-      this.repo.people(orgId, actorIds),
+      peopleById(this.people, orgId, actorIds),
       this.titles.discussion.titlesFor(refs, actor),
       this.titles.content.titlesFor(refs, actor),
     ]);
     const titles = { ...contentTitles, ...discussionTitles };
-    const personById = new Map(people.map((person) => [person.orgUserId, person]));
     return rows.map((row) => {
-      const person = row.actorId ? personById.get(row.actorId) : undefined;
+      const person = row.actorId ? people.get(row.actorId) : undefined;
+      const imageAssetId = orgImageAssetId(orgId, person);
       const community = row.communityId ? titles[`community:${row.communityId}`] : undefined;
       const space = row.spaceId ? titles[`space:${row.spaceId}`] : undefined;
       return {
@@ -352,10 +363,10 @@ export class MemberReportServiceImpl implements MemberReportService {
         space: row.spaceId && space ? { id: row.spaceId, name: space.title } : null,
         actor: person
           ? {
-              orgUserId: person.orgUserId,
-              name: person.displayName,
-              imageUrl: person.imageAssetId
-                ? this.fileUrls.publicImage(orgId, person.orgUserId, person.imageAssetId)
+              orgUserId: person.id,
+              name: shownName(person),
+              imageUrl: imageAssetId
+                ? this.fileUrls.publicImage(orgId, person.id, imageAssetId)
                 : null,
             }
           : null,
@@ -518,10 +529,16 @@ export class MemberReportServiceImpl implements MemberReportService {
         : Promise.resolve([]),
     ]);
     const leaves = new Set(direct);
+    const persons = await peopleById(
+      this.people,
+      actor.orgId,
+      Object.values(faces).flatMap((entry) => entry.rows.map((row) => row.orgUserId)),
+    );
     return seen.map((item) =>
       this.eventSummary(
         item,
         faces[item.event.id] ?? { total: 0, rows: [] },
+        persons,
         leaves.has(item.event.id),
         actor,
         now,
@@ -532,6 +549,7 @@ export class MemberReportServiceImpl implements MemberReportService {
   private eventSummary(
     seen: SeenEvent,
     faces: EventFaces,
+    persons: Map<string, OrgUserPerson>,
     canLeave: boolean,
     actor: Actor,
     now: Date,
@@ -567,7 +585,9 @@ export class MemberReportServiceImpl implements MemberReportService {
         replay: event.settings.replay,
       },
       attendeeCount,
-      attendees: faces.rows.map((row) => attendeeFace(actor.orgId, row, this.fileUrls)),
+      attendees: faces.rows.map((row) =>
+        attendeeFace(actor.orgId, row, persons.get(row.orgUserId), this.fileUrls),
+      ),
       placesLeft: capacity === null ? null : Math.max(capacity - attendeeCount, 0),
       viewer: {
         attending,
@@ -633,9 +653,16 @@ export class MemberReportServiceImpl implements MemberReportService {
       throw new NotFoundError('Event', eventId);
     }
     const page = await this.repo.eventAttendees(actor.orgId, eventId, query);
+    const persons = await peopleById(
+      this.people,
+      actor.orgId,
+      page.rows.map((row) => row.orgUserId),
+    );
     return {
       ...page,
-      rows: page.rows.map((row) => attendeeView(actor.orgId, row, this.fileUrls)),
+      rows: page.rows.map((row) =>
+        attendeeView(actor.orgId, row, persons.get(row.orgUserId), this.fileUrls),
+      ),
     };
   }
 
@@ -652,23 +679,40 @@ export class MemberReportServiceImpl implements MemberReportService {
     if (!community) {
       throw new NotFoundError('Community', communityId);
     }
-    const readers = await this.people.holders(orgId, 'communities:read', communityId);
-    const page = await this.repo.directory(orgId, communityId, query, readers);
-    const permissions = await this.people.permissionsOfMany(
+    const search = query.search?.trim().toLowerCase();
+    const [readers, ordered] = await Promise.all([
+      this.people.holders(orgId, 'communities:read', communityId),
+      this.people.listOrgUserIds(orgId, { search, sort: 'displayName' }),
+    ]);
+    const searched = search ? await peopleById(this.people, orgId, ordered) : undefined;
+    const people = searched
+      ? ordered.filter((id) => shownName(searched.get(id))?.toLowerCase().includes(search!))
+      : ordered;
+    const page = await this.repo.directory(
       orgId,
-      page.rows.map((row) => row.orgUserId),
+      communityId,
+      { page: query.page, pageSize: query.pageSize, people },
+      readers,
     );
+    const [permissions, persons] = await Promise.all([
+      this.people.permissionsOfMany(orgId, page.rows),
+      searched ?? peopleById(this.people, orgId, page.rows),
+    ]);
     return {
       ...page,
-      rows: page.rows.map((row) => {
-        const held = permissions.get(row.orgUserId);
+      rows: page.rows.map((orgUserId) => {
+        const person = persons.get(orgUserId);
+        const imageAssetId = orgImageAssetId(orgId, person);
+        const held = permissions.get(orgUserId);
         const item = held?.roleOn(communityId);
         const org = held?.roleOn();
         return {
-          ...row,
-          imageUrl: row.imageAssetId
-            ? this.fileUrls.publicImage(orgId, row.orgUserId, row.imageAssetId)
-            : null,
+          orgUserId,
+          displayName: shownName(person),
+          headline: person?.headline ?? null,
+          bio: person?.bio ?? null,
+          imageAssetId,
+          imageUrl: imageAssetId ? this.fileUrls.publicImage(orgId, orgUserId, imageAssetId) : null,
           team: (item?.team ?? false) || (org?.team ?? false),
           roleName: item?.team ? item.name : org?.team ? org.name : null,
           opensEverySpace:

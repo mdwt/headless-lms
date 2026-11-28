@@ -4,7 +4,7 @@ import type { MemberReportRepository } from './ports.js';
 import type { EventAttendeeRow } from './model.js';
 import type { ContentServicePort, EventFile, EventView } from '../../content/index.js';
 import { createFileUrls } from '../../assets/index.js';
-import { actorWith } from '../../organizations/index.js';
+import { actorWith, type OrgUserPerson } from '../../organizations/index.js';
 import { ForbiddenError, NotFoundError } from '../../shared/errors.js';
 import { eventCalendar } from './calendar.js';
 
@@ -69,18 +69,28 @@ const FILE: EventFile = {
   url: 'https://signed.test/ast_slides?as=Slides.pdf',
 };
 
+const JAMES: OrgUserPerson = {
+  id: 'ou_james',
+  status: 'active',
+  firstName: 'James',
+  lastName: null,
+  email: 'james@example.com',
+  image: null,
+  displayName: null,
+  headline: null,
+  bio: null,
+  imageAssetOrgId: 'org_1',
+  imageAssetId: 'ast_james',
+};
+
 const ATTENDEES: EventAttendeeRow[] = [
   {
     orgUserId: 'ou_james',
-    displayName: 'James',
-    imageAssetId: 'ast_james',
     source: 'self',
     grantedAt: new Date('2026-05-02T09:00:00Z'),
   },
   {
     orgUserId: 'ou_lucy',
-    displayName: null,
-    imageAssetId: null,
     source: 'bundle',
     grantedAt: new Date('2026-05-03T09:00:00Z'),
   },
@@ -101,7 +111,6 @@ function build(world: World = {}) {
   const repo: MemberReportRepository = {
     directory: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
     spaceMemberCounts: async () => ({}),
-    people: async () => [],
     eventAttendees: vi.fn(async (_o: string, _e: string, page) => ({
       rows: attendees.slice(0, page.pageSize),
       total: attendees.length,
@@ -144,6 +153,9 @@ function build(world: World = {}) {
       systemActor: () => SYSTEM,
       holders: async () => [],
       permissionsOfMany: async () => new Map(),
+      getOrgUserProfilesByIds: async (_orgId: string, ids: string[]) =>
+        ids.flatMap((id) => (id === 'ou_james' ? [JAMES] : [])),
+      listOrgUserIds: async () => [],
     },
     notifications: {} as never,
     titles: {} as never,

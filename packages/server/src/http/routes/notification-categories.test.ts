@@ -13,7 +13,6 @@ import {
   OrgNotificationCategories,
 } from '@headless-lms/core/organizations';
 import type { Actor } from '@headless-lms/core/shared/actor';
-import { SettingsService, type SettingsRepository } from '@headless-lms/core/shared/settings';
 import type { Container } from '../../app/container.js';
 import { buildNotificationRegistries } from '../../app/notification-channels.js';
 import { registerAuth } from '../plugins/auth.js';
@@ -33,18 +32,18 @@ const ADMIN = actorWith({
 let actor: Actor = ADMIN;
 const rows = new Map<string, Record<string, unknown>>();
 
-const settingsRepo: SettingsRepository = {
-  find: async (orgId, scopeId, namespace) => {
-    const value = rows.get(`${orgId}:${namespace}:${scopeId}`);
-    return value ? [{ namespace: namespace ?? '', scopeId, value }] : [];
-  },
-  patch: async (orgId, namespace, scopeId, patch) => {
-    const key = `${orgId}:${namespace}:${scopeId}`;
-    const value = { ...(rows.get(key) ?? {}), ...(patch as Record<string, unknown>) };
-    rows.set(key, value);
-    return { namespace, scopeId, value };
-  },
-};
+function settingsOf(namespace: string) {
+  return {
+    findSettings: async (orgId: string, scopeId: string) =>
+      rows.get(`${orgId}:${namespace}:${scopeId}`) ?? null,
+    patchSettings: async (orgId: string, scopeId: string, patch: Record<string, unknown>) => {
+      const key = `${orgId}:${namespace}:${scopeId}`;
+      const value = { ...(rows.get(key) ?? {}), ...patch };
+      rows.set(key, value);
+      return value;
+    },
+  };
+}
 const registries = buildNotificationRegistries({
   declarations: NOTIFICATION_TYPES,
   defaults: { community: DEFAULT_COMMUNITY_CATEGORIES, org: DEFAULT_ORG_CATEGORIES },
@@ -53,7 +52,6 @@ const registries = buildNotificationRegistries({
   push: null,
   channels: [],
 });
-const settings = new SettingsService(settingsRepo);
 
 const container = {
   mcp: mcpEndpoints({
@@ -84,16 +82,16 @@ const container = {
   }),
   notificationCategories: {
     community: new CommunityNotificationCategories({
-      communities: {
+      repo: {
         findCommunityById: async (_orgId: string, id: string) =>
           id === 'cmy_1' ? ({ id } as never) : null,
+        ...settingsOf('content'),
       },
-      settings,
       types: registries.types,
       channels: registries.channels,
     }),
     org: new OrgNotificationCategories({
-      settings,
+      repo: settingsOf('organizations'),
       types: registries.types,
       channels: registries.channels,
     }),

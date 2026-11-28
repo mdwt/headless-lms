@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { OrgNotificationCategories } from './notification-categories.js';
-import { SettingsService, type SettingsRepository } from '../shared/settings.js';
 import { ForbiddenError, NotFoundError, ValidationError } from '../shared/errors.js';
 import { actorWith } from './testing.js';
 import type { NotificationCategory, NotificationTypeDeclaration } from '../types/index.js';
@@ -30,20 +29,18 @@ const DEFAULT: NotificationCategory[] = [
 
 function harness(configured = ['inApp', 'email']) {
   const rows = new Map<string, Record<string, unknown>>();
-  const repo: SettingsRepository = {
-    find: async (orgId, scopeId, namespace) => {
-      const value = rows.get(`${orgId}:${namespace}:${scopeId}`);
-      return value ? [{ namespace: namespace ?? '', scopeId, value }] : [];
-    },
-    patch: async (orgId, namespace, scopeId, patch) => {
-      const key = `${orgId}:${namespace}:${scopeId}`;
-      const value = { ...(rows.get(key) ?? {}), ...(patch as Record<string, unknown>) };
+  const settings = {
+    findSettings: async (orgId: string, scopeId: string) =>
+      rows.get(`${orgId}:organizations:${scopeId}`) ?? null,
+    patchSettings: async (orgId: string, scopeId: string, patch: Record<string, unknown>) => {
+      const key = `${orgId}:organizations:${scopeId}`;
+      const value = { ...(rows.get(key) ?? {}), ...patch };
       rows.set(key, value);
-      return { namespace, scopeId, value };
+      return value;
     },
   };
   const service = new OrgNotificationCategories({
-    settings: new SettingsService(repo),
+    repo: settings,
     types: {
       list: () => DECLARATIONS,
       get: (type) => DECLARATIONS.find((declaration) => declaration.type === type),

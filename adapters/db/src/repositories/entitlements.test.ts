@@ -229,25 +229,28 @@ describe("grants to an event", () => {
     expect(queries[0]!.values).toEqual(["entitlements:org-1:evn_1"]);
   });
 
-  it("lists and searches grants by the event title", async () => {
+  it("lists grants among the targets and holders it is given, reading only its own table", async () => {
     const { repo, queries } = capturingDb();
-    await repo.list(
-      "org-1",
-      { page: 1, pageSize: 20, search: "practice", type: "event" },
-      { people: true },
-    );
-    expect(queries[0]!.text).toContain('left join "events"');
-    expect(queries[0]!.text).toContain('"events"."title"');
-    expect(queries[1]!.text).toContain('left join "events"');
-  });
-
-  it("filters grants by the community type", async () => {
-    const { repo, queries } = capturingDb();
-    await repo.list("org-1", { page: 1, pageSize: 20, type: "community" }, { people: true });
-    for (const query of queries.slice(0, 2)) {
-      expect(query.text).toContain('"content_items"."type" = $');
-      expect(query.values).toContain("community");
+    await repo.list("org-1", {
+      page: 1,
+      pageSize: 20,
+      search: { orgUserIds: ["ou_1"], targetIds: ["evn_1"] },
+      targetIds: ["evn_1", "evn_2"],
+      order: { targetIds: ["evn_2", "evn_1"] },
+    });
+    expect(queries).toHaveLength(2);
+    for (const query of queries) {
+      expect(query.text).not.toMatch(
+        /"users"|"ba_user"|"org_users"|content_items|"events"|"bundles"/,
+      );
+      expect(query.values).toContainEqual(["evn_1", "evn_2"]);
+      expect(query.values).toContainEqual(["ou_1"]);
     }
+    expect(queries[0]!.text).toMatch(/unnest\(\$\d+::text\[\]\) with ordinality as listed/);
+    expect(queries[0]!.text).toMatch(
+      /order by listed\.position nulls last, "entitlements"\."id" asc/,
+    );
+    expect(queries[0]!.values).toContainEqual(["evn_2", "evn_1"]);
   });
 });
 

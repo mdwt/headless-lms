@@ -6,12 +6,10 @@ import type {
   AssetSource,
   AssetStatus,
   AssetsQuery,
-  ContentType,
   Logger,
   Page,
 } from "@headless-lms/core/types";
 import { assets } from "../schema/assets.js";
-import { contentItems } from "../schema/content.js";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import type { DbExecutor } from "../client.js";
 import { ConflictError } from "@headless-lms/core/shared/errors";
@@ -42,31 +40,6 @@ const SORT_COLUMNS = {
   size: assets.size,
   createdAt: assets.createdAt,
 } as const;
-
-function referenced(orgId: SQL, assetId: SQL): SQL {
-  return sql`(
-    exists (select 1 from user_profiles p where p.image_asset_org_id = ${orgId} and p.image_asset_id = ${assetId})
-    or exists (select 1 from posts p where p.org_id = ${orgId} and p.cover_asset_id = ${assetId})
-    or exists (select 1 from message_attachments ma where ma.org_id = ${orgId} and ma.asset_id = ${assetId})
-    or exists (select 1 from activity_assets aa where aa.org_id = ${orgId} and aa.asset_id = ${assetId})
-    or exists (select 1 from download_assets da where da.org_id = ${orgId} and da.asset_id = ${assetId})
-    or exists (select 1 from courses c where c.org_id = ${orgId} and c.thumbnail_asset_id = ${assetId})
-    or exists (select 1 from downloads d where d.org_id = ${orgId} and d.thumbnail_asset_id = ${assetId})
-    or exists (select 1 from communities c where c.org_id = ${orgId} and c.thumbnail_asset_id = ${assetId})
-    or exists (select 1 from spaces s where s.org_id = ${orgId} and ${assetId} in (s.cover_asset_id, s.background_asset_id, s.icon_asset_id))
-    or exists (select 1 from event_assets ea where ea.org_id = ${orgId} and ea.asset_id = ${assetId})
-    or exists (select 1 from events e where e.org_id = ${orgId} and e.thumbnail_asset_id = ${assetId})
-  )`;
-}
-
-function unreferencedMemberUploads(orgId: string, before: Date): SQL | undefined {
-  return and(
-    eq(assets.orgId, orgId),
-    eq(assets.source, "member"),
-    lt(assets.createdAt, before),
-    sql`not ${referenced(sql`${assets.orgId}`, sql`${assets.id}`)}`,
-  );
-}
 
 export class DrizzleAssetsRepository implements AssetsRepository {
   constructor(
@@ -204,11 +177,13 @@ export class DrizzleAssetsRepository implements AssetsRepository {
     }
   }
 
-  async listUnreferencedMemberUploads(orgId: string, before: Date): Promise<Asset[]> {
+  async listMemberUploadsBefore(orgId: string, before: Date): Promise<Asset[]> {
     const rows = await this.db
       .select()
       .from(assets)
-      .where(unreferencedMemberUploads(orgId, before))
+      .where(
+        and(eq(assets.orgId, orgId), eq(assets.source, "member"), lt(assets.createdAt, before)),
+      )
       .orderBy(asc(assets.createdAt));
     return rows.map(toAsset);
   }
@@ -222,15 +197,6 @@ export class DrizzleAssetsRepository implements AssetsRepository {
       .from(assets)
       .where(and(eq(assets.orgId, orgId), inArray(assets.key, keys)));
     return rows.map((r) => r.key);
-  }
-
-  async contentTypeOf(orgId: string, contentId: string): Promise<ContentType | null> {
-    const [row] = await this.db
-      .select({ type: contentItems.type })
-      .from(contentItems)
-      .where(and(eq(contentItems.orgId, orgId), eq(contentItems.id, contentId)))
-      .limit(1);
-    return row?.type ?? null;
   }
 }
 translateDbErrors(DrizzleAssetsRepository);

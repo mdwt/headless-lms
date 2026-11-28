@@ -8,7 +8,6 @@ import type {
   CourseView,
   DirectoryEntry,
   DirectoryQuery,
-  DirectoryRow,
   DownloadFile,
   DownloadView,
   EventAttendee,
@@ -77,15 +76,14 @@ export interface MemberReportRepository {
   directory(
     orgId: string,
     communityId: string,
-    query: DirectoryQuery,
+    query: DirectoryQuery & { people: string[] },
     readerIds: string[],
-  ): Promise<Page<DirectoryRow>>;
+  ): Promise<Page<string>>;
   spaceMemberCounts(
     orgId: string,
     communityId: string,
     excluding: string[],
   ): Promise<Record<string, number>>;
-  people(orgId: string, orgUserIds: string[]): Promise<DirectoryRow[]>;
   eventAttendees(
     orgId: string,
     eventId: string,

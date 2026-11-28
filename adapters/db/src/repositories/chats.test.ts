@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { DrizzleChatRepository } from "./chats.js";
+import { DrizzleDiscussionRepository } from "./discussion.js";
 
 const at = "2026-01-01T00:00:00.000Z";
 
@@ -19,10 +19,10 @@ function sequencedClient(answers: unknown[][][]) {
       return { rows, rowCount: rows.length };
     },
   };
-  return { statements, repo: new DrizzleChatRepository(drizzle({ client: client as never })) };
+  return { statements, repo: new DrizzleDiscussionRepository(drizzle({ client: client as never })) };
 }
 
-describe("DrizzleChatRepository.listForUser", () => {
+describe("DrizzleDiscussionRepository.listForUser", () => {
   it("reads each chat's last message through a lateral limit-1 join and pages the inbox", async () => {
     const chatRow = ["org1", "cht_1", "cmy_1", "direct", "open", "ou_1", null, null, at, at];
     const { repo, statements } = sequencedClient([
@@ -30,7 +30,7 @@ describe("DrizzleChatRepository.listForUser", () => {
       [[1]],
       [chatUserRow()],
     ]);
-    const page = await repo.listForUser("org1", "cmy_1", "ou_1", { page: 1, pageSize: 20 });
+    const page = await repo.listChatsForUser("org1", "cmy_1", "ou_1", { page: 1, pageSize: 20 });
     expect(page).toMatchObject({ total: 1, page: 1, pageSize: 20 });
     expect(page.rows).toHaveLength(1);
     expect(page.rows[0]).toMatchObject({
@@ -61,7 +61,7 @@ describe("DrizzleChatRepository.listForUser", () => {
       [[1]],
       [],
     ]);
-    await repo.listForUser("org1", "cmy_1", "ou_1", { page: 1, pageSize: 20 });
+    await repo.listChatsForUser("org1", "cmy_1", "ou_1", { page: 1, pageSize: 20 });
     const text = statements[0]!.text.replace(/\s+/g, " ");
     expect(text).toContain("and m.org_user_id <> $");
     expect(text).toContain("and m.deleted_at is null");
@@ -74,12 +74,12 @@ describe("DrizzleChatRepository.listForUser", () => {
       [[1]],
       [],
     ]);
-    const page = await repo.listForUser("org1", "cmy_1", "ou_1", { page: 1, pageSize: 20 });
+    const page = await repo.listChatsForUser("org1", "cmy_1", "ou_1", { page: 1, pageSize: 20 });
     expect(page.rows[0]?.lastMessage).toBeNull();
   });
 });
 
-describe("DrizzleChatRepository.listMessages", () => {
+describe("DrizzleDiscussionRepository.listMessages", () => {
   it("pages newest first with a count", async () => {
     const { repo, statements } = sequencedClient([[], [[3]]]);
     await expect(repo.listMessages("org1", "cht_1", { page: 2, pageSize: 2 })).resolves.toEqual({
@@ -99,7 +99,7 @@ describe("DrizzleChatRepository.listMessages", () => {
   });
 });
 
-describe("DrizzleChatRepository.reactionsOf", () => {
+describe("DrizzleDiscussionRepository.reactionsOf", () => {
   it("groups reaction counts by message and emoji for the whole page in one query", async () => {
     const { repo, statements } = sequencedClient([
       [
@@ -109,7 +109,7 @@ describe("DrizzleChatRepository.reactionsOf", () => {
       ],
     ]);
     await expect(
-      repo.reactionsOf("org1", ["msg_1", "msg_2", "msg_3", "msg_1"], "ou_1"),
+      repo.messageReactionsOf("org1", ["msg_1", "msg_2", "msg_3", "msg_1"], "ou_1"),
     ).resolves.toEqual({
       msg_1: { reactions: { "👍": 2, "🎉": 1 }, viewerReaction: "👍" },
       msg_3: { reactions: { "👍": 1 } },
@@ -123,15 +123,15 @@ describe("DrizzleChatRepository.reactionsOf", () => {
 
   it("skips the query for an empty page", async () => {
     const { repo, statements } = sequencedClient([]);
-    await expect(repo.reactionsOf("org1", [], "ou_1")).resolves.toEqual({});
+    await expect(repo.messageReactionsOf("org1", [], "ou_1")).resolves.toEqual({});
     expect(statements).toHaveLength(0);
   });
 });
 
-describe("DrizzleChatRepository.unreadFor", () => {
+describe("DrizzleDiscussionRepository.unreadFor", () => {
   it("counts others' standing messages after the person's read marker and reads the newest", async () => {
     const { repo, statements } = sequencedClient([[[3, "msg_9", "ou_2", "Latest"]]]);
-    await expect(repo.unreadFor("org1", "cht_1", "ou_1")).resolves.toEqual({
+    await expect(repo.chatUnreadFor("org1", "cht_1", "ou_1")).resolves.toEqual({
       count: 3,
       latest: { messageId: "msg_9", senderOrgUserId: "ou_2", body: "Latest" },
     });
@@ -153,7 +153,7 @@ describe("DrizzleChatRepository.unreadFor", () => {
 
   it("answers nothing unread when no message qualifies", async () => {
     const { repo } = sequencedClient([[]]);
-    await expect(repo.unreadFor("org1", "cht_1", "ou_1")).resolves.toEqual({
+    await expect(repo.chatUnreadFor("org1", "cht_1", "ou_1")).resolves.toEqual({
       count: 0,
       latest: null,
     });

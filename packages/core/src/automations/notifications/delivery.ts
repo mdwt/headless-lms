@@ -2,14 +2,17 @@ import type { DevicesService } from '../../identity/index.js';
 import { noopLogger } from '../../shared/logger.js';
 import type { ChannelRegistry, Logger } from '../../shared/ports.js';
 import type { ChannelRecipient, DeliveryDispatch, DeliveryResult } from '../../types/index.js';
-import type { DeliveryExecutor, NotificationsRepository } from '../ports.js';
+import type { AutomationsRepository, DeliveryExecutor } from '../ports.js';
 
 export const CHANNEL_NOT_CONFIGURED = 'channel not configured';
 export const NO_ADDRESS = 'no address';
 export const NOT_ACCEPTED = 'not accepted';
 
 export type NotificationDeliveryParams = {
-  repo: Pick<NotificationsRepository, 'findDelivery' | 'markSent' | 'recordError' | 'markFailed'>;
+  repo: Pick<
+    AutomationsRepository,
+    'findDelivery' | 'markDeliverySent' | 'recordDeliveryError' | 'markDeliveryFailed'
+  >;
   channels: Pick<ChannelRegistry, 'get'>;
   devices: Pick<DevicesService, 'removeDead'>;
   logger?: Logger;
@@ -52,7 +55,7 @@ export class NotificationDelivery implements DeliveryExecutor {
     };
     const channel = this.channels.get(delivery.channel);
     if (!channel) {
-      await this.repo.markFailed(d.orgId, d.deliveryId, CHANNEL_NOT_CONFIGURED);
+      await this.repo.markDeliveryFailed(d.orgId, d.deliveryId, CHANNEL_NOT_CONFIGURED);
       this.logger.warn('notification delivery failed: channel not configured', log);
       return;
     }
@@ -61,7 +64,7 @@ export class NotificationDelivery implements DeliveryExecutor {
     try {
       to = await channel.recipient(d.orgId, notification.userId);
       if (!to) {
-        await this.repo.markFailed(d.orgId, d.deliveryId, NO_ADDRESS);
+        await this.repo.markDeliveryFailed(d.orgId, d.deliveryId, NO_ADDRESS);
         this.logger.info('notification delivery failed: no address', log);
         return;
       }
@@ -69,11 +72,11 @@ export class NotificationDelivery implements DeliveryExecutor {
     } catch (err) {
       const error = messageOf(err);
       if (lastAttempt) {
-        await this.repo.markFailed(d.orgId, d.deliveryId, error);
+        await this.repo.markDeliveryFailed(d.orgId, d.deliveryId, error);
         this.logger.warn('notification delivery failed on its last attempt', { ...log, err });
         return;
       }
-      await this.repo.recordError(d.orgId, d.deliveryId, error);
+      await this.repo.recordDeliveryError(d.orgId, d.deliveryId, error);
       this.logger.warn('notification delivery attempt failed', { ...log, err });
       throw err;
     }
@@ -82,11 +85,11 @@ export class NotificationDelivery implements DeliveryExecutor {
     }
     if (!result.accepted) {
       const error = result.error ?? NOT_ACCEPTED;
-      await this.repo.markFailed(d.orgId, d.deliveryId, error);
+      await this.repo.markDeliveryFailed(d.orgId, d.deliveryId, error);
       this.logger.info('notification delivery failed: not accepted', { ...log, error });
       return;
     }
-    await this.repo.markSent(d.orgId, d.deliveryId, new Date());
+    await this.repo.markDeliverySent(d.orgId, d.deliveryId, new Date());
     this.logger.info('notification delivered', log);
   }
 }

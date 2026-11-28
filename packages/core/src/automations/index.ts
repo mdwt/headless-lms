@@ -39,7 +39,6 @@ export {
 export type {
   AutomationsService,
   AutomationsRepository,
-  AutomationRunsRepository,
   AutomationsUnitOfWork,
   AutomationDispatch,
   AutomationExecutor,
@@ -56,7 +55,6 @@ export type {
   NotificationPage,
   NotificationReads,
   RecipientRule,
-  NotificationsRepository,
   NotificationsService,
   UnreadCounts,
   WebhookRequest,

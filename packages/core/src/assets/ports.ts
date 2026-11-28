@@ -73,6 +73,14 @@ export interface AssetsService
   removeUnattached(orgId: string, now: Date): Promise<number>;
 }
 
+export interface ContentTypeReader {
+  contentTypeOf(orgId: string, contentId: string): Promise<ContentType | null>;
+}
+
+export interface AssetUsageReader {
+  assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
+}
+
 export interface OrgDirectory {
   orgIds(): Promise<string[]>;
 }
@@ -88,9 +96,8 @@ export interface AssetsRepository {
     patch: Pick<Asset, 'key' | 'kind' | 'size' | 'contentType'>,
   ): Promise<Asset | null>;
   delete(orgId: string, id: string): Promise<boolean>;
-  listUnreferencedMemberUploads(orgId: string, before: Date): Promise<Asset[]>;
+  listMemberUploadsBefore(orgId: string, before: Date): Promise<Asset[]>;
   heldKeys(orgId: string, keys: string[]): Promise<string[]>;
-  contentTypeOf(orgId: string, contentId: string): Promise<ContentType | null>;
 }
 
 export interface AssetsWriteScope {

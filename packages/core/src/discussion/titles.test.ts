@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Activity, Comment, Message } from '../types/index.js';
 import { actorWith } from '../organizations/index.js';
 import { DiscussionItemTitles } from './titles.js';
+import { profileReader } from './testing.js';
 
 const AT = new Date('2026-11-01T09:00:00Z');
 
@@ -84,12 +85,15 @@ function titles(over: { courseAccess?: boolean } = {}) {
     service: new DiscussionItemTitles({
       posts: { visibleTitles },
       chats: { titlesFor },
-      comments: { findComment: async (_o, id) => comments[id] ?? null },
-      messages: { findMessage: async (_o, id) => messages[id] ?? null },
-      profiles: {
-        authorsOf: async () => ({
+      repo: {
+        findComment: async (_o, id) => comments[id] ?? null,
+        findMessage: async (_o, id) => messages[id] ?? null,
+      },
+      profiles: profileReader(async () => ({
           ou_sarah: {
             id: 'ou_sarah',
+            status: 'active',
+            bio: null,
             firstName: 'Sarah',
             lastName: null,
             email: 'sarah@example.com',
@@ -99,8 +103,7 @@ function titles(over: { courseAccess?: boolean } = {}) {
             imageAssetOrgId: null,
             imageAssetId: null,
           },
-        }),
-      },
+        })),
       activities: { getActivity: async (id) => (id === 'act_1' ? activity : null) },
       access: { hasAccess },
       actors: { systemActor: (orgId) => actorWith({ owner: true, id: 'system', orgId }) },

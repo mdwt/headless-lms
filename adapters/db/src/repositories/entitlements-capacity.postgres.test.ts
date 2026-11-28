@@ -53,6 +53,8 @@ describe.skipIf(!url)("grants to an event on Postgres", () => {
     service = new EntitlementsServiceImpl({
       repo: new DrizzleEntitlementsRepository(db),
       content: {
+        contentTypeOf: (orgId, contentId) => content.contentTypeOf(orgId, contentId),
+        listContentTitles: (orgId, query) => content.listContentTitles(orgId, query),
         getSpace: async () => null,
         listSpaces: async () => [],
         getEvent: async (eventId) => {
@@ -63,6 +65,7 @@ describe.skipIf(!url)("grants to an event on Postgres", () => {
           return event;
         },
       },
+      people: { getOrgUserProfilesByIds: async () => [], listOrgUserIds: async () => [] },
       permissions: { holders: async () => [], systemActor: () => system },
       uow: new DrizzleUnitOfWork(db, (tx: Tx) => ({
         entitlements: new SlowCountRepository(tx),

@@ -88,19 +88,23 @@ function fakeRepo(referenced: Set<string> = new Set()) {
       assets.splice(i, 1);
       return true;
     },
-    async listUnreferencedMemberUploads(_orgId, before) {
-      return assets.filter(
-        (a) => a.source === 'member' && !referenced.has(a.id) && a.createdAt < before,
-      );
+    async listMemberUploadsBefore(_orgId, before) {
+      return assets.filter((a) => a.source === 'member' && a.createdAt < before);
     },
     async heldKeys(_orgId, keys) {
       return keys.filter((key) => assets.some((a) => a.key === key));
     },
-    async contentTypeOf(_orgId, contentId) {
-      return ITEMS[contentId] ?? null;
-    },
   };
-  return { repo, assets };
+  const content = {
+    contentTypeOf: async (_orgId: string, contentId: string) => ITEMS[contentId] ?? null,
+  };
+  const usage = {
+    assetsInUse: vi.fn(async (_orgId: string, ids: string[]) =>
+      ids.filter((id) => referenced.has(id)),
+    ),
+  };
+  const readers = { content: () => content, usage: () => [usage] };
+  return { repo, assets, readers, usage };
 }
 
 function fakeUow(repo: AssetsRepository) {
@@ -116,12 +120,13 @@ function fakeUow(repo: AssetsRepository) {
 }
 
 function service(overrides: Partial<ConstructorParameters<typeof AssetsServiceImpl>[0]> = {}) {
-  const { repo, assets } = fakeRepo();
+  const { repo, assets, readers } = fakeRepo();
   const { uow, appended } = fakeUow(repo);
   const storage = overrides.storage ?? fakeStorage();
   const svc = new AssetsServiceImpl({
     repo,
     uow,
+    ...readers,
     memberImageMaxBytes: 1000,
     memberFileMaxBytes: 4000,
     downloadLinkExpirySeconds: 21600,
@@ -327,13 +332,14 @@ describe('AssetsService', () => {
   });
 
   it('leaves storage untouched when the references refuse the delete', async () => {
-    const { repo, assets } = fakeRepo(new Set(['asset_used']));
+    const { repo, assets, readers } = fakeRepo(new Set(['asset_used']));
     const { uow } = fakeUow(repo);
     const storage = fakeStorage();
     const svc = new AssetsServiceImpl({
       storage,
       repo,
       uow,
+      ...readers,
       memberImageMaxBytes: 1000,
       memberFileMaxBytes: 4000,
       downloadLinkExpirySeconds: 21600,
@@ -379,13 +385,14 @@ describe('AssetsService', () => {
   });
 
   it('sweeps member uploads older than the one-hour grace that nothing references', async () => {
-    const { repo, assets } = fakeRepo(new Set(['asset_kept']));
+    const { repo, assets, readers } = fakeRepo(new Set(['asset_kept']));
     const { uow, appended } = fakeUow(repo);
     const storage = fakeStorage();
     const svc = new AssetsServiceImpl({
       storage,
       repo,
       uow,
+      ...readers,
       memberImageMaxBytes: 1000,
       memberFileMaxBytes: 4000,
       downloadLinkExpirySeconds: 21600,
@@ -425,13 +432,14 @@ describe('AssetsService', () => {
   });
 
   it('skips an upload that was attached after the sweep listed it', async () => {
-    const { repo, assets } = fakeRepo();
+    const { repo, assets, readers } = fakeRepo();
     const { uow } = fakeUow(repo);
     const storage = fakeStorage();
     const svc = new AssetsServiceImpl({
       storage,
       repo,
       uow,
+      ...readers,
       memberImageMaxBytes: 1000,
       memberFileMaxBytes: 4000,
       downloadLinkExpirySeconds: 21600,
@@ -461,13 +469,14 @@ describe('AssetsService', () => {
   });
 
   it('keeps sweeping past an upload that fails to delete and logs it', async () => {
-    const { repo, assets } = fakeRepo();
+    const { repo, assets, readers } = fakeRepo();
     const { uow } = fakeUow(repo);
     const { logger, entries } = createCapturingLogger();
     const svc = new AssetsServiceImpl({
       storage: fakeStorage(),
       repo,
       uow,
+      ...readers,
       memberImageMaxBytes: 1000,
       memberFileMaxBytes: 4000,
       downloadLinkExpirySeconds: 21600,
@@ -833,7 +842,7 @@ describe('AssetsService', () => {
   });
 
   it('refuses a link lifetime that is not a positive integer', () => {
-    const { repo } = fakeRepo();
+    const { repo, readers } = fakeRepo();
     const { uow } = fakeUow(repo);
     for (const downloadLinkExpirySeconds of [0, -1, 1.5, Number.NaN]) {
       expect(
@@ -842,6 +851,7 @@ describe('AssetsService', () => {
             storage: fakeStorage(),
             repo,
             uow,
+            ...readers,
             memberImageMaxBytes: 1000,
             memberFileMaxBytes: 4000,
             downloadLinkExpirySeconds,
@@ -1221,5 +1231,72 @@ describe('AssetsService permissions', () => {
     await expect(svc.get(ticket.asset.id, nobody)).rejects.toThrow(ForbiddenError);
     await expect(svc.list({ page: 1, pageSize: 20 }, nobody)).rejects.toThrow(ForbiddenError);
     await expect(svc.remove(ticket.asset.id, nobody)).rejects.toThrow(ForbiddenError);
+  });
+});
+
+describe('the sweep asks the contexts that use files', () => {
+  it('asks each context once for every old member upload and keeps what any of them uses', async () => {
+    const { repo, assets } = fakeRepo();
+    const { uow } = fakeUow(repo);
+    const byContent = { assetsInUse: vi.fn(async () => ['asset_thumb']) };
+    const byDiscussion = { assetsInUse: vi.fn(async () => ['asset_cover']) };
+    const byIdentity = { assetsInUse: vi.fn(async (): Promise<string[]> => []) };
+    const svc = new AssetsServiceImpl({
+      storage: fakeStorage(),
+      repo,
+      uow,
+      content: () => ({ contentTypeOf: async () => null }),
+      usage: () => [byContent, byDiscussion, byIdentity],
+      memberImageMaxBytes: 1000,
+      memberFileMaxBytes: 4000,
+      downloadLinkExpirySeconds: 21600,
+    });
+    const old = new Date('2026-10-22T10:00:00Z');
+    const base = {
+      orgId: 'org-1',
+      kind: 'image' as const,
+      filename: 'me.png',
+      contentType: 'image/png',
+      size: 10,
+      status: 'ready' as const,
+      source: 'member' as const,
+      uploadedBy: 'ou_1',
+      contentId: null,
+      createdAt: old,
+      updatedAt: old,
+    };
+    assets.push(
+      { ...base, id: 'asset_thumb', key: 'k1' },
+      { ...base, id: 'asset_cover', key: 'k2' },
+      { ...base, id: 'asset_stale', key: 'k3' },
+    );
+
+    expect(await svc.removeUnattached('org-1', new Date('2026-10-22T12:00:00Z'))).toBe(1);
+    expect(assets.map((a) => a.id)).toEqual(['asset_thumb', 'asset_cover']);
+    for (const reader of [byContent, byDiscussion, byIdentity]) {
+      expect(reader.assetsInUse).toHaveBeenCalledTimes(1);
+      expect(reader.assetsInUse).toHaveBeenCalledWith('org-1', [
+        'asset_thumb',
+        'asset_cover',
+        'asset_stale',
+      ]);
+    }
+  });
+
+  it('asks no context when there is no old member upload', async () => {
+    const { repo } = fakeRepo();
+    const usage = { assetsInUse: vi.fn(async (): Promise<string[]> => []) };
+    const svc = new AssetsServiceImpl({
+      storage: fakeStorage(),
+      repo,
+      uow: fakeUow(repo).uow,
+      content: () => ({ contentTypeOf: async () => null }),
+      usage: () => [usage],
+      memberImageMaxBytes: 1000,
+      memberFileMaxBytes: 4000,
+      downloadLinkExpirySeconds: 21600,
+    });
+    expect(await svc.removeUnattached('org-1', new Date())).toBe(0);
+    expect(usage.assetsInUse).not.toHaveBeenCalled();
   });
 });

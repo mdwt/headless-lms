@@ -236,7 +236,7 @@ export async function organizationsRoutes(
       operationId: 'listTeam',
       tags: peopleTags,
       summary: "The organization's team",
-      description: `Requires \`people:read\`. Everyone with an org role other than Member or a role on a content item, invited people included.`,
+      description: `Requires \`people:read\`. Everyone with an org role other than Member or a role on a content item, invited people included. An invited person shows only the email on the organization's invite; their name and avatar are null until they accept. Search matches names and emails, and an invited person only by that email. Invited people sort after everyone else.`,
       querystring: MembersQuery,
       response: { 200: MembersPage, ...refusals(403) },
     },
@@ -331,7 +331,7 @@ export async function organizationsRoutes(
       tags: peopleTags,
       summary: 'The people with a role on a content item',
       description:
-        'Requires `people:read`. Each holder comes with their name, email and avatar, and on a community with whether they can open it.',
+        "Requires `people:read`. Each holder comes with their name, email and avatar, and on a community with whether they can open it. An invited holder shows only the email on the organization's invite.",
       params: ContentIdParam,
       response: { 200: RoleHolderList, ...refusals(403) },
     },

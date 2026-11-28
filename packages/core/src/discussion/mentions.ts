@@ -1,6 +1,6 @@
 import type { MentionItemType, MentionView } from '../types/index.js';
-import { authorName } from './authors.js';
-import type { AuthorProfileReader, MentionsRepository } from './ports.js';
+import { authorName, authorsById } from './authors.js';
+import type { AuthorProfileReader, DiscussionRepository } from './ports.js';
 
 const TOKEN = /<@([A-Za-z0-9_-]+)>/g;
 const UNNAMED = 'A member';
@@ -32,7 +32,7 @@ export function keepAllowed(tokens: string[], allowed: string[]): string[] {
 }
 
 export async function mentionViews(
-  mentions: Pick<MentionsRepository, 'forItems'>,
+  mentions: Pick<DiscussionRepository, 'mentionsForItems'>,
   profiles: AuthorProfileReader,
   orgId: string,
   itemType: MentionItemType,
@@ -41,9 +41,9 @@ export async function mentionViews(
   if (itemIds.length === 0) {
     return {};
   }
-  const byItem = await mentions.forItems(orgId, itemType, [...new Set(itemIds)]);
+  const byItem = await mentions.mentionsForItems(orgId, itemType, [...new Set(itemIds)]);
   const people = [...new Set(Object.values(byItem).flat())];
-  const records = people.length > 0 ? await profiles.authorsOf(orgId, people) : {};
+  const records = people.length > 0 ? await authorsById(profiles, orgId, people) : {};
   return Object.fromEntries(
     Object.entries(byItem).map(([itemId, orgUserIds]) => [
       itemId,

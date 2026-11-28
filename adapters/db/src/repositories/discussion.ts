@@ -1,429 +1,137 @@
-import { and, asc, desc, eq, ilike, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type { DbExecutor } from "../client.js";
 import type {
-  AuthorRecord,
+  BookmarkQuery,
+  ChatInboxRow,
+  ChatListQuery,
+  ChatMemberStates,
+  ChatUnread,
+  ChatUnreadSummary,
+  CommentCounts,
   CommentReactions,
-  CommentContextPage,
   DiscussionRepository,
+  FeedQuery,
+  MessageReactions,
+  PageQuery,
+  PostGuard,
+  PostPatch,
+  PostReactions,
   PostThreadsQuery,
+  PublishedPost,
+  ReactionChange,
 } from "@headless-lms/core/discussion";
 import type {
+  Chat,
+  ChatUser,
   Comment,
   CommentReport,
+  DigestRun,
   FlaggedComment,
   ListCommentsQuery,
   Logger,
+  MentionItemType,
+  Message,
+  MessageFlag,
+  MessageFlagResolution,
   Page,
+  Post,
+  PostFlag,
+  PostFlagResolution,
   ReactionEmoji,
+  Subscription,
+  SubscriptionItemType,
 } from "@headless-lms/core/types";
-import { commentFlags, commentReactions, comments, posts } from "../schema/index.js";
-import { activities } from "../schema/content.js";
-import { orgUsers } from "../schema/organizations.js";
-import { userProfiles, users } from "../schema/identity.js";
-import { user } from "../schema/better-auth.js";
-import { authorProfileColumns } from "./org-user-profile.js";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import { translateDbErrors } from "./pg-errors.js";
-import { insertedRow } from "./inserted-row.js";
-
-type CommentRow = typeof comments.$inferSelect;
-
-/** The title lives in the activity's opaque settings blob; the moderation card
- *  needs it to say "Lesson 3" rather than an id. */
-const activityTitleExpr = sql<string>`coalesce(${activities.settings} ->> 'title', '')`;
-
-/** Sortable columns of the staff comment list, by the client-facing field name.
- *  `activityTitle` sorts on the same expression the row is served from. */
-const sortColumns = {
-  createdAt: comments.createdAt,
-  updatedAt: comments.updatedAt,
-  status: comments.status,
-  activityTitle: activityTitleExpr,
-} as const;
-
-function toComment(row: CommentRow): Comment {
-  return {
-    id: row.id,
-    orgId: row.orgId,
-    activityId: row.activityId,
-    postId: row.postId,
-    communityId: row.communityId,
-    parentId: row.parentId ?? null,
-    orgUserId: row.orgUserId,
-    body: row.body,
-    status: row.status,
-    removedBy: row.removedBy ?? null,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  };
-}
+import * as commentQueries from "./discussion/comments.js";
+import * as postQueries from "./discussion/posts.js";
+import * as chatQueries from "./discussion/chats.js";
+import * as subscriptionQueries from "./discussion/subscriptions.js";
+import * as mentionQueries from "./discussion/mentions.js";
+import * as digestRunQueries from "./discussion/digest-runs.js";
 
 export class DrizzleDiscussionRepository implements DiscussionRepository {
   constructor(
-    private readonly db: NodePgDatabase,
+    private readonly db: DbExecutor,
     private readonly logger: Logger = noopLogger,
   ) {}
 
-  async insertComment(orgId: string, comment: Comment): Promise<Comment> {
-    const [row] = await this.db
-      .insert(comments)
-      .values({
-        id: comment.id,
-        orgId,
-        activityId: comment.activityId,
-        postId: comment.postId,
-        communityId: comment.communityId,
-        parentId: comment.parentId,
-        orgUserId: comment.orgUserId,
-        body: comment.body,
-        status: comment.status,
-        removedBy: comment.removedBy,
-        createdAt: new Date(comment.createdAt),
-        updatedAt: new Date(comment.updatedAt),
-      })
-      .returning();
-    return toComment(row!);
+  insertComment(orgId: string, comment: Comment): Promise<Comment> {
+    return commentQueries.insertComment(this.db, orgId, comment);
   }
 
-  async findComment(orgId: string, id: string): Promise<Comment | null> {
-    const [row] = await this.db
-      .select()
-      .from(comments)
-      .where(and(eq(comments.orgId, orgId), eq(comments.id, id)))
-      .limit(1);
-    return row ? toComment(row) : null;
+  findComment(orgId: string, id: string): Promise<Comment | null> {
+    return commentQueries.findComment(this.db, orgId, id);
   }
 
-  async commenterIds(
+  commenterIds(
     orgId: string,
     target: { postId: string } | { activityId: string },
   ): Promise<string[]> {
-    const rows = await this.db
-      .selectDistinct({ orgUserId: comments.orgUserId })
-      .from(comments)
-      .where(
-        and(
-          eq(comments.orgId, orgId),
-          "postId" in target
-            ? eq(comments.postId, target.postId)
-            : eq(comments.activityId, target.activityId),
-          eq(comments.status, "published"),
-        ),
-      )
-      .orderBy(asc(comments.orgUserId));
-    return rows.map((row) => row.orgUserId);
+    return commentQueries.commenterIds(this.db, orgId, target);
   }
 
-  async updateComment(
+  updateComment(
     orgId: string,
     id: string,
     patch: Partial<Pick<Comment, "body" | "status" | "removedBy" | "updatedAt">>,
   ): Promise<Comment | null> {
-    const [row] = await this.db
-      .update(comments)
-      .set({
-        ...("body" in patch ? { body: patch.body } : {}),
-        ...("status" in patch ? { status: patch.status } : {}),
-        ...("removedBy" in patch ? { removedBy: patch.removedBy ?? null } : {}),
-      })
-      .where(and(eq(comments.orgId, orgId), eq(comments.id, id)))
-      .returning();
-    return row ? toComment(row) : null;
+    return commentQueries.updateComment(this.db, orgId, id, patch);
   }
 
-  async listByActivity(orgId: string, activityId: string): Promise<Comment[]> {
-    const rows = await this.db
-      .select()
-      .from(comments)
-      .where(and(eq(comments.orgId, orgId), eq(comments.activityId, activityId)))
-      .orderBy(comments.createdAt);
-    return rows.map(toComment);
+  listCommentsByActivity(orgId: string, activityId: string): Promise<Comment[]> {
+    return commentQueries.listCommentsByActivity(this.db, orgId, activityId);
   }
 
-  async listThreadsByPost(
+  listCommentThreadsByPost(
     orgId: string,
     postId: string,
     query: PostThreadsQuery,
   ): Promise<Page<Comment>> {
-    const rootReadable = query.seesHeld
-      ? undefined
-      : or(ne(comments.status, "pending"), eq(comments.orgUserId, query.viewerId));
-    const replyReadable = query.seesHeld
-      ? sql``
-      : sql` and (rep.status = 'published' or rep.org_user_id = ${query.viewerId})`;
-    const where = and(
-      eq(comments.orgId, orgId),
-      eq(comments.postId, postId),
-      isNull(comments.parentId),
-      rootReadable,
-      or(
-        ne(comments.status, "removed"),
-        sql`exists (
-          select 1 from comments rep
-          where rep.org_id = ${comments.orgId}
-            and rep.parent_id = ${comments.id}
-            and rep.status <> 'removed'${replyReadable}
-        )`,
-      ),
-    );
-    const roots = await this.db
-      .select()
-      .from(comments)
-      .where(where)
-      .orderBy(asc(comments.createdAt), asc(comments.id))
-      .limit(query.pageSize)
-      .offset((query.page - 1) * query.pageSize);
-    const [{ total } = { total: 0 }] = await this.db
-      .select({ total: sql<number>`cast(count(*) as int)` })
-      .from(comments)
-      .where(where);
-    const replies =
-      roots.length === 0
-        ? []
-        : await this.db
-            .select()
-            .from(comments)
-            .where(
-              and(
-                eq(comments.orgId, orgId),
-                inArray(
-                  comments.parentId,
-                  roots.map((root) => root.id),
-                ),
-              ),
-            )
-            .orderBy(asc(comments.createdAt), asc(comments.id));
-    return {
-      rows: [...roots, ...replies].map(toComment),
-      total,
-      page: query.page,
-      pageSize: query.pageSize,
-    };
+    return commentQueries.listCommentThreadsByPost(this.db, orgId, postId, query);
   }
 
-  async reactionsOf(
+  commentReactionsOf(
     orgId: string,
     commentIds: string[],
     viewerId: string,
   ): Promise<Record<string, CommentReactions>> {
-    if (commentIds.length === 0) {
-      return {};
-    }
-    const rows = await this.db
-      .select({
-        commentId: commentReactions.commentId,
-        emoji: commentReactions.emoji,
-        count: sql<number>`cast(count(*) as int)`,
-        mine: sql<boolean>`bool_or(${commentReactions.orgUserId} = ${viewerId})`,
-      })
-      .from(commentReactions)
-      .where(
-        and(eq(commentReactions.orgId, orgId), inArray(commentReactions.commentId, commentIds)),
-      )
-      .groupBy(commentReactions.commentId, commentReactions.emoji);
-
-    const byComment: Record<string, CommentReactions> = {};
-    for (const row of rows) {
-      const entry = (byComment[row.commentId] ??= { reactions: {} });
-      entry.reactions[row.emoji] = row.count;
-      if (row.mine) {
-        entry.viewerReaction = row.emoji;
-      }
-    }
-    return byComment;
+    return commentQueries.commentReactionsOf(this.db, orgId, commentIds, viewerId);
   }
 
-  async setReaction(
+  setCommentReaction(
     orgId: string,
     commentId: string,
     orgUserId: string,
     emoji: ReactionEmoji | null,
   ): Promise<boolean> {
-    if (emoji === null) {
-      await this.db
-        .delete(commentReactions)
-        .where(
-          and(
-            eq(commentReactions.orgId, orgId),
-            eq(commentReactions.commentId, commentId),
-            eq(commentReactions.orgUserId, orgUserId),
-          ),
-        );
-      return false;
-    }
-    const [row] = await this.db
-      .insert(commentReactions)
-      .values({ orgId, commentId, orgUserId, emoji })
-      .onConflictDoUpdate({
-        target: [commentReactions.orgId, commentReactions.commentId, commentReactions.orgUserId],
-        set: { emoji },
-      })
-      .returning({ inserted: insertedRow });
-    return row?.inserted === true;
+    return commentQueries.setCommentReaction(this.db, orgId, commentId, orgUserId, emoji);
   }
 
-  async authorsOf(orgId: string, orgUserIds: string[]): Promise<Record<string, AuthorRecord>> {
-    if (orgUserIds.length === 0) {
-      return {};
-    }
-    const rows = await this.db
-      .select(authorProfileColumns)
-      .from(orgUsers)
-      .innerJoin(users, eq(users.id, orgUsers.userId))
-      .leftJoin(user, eq(user.id, users.externalId))
-      .leftJoin(userProfiles, eq(userProfiles.userId, orgUsers.userId))
-      .where(and(eq(orgUsers.orgId, orgId), inArray(orgUsers.id, orgUserIds)));
-
-    const byId: Record<string, AuthorRecord> = {};
-    for (const row of rows) {
-      byId[row.id] = {
-        id: row.id,
-        firstName: row.firstName,
-        lastName: row.lastName,
-        email: row.email,
-        image: row.image ?? null,
-        displayName: row.displayName ?? null,
-        headline: row.headline ?? null,
-        imageAssetOrgId: row.imageAssetOrgId ?? null,
-        imageAssetId: row.imageAssetId ?? null,
-      };
-    }
-    return byId;
+  insertCommentReport(orgId: string, report: CommentReport): Promise<CommentReport | null> {
+    return commentQueries.insertCommentReport(this.db, orgId, report);
   }
 
-  async insertReport(orgId: string, report: CommentReport): Promise<CommentReport | null> {
-    const [row] = await this.db
-      .insert(commentFlags)
-      .values({
-        id: report.id,
-        orgId,
-        commentId: report.commentId,
-        orgUserId: report.orgUserId,
-        reason: report.reason,
-        resolvedAt: report.resolvedAt ? new Date(report.resolvedAt) : null,
-        resolution: report.resolution,
-        resolvedBy: report.resolvedBy,
-        createdAt: new Date(report.createdAt),
-      })
-      .onConflictDoNothing()
-      .returning();
-    return row ?? null;
-  }
-
-  async listOpenFlagsForSpaces(
+  listOpenCommentFlagsForSpaces(
     orgId: string,
     spaceIds: string[],
     limit: number,
   ): Promise<FlaggedComment[]> {
-    if (spaceIds.length === 0) {
-      return [];
-    }
-    const rows = await this.db
-      .select({
-        flag: commentFlags,
-        comment: {
-          id: comments.id,
-          postId: posts.id,
-          spaceId: posts.spaceId,
-          body: comments.body,
-          orgUserId: comments.orgUserId,
-          status: comments.status,
-        },
-      })
-      .from(commentFlags)
-      .innerJoin(
-        comments,
-        and(eq(comments.orgId, commentFlags.orgId), eq(comments.id, commentFlags.commentId)),
-      )
-      .innerJoin(posts, and(eq(posts.orgId, comments.orgId), eq(posts.id, comments.postId)))
-      .where(
-        and(
-          eq(commentFlags.orgId, orgId),
-          sql`${commentFlags.id} in (
-            select ranked.id from (
-              select f.id, row_number() over (partition by p.space_id order by f.created_at, f.id) as rank
-              from comment_flags f
-              join comments c on c.org_id = f.org_id and c.id = f.comment_id
-              join posts p on p.org_id = c.org_id and p.id = c.post_id
-              where f.org_id = ${orgId} and ${inArray(sql`p.space_id`, spaceIds)} and f.resolved_at is null
-            ) ranked
-            where ranked.rank <= ${limit}
-          )`,
-        ),
-      )
-      .orderBy(asc(commentFlags.createdAt), asc(commentFlags.id));
-    return rows.map((row) => ({ ...row.flag, comment: row.comment }));
+    return commentQueries.listOpenCommentFlagsForSpaces(this.db, orgId, spaceIds, limit);
   }
 
-  async flaggedCommentCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>> {
-    if (spaceIds.length === 0) {
-      return {};
-    }
-    const rows = await this.db
-      .select({
-        spaceId: posts.spaceId,
-        total: sql<number>`cast(count(distinct ${commentFlags.commentId}) as int)`,
-      })
-      .from(commentFlags)
-      .innerJoin(
-        comments,
-        and(eq(comments.orgId, commentFlags.orgId), eq(comments.id, commentFlags.commentId)),
-      )
-      .innerJoin(posts, and(eq(posts.orgId, comments.orgId), eq(posts.id, comments.postId)))
-      .where(
-        and(
-          eq(commentFlags.orgId, orgId),
-          inArray(posts.spaceId, spaceIds),
-          isNull(commentFlags.resolvedAt),
-        ),
-      )
-      .groupBy(posts.spaceId);
-    return Object.fromEntries(rows.map((row) => [row.spaceId, row.total]));
+  flaggedCommentCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>> {
+    return commentQueries.flaggedCommentCounts(this.db, orgId, spaceIds);
   }
 
-  async publishedCommentCounts(orgId: string, postIds: string[]): Promise<Record<string, number>> {
-    if (postIds.length === 0) {
-      return {};
-    }
-    const rows = await this.db
-      .select({ postId: comments.postId, count: sql<number>`cast(count(*) as int)` })
-      .from(comments)
-      .where(
-        and(
-          eq(comments.orgId, orgId),
-          inArray(comments.postId, postIds),
-          eq(comments.status, "published"),
-        ),
-      )
-      .groupBy(comments.postId);
-    const byPost: Record<string, number> = {};
-    for (const row of rows) {
-      if (row.postId !== null) {
-        byPost[row.postId] = row.count;
-      }
-    }
-    return byPost;
+  publishedCommentCounts(orgId: string, postIds: string[]): Promise<Record<string, number>> {
+    return commentQueries.publishedCommentCounts(this.db, orgId, postIds);
   }
 
-  async listOpenReports(orgId: string, commentIds: string[]): Promise<CommentReport[]> {
-    if (commentIds.length === 0) {
-      return [];
-    }
-    const rows = await this.db
-      .select()
-      .from(commentFlags)
-      .where(
-        and(
-          eq(commentFlags.orgId, orgId),
-          inArray(commentFlags.commentId, commentIds),
-          isNull(commentFlags.resolvedAt),
-        ),
-      )
-      .orderBy(commentFlags.createdAt);
-    return rows;
+  listOpenCommentReports(orgId: string, commentIds: string[]): Promise<CommentReport[]> {
+    return commentQueries.listOpenCommentReports(this.db, orgId, commentIds);
   }
 
-  async resolveReportsFor(
+  resolveCommentReports(
     orgId: string,
     commentId: string,
     resolved: {
@@ -432,149 +140,468 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
       resolution: "dismissed" | "removed";
     },
   ): Promise<void> {
-    await this.db
-      .update(commentFlags)
-      .set({
-        resolvedAt: resolved.resolvedAt,
-        resolvedBy: resolved.resolvedBy,
-        resolution: resolved.resolution,
-      })
-      .where(
-        and(
-          eq(commentFlags.orgId, orgId),
-          eq(commentFlags.commentId, commentId),
-          isNull(commentFlags.resolvedAt),
-        ),
-      );
+    return commentQueries.resolveCommentReports(this.db, orgId, commentId, resolved);
   }
 
-  /** The list's one join: comments to their activity, which carries both the
-   *  course (denormalised, so the module never enters the query) and the title.
-   *  The course filter and the row's activity title come out of that same pass,
-   *  so neither costs an extra query. */
-  private listRows(where: SQL | undefined) {
-    return this.db
-      .select({
-        comment: comments,
-        courseId: activities.courseId,
-        activityTitle: activityTitleExpr,
-      })
-      .from(comments)
-      .innerJoin(
-        activities,
-        and(eq(activities.orgId, comments.orgId), eq(activities.id, comments.activityId)),
-      )
-      .where(where);
-  }
-
-  /** The same join and filters, counted. Separate from `listRows` because the
-   *  total must ignore limit/offset. */
-  private listTotal(where: SQL | undefined) {
-    return this.db
-      .select({ total: sql<number>`cast(count(*) as int)` })
-      .from(comments)
-      .innerJoin(
-        activities,
-        and(eq(activities.orgId, comments.orgId), eq(activities.id, comments.activityId)),
-      )
-      .where(where);
-  }
-
-  async listComments(
+  listComments(
     orgId: string,
     query: ListCommentsQuery,
-    courseIds?: string[],
-  ): Promise<CommentContextPage> {
-    if (courseIds !== undefined && courseIds.length === 0) {
-      return {
-        rows: [],
-        total: 0,
-        page: query.page,
-        pageSize: query.pageSize,
-        counts: { pending: 0, published: 0, removed: 0, reported: 0 },
-      };
-    }
-    const conditions: SQL[] = [eq(comments.orgId, orgId)];
-    if (courseIds !== undefined) {
-      conditions.push(inArray(activities.courseId, courseIds));
-    }
-    if (query.courseId) {
-      conditions.push(eq(activities.courseId, query.courseId));
-    }
-    if (query.activityId) {
-      conditions.push(eq(comments.activityId, query.activityId));
-    }
-    if (query.orgUserId) {
-      conditions.push(eq(comments.orgUserId, query.orgUserId));
-    }
-    if (query.search) {
-      conditions.push(ilike(comments.body, `%${query.search}%`));
-    }
-    const scope = and(...conditions);
-    // Correlated EXISTS rather than a join to comment_flags: a comment with
-    // three open reports must stay one row.
-    const hasOpenReport = sql`exists (
-      select 1 from ${commentFlags} r
-      where r.org_id = ${comments.orgId}
-        and r.comment_id = ${comments.id}
-        and r.resolved_at is null
-    )`;
-    if (query.status) {
-      conditions.push(eq(comments.status, query.status));
-    }
-    if (query.reported !== undefined) {
-      conditions.push(query.reported ? hasOpenReport : sql`not ${hasOpenReport}`);
-    }
-    const where = and(...conditions);
+    activityTitles: Record<string, string>,
+  ): Promise<Page<Comment> & { counts: CommentCounts }> {
+    return commentQueries.listComments(this.db, orgId, query, activityTitles);
+  }
 
-    // Sort: `-field` for descending; default to newest first, which is the
-    // order a moderator works in.
-    let orderBy: SQL;
-    if (query.sort) {
-      const isDesc = query.sort.startsWith("-");
-      const field = (isDesc ? query.sort.slice(1) : query.sort) as keyof typeof sortColumns;
-      const col = sortColumns[field] ?? comments.createdAt;
-      orderBy = isDesc ? desc(col) : asc(col);
-    } else {
-      orderBy = desc(comments.createdAt);
-    }
+  insertPost(orgId: string, post: Post): Promise<Post> {
+    return postQueries.insertPost(this.db, this.logger, orgId, post);
+  }
 
-    const rows = await this.listRows(where)
-      .orderBy(orderBy, asc(comments.id))
-      .limit(query.pageSize)
-      .offset((query.page - 1) * query.pageSize);
+  updatePost(orgId: string, id: string, patch: PostPatch): Promise<Post | null> {
+    return postQueries.updatePost(this.db, orgId, id, patch);
+  }
 
-    const [
-      [{ total } = { total: 0 }],
-      [counts = { pending: 0, published: 0, removed: 0, reported: 0 }],
-    ] = await Promise.all([
-      this.listTotal(where),
-      this.db
-        .select({
-          pending: sql<number>`cast(count(*) filter (where ${comments.status} = 'pending') as int)`,
-          published: sql<number>`cast(count(*) filter (where ${comments.status} = 'published') as int)`,
-          removed: sql<number>`cast(count(*) filter (where ${comments.status} = 'removed') as int)`,
-          reported: sql<number>`cast(count(*) filter (where ${hasOpenReport}) as int)`,
-        })
-        .from(comments)
-        .innerJoin(
-          activities,
-          and(eq(activities.orgId, comments.orgId), eq(activities.id, comments.activityId)),
-        )
-        .where(scope),
-    ]);
+  updatePostIf(
+    orgId: string,
+    id: string,
+    guard: PostGuard,
+    patch: PostPatch,
+  ): Promise<Post | null> {
+    return postQueries.updatePostIf(this.db, orgId, id, guard, patch);
+  }
 
-    return {
-      rows: rows.map((r) => ({
-        comment: toComment(r.comment),
-        courseId: r.courseId,
-        activityTitle: r.activityTitle,
-      })),
-      total,
-      page: query.page,
-      pageSize: query.pageSize,
-      counts,
-    };
+  findPost(orgId: string, id: string): Promise<Post | null> {
+    return postQueries.findPost(this.db, orgId, id);
+  }
+
+  findPosts(orgId: string, ids: string[]): Promise<Post[]> {
+    return postQueries.findPosts(this.db, orgId, ids);
+  }
+
+  publishedPostsBetween(
+    orgId: string,
+    communityId: string,
+    from: Date,
+    to: Date,
+  ): Promise<PublishedPost[]> {
+    return postQueries.publishedPostsBetween(this.db, orgId, communityId, from, to);
+  }
+
+  listPublishedPosts(orgId: string, spaceIds: string[], query: FeedQuery): Promise<Page<Post>> {
+    return postQueries.listPublishedPosts(this.db, orgId, spaceIds, query);
+  }
+
+  listPostsByAuthor(
+    orgId: string,
+    orgUserId: string,
+    spaceIds: string[],
+    query: PageQuery,
+  ): Promise<Page<Post>> {
+    return postQueries.listPostsByAuthor(this.db, orgId, orgUserId, spaceIds, query);
+  }
+
+  listBookmarkedPosts(
+    orgId: string,
+    orgUserId: string,
+    spaceIds: string[],
+    query: BookmarkQuery,
+  ): Promise<Page<Post>> {
+    return postQueries.listBookmarkedPosts(this.db, orgId, orgUserId, spaceIds, query);
+  }
+
+  listPendingPosts(orgId: string, spaceIds: string[], limit: number): Promise<Post[]> {
+    return postQueries.listPendingPosts(this.db, orgId, spaceIds, limit);
+  }
+
+  pendingPostCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>> {
+    return postQueries.pendingPostCounts(this.db, orgId, spaceIds);
+  }
+
+  postReactionsOf(
+    orgId: string,
+    postIds: string[],
+    viewerId: string,
+  ): Promise<Record<string, PostReactions>> {
+    return postQueries.postReactionsOf(this.db, orgId, postIds, viewerId);
+  }
+
+  setPostReaction(
+    orgId: string,
+    postId: string,
+    orgUserId: string,
+    emoji: ReactionEmoji | null,
+  ): Promise<boolean> {
+    return postQueries.setPostReaction(this.db, orgId, postId, orgUserId, emoji);
+  }
+
+  bookmarkPost(orgId: string, postId: string, orgUserId: string): Promise<void> {
+    return postQueries.bookmarkPost(this.db, orgId, postId, orgUserId);
+  }
+
+  unbookmarkPost(orgId: string, postId: string, orgUserId: string): Promise<void> {
+    return postQueries.unbookmarkPost(this.db, orgId, postId, orgUserId);
+  }
+
+  bookmarkedPostsAmong(orgId: string, postIds: string[], orgUserId: string): Promise<string[]> {
+    return postQueries.bookmarkedPostsAmong(this.db, orgId, postIds, orgUserId);
+  }
+
+  topicsInUse(orgId: string, spaceId: string, topicIds: string[]): Promise<string[]> {
+    return postQueries.topicsInUse(this.db, orgId, spaceId, topicIds);
+  }
+
+  assetsInUse(orgId: string, assetIds: string[]): Promise<string[]> {
+    return postQueries.assetsInUse(this.db, orgId, assetIds);
+  }
+
+  insertPostFlag(orgId: string, flag: PostFlag): Promise<PostFlag | null> {
+    return postQueries.insertPostFlag(this.db, orgId, flag);
+  }
+
+  findPostFlag(orgId: string, postId: string, orgUserId: string): Promise<PostFlag | null> {
+    return postQueries.findPostFlag(this.db, orgId, postId, orgUserId);
+  }
+
+  listOpenPostFlags(orgId: string, spaceIds: string[], limit: number): Promise<PostFlag[]> {
+    return postQueries.listOpenPostFlags(this.db, orgId, spaceIds, limit);
+  }
+
+  flaggedPostCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>> {
+    return postQueries.flaggedPostCounts(this.db, orgId, spaceIds);
+  }
+
+  resolvePostFlags(
+    orgId: string,
+    postId: string,
+    resolved: { resolvedAt: Date; resolvedBy: string; resolution: PostFlagResolution },
+  ): Promise<void> {
+    return postQueries.resolvePostFlags(this.db, orgId, postId, resolved);
+  }
+
+  lockDirectPair(
+    orgId: string,
+    communityId: string,
+    orgUserId: string,
+    otherOrgUserId: string,
+  ): Promise<void> {
+    return chatQueries.lockDirectPair(this.db, orgId, communityId, orgUserId, otherOrgUserId);
+  }
+
+  findDirectChat(
+    orgId: string,
+    communityId: string,
+    orgUserId: string,
+    otherOrgUserId: string,
+  ): Promise<Chat | null> {
+    return chatQueries.findDirectChat(this.db, orgId, communityId, orgUserId, otherOrgUserId);
+  }
+
+  insertChat(orgId: string, chat: Chat): Promise<Chat> {
+    return chatQueries.insertChat(this.db, this.logger, orgId, chat);
+  }
+
+  updateChat(
+    orgId: string,
+    id: string,
+    patch: Partial<Pick<Chat, "status" | "lockedAt" | "lockedBy">>,
+  ): Promise<Chat | null> {
+    return chatQueries.updateChat(this.db, orgId, id, patch);
+  }
+
+  findChat(orgId: string, id: string): Promise<Chat | null> {
+    return chatQueries.findChat(this.db, orgId, id);
+  }
+
+  listChatsForUser(
+    orgId: string,
+    communityId: string,
+    orgUserId: string,
+    query: ChatListQuery,
+  ): Promise<Page<ChatInboxRow>> {
+    return chatQueries.listChatsForUser(this.db, orgId, communityId, orgUserId, query);
+  }
+
+  chatInboxRow(orgId: string, chatId: string, orgUserId: string): Promise<ChatInboxRow | null> {
+    return chatQueries.chatInboxRow(this.db, orgId, chatId, orgUserId);
+  }
+
+  activeChatParticipants(orgId: string, chatId: string): Promise<string[]> {
+    return chatQueries.activeChatParticipants(this.db, orgId, chatId);
+  }
+
+  chatUnreadSummary(
+    orgId: string,
+    communityId: string,
+    orgUserId: string,
+    at: Date,
+  ): Promise<ChatUnreadSummary> {
+    return chatQueries.chatUnreadSummary(this.db, orgId, communityId, orgUserId, at);
+  }
+
+  chatMemberStates(
+    orgId: string,
+    communityId: string,
+    orgUserIds: string[],
+    at: Date,
+  ): Promise<ChatMemberStates[]> {
+    return chatQueries.chatMemberStates(this.db, orgId, communityId, orgUserIds, at);
+  }
+
+  findMessageByClientId(
+    orgId: string,
+    chatId: string,
+    orgUserId: string,
+    clientId: string,
+  ): Promise<Message | null> {
+    return chatQueries.findMessageByClientId(this.db, orgId, chatId, orgUserId, clientId);
+  }
+
+  chatParticipants(orgId: string, chatId: string): Promise<ChatUser[]> {
+    return chatQueries.chatParticipants(this.db, orgId, chatId);
+  }
+
+  joinChat(orgId: string, user: ChatUser): Promise<void> {
+    return chatQueries.joinChat(this.db, orgId, user);
+  }
+
+  markLeftChat(orgId: string, chatId: string, orgUserId: string, leftAt: Date): Promise<void> {
+    return chatQueries.markLeftChat(this.db, orgId, chatId, orgUserId, leftAt);
+  }
+
+  setChatRead(
+    orgId: string,
+    chatId: string,
+    orgUserId: string,
+    messageId: string,
+  ): Promise<boolean> {
+    return chatQueries.setChatRead(this.db, orgId, chatId, orgUserId, messageId);
+  }
+
+  chatUnreadFor(orgId: string, chatId: string, orgUserId: string): Promise<ChatUnread> {
+    return chatQueries.chatUnreadFor(this.db, orgId, chatId, orgUserId);
+  }
+
+  insertMessage(orgId: string, message: Message): Promise<Message> {
+    return chatQueries.insertMessage(this.db, this.logger, orgId, message);
+  }
+
+  updateMessage(
+    orgId: string,
+    id: string,
+    patch: Partial<Pick<Message, "body" | "editedAt" | "deletedAt">>,
+  ): Promise<Message | null> {
+    return chatQueries.updateMessage(this.db, orgId, id, patch);
+  }
+
+  findMessage(orgId: string, id: string): Promise<Message | null> {
+    return chatQueries.findMessage(this.db, orgId, id);
+  }
+
+  listMessages(
+    orgId: string,
+    chatId: string,
+    query: Pick<FeedQuery, "page" | "pageSize">,
+  ): Promise<Page<Message>> {
+    return chatQueries.listMessages(this.db, orgId, chatId, query);
+  }
+
+  attachToMessage(
+    orgId: string,
+    communityId: string,
+    messageId: string,
+    assetIds: string[],
+  ): Promise<void> {
+    return chatQueries.attachToMessage(this.db, orgId, communityId, messageId, assetIds);
+  }
+
+  messageAttachmentsOf(orgId: string, messageIds: string[]): Promise<Record<string, string[]>> {
+    return chatQueries.messageAttachmentsOf(this.db, orgId, messageIds);
+  }
+
+  setMessageReaction(
+    orgId: string,
+    communityId: string,
+    messageId: string,
+    orgUserId: string,
+    emoji: ReactionEmoji | null,
+  ): Promise<ReactionChange> {
+    return chatQueries.setMessageReaction(this.db, orgId, communityId, messageId, orgUserId, emoji);
+  }
+
+  messageReactionsOf(
+    orgId: string,
+    messageIds: string[],
+    viewerId: string,
+  ): Promise<Record<string, MessageReactions>> {
+    return chatQueries.messageReactionsOf(this.db, orgId, messageIds, viewerId);
+  }
+
+  blockMember(
+    orgId: string,
+    communityId: string,
+    blockerOrgUserId: string,
+    blockedOrgUserId: string,
+  ): Promise<void> {
+    return chatQueries.blockMember(this.db, orgId, communityId, blockerOrgUserId, blockedOrgUserId);
+  }
+
+  unblockMember(
+    orgId: string,
+    communityId: string,
+    blockerOrgUserId: string,
+    blockedOrgUserId: string,
+  ): Promise<void> {
+    return chatQueries.unblockMember(
+      this.db,
+      orgId,
+      communityId,
+      blockerOrgUserId,
+      blockedOrgUserId,
+    );
+  }
+
+  isBlocked(orgId: string, communityId: string, a: string, b: string): Promise<boolean> {
+    return chatQueries.isBlocked(this.db, orgId, communityId, a, b);
+  }
+
+  anyBlockedAmong(orgId: string, communityId: string, orgUserIds: string[]): Promise<boolean> {
+    return chatQueries.anyBlockedAmong(this.db, orgId, communityId, orgUserIds);
+  }
+
+  blockedWith(
+    orgId: string,
+    communityId: string,
+    orgUserId: string,
+    otherIds: string[],
+  ): Promise<string[]> {
+    return chatQueries.blockedWith(this.db, orgId, communityId, orgUserId, otherIds);
+  }
+
+  insertMessageFlag(orgId: string, flag: MessageFlag): Promise<MessageFlag | null> {
+    return chatQueries.insertMessageFlag(this.db, orgId, flag);
+  }
+
+  findMessageFlag(
+    orgId: string,
+    messageId: string,
+    orgUserId: string,
+  ): Promise<MessageFlag | null> {
+    return chatQueries.findMessageFlag(this.db, orgId, messageId, orgUserId);
+  }
+
+  listOpenMessageFlags(orgId: string, communityId: string, limit?: number): Promise<MessageFlag[]> {
+    return chatQueries.listOpenMessageFlags(this.db, orgId, communityId, limit);
+  }
+
+  messagesByIds(orgId: string, ids: string[]): Promise<Message[]> {
+    return chatQueries.messagesByIds(this.db, orgId, ids);
+  }
+
+  chatSummaries(
+    orgId: string,
+    chatIds: string[],
+  ): Promise<{ chat: Chat; participantIds: string[] }[]> {
+    return chatQueries.chatSummaries(this.db, orgId, chatIds);
+  }
+
+  resolveOpenFlagsForChat(
+    orgId: string,
+    chatId: string,
+    resolved: { resolvedAt: Date; resolvedBy: string; resolution: MessageFlagResolution },
+  ): Promise<void> {
+    return chatQueries.resolveOpenFlagsForChat(this.db, orgId, chatId, resolved);
+  }
+
+  resolveMessageFlags(
+    orgId: string,
+    messageId: string,
+    resolved: { resolvedAt: Date; resolvedBy: string; resolution: MessageFlagResolution },
+  ): Promise<void> {
+    return chatQueries.resolveMessageFlags(this.db, orgId, messageId, resolved);
+  }
+
+  upsertSubscription(orgId: string, subscription: Subscription): Promise<void> {
+    return subscriptionQueries.upsertSubscription(this.db, this.logger, orgId, subscription);
+  }
+
+  removeSubscription(
+    orgId: string,
+    orgUserId: string,
+    itemType: SubscriptionItemType,
+    itemId: string,
+  ): Promise<void> {
+    return subscriptionQueries.removeSubscription(this.db, orgId, orgUserId, itemType, itemId);
+  }
+
+  subscriptionsForViewer(
+    orgId: string,
+    orgUserId: string,
+    itemType: SubscriptionItemType,
+    itemIds: string[],
+  ): Promise<Subscription[]> {
+    return subscriptionQueries.subscriptionsForViewer(this.db, orgId, orgUserId, itemType, itemIds);
+  }
+
+  subscriptionsOfItem(
+    orgId: string,
+    itemType: SubscriptionItemType,
+    itemId: string,
+  ): Promise<Subscription[]> {
+    return subscriptionQueries.subscriptionsOfItem(this.db, orgId, itemType, itemId);
+  }
+
+  followerIds(orgId: string, postId: string): Promise<string[]> {
+    return subscriptionQueries.followerIds(this.db, orgId, postId);
+  }
+
+  mutedAmong(
+    orgId: string,
+    itemType: SubscriptionItemType,
+    itemId: string,
+    orgUserIds: string[],
+    at: Date,
+  ): Promise<string[]> {
+    return subscriptionQueries.mutedAmong(this.db, orgId, itemType, itemId, orgUserIds, at);
+  }
+
+  mentionsOfItem(orgId: string, itemType: MentionItemType, itemId: string): Promise<string[]> {
+    return mentionQueries.mentionsOfItem(this.db, orgId, itemType, itemId);
+  }
+
+  mentionsForItems(
+    orgId: string,
+    itemType: MentionItemType,
+    itemIds: string[],
+  ): Promise<Record<string, string[]>> {
+    return mentionQueries.mentionsForItems(this.db, orgId, itemType, itemIds);
+  }
+
+  syncMentions(
+    orgId: string,
+    itemType: MentionItemType,
+    itemId: string,
+    orgUserIds: string[],
+    at: Date,
+  ): Promise<string[]> {
+    return mentionQueries.syncMentions(
+      this.db,
+      this.logger,
+      orgId,
+      itemType,
+      itemId,
+      orgUserIds,
+      at,
+    );
+  }
+
+  removeMentions(orgId: string, itemType: MentionItemType, itemId: string): Promise<void> {
+    return mentionQueries.removeMentions(this.db, orgId, itemType, itemId);
+  }
+
+  listDigestRuns(): Promise<DigestRun[]> {
+    return digestRunQueries.listDigestRuns(this.db);
+  }
+
+  advanceDigestRun(orgId: string, communityId: string, dueAt: Date): Promise<boolean> {
+    return digestRunQueries.advanceDigestRun(this.db, this.logger, orgId, communityId, dueAt);
   }
 }
 translateDbErrors(DrizzleDiscussionRepository);

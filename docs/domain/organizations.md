@@ -130,6 +130,19 @@ A domain tells which org a person is signing in to, because it belongs to one of
 
 For example, Sarah is in Acme and Globex, and James is only in Globex. Sarah signs in on `learn.acme.com` and gets an Acme session; on Globex's domain she gets a Globex one. James is refused on `learn.acme.com`. Emma was invited to Acme: she opens the link in her invitation on `learn.acme.com`, signs in there and accepts, and her session is for Acme.
 
+## People in an organization
+
+An organization sees a person's profile only through an `active` org user of its own. The profile is read from identity each time, never copied, so a change the person makes shows on the next read. For an `invited` org user the organization sees only the email it typed on its own invite; the name, photo, headline and every other field are empty until the person accepts. Who else invited the person, and what the person told another organization, stays out of sight.
+
+For example, Globex invites Emma and she signs up there as Emma Stone with a photo. Acme then invites the same address as an Instructor. Acme's team list shows the address from Acme's invite and nothing else. Once Emma accepts, Acme sees Emma Stone and her photo, and when she changes her headline Acme sees the new one.
+
+Organizations answers two lookups for every context that shows people, and no context reads identity's tables for people itself:
+
+- **Profiles by id** — for a set of org users, each with their status and the profile the rule allows.
+- **Org user ids** — the org users matching a search, in name order, optionally only those with a status or among given ids. A search matches an active person's names and email, and an invited person only on their invite's email. Invited people come after everyone named.
+
+The team list, role holders, grants, students, course learners, community members, a space's roster, the member directory and post and comment authors all name people this way. The team list pages, filters by role and status, searches and sorts in the database.
+
 ## Membership
 
 Every org user who accepts an invite holds a Better Auth membership, whatever their role. A person has at most one membership per org, and changing their roles never touches it. Accepting an invite as an existing member, to change their role, keeps their one membership.
@@ -167,8 +180,8 @@ Sarah owns Spanish in 90 Days. Its courses are Spanish Basics and Spanish Gramma
 ## Boundaries
 
 1. **organizations ↔ Better Auth** — Better Auth is the source of truth for organizations, memberships and sessions; core holds a mirror and makes the membership writes after its own checks. Roles and assignments are core's alone.
-2. **organizations ↔ identity** — identity owns the person; organizations references them by id on an org user, and that reference is always present. Reference only.
-3. **organizations ↔ content** — content owns the content items and their types; organizations reads an item's type to check a role's level. An assignment's item is always a real content item, and deleting the item deletes the assignment.
+2. **organizations ↔ identity** — identity owns the person; organizations references them by id on an org user, and that reference is always present. Organizations reads a person's profile from identity only for an active org user, and an invited one's email only from its own invite.
+3. **organizations ↔ content** — content owns the content items and their types; organizations asks content for an item's type to check a role's level, and for the titles of the items people hold roles on. An assignment's item is always a real content item, and deleting the item deletes the assignment.
 4. **organizations → all contexts** — provides the tenant scope, the caller's effective permissions, and who holds a permission on an item. Every context checks the permission the action needs; none reads a role.
 5. **organizations ↔ entitlements** — grants decide what a person opens; roles decide what they may do. A role opens content only through the read permission of its type.
 

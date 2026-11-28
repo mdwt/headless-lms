@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { deepMerge } from "./settings.js";
+import { deepMerge } from "./deep-merge.js";
 
 describe("deepMerge", () => {
   it("keeps sibling keys the patch does not name", () => {

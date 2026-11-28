@@ -28,11 +28,6 @@ function attendance(orgId: string, eventIds: string[]): SQL {
   `;
 }
 
-const DISPLAY_NAME = sql`coalesce(
-  nullif(trim(up.display_name), ''),
-  nullif(trim(concat_ws(' ', u.first_name, u.last_name)), '')
-)`;
-
 const SOURCE = sql`case
   when a.direct_source in ('self', 'automation') then a.direct_source
   when a.direct_source is not null then 'manual'
@@ -48,23 +43,17 @@ export async function eventAttendeePage(
   const result = await db.execute(sql`
     with a as (${attendance(orgId, [eventId])})
     select a.org_user_id,
-      ${DISPLAY_NAME} as display_name,
-      case when up.image_asset_org_id = ${orgId} then up.image_asset_id end as image_asset_id,
       ${SOURCE} as source,
       coalesce(a.direct_at, a.any_at) as granted_at,
       count(*) over () as total
     from a
     join org_users ou on ou.org_id = ${orgId} and ou.id = a.org_user_id
-    left join users u on u.id = ou.user_id
-    left join user_profiles up on up.user_id = ou.user_id
     order by coalesce(a.direct_at, a.any_at), a.org_user_id
     limit ${page.pageSize}
     offset ${(page.page - 1) * page.pageSize}
   `);
   const rows = result.rows as {
     org_user_id: string;
-    display_name: string | null;
-    image_asset_id: string | null;
     source: EventAttendeeSource;
     granted_at: Date | string;
     total: string | number;
@@ -76,8 +65,6 @@ export async function eventAttendeePage(
   return {
     rows: rows.map((row) => ({
       orgUserId: row.org_user_id,
-      displayName: row.display_name,
-      imageAssetId: row.image_asset_id,
       source: row.source,
       grantedAt: new Date(row.granted_at),
     })),
@@ -159,8 +146,6 @@ export async function eventFacesFor(
     with a as (${attendance(orgId, eventIds)}),
     ranked as (
       select a.content_id, a.org_user_id,
-        ${DISPLAY_NAME} as display_name,
-        case when up.image_asset_org_id = ${orgId} then up.image_asset_id end as image_asset_id,
         row_number() over (
           partition by a.content_id
           order by coalesce(a.direct_at, a.any_at), a.org_user_id
@@ -168,10 +153,8 @@ export async function eventFacesFor(
         count(*) over (partition by a.content_id) as total
       from a
       join org_users ou on ou.org_id = ${orgId} and ou.id = a.org_user_id
-      left join users u on u.id = ou.user_id
-      left join user_profiles up on up.user_id = ou.user_id
     )
-    select content_id, org_user_id, display_name, image_asset_id, total
+    select content_id, org_user_id, total
     from ranked
     where position <= ${limit}
     order by content_id, position
@@ -179,8 +162,6 @@ export async function eventFacesFor(
   for (const row of result.rows as {
     content_id: string;
     org_user_id: string;
-    display_name: string | null;
-    image_asset_id: string | null;
     total: string | number;
   }[]) {
     const entry = faces[row.content_id];
@@ -188,11 +169,7 @@ export async function eventFacesFor(
       continue;
     }
     entry.total = Number(row.total);
-    entry.rows.push({
-      orgUserId: row.org_user_id,
-      displayName: row.display_name,
-      imageAssetId: row.image_asset_id,
-    });
+    entry.rows.push({ orgUserId: row.org_user_id });
   }
   return faces;
 }

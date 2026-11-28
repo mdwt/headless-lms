@@ -1,0 +1,167 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import pg from "pg";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { genId } from "@headless-lms/core/shared/id";
+import { ConflictError } from "@headless-lms/core/shared/errors";
+import { ContentService } from "@headless-lms/core/content";
+import { actorWith } from "@headless-lms/core/organizations";
+import { createFileUrls } from "@headless-lms/core/assets";
+import { runMigrations } from "../migrate.js";
+import { DrizzleUnitOfWork } from "../unit-of-work.js";
+import { DrizzleContentRepository } from "./content.js";
+import { DrizzleDiscussionRepository } from "./discussion.js";
+import { DrizzleOrganizationsRepository } from "./organizations.js";
+import { DrizzleOutboxAppender } from "./outbox.js";
+
+const url = process.env.TEST_DATABASE_URL;
+
+describe.skipIf(!url)("settings and topics kept by the context that owns them", () => {
+  let pool: pg.Pool;
+  let content: DrizzleContentRepository;
+  let organizations: DrizzleOrganizationsRepository;
+  let discussion: DrizzleDiscussionRepository;
+  let service: ContentService;
+  const org = genId("organization");
+  const sarah = genId("orgUser");
+  const course = genId("course");
+  const community = genId("community");
+  const space = genId("space");
+  const usedTopic = genId("topic");
+  const freeTopic = genId("topic");
+
+  beforeAll(async () => {
+    await runMigrations(url!);
+    pool = new pg.Pool({ connectionString: url, max: 3 });
+    const db = drizzle(pool);
+    content = new DrizzleContentRepository(db);
+    organizations = new DrizzleOrganizationsRepository(db);
+    discussion = new DrizzleDiscussionRepository(db);
+    service = new ContentService({
+      repo: content,
+      uow: new DrizzleUnitOfWork(db, (tx) => ({
+        content: new DrizzleContentRepository(tx),
+        outbox: new DrizzleOutboxAppender(tx),
+      })),
+      libraryAssets: { libraryAssetsFor: async () => [] },
+      files: {
+        readyFiles: async () => ({}),
+        fileLinks: async () => ({}),
+        syncPublicImages: async () => {},
+      },
+      fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
+      scheduler: { at: async () => {}, cancel: async () => {} },
+      postTopics: () => discussion,
+    });
+    const owner = genId("user");
+    const user = genId("user");
+    await pool.query("insert into users (id, email) values ($1, $2), ($3, $4)", [
+      owner,
+      `${owner}@test`,
+      user,
+      `${user}@test`,
+    ]);
+    await pool.query(
+      "insert into organizations (id, name, slug, owner_id) values ($1, 'Clay Works', $1, $2)",
+      [org, owner],
+    );
+    await pool.query("insert into org_users (org_id, id, user_id) values ($1, $2, $3)", [
+      org,
+      sarah,
+      user,
+    ]);
+    for (const [id, type] of [
+      [course, "course"],
+      [community, "community"],
+    ] as const) {
+      await pool.query("insert into content_items (org_id, id, type) values ($1, $2, $3)", [
+        org,
+        id,
+        type,
+      ]);
+    }
+    await pool.query("insert into courses (org_id, id, title, slug) values ($1, $2, 'Wheel', $2)", [
+      org,
+      course,
+    ]);
+    await pool.query(
+      "insert into communities (org_id, id, title, slug) values ($1, $2, 'Potters', $2)",
+      [org, community],
+    );
+    await pool.query(
+      "insert into spaces (org_id, id, community_id, name, seq) values ($1, $2, $3, 'General', 1)",
+      [org, space, community],
+    );
+    await pool.query(
+      "insert into space_topics (org_id, id, space_id, name, seq) values ($1, $2, $4, 'Wins', 0), ($1, $3, $4, 'Help', 1)",
+      [org, usedTopic, freeTopic, space],
+    );
+    await pool.query(
+      `insert into posts (org_id, id, community_id, space_id, org_user_id, topic_id, title, body)
+       values ($1, $2, $3, $4, $5, $6, 'Kiln day', 'Saturday')`,
+      [org, genId("post"), community, space, sarah, usedTopic],
+    );
+  });
+
+  afterAll(async () => {
+    await pool?.end();
+  });
+
+  it("keeps the org's settings and content's settings apart under the same scope", async () => {
+    await organizations.patchSettings(org, org, { notificationCategories: ["org"] });
+    await content.patchSettings(org, org, { notificationCategories: ["content"] });
+
+    expect(await organizations.findSettings(org, org)).toEqual({ notificationCategories: ["org"] });
+    expect(await content.findSettings(org, org)).toEqual({ notificationCategories: ["content"] });
+    const rows = await pool.query<{ namespace: string }>(
+      "select namespace from settings where org_id = $1 and scope_id = $1 order by namespace",
+      [org],
+    );
+    expect(rows.rows.map((row) => row.namespace)).toEqual(["content", "organizations"]);
+  });
+
+  it("merges a patch into the org's settings key by key and stores an explicit null", async () => {
+    const scope = genId("organization");
+    await organizations.patchSettings(org, scope, { a: { b: 1, c: 2 }, list: [1, 2] });
+    expect(await organizations.patchSettings(org, scope, { a: { c: 3 }, list: [9] })).toEqual({
+      a: { b: 1, c: 3 },
+      list: [9],
+    });
+    expect(await organizations.patchSettings(org, scope, { list: null })).toEqual({
+      a: { b: 1, c: 3 },
+      list: null,
+    });
+    expect(await organizations.findSettings(org, genId("organization"))).toBeNull();
+  });
+
+  it("gives discussion a course's comment settings from content", async () => {
+    await content.patchCourseSettings(org, course, {
+      comments: { enabled: true, threaded: false, requireReview: true, reactions: true },
+    });
+    expect(await service.getCourseSettings(org, course)).toEqual({
+      transcriptDownloads: false,
+      comments: { enabled: true, threaded: false, requireReview: true, reactions: true },
+    });
+    expect(await service.getCourseSettings(org, genId("course"))).toBeNull();
+  });
+
+  it("refuses to remove a topic a post uses, asking discussion, and removes one no post uses", async () => {
+    const owner = actorWith({ owner: true, orgId: org, id: sarah });
+    await expect(
+      service.setSpaceTopics(
+        community,
+        space,
+        { topics: [{ id: freeTopic, name: "Help" }] },
+        owner,
+      ),
+    ).rejects.toThrow(ConflictError);
+    expect(await discussion.topicsInUse(org, space, [usedTopic, freeTopic])).toEqual([usedTopic]);
+
+    const view = await service.setSpaceTopics(
+      community,
+      space,
+      { topics: [{ id: usedTopic, name: "Wins" }] },
+      owner,
+    );
+    expect(view.topics.map((topic) => topic.id)).toEqual([usedTopic]);
+  });
+});

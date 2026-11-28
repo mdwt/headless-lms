@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DevicesServiceImpl } from './devices.js';
-import type { DevicesRepository } from './ports.js';
+import type { IdentityRepository } from './ports.js';
 import { NotFoundError, ValidationError } from '../shared/errors.js';
 import { actorWith } from '../organizations/index.js';
 import type { DeviceView, PushConfig } from '../types/index.js';
@@ -16,8 +16,11 @@ const PUSH: PushConfig = {
 function harness(push: PushConfig = PUSH) {
   const rows: (DeviceView & { userId: string; createdAt: Date })[] = [];
   let next = 1;
-  const repo: DevicesRepository = {
-    upsert: async (_orgId, device, at) => {
+  const repo: Pick<
+    IdentityRepository,
+    'upsertDevice' | 'findDevices' | 'findUsersWithDevices' | 'deleteOwnDevice' | 'deleteDevices'
+  > = {
+    upsertDevice: async (_orgId, device, at) => {
       const existing = rows.find(
         (row) => row.provider === device.provider && row.token === device.token,
       );
@@ -29,16 +32,16 @@ function harness(push: PushConfig = PUSH) {
       rows.push(row);
       return row;
     },
-    listForUser: async (_orgId, userId, since) =>
+    findDevices: async (_orgId, userId, since) =>
       rows.filter((row) => row.userId === userId && (since === null || row.lastSeenAt >= since)),
-    usersWithDevices: async (_orgId, userIds, since) => [
+    findUsersWithDevices: async (_orgId, userIds, since) => [
       ...new Set(
         rows
           .filter((row) => userIds.includes(row.userId) && row.lastSeenAt >= since)
           .map((row) => row.userId),
       ),
     ],
-    deleteOwn: async (_orgId, userId, deviceId) => {
+    deleteOwnDevice: async (_orgId, userId, deviceId) => {
       const index = rows.findIndex((row) => row.userId === userId && row.id === deviceId);
       if (index < 0) {
         return false;
@@ -46,7 +49,7 @@ function harness(push: PushConfig = PUSH) {
       rows.splice(index, 1);
       return true;
     },
-    deleteMany: async (_orgId, deviceIds) => {
+    deleteDevices: async (_orgId, deviceIds) => {
       for (const id of deviceIds) {
         const index = rows.findIndex((row) => row.id === id);
         if (index >= 0) {

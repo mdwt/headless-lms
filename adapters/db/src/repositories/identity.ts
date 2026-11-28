@@ -4,10 +4,19 @@
 // organizations context (`org_users`), not here.
 import { eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type { IdentityRepository, ProfilePatch } from "@headless-lms/core/identity";
+import type {
+  IdentityRepository,
+  NewDevice,
+  ProfilePatch,
+  SettingKey,
+  UserDetails,
+  UserIdsQuery,
+} from "@headless-lms/core/identity";
 import type {
   CreateUserInput,
+  DeviceView,
   Logger,
+  StoredSetting,
   UpdateUserInput,
   User,
   UserProfile,
@@ -15,6 +24,15 @@ import type {
 import { userProfiles, users } from "../schema/identity.js";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import { translateDbErrors } from "./pg-errors.js";
+import { assetsInUse, findUserIds, findUsersByIds } from "./identity/users.js";
+import { applySettings, findSettings, findSwitchedOn } from "./identity/settings.js";
+import {
+  deleteDevices,
+  deleteOwnDevice,
+  findDevices,
+  findUsersWithDevices,
+  upsertDevice,
+} from "./identity/devices.js";
 
 export class DrizzleIdentityRepository implements IdentityRepository {
   constructor(
@@ -73,6 +91,18 @@ export class DrizzleIdentityRepository implements IdentityRepository {
     return row ?? null;
   }
 
+  findUsersByIds(ids: string[]): Promise<UserDetails[]> {
+    return findUsersByIds(this.db, ids);
+  }
+
+  assetsInUse(orgId: string, assetIds: string[]): Promise<string[]> {
+    return assetsInUse(this.db, orgId, assetIds);
+  }
+
+  findUserIds(query: UserIdsQuery): Promise<string[]> {
+    return findUserIds(this.db, query);
+  }
+
   async findProfile(userId: string): Promise<UserProfile | null> {
     const [row] = await this.db
       .select()
@@ -128,6 +158,54 @@ export class DrizzleIdentityRepository implements IdentityRepository {
       throw new Error("failed to update profile");
     }
     return row;
+  }
+
+  findSettings(
+    orgId: string,
+    userIds: string[],
+    communityId: string | null,
+    categories: string[] | null,
+  ): Promise<(StoredSetting & { userId: string })[]> {
+    return findSettings(this.db, orgId, userIds, communityId, categories);
+  }
+
+  applySettings(
+    orgId: string,
+    userId: string,
+    upserts: (SettingKey & { enabled: boolean })[],
+    deletes: SettingKey[],
+    at: Date,
+  ): Promise<void> {
+    return applySettings(this.db, this.logger, orgId, userId, upserts, deletes, at);
+  }
+
+  findSwitchedOn(
+    orgId: string,
+    communityId: string,
+    category: string,
+    spaceId: string | null,
+  ): Promise<string[]> {
+    return findSwitchedOn(this.db, orgId, communityId, category, spaceId);
+  }
+
+  upsertDevice(orgId: string, device: NewDevice, at: Date): Promise<DeviceView> {
+    return upsertDevice(this.db, this.logger, orgId, device, at);
+  }
+
+  findDevices(orgId: string, userId: string, since: Date | null): Promise<DeviceView[]> {
+    return findDevices(this.db, orgId, userId, since);
+  }
+
+  findUsersWithDevices(orgId: string, userIds: string[], since: Date): Promise<string[]> {
+    return findUsersWithDevices(this.db, orgId, userIds, since);
+  }
+
+  deleteOwnDevice(orgId: string, userId: string, deviceId: string): Promise<boolean> {
+    return deleteOwnDevice(this.db, orgId, userId, deviceId);
+  }
+
+  deleteDevices(orgId: string, deviceIds: string[]): Promise<void> {
+    return deleteDevices(this.db, orgId, deviceIds);
   }
 }
 translateDbErrors(DrizzleIdentityRepository);

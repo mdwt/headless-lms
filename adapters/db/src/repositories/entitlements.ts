@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, or, sql, type SQL } from "drizzle-orm";
 import type { DbExecutor } from "../client.js";
 import type {
   AccessFacts,
@@ -8,18 +8,15 @@ import type {
   EntitlementNotice,
   EntitlementsRepository,
   GrantKey,
+  GrantsQuery,
   GrantTarget,
   InsertGrantInput,
   InsertSpaceMemberInput,
   SpaceMembersQuery,
 } from "@headless-lms/core/entitlements";
 import type {
-  ContentType,
   Entitlement,
-  EntitlementListItem,
   EntitlementStatus,
-  EntitlementTarget,
-  EntitlementsQuery,
   Logger,
   Page,
   SpaceMember,
@@ -32,7 +29,6 @@ import {
   entitlements,
   orgUsers,
   spaceMembers,
-  users,
 } from "../schema/index.js";
 import {
   grantExpired,
@@ -42,17 +38,9 @@ import {
   holdsCommunity,
   oneOf,
 } from "./grant-covers.js";
-import {
-  bundles,
-  communities,
-  contentItems,
-  courses,
-  downloads,
-  events,
-} from "../schema/content.js";
+import { communities } from "../schema/content.js";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import { pgErrorFields, translateDbErrors } from "./pg-errors.js";
-import { studentFirstName, studentLastName } from "./org-user-profile.js";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 
 type ResolvedStatus = "active" | "expired" | "revoked";
@@ -90,25 +78,22 @@ const opensPublishedCommunity = and(
   grantOpens(entitlements, sql`${communities.id}`, "community"),
 );
 
-// Display name of the grant's target, whatever it is. One LEFT JOIN per concrete
-// content table plus one for bundles; exactly one hits per row (a grant targets
-// either a bundle or a single content item), so the COALESCE picks the single
-// non-null title. Extended per new content type.
-const contentTitle = sql<string>`coalesce(${courses.title}, ${downloads.title}, ${communities.title}, ${events.title}, ${bundles.name})`;
-
-// Sortable columns by the client-facing field name. `status` sorts on the derived
-// expression so the ordering matches the displayed value; `contentTitle` on the
-// coalesced join expression.
 const sortColumns = {
-  firstName: studentFirstName,
-  lastName: studentLastName,
-  email: users.email,
-  contentTitle,
   status: derivedStatus,
   grantedAt: entitlements.grantedAt,
   expiresAt: entitlements.expiresAt,
   source: entitlements.source,
 } as const;
+
+const target = sql`coalesce(${entitlements.contentId}, ${entitlements.bundleId})`;
+
+function textArray(values: string[]): SQL {
+  return sql`${sql.param(values)}::text[]`;
+}
+
+function targetAmong(ids: string[]): SQL {
+  return sql`(${entitlements.contentId} = any(${textArray(ids)}) or ${entitlements.bundleId} = any(${textArray(ids)}))`;
+}
 
 const selection = {
   orgId: entitlements.orgId,
@@ -140,33 +125,6 @@ interface Row {
   updatedAt: Date;
 }
 
-const listSelection = {
-  ...selection,
-  firstName: studentFirstName,
-  lastName: studentLastName,
-  email: users.email,
-  targetType: sql<EntitlementTarget["type"]>`coalesce(${contentItems.type}, 'bundle')`,
-  targetTitle: contentTitle,
-} as const;
-
-interface ListRow extends Row {
-  firstName: string | null;
-  lastName: string | null;
-  email: string;
-  targetType: EntitlementTarget["type"];
-  targetTitle: string;
-}
-
-function toListItem(row: ListRow, people: boolean): EntitlementListItem {
-  return {
-    ...toEntitlement(row),
-    firstName: people ? row.firstName : null,
-    lastName: people ? row.lastName : null,
-    email: people ? row.email : null,
-    target: { type: row.targetType, title: row.targetTitle },
-  };
-}
-
 function toEntitlement(row: Row): Entitlement {
   return {
     orgId: row.orgId,
@@ -190,53 +148,7 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
     private readonly logger: Logger = noopLogger,
   ) {}
 
-  /** entitlements → org_users + the grant's target: content_items (type) and one
-   *  LEFT JOIN per concrete content table (title), or bundles (name). Both target
-   *  joins are LEFT — a row carries one of the two, never both. */
-  private joined(where: SQL | undefined) {
-    return this.db
-      .select(listSelection)
-      .from(entitlements)
-      .innerJoin(
-        orgUsers,
-        and(eq(orgUsers.orgId, entitlements.orgId), eq(orgUsers.id, entitlements.orgUserId)),
-      )
-      .innerJoin(users, eq(users.id, orgUsers.userId))
-      .leftJoin(
-        contentItems,
-        and(
-          eq(contentItems.orgId, entitlements.orgId),
-          eq(contentItems.id, entitlements.contentId),
-        ),
-      )
-      .leftJoin(
-        bundles,
-        and(eq(bundles.orgId, entitlements.orgId), eq(bundles.id, entitlements.bundleId)),
-      )
-      .leftJoin(
-        courses,
-        and(eq(courses.orgId, entitlements.orgId), eq(courses.id, entitlements.contentId)),
-      )
-      .leftJoin(
-        downloads,
-        and(eq(downloads.orgId, entitlements.orgId), eq(downloads.id, entitlements.contentId)),
-      )
-      .leftJoin(
-        communities,
-        and(eq(communities.orgId, entitlements.orgId), eq(communities.id, entitlements.contentId)),
-      )
-      .leftJoin(
-        events,
-        and(eq(events.orgId, entitlements.orgId), eq(events.id, entitlements.contentId)),
-      )
-      .where(where);
-  }
-
-  async list(
-    orgId: string,
-    query: EntitlementsQuery,
-    options: { people: boolean },
-  ): Promise<Page<EntitlementListItem>> {
+  async list(orgId: string, query: GrantsQuery): Promise<Page<Entitlement>> {
     const conditions: SQL[] = [eq(entitlements.orgId, orgId)];
     if (query.status) {
       conditions.push(sql`${derivedStatus} = ${query.status}`);
@@ -253,87 +165,60 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
     if (query.bundleId) {
       conditions.push(eq(entitlements.bundleId, query.bundleId));
     }
-    if (query.type) {
-      conditions.push(eq(contentItems.type, query.type));
+    if (query.targetIds) {
+      conditions.push(targetAmong(query.targetIds));
     }
     if (query.search) {
-      const pattern = `%${query.search}%`;
       conditions.push(
-        options.people
-          ? (or(
-              ilike(studentFirstName, pattern),
-              ilike(studentLastName, pattern),
-              ilike(users.email, pattern),
-              ilike(contentTitle, pattern),
-            ) as SQL)
-          : ilike(contentTitle, pattern),
+        sql`(${entitlements.orgUserId} = any(${textArray(query.search.orgUserIds)}) or ${targetAmong(query.search.targetIds)})`,
       );
     }
     const where = and(...conditions);
-
-    // Sort: `-field` for descending; default to most-recently granted first.
-    let orderBy: SQL;
-    if (query.sort) {
-      const isDesc = query.sort.startsWith("-");
-      const field = (isDesc ? query.sort.slice(1) : query.sort) as keyof typeof sortColumns;
-      const personal = field === "firstName" || field === "lastName" || field === "email";
-      const col =
-        (personal && !options.people ? undefined : sortColumns[field]) ?? entitlements.grantedAt;
-      orderBy = isDesc ? desc(col) : asc(col);
-    } else {
-      orderBy = desc(entitlements.grantedAt);
-    }
-
     const offset = (query.page - 1) * query.pageSize;
 
-    const rows = await this.joined(where)
-      .orderBy(orderBy, asc(entitlements.id))
-      .limit(query.pageSize)
-      .offset(offset);
+    const rows = query.order
+      ? await this.db
+          .select(selection)
+          .from(entitlements)
+          .leftJoin(
+            sql`unnest(${textArray(
+              "orgUserIds" in query.order ? query.order.orgUserIds : query.order.targetIds,
+            )}) with ordinality as listed(id, position)`,
+            sql`listed.id = ${"orgUserIds" in query.order ? entitlements.orgUserId : target}`,
+          )
+          .where(where)
+          .orderBy(sql`listed.position nulls last`, asc(entitlements.id))
+          .limit(query.pageSize)
+          .offset(offset)
+      : await this.db
+          .select(selection)
+          .from(entitlements)
+          .where(where)
+          .orderBy(this.sortOf(query.sort), asc(entitlements.id))
+          .limit(query.pageSize)
+          .offset(offset);
 
     const [{ total } = { total: 0 }] = await this.db
       .select({ total: sql<number>`cast(count(*) as int)` })
       .from(entitlements)
-      .innerJoin(
-        orgUsers,
-        and(eq(orgUsers.orgId, entitlements.orgId), eq(orgUsers.id, entitlements.orgUserId)),
-      )
-      .innerJoin(users, eq(users.id, orgUsers.userId))
-      .leftJoin(
-        contentItems,
-        and(
-          eq(contentItems.orgId, entitlements.orgId),
-          eq(contentItems.id, entitlements.contentId),
-        ),
-      )
-      .leftJoin(
-        bundles,
-        and(eq(bundles.orgId, entitlements.orgId), eq(bundles.id, entitlements.bundleId)),
-      )
-      .leftJoin(
-        courses,
-        and(eq(courses.orgId, entitlements.orgId), eq(courses.id, entitlements.contentId)),
-      )
-      .leftJoin(
-        downloads,
-        and(eq(downloads.orgId, entitlements.orgId), eq(downloads.id, entitlements.contentId)),
-      )
-      .leftJoin(
-        communities,
-        and(eq(communities.orgId, entitlements.orgId), eq(communities.id, entitlements.contentId)),
-      )
-      .leftJoin(
-        events,
-        and(eq(events.orgId, entitlements.orgId), eq(events.id, entitlements.contentId)),
-      )
       .where(where);
 
     return {
-      rows: rows.map((row) => toListItem(row, options.people)),
+      rows: rows.map(toEntitlement),
       total,
       page: query.page,
       pageSize: query.pageSize,
     };
+  }
+
+  private sortOf(sort: string | undefined): SQL {
+    if (!sort) {
+      return desc(entitlements.grantedAt);
+    }
+    const isDesc = sort.startsWith("-");
+    const field = (isDesc ? sort.slice(1) : sort) as keyof typeof sortColumns;
+    const column = sortColumns[field] ?? entitlements.grantedAt;
+    return isDesc ? desc(column) : asc(column);
   }
 
   /** A grant targets exactly one of a bundle or a content item (db check
@@ -423,28 +308,11 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
     return rows.length > 0;
   }
 
-  async listAccessibleContent(
-    orgId: string,
-    orgUserId: string,
-    type?: ContentType,
-  ): Promise<string[]> {
+  async listAccessibleContent(orgId: string, orgUserId: string): Promise<string[]> {
     const rows = await this.db
       .selectDistinct({ contentId: contentAccess.contentId })
       .from(contentAccess)
-      .innerJoin(
-        contentItems,
-        and(
-          eq(contentItems.orgId, contentAccess.orgId),
-          eq(contentItems.id, contentAccess.contentId),
-        ),
-      )
-      .where(
-        and(
-          eq(contentAccess.orgId, orgId),
-          eq(contentAccess.orgUserId, orgUserId),
-          type ? eq(contentItems.type, type) : undefined,
-        ),
-      );
+      .where(and(eq(contentAccess.orgId, orgId), eq(contentAccess.orgUserId, orgUserId)));
     return rows.map((r) => r.contentId);
   }
 
@@ -459,15 +327,6 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
         and ${entitlements.orgUserId} = ${orgUserId}
         and ${grantIsActive(entitlements)}
     )`);
-  }
-
-  async contentTypeOf(orgId: string, contentId: string): Promise<ContentType | null> {
-    const [row] = await this.db
-      .select({ type: contentItems.type })
-      .from(contentItems)
-      .where(and(eq(contentItems.orgId, orgId), eq(contentItems.id, contentId)))
-      .limit(1);
-    return (row?.type as ContentType | undefined) ?? null;
   }
 
   private async holds(predicate: SQL): Promise<boolean> {

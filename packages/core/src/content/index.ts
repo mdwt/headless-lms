@@ -10,6 +10,7 @@ export type {
   CommunityDigest,
   CommunityReader,
   ContentAssetReader,
+  PostTopicReader,
   CourseManagementService,
   ContentRepository,
   ContentService as ContentServicePort,

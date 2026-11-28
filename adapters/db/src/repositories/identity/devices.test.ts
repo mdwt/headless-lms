@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { DrizzleDevicesRepository } from "./devices.js";
+import { DrizzleIdentityRepository } from "../identity.js";
 
 function capture(rows: unknown[][] = []) {
   const statements: { text: string; params: unknown[] }[] = [];
@@ -14,7 +14,7 @@ function capture(rows: unknown[][] = []) {
   };
   return {
     statements,
-    repo: new DrizzleDevicesRepository(drizzle({ client: client as never })),
+    repo: new DrizzleIdentityRepository(drizzle({ client: client as never })),
   };
 }
 
@@ -33,10 +33,10 @@ const row = [
   at.toISOString(),
 ];
 
-describe("DrizzleDevicesRepository", () => {
+describe("DrizzleIdentityRepository", () => {
   it("upserts by provider and token, moving the device to the person and refreshing it", async () => {
     const { repo, statements } = capture([row]);
-    const device = await repo.upsert(
+    const device = await repo.upsertDevice(
       "org_1",
       {
         userId: "usr_1",
@@ -66,8 +66,8 @@ describe("DrizzleDevicesRepository", () => {
 
   it("lists a person's devices, only those seen since a time when given", async () => {
     const { repo, statements } = capture([row]);
-    await repo.listForUser("org_1", "usr_1", null);
-    await repo.listForUser("org_1", "usr_1", at);
+    await repo.findDevices("org_1", "usr_1", null);
+    await repo.findDevices("org_1", "usr_1", at);
     expect(statements[0]?.text).not.toContain(`"last_seen_at" >=`);
     expect(statements[1]?.text).toContain(`"devices"."last_seen_at" >= $3`);
     expect(statements[1]?.text).toMatch(
@@ -77,23 +77,23 @@ describe("DrizzleDevicesRepository", () => {
 
   it("names the people with a device seen since a time in one query", async () => {
     const { repo, statements } = capture([["usr_1"]]);
-    await expect(repo.usersWithDevices("org_1", ["usr_1", "usr_2"], at)).resolves.toEqual([
+    await expect(repo.findUsersWithDevices("org_1", ["usr_1", "usr_2"], at)).resolves.toEqual([
       "usr_1",
     ]);
     expect(statements[0]?.text).toMatch(/^select distinct "user_id" from "devices"/);
     expect(statements[0]?.text).toContain(`"devices"."user_id" in ($2, $3)`);
     expect(statements[0]?.text).toContain(`"devices"."last_seen_at" >= $4`);
-    await repo.usersWithDevices("org_1", [], at);
+    await repo.findUsersWithDevices("org_1", [], at);
     expect(statements).toHaveLength(1);
   });
 
   it("deletes a device only for its owner, and dead devices by id", async () => {
     const { repo, statements } = capture([["dev_1"]]);
-    await expect(repo.deleteOwn("org_1", "usr_1", "dev_1")).resolves.toBe(true);
+    await expect(repo.deleteOwnDevice("org_1", "usr_1", "dev_1")).resolves.toBe(true);
     expect(statements[0]?.params).toEqual(["org_1", "usr_1", "dev_1"]);
-    await repo.deleteMany("org_1", ["dev_1", "dev_2"]);
+    await repo.deleteDevices("org_1", ["dev_1", "dev_2"]);
     expect(statements[1]?.text).toContain(`"devices"."id" in ($2, $3)`);
-    await repo.deleteMany("org_1", []);
+    await repo.deleteDevices("org_1", []);
     expect(statements).toHaveLength(2);
   });
 });

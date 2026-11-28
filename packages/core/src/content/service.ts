@@ -36,6 +36,7 @@ import type {
   ContentUnitOfWork,
   DownloadablesService,
   EventsService,
+  PostTopicReader,
 } from './ports.js';
 import type {
   AddDownloadAssetInput,
@@ -94,6 +95,7 @@ export type ContentServiceParams = {
   files: Pick<AssetFiles, 'readyFiles' | 'fileLinks' | 'syncPublicImages'>;
   fileUrls: FileUrls;
   scheduler: Pick<Scheduler, 'at' | 'cancel'>;
+  postTopics: () => PostTopicReader;
   logger?: Logger;
 };
 
@@ -171,6 +173,7 @@ export class ContentService
   private readonly files: Pick<AssetFiles, 'readyFiles' | 'fileLinks' | 'syncPublicImages'>;
   private readonly fileUrls: FileUrls;
   private readonly scheduler: Pick<Scheduler, 'at' | 'cancel'>;
+  private readonly postTopics: () => PostTopicReader;
   private readonly logger: Logger;
 
   constructor(params: ContentServiceParams) {
@@ -180,6 +183,7 @@ export class ContentService
     this.files = params.files;
     this.fileUrls = params.fileUrls;
     this.scheduler = params.scheduler;
+    this.postTopics = params.postTopics;
     this.logger = params.logger ?? noopLogger;
   }
 
@@ -412,6 +416,25 @@ export class ContentService
     return [event.thumbnailAssetId, ...links.map((link) => link.assetId)];
   }
 
+  contentTypeOf(orgId: string, contentId: string): Promise<ContentType | null> {
+    return this.repo.contentTypeOf(orgId, contentId);
+  }
+
+  async assetsInUse(orgId: string, assetIds: string[]): Promise<string[]> {
+    return assetIds.length > 0 ? this.repo.assetsInUse(orgId, assetIds) : [];
+  }
+
+  async getCourseSettings(orgId: string, courseId: string): Promise<CourseSettings | null> {
+    return (await this.repo.findCourseById(orgId, courseId))?.settings ?? null;
+  }
+
+  listContentTitles(
+    orgId: string,
+    query: { ids?: string[]; search?: string; type?: (ContentType | 'bundle')[] },
+  ): Promise<{ id: string; type: ContentType | 'bundle'; title: string }[]> {
+    return this.repo.listContentTitles(orgId, query);
+  }
+
   async listContent(query: ListContentQuery, actor: Actor): Promise<Page<ContentListItem>> {
     const readers: Record<ContentType, readonly Permission[]> = {
       course: ['courses:read'],
@@ -616,6 +639,19 @@ export class ContentService
   ): Promise<Activity[]> {
     this.require(actor, 'courses:read', courseId);
     return this.repo.listActivitiesForCourse(actor.orgId, courseId, settingsKeys);
+  }
+  async listActivityOutline(
+    filter: { courseIds?: string[]; ids?: string[] },
+    settingsKeys: string[],
+    actor: Actor,
+  ): Promise<Activity[]> {
+    if (filter.courseIds?.length === 0 || filter.ids?.length === 0) {
+      return [];
+    }
+    const activities = await this.repo.listActivities(actor.orgId, filter, settingsKeys);
+    return activities.filter((activity) =>
+      actor.permissions.has('courses:read', activity.courseId),
+    );
   }
   async listCourseActivityAssets(courseId: string, actor: Actor): Promise<ActivityAsset[]> {
     this.require(actor, 'courses:read', courseId);
@@ -1992,8 +2028,11 @@ export class ContentService
       const removed = current.topics
         .filter((topic) => !kept.has(topic.id))
         .map((topic) => topic.id);
-      if (removed.length > 0 && (await content.topicsInUse(orgId, spaceId, removed)).length > 0) {
-        throw new ConflictError('A topic used by a post cannot be removed');
+      if (removed.length > 0) {
+        await content.lockTopics(orgId, spaceId, removed);
+        if ((await this.postTopics().topicsInUse(orgId, spaceId, removed)).length > 0) {
+          throw new ConflictError('A topic used by a post cannot be removed');
+        }
       }
       const updated = await content.setSpaceTopics(orgId, spaceId, input);
       await outbox.append([

@@ -3,13 +3,17 @@ import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { genId } from "@headless-lms/core/shared/id";
 import { runMigrations } from "../migrate.js";
-import { DrizzleAdminRepository } from "./admin.js";
+import type { AdminReportServiceImpl } from "@headless-lms/core/reporting/admin";
+import type { Actor } from "@headless-lms/core/shared/actor";
+import { adminReportsOn } from "./reporting.testing.js";
 
 const url = process.env.TEST_DATABASE_URL;
 
 describe.skipIf(!url)("space roster on Postgres", () => {
   let pool: pg.Pool;
-  let admin: DrizzleAdminRepository;
+  let admin: AdminReportServiceImpl;
+  let system: Actor;
+  let openers: string[] = [];
   const org = genId("organization");
   const community = genId("community");
   const space = genId("space");
@@ -37,7 +41,9 @@ describe.skipIf(!url)("space roster on Postgres", () => {
   beforeAll(async () => {
     await runMigrations(url!);
     pool = new pg.Pool({ connectionString: url });
-    admin = new DrizzleAdminRepository(drizzle(pool));
+    const reports = adminReportsOn(drizzle(pool), { everySpaceOpeners: async () => openers });
+    admin = reports.admin;
+    system = reports.organizations.systemActor(org);
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
     await pool.query(
@@ -88,11 +94,8 @@ describe.skipIf(!url)("space roster on Postgres", () => {
   });
 
   it("pages the places with each person's name and email, oldest first", async () => {
-    const page = await admin.spaceRoster(org, community, space, {
-      page: 1,
-      pageSize: 2,
-      excluding: [],
-    });
+    openers = [];
+    const page = await admin.spaceRoster(community, space, { page: 1, pageSize: 2 }, system);
     expect(page?.total).toBe(5);
     expect(page?.rows.map((row) => [row.firstName, row.email, row.status])).toEqual([
       ["Emma", `emma.${org}@test`, "active"],
@@ -102,62 +105,67 @@ describe.skipIf(!url)("space roster on Postgres", () => {
   });
 
   it("filters by status, searches by name or email, and leaves out who opens every space", async () => {
-    const active = await admin.spaceRoster(org, community, space, {
-      page: 1,
-      pageSize: 20,
-      status: "active",
-      excluding: [people.sophie],
-    });
+    openers = [people.sophie];
+    const active = await admin.spaceRoster(
+      community,
+      space,
+      { page: 1, pageSize: 20, status: "active" },
+      system,
+    );
     expect(active?.rows.map((row) => row.firstName)).toEqual(["Emma"]);
     expect(active?.total).toBe(1);
-    const found = await admin.spaceRoster(org, community, space, {
-      page: 1,
-      pageSize: 20,
-      search: "daniel.",
-      excluding: [],
-    });
+    openers = [];
+    const found = await admin.spaceRoster(
+      community,
+      space,
+      { page: 1, pageSize: 20, search: "daniel." },
+      system,
+    );
     expect(found?.rows.map((row) => row.firstName)).toEqual(["Daniel"]);
   });
 
   it("counts places per status among those the search matches, whatever the status filter is", async () => {
-    const active = await admin.spaceRoster(org, community, space, {
-      page: 1,
-      pageSize: 1,
-      status: "active",
-      excluding: [],
-    });
+    openers = [];
+    const active = await admin.spaceRoster(
+      community,
+      space,
+      { page: 1, pageSize: 1, status: "active" },
+      system,
+    );
     expect(active?.counts).toEqual({ requested: 1, invited: 1, active: 2, revoked: 1 });
     expect(active?.total).toBe(2);
     expect(active?.rows).toHaveLength(1);
-    const searched = await admin.spaceRoster(org, community, space, {
-      page: 1,
-      pageSize: 20,
-      search: "Oliver",
-      excluding: [people.sophie],
-    });
+    openers = [people.sophie];
+    const searched = await admin.spaceRoster(
+      community,
+      space,
+      { page: 1, pageSize: 20, search: "Oliver" },
+      system,
+    );
     expect(searched?.counts).toEqual({ requested: 1, invited: 0, active: 0, revoked: 0 });
     expect(searched?.total).toBe(1);
   });
 
   it("lists as space candidates the community members with no open place in it", async () => {
-    const page = await admin.communityMembers(org, community, {
-      page: 1,
-      pageSize: 20,
-      notInSpace: space,
-    });
+    openers = [];
+    const page = await admin.communityMembers(
+      community,
+      { page: 1, pageSize: 20, notInSpace: space },
+      system,
+    );
     expect(page?.rows.map((row) => row.firstName)).toEqual(["Grace", "Henry"]);
-    const withoutOpeners = await admin.communityMembers(org, community, {
-      page: 1,
-      pageSize: 20,
-      notInSpace: space,
-      excluding: [people.grace],
-    });
+    openers = [people.grace];
+    const withoutOpeners = await admin.communityMembers(
+      community,
+      { page: 1, pageSize: 20, notInSpace: space },
+      system,
+    );
     expect(withoutOpeners?.rows.map((row) => row.firstName)).toEqual(["Henry"]);
   });
 
-  it("answers null for a space outside the community", async () => {
+  it("answers not found for a space outside the community", async () => {
     await expect(
-      admin.spaceRoster(org, genId("community"), space, { page: 1, pageSize: 20, excluding: [] }),
-    ).resolves.toBeNull();
+      admin.spaceRoster(genId("community"), space, { page: 1, pageSize: 20 }, system),
+    ).rejects.toThrow("Space");
   });
 });

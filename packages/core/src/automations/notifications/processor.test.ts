@@ -108,20 +108,22 @@ function memoryRepo() {
   return {
     notifications,
     deliveries,
-    insert: vi.fn(async (_orgId: string, rows: NewNotification[], news: NewDelivery[]) => {
-      const kept = new Set<string>();
-      for (const row of rows) {
-        if (!notifications.some((stored) => keyOf(stored) === keyOf(row))) {
-          notifications.push(row);
-          kept.add(row.id);
+    insertNotifications: vi.fn(
+      async (_orgId: string, rows: NewNotification[], news: NewDelivery[]) => {
+        const kept = new Set<string>();
+        for (const row of rows) {
+          if (!notifications.some((stored) => keyOf(stored) === keyOf(row))) {
+            notifications.push(row);
+            kept.add(row.id);
+          }
         }
-      }
-      deliveries.push(
-        ...news
-          .filter((delivery) => kept.has(delivery.notificationId))
-          .map((delivery) => ({ ...delivery, status: 'pending' })),
-      );
-    }),
+        deliveries.push(
+          ...news
+            .filter((delivery) => kept.has(delivery.notificationId))
+            .map((delivery) => ({ ...delivery, status: 'pending' })),
+        );
+      },
+    ),
     pendingDeliveriesForEvent: vi.fn(async (_orgId: string, sourceEventId: string) =>
       deliveries
         .filter(
@@ -167,7 +169,6 @@ function build(options: Options = {}) {
     activity: async () => null,
     userIdsOf: async (_o: string, ids: string[]) =>
       Object.fromEntries(ids.flatMap((id) => (PEOPLE[id] ? [[id, PEOPLE[id]!]] : []))),
-    emailOf: async () => null,
     contentInfo: async () => null,
     message: async () => null,
     postsPublished: async () => [],
@@ -239,7 +240,7 @@ describe('NotificationProcessor', () => {
   it('does nothing for an event with no rule', async () => {
     const { processor, repo } = build();
     await processor.process({ ...EVENT, type: 'progress.record.completed' });
-    expect(repo.insert).not.toHaveBeenCalled();
+    expect(repo.insertNotifications).not.toHaveBeenCalled();
     expect(repo.pendingDeliveriesForEvent).not.toHaveBeenCalled();
   });
 
@@ -274,7 +275,7 @@ describe('NotificationProcessor', () => {
     const [emma] = stored(repo, 'usr_emma');
     expect(emma).toMatchObject({ type: 'comment.created', category: 'followed_posts' });
     expect(channelsOf(repo, emma!)).toEqual([]);
-    expect(repo.insert).toHaveBeenCalledTimes(1);
+    expect(repo.insertNotifications).toHaveBeenCalledTimes(1);
     expect(deliver).toHaveBeenCalledTimes(2);
     expect(deliver.mock.calls.map(([d]) => d.orgId)).toEqual(['org_1', 'org_1']);
   });
@@ -380,7 +381,7 @@ describe('NotificationProcessor', () => {
     });
     await processor.process(EVENT);
     expect(repo.notifications).toEqual([]);
-    expect(repo.insert).not.toHaveBeenCalled();
+    expect(repo.insertNotifications).not.toHaveBeenCalled();
     expect(deliver).not.toHaveBeenCalled();
   });
 

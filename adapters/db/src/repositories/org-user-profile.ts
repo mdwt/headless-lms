@@ -14,7 +14,7 @@
 // two joins inline instead.
 import { sql } from "drizzle-orm";
 import { orgUsers } from "../schema/organizations.js";
-import { userProfiles, users } from "../schema/identity.js";
+import { users } from "../schema/identity.js";
 import { user } from "../schema/better-auth.js";
 
 /** Spread into a `.select({ ... })` to get the profile columns. */
@@ -24,14 +24,6 @@ export const orgUserProfileColumns = {
   lastName: users.lastName,
   email: users.email,
   image: user.image,
-};
-
-export const authorProfileColumns = {
-  ...orgUserProfileColumns,
-  displayName: userProfiles.displayName,
-  headline: userProfiles.headline,
-  imageAssetOrgId: userProfiles.imageAssetOrgId,
-  imageAssetId: userProfiles.imageAssetId,
 };
 
 // A person is shared across organizations. Until an invited student accepts,

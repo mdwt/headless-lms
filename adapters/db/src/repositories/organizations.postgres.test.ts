@@ -3,14 +3,14 @@ import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { genId } from "@headless-lms/core/shared/id";
 import { runMigrations } from "../migrate.js";
-import { DrizzleRolesRepository } from "./roles.js";
+import { DrizzleOrganizationsRepository } from "./organizations.js";
 
 const url = process.env.TEST_DATABASE_URL;
 
 describe.skipIf(!url)("the caller read on Postgres", () => {
   let pool: pg.Pool;
   let counted: pg.Pool;
-  let roles: DrizzleRolesRepository;
+  let roles: DrizzleOrganizationsRepository;
   const org = genId("organization");
   const orgExternal = `ba_${org}`;
   const sarah = { user: genId("user"), external: `ba_${genId("user")}`, orgUser: genId("orgUser") };
@@ -28,7 +28,7 @@ describe.skipIf(!url)("the caller read on Postgres", () => {
       queries.push(typeof first === "string" ? first : first.text);
       return query(...args);
     }) as typeof counted.query;
-    roles = new DrizzleRolesRepository(drizzle(counted));
+    roles = new DrizzleOrganizationsRepository(drizzle(counted));
     for (const person of [sarah, ivy, stranger]) {
       await pool.query("insert into users (id, external_id, email) values ($1, $2, $3)", [
         person.user,
@@ -58,9 +58,9 @@ describe.skipIf(!url)("the caller read on Postgres", () => {
     await Promise.all([pool?.end(), counted?.end()]);
   });
 
-  it("reads the org, the user, the org user, the assignments and the org roles in one query", async () => {
+  it("reads the org, the org user, the assignments and the org roles in one query", async () => {
     queries.length = 0;
-    const facts = await roles.callerFacts(orgExternal, sarah.external);
+    const facts = await roles.callerFacts(orgExternal, sarah.user);
     expect(queries).toHaveLength(1);
     expect(facts).toMatchObject({
       orgId: org,
@@ -76,21 +76,26 @@ describe.skipIf(!url)("the caller read on Postgres", () => {
     });
   });
 
-  it("answers an invited org user, a person with no org user, an unknown user and an unknown org", async () => {
-    await expect(roles.callerFacts(orgExternal, ivy.external)).resolves.toMatchObject({
+  it("answers an invited org user, a person with no org user, no person and an unknown org", async () => {
+    await expect(roles.callerFacts(orgExternal, ivy.user)).resolves.toMatchObject({
       userId: ivy.user,
       orgUser: { orgUserId: ivy.orgUser, status: "invited", assignments: [] },
     });
-    await expect(roles.callerFacts(orgExternal, stranger.external)).resolves.toEqual({
+    await expect(roles.callerFacts(orgExternal, stranger.user)).resolves.toEqual({
       orgId: org,
       userId: stranger.user,
       orgUser: null,
     });
-    await expect(roles.callerFacts(orgExternal, "ba_nobody")).resolves.toEqual({
+    await expect(roles.callerFacts(orgExternal, null)).resolves.toEqual({
       orgId: org,
       userId: null,
       orgUser: null,
     });
-    await expect(roles.callerFacts("ba_no_org", sarah.external)).resolves.toBeNull();
+    await expect(roles.callerFacts("ba_no_org", sarah.user)).resolves.toBeNull();
+  });
+
+  it("reads no identity or content table", () => {
+    const read = queries.join("\n");
+    expect(read).not.toMatch(/\b(users|user_profiles|ba_user|content_items)\b/);
   });
 });

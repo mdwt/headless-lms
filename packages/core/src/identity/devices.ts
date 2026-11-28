@@ -4,8 +4,8 @@ import { NotFoundError, ValidationError, type ValidationProblem } from '../share
 import { noopLogger } from '../shared/logger.js';
 import type {
   DeviceRegistration,
-  DevicesRepository,
   DevicesService,
+  IdentityRepository,
   MemberActor,
 } from './ports.js';
 
@@ -20,6 +20,11 @@ function pushDevice(device: DeviceView): PushDevice {
     environment: device.environment,
   };
 }
+
+type DevicesRepository = Pick<
+  IdentityRepository,
+  'upsertDevice' | 'findDevices' | 'findUsersWithDevices' | 'deleteOwnDevice' | 'deleteDevices'
+>;
 
 export type DevicesServiceParams = {
   repo: DevicesRepository;
@@ -44,7 +49,7 @@ export class DevicesServiceImpl implements DevicesService {
     if (problems.length > 0) {
       throw new ValidationError(problems);
     }
-    const device = await this.repo.upsert(
+    const device = await this.repo.upsertDevice(
       orgId,
       {
         userId: actor.userId,
@@ -67,19 +72,19 @@ export class DevicesServiceImpl implements DevicesService {
   }
 
   list(actor: MemberActor): Promise<DeviceView[]> {
-    return this.repo.listForUser(actor.orgId, actor.userId, null);
+    return this.repo.findDevices(actor.orgId, actor.userId, null);
   }
 
   async remove(deviceId: string, actor: MemberActor): Promise<void> {
     const orgId = actor.orgId;
-    if (!(await this.repo.deleteOwn(orgId, actor.userId, deviceId))) {
+    if (!(await this.repo.deleteOwnDevice(orgId, actor.userId, deviceId))) {
       throw new NotFoundError('Device', deviceId);
     }
     this.logger.info('device removed', { orgId, userId: actor.userId, deviceId });
   }
 
   async activeDevices(orgId: string, userId: string, since: Date): Promise<PushDevice[]> {
-    const devices = await this.repo.listForUser(orgId, userId, since);
+    const devices = await this.repo.findDevices(orgId, userId, since);
     return devices.map(pushDevice);
   }
 
@@ -87,14 +92,14 @@ export class DevicesServiceImpl implements DevicesService {
     if (userIds.length === 0) {
       return [];
     }
-    return this.repo.usersWithDevices(orgId, [...new Set(userIds)], since);
+    return this.repo.findUsersWithDevices(orgId, [...new Set(userIds)], since);
   }
 
   async removeDead(orgId: string, deviceIds: string[]): Promise<void> {
     if (deviceIds.length === 0) {
       return;
     }
-    await this.repo.deleteMany(orgId, deviceIds);
+    await this.repo.deleteDevices(orgId, deviceIds);
     this.logger.info('dead devices removed', { orgId, count: deviceIds.length });
   }
 

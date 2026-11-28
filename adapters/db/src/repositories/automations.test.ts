@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { NewNotification } from "@headless-lms/core/automations";
-import { DrizzleNotificationsRepository } from "./notifications.js";
+import { DrizzleAutomationsRepository } from "./automations.js";
 
 function capture(answers: (text: string) => unknown[][] = () => []) {
   const statements: { text: string; params: unknown[] }[] = [];
@@ -16,7 +16,7 @@ function capture(answers: (text: string) => unknown[][] = () => []) {
   };
   return {
     statements,
-    repo: new DrizzleNotificationsRepository(drizzle({ client: client as never })),
+    repo: new DrizzleAutomationsRepository(drizzle({ client: client as never })),
   };
 }
 
@@ -44,12 +44,12 @@ function row(over: Partial<NewNotification> = {}): NewNotification {
   };
 }
 
-describe("DrizzleNotificationsRepository.insert", () => {
+describe("DrizzleAutomationsRepository.insertNotifications", () => {
   it("skips stored notifications and inserts deliveries only for the new ones, in one transaction", async () => {
     const { repo, statements } = capture((text) =>
       text.startsWith('insert into "notifications"') ? [["ntf_1"]] : [],
     );
-    await repo.insert(
+    await repo.insertNotifications(
       "org_1",
       [row(), row({ id: "ntf_2", userId: "usr_2" })],
       [
@@ -75,7 +75,7 @@ describe("DrizzleNotificationsRepository.insert", () => {
 
   it("inserts no delivery when every notification was stored already", async () => {
     const { repo, statements } = capture();
-    await repo.insert(
+    await repo.insertNotifications(
       "org_1",
       [row()],
       [{ id: "ndl_1", notificationId: "ntf_1", channel: "push" }],
@@ -85,12 +85,12 @@ describe("DrizzleNotificationsRepository.insert", () => {
 
   it("asks nothing for no rows", async () => {
     const { repo, statements } = capture();
-    await repo.insert("org_1", [], []);
+    await repo.insertNotifications("org_1", [], []);
     expect(statements).toEqual([]);
   });
 });
 
-describe("DrizzleNotificationsRepository deliveries", () => {
+describe("DrizzleAutomationsRepository deliveries", () => {
   it("reads the pending deliveries of every notification of an event", async () => {
     const { repo, statements } = capture(() => [["ndl_1"]]);
     await expect(repo.pendingDeliveriesForEvent("org_1", "evt_1")).resolves.toEqual([
@@ -103,9 +103,9 @@ describe("DrizzleNotificationsRepository deliveries", () => {
 
   it("changes only a pending delivery", async () => {
     const { repo, statements } = capture();
-    await repo.markSent("org_1", "ndl_1", at);
-    await repo.recordError("org_1", "ndl_1", "smtp 451");
-    await repo.markFailed("org_1", "ndl_1", "no address");
+    await repo.markDeliverySent("org_1", "ndl_1", at);
+    await repo.recordDeliveryError("org_1", "ndl_1", "smtp 451");
+    await repo.markDeliveryFailed("org_1", "ndl_1", "no address");
     for (const statement of statements) {
       expect(statement.text).toContain('"notification_deliveries"."status" = $');
       expect(statement.params.at(-1)).toBe("pending");
@@ -116,11 +116,11 @@ describe("DrizzleNotificationsRepository deliveries", () => {
   });
 });
 
-describe("DrizzleNotificationsRepository list", () => {
+describe("DrizzleAutomationsRepository notifications list", () => {
   it("filters in-app rows by scope, community, categories, reasons, types and unread, newest first", async () => {
     const { repo, statements } = capture((text) => (text.includes("count(*)") ? [[4, 1]] : []));
     await expect(
-      repo.page(
+      repo.listNotifications(
         "org_1",
         "usr_1",
         {
@@ -151,14 +151,14 @@ describe("DrizzleNotificationsRepository list", () => {
 
   it("reads the org list as the rows with no community", async () => {
     const { repo, statements } = capture();
-    await repo.page("org_1", "usr_1", { scope: "org" }, { page: 1, pageSize: 20 });
+    await repo.listNotifications("org_1", "usr_1", { scope: "org" }, { page: 1, pageSize: 20 });
     expect(statements[0]?.text).toContain('"notifications"."community_id" is null');
     expect(statements[0]?.text).not.toContain('"notifications"."read_at" is null');
   });
 
   it("adds the org list to a community with includeOrg", async () => {
     const { repo, statements } = capture();
-    await repo.page(
+    await repo.listNotifications(
       "org_1",
       "usr_1",
       { communityId: "cmy_1", includeOrg: true },
@@ -171,13 +171,18 @@ describe("DrizzleNotificationsRepository list", () => {
       );
     }
     const { repo: plain, statements: only } = capture();
-    await plain.page("org_1", "usr_1", { communityId: "cmy_1" }, { page: 1, pageSize: 20 });
+    await plain.listNotifications(
+      "org_1",
+      "usr_1",
+      { communityId: "cmy_1" },
+      { page: 1, pageSize: 20 },
+    );
     expect(only[0]?.text).not.toContain('"notifications"."community_id" is null');
   });
 
   it("finds one in-app notification of the person", async () => {
     const { repo, statements } = capture();
-    await expect(repo.find("org_1", "usr_1", "ntf_x")).resolves.toBeNull();
+    await expect(repo.findNotification("org_1", "usr_1", "ntf_x")).resolves.toBeNull();
     expect(statements[0]?.text).toContain('"notifications"."user_id" = $');
     expect(statements[0]?.text).toContain('"notifications"."in_app" = $');
     expect(statements[0]?.params).toEqual(
@@ -214,7 +219,7 @@ describe("DrizzleNotificationsRepository list", () => {
           ]
         : [[1, 1]],
     );
-    const page = await repo.page("org_1", "usr_1", {}, { page: 1, pageSize: 20 });
+    const page = await repo.listNotifications("org_1", "usr_1", {}, { page: 1, pageSize: 20 });
     expect(page.items[0]).toEqual({
       id: "ntf_1",
       orgId: "org_1",

@@ -13,6 +13,7 @@ import {
   type AdminReportRepository,
   type CourseLearner,
 } from '@headless-lms/core/reporting/admin';
+import type { OrgUserPerson } from '@headless-lms/core/organizations';
 import { resolvedCaller } from '../test-caller.js';
 
 const ORG = { id: 'org_1', name: 'Acme', slug: 'acme', externalId: 'org_1' };
@@ -36,6 +37,22 @@ const LEARNER: CourseLearner = {
   completedAt: null,
 };
 
+const SARAH: OrgUserPerson = {
+  id: 'ou_sarah',
+  status: 'active',
+  firstName: 'Sarah',
+  lastName: 'Jones',
+  email: 'sarah@example.com',
+  image: null,
+  displayName: null,
+  headline: null,
+  bio: null,
+  imageAssetOrgId: null,
+  imageAssetId: null,
+};
+
+const { firstName: _first, lastName: _last, email: _email, image: _image, ...RECORD } = LEARNER;
+
 const PAGE = {
   rows: [LEARNER],
   total: 1,
@@ -48,6 +65,10 @@ const courseLearners = vi.fn<AdminReportRepository['courseLearners']>();
 const admin = new AdminReportServiceImpl({
   repo: { courseLearners } as unknown as AdminReportRepository,
   permissions: { permissionsOfMany: async () => new Map() },
+  people: {
+    getOrgUserProfilesByIds: async () => [SARAH],
+    listOrgUserIds: async () => ['ou_sarah'],
+  },
   spaces: { everySpaceOpeners: async () => [] },
   events: { findEvent: async () => null },
   fileUrls: {
@@ -99,7 +120,7 @@ afterAll(async () => {
 beforeEach(() => {
   actor = JAMES;
   courseLearners.mockReset();
-  courseLearners.mockResolvedValue(PAGE);
+  courseLearners.mockResolvedValue({ ...PAGE, rows: [RECORD] });
 });
 
 describe('course learners route', () => {
@@ -114,6 +135,7 @@ describe('course learners route', () => {
       page: 1,
       pageSize: 20,
       search: 'sarah',
+      people: ['ou_sarah'],
     });
   });
 

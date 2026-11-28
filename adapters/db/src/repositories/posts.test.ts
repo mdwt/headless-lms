@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { DrizzlePostRepository } from "./posts.js";
+import { DrizzleDiscussionRepository } from "./discussion.js";
 
-describe("DrizzlePostRepository.listPublished", () => {
+describe("DrizzleDiscussionRepository.listPublished", () => {
   it("pages by offset and size, pinned first, then newest published, then id", async () => {
     const statements: { text: string; params: unknown[] }[] = [];
     const client = {
@@ -12,9 +12,9 @@ describe("DrizzlePostRepository.listPublished", () => {
         return text.includes("count(*)") ? { rows: [[7]], rowCount: 1 } : { rows: [], rowCount: 0 };
       },
     };
-    const repo = new DrizzlePostRepository(drizzle({ client: client as never }));
+    const repo = new DrizzleDiscussionRepository(drizzle({ client: client as never }));
     await expect(
-      repo.listPublished("org1", ["spc_1"], { page: 3, pageSize: 5, topicId: "tpc_1" }),
+      repo.listPublishedPosts("org1", ["spc_1"], { page: 3, pageSize: 5, topicId: "tpc_1" }),
     ).resolves.toEqual({ rows: [], total: 7, page: 3, pageSize: 5 });
     expect(statements).toHaveLength(2);
     expect(statements[0]?.text).toMatch(
@@ -32,8 +32,8 @@ describe("DrizzlePostRepository.listPublished", () => {
         throw new Error("no query expected");
       },
     };
-    const repo = new DrizzlePostRepository(drizzle({ client: client as never }));
-    await expect(repo.listPublished("org1", [], { page: 1, pageSize: 20 })).resolves.toEqual({
+    const repo = new DrizzleDiscussionRepository(drizzle({ client: client as never }));
+    await expect(repo.listPublishedPosts("org1", [], { page: 1, pageSize: 20 })).resolves.toEqual({
       rows: [],
       total: 0,
       page: 1,
@@ -53,14 +53,14 @@ function capture(countRows: unknown[][] = [[0]]) {
         : { rows: [], rowCount: 0 };
     },
   };
-  return { statements, repo: new DrizzlePostRepository(drizzle({ client: client as never })) };
+  return { statements, repo: new DrizzleDiscussionRepository(drizzle({ client: client as never })) };
 }
 
-describe("DrizzlePostRepository.listByAuthor", () => {
+describe("DrizzleDiscussionRepository.listByAuthor", () => {
   it("pages the author's posts newest first with a count", async () => {
     const { repo, statements } = capture([[4]]);
     await expect(
-      repo.listByAuthor("org1", "ou_1", ["spc_1", "spc_2"], { page: 2, pageSize: 3 }),
+      repo.listPostsByAuthor("org1", "ou_1", ["spc_1", "spc_2"], { page: 2, pageSize: 3 }),
     ).resolves.toEqual({ rows: [], total: 4, page: 2, pageSize: 3 });
     expect(statements).toHaveLength(2);
     expect(statements[0]?.text).toMatch(
@@ -72,18 +72,18 @@ describe("DrizzlePostRepository.listByAuthor", () => {
 
   it("returns an empty page without a query when there are no spaces", async () => {
     const { repo, statements } = capture();
-    await expect(repo.listByAuthor("org1", "ou_1", [], { page: 1, pageSize: 20 })).resolves.toEqual(
+    await expect(repo.listPostsByAuthor("org1", "ou_1", [], { page: 1, pageSize: 20 })).resolves.toEqual(
       { rows: [], total: 0, page: 1, pageSize: 20 },
     );
     expect(statements).toHaveLength(0);
   });
 });
 
-describe("DrizzlePostRepository.listBookmarked", () => {
+describe("DrizzleDiscussionRepository.listBookmarked", () => {
   it("pages newest bookmark first, keeping own posts and others' visible statuses", async () => {
     const { repo, statements } = capture([[9]]);
     await expect(
-      repo.listBookmarked("org1", "ou_1", ["spc_1"], {
+      repo.listBookmarkedPosts("org1", "ou_1", ["spc_1"], {
         page: 1,
         pageSize: 10,
         visibleStatuses: ["published", "pending"],
@@ -116,7 +116,7 @@ describe("DrizzlePostRepository.listBookmarked", () => {
   });
 });
 
-describe("DrizzlePostRepository viewer state", () => {
+describe("DrizzleDiscussionRepository viewer state", () => {
   it("groups reaction counts by post and emoji for the whole page in one query", async () => {
     const statements: { text: string; params: unknown[] }[] = [];
     const client = {
@@ -132,8 +132,8 @@ describe("DrizzlePostRepository viewer state", () => {
         };
       },
     };
-    const repo = new DrizzlePostRepository(drizzle({ client: client as never }));
-    await expect(repo.reactionsOf("org1", ["pst_1", "pst_2", "pst_3"], "ou_1")).resolves.toEqual({
+    const repo = new DrizzleDiscussionRepository(drizzle({ client: client as never }));
+    await expect(repo.postReactionsOf("org1", ["pst_1", "pst_2", "pst_3"], "ou_1")).resolves.toEqual({
       pst_1: { reactions: { "👍": 2, "🎉": 1 }, viewerReaction: "👍" },
       pst_3: { reactions: { "👍": 1 } },
     });
@@ -146,7 +146,7 @@ describe("DrizzlePostRepository viewer state", () => {
 
   it("reads the viewer's bookmarks among a page of posts in one query", async () => {
     const { repo, statements } = capture();
-    await repo.bookmarkedAmong("org1", ["pst_1", "pst_2"], "ou_1");
+    await repo.bookmarkedPostsAmong("org1", ["pst_1", "pst_2"], "ou_1");
     expect(statements).toHaveLength(1);
     expect(statements[0]?.text).toMatch(
       /^select "post_id" from "post_bookmarks" where \("post_bookmarks"\."org_id" = \$\d+ and "post_bookmarks"\."org_user_id" = \$\d+ and "post_bookmarks"\."post_id" in \(\$\d+, \$\d+\)\)$/,
@@ -158,18 +158,18 @@ describe("DrizzlePostRepository viewer state", () => {
 
   it("skips the query for an empty page", async () => {
     const { repo, statements } = capture();
-    await expect(repo.reactionsOf("org1", [], "ou_1")).resolves.toEqual({});
-    await expect(repo.bookmarkedAmong("org1", [], "ou_1")).resolves.toEqual([]);
+    await expect(repo.postReactionsOf("org1", [], "ou_1")).resolves.toEqual({});
+    await expect(repo.bookmarkedPostsAmong("org1", [], "ou_1")).resolves.toEqual([]);
     expect(statements).toHaveLength(0);
   });
 });
 
-describe("DrizzlePostRepository.updateIf", () => {
+describe("DrizzleDiscussionRepository.updateIf", () => {
   it("updates only a post still in the guarded state, and returns null when none matched", async () => {
     const { repo, statements } = capture();
     const now = new Date("2026-10-21T09:00:00.000Z");
     await expect(
-      repo.updateIf("org1", "pst_1", { status: "scheduled", dueBy: now }, { status: "published" }),
+      repo.updatePostIf("org1", "pst_1", { status: "scheduled", dueBy: now }, { status: "published" }),
     ).resolves.toBeNull();
     expect(statements[0]?.text).toMatch(
       /^update "posts" set .* where \("posts"\."org_id" = \$\d+ and "posts"\."id" = \$\d+ and "posts"\."status" = \$\d+ and "posts"\."scheduled_at" <= \$\d+\) returning /,
@@ -182,7 +182,7 @@ describe("DrizzlePostRepository.updateIf", () => {
   it("matches the exact scheduled time when the guard names one", async () => {
     const { repo, statements } = capture();
     const at = new Date("2026-10-22T09:00:00.000Z");
-    await repo.updateIf(
+    await repo.updatePostIf(
       "org1",
       "pst_1",
       { status: "scheduled", scheduledAt: at },
@@ -195,11 +195,11 @@ describe("DrizzlePostRepository.updateIf", () => {
   });
 });
 
-describe("DrizzlePostRepository queue lists", () => {
+describe("DrizzleDiscussionRepository queue lists", () => {
   it("caps pending posts and open flags at the limit in each space, oldest first", async () => {
     const { repo, statements } = capture();
-    await repo.listPending("org1", ["spc_1", "spc_2"], 20);
-    await repo.listOpenFlags("org1", ["spc_1", "spc_2"], 20);
+    await repo.listPendingPosts("org1", ["spc_1", "spc_2"], 20);
+    await repo.listOpenPostFlags("org1", ["spc_1", "spc_2"], 20);
     expect(statements.map((s) => s.text)).toEqual([
       expect.stringMatching(
         /row_number\(\) over \(partition by p\.space_id order by p\.created_at, p\.id\)[^]*ranked\.rank <= \$\d+[^]*order by "posts"\."created_at" asc, "posts"\."id" asc$/,
@@ -212,7 +212,7 @@ describe("DrizzlePostRepository queue lists", () => {
   });
 });
 
-describe("DrizzlePostRepository.publishedBetween", () => {
+describe("DrizzleDiscussionRepository.publishedBetween", () => {
   it("lists the community's posts published after from and up to to, with their comment counts", async () => {
     const statements: { text: string; params: unknown[] }[] = [];
     const client = {
@@ -221,10 +221,10 @@ describe("DrizzlePostRepository.publishedBetween", () => {
         return { rows: [["pst_1", "spc_1", "Hola", "ou_sarah", "2"]], rowCount: 1 };
       },
     };
-    const repo = new DrizzlePostRepository(drizzle({ client: client as never }));
+    const repo = new DrizzleDiscussionRepository(drizzle({ client: client as never }));
     const from = new Date("2026-10-29T06:00:00.000Z");
     const to = new Date("2026-11-05T06:00:00.000Z");
-    await expect(repo.publishedBetween("org1", "cmy_1", from, to)).resolves.toEqual([
+    await expect(repo.publishedPostsBetween("org1", "cmy_1", from, to)).resolves.toEqual([
       { postId: "pst_1", spaceId: "spc_1", title: "Hola", orgUserId: "ou_sarah", commentCount: 2 },
     ]);
     const { text, params } = statements[0]!;

@@ -22,36 +22,33 @@ import type {
 import { createFileUrls } from '../assets/index.js';
 import type {
   AuthorPermissionReader,
-  AuthorProfileReader,
-  AuthorRecord,
   CommunityAccess,
   CreatePostInput,
   FeedQuery,
-  PostCommentReader,
   PostReactions,
-  PostRepository,
-  MentionsRepository,
-  PostUnitOfWork,
-  SubscriptionsRepository,
+  DiscussionRepository,
+  DiscussionUnitOfWork,
 } from './ports.js';
 import type { FlaggedComment, Post, PostFlag, Subscription } from '../types/index.js';
+import { discussionRepository, profileReader } from './testing.js';
+import type { OrgUserPerson } from '../organizations/index.js';
 
 function mentionStore() {
   const rows: { itemType: string; itemId: string; orgUserId: string; createdAt: Date }[] = [];
   const of = (itemType: string, itemId: string) =>
     rows.filter((row) => row.itemType === itemType && row.itemId === itemId);
-  const repo: MentionsRepository = {
-    async ofItem(_orgId, itemType, itemId) {
+  const repo = {
+    async mentionsOfItem(_orgId, itemType, itemId) {
       return of(itemType, itemId).map((row) => row.orgUserId);
     },
-    async forItems(_orgId, itemType, itemIds) {
+    async mentionsForItems(_orgId, itemType, itemIds) {
       return Object.fromEntries(
         itemIds
           .map((itemId) => [itemId, of(itemType, itemId).map((row) => row.orgUserId)] as const)
           .filter(([, people]) => people.length > 0),
       );
     },
-    async sync(_orgId, itemType, itemId, orgUserIds, at) {
+    async syncMentions(_orgId, itemType, itemId, orgUserIds, at) {
       for (const row of of(itemType, itemId)) {
         if (!orgUserIds.includes(row.orgUserId)) {
           rows.splice(rows.indexOf(row), 1);
@@ -62,12 +59,12 @@ function mentionStore() {
       rows.push(...added.map((orgUserId) => ({ itemType, itemId, orgUserId, createdAt: at })));
       return added;
     },
-    async removeItem(_orgId, itemType, itemId) {
+    async removeMentions(_orgId, itemType, itemId) {
       for (const row of of(itemType, itemId)) {
         rows.splice(rows.indexOf(row), 1);
       }
     },
-  };
+  } satisfies Partial<DiscussionRepository>;
   return { rows, repo };
 }
 
@@ -75,8 +72,8 @@ function subscriptionStore() {
   const rows: Subscription[] = [];
   const same = (row: Subscription, orgUserId: string, itemType: string, itemId: string) =>
     row.orgUserId === orgUserId && row.itemType === itemType && row.itemId === itemId;
-  const repo: SubscriptionsRepository = {
-    async upsert(_orgId, subscription) {
+  const repo = {
+    async upsertSubscription(_orgId, subscription) {
       const index = rows.findIndex((row) =>
         same(row, subscription.orgUserId, subscription.itemType, subscription.itemId),
       );
@@ -90,19 +87,19 @@ function subscriptionStore() {
       }
       rows.push({ ...subscription });
     },
-    async remove(_orgId, orgUserId, itemType, itemId) {
+    async removeSubscription(_orgId, orgUserId, itemType, itemId) {
       const index = rows.findIndex((row) => same(row, orgUserId, itemType, itemId));
       if (index >= 0) {
         rows.splice(index, 1);
       }
     },
-    async forViewer(_orgId, orgUserId, itemType, itemIds) {
+    async subscriptionsForViewer(_orgId, orgUserId, itemType, itemIds) {
       return rows.filter(
         (row) =>
           row.orgUserId === orgUserId && row.itemType === itemType && itemIds.includes(row.itemId),
       );
     },
-    async ofItem(_orgId, itemType, itemId) {
+    async subscriptionsOfItem(_orgId, itemType, itemId) {
       return rows.filter((row) => row.itemType === itemType && row.itemId === itemId);
     },
     async followerIds(_orgId, postId) {
@@ -124,7 +121,7 @@ function subscriptionStore() {
         )
         .map((row) => row.orgUserId);
     },
-  };
+  } satisfies Partial<DiscussionRepository>;
   return { rows, repo };
 }
 
@@ -239,7 +236,7 @@ function harness(options?: {
   images?: Partial<
     MemberImageReader & MemberUploadReader & Pick<AssetFiles, 'fileLinks' | 'syncPublicImages'>
   >;
-  profiles?: Record<string, Partial<AuthorRecord>>;
+  profiles?: Record<string, Partial<OrgUserPerson>>;
   scheduler?: Partial<Pick<Scheduler, 'at' | 'cancel'>>;
   bodies?: BodyParser;
 }) {
@@ -253,8 +250,8 @@ function harness(options?: {
   let current = options?.spaces ?? [space()];
   const calls: NewDomainEvent[][] = [];
 
-  const repo: PostRepository = {
-    async publishedBetween(orgId, communityId, from, to) {
+  const repo = {
+    async publishedPostsBetween(orgId, communityId, from, to) {
       return rows
         .filter(
           (row) =>
@@ -275,11 +272,11 @@ function harness(options?: {
           ).length,
         }));
     },
-    async insert(_orgId, post) {
+    async insertPost(_orgId, post) {
       rows.push({ ...post });
       return { ...post };
     },
-    async update(orgId, id, patch) {
+    async updatePost(orgId, id, patch) {
       const post = rows.find((row) => row.orgId === orgId && row.id === id);
       if (!post) {
         return null;
@@ -287,7 +284,7 @@ function harness(options?: {
       Object.assign(post, patch, { updatedAt: new Date() });
       return { ...post };
     },
-    async updateIf(orgId, id, guard, patch) {
+    async updatePostIf(orgId, id, guard, patch) {
       const post = rows.find((row) => row.orgId === orgId && row.id === id);
       if (
         !post ||
@@ -301,16 +298,16 @@ function harness(options?: {
       Object.assign(post, patch, { updatedAt: new Date() });
       return { ...post };
     },
-    async find(orgId, id) {
+    async findPost(orgId, id) {
       const post = rows.find((row) => row.orgId === orgId && row.id === id);
       return post ? { ...post } : null;
     },
-    async findMany(orgId, ids) {
+    async findPosts(orgId, ids) {
       return rows
         .filter((row) => row.orgId === orgId && ids.includes(row.id))
         .map((row) => ({ ...row }));
     },
-    async listPublished(orgId, spaceIds, query) {
+    async listPublishedPosts(orgId, spaceIds, query) {
       const matching = rows
         .filter(
           (row) =>
@@ -328,7 +325,7 @@ function harness(options?: {
         pageSize: query.pageSize,
       };
     },
-    async listByAuthor(orgId, orgUserId, spaceIds, query) {
+    async listPostsByAuthor(orgId, orgUserId, spaceIds, query) {
       const matching = rows
         .filter(
           (row) =>
@@ -343,7 +340,7 @@ function harness(options?: {
         pageSize: query.pageSize,
       };
     },
-    async listBookmarked(orgId, orgUserId, spaceIds, query) {
+    async listBookmarkedPosts(orgId, orgUserId, spaceIds, query) {
       const matching = [...bookmarks]
         .reverse()
         .filter((mark) => mark.orgUserId === orgUserId)
@@ -362,7 +359,7 @@ function harness(options?: {
         pageSize: query.pageSize,
       };
     },
-    async listPending(orgId, spaceIds, limit) {
+    async listPendingPosts(orgId, spaceIds, limit) {
       return rows
         .filter(
           (row) =>
@@ -371,7 +368,7 @@ function harness(options?: {
         .slice(0, limit)
         .map((row) => ({ ...row }));
     },
-    async pendingCounts(orgId, spaceIds) {
+    async pendingPostCounts(orgId, spaceIds) {
       const counts: Record<string, number> = {};
       for (const row of rows) {
         if (row.orgId === orgId && spaceIds.includes(row.spaceId) && row.status === 'pending') {
@@ -380,7 +377,7 @@ function harness(options?: {
       }
       return counts;
     },
-    async reactionsOf(_orgId, postIds, viewerId) {
+    async postReactionsOf(_orgId, postIds, viewerId) {
       const byPost: Record<string, PostReactions> = {};
       for (const reaction of reactions) {
         if (!postIds.includes(reaction.postId)) {
@@ -394,7 +391,7 @@ function harness(options?: {
       }
       return byPost;
     },
-    async setReaction(_orgId, postId, orgUserId, emoji) {
+    async setPostReaction(_orgId, postId, orgUserId, emoji) {
       const index = reactions.findIndex(
         (reaction) => reaction.postId === postId && reaction.orgUserId === orgUserId,
       );
@@ -406,12 +403,12 @@ function harness(options?: {
       }
       return index < 0 && emoji !== null;
     },
-    async bookmark(_orgId, postId, orgUserId) {
+    async bookmarkPost(_orgId, postId, orgUserId) {
       if (!bookmarks.some((mark) => mark.postId === postId && mark.orgUserId === orgUserId)) {
         bookmarks.push({ postId, orgUserId });
       }
     },
-    async unbookmark(_orgId, postId, orgUserId) {
+    async unbookmarkPost(_orgId, postId, orgUserId) {
       const index = bookmarks.findIndex(
         (mark) => mark.postId === postId && mark.orgUserId === orgUserId,
       );
@@ -419,23 +416,23 @@ function harness(options?: {
         bookmarks.splice(index, 1);
       }
     },
-    async bookmarkedAmong(_orgId, postIds, orgUserId) {
+    async bookmarkedPostsAmong(_orgId, postIds, orgUserId) {
       return bookmarks
         .filter((mark) => mark.orgUserId === orgUserId && postIds.includes(mark.postId))
         .map((mark) => mark.postId);
     },
-    async insertFlag(_orgId, flag) {
+    async insertPostFlag(_orgId, flag) {
       if (flags.some((row) => row.postId === flag.postId && row.orgUserId === flag.orgUserId)) {
         return null;
       }
       flags.push({ ...flag });
       return { ...flag };
     },
-    async findFlag(_orgId, postId, orgUserId) {
+    async findPostFlag(_orgId, postId, orgUserId) {
       const flag = flags.find((row) => row.postId === postId && row.orgUserId === orgUserId);
       return flag ? { ...flag } : null;
     },
-    async listOpenFlags(orgId, spaceIds, limit) {
+    async listOpenPostFlags(orgId, spaceIds, limit) {
       const postIds = new Set(
         rows
           .filter((row) => row.orgId === orgId && spaceIds.includes(row.spaceId))
@@ -458,7 +455,7 @@ function harness(options?: {
       }
       return counts;
     },
-    async resolveFlags(orgId, postId, resolved) {
+    async resolvePostFlags(orgId, postId, resolved) {
       for (const flag of flags) {
         if (flag.orgId === orgId && flag.postId === postId && !flag.resolvedAt) {
           flag.resolvedAt = resolved.resolvedAt;
@@ -467,7 +464,7 @@ function harness(options?: {
         }
       }
     },
-  };
+  } satisfies Partial<DiscussionRepository>;
 
   const access: CommunityAccess = {
     async isCommunityMember() {
@@ -499,8 +496,8 @@ function harness(options?: {
     },
   };
 
-  const comments: PostCommentReader = {
-    async listOpenFlagsForSpaces(orgId, spaceIds, limit) {
+  const comments = {
+    async listOpenCommentFlagsForSpaces(orgId, spaceIds, limit) {
       return commentFlagRows
         .filter(
           (row) =>
@@ -533,7 +530,7 @@ function harness(options?: {
       }
       return counts;
     },
-  };
+  } satisfies Partial<DiscussionRepository>;
 
   const people = new Map((options?.people ?? PEOPLE).map((person) => [person.id, person]));
   const personOf = (orgUserId: string) =>
@@ -550,13 +547,14 @@ function harness(options?: {
     },
   };
 
-  const profiles: AuthorProfileReader = {
-    async authorsOf(_orgId, orgUserIds) {
-      return Object.fromEntries(
+  const profiles = profileReader(async (_orgId, orgUserIds) =>
+      Object.fromEntries(
         orgUserIds.map((id) => [
           id,
           {
             id,
+            status: 'active' as const,
+            bio: null,
             firstName: 'First',
             lastName: 'Last',
             email: `${id}@example.test`,
@@ -568,20 +566,20 @@ function harness(options?: {
             ...options?.profiles?.[id],
           },
         ]),
-      );
-    },
-  };
+      ),
+  );
 
   const mentions = mentionStore();
+  const subscriptions = subscriptionStore();
+  const discussion = discussionRepository(repo, comments, mentions.repo, subscriptions.repo);
   const tx = { open: false };
   const escapes: string[] = [];
-  const uow: PostUnitOfWork = {
+  const uow: DiscussionUnitOfWork = {
     run: async (fn) => {
       tx.open = true;
       try {
         return await fn({
-          posts: repo,
-          mentions: mentions.repo,
+          discussion,
           outbox: {
             async append(events: NewDomainEvent[]) {
               calls.push(events);
@@ -615,12 +613,9 @@ function harness(options?: {
     cancel: vi.fn(options?.scheduler?.cancel ?? (async () => {})),
   };
 
-  const subscriptions = subscriptionStore();
   const svc = new PostServiceImpl({
-    repo,
+    repo: discussion,
     access: outsideTx('access', access),
-    subscriptions: subscriptions.repo,
-    mentions: mentions.repo,
     content: {
       async getSpace(spaceId) {
         return current.find((item) => item.id === spaceId) ?? null;
@@ -628,7 +623,6 @@ function harness(options?: {
     },
     authors,
     profiles,
-    comments,
     images: {
       fileLinks: async (_orgId: string, files: readonly FileLinkRequest[]) =>
         Object.fromEntries(files.map(({ assetId }) => [assetId, signedLink(assetId)])),
@@ -648,6 +642,7 @@ function harness(options?: {
     svc,
     escapes,
     repo,
+    profiles,
     scheduler,
     syncPublicImages,
     rows,
@@ -920,6 +915,26 @@ describe('posts', () => {
     const page = await svc.spaceFeed('cmy_1', 'spc_1', feed, other);
     expect(page.rows.map((row) => row.title)).toEqual(['Newer', 'Older']);
     expect(page.rows.some((row) => row.id === draft.id)).toBe(false);
+  });
+
+  it('reads the authors and mentioned people of a feed page from organizations in one call each', async () => {
+    const { svc, profiles } = harness({
+      profiles: { [other.id]: { status: 'invited', firstName: null, lastName: null } },
+    });
+    await svc.create(draftInput({ title: 'One' }), member);
+    await svc.create(draftInput({ title: 'Two', body: `Hi <@${other.id}>` }), staff);
+    const asked: string[][] = [];
+    const read = profiles.getOrgUserProfilesByIds;
+    profiles.getOrgUserProfilesByIds = async (orgId, ids) => {
+      asked.push([...ids].sort());
+      return read(orgId, ids);
+    };
+    const page = await svc.spaceFeed('cmy_1', 'spc_1', feed, member);
+    expect(asked).toEqual(expect.arrayContaining([[member.id, staff.id].sort(), [other.id]]));
+    expect(asked).toHaveLength(2);
+    expect(page.rows.find((row) => row.title === 'Two')?.mentions).toEqual([
+      { orgUserId: other.id, name: 'A member' },
+    ]);
   });
 
   it('reads the member feed from the spaces the person can open', async () => {
@@ -1254,7 +1269,7 @@ describe('posts', () => {
     await svc.setReaction(post.id, '👍', member);
     await svc.setReaction(post.id, '👍', other);
     await svc.setReaction(post.id, '🎉', moderator);
-    await subscriptions.repo.upsert(ORG, {
+    await subscriptions.repo.upsertSubscription(ORG, {
       orgId: ORG,
       orgUserId: other.id,
       itemType: 'post',
@@ -1317,7 +1332,7 @@ describe('posts', () => {
       ...state,
       viewerReaction: '🎉',
     });
-    await subscriptions.repo.remove(ORG, other.id, 'post', post.id);
+    await subscriptions.repo.removeSubscription(ORG, other.id, 'post', post.id);
     await svc.unbookmark(post.id, other);
     await svc.setReaction(post.id, null, other);
     expect(await svc.getPost(post.id, other)).toMatchObject({
@@ -1568,8 +1583,8 @@ describe('scheduled posts', () => {
       draftInput({ mode: 'schedule', scheduledAt: later() }),
       member,
     );
-    const find = repo.find.bind(repo);
-    vi.spyOn(repo, 'find').mockImplementationOnce(async (orgId, id) => {
+    const find = repo.findPost.bind(repo);
+    vi.spyOn(repo, 'findPost').mockImplementationOnce(async (orgId, id) => {
       const post = await find(orgId, id);
       Object.assign(rows[0]!, { status: 'published', scheduledAt: null, publishedAt: new Date() });
       return post;
@@ -1667,8 +1682,8 @@ describe('scheduled posts', () => {
     const when = later();
     const created = await svc.create(draftInput({ mode: 'schedule', scheduledAt: when }), member);
     calls.length = 0;
-    const find = repo.find.bind(repo);
-    vi.spyOn(repo, 'find').mockImplementationOnce(async (orgId, id) => {
+    const find = repo.findPost.bind(repo);
+    vi.spyOn(repo, 'findPost').mockImplementationOnce(async (orgId, id) => {
       const post = await find(orgId, id);
       Object.assign(rows[0]!, { status: 'published', scheduledAt: null });
       return post;

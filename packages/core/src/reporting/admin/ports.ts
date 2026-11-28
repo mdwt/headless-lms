@@ -1,12 +1,12 @@
 // reporting/admin — ports.
 import type { Actor, EffectivePermissions } from '../../shared/actor.js';
-import type { OrgUserProfile } from '../../types/index.js';
 import type {
   CommunityAnalytics,
   CommunityMember,
   CommunityMembersQuery,
   CourseAnalytics,
   CourseEnrollmentPoint,
+  CourseLearnerRow,
   CourseLearnersPage,
   CourseLearnersQuery,
   EnrollmentPoint,
@@ -17,6 +17,7 @@ import type {
   Page,
   SpaceRosterPage,
   SpaceRosterQuery,
+  SpaceRosterRow,
   Student,
   StudentAnalytics,
   StudentRow,
@@ -79,29 +80,28 @@ export interface AdminReportRepository {
   courseLearners(
     orgId: string,
     courseId: string,
-    query: CourseLearnersQuery,
-  ): Promise<CourseLearnersPage | null>;
-  /** Active and invited org users whose org role is `memberRoleKey`: no org assignment,
-   *  and for an invited one, a pending invite carrying that key. */
+    query: CourseLearnersQuery & { people?: string[] },
+  ): Promise<CourseLearnersPage<CourseLearnerRow> | null>;
+  /** Active and invited org users with no org assignment, except those in `invitedTeam`. */
   listStudents(
     orgId: string,
-    query: StudentsQuery,
-    memberRoleKey: string,
+    query: StudentsQuery & { people?: string[]; invitedTeam?: string[] },
   ): Promise<Page<StudentRow>>;
+  listTeamInviteEmails(orgId: string, memberRoleKey: string): Promise<string[]>;
   getStudent(orgId: string, id: string): Promise<StudentRow | null>;
   studentAnalytics(orgId: string, id: string): Promise<StudentAnalytics | null>;
   communityAnalytics(orgId: string, communityId: string): Promise<CommunityAnalytics | null>;
   communityMembers(
     orgId: string,
     communityId: string,
-    query: CommunityMembersQuery & { excluding?: string[] },
-  ): Promise<Page<OrgUserProfile> | null>;
+    query: CommunityMembersQuery & { excluding?: string[]; people: string[] },
+  ): Promise<Page<string> | null>;
   spaceRoster(
     orgId: string,
     communityId: string,
     spaceId: string,
-    query: SpaceRosterQuery & { excluding: string[] },
-  ): Promise<SpaceRosterPage | null>;
+    query: SpaceRosterQuery & { excluding: string[]; people?: string[] },
+  ): Promise<SpaceRosterPage<SpaceRosterRow> | null>;
   eventAttendees(
     orgId: string,
     eventId: string,

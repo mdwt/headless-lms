@@ -1,13 +1,12 @@
 import { activityTitle } from '../content/index.js';
 import type { Actor } from '../shared/actor.js';
 import type { Activity, SubjectRef } from '../types/index.js';
-import { authorName } from './authors.js';
+import { authorName, authorsById } from './authors.js';
 import { mentionTokens } from './mentions.js';
 import type {
   ActivityGetter,
   AuthorPermissionReader,
   AuthorProfileReader,
-  ChatRepository,
   ChatService,
   ContentAccessReader,
   DiscussionRepository,
@@ -24,10 +23,9 @@ const TOKEN = /<@([A-Za-z0-9_-]+)>/g;
 export type DiscussionItemTitlesParams = {
   posts: Pick<PostService, 'visibleTitles'>;
   chats: Pick<ChatService, 'titlesFor'>;
-  comments: Pick<DiscussionRepository, 'findComment'>;
-  messages: Pick<ChatRepository, 'findMessage'>;
+  repo: Pick<DiscussionRepository, 'findComment' | 'findMessage'>;
   profiles: AuthorProfileReader;
-  activities: ActivityGetter;
+  activities: Pick<ActivityGetter, 'getActivity'>;
   access: ContentAccessReader;
   actors: Pick<AuthorPermissionReader, 'systemActor'>;
 };
@@ -48,8 +46,8 @@ export class DiscussionItemTitles implements ItemTitles {
   async titlesFor(refs: SubjectRef[], actor: Actor): Promise<Record<string, ItemTitle>> {
     const orgId = actor.orgId;
     const [comments, messages] = await Promise.all([
-      this.found(idsOf(refs, 'comment'), (id) => this.deps.comments.findComment(orgId, id)),
-      this.found(idsOf(refs, 'message'), (id) => this.deps.messages.findMessage(orgId, id)),
+      this.found(idsOf(refs, 'comment'), (id) => this.deps.repo.findComment(orgId, id)),
+      this.found(idsOf(refs, 'message'), (id) => this.deps.repo.findMessage(orgId, id)),
     ]);
     const activityOf = await this.activitiesOf(orgId, comments);
     const shownComments = comments.filter((comment) =>
@@ -179,7 +177,7 @@ export class DiscussionItemTitles implements ItemTitles {
     if (ids.length === 0) {
       return {};
     }
-    const records = await this.deps.profiles.authorsOf(orgId, ids);
+    const records = await authorsById(this.deps.profiles, orgId, ids);
     return Object.fromEntries(
       Object.entries(records).map(([id, record]) => [id, authorName(record) || 'A member']),
     );

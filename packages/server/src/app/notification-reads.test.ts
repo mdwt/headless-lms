@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { OrgUser } from '@headless-lms/core/types';
+import type { OrgUserPerson } from '@headless-lms/core/organizations';
 import { PlainBodyParser } from '@headless-lms/adapter-defaults/body';
 import { notificationReads, type NotificationReadsDeps } from './notification-reads.js';
 
@@ -36,7 +37,7 @@ function deps(over: Partial<NotificationReadsDeps> = {}): NotificationReadsDeps 
     },
     organizations: {
       getById: reject,
-      getOrgUserById: reject,
+      getOrgUserProfilesByIds: reject,
       actorFor: reject,
       systemActor: (orgId: string) => ({ id: 'system', orgId }) as never,
       holders: reject,
@@ -44,7 +45,6 @@ function deps(over: Partial<NotificationReadsDeps> = {}): NotificationReadsDeps 
       permissionsOfMany: reject,
       getOrgUsersByIds: reject,
     },
-    identity: { displayName: reject, getUserById: reject },
     posts: { find: reject, publishedBetween: reject },
     subscriptions: { followerIds: reject, itemSubscriptions: reject, mutedAmong: reject },
     discussion: { getComment: reject, commenterIds: reject },
@@ -157,24 +157,18 @@ describe('notificationReads', () => {
     });
   });
 
-  it('maps org users to people and reads an email address', async () => {
+  it('maps org users to people', async () => {
     const reads = notificationReads(
       deps({
         organizations: {
           ...base.organizations,
           getOrgUsersByIds: async () => [{ id: 'ou_sarah', userId: 'usr_sarah' } as OrgUser],
         },
-        identity: {
-          ...base.identity,
-          getUserById: async (id) => (id === 'usr_sarah' ? ({ email: 's@x.test' } as never) : null),
-        },
       }),
     );
     await expect(reads.userIdsOf('org_1', ['ou_sarah', 'ou_gone'])).resolves.toEqual({
       ou_sarah: 'usr_sarah',
     });
-    await expect(reads.emailOf('org_1', 'usr_sarah')).resolves.toBe('s@x.test');
-    await expect(reads.emailOf('org_1', 'usr_gone')).resolves.toBeNull();
   });
 
   it('describes a bundle, a course, a download, a community or an event', async () => {
@@ -285,9 +279,10 @@ describe('notificationReads', () => {
         },
         organizations: {
           ...base.organizations,
-          getOrgUserById: async () => ({ id: 'ou_sarah', userId: 'usr_sarah' }) as OrgUser,
+          getOrgUserProfilesByIds: async () => [
+            { id: 'ou_sarah', status: 'active', displayName: 'Sarah' } as OrgUserPerson,
+          ],
         },
-        identity: { ...base.identity, displayName: async () => 'Sarah' },
       }),
     );
     await expect(reads.postsPublished('org_1', 'cmy_1', from, to)).resolves.toEqual([

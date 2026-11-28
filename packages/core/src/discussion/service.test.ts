@@ -4,27 +4,20 @@ import type {
   Actor,
   ActivityGetter,
   AuthorPermissionReader,
-  AuthorRecord,
   CommentReactions,
-  CommentWithContext,
   ContentAccessReader,
   DiscussionRepository,
   DiscussionUnitOfWork,
-  MentionsRepository,
 } from './ports.js';
+import { discussionRepository, profileReader } from './testing.js';
+import type { OrgUserPerson } from '../organizations/index.js';
 import type { ActivityCommentsRule, Comment, CommentReport, CommentSettings } from './model.js';
 import type { NewDiscussionEvent } from './events.js';
 import type { ListCommentsQuery, ReactionEmoji } from './types.js';
 import { createFileUrls } from '../assets/index.js';
 import { actorWith, type ActorShape } from '../organizations/index.js';
-import type { PostStatus } from '../types/index.js';
+import type { CourseSettings, PostStatus } from '../types/index.js';
 import { ConflictError, NotFoundError, ForbiddenError } from '../shared/errors.js';
-import {
-  SettingsNamespace,
-  SettingsService,
-  type SettingsRecord,
-  type SettingsRepository,
-} from '../shared/settings.js';
 
 const fileUrls = createFileUrls((key) => `https://cdn.test/${key}`);
 
@@ -32,18 +25,18 @@ function mentionStore() {
   const rows: { itemType: string; itemId: string; orgUserId: string; createdAt: Date }[] = [];
   const of = (itemType: string, itemId: string) =>
     rows.filter((row) => row.itemType === itemType && row.itemId === itemId);
-  const repo: MentionsRepository = {
-    async ofItem(_orgId, itemType, itemId) {
+  const repo = {
+    async mentionsOfItem(_orgId, itemType, itemId) {
       return of(itemType, itemId).map((row) => row.orgUserId);
     },
-    async forItems(_orgId, itemType, itemIds) {
+    async mentionsForItems(_orgId, itemType, itemIds) {
       return Object.fromEntries(
         itemIds
           .map((itemId) => [itemId, of(itemType, itemId).map((row) => row.orgUserId)] as const)
           .filter(([, people]) => people.length > 0),
       );
     },
-    async sync(_orgId, itemType, itemId, orgUserIds, at) {
+    async syncMentions(_orgId, itemType, itemId, orgUserIds, at) {
       for (const row of of(itemType, itemId)) {
         if (!orgUserIds.includes(row.orgUserId)) {
           rows.splice(rows.indexOf(row), 1);
@@ -54,18 +47,20 @@ function mentionStore() {
       rows.push(...added.map((orgUserId) => ({ itemType, itemId, orgUserId, createdAt: at })));
       return added;
     },
-    async removeItem(_orgId, itemType, itemId) {
+    async removeMentions(_orgId, itemType, itemId) {
       for (const row of of(itemType, itemId)) {
         rows.splice(rows.indexOf(row), 1);
       }
     },
-  };
+  } satisfies Partial<DiscussionRepository>;
   return { rows, repo };
 }
 
-function photo(id: string, imageAssetId: string): AuthorRecord {
+function photo(id: string, imageAssetId: string): OrgUserPerson {
   return {
     id,
+    status: 'active',
+    bio: null,
     firstName: id,
     lastName: null,
     image: null,
@@ -138,7 +133,7 @@ export function fakeRepo() {
   const comments: Comment[] = [];
   const reactions: { commentId: string; orgUserId: string; type: ReactionEmoji }[] = [];
   const reports: CommentReport[] = [];
-  const authors = new Map<string, AuthorRecord>();
+  const authors = new Map<string, OrgUserPerson>();
   const activityCourse = new Map<string, string>([
     ['a1', 'c1'],
     ['a2', 'c1'],
@@ -150,10 +145,12 @@ export function fakeRepo() {
     ['b1', 'Grammar one'],
   ]);
 
-  function author(id: string): AuthorRecord {
+  function author(id: string): OrgUserPerson {
     return (
       authors.get(id) ?? {
         id,
+        status: 'active',
+        bio: null,
         firstName: id,
         lastName: null,
         image: null,
@@ -166,15 +163,7 @@ export function fakeRepo() {
     );
   }
 
-  function withContext(comment: Comment): CommentWithContext {
-    return {
-      comment,
-      courseId: (comment.activityId && activityCourse.get(comment.activityId)) || '',
-      activityTitle: (comment.activityId && activityTitle.get(comment.activityId)) || '',
-    };
-  }
-
-  const repo: DiscussionRepository = {
+  const repo = {
     async insertComment(_orgId, comment) {
       comments.push({ ...comment });
       return comment;
@@ -206,13 +195,13 @@ export function fakeRepo() {
       Object.assign(c, patch);
       return { ...c };
     },
-    async listByActivity(orgId, activityId) {
+    async listCommentsByActivity(orgId, activityId) {
       return comments
         .filter((c) => c.orgId === orgId && c.activityId === activityId)
         .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
         .map((c) => ({ ...c }));
     },
-    async listThreadsByPost(orgId, postId, query) {
+    async listCommentThreadsByPost(orgId, postId, query) {
       const onPost = comments
         .filter((c) => c.orgId === orgId && c.postId === postId)
         .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
@@ -239,7 +228,7 @@ export function fakeRepo() {
         pageSize: query.pageSize,
       };
     },
-    async reactionsOf(_orgId, commentIds, viewerId) {
+    async commentReactionsOf(_orgId, commentIds, viewerId) {
       const out: Record<string, CommentReactions> = {};
       for (const r of reactions) {
         if (!commentIds.includes(r.commentId)) {
@@ -253,7 +242,7 @@ export function fakeRepo() {
       }
       return out;
     },
-    async setReaction(_orgId, commentId, orgUserId, type) {
+    async setCommentReaction(_orgId, commentId, orgUserId, type) {
       const i = reactions.findIndex((r) => r.commentId === commentId && r.orgUserId === orgUserId);
       if (i >= 0) {
         reactions.splice(i, 1);
@@ -263,7 +252,7 @@ export function fakeRepo() {
       }
       return i < 0 && type !== null;
     },
-    async insertReport(_orgId, report) {
+    async insertCommentReport(_orgId, report) {
       const dup = reports.some(
         (r) => r.commentId === report.commentId && r.orgUserId === report.orgUserId,
       );
@@ -273,12 +262,12 @@ export function fakeRepo() {
       reports.push({ ...report });
       return report;
     },
-    async listOpenReports(orgId, commentIds) {
+    async listOpenCommentReports(orgId, commentIds) {
       return reports
         .filter((r) => r.orgId === orgId && !r.resolvedAt && commentIds.includes(r.commentId))
         .map((r) => ({ ...r }));
     },
-    async listOpenFlagsForSpaces() {
+    async listOpenCommentFlagsForSpaces() {
       return [];
     },
     async flaggedCommentCounts() {
@@ -287,7 +276,7 @@ export function fakeRepo() {
     async publishedCommentCounts() {
       return {};
     },
-    async resolveReportsFor(orgId, commentId, resolved) {
+    async resolveCommentReports(orgId, commentId, resolved) {
       for (const r of reports) {
         if (r.orgId === orgId && r.commentId === commentId && !r.resolvedAt) {
           r.resolvedAt = resolved.resolvedAt;
@@ -296,24 +285,12 @@ export function fakeRepo() {
         }
       }
     },
-    async authorsOf(_orgId, orgUserIds) {
-      const out: Record<string, AuthorRecord> = {};
-      for (const id of orgUserIds) {
-        out[id] = author(id);
-      }
-      return out;
-    },
-    async listComments(orgId, query, courseIds) {
+    async listComments(orgId, query, activityTitles) {
       const open = new Set(reports.filter((r) => !r.resolvedAt).map((r) => r.commentId));
       const matched = comments
         .filter((c) => c.orgId === orgId)
-        .map(withContext)
-        .filter((e) => {
-          const c = e.comment;
-          if (courseIds && !courseIds.includes(e.courseId)) {
-            return false;
-          }
-          if (query.courseId && e.courseId !== query.courseId) {
+        .filter((c) => {
+          if (c.activityId === null || !(c.activityId in activityTitles)) {
             return false;
           }
           if (query.activityId && c.activityId !== query.activityId) {
@@ -327,13 +304,13 @@ export function fakeRepo() {
           }
           return true;
         })
-        .sort((a, b) => b.comment.createdAt.getTime() - a.comment.createdAt.getTime());
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
       const faceted = matched.filter(
-        ({ comment: c }) =>
+        (c) =>
           (!query.status || c.status === query.status) &&
           (query.reported === undefined || open.has(c.id) === query.reported),
       );
-      const counted = (status: string) => matched.filter((e) => e.comment.status === status).length;
+      const counted = (status: string) => matched.filter((c) => c.status === status).length;
       const from = (query.page - 1) * query.pageSize;
       return {
         rows: faceted.slice(from, from + query.pageSize),
@@ -344,44 +321,31 @@ export function fakeRepo() {
           pending: counted('pending'),
           published: counted('published'),
           removed: counted('removed'),
-          reported: matched.filter((e) => open.has(e.comment.id)).length,
+          reported: matched.filter((c) => open.has(c.id)).length,
         },
       };
     },
-  };
-  return { repo, comments, reactions, reports, authors, activityCourse };
+  } satisfies Partial<DiscussionRepository>;
+  const profiles = profileReader(async (_orgId, orgUserIds) =>
+    Object.fromEntries(orgUserIds.map((id) => [id, author(id)])),
+  );
+  return { repo, profiles, comments, reactions, reports, authors, activityCourse, activityTitle };
 }
 
 export function fakeSettings() {
-  const rows = new Map<string, Record<string, unknown>>();
-  const repo: SettingsRepository = {
-    async find(orgId, scopeId, namespace) {
-      const out: SettingsRecord[] = [];
-      for (const [key, value] of rows) {
-        const [rowOrg, rowNs, rowScope] = key.split(':');
-        if (rowOrg === orgId && rowScope === scopeId && (!namespace || rowNs === namespace)) {
-          out.push({ namespace: rowNs!, scopeId: rowScope!, value });
-        }
-      }
-      return out;
-    },
-    async patch(orgId, namespace, scopeId, value) {
-      const key = `${orgId}:${namespace}:${scopeId}`;
-      const merged = { ...(rows.get(key) ?? {}), ...(value as Record<string, unknown>) };
-      rows.set(key, merged);
-      return { namespace, scopeId, value: merged };
-    },
-  };
-  return { settings: new SettingsService(repo), rows };
+  const rows = new Map<string, Partial<CourseSettings>>();
+  return { settings: rows, rows };
 }
 
-export function fakeUow(repo: DiscussionRepository, mentions = mentionStore().repo) {
+export function fakeUow(
+  repo: Partial<DiscussionRepository>,
+  mentions: Partial<DiscussionRepository> = mentionStore().repo,
+) {
   const appended: NewDiscussionEvent[] = [];
   const uow: DiscussionUnitOfWork = {
     run: (fn) =>
       fn({
-        discussion: repo,
-        mentions,
+        discussion: discussionRepository(repo, mentions),
         outbox: {
           append: async (events) => {
             appended.push(...(events as unknown as NewDiscussionEvent[]));
@@ -411,13 +375,34 @@ export function fakeAccess() {
 function fakeContent(
   activityCourse: Map<string, string>,
   activitySettings: Map<string, unknown>,
+  activityTitle = new Map<string, string>(),
+  courseSettings = new Map<string, Partial<CourseSettings>>(),
 ): ActivityGetter {
   return {
+    async getCourseSettings(_orgId, courseId) {
+      return (courseSettings.get(courseId) as CourseSettings | undefined) ?? null;
+    },
     async getActivity(activityId) {
       const courseId = activityCourse.get(activityId);
       return courseId
         ? ({ id: activityId, courseId, settings: activitySettings.get(activityId) ?? {} } as never)
         : null;
+    },
+    async listActivityOutline(filter) {
+      return [...activityCourse]
+        .filter(
+          ([id, courseId]) =>
+            (!filter.courseIds || filter.courseIds.includes(courseId)) &&
+            (!filter.ids || filter.ids.includes(id)),
+        )
+        .map(
+          ([id, courseId]) =>
+            ({
+              id,
+              courseId,
+              settings: activityTitle.has(id) ? { title: activityTitle.get(id) } : {},
+            }) as never,
+        );
     },
   };
 }
@@ -455,9 +440,12 @@ export function makeService(fake = fakeRepo(), gate = fakeAccess()) {
   const { settings, rows } = fakeSettings();
   const activitySettings = new Map<string, unknown>();
   const service = new DiscussionServiceImpl({
-    repo: fake.repo,
+    repo: discussionRepository(fake.repo, mentions.repo),
     access: outsideTx('access', gate.access),
-    content: outsideTx('content', fakeContent(fake.activityCourse, activitySettings)),
+    content: outsideTx(
+      'content',
+      fakeContent(fake.activityCourse, activitySettings, fake.activityTitle, settings),
+    ),
     posts: outsideTx('posts', {
       visible: async () => {
         throw new Error('no post');
@@ -466,9 +454,8 @@ export function makeService(fake = fakeRepo(), gate = fakeAccess()) {
     }),
     spaces: outsideTx('spaces', { spaceOpenersAmong: async () => [] }),
     authors: outsideTx('authors', fakeAuthors()),
-    mentions: mentions.repo,
+    profiles: fake.profiles,
     uow,
-    settings,
     fileUrls,
   });
   return {
@@ -484,20 +471,14 @@ export function makeService(fake = fakeRepo(), gate = fakeAccess()) {
   };
 }
 
-/** Write a course's comment settings the way the content surface would: as one
- *  key inside the course's `content` settings row. */
 async function setSettings(
-  settings: SettingsService,
+  settings: Map<string, Partial<CourseSettings>>,
   courseId: string,
   patch: Partial<CommentSettings>,
 ): Promise<void> {
-  const current =
-    (await settings.get<{ comments?: Partial<CommentSettings> }>(
-      'o1',
-      SettingsNamespace.content,
-      courseId,
-    )) ?? {};
-  await settings.patch('o1', SettingsNamespace.content, courseId, {
+  const current = settings.get(courseId) ?? {};
+  settings.set(courseId, {
+    ...current,
     comments: { ...DEFAULT_SETTINGS, ...current.comments, ...patch },
   });
 }
@@ -538,7 +519,7 @@ describe('settings', () => {
 
   it('ignores sibling course settings that are not about comments', async () => {
     const { service, settings } = makeService();
-    await settings.patch('o1', SettingsNamespace.content, 'c1', {
+    settings.set('c1', {
       transcriptDownloads: true,
       comments: { ...DEFAULT_SETTINGS, enabled: true },
     });
@@ -699,6 +680,8 @@ describe('activityComments', () => {
     const { service, authors } = await openCourse();
     authors.set(learner.id, {
       id: learner.id,
+      status: 'active',
+      bio: null,
       firstName: 'Sarah',
       lastName: 'Lee',
       image: 'https://avatar',
@@ -710,6 +693,8 @@ describe('activityComments', () => {
     });
     authors.set(other.id, {
       id: other.id,
+      status: 'active',
+      bio: null,
       firstName: 'James',
       lastName: 'Hunt',
       image: 'https://avatar-2',
@@ -891,7 +876,7 @@ describe('activityComments', () => {
     const s = makeService(fake);
     await setSettings(s.settings, 'c1', { enabled: true });
     await s.service.postComment({ activityId: 'a1', parentId: null, body: 'hello' }, learner);
-    fake.repo.authorsOf = async () => ({});
+    fake.profiles.getOrgUserProfilesByIds = async () => [];
     await expect(s.service.activityComments('a1', learner)).rejects.toBeInstanceOf(NotFoundError);
   });
 });
@@ -1234,8 +1219,88 @@ describe('listComments', () => {
     const s = makeService(fake);
     await setSettings(s.settings, 'c1', { enabled: true });
     await s.service.postComment({ activityId: 'a1', parentId: null, body: 'hello' }, learner);
-    fake.repo.authorsOf = async () => ({});
+    fake.profiles.getOrgUserProfilesByIds = async () => [];
     await expect(s.service.listComments(q(), moderator)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('reads every author, remover and reporter from organizations in one call per page', async () => {
+    const { service, a, b, profiles } = await seeded();
+    await service.reportComment(a.id, 'spam', other);
+    await service.remove(b.id, 'any', staff);
+    const asked: string[][] = [];
+    const read = profiles.getOrgUserProfilesByIds;
+    profiles.getOrgUserProfilesByIds = async (orgId, ids) => {
+      asked.push([...ids].sort());
+      return read(orgId, ids);
+    };
+    await service.listComments(q(), moderator);
+    expect(asked).toEqual([[learner.id, other.id, staff.id].sort()]);
+  });
+
+  it('names an invited author only by the email the organization invited them with', async () => {
+    const { service, authors } = await seeded();
+    authors.set(learner.id, {
+      id: learner.id,
+      status: 'invited',
+      firstName: null,
+      lastName: null,
+      email: 'sarah.invite@example.test',
+      image: null,
+      displayName: null,
+      headline: null,
+      bio: null,
+      imageAssetOrgId: null,
+      imageAssetId: null,
+    });
+    authors.set(other.id, {
+      id: other.id,
+      status: 'invited',
+      firstName: null,
+      lastName: null,
+      email: null,
+      image: null,
+      displayName: null,
+      headline: null,
+      bio: null,
+      imageAssetOrgId: null,
+      imageAssetId: null,
+    });
+    const page = await service.listComments(q(), moderator);
+    const byAuthor = new Map(page.rows.map((row) => [row.author.id, row]));
+    expect(byAuthor.get(learner.id)).toMatchObject({
+      authorEmail: 'sarah.invite@example.test',
+      author: { firstName: null, lastName: null, displayName: null, image: null, imageUrl: null },
+    });
+    expect(byAuthor.get(other.id)?.authorEmail).toBeNull();
+  });
+
+  it('lists only the lessons of the courses a moderator holds, as content places them', async () => {
+    const { service, comments } = await seeded();
+    const at = new Date();
+    comments.push({
+      id: 'cmt_c2',
+      orgId: 'o1',
+      activityId: 'b1',
+      postId: null,
+      communityId: null,
+      parentId: null,
+      orgUserId: learner.id,
+      body: 'grammar question',
+      status: 'published',
+      removedBy: null,
+      createdAt: at,
+      updatedAt: at,
+    });
+    const own = await service.listComments(q(), staff);
+    expect(own.rows.map((row) => row.courseId)).toEqual(['c1', 'c1']);
+    expect((await service.listComments(q({ courseId: 'c2' }), staff)).rows).toEqual([]);
+    const c2 = await service.listComments(q({ courseId: 'c2' }), moderator);
+    expect(c2.rows.map((row) => [row.id, row.courseId, row.activityTitle])).toEqual([
+      ['cmt_c2', 'c2', 'Grammar one'],
+    ]);
+    expect((await service.listComments(q(), elsewhere)).rows.map((row) => row.id)).toEqual([
+      'cmt_c2',
+    ]);
   });
 });
 
@@ -1291,9 +1356,9 @@ describe('comments on a post', () => {
     const { settings } = fakeSettings();
     const gate = fakeAccess();
     const service = new DiscussionServiceImpl({
-      repo: fake.repo,
+      repo: discussionRepository(fake.repo, mentions.repo),
       access: gate.access,
-      content: fakeContent(fake.activityCourse, new Map()),
+      content: fakeContent(fake.activityCourse, new Map(), new Map(), settings),
       posts: {
         visible: async (postId, actor) => {
           if (actor.id === hiddenFrom) {
@@ -1308,9 +1373,8 @@ describe('comments on a post', () => {
           orgUserIds.filter((id) => id !== hiddenFrom && id !== 'ou_outside'),
       },
       authors: fakeAuthors(),
-      mentions: mentions.repo,
+      profiles: fake.profiles,
       uow,
-      settings,
       fileUrls,
     });
     return { service, appended, mentions, ...fake };
@@ -1584,20 +1648,25 @@ describe('a learner with a grant', () => {
     await setSettings(settings, 'c1', { enabled: true });
     const readers: Actor[] = [];
     const service = new DiscussionServiceImpl({
-      repo: fake.repo,
+      repo: discussionRepository(fake.repo, mentionStore().repo),
       access: fakeAccess().access,
       content: {
         async getActivity(activityId, actor) {
           readers.push(actor);
           return { id: activityId, courseId: 'c1', settings: {} } as never;
         },
+        async getCourseSettings(_orgId, courseId) {
+          return (settings.get(courseId) as CourseSettings | undefined) ?? null;
+        },
+        async listActivityOutline() {
+          return [];
+        },
       },
       posts: { visible: async () => null as never, find: async () => null },
       spaces: { spaceOpenersAmong: async () => [] },
       authors: fakeAuthors(),
-      mentions: mentionStore().repo,
+      profiles: fake.profiles,
       uow,
-      settings,
       fileUrls,
     });
     const view = await service.postComment(

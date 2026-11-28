@@ -1,4 +1,11 @@
-import type { ContentType, Level, OrgUserProfile, Permission } from '../types/index.js';
+import type {
+  ContentType,
+  Level,
+  OrgUserProfile,
+  OrgUserStatus,
+  Permission,
+} from '../types/index.js';
+import type { UserSort } from '../identity/index.js';
 
 export type MemberStatus = 'active' | 'invited';
 
@@ -10,7 +17,29 @@ export interface ItemRole {
   roleName: string;
 }
 
-export interface Member extends OrgUserProfile {
+export interface OrgUserPerson {
+  id: string;
+  status: OrgUserStatus;
+  firstName: string | null;
+  lastName: string | null;
+  email: string | null;
+  image: string | null;
+  displayName: string | null;
+  headline: string | null;
+  bio: string | null;
+  imageAssetOrgId: string | null;
+  imageAssetId: string | null;
+}
+
+export interface OrgUserIdsQuery {
+  search?: string | undefined;
+  sort?: UserSort | undefined;
+  status?: OrgUserStatus | undefined;
+  ids?: string[] | undefined;
+}
+
+export interface Member extends Omit<OrgUserProfile, 'email'> {
+  email: string | null;
   orgRole: { key: string; name: string };
   isOwner: boolean;
   items: ItemRole[];
@@ -78,12 +107,10 @@ export interface AssignmentView {
 export interface RoleHolder extends AssignmentView {
   firstName: string | null;
   lastName: string | null;
-  email: string;
+  email: string | null;
   image: string | null;
   communityMember: boolean | null;
 }
-
-export type RoleHolderRow = Omit<RoleHolder, 'roleName'>;
 
 export interface ViewerPermissions {
   orgRole: { key: string; name: string };

@@ -28,7 +28,6 @@ function fakeReads(activity = true, event: Event | null = null): NotificationRea
             courseTitle: 'Spanish in 90 Days',
           }
         : null,
-    emailOf: async () => null,
     contentInfo: async () => null,
     message: async () => null,
     postsPublished: async () => [],

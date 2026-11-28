@@ -8,7 +8,6 @@ import type {
 import { ForbiddenError, NotFoundError } from '../shared/errors.js';
 import type { Actor } from '../shared/actor.js';
 import { noopLogger } from '../shared/logger.js';
-import { SettingsNamespace, type SettingsService } from '../shared/settings.js';
 import {
   assertValidCategoryList,
   offeringConfigured,
@@ -17,23 +16,23 @@ import {
 import type { ContentRepository } from './ports.js';
 
 export type CommunityNotificationCategoriesParams = {
-  communities: Pick<ContentRepository, 'findCommunityById'>;
-  settings: SettingsService;
+  repo: Pick<ContentRepository, 'findCommunityById' | 'findSettings' | 'patchSettings'>;
   types: NotificationTypeRegistry;
   channels: ChannelRegistry;
   logger?: Logger;
 };
 
 export class CommunityNotificationCategories implements NotificationCategoryService {
-  private readonly communities: Pick<ContentRepository, 'findCommunityById'>;
-  private readonly settings: SettingsService;
+  private readonly repo: Pick<
+    ContentRepository,
+    'findCommunityById' | 'findSettings' | 'patchSettings'
+  >;
   private readonly types: NotificationTypeRegistry;
   private readonly channels: ChannelRegistry;
   private readonly logger: Logger;
 
   constructor(params: CommunityNotificationCategoriesParams) {
-    this.communities = params.communities;
-    this.settings = params.settings;
+    this.repo = params.repo;
     this.types = params.types;
     this.channels = params.channels;
     this.logger = params.logger ?? noopLogger;
@@ -46,11 +45,7 @@ export class CommunityNotificationCategories implements NotificationCategoryServ
     actor.permissions.require('communities:read', communityId);
     const orgId = actor.orgId;
     await this.assertCommunity(orgId, communityId);
-    const value = await this.settings.get<Record<string, unknown>>(
-      orgId,
-      SettingsNamespace.content,
-      communityId,
-    );
+    const value = await this.repo.findSettings(orgId, communityId);
     const stored = storedCategoryList(value?.notificationCategories);
     return stored
       ? { categories: offeringConfigured(stored, this.channels.list()), source: 'stored' }
@@ -68,7 +63,7 @@ export class CommunityNotificationCategories implements NotificationCategoryServ
     const configured = this.channels.list();
     assertValidCategoryList(categories, 'community', this.types, configured);
     const ordered = offeringConfigured(categories, configured);
-    await this.settings.patch(orgId, SettingsNamespace.content, communityId, {
+    await this.repo.patchSettings(orgId, communityId, {
       notificationCategories: ordered,
     });
     this.logger.info('community notification categories replaced', {
@@ -84,7 +79,7 @@ export class CommunityNotificationCategories implements NotificationCategoryServ
     actor.permissions.require('communities:write', communityId);
     const orgId = actor.orgId;
     await this.assertCommunity(orgId, communityId);
-    await this.settings.patch(orgId, SettingsNamespace.content, communityId, {
+    await this.repo.patchSettings(orgId, communityId, {
       notificationCategories: null,
     });
     this.logger.info('community notification categories reset', {
@@ -105,7 +100,7 @@ export class CommunityNotificationCategories implements NotificationCategoryServ
   }
 
   private async assertCommunity(orgId: string, communityId: string): Promise<void> {
-    const community = await this.communities.findCommunityById(orgId, communityId);
+    const community = await this.repo.findCommunityById(orgId, communityId);
     if (!community) {
       throw new NotFoundError('Community', communityId);
     }

@@ -27,7 +27,7 @@ export async function entitlementsRoutes(
       operationId: 'listEntitlements',
       tags: ['Entitlements'],
       summary: 'List entitlements',
-      description: `Requires one of \`access:read\`, \`progress:read\`. \`access:read\` lists every grant; \`progress:read\` on a course lists that course's grants when \`contentId\` names it.`,
+      description: `Requires one of \`access:read\`, \`progress:read\`. \`access:read\` lists every grant; \`progress:read\` on a course lists that course's grants when \`contentId\` names it. Holder names and email need \`people:read\`, or \`progress:read\` on the course; an invited holder shows only the email of the organization's invite.`,
       querystring: EntitlementsQuery,
       response: { 200: EntitlementsPage, ...refusals(403) },
     },
