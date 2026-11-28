@@ -2,6 +2,7 @@
   "title": "Content",
   "description": "Authored content: courses and downloads, their structure and delivery",
   "pages": [
+    "listContent",
     "listCourses",
     "createCourse",
     "getCourse",
@@ -35,6 +36,8 @@
     "listModules",
     "createModule",
     "listActivities",
+    "getActivity",
+    "listActivityOutline",
     "listActivityAssets",
     "reorderModules",
     "updateModule",
