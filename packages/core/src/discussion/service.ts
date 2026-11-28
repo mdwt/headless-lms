@@ -13,7 +13,6 @@ import type {
   SpaceDetail,
 } from '../types/index.js';
 import type {
-  CommentListItem,
   CommentsConfig,
   CommentView,
   ListCommentsQuery,
@@ -31,6 +30,7 @@ import type {
   CommentWithin,
   CommunityAccess,
   ContentAccessReader,
+  CommentsPage,
   DiscussionRepository,
   DiscussionService,
   DiscussionUnitOfWork,
@@ -947,7 +947,7 @@ export class DiscussionServiceImpl implements DiscussionService {
     });
   }
 
-  async listComments(query: ListCommentsQuery, actor: Actor): Promise<Page<CommentListItem>> {
+  async listComments(query: ListCommentsQuery, actor: Actor): Promise<CommentsPage> {
     const orgId = actor.orgId;
     const where = actor.permissions.where('courses:moderate');
     if (!where.org && where.content.length === 0) {

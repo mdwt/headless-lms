@@ -15,7 +15,7 @@ import type {
   EventAttendeeRow,
   OverviewStats,
   Page,
-  SpaceRosterEntry,
+  SpaceRosterPage,
   SpaceRosterQuery,
   Student,
   StudentAnalytics,
@@ -47,7 +47,7 @@ export interface AdminReportService {
     spaceId: string,
     query: SpaceRosterQuery,
     actor: Actor,
-  ): Promise<Page<SpaceRosterEntry>>;
+  ): Promise<SpaceRosterPage>;
   eventAttendees(
     eventId: string,
     query: { page: number; pageSize: number },
@@ -91,20 +91,17 @@ export interface AdminReportRepository {
   getStudent(orgId: string, id: string): Promise<StudentRow | null>;
   studentAnalytics(orgId: string, id: string): Promise<StudentAnalytics | null>;
   communityAnalytics(orgId: string, communityId: string): Promise<CommunityAnalytics | null>;
-  /** `excluding` leaves those people out. */
   communityMembers(
     orgId: string,
     communityId: string,
     query: CommunityMembersQuery & { excluding?: string[] },
   ): Promise<Page<OrgUserProfile> | null>;
-  /** The placements of a space in the community with their people, leaving out `excluding`.
-   *  Null when the community has no such space. */
   spaceRoster(
     orgId: string,
     communityId: string,
     spaceId: string,
     query: SpaceRosterQuery & { excluding: string[] },
-  ): Promise<Page<SpaceRosterEntry> | null>;
+  ): Promise<SpaceRosterPage | null>;
   eventAttendees(
     orgId: string,
     eventId: string,

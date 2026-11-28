@@ -63,6 +63,7 @@ const ENTITLEMENT = {
   source: 'manual',
   grantedAt: new Date('2026-01-01T00:00:00Z'),
   expiresAt: null,
+  revokedAt: null,
   createdAt: new Date('2026-01-01T00:00:00Z'),
   updatedAt: new Date('2026-01-01T00:00:00Z'),
 };

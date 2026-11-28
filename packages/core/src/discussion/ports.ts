@@ -60,6 +60,21 @@ export interface CommentWithContext {
   activityTitle: string;
 }
 
+export interface CommentCounts {
+  pending: number;
+  published: number;
+  removed: number;
+  reported: number;
+}
+
+export interface CommentContextPage extends Page<CommentWithContext> {
+  counts: CommentCounts;
+}
+
+export interface CommentsPage extends Page<CommentListItem> {
+  counts: CommentCounts;
+}
+
 export type { Actor } from '../shared/actor.js';
 export type PostCommentInput = {
   parentId: string | null;
@@ -124,7 +139,7 @@ export interface DiscussionService {
 
   /** The lesson comments of the courses the actor moderates, filtered. Rows
    *  carry the author's email and a removed comment's body. */
-  listComments(query: ListCommentsQuery, actor: Actor): Promise<Page<CommentListItem>>;
+  listComments(query: ListCommentsQuery, actor: Actor): Promise<CommentsPage>;
 
   setReaction(
     commentId: string,
@@ -226,7 +241,7 @@ export interface DiscussionRepository extends PostCommentReader, AuthorProfileRe
     orgId: string,
     query: ListCommentsQuery,
     courseIds?: string[],
-  ): Promise<Page<CommentWithContext>>;
+  ): Promise<CommentContextPage>;
 }
 
 /** Writes that emit events run through this scope so the row and the outbox
@@ -318,8 +333,24 @@ export interface SpaceModerationQueue {
   commentFlags: FlaggedCommentView[];
 }
 
+export interface SpaceQueueCounts {
+  spaceId: string;
+  pending: number;
+  flaggedPosts: number;
+  flaggedComments: number;
+}
+
+export interface CommunityModerationQueue extends SpaceModerationQueue {
+  counts: SpaceQueueCounts[];
+}
+
 export interface PostCommentReader {
-  listOpenFlagsForSpace(orgId: string, spaceId: string, limit: number): Promise<FlaggedComment[]>;
+  listOpenFlagsForSpaces(
+    orgId: string,
+    spaceIds: string[],
+    limit: number,
+  ): Promise<FlaggedComment[]>;
+  flaggedCommentCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>>;
   publishedCommentCounts(orgId: string, postIds: string[]): Promise<Record<string, number>>;
 }
 
@@ -385,6 +416,11 @@ export interface PostService {
     spaceId: string,
     actor: Actor,
   ): Promise<SpaceModerationQueue>;
+  communityModerationQueue(
+    communityId: string,
+    actor: Actor,
+    limit?: number,
+  ): Promise<CommunityModerationQueue>;
 }
 
 export interface PostGuard {
@@ -418,7 +454,8 @@ export interface PostRepository {
     spaceIds: string[],
     query: BookmarkQuery,
   ): Promise<Page<Post>>;
-  listPending(orgId: string, spaceId: string, limit: number): Promise<Post[]>;
+  listPending(orgId: string, spaceIds: string[], limit: number): Promise<Post[]>;
+  pendingCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>>;
   reactionsOf(
     orgId: string,
     postIds: string[],
@@ -435,7 +472,8 @@ export interface PostRepository {
   bookmarkedAmong(orgId: string, postIds: string[], orgUserId: string): Promise<string[]>;
   insertFlag(orgId: string, flag: PostFlag): Promise<PostFlag | null>;
   findFlag(orgId: string, postId: string, orgUserId: string): Promise<PostFlag | null>;
-  listOpenFlags(orgId: string, spaceId: string, limit: number): Promise<PostFlag[]>;
+  listOpenFlags(orgId: string, spaceIds: string[], limit: number): Promise<PostFlag[]>;
+  flaggedPostCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>>;
   resolveFlags(
     orgId: string,
     postId: string,

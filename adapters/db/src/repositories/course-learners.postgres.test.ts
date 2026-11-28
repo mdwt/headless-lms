@@ -24,10 +24,10 @@ describe.skipIf(!url)("course learners on Postgres", () => {
   async function grant(
     orgUserId: string,
     grantedAt: string,
-    options: { status?: "active" | "revoked"; expiresAt?: string; updatedAt?: string } = {},
+    options: { status?: "active" | "revoked"; expiresAt?: string; revokedAt?: string } = {},
   ): Promise<void> {
     await pool.query(
-      `insert into entitlements (org_id, id, org_user_id, content_id, status, source, granted_at, expires_at, updated_at)
+      `insert into entitlements (org_id, id, org_user_id, content_id, status, source, granted_at, expires_at, revoked_at)
        values ($1, $2, $3, $4, $5, 'checkout', $6, $7, $8)`,
       [
         org,
@@ -37,7 +37,7 @@ describe.skipIf(!url)("course learners on Postgres", () => {
         options.status ?? "active",
         grantedAt,
         options.expiresAt ?? null,
-        options.updatedAt ?? grantedAt,
+        options.revokedAt ?? null,
       ],
     );
   }
@@ -99,7 +99,7 @@ describe.skipIf(!url)("course learners on Postgres", () => {
     await grant(people.tom, "2026-05-04T09:00:00Z", { expiresAt: "2026-05-10T09:00:00Z" });
     await grant(people.lucy, "2026-05-05T09:00:00Z", {
       status: "revoked",
-      updatedAt: "2026-05-06T12:00:00Z",
+      revokedAt: "2026-05-06T12:00:00Z",
     });
 
     await progress(people.sarah, lessons[0]!, "2026-05-20T09:00:00Z", true);

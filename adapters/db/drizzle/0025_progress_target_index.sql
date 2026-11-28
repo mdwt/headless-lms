@@ -1,0 +1,1 @@
+CREATE INDEX "progress_records_target_idx" ON "progress_records" USING btree ("org_id","target_type","target_id");

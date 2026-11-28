@@ -18,7 +18,8 @@ import type {
   LearnerGrantStatus,
   OverviewStats,
   Page,
-  SpaceRosterEntry,
+  SpacePlacementStatus,
+  SpaceRosterPage,
   SpaceRosterQuery,
   StudentAnalytics,
   StudentCourseProgress,
@@ -27,6 +28,7 @@ import type {
   StudentsQuery,
 } from "@headless-lms/core/reporting/admin";
 import {
+  activities,
   commentFlags,
   comments,
   communities,
@@ -37,6 +39,7 @@ import {
   messageFlags,
   messages,
   orgUsers,
+  progressRecords,
   roleAssignments,
   postFlags,
   posts,
@@ -48,17 +51,24 @@ import { user } from "../schema/better-auth.js";
 import type { OrgUserProfile, OrgUserStatus } from "@headless-lms/core/types";
 import type { Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";
-import {
-  orgUserProfileColumns,
-  studentFirstName,
-  studentLastName,
-  studentProfileColumns,
-} from "./org-user-profile.js";
+import { studentFirstName, studentLastName, studentProfileColumns } from "./org-user-profile.js";
 import { translateDbErrors } from "./pg-errors.js";
-import { grantExpired, grantOpens, oneOf } from "./grant-covers.js";
+import { contentTitleOf } from "./content-title.js";
+import { grantExpired, grantOpensItem, oneOf } from "./grant-covers.js";
 import { eventAnalyticsFigures, eventAttendeePage, upcomingEventCount } from "./event-reports.js";
 
-const entitlementCountExpr = sql<number>`count(${entitlements.id})`;
+const entitlementCountExpr = sql<number>`(
+  select count(*) from ${entitlements} e
+  where e.org_id = ${orgUsers.orgId} and e.org_user_id = ${orgUsers.id}
+)`;
+
+function inPageOrder<T extends { id: string }>(ids: string[], rows: T[]): T[] {
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return ids.flatMap((id) => {
+    const row = byId.get(id);
+    return row ? [row] : [];
+  });
+}
 function hasNoOrgRole(): SQL {
   return sql`not exists (
     select 1 from ${roleAssignments} ra
@@ -220,9 +230,18 @@ export class DrizzleAdminRepository implements AdminReportRepository {
     }
 
     const cohort = sql`
-      select distinct org_user_id from content_access
-      where org_id = ${orgId}
-        and content_id = ${courseId}
+      select e.org_user_id from entitlements e
+      where e.org_id = ${orgId}
+        and e.content_id = ${courseId}
+        and e.status = 'active'
+        and (e.expires_at is null or e.expires_at > now())
+      union
+      select e.org_user_id from entitlements e
+      join bundle_items bi on bi.org_id = e.org_id and bi.bundle_id = e.bundle_id
+      where e.org_id = ${orgId}
+        and bi.content_id = ${courseId}
+        and e.status = 'active'
+        and (e.expires_at is null or e.expires_at > now())
     `;
     const publishedActivities = sql`
       select a.id, a.settings, a.seq, a.module_id
@@ -236,39 +255,29 @@ export class DrizzleAdminRepository implements AdminReportRepository {
       with cohort as (${cohort}),
       acts as (${publishedActivities}),
       per_learner as (
-        select c.org_user_id,
-          count(pr.id) filter (where pr.completed_at is not null) as done
-        from cohort c
-        left join progress_records pr
-          on pr.org_id = ${orgId}
-          and pr.org_user_id = c.org_user_id
-          and pr.target_type = 'activity'
-          and pr.target_id in (select id from acts)
-        group by c.org_user_id
+        select pr.org_user_id,
+          count(*) filter (
+            where pr.target_type = 'activity' and pr.completed_at is not null
+          ) as done,
+          bool_or(pr.target_type = 'course' and pr.completed_at is not null) as course_done
+        from progress_records pr
+        where pr.org_id = ${orgId}
+          and (
+            (pr.target_type = 'activity' and pr.target_id in (select id from acts))
+            or (pr.target_type = 'course' and pr.target_id = ${courseId})
+          )
+        group by pr.org_user_id
       )
       select
-        (select count(*) from cohort)::int as enrolled,
-        (
-          select count(distinct pr.org_user_id) from progress_records pr
-          where pr.org_id = ${orgId}
-            and pr.org_user_id in (select org_user_id from cohort)
-            and (
-              (pr.target_type = 'activity' and pr.target_id in (select id from acts))
-              or (pr.target_type = 'course' and pr.target_id = ${courseId})
-            )
-        )::int as started,
-        (
-          select count(*) from progress_records pr
-          where pr.org_id = ${orgId}
-            and pr.org_user_id in (select org_user_id from cohort)
-            and pr.target_type = 'course'
-            and pr.target_id = ${courseId}
-            and pr.completed_at is not null
-        )::int as completed,
-        coalesce((
-          select round(avg(least(done::numeric / nullif((select count(*) from acts), 0), 1) * 100))
-          from per_learner
-        ), 0)::int as avg_progress
+        count(*)::int as enrolled,
+        count(p.org_user_id)::int as started,
+        count(*) filter (where p.course_done)::int as completed,
+        coalesce(
+          round(avg(least(coalesce(p.done, 0)::numeric / nullif((select count(*) from acts), 0), 1) * 100)),
+          0
+        )::int as avg_progress
+      from cohort c
+      left join per_learner p on p.org_user_id = c.org_user_id
     `);
     const summary = summaryResult.rows[0] as {
       enrolled: number;
@@ -284,19 +293,27 @@ export class DrizzleAdminRepository implements AdminReportRepository {
         coalesce(a.settings ->> 'title', '') as title,
         m.id as module_id,
         m.title as module_title,
-        count(pr.id)::int as started,
-        count(pr.id) filter (where pr.completed_at is not null)::int as completed
+        coalesce(l.started, 0)::int as started,
+        coalesce(l.completed, 0)::int as completed
       from activities a
       join modules m on m.org_id = a.org_id and m.id = a.module_id
-      left join progress_records pr
-        on pr.org_id = ${orgId}
-        and pr.target_type = 'activity'
-        and pr.target_id = a.id
-        and pr.org_user_id in (select org_user_id from cohort)
+      left join (
+        select pr.target_id,
+          count(*) as started,
+          count(*) filter (where pr.completed_at is not null) as completed
+        from progress_records pr
+        where pr.org_id = ${orgId}
+          and pr.target_type = 'activity'
+          and pr.target_id = any (array(
+            select ca.id from activities ca
+            where ca.org_id = ${orgId} and ca.course_id = ${courseId}
+          ))
+          and pr.org_user_id in (select org_user_id from cohort)
+        group by pr.target_id
+      ) l on l.target_id = a.id
       where a.org_id = ${orgId}
         and a.course_id = ${courseId}
         and coalesce((a.settings ->> 'published')::boolean, true)
-      group by a.id, a.settings, m.id, m.title, m.seq, a.seq
       order by m.seq, a.seq
     `);
     const activities: CourseActivityEngagement[] = (
@@ -383,15 +400,10 @@ export class DrizzleAdminRepository implements AdminReportRepository {
           source: entitlements.source,
           grantedAt: entitlements.grantedAt,
           expiresAt: entitlements.expiresAt,
-          revokedAt:
-            sql<Date | null>`case when ${entitlements.status} = 'revoked' then ${entitlements.updatedAt} end`.as(
-              "revoked_at",
-            ),
+          revokedAt: entitlements.revokedAt,
         })
         .from(entitlements)
-        .where(
-          and(eq(entitlements.orgId, orgId), grantOpens(entitlements, sql`${courseId}`, "course")),
-        )
+        .where(and(eq(entitlements.orgId, orgId), grantOpensItem(orgId, courseId, "course")))
         .orderBy(
           entitlements.orgUserId,
           grantRank,
@@ -441,13 +453,45 @@ export class DrizzleAdminRepository implements AdminReportRepository {
     const matched = and(...filters);
     const where = query.status ? and(matched, eq(learnerGrant.status, query.status)) : matched;
     const learner = and(eq(orgUsers.orgId, orgId), eq(orgUsers.id, learnerGrant.orgUserId));
+    const courseProgress = this.db
+      .select({
+        orgUserId: progressRecords.orgUserId,
+        completed:
+          sql<number>`count(*) filter (where ${progressRecords.targetType} = 'activity' and ${progressRecords.completedAt} is not null)`.as(
+            "completed",
+          ),
+        lastActivityAt: sql<Date>`max(${progressRecords.updatedAt})`.as("last_activity_at"),
+      })
+      .from(progressRecords)
+      .where(
+        and(
+          eq(progressRecords.orgId, orgId),
+          or(
+            and(
+              eq(progressRecords.targetType, "activity"),
+              sql`${progressRecords.targetId} in ${publishedActivities}`,
+            ),
+            and(eq(progressRecords.targetType, "course"), eq(progressRecords.targetId, courseId)),
+          ),
+        ),
+      )
+      .groupBy(progressRecords.orgUserId)
+      .as("course_progress");
+    const sortsByProgress = /^-?(progress|lastActivityAt)$/.test(query.sort ?? "");
     const order = this.learnerOrder(query.sort, {
       grantedAt: sql`${learnerGrant.grantedAt}`,
-      completedActivities,
-      lastActivityAt,
+      completedActivities: sql`coalesce(${courseProgress.completed}, 0)`,
+      lastActivityAt: sql`${courseProgress.lastActivityAt}`,
     });
+    const pageQuery = this.db
+      .with(learnerGrant)
+      .select({ id: orgUsers.id })
+      .from(learnerGrant)
+      .innerJoin(orgUsers, learner)
+      .innerJoin(users, eq(users.id, orgUsers.userId))
+      .$dynamic();
 
-    const [statusCounts, [activityCount], rows] = await Promise.all([
+    const [statusCounts, [activityCount], pageIds] = await Promise.all([
       this.db
         .with(learnerGrant)
         .select({ status: learnerGrant.status, total: sql<number>`count(*)` })
@@ -459,28 +503,40 @@ export class DrizzleAdminRepository implements AdminReportRepository {
       this.db
         .select({ total: sql<number>`count(*)` })
         .from(sql`${publishedActivities} as published_activities`),
-      this.db
-        .with(learnerGrant)
-        .select({
-          ...studentProfileColumns,
-          status: learnerGrant.status,
-          source: learnerGrant.source,
-          grantedAt: learnerGrant.grantedAt,
-          expiresAt: learnerGrant.expiresAt,
-          revokedAt: learnerGrant.revokedAt,
-          completedActivities,
-          lastActivityAt,
-          completedAt,
-        })
-        .from(learnerGrant)
-        .innerJoin(orgUsers, learner)
-        .innerJoin(users, eq(users.id, orgUsers.userId))
-        .leftJoin(user, eq(user.id, users.externalId))
+      (sortsByProgress
+        ? pageQuery.leftJoin(courseProgress, eq(courseProgress.orgUserId, orgUsers.id))
+        : pageQuery
+      )
         .where(where)
         .orderBy(...order, asc(orgUsers.id))
         .limit(query.pageSize)
         .offset((query.page - 1) * query.pageSize),
     ]);
+    const ids = pageIds.map((row) => row.id);
+    const rows =
+      ids.length === 0
+        ? []
+        : inPageOrder(
+            ids,
+            await this.db
+              .with(learnerGrant)
+              .select({
+                ...studentProfileColumns,
+                status: learnerGrant.status,
+                source: learnerGrant.source,
+                grantedAt: learnerGrant.grantedAt,
+                expiresAt: learnerGrant.expiresAt,
+                revokedAt: learnerGrant.revokedAt,
+                completedActivities,
+                lastActivityAt,
+                completedAt,
+              })
+              .from(learnerGrant)
+              .innerJoin(orgUsers, learner)
+              .innerJoin(users, eq(users.id, orgUsers.userId))
+              .leftJoin(user, eq(user.id, users.externalId))
+              .where(inArray(orgUsers.id, ids)),
+          );
 
     const totalActivities = Number(activityCount?.total ?? 0);
     const counts: Record<LearnerGrantStatus, number> = { active: 0, expired: 0, revoked: 0 };
@@ -566,39 +622,27 @@ export class DrizzleAdminRepository implements AdminReportRepository {
       .innerJoin(users, eq(users.id, orgUsers.userId))
       .where(where);
 
-    const rows = await this.db
-      .select({
-        ...studentProfileColumns,
-        status: orgUsers.status,
-        createdAt: orgUsers.createdAt,
-        entitlementCount: entitlementCountExpr,
-        avgProgress: avgProgressExpr,
-        lastActiveAt: lastActiveExpr,
-      })
-      .from(orgUsers)
-      .leftJoin(
-        entitlements,
-        and(eq(entitlements.orgId, orgUsers.orgId), eq(entitlements.orgUserId, orgUsers.id)),
-      )
-      .innerJoin(users, eq(users.id, orgUsers.userId))
-      .leftJoin(user, eq(user.id, users.externalId))
-      .where(where)
-      // Group by the full composite PK (orgId, id): grouping by id alone gives
-      // Postgres no functional dependency for the other students columns.
-      .groupBy(
-        orgUsers.orgId,
-        orgUsers.id,
-        orgUsers.status,
-        users.id,
-        users.externalId,
-        users.email,
-        users.firstName,
-        users.lastName,
-        user.image,
-      )
-      .orderBy(...this.resolveOrder(query.sort))
-      .limit(query.pageSize)
-      .offset((query.page - 1) * query.pageSize);
+    const pageIds = await this.studentPageIds(orgId, where, query);
+    const ids = pageIds.map((row) => row.id);
+    const rows =
+      ids.length === 0
+        ? []
+        : inPageOrder(
+            ids,
+            await this.db
+              .select({
+                ...studentProfileColumns,
+                status: orgUsers.status,
+                createdAt: orgUsers.createdAt,
+                entitlementCount: entitlementCountExpr,
+                avgProgress: avgProgressExpr,
+                lastActiveAt: lastActiveExpr,
+              })
+              .from(orgUsers)
+              .innerJoin(users, eq(users.id, orgUsers.userId))
+              .leftJoin(user, eq(user.id, users.externalId))
+              .where(and(eq(orgUsers.orgId, orgId), inArray(orgUsers.id, ids))),
+          );
 
     const items = await this.itemsOf(
       orgId,
@@ -623,24 +667,9 @@ export class DrizzleAdminRepository implements AdminReportRepository {
         lastActiveAt: lastActiveExpr,
       })
       .from(orgUsers)
-      .leftJoin(
-        entitlements,
-        and(eq(entitlements.orgId, orgUsers.orgId), eq(entitlements.orgUserId, orgUsers.id)),
-      )
       .innerJoin(users, eq(users.id, orgUsers.userId))
       .leftJoin(user, eq(user.id, users.externalId))
       .where(and(eq(orgUsers.orgId, orgId), eq(orgUsers.id, id)))
-      .groupBy(
-        orgUsers.orgId,
-        orgUsers.id,
-        orgUsers.status,
-        users.id,
-        users.externalId,
-        users.email,
-        users.firstName,
-        users.lastName,
-        user.image,
-      )
       .limit(1);
     if (!row) {
       return null;
@@ -659,6 +688,7 @@ export class DrizzleAdminRepository implements AdminReportRepository {
         orgUserId: roleAssignments.orgUserId,
         contentId: roleAssignments.contentId,
         contentType: roleAssignments.contentType,
+        title: contentTitleOf(sql`role_assignments.org_id`, sql`role_assignments.content_id`),
       })
       .from(roleAssignments)
       .where(
@@ -674,7 +704,7 @@ export class DrizzleAdminRepository implements AdminReportRepository {
         continue;
       }
       const items = byPerson.get(row.orgUserId) ?? [];
-      items.push({ contentId: row.contentId, contentType: row.contentType });
+      items.push({ contentId: row.contentId, contentType: row.contentType, title: row.title });
       byPerson.set(row.orgUserId, items);
     }
     return byPerson;
@@ -767,6 +797,135 @@ export class DrizzleAdminRepository implements AdminReportRepository {
     return { enrolled: courses.length, started, completed, avgProgress, courses };
   }
 
+  private async studentPageIds(
+    orgId: string,
+    where: SQL | undefined,
+    query: StudentsQuery,
+  ): Promise<{ id: string }[]> {
+    const descending = query.sort?.startsWith("-") ?? false;
+    const field = query.sort?.replace(/^-/, "");
+    const direction = descending ? sql`desc` : sql`asc`;
+    const page = { limit: query.pageSize, offset: (query.page - 1) * query.pageSize };
+    const base = () =>
+      this.db
+        .select({ id: orgUsers.id })
+        .from(orgUsers)
+        .innerJoin(users, eq(users.id, orgUsers.userId));
+    if (field === "avgProgress") {
+      const held = this.db
+        .selectDistinct({ orgUserId: contentAccess.orgUserId, courseId: contentAccess.contentId })
+        .from(contentAccess)
+        .innerJoin(
+          courses,
+          and(eq(courses.orgId, contentAccess.orgId), eq(courses.id, contentAccess.contentId)),
+        )
+        .where(eq(contentAccess.orgId, orgId))
+        .as("held");
+      const published = sql`coalesce((${activities.settings} ->> 'published')::boolean, true)`;
+      const lessons = this.db
+        .select({
+          courseId: activities.courseId,
+          total: sql<number>`count(*)`.as("total"),
+        })
+        .from(activities)
+        .where(and(eq(activities.orgId, orgId), published))
+        .groupBy(activities.courseId)
+        .as("lessons");
+      const completed = this.db
+        .select({
+          orgUserId: progressRecords.orgUserId,
+          courseId: activities.courseId,
+          done: sql<number>`count(*)`.as("done"),
+        })
+        .from(progressRecords)
+        .innerJoin(
+          activities,
+          and(
+            eq(activities.orgId, progressRecords.orgId),
+            eq(activities.id, progressRecords.targetId),
+          ),
+        )
+        .where(
+          and(
+            eq(progressRecords.orgId, orgId),
+            eq(progressRecords.targetType, "activity"),
+            sql`${progressRecords.completedAt} is not null`,
+            published,
+          ),
+        )
+        .groupBy(progressRecords.orgUserId, activities.courseId)
+        .as("completed");
+      const perCourse = this.db
+        .select({
+          orgUserId: held.orgUserId,
+          progress: sql<number>`case
+            when coalesce(${lessons.total}, 0) = 0 then 0
+            else round(least(coalesce(${completed.done}, 0)::numeric / ${lessons.total}, 1) * 100)
+          end`.as("progress"),
+        })
+        .from(held)
+        .leftJoin(lessons, eq(lessons.courseId, held.courseId))
+        .leftJoin(
+          completed,
+          and(eq(completed.orgUserId, held.orgUserId), eq(completed.courseId, held.courseId)),
+        )
+        .as("per_course");
+      const studentProgress = this.db
+        .select({
+          orgUserId: perCourse.orgUserId,
+          avgProgress: sql<number>`round(avg(${perCourse.progress}))`.as("avg_progress"),
+        })
+        .from(perCourse)
+        .groupBy(perCourse.orgUserId)
+        .as("student_progress");
+      return base()
+        .leftJoin(studentProgress, eq(studentProgress.orgUserId, orgUsers.id))
+        .where(where)
+        .orderBy(sql`coalesce(${studentProgress.avgProgress}, 0) ${direction}`, asc(orgUsers.id))
+        .limit(page.limit)
+        .offset(page.offset);
+    }
+    if (field === "lastActiveAt") {
+      const lastActive = this.db
+        .select({
+          orgUserId: progressRecords.orgUserId,
+          lastActiveAt: sql<Date>`max(${progressRecords.updatedAt})`.as("last_active_at"),
+        })
+        .from(progressRecords)
+        .where(eq(progressRecords.orgId, orgId))
+        .groupBy(progressRecords.orgUserId)
+        .as("last_active");
+      return base()
+        .leftJoin(lastActive, eq(lastActive.orgUserId, orgUsers.id))
+        .where(where)
+        .orderBy(sql`${lastActive.lastActiveAt} ${direction} nulls last`, asc(orgUsers.id))
+        .limit(page.limit)
+        .offset(page.offset);
+    }
+    if (field === "entitlementCount") {
+      const held = this.db
+        .select({
+          orgUserId: entitlements.orgUserId,
+          total: sql<number>`count(*)`.as("total"),
+        })
+        .from(entitlements)
+        .where(eq(entitlements.orgId, orgId))
+        .groupBy(entitlements.orgUserId)
+        .as("grant_count");
+      return base()
+        .leftJoin(held, eq(held.orgUserId, orgUsers.id))
+        .where(where)
+        .orderBy(sql`coalesce(${held.total}, 0) ${direction}`, asc(orgUsers.id))
+        .limit(page.limit)
+        .offset(page.offset);
+    }
+    return base()
+      .where(where)
+      .orderBy(...this.resolveOrder(query.sort), asc(orgUsers.id))
+      .limit(page.limit)
+      .offset(page.offset);
+  }
+
   private resolveOrder(sort?: string): SQL[] {
     const descending = sort?.startsWith("-") ?? false;
     const field = sort ? (descending ? sort.slice(1) : sort) : "firstName";
@@ -802,7 +961,7 @@ export class DrizzleAdminRepository implements AdminReportRepository {
       return null;
     }
 
-    const opens = grantOpens(entitlements, sql`${communityId}`, "community");
+    const opens = grantOpensItem(orgId, communityId, "community");
     const lapsed = and(
       eq(entitlements.orgId, orgId),
       eq(entitlements.status, "active"),
@@ -1035,12 +1194,12 @@ export class DrizzleAdminRepository implements AdminReportRepository {
       .innerJoin(users, eq(users.id, orgUsers.userId))
       .where(where);
     const rows = await this.db
-      .select(orgUserProfileColumns)
+      .select(studentProfileColumns)
       .from(orgUsers)
       .innerJoin(users, eq(users.id, orgUsers.userId))
       .leftJoin(user, eq(user.id, users.externalId))
       .where(where)
-      .orderBy(asc(users.firstName), asc(users.lastName), asc(orgUsers.id))
+      .orderBy(asc(studentFirstName), asc(studentLastName), asc(orgUsers.id))
       .limit(query.pageSize)
       .offset((query.page - 1) * query.pageSize);
     return {
@@ -1056,7 +1215,7 @@ export class DrizzleAdminRepository implements AdminReportRepository {
     communityId: string,
     spaceId: string,
     query: SpaceRosterQuery & { excluding: string[] },
-  ): Promise<Page<SpaceRosterEntry> | null> {
+  ): Promise<SpaceRosterPage | null> {
     const [space] = await this.db
       .select({ id: spaces.id })
       .from(spaces)
@@ -1068,9 +1227,6 @@ export class DrizzleAdminRepository implements AdminReportRepository {
       return null;
     }
     const filters: SQL[] = [eq(spaceMembers.orgId, orgId), eq(spaceMembers.spaceId, spaceId)];
-    if (query.status) {
-      filters.push(eq(spaceMembers.status, query.status));
-    }
     if (query.excluding.length > 0) {
       filters.push(sql`not ${oneOf(sql`${spaceMembers.orgUserId}`, query.excluding)}`);
     }
@@ -1081,21 +1237,23 @@ export class DrizzleAdminRepository implements AdminReportRepository {
         or(ilike(studentFirstName, like), ilike(studentLastName, like), ilike(users.email, like))!,
       );
     }
-    const where = and(...filters);
+    const scope = and(...filters);
+    const where = query.status ? and(scope, eq(spaceMembers.status, query.status)) : scope;
     const person = and(
       eq(orgUsers.orgId, spaceMembers.orgId),
       eq(orgUsers.id, spaceMembers.orgUserId),
     );
-    const [[totals], rows] = await Promise.all([
+    const [grouped, rows] = await Promise.all([
       this.db
-        .select({ total: sql<number>`count(*)` })
+        .select({ status: spaceMembers.status, total: sql<number>`cast(count(*) as int)` })
         .from(spaceMembers)
         .innerJoin(orgUsers, person)
         .innerJoin(users, eq(users.id, orgUsers.userId))
-        .where(where),
+        .where(scope)
+        .groupBy(spaceMembers.status),
       this.db
         .select({
-          ...orgUserProfileColumns,
+          ...studentProfileColumns,
           placementId: spaceMembers.id,
           status: spaceMembers.status,
           source: spaceMembers.source,
@@ -1111,6 +1269,15 @@ export class DrizzleAdminRepository implements AdminReportRepository {
         .limit(query.pageSize)
         .offset((query.page - 1) * query.pageSize),
     ]);
+    const counts: Record<SpacePlacementStatus, number> = {
+      requested: 0,
+      invited: 0,
+      active: 0,
+      revoked: 0,
+    };
+    for (const group of grouped) {
+      counts[group.status] = group.total;
+    }
     return {
       rows: rows.map((row) => ({
         ...row,
@@ -1118,9 +1285,12 @@ export class DrizzleAdminRepository implements AdminReportRepository {
         createdAt: new Date(row.createdAt).toISOString(),
         updatedAt: new Date(row.updatedAt).toISOString(),
       })),
-      total: Number(totals?.total ?? 0),
+      total: query.status
+        ? counts[query.status]
+        : Object.values(counts).reduce((sum, count) => sum + count, 0),
       page: query.page,
       pageSize: query.pageSize,
+      counts,
     };
   }
 

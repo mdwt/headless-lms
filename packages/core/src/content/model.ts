@@ -6,6 +6,7 @@ export type {
   ActivitySettings,
   Bundle,
   BundleItem,
+  BundleListItem,
   Community,
   CommunitySettings,
   CommunityView,
@@ -41,6 +42,7 @@ export type {
   SpaceImage,
   SpaceView,
   SpaceLink,
+  SpaceLinkView,
   SpaceSettings,
   SpaceTopic,
 } from '../types/index.js';

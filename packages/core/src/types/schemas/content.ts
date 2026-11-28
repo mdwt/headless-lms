@@ -51,6 +51,21 @@ export const bundleItemSchema = z
 export type BundleItem = z.output<typeof bundleItemSchema>;
 export type BundleItemInput = z.input<typeof bundleItemSchema>;
 
+export const bundleListItemSchema = bundleSchema
+  .extend({
+    items: z.array(
+      z
+        .object({
+          contentId: idSchema,
+          type: contentTypeSchema,
+          title: z.string(),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type BundleListItem = z.output<typeof bundleListItemSchema>;
+
 export const listBundlesQuerySchema = z
   .object({
     page: z.number().int().min(1),
@@ -177,6 +192,28 @@ export const listCoursesQuerySchema = z
   })
   .strict();
 export type ListCoursesQuery = z.infer<typeof listCoursesQuerySchema>;
+
+export const listContentQuerySchema = z
+  .object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    search: z.string().optional(),
+    sort: z.enum(['title', '-title']).optional(),
+    type: z.array(contentTypeSchema).optional(),
+    ids: z.array(idSchema).optional(),
+  })
+  .strict();
+export type ListContentQuery = z.infer<typeof listContentQuerySchema>;
+
+export const contentListItemSchema = z
+  .object({
+    id: idSchema,
+    type: contentTypeSchema,
+    title: z.string(),
+    status: z.enum(['draft', 'published', 'canceled']),
+  })
+  .strict();
+export type ContentListItem = z.output<typeof contentListItemSchema>;
 
 export const createCourseInputSchema = z
   .object({
@@ -455,9 +492,17 @@ export const spaceLinkSchema = z
   .strict();
 export type SpaceLink = z.output<typeof spaceLinkSchema>;
 
+export const spaceLinkViewSchema = spaceLinkSchema
+  .extend({
+    type: contentTypeSchema,
+    title: z.string(),
+  })
+  .strict();
+export type SpaceLinkView = z.output<typeof spaceLinkViewSchema>;
+
 export const spaceDetailSchema = spaceSchema.extend({
   topics: z.array(spaceTopicSchema),
-  links: z.array(spaceLinkSchema),
+  links: z.array(spaceLinkViewSchema),
 });
 export type SpaceDetail = z.output<typeof spaceDetailSchema>;
 

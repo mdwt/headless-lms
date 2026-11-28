@@ -46,6 +46,7 @@ import type {
   PostRepository,
   PostService,
   PostUnitOfWork,
+  CommunityModerationQueue,
   SpaceModerationQueue,
   SpaceReader,
   SubscriptionsRepository,
@@ -761,27 +762,86 @@ export class PostServiceImpl implements PostService {
       });
       throw new ForbiddenError('You need communities:moderate');
     }
-    const [pending, flags, openCommentFlags] = await Promise.all([
-      this.repo.listPending(orgId, spaceId, MODERATION_QUEUE_LIMIT),
-      this.repo.listOpenFlags(orgId, spaceId, MODERATION_QUEUE_LIMIT),
-      this.comments.listOpenFlagsForSpace(orgId, spaceId, MODERATION_QUEUE_LIMIT),
-    ]);
+    const queue = await this.queueOf(actor, space.communityId, [spaceId]);
     this.logger.debug('space queue read', {
       orgId,
       spaceId,
-      pending: pending.length,
-      flags: flags.length,
-      commentFlags: openCommentFlags.length,
+      pending: queue.pending.length,
+      flags: queue.flags.length,
+      commentFlags: queue.commentFlags.length,
     });
+    return queue;
+  }
+
+  async communityModerationQueue(
+    communityId: string,
+    actor: Actor,
+    limit: number = MODERATION_QUEUE_LIMIT,
+  ): Promise<CommunityModerationQueue> {
+    const orgId = actor.orgId;
+    if (!actor.permissions.has('communities:moderate', communityId)) {
+      this.logger.warn('community queue refused — not a moderator', {
+        orgId,
+        communityId,
+        actorId: actor.id,
+      });
+      throw new ForbiddenError('You need communities:moderate');
+    }
+    const spaceIds = await this.openSpaceIdsIn(actor, communityId);
+    if (spaceIds.length === 0) {
+      return { pending: [], flags: [], flaggedPosts: [], commentFlags: [], counts: [] };
+    }
+    const [queue, pending, flaggedPosts, flaggedComments] = await Promise.all([
+      this.queueOf(
+        actor,
+        communityId,
+        spaceIds,
+        Math.min(Math.max(1, limit), MODERATION_QUEUE_LIMIT),
+      ),
+      this.repo.pendingCounts(orgId, spaceIds),
+      this.repo.flaggedPostCounts(orgId, spaceIds),
+      this.comments.flaggedCommentCounts(orgId, spaceIds),
+    ]);
+    this.logger.debug('community queue read', {
+      orgId,
+      communityId,
+      spaces: spaceIds.length,
+      pending: queue.pending.length,
+      flags: queue.flags.length,
+      commentFlags: queue.commentFlags.length,
+    });
+    return {
+      ...queue,
+      counts: spaceIds.map((spaceId) => ({
+        spaceId,
+        pending: pending[spaceId] ?? 0,
+        flaggedPosts: flaggedPosts[spaceId] ?? 0,
+        flaggedComments: flaggedComments[spaceId] ?? 0,
+      })),
+    };
+  }
+
+  private async queueOf(
+    actor: Actor,
+    communityId: string,
+    spaceIds: string[],
+    limit: number = MODERATION_QUEUE_LIMIT,
+  ): Promise<SpaceModerationQueue> {
+    const orgId = actor.orgId;
+    const [pending, flags, openCommentFlags] = await Promise.all([
+      this.repo.listPending(orgId, spaceIds, limit),
+      this.repo.listOpenFlags(orgId, spaceIds, limit),
+      this.comments.listOpenFlagsForSpaces(orgId, spaceIds, limit),
+    ]);
     const flaggedPostIds = [...new Set(flags.map((flag) => flag.postId))];
     const flagged =
       flaggedPostIds.length > 0 ? await this.repo.findMany(orgId, flaggedPostIds) : [];
-    return {
-      pending: await this.viewsOf(actor, pending),
-      flags,
-      flaggedPosts: await this.viewsOf(actor, flagged),
-      commentFlags: await this.flaggedCommentViews(actor, space.communityId, openCommentFlags),
-    };
+    const [pendingViews, flaggedViews, commentFlags] = await Promise.all([
+      this.viewsOf(actor, pending),
+      this.viewsOf(actor, flagged),
+      this.flaggedCommentViews(actor, communityId, openCommentFlags),
+    ]);
+    return { pending: pendingViews, flags, flaggedPosts: flaggedViews, commentFlags };
   }
 
   private async flaggedCommentViews(

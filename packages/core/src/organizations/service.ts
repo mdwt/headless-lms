@@ -32,6 +32,7 @@ import {
   InviteError,
   OrganizationRuleError,
   type AssignmentView,
+  type RoleHolder,
   type CreateRoleInput,
   type InviteDetails,
   type Member,
@@ -857,19 +858,16 @@ export class OrganizationServiceImpl implements OrganizationService {
     return this.assignmentViews(actor.orgId, orgUserId);
   }
 
-  async listAssignmentsOn(contentId: string, actor: Actor): Promise<AssignmentView[]> {
+  async listAssignmentsOn(contentId: string, actor: Actor): Promise<RoleHolder[]> {
     actor.permissions.require('people:read');
     const [rows, stored] = await Promise.all([
-      this.roles.assignmentsOn(actor.orgId, contentId),
+      this.roles.holdersOn(actor.orgId, contentId),
       this.roles.storedRoles(actor.orgId),
     ]);
     const roles = this.roleMap(stored);
     return rows.map((row) => ({
-      orgUserId: row.orgUserId,
-      roleKey: row.roleKey,
+      ...row,
       roleName: roles.get(row.roleKey)?.name ?? row.roleKey,
-      contentId: row.contentId,
-      contentType: row.contentType,
     }));
   }
 

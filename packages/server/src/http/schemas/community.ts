@@ -103,7 +103,16 @@ export const SpaceRosterEntry = OrgUserProfileSchema.extend({
     .string()
     .describe('When the place last changed, such as when a request was approved.'),
 });
-export const SpaceRosterPage = paginated(SpaceRosterEntry);
+export const SpaceRosterPage = paginated(SpaceRosterEntry).extend({
+  counts: z
+    .object({
+      requested: z.number().int(),
+      invited: z.number().int(),
+      active: z.number().int(),
+      revoked: z.number().int(),
+    })
+    .describe('Places per status among those the search matches, whatever `status` is.'),
+});
 
 export const DirectoryEntry = z.object({
   orgUserId: z.string(),

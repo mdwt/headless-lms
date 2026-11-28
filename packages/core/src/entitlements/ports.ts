@@ -2,6 +2,7 @@
 import type {
   ContentType,
   Entitlement,
+  EntitlementListItem,
   EntitlementsQuery,
   GrantEntitlementInput,
   GrantSource,
@@ -114,7 +115,7 @@ export interface InsertSpaceMemberInput {
 
 // Inbound port (use cases the service exposes).
 export interface EntitlementsService extends CommunityAccessReader {
-  list(query: EntitlementsQuery, actor: Actor): Promise<Page<Entitlement>>;
+  list(query: EntitlementsQuery, actor: Actor): Promise<Page<EntitlementListItem>>;
   grant(input: GrantEntitlementInput, actor: Actor): Promise<Entitlement>;
   revoke(input: RevokeGrantInput, actor: Actor): Promise<Entitlement>;
   /** Whether this org user can open the content right now, through a grant to
@@ -180,10 +181,14 @@ export interface EntitlementsService extends CommunityAccessReader {
 
 // Outbound port (persistence contract the repository fulfils).
 export interface EntitlementsRepository {
-  list(orgId: string, query: EntitlementsQuery): Promise<Page<Entitlement>>;
+  list(
+    orgId: string,
+    query: EntitlementsQuery,
+    options: { people: boolean },
+  ): Promise<Page<EntitlementListItem>>;
   insert(orgId: string, input: InsertGrantInput): Promise<Entitlement>;
   lockGrant(orgId: string, key: GrantKey): Promise<Entitlement | null>;
-  setStatus(orgId: string, id: string, status: 'active' | 'revoked'): Promise<Entitlement | null>;
+  revoke(orgId: string, id: string): Promise<Entitlement | null>;
   hasAccess(orgId: string, orgUserId: string, contentId: string): Promise<boolean>;
   listAccessibleContent(orgId: string, orgUserId: string, type?: ContentType): Promise<string[]>;
   hasCommunityAccess(orgId: string, orgUserId: string, communityId: string): Promise<boolean>;

@@ -2,7 +2,12 @@
 // routes validate requests/responses against these, the OpenAPI spec is built
 // from them, and the frontend SDK is generated off that spec.
 import { z } from 'zod';
-import { bundleItemSchema, bundleSchema, idSchema } from '@headless-lms/core/schemas';
+import {
+  bundleItemSchema,
+  bundleListItemSchema,
+  bundleSchema,
+  idSchema,
+} from '@headless-lms/core/schemas';
 import { ListQuery, paginated } from './shared.js';
 
 export const Bundle = bundleSchema;
@@ -25,7 +30,8 @@ export type UpdateBundle = z.infer<typeof UpdateBundle>;
 export const BundlesQuery = ListQuery;
 export type BundlesQuery = z.infer<typeof BundlesQuery>;
 
-export const BundlesPage = paginated(Bundle);
+export const BundleListItem = bundleListItemSchema;
+export const BundlesPage = paginated(BundleListItem);
 export type BundlesPage = z.infer<typeof BundlesPage>;
 
 export const AddBundleItem = z.object({

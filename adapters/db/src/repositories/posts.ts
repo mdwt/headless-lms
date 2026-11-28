@@ -273,14 +273,42 @@ export class DrizzlePostRepository implements PostRepository {
     };
   }
 
-  async listPending(orgId: string, spaceId: string, limit: number): Promise<Post[]> {
+  async listPending(orgId: string, spaceIds: string[], limit: number): Promise<Post[]> {
+    if (spaceIds.length === 0) {
+      return [];
+    }
     const rows = await this.db
       .select()
       .from(posts)
-      .where(and(eq(posts.orgId, orgId), eq(posts.spaceId, spaceId), eq(posts.status, "pending")))
-      .orderBy(asc(posts.createdAt), asc(posts.id))
-      .limit(limit);
+      .where(
+        and(
+          eq(posts.orgId, orgId),
+          sql`${posts.id} in (
+            select ranked.id from (
+              select p.id, row_number() over (partition by p.space_id order by p.created_at, p.id) as rank
+              from posts p
+              where p.org_id = ${orgId} and ${inArray(sql`p.space_id`, spaceIds)} and p.status = 'pending'
+            ) ranked
+            where ranked.rank <= ${limit}
+          )`,
+        ),
+      )
+      .orderBy(asc(posts.createdAt), asc(posts.id));
     return rows.map(toPost);
+  }
+
+  async pendingCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>> {
+    if (spaceIds.length === 0) {
+      return {};
+    }
+    const rows = await this.db
+      .select({ spaceId: posts.spaceId, total: sql<number>`cast(count(*) as int)` })
+      .from(posts)
+      .where(
+        and(eq(posts.orgId, orgId), inArray(posts.spaceId, spaceIds), eq(posts.status, "pending")),
+      )
+      .groupBy(posts.spaceId);
+    return Object.fromEntries(rows.map((row) => [row.spaceId, row.total]));
   }
 
   async reactionsOf(
@@ -409,17 +437,52 @@ export class DrizzlePostRepository implements PostRepository {
     return row ? toFlag(row) : null;
   }
 
-  async listOpenFlags(orgId: string, spaceId: string, limit: number): Promise<PostFlag[]> {
+  async listOpenFlags(orgId: string, spaceIds: string[], limit: number): Promise<PostFlag[]> {
+    if (spaceIds.length === 0) {
+      return [];
+    }
     const rows = await this.db
       .select({ flag: postFlags })
       .from(postFlags)
       .innerJoin(posts, and(eq(posts.orgId, postFlags.orgId), eq(posts.id, postFlags.postId)))
       .where(
-        and(eq(postFlags.orgId, orgId), eq(posts.spaceId, spaceId), isNull(postFlags.resolvedAt)),
+        and(
+          eq(postFlags.orgId, orgId),
+          sql`${postFlags.id} in (
+            select ranked.id from (
+              select f.id, row_number() over (partition by p.space_id order by f.created_at, f.id) as rank
+              from post_flags f
+              join posts p on p.org_id = f.org_id and p.id = f.post_id
+              where f.org_id = ${orgId} and ${inArray(sql`p.space_id`, spaceIds)} and f.resolved_at is null
+            ) ranked
+            where ranked.rank <= ${limit}
+          )`,
+        ),
       )
-      .orderBy(asc(postFlags.createdAt), asc(postFlags.id))
-      .limit(limit);
+      .orderBy(asc(postFlags.createdAt), asc(postFlags.id));
     return rows.map((row) => toFlag(row.flag));
+  }
+
+  async flaggedPostCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>> {
+    if (spaceIds.length === 0) {
+      return {};
+    }
+    const rows = await this.db
+      .select({
+        spaceId: posts.spaceId,
+        total: sql<number>`cast(count(distinct ${postFlags.postId}) as int)`,
+      })
+      .from(postFlags)
+      .innerJoin(posts, and(eq(posts.orgId, postFlags.orgId), eq(posts.id, postFlags.postId)))
+      .where(
+        and(
+          eq(postFlags.orgId, orgId),
+          inArray(posts.spaceId, spaceIds),
+          isNull(postFlags.resolvedAt),
+        ),
+      )
+      .groupBy(posts.spaceId);
+    return Object.fromEntries(rows.map((row) => [row.spaceId, row.total]));
   }
 
   async resolveFlags(

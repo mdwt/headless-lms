@@ -19,7 +19,7 @@ const STUDENT = {
   avgProgress: 0,
   joinedAt: '2026-01-01T00:00:00.000Z',
   lastActiveAt: null,
-  items: [{ contentId: 'crs_1', contentType: 'course' as const }],
+  items: [{ contentId: 'crs_1', contentType: 'course' as const, title: 'Wheel Throwing' }],
 };
 
 function fakeRepo(): AdminReportRepository {
@@ -52,7 +52,12 @@ function fakeRepo(): AdminReportRepository {
       total: 2,
       ...PAGE,
     })),
-    spaceRoster: vi.fn(async () => ({ rows: [], total: 0, ...PAGE })),
+    spaceRoster: vi.fn(async () => ({
+      rows: [],
+      total: 0,
+      ...PAGE,
+      counts: { requested: 0, invited: 0, active: 0, revoked: 0 },
+    })),
     eventAttendees: vi.fn(async () => ({
       rows: [
         {
@@ -176,7 +181,13 @@ describe('AdminReportService', () => {
     const page = await svc.listStudents(PAGE, admin);
     expect(repo.listStudents).toHaveBeenCalledWith('org_1', PAGE, MEMBER_ROLE_KEY);
     expect(page.rows[0]?.items).toEqual([
-      { contentId: 'crs_1', contentType: 'course', roleKey: 'instructor', roleName: 'Tutor' },
+      {
+        contentId: 'crs_1',
+        contentType: 'course',
+        title: 'Wheel Throwing',
+        roleKey: 'instructor',
+        roleName: 'Tutor',
+      },
     ]);
     await expect(svc.getStudent('ou_james', admin)).resolves.toMatchObject({ id: 'ou_james' });
   });

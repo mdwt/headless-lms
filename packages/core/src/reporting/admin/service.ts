@@ -16,7 +16,7 @@ import type {
   EventAttendee,
   OverviewStats,
   Page,
-  SpaceRosterEntry,
+  SpaceRosterPage,
   SpaceRosterQuery,
   Student,
   StudentAnalytics,
@@ -123,7 +123,7 @@ export class AdminReportServiceImpl implements AdminReportService {
     spaceId: string,
     query: SpaceRosterQuery,
     actor: Actor,
-  ): Promise<Page<SpaceRosterEntry>> {
+  ): Promise<SpaceRosterPage> {
     actor.permissions.require('communities:moderate', communityId);
     const excluding = await this.spaces.everySpaceOpeners(actor.orgId, communityId);
     return found(

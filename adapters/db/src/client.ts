@@ -22,6 +22,7 @@ export interface DatabasePoolOptions {
   max?: number;
   idleTimeoutMillis?: number;
   connectionTimeoutMillis?: number;
+  jit?: boolean;
 }
 
 export function createDb(
@@ -29,7 +30,16 @@ export function createDb(
   logger: Logger = noopLogger,
   poolOptions: DatabasePoolOptions = {},
 ) {
-  const pool = new pg.Pool({ connectionString, ...poolOptions });
+  const { jit = false, ...options } = poolOptions;
+  const pool = new pg.Pool({
+    connectionString,
+    ...options,
+    ...(!jit && {
+      onConnect: async (client: pg.ClientBase) => {
+        await client.query("set jit = off");
+      },
+    }),
+  });
   pool.on("error", (error) => {
     logger.warn("database connection lost", { error: error.message });
   });

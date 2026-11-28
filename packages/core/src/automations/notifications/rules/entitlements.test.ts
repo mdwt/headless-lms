@@ -23,6 +23,7 @@ const GRANT = {
   source: 'manual',
   grantedAt: T,
   expiresAt: new Date('2026-11-08T00:00:00Z'),
+  revokedAt: null,
   createdAt: T,
   updatedAt: T,
 };

@@ -142,6 +142,7 @@ function Draggable(props: PlateElementProps) {
               )}
             >
               <Button
+                aria-label="Drag to move, click to open the block menu"
                 className="absolute right-0 h-6 w-6 p-0"
                 data-plate-prevent-deselect
                 ref={handleRef}
@@ -311,6 +312,7 @@ const DragHandle = memo(function DragHandle({
           resetPreview();
         }}
         role="button"
+        aria-label="Drag to move, click to open the block menu"
       >
         <GripVertical className="text-muted-foreground" />
       </div>
@@ -356,6 +358,7 @@ const DraggableInsertHandle = () => {
         editor.tf.focus();
         editor.getApi(BlockSelectionPlugin).blockSelection.clear();
       }}
+      aria-label="Add a block below"
       tabIndex={-1}
       tooltip={
         <div className="text-center">

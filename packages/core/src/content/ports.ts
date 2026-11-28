@@ -4,8 +4,10 @@ import type {
   ActivityView,
   Bundle,
   BundleItem,
+  BundleListItem,
   Community,
   CommunityView,
+  ContentType,
   Course,
   CourseSettings,
   CourseView,
@@ -42,6 +44,8 @@ import type {
   ListBundlesQuery,
   ListCommunitiesQuery,
   ListCoursesQuery,
+  ListContentQuery,
+  ContentListItem,
   ListDownloadsQuery,
   Page,
   PatchCommunitySettingsInput,
@@ -159,6 +163,7 @@ export interface CommunitiesService extends CommunityReader {
 
 export interface CourseManagementService {
   listCourses(query: ListCoursesQuery, actor: Actor): Promise<Page<CourseView>>;
+  listContent(query: ListContentQuery, actor: Actor): Promise<Page<ContentListItem>>;
   getCourse(id: string, actor: Actor): Promise<CourseView>;
   findCourse(id: string, actor: Actor): Promise<CourseView | null>;
   createCourse(input: CreateCourseInput, actor: Actor): Promise<CourseView>;
@@ -273,7 +278,7 @@ export interface EventsService {
 export type EventPatch = Omit<UpdateEventInput, 'status' | 'settings'> & { status?: EventStatus };
 
 export interface BundlesService {
-  listBundles(query: ListBundlesQuery, actor: Actor): Promise<Page<Bundle>>;
+  listBundles(query: ListBundlesQuery, actor: Actor): Promise<Page<BundleListItem>>;
   getBundle(id: string, actor: Actor): Promise<Bundle>;
   findBundle(id: string, actor: Actor): Promise<Bundle | null>;
   /** Bundle and its initial items are created together, or not at all.
@@ -293,6 +298,11 @@ export interface BundlesService {
 
 export interface ContentRepository {
   listCourses(orgId: string, query: ListCoursesQuery, ids?: string[]): Promise<Page<Course>>;
+  listContent(
+    orgId: string,
+    query: ListContentQuery,
+    scopes: { type: ContentType; ids?: string[] }[],
+  ): Promise<Page<ContentListItem>>;
   findCourseById(orgId: string, id: string): Promise<Course | null>;
   createCourse(orgId: string, input: CreateCourseInput, slug: string): Promise<Course>;
   updateCourse(orgId: string, id: string, patch: UpdateCourseInput): Promise<Course | null>;
@@ -304,13 +314,11 @@ export interface ContentRepository {
   deleteCourse(orgId: string, id: string): Promise<boolean>;
 
   listCourseModules(orgId: string, courseId: string): Promise<Module[]>;
-  /** With `settingsKeys`, each activity's settings hold only those keys. */
   listActivitiesForCourse(
     orgId: string,
     courseId: string,
     settingsKeys?: string[],
   ): Promise<Activity[]>;
-  /** With `activityId`, only that activity's links. */
   listActivityAssetsForCourse(
     orgId: string,
     courseId: string,
@@ -392,7 +400,7 @@ export interface ContentRepository {
   ): Promise<EventAsset[]>;
   reorderEventAssets(orgId: string, eventId: string, assetIds: string[]): Promise<EventAsset[]>;
 
-  listBundles(orgId: string, query: ListBundlesQuery): Promise<Page<Bundle>>;
+  listBundles(orgId: string, query: ListBundlesQuery): Promise<Page<BundleListItem>>;
   findBundleById(orgId: string, id: string): Promise<Bundle | null>;
   createBundle(orgId: string, input: CreateBundleInput): Promise<Bundle>;
   updateBundle(orgId: string, id: string, patch: UpdateBundleInput): Promise<Bundle | null>;

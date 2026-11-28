@@ -24,6 +24,18 @@ export const communityModerationTools: Tool[] = [
       container.posts.moderationQueue(communityId, spaceId, caller.actor),
   }),
   defineTool({
+    name: 'get_community_moderation_queue',
+    title: 'Get community moderation queue',
+    description:
+      "The moderation queue of every space in a community at once, with how many posts await review and how many posts and comments carry open flags in each space. Each list holds at most each space's 100 oldest entries.",
+    kind: 'read',
+    idempotent: true,
+    openWorld: false,
+    input: CommunityIdParam,
+    call: ({ communityId }, { container, caller }) =>
+      container.posts.communityModerationQueue(communityId, caller.actor),
+  }),
+  defineTool({
     name: 'get_message_moderation_queue',
     title: 'Get message moderation queue',
     description:

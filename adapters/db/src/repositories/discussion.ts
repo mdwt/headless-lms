@@ -3,7 +3,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
   AuthorRecord,
   CommentReactions,
-  CommentWithContext,
+  CommentContextPage,
   DiscussionRepository,
   PostThreadsQuery,
 } from "@headless-lms/core/discussion";
@@ -310,17 +310,21 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     return row ?? null;
   }
 
-  async listOpenFlagsForSpace(
+  async listOpenFlagsForSpaces(
     orgId: string,
-    spaceId: string,
+    spaceIds: string[],
     limit: number,
   ): Promise<FlaggedComment[]> {
+    if (spaceIds.length === 0) {
+      return [];
+    }
     const rows = await this.db
       .select({
         flag: commentFlags,
         comment: {
           id: comments.id,
           postId: posts.id,
+          spaceId: posts.spaceId,
           body: comments.body,
           orgUserId: comments.orgUserId,
           status: comments.status,
@@ -335,13 +339,46 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
       .where(
         and(
           eq(commentFlags.orgId, orgId),
-          eq(posts.spaceId, spaceId),
+          sql`${commentFlags.id} in (
+            select ranked.id from (
+              select f.id, row_number() over (partition by p.space_id order by f.created_at, f.id) as rank
+              from comment_flags f
+              join comments c on c.org_id = f.org_id and c.id = f.comment_id
+              join posts p on p.org_id = c.org_id and p.id = c.post_id
+              where f.org_id = ${orgId} and ${inArray(sql`p.space_id`, spaceIds)} and f.resolved_at is null
+            ) ranked
+            where ranked.rank <= ${limit}
+          )`,
+        ),
+      )
+      .orderBy(asc(commentFlags.createdAt), asc(commentFlags.id));
+    return rows.map((row) => ({ ...row.flag, comment: row.comment }));
+  }
+
+  async flaggedCommentCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>> {
+    if (spaceIds.length === 0) {
+      return {};
+    }
+    const rows = await this.db
+      .select({
+        spaceId: posts.spaceId,
+        total: sql<number>`cast(count(distinct ${commentFlags.commentId}) as int)`,
+      })
+      .from(commentFlags)
+      .innerJoin(
+        comments,
+        and(eq(comments.orgId, commentFlags.orgId), eq(comments.id, commentFlags.commentId)),
+      )
+      .innerJoin(posts, and(eq(posts.orgId, comments.orgId), eq(posts.id, comments.postId)))
+      .where(
+        and(
+          eq(commentFlags.orgId, orgId),
+          inArray(posts.spaceId, spaceIds),
           isNull(commentFlags.resolvedAt),
         ),
       )
-      .orderBy(asc(commentFlags.createdAt), asc(commentFlags.id))
-      .limit(limit);
-    return rows.map((row) => ({ ...row.flag, comment: row.comment }));
+      .groupBy(posts.spaceId);
+    return Object.fromEntries(rows.map((row) => [row.spaceId, row.total]));
   }
 
   async publishedCommentCounts(orgId: string, postIds: string[]): Promise<Record<string, number>> {
@@ -447,16 +484,19 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     orgId: string,
     query: ListCommentsQuery,
     courseIds?: string[],
-  ): Promise<Page<CommentWithContext>> {
+  ): Promise<CommentContextPage> {
     if (courseIds !== undefined && courseIds.length === 0) {
-      return { rows: [], total: 0, page: query.page, pageSize: query.pageSize };
+      return {
+        rows: [],
+        total: 0,
+        page: query.page,
+        pageSize: query.pageSize,
+        counts: { pending: 0, published: 0, removed: 0, reported: 0 },
+      };
     }
     const conditions: SQL[] = [eq(comments.orgId, orgId)];
     if (courseIds !== undefined) {
       conditions.push(inArray(activities.courseId, courseIds));
-    }
-    if (query.status) {
-      conditions.push(eq(comments.status, query.status));
     }
     if (query.courseId) {
       conditions.push(eq(activities.courseId, query.courseId));
@@ -467,19 +507,23 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     if (query.orgUserId) {
       conditions.push(eq(comments.orgUserId, query.orgUserId));
     }
-    if (query.reported !== undefined) {
-      // Correlated EXISTS rather than a join to comment_flags: a comment with
-      // three open reports must stay one row.
-      const hasOpenReport = sql`exists (
-        select 1 from ${commentFlags} r
-        where r.org_id = ${comments.orgId}
-          and r.comment_id = ${comments.id}
-          and r.resolved_at is null
-      )`;
-      conditions.push(query.reported ? hasOpenReport : sql`not ${hasOpenReport}`);
-    }
     if (query.search) {
       conditions.push(ilike(comments.body, `%${query.search}%`));
+    }
+    const scope = and(...conditions);
+    // Correlated EXISTS rather than a join to comment_flags: a comment with
+    // three open reports must stay one row.
+    const hasOpenReport = sql`exists (
+      select 1 from ${commentFlags} r
+      where r.org_id = ${comments.orgId}
+        and r.comment_id = ${comments.id}
+        and r.resolved_at is null
+    )`;
+    if (query.status) {
+      conditions.push(eq(comments.status, query.status));
+    }
+    if (query.reported !== undefined) {
+      conditions.push(query.reported ? hasOpenReport : sql`not ${hasOpenReport}`);
     }
     const where = and(...conditions);
 
@@ -496,11 +540,29 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     }
 
     const rows = await this.listRows(where)
-      .orderBy(orderBy)
+      .orderBy(orderBy, asc(comments.id))
       .limit(query.pageSize)
       .offset((query.page - 1) * query.pageSize);
 
-    const [{ total } = { total: 0 }] = await this.listTotal(where);
+    const [
+      [{ total } = { total: 0 }],
+      [counts = { pending: 0, published: 0, removed: 0, reported: 0 }],
+    ] = await Promise.all([
+      this.listTotal(where),
+      this.db
+        .select({
+          pending: sql<number>`cast(count(*) filter (where ${comments.status} = 'pending') as int)`,
+          published: sql<number>`cast(count(*) filter (where ${comments.status} = 'published') as int)`,
+          removed: sql<number>`cast(count(*) filter (where ${comments.status} = 'removed') as int)`,
+          reported: sql<number>`cast(count(*) filter (where ${hasOpenReport}) as int)`,
+        })
+        .from(comments)
+        .innerJoin(
+          activities,
+          and(eq(activities.orgId, comments.orgId), eq(activities.id, comments.activityId)),
+        )
+        .where(scope),
+    ]);
 
     return {
       rows: rows.map((r) => ({
@@ -511,6 +573,7 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
       total,
       page: query.page,
       pageSize: query.pageSize,
+      counts,
     };
   }
 }

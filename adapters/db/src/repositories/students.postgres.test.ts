@@ -52,8 +52,8 @@ describe.skipIf(!url)("students list on Postgres", () => {
     status: "active" | "revoked" = "active",
   ): Promise<void> {
     await pool.query(
-      `insert into entitlements (org_id, id, org_user_id, content_id, bundle_id, status, source)
-       values ($1, $2, $3, $4, $5, $6, 'manual')`,
+      `insert into entitlements (org_id, id, org_user_id, content_id, bundle_id, status, source, revoked_at)
+       values ($1, $2, $3, $4, $5, $6, 'manual', case when $6 = 'revoked' then now() end)`,
       [
         org,
         genId("entitlement"),

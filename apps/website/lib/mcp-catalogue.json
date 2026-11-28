@@ -3925,6 +3925,23 @@
       ]
     },
     {
+      "name": "get_community_moderation_queue",
+      "title": "Get community moderation queue",
+      "description": "The moderation queue of every space in a community at once, with how many posts await review and how many posts and comments carry open flags in each space. Each list holds at most each space's 100 oldest entries.",
+      "group": "Community moderation",
+      "kind": "read",
+      "idempotent": true,
+      "openWorld": false,
+      "fields": [
+        {
+          "name": "communityId",
+          "type": "string",
+          "required": true,
+          "description": null
+        }
+      ]
+    },
+    {
       "name": "get_message_moderation_queue",
       "title": "Get message moderation queue",
       "description": "The messages in a community's chats with open flags, with the flags and the chat each is in. Holds at most the 100 oldest open flags.",

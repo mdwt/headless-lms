@@ -45,6 +45,7 @@ function makeCourse(over: Partial<Course> = {}): Course {
 
 function makeRepo(): ContentRepository {
   return {
+    listContent: vi.fn(),
     listCourses: vi.fn(),
     findCourseById: vi.fn(),
     createCourse: vi.fn(),
@@ -1875,6 +1876,7 @@ describe('permissions', () => {
     const { svc, append } = build(repo);
     const nobody = actorWith({ orgId: 'org1' });
     const methods = [
+      'listContent',
       'listCourses',
       'getCourse',
       'findCourse',
@@ -1960,6 +1962,40 @@ describe('permissions', () => {
       await expect(method.call(svc, ...args, nobody), name).rejects.toThrow(ForbiddenError);
     }
     expect(append).not.toHaveBeenCalled();
+  });
+
+  it('lists content of every type an actor may read, each limited to what they hold', async () => {
+    const repo = makeRepo();
+    vi.mocked(repo.listContent).mockResolvedValue({ rows: [], total: 0, page: 1, pageSize: 20 });
+    const { svc } = build(repo);
+    const moderator = actorWith({
+      id: 'ou_maya',
+      orgId: 'org1',
+      content: { cmy_1: ['communities:moderate'], crs_1: ['courses:read'] },
+    });
+
+    await svc.listContent({ page: 1, pageSize: 20 }, ownerIn('org1'));
+    await svc.listContent({ page: 1, pageSize: 20 }, moderator);
+    await svc.listContent({ page: 1, pageSize: 20, type: ['course', 'course'] }, JAMES);
+
+    expect(vi.mocked(repo.listContent).mock.calls.map((call) => call[2])).toEqual([
+      [{ type: 'course' }, { type: 'download' }, { type: 'community' }, { type: 'event' }],
+      [
+        { type: 'course', ids: ['crs_1'] },
+        { type: 'community', ids: ['cmy_1'] },
+      ],
+      [{ type: 'course', ids: ['crs_1'] }],
+    ]);
+  });
+
+  it('refuses a content list naming a type the actor may not read', async () => {
+    const repo = makeRepo();
+    const { svc } = build(repo);
+
+    await expect(
+      svc.listContent({ page: 1, pageSize: 20, type: ['course', 'download'] }, JAMES),
+    ).rejects.toThrow(ForbiddenError);
+    expect(repo.listContent).not.toHaveBeenCalled();
   });
 
   it('lets an Instructor on one course list only that course', async () => {

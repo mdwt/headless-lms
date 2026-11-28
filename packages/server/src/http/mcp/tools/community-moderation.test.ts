@@ -10,6 +10,12 @@ const cases: ToolCase[] = [
     expected: ['cmy_1', 'spc_1', OWNER],
   },
   {
+    tool: 'get_community_moderation_queue',
+    args: { communityId: 'cmy_1' },
+    service: 'posts.communityModerationQueue',
+    expected: ['cmy_1', OWNER],
+  },
+  {
     tool: 'get_message_moderation_queue',
     args: { communityId: 'cmy_1' },
     service: 'chats.messageQueue',
@@ -84,6 +90,7 @@ describe('community moderation tools', () => {
   it('name their operation and hints', () => {
     expect(toolSpecs(communityModerationTools)).toEqual([
       ['get_space_moderation_queue', 'read', true, false],
+      ['get_community_moderation_queue', 'read', true, false],
       ['get_message_moderation_queue', 'read', true, false],
       ['approve_post', 'write', true, false],
       ['dismiss_post_flags', 'write', true, false],

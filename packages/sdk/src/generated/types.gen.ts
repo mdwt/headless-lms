@@ -1051,6 +1051,7 @@ export type ListTeamResponses = {
       items: Array<{
         contentId: string;
         contentType: "course" | "download" | "community" | "event";
+        title: string;
         roleKey: string;
         roleName: string;
       }>;
@@ -1447,6 +1448,14 @@ export type ListRolesOnResponses = {
     roleName: string;
     contentId: string | null;
     contentType: "course" | "download" | "community" | "event";
+    firstName: string | null;
+    lastName: string | null;
+    email: string;
+    image: string | null;
+    /**
+     * On a community, whether the holder can open it; null on other content.
+     */
+    communityMember: boolean | null;
   }>;
 };
 
@@ -2844,6 +2853,92 @@ export type UpdateAppResponses = {
 };
 
 export type UpdateAppResponse = UpdateAppResponses[keyof UpdateAppResponses];
+
+export type ListContentData = {
+  body?: never;
+  path?: never;
+  query?: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    /**
+     * By title; `-title` for Z to A.
+     */
+    sort?: "title" | "-title";
+    /**
+     * Comma-separated content types to keep, e.g. `course,download`; all types when absent.
+     */
+    type?: string;
+    /**
+     * Comma-separated ids to keep, at most 100, to name a known set of items in one read.
+     */
+    ids?: string;
+  };
+  url: "/api/content";
+};
+
+export type ListContentErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type ListContentError = ListContentErrors[keyof ListContentErrors];
+
+export type ListContentResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    rows: Array<{
+      id: string;
+      type: "course" | "download" | "community" | "event";
+      title: string;
+      status: "draft" | "published" | "canceled";
+    }>;
+    total: number;
+    page: number;
+    pageSize: number;
+  };
+};
+
+export type ListContentResponse = ListContentResponses[keyof ListContentResponses];
 
 export type ListCoursesData = {
   body?: never;
@@ -4943,6 +5038,8 @@ export type ListCommunitySpacesResponses = {
       seq: number;
       createdAt: string;
       updatedAt: string;
+      type: "course" | "download" | "community" | "event";
+      title: string;
     }>;
     coverUrl: string | null;
     backgroundUrl: string | null;
@@ -5072,6 +5169,8 @@ export type CreateSpaceResponses = {
       seq: number;
       createdAt: string;
       updatedAt: string;
+      type: "course" | "download" | "community" | "event";
+      title: string;
     }>;
     coverUrl: string | null;
     backgroundUrl: string | null;
@@ -5195,6 +5294,8 @@ export type ReorderSpacesResponses = {
       seq: number;
       createdAt: string;
       updatedAt: string;
+      type: "course" | "download" | "community" | "event";
+      title: string;
     }>;
     coverUrl: string | null;
     backgroundUrl: string | null;
@@ -5375,6 +5476,8 @@ export type GetSpaceResponses = {
       seq: number;
       createdAt: string;
       updatedAt: string;
+      type: "course" | "download" | "community" | "event";
+      title: string;
     }>;
     coverUrl: string | null;
     backgroundUrl: string | null;
@@ -5507,6 +5610,8 @@ export type UpdateSpaceResponses = {
       seq: number;
       createdAt: string;
       updatedAt: string;
+      type: "course" | "download" | "community" | "event";
+      title: string;
     }>;
     coverUrl: string | null;
     backgroundUrl: string | null;
@@ -5637,6 +5742,8 @@ export type SetSpaceTopicsResponses = {
       seq: number;
       createdAt: string;
       updatedAt: string;
+      type: "course" | "download" | "community" | "event";
+      title: string;
     }>;
     coverUrl: string | null;
     backgroundUrl: string | null;
@@ -5761,6 +5868,8 @@ export type AddSpaceLinkResponses = {
       seq: number;
       createdAt: string;
       updatedAt: string;
+      type: "course" | "download" | "community" | "event";
+      title: string;
     }>;
     coverUrl: string | null;
     backgroundUrl: string | null;
@@ -5873,6 +5982,8 @@ export type RemoveSpaceLinkResponses = {
       seq: number;
       createdAt: string;
       updatedAt: string;
+      type: "course" | "download" | "community" | "event";
+      title: string;
     }>;
     coverUrl: string | null;
     backgroundUrl: string | null;
@@ -5997,6 +6108,8 @@ export type ReorderSpaceLinksResponses = {
       seq: number;
       createdAt: string;
       updatedAt: string;
+      type: "course" | "download" | "community" | "event";
+      title: string;
     }>;
     coverUrl: string | null;
     backgroundUrl: string | null;
@@ -6391,6 +6504,15 @@ export type ListCommunitySpaceRosterResponses = {
     total: number;
     page: number;
     pageSize: number;
+    /**
+     * Places per status among those the search matches, whatever `status` is.
+     */
+    counts: {
+      requested: number;
+      invited: number;
+      active: number;
+      revoked: number;
+    };
   };
 };
 
@@ -6975,6 +7097,7 @@ export type GetCommunitySpaceQueueResponses = {
       comment: {
         id: string;
         postId: string;
+        spaceId: string;
         body: string;
         orgUserId: string;
         status: "pending" | "published" | "removed";
@@ -6997,6 +7120,251 @@ export type GetCommunitySpaceQueueResponses = {
 
 export type GetCommunitySpaceQueueResponse =
   GetCommunitySpaceQueueResponses[keyof GetCommunitySpaceQueueResponses];
+
+export type GetCommunityQueueData = {
+  body?: never;
+  path: {
+    communityId: string;
+  };
+  query?: {
+    /**
+     * The most entries each space returns in each list, oldest first.
+     */
+    limit?: number;
+  };
+  url: "/api/communities/{communityId}/queue";
+};
+
+export type GetCommunityQueueErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type GetCommunityQueueError = GetCommunityQueueErrors[keyof GetCommunityQueueErrors];
+
+export type GetCommunityQueueResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    pending: Array<{
+      orgId: string;
+      id: string;
+      communityId: string;
+      spaceId: string;
+      orgUserId: string;
+      topicId: string | null;
+      title: string;
+      body: string;
+      extra: JsonValue;
+      coverAssetId: string | null;
+      status: "draft" | "scheduled" | "pending" | "published" | "removed";
+      scheduledAt: string | null;
+      publishedAt: string | null;
+      removedBy: string | null;
+      pinned: boolean;
+      commentsClosed: boolean | null;
+      reactionsEnabled: boolean | null;
+      createdAt: string;
+      updatedAt: string;
+      coverUrl: string | null;
+      assets: {
+        [key: string]: {
+          url: string;
+          kind: "image" | "video" | "audio" | "document";
+          filename: string;
+          size: number;
+        };
+      };
+      author: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      reactions: {
+        [key: string]: number;
+      };
+      viewerReaction: string | null;
+      commentCount: number;
+      subscription: {
+        state: "following" | "muted";
+        mutedUntil: string | null;
+      } | null;
+      bookmarked: boolean;
+      mentions: Array<{
+        orgUserId: string;
+        name: string;
+      }>;
+    }>;
+    flags: Array<{
+      orgId: string;
+      id: string;
+      postId: string;
+      orgUserId: string;
+      reason: string;
+      resolvedAt: string | null;
+      resolution: "dismissed" | "removed";
+      resolvedBy: string | null;
+      createdAt: string;
+      updatedAt: string;
+    }>;
+    /**
+     * The posts the open flags are on, once each.
+     */
+    flaggedPosts: Array<{
+      orgId: string;
+      id: string;
+      communityId: string;
+      spaceId: string;
+      orgUserId: string;
+      topicId: string | null;
+      title: string;
+      body: string;
+      extra: JsonValue;
+      coverAssetId: string | null;
+      status: "draft" | "scheduled" | "pending" | "published" | "removed";
+      scheduledAt: string | null;
+      publishedAt: string | null;
+      removedBy: string | null;
+      pinned: boolean;
+      commentsClosed: boolean | null;
+      reactionsEnabled: boolean | null;
+      createdAt: string;
+      updatedAt: string;
+      coverUrl: string | null;
+      assets: {
+        [key: string]: {
+          url: string;
+          kind: "image" | "video" | "audio" | "document";
+          filename: string;
+          size: number;
+        };
+      };
+      author: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        displayName: string | null;
+        headline: string | null;
+        image: string | null;
+        imageAssetId: string | null;
+        imageUrl: string | null;
+        team: boolean;
+        roleName: string | null;
+      };
+      reactions: {
+        [key: string]: number;
+      };
+      viewerReaction: string | null;
+      commentCount: number;
+      subscription: {
+        state: "following" | "muted";
+        mutedUntil: string | null;
+      } | null;
+      bookmarked: boolean;
+      mentions: Array<{
+        orgUserId: string;
+        name: string;
+      }>;
+    }>;
+    commentFlags: Array<{
+      id: string;
+      orgId: string;
+      commentId: string;
+      orgUserId: string;
+      reason: string;
+      resolvedAt: string | null;
+      resolution: "dismissed" | "removed";
+      resolvedBy: string | null;
+      createdAt: string;
+      updatedAt: string;
+      comment: {
+        id: string;
+        postId: string;
+        spaceId: string;
+        body: string;
+        orgUserId: string;
+        status: "pending" | "published" | "removed";
+        author: {
+          id: string;
+          firstName: string | null;
+          lastName: string | null;
+          displayName: string | null;
+          headline: string | null;
+          image: string | null;
+          imageAssetId: string | null;
+          imageUrl: string | null;
+          team: boolean;
+          roleName: string | null;
+        };
+      };
+    }>;
+    /**
+     * For each space the moderator can open, how many posts await review and how many posts and comments carry open flags, counting past the listed entries.
+     */
+    counts: Array<{
+      spaceId: string;
+      pending: number;
+      flaggedPosts: number;
+      flaggedComments: number;
+    }>;
+  };
+};
+
+export type GetCommunityQueueResponse =
+  GetCommunityQueueResponses[keyof GetCommunityQueueResponses];
 
 export type ApproveCommunityPostData = {
   body?: never;
@@ -10687,6 +11055,11 @@ export type ListBundlesResponses = {
       name: string;
       createdAt: string;
       updatedAt: string;
+      items: Array<{
+        contentId: string;
+        type: "course" | "download" | "community" | "event";
+        title: string;
+      }>;
     }>;
     total: number;
     page: number;
@@ -13741,6 +14114,7 @@ export type GetSpaceQueueResponses = {
       comment: {
         id: string;
         postId: string;
+        spaceId: string;
         body: string;
         orgUserId: string;
         status: "pending" | "published" | "removed";
@@ -24306,6 +24680,15 @@ export type ListCommentsResponses = {
     total: number;
     page: number;
     pageSize: number;
+    /**
+     * Comments per status, and those with an open report, among those the scope and search match, whatever `status` and `reported` are.
+     */
+    counts: {
+      pending: number;
+      published: number;
+      removed: number;
+      reported: number;
+    };
   };
 };
 
@@ -25811,6 +26194,7 @@ export type ListStudentsResponses = {
       items: Array<{
         contentId: string;
         contentType: "course" | "download" | "community" | "event";
+        title: string;
         roleKey: string;
         roleName: string;
       }>;
@@ -25905,6 +26289,7 @@ export type GetStudentResponses = {
     items: Array<{
       contentId: string;
       contentType: "course" | "download" | "community" | "event";
+      title: string;
       roleKey: string;
       roleName: string;
     }>;
@@ -26075,8 +26460,16 @@ export type ListEntitlementsResponses = {
       source: string;
       grantedAt: string;
       expiresAt: string | null;
+      revokedAt: string | null;
       createdAt: string;
       updatedAt: string;
+      firstName: string | null;
+      lastName: string | null;
+      email: string | null;
+      target: {
+        type: "course" | "download" | "community" | "event" | "bundle";
+        title: string;
+      };
     }>;
     total: number;
     page: number;
@@ -26175,6 +26568,7 @@ export type GrantEntitlementResponses = {
     source: string;
     grantedAt: string;
     expiresAt: string | null;
+    revokedAt: string | null;
     createdAt: string;
     updatedAt: string;
   };
@@ -26259,6 +26653,7 @@ export type RevokeEntitlementResponses = {
     source: string;
     grantedAt: string;
     expiresAt: string | null;
+    revokedAt: string | null;
     createdAt: string;
     updatedAt: string;
   };

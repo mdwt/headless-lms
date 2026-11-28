@@ -26,6 +26,8 @@ import {
   SpaceRosterPage,
   SpaceRosterQuery,
   SpaceQueue,
+  CommunityQueue,
+  CommunityQueueQuery,
   refusals,
 } from '../schemas/index.js';
 
@@ -228,6 +230,28 @@ export async function communityModerationRoutes(
     handler: async (req) => {
       const actor = await resolveActor(container, req);
       return container.posts.moderationQueue(req.params.communityId, req.params.spaceId, actor);
+    },
+  });
+
+  r.route({
+    method: 'GET',
+    url: '/api/communities/:communityId/queue',
+    schema: {
+      operationId: 'getCommunityQueue',
+      tags,
+      summary: 'The moderation queue of a community',
+      description: `Requires \`communities:moderate\`. The queue of every space in the community at once: posts awaiting review, the open flags on posts with the posts they are on, and the open flags on comments, each flagged comment naming its space. Each list holds at most \`limit\` of each space's oldest entries (100 by default); \`counts\` gives each space's full numbers.`,
+      params: CommunityIdParam,
+      querystring: CommunityQueueQuery,
+      response: { 200: CommunityQueue, ...refusals(403, 404) },
+    },
+    handler: async (req) => {
+      const actor = await resolveActor(container, req);
+      return container.posts.communityModerationQueue(
+        req.params.communityId,
+        actor,
+        req.query.limit,
+      );
     },
   });
 

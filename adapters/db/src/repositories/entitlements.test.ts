@@ -231,7 +231,11 @@ describe("grants to an event", () => {
 
   it("lists and searches grants by the event title", async () => {
     const { repo, queries } = capturingDb();
-    await repo.list("org-1", { page: 1, pageSize: 20, search: "practice", type: "event" });
+    await repo.list(
+      "org-1",
+      { page: 1, pageSize: 20, search: "practice", type: "event" },
+      { people: true },
+    );
     expect(queries[0]!.text).toContain('left join "events"');
     expect(queries[0]!.text).toContain('"events"."title"');
     expect(queries[1]!.text).toContain('left join "events"');
@@ -239,7 +243,7 @@ describe("grants to an event", () => {
 
   it("filters grants by the community type", async () => {
     const { repo, queries } = capturingDb();
-    await repo.list("org-1", { page: 1, pageSize: 20, type: "community" });
+    await repo.list("org-1", { page: 1, pageSize: 20, type: "community" }, { people: true });
     for (const query of queries.slice(0, 2)) {
       expect(query.text).toContain('"content_items"."type" = $');
       expect(query.values).toContain("community");

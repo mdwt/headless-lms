@@ -27,6 +27,7 @@ export type {
   Page,
   SpacePlacementStatus,
   SpaceRosterEntry,
+  SpaceRosterPage,
   SpaceRosterQuery,
   Student,
   StudentAnalytics,

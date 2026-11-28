@@ -5,6 +5,7 @@ import {
   AcceptInvite,
   AcceptInviteResult,
   AssignmentList,
+  RoleHolderList,
   ContentIdParam,
   CreateInvite,
   CreateOrganization,
@@ -329,9 +330,10 @@ export async function organizationsRoutes(
       operationId: 'listRolesOn',
       tags: peopleTags,
       summary: 'The people with a role on a content item',
-      description: 'Requires `people:read`.',
+      description:
+        'Requires `people:read`. Each holder comes with their name, email and avatar, and on a community with whether they can open it.',
       params: ContentIdParam,
-      response: { 200: AssignmentList, ...refusals(403) },
+      response: { 200: RoleHolderList, ...refusals(403) },
     },
     handler: async (req) =>
       organizations.listAssignmentsOn(req.params.contentId, await resolveActor(container, req)),

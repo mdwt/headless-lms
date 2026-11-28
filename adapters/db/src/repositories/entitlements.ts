@@ -16,7 +16,9 @@ import type {
 import type {
   ContentType,
   Entitlement,
+  EntitlementListItem,
   EntitlementStatus,
+  EntitlementTarget,
   EntitlementsQuery,
   Logger,
   Page,
@@ -50,6 +52,7 @@ import {
 } from "../schema/content.js";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import { pgErrorFields, translateDbErrors } from "./pg-errors.js";
+import { studentFirstName, studentLastName } from "./org-user-profile.js";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 
 type ResolvedStatus = "active" | "expired" | "revoked";
@@ -97,8 +100,8 @@ const contentTitle = sql<string>`coalesce(${courses.title}, ${downloads.title}, 
 // expression so the ordering matches the displayed value; `contentTitle` on the
 // coalesced join expression.
 const sortColumns = {
-  firstName: users.firstName,
-  lastName: users.lastName,
+  firstName: studentFirstName,
+  lastName: studentLastName,
   email: users.email,
   contentTitle,
   status: derivedStatus,
@@ -117,6 +120,7 @@ const selection = {
   source: entitlements.source,
   grantedAt: entitlements.grantedAt,
   expiresAt: entitlements.expiresAt,
+  revokedAt: entitlements.revokedAt,
   createdAt: entitlements.createdAt,
   updatedAt: entitlements.updatedAt,
 } as const;
@@ -131,8 +135,36 @@ interface Row {
   source: string;
   grantedAt: Date;
   expiresAt: Date | null;
+  revokedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+}
+
+const listSelection = {
+  ...selection,
+  firstName: studentFirstName,
+  lastName: studentLastName,
+  email: users.email,
+  targetType: sql<EntitlementTarget["type"]>`coalesce(${contentItems.type}, 'bundle')`,
+  targetTitle: contentTitle,
+} as const;
+
+interface ListRow extends Row {
+  firstName: string | null;
+  lastName: string | null;
+  email: string;
+  targetType: EntitlementTarget["type"];
+  targetTitle: string;
+}
+
+function toListItem(row: ListRow, people: boolean): EntitlementListItem {
+  return {
+    ...toEntitlement(row),
+    firstName: people ? row.firstName : null,
+    lastName: people ? row.lastName : null,
+    email: people ? row.email : null,
+    target: { type: row.targetType, title: row.targetTitle },
+  };
 }
 
 function toEntitlement(row: Row): Entitlement {
@@ -146,6 +178,7 @@ function toEntitlement(row: Row): Entitlement {
     source: row.source,
     grantedAt: row.grantedAt,
     expiresAt: row.expiresAt,
+    revokedAt: row.revokedAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -162,7 +195,7 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
    *  joins are LEFT — a row carries one of the two, never both. */
   private joined(where: SQL | undefined) {
     return this.db
-      .select(selection)
+      .select(listSelection)
       .from(entitlements)
       .innerJoin(
         orgUsers,
@@ -199,7 +232,11 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
       .where(where);
   }
 
-  async list(orgId: string, query: EntitlementsQuery): Promise<Page<Entitlement>> {
+  async list(
+    orgId: string,
+    query: EntitlementsQuery,
+    options: { people: boolean },
+  ): Promise<Page<EntitlementListItem>> {
     const conditions: SQL[] = [eq(entitlements.orgId, orgId)];
     if (query.status) {
       conditions.push(sql`${derivedStatus} = ${query.status}`);
@@ -222,12 +259,14 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
     if (query.search) {
       const pattern = `%${query.search}%`;
       conditions.push(
-        or(
-          ilike(users.firstName, pattern),
-          ilike(users.lastName, pattern),
-          ilike(users.email, pattern),
-          ilike(contentTitle, pattern),
-        ) as SQL,
+        options.people
+          ? (or(
+              ilike(studentFirstName, pattern),
+              ilike(studentLastName, pattern),
+              ilike(users.email, pattern),
+              ilike(contentTitle, pattern),
+            ) as SQL)
+          : ilike(contentTitle, pattern),
       );
     }
     const where = and(...conditions);
@@ -237,7 +276,9 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
     if (query.sort) {
       const isDesc = query.sort.startsWith("-");
       const field = (isDesc ? query.sort.slice(1) : query.sort) as keyof typeof sortColumns;
-      const col = sortColumns[field] ?? entitlements.grantedAt;
+      const personal = field === "firstName" || field === "lastName" || field === "email";
+      const col =
+        (personal && !options.people ? undefined : sortColumns[field]) ?? entitlements.grantedAt;
       orderBy = isDesc ? desc(col) : asc(col);
     } else {
       orderBy = desc(entitlements.grantedAt);
@@ -245,7 +286,10 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
 
     const offset = (query.page - 1) * query.pageSize;
 
-    const rows = await this.joined(where).orderBy(orderBy).limit(query.pageSize).offset(offset);
+    const rows = await this.joined(where)
+      .orderBy(orderBy, asc(entitlements.id))
+      .limit(query.pageSize)
+      .offset(offset);
 
     const [{ total } = { total: 0 }] = await this.db
       .select({ total: sql<number>`cast(count(*) as int)` })
@@ -285,7 +329,7 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
       .where(where);
 
     return {
-      rows: rows.map(toEntitlement),
+      rows: rows.map((row) => toListItem(row, options.people)),
       total,
       page: query.page,
       pageSize: query.pageSize,
@@ -323,6 +367,7 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
             source: input.source,
             grantedAt: new Date(),
             expiresAt: input.expiresAt,
+            revokedAt: null,
           },
         })
         .returning(selection),
@@ -351,14 +396,10 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
     return row ? toEntitlement(row) : null;
   }
 
-  async setStatus(
-    orgId: string,
-    id: string,
-    status: "active" | "revoked",
-  ): Promise<Entitlement | null> {
+  async revoke(orgId: string, id: string): Promise<Entitlement | null> {
     const [row] = await this.db
       .update(entitlements)
-      .set({ status })
+      .set({ status: "revoked", revokedAt: new Date() })
       .where(and(eq(entitlements.orgId, orgId), eq(entitlements.id, id)))
       .returning(selection);
     if (!row) {

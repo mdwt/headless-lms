@@ -264,6 +264,7 @@ export const flaggedCommentSchema = commentReportSchema
       .object({
         id: idSchema,
         postId: idSchema,
+        spaceId: idSchema,
         body: z.string(),
         orgUserId: idSchema,
         status: commentStatusSchema,

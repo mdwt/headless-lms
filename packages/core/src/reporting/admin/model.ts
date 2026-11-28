@@ -82,6 +82,7 @@ export interface Student extends OrgUserProfile {
 export interface StudentItem {
   contentId: string;
   contentType: ContentType;
+  title: string;
 }
 
 export interface StudentRow extends Omit<Student, 'items'> {
@@ -175,6 +176,10 @@ export interface SpaceRosterEntry extends OrgUserProfile {
   source: 'request' | 'invite' | 'manual';
   createdAt: string;
   updatedAt: string;
+}
+
+export interface SpaceRosterPage extends Page<SpaceRosterEntry> {
+  counts: Record<SpacePlacementStatus, number>;
 }
 
 export interface StudentsQuery {

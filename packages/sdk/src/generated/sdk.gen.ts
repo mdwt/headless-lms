@@ -186,6 +186,8 @@ import type {
   GetCommunityMessageQueueResponses,
   GetCommunityNotificationCategoriesErrors,
   GetCommunityNotificationCategoriesResponses,
+  GetCommunityQueueErrors,
+  GetCommunityQueueResponses,
   GetCommunityResponses,
   GetCommunitySpaceQueueErrors,
   GetCommunitySpaceQueueResponses,
@@ -340,6 +342,8 @@ import type {
   ListConnectedAppsResponses,
   ListConnectionsErrors,
   ListConnectionsResponses,
+  ListContentErrors,
+  ListContentResponses,
   ListCourseLearnersErrors,
   ListCourseLearnersResponses,
   ListCoursesErrors,
@@ -1192,7 +1196,7 @@ export class People {
   /**
    * The people with a role on a content item
    *
-   * Requires `people:read`.
+   * Requires `people:read`. Each holder comes with their name, email and avatar, and on a community with whether they can open it.
    */
   public static listRolesOn<ThrowOnError extends boolean = false>(
     parameters: {
@@ -2448,6 +2452,50 @@ export class Apps {
 }
 
 export class Content {
+  /**
+   * List content of every type
+   *
+   * Courses, downloads, communities and events in one list, searched by title and sorted by title. Each type is listed only to an actor who may read it: `courses:read`, `downloads:read`, `communities:read` or `communities:moderate`, `events:read`. Naming a type in `type` that the actor may not read is a 403, as is an actor who may read none.
+   */
+  public static listContent<ThrowOnError extends boolean = false>(
+    parameters?: {
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      sort?: "title" | "-title";
+      type?: string;
+      ids?: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<ListContentResponses, ListContentErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "sort" },
+            { in: "query", key: "type" },
+            { in: "query", key: "ids" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).get<
+      ListContentResponses,
+      ListContentErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/content",
+      ...options,
+      ...params,
+    });
+  }
+
   /**
    * List courses
    *
@@ -5177,6 +5225,42 @@ export class Communities {
     >({
       responseStyle: "data",
       url: "/api/communities/{communityId}/spaces/{spaceId}/queue",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * The moderation queue of a community
+   *
+   * Requires `communities:moderate`. The queue of every space in the community at once: posts awaiting review, the open flags on posts with the posts they are on, and the open flags on comments, each flagged comment naming its space. Each list holds at most `limit` of each space's oldest entries (100 by default); `counts` gives each space's full numbers.
+   */
+  public static getCommunityQueue<ThrowOnError extends boolean = false>(
+    parameters: {
+      communityId: string;
+      limit?: number;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<GetCommunityQueueResponses, GetCommunityQueueErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "communityId" },
+            { in: "query", key: "limit" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).get<
+      GetCommunityQueueResponses,
+      GetCommunityQueueErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/communities/{communityId}/queue",
       ...options,
       ...params,
     });

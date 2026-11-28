@@ -5,14 +5,18 @@ import {
   type ActorFacts,
   type AssignmentRow,
   type CallerFacts,
+  type RoleHolderRow,
   type RolesRepository,
   type StoredOrgRole,
 } from "@headless-lms/core/organizations";
 import type { ContentType, Level, Permission, RoleAssignment } from "@headless-lms/core/types";
 import { contentItems } from "../schema/content.js";
 import { orgUsers } from "../schema/organizations.js";
+import { users } from "../schema/identity.js";
+import { user } from "../schema/better-auth.js";
 import { orgRoles, roleAssignments } from "../schema/roles.js";
 import { translateDbErrors } from "./pg-errors.js";
+import { studentFirstName, studentLastName, studentProfileColumns } from "./org-user-profile.js";
 
 type RoleRow = typeof orgRoles.$inferSelect;
 type AssignmentRecordRow = typeof roleAssignments.$inferSelect;
@@ -220,12 +224,36 @@ export class DrizzleRolesRepository implements RolesRepository {
     return out;
   }
 
-  async assignmentsOn(orgId: string, contentId: string): Promise<RoleAssignment[]> {
+  async holdersOn(orgId: string, contentId: string): Promise<RoleHolderRow[]> {
     const rows = await this.db
-      .select()
+      .select({
+        orgUserId: roleAssignments.orgUserId,
+        roleKey: roleAssignments.roleKey,
+        contentId: roleAssignments.contentId,
+        contentType: roleAssignments.contentType,
+        firstName: studentFirstName,
+        lastName: studentLastName,
+        email: users.email,
+        image: studentProfileColumns.image,
+        communityMember: sql<
+          boolean | null
+        >`case when ${roleAssignments.contentType} = 'community' then exists (
+          select 1 from content_access ca
+          where ca.org_id = ${roleAssignments.orgId}
+            and ca.org_user_id = ${roleAssignments.orgUserId}
+            and ca.content_id = ${roleAssignments.contentId}
+        ) end`,
+      })
       .from(roleAssignments)
-      .where(and(eq(roleAssignments.orgId, orgId), eq(roleAssignments.contentId, contentId)));
-    return rows.map(toAssignment);
+      .innerJoin(
+        orgUsers,
+        and(eq(orgUsers.orgId, roleAssignments.orgId), eq(orgUsers.id, roleAssignments.orgUserId)),
+      )
+      .innerJoin(users, eq(users.id, orgUsers.userId))
+      .leftJoin(user, eq(user.id, users.externalId))
+      .where(and(eq(roleAssignments.orgId, orgId), eq(roleAssignments.contentId, contentId)))
+      .orderBy(roleAssignments.createdAt, roleAssignments.orgUserId);
+    return rows.map((row) => ({ ...row, image: row.image ?? null }));
   }
 
   async holdersOf(orgId: string, roleKeys: string[], contentId?: string): Promise<string[]> {

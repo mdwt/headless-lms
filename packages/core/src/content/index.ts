@@ -49,6 +49,7 @@ export type {
   EventView,
   Bundle,
   BundleItem,
+  BundleListItem,
   Community,
   CommunityStatus,
   CommunityView,
@@ -60,11 +61,14 @@ export type {
   SpaceImage,
   SpaceView,
   SpaceLink,
+  SpaceLinkView,
   SpaceTopic,
 } from './model.js';
 export type {
   CreateCourseInput,
   ListCoursesQuery,
+  ListContentQuery,
+  ContentListItem,
   Page,
   UpdateCourseInput,
   CreateDownloadInput,

@@ -61,8 +61,8 @@ describe.skipIf(!url)("event reports on Postgres", () => {
     status: "active" | "revoked" = "active",
   ): Promise<void> {
     await pool.query(
-      `insert into entitlements (org_id, id, org_user_id, content_id, bundle_id, status, source, granted_at)
-       values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      `insert into entitlements (org_id, id, org_user_id, content_id, bundle_id, status, source, granted_at, revoked_at)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, case when $6 = 'revoked' then now() end)`,
       [
         org,
         genId("entitlement"),

@@ -8,7 +8,10 @@ function capture() {
     async query(config: string | { text: string }, params: unknown[] = []) {
       const text = typeof config === "string" ? config : config.text;
       statements.push({ text, params });
-      return { rows: text.includes("count(*)") ? [{ total: 0 }] : [], rowCount: 0 };
+      if (text.startsWith('select "org_users"."id" from')) {
+        return { rows: [["ou_1"]], rowCount: 1 };
+      }
+      return { rows: text.startsWith("select count(*)") ? [{ total: 0 }] : [], rowCount: 0 };
     },
   };
   return {
@@ -21,7 +24,7 @@ describe("DrizzleAdminRepository students", () => {
   it("hides an invited student's name and avatar unless the profile is the org's own", async () => {
     const { repo, statements } = capture();
     await repo.listStudents("org1", { page: 1, pageSize: 20, search: "ada" }, "member");
-    const list = statements.find((s) => s.text.includes("limit"));
+    const list = statements.find((s) => s.text.includes('"ba_user"."image"'));
     const guard =
       /case when \("org_users"\."status" <> 'invited' or \("users"\."external_id" is null and not exists/;
     expect(list?.text).toMatch(new RegExp(`${guard.source}[^]*then "users"\\."first_name" end`));
@@ -91,7 +94,9 @@ describe("DrizzleAdminRepository course learners", () => {
     expect(list?.text).toMatch(
       /with "learner_grant" as \(select distinct on \("entitlements"\."org_user_id"\)/,
     );
-    expect(list?.text).toMatch(/select 1 from bundle_items bi/);
+    expect(list?.text).toMatch(
+      /"entitlements"\."bundle_id" = any \(array\(\s*select bi\.bundle_id from bundle_items bi/,
+    );
     expect(list?.text).toMatch(/end as "grant_status"/);
     expect(list?.text).not.toMatch(/as "status"/);
     expect(list?.text).not.toMatch(/"entitlements"\."status" = 'active'/);

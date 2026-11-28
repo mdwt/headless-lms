@@ -15,6 +15,7 @@ export const RoleRef = z.object({ key: z.string(), name: z.string() });
 export const ItemRole = z.object({
   contentId: z.string(),
   contentType: contentTypeSchema,
+  title: z.string(),
   roleKey: z.string(),
   roleName: z.string(),
 });
@@ -51,6 +52,18 @@ export const Assignment = z.object({
   contentType: contentTypeSchema.nullable(),
 });
 export const AssignmentList = z.array(Assignment);
+
+export const RoleHolder = Assignment.extend({
+  firstName: z.string().nullable(),
+  lastName: z.string().nullable(),
+  email: z.string(),
+  image: z.string().nullable(),
+  communityMember: z
+    .boolean()
+    .nullable()
+    .describe('On a community, whether the holder can open it; null on other content.'),
+});
+export const RoleHolderList = z.array(RoleHolder);
 
 export const SetRole = z.object({ roleKey: roleKeySchema });
 

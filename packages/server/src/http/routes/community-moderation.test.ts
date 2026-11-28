@@ -92,6 +92,13 @@ const container = {
       flaggedPosts: [],
       commentFlags: [],
     })),
+    communityModerationQueue: record('communityModerationQueue', () => ({
+      pending: [],
+      flags: [],
+      flaggedPosts: [],
+      commentFlags: [],
+      counts: [{ spaceId: 'spc_1', pending: 3, flaggedPosts: 1, flaggedComments: 0 }],
+    })),
     resolveFlags: record('resolvePostFlags', () => undefined),
   },
   discussion: { resolveReports: record('resolveReports', () => undefined) },
@@ -230,6 +237,28 @@ describe('community moderation routes', () => {
     expect(last('resolvePostFlags')).toEqual(['pst_1', 'dismissed', 'cmy_1', EMMA]);
     expect(last('resolveReports')).toEqual(['cmt_1', { communityId: 'cmy_1' }, EMMA]);
     expect(last('resolveMessageFlags')).toEqual(['msg_1', 'dismissed', 'cmy_1', EMMA]);
+  });
+
+  it("serves the whole community's queue with each space's counts", async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/communities/cmy_1/queue' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().counts).toEqual([
+      { spaceId: 'spc_1', pending: 3, flaggedPosts: 1, flaggedComments: 0 },
+    ]);
+    expect(last('communityModerationQueue')).toEqual(['cmy_1', EMMA, 100]);
+    const limited = await app.inject({
+      method: 'GET',
+      url: '/api/communities/cmy_1/queue?limit=20',
+    });
+    expect(limited.statusCode).toBe(200);
+    expect(last('communityModerationQueue')).toEqual(['cmy_1', EMMA, 20]);
+    for (const limit of ['0', '101']) {
+      const refused = await app.inject({
+        method: 'GET',
+        url: `/api/communities/cmy_1/queue?limit=${limit}`,
+      });
+      expect(refused.statusCode, limit).toBe(400);
+    }
   });
 
   it('refuses a person who is not an active member of the organization', async () => {

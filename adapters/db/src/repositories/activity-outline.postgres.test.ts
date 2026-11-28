@@ -13,7 +13,13 @@ describe.skipIf(!url)("activity outline on Postgres", () => {
   const org = genId("organization");
   const course = genId("course");
   const module = genId("module");
-  const lessons = [genId("activity"), genId("activity"), genId("activity")];
+  const lessons = [
+    genId("activity"),
+    genId("activity"),
+    genId("activity"),
+    genId("activity"),
+    genId("activity"),
+  ];
 
   beforeAll(async () => {
     await runMigrations(url!);
@@ -41,6 +47,8 @@ describe.skipIf(!url)("activity outline on Postgres", () => {
       { title: "Feeding", published: true, content: { blocks: ["a".repeat(5000)] } },
       { title: "Shaping", content: { blocks: [] } },
       null,
+      ["title", "published"],
+      "Proofing",
     ];
     for (const [i, lesson] of lessons.entries()) {
       await pool.query(
@@ -67,6 +75,8 @@ describe.skipIf(!url)("activity outline on Postgres", () => {
       [lessons[0], { title: "Feeding", published: true }],
       [lessons[1], { title: "Shaping" }],
       [lessons[2], {}],
+      [lessons[3], {}],
+      [lessons[4], {}],
     ]);
   });
 

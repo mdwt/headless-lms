@@ -8,6 +8,7 @@ import type { Event, Space, SpaceRowLock } from '../content/index.js';
 import type {
   ContentType,
   Entitlement,
+  EntitlementListItem,
   EntitlementsQuery,
   GrantEntitlementInput,
   GrantSource,
@@ -74,14 +75,16 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     this.logger = params.logger ?? noopLogger;
   }
 
-  async list(query: EntitlementsQuery, actor: Actor): Promise<Page<Entitlement>> {
+  async list(query: EntitlementsQuery, actor: Actor): Promise<Page<EntitlementListItem>> {
     const orgId = actor.orgId;
-    if (!actor.permissions.has('access:read')) {
-      const contentId = query.contentId;
-      const learners =
-        contentId !== undefined &&
-        actor.permissions.has('progress:read', contentId) &&
-        (await this.repo.contentTypeOf(orgId, contentId)) === 'course';
+    const contentId = query.contentId;
+    const learnersOf = async () =>
+      contentId !== undefined &&
+      actor.permissions.has('progress:read', contentId) &&
+      (await this.repo.contentTypeOf(orgId, contentId)) === 'course';
+    const reader = actor.permissions.has('access:read');
+    const learners = reader && actor.permissions.has('people:read') ? false : await learnersOf();
+    if (!reader) {
       if (!learners) {
         this.logger.warn('entitlements list refused', {
           orgId,
@@ -95,7 +98,9 @@ export class EntitlementsServiceImpl implements EntitlementsService {
         );
       }
     }
-    return this.repo.list(orgId, query);
+    return this.repo.list(orgId, query, {
+      people: actor.permissions.has('people:read') || learners,
+    });
   }
 
   async grant(input: GrantEntitlementInput, actor: Actor): Promise<Entitlement> {
@@ -184,7 +189,7 @@ export class EntitlementsServiceImpl implements EntitlementsService {
         });
         throw new NotFoundError('Entitlement', `${orgUserId}:${target}`);
       }
-      const updated = await entitlements.setStatus(orgId, existing.id, 'revoked');
+      const updated = await entitlements.revoke(orgId, existing.id);
       if (!updated) {
         throw new NotFoundError('Entitlement', existing.id);
       }

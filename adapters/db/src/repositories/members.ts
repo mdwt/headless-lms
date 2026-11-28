@@ -10,6 +10,7 @@ import type { Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import { orgUserProfileColumns } from "./org-user-profile.js";
 import { translateDbErrors } from "./pg-errors.js";
+import { contentTitleOf } from "./content-title.js";
 
 export class DrizzleMembersRepository implements MembersRepository {
   constructor(
@@ -61,6 +62,7 @@ export class DrizzleMembersRepository implements MembersRepository {
         roleKey: roleAssignments.roleKey,
         contentId: roleAssignments.contentId,
         contentType: roleAssignments.contentType,
+        title: contentTitleOf(sql`role_assignments.org_id`, sql`role_assignments.content_id`),
       })
       .from(roleAssignments)
       .where(
@@ -90,6 +92,7 @@ export class DrizzleMembersRepository implements MembersRepository {
           .map((a) => ({
             contentId: a.contentId!,
             contentType: a.contentType as ContentType,
+            title: a.title,
             roleKey: a.roleKey,
           })),
       };

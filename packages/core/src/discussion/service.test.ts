@@ -278,8 +278,11 @@ export function fakeRepo() {
         .filter((r) => r.orgId === orgId && !r.resolvedAt && commentIds.includes(r.commentId))
         .map((r) => ({ ...r }));
     },
-    async listOpenFlagsForSpace() {
+    async listOpenFlagsForSpaces() {
       return [];
+    },
+    async flaggedCommentCounts() {
+      return {};
     },
     async publishedCommentCounts() {
       return {};
@@ -310,9 +313,6 @@ export function fakeRepo() {
           if (courseIds && !courseIds.includes(e.courseId)) {
             return false;
           }
-          if (query.status && c.status !== query.status) {
-            return false;
-          }
           if (query.courseId && e.courseId !== query.courseId) {
             return false;
           }
@@ -322,21 +322,30 @@ export function fakeRepo() {
           if (query.orgUserId && c.orgUserId !== query.orgUserId) {
             return false;
           }
-          if (query.reported !== undefined && open.has(c.id) !== query.reported) {
-            return false;
-          }
           if (query.search && !c.body.toLowerCase().includes(query.search.toLowerCase())) {
             return false;
           }
           return true;
         })
         .sort((a, b) => b.comment.createdAt.getTime() - a.comment.createdAt.getTime());
+      const faceted = matched.filter(
+        ({ comment: c }) =>
+          (!query.status || c.status === query.status) &&
+          (query.reported === undefined || open.has(c.id) === query.reported),
+      );
+      const counted = (status: string) => matched.filter((e) => e.comment.status === status).length;
       const from = (query.page - 1) * query.pageSize;
       return {
-        rows: matched.slice(from, from + query.pageSize),
-        total: matched.length,
+        rows: faceted.slice(from, from + query.pageSize),
+        total: faceted.length,
         page: query.page,
         pageSize: query.pageSize,
+        counts: {
+          pending: counted('pending'),
+          published: counted('published'),
+          removed: counted('removed'),
+          reported: matched.filter((e) => open.has(e.comment.id)).length,
+        },
       };
     },
   };

@@ -129,14 +129,30 @@ function parseCount(name: string, min: number): number | undefined {
   return value;
 }
 
+function parseSwitch(name: string): boolean | undefined {
+  const raw = process.env[name]?.trim().toLowerCase();
+  if (raw === undefined || raw === "") {
+    return undefined;
+  }
+  if (raw === "on" || raw === "true") {
+    return true;
+  }
+  if (raw === "off" || raw === "false") {
+    return false;
+  }
+  throw new Error(`invalid ${name} "${process.env[name]}" (expected on or off)`);
+}
+
 export function parseDatabasePool(): NonNullable<ContainerConfig["databasePool"]> {
   const max = parseCount("DATABASE_POOL_MAX", 1);
   const idleTimeoutMillis = parseCount("DATABASE_POOL_IDLE_TIMEOUT_MS", 0);
   const connectionTimeoutMillis = parseCount("DATABASE_POOL_CONNECTION_TIMEOUT_MS", 0);
+  const jit = parseSwitch("DATABASE_JIT");
   return {
     ...(max !== undefined && { max }),
     ...(idleTimeoutMillis !== undefined && { idleTimeoutMillis }),
     ...(connectionTimeoutMillis !== undefined && { connectionTimeoutMillis }),
+    ...(jit !== undefined && { jit }),
   };
 }
 

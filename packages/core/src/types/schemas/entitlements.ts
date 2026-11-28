@@ -16,12 +16,31 @@ export const entitlementSchema = z
     source: z.string(),
     grantedAt: z.coerce.date(),
     expiresAt: z.coerce.date().nullable(),
+    revokedAt: z.coerce.date().nullable(),
     createdAt: z.coerce.date(),
     updatedAt: z.coerce.date(),
   })
   .strict();
 export type Entitlement = z.output<typeof entitlementSchema>;
 export type EntitlementInput = z.input<typeof entitlementSchema>;
+
+export const entitlementTargetSchema = z
+  .object({
+    type: z.enum([...contentTypeSchema.options, 'bundle']),
+    title: z.string(),
+  })
+  .strict();
+export type EntitlementTarget = z.output<typeof entitlementTargetSchema>;
+
+export const entitlementListItemSchema = entitlementSchema
+  .extend({
+    firstName: z.string().nullable(),
+    lastName: z.string().nullable(),
+    email: z.string().nullable(),
+    target: entitlementTargetSchema,
+  })
+  .strict();
+export type EntitlementListItem = z.output<typeof entitlementListItemSchema>;
 
 export const entitlementsQuerySchema = z
   .object({

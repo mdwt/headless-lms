@@ -1,5 +1,7 @@
 import type { Invite, Organization, OrganizationMetadata, OrgUser } from './model.js';
 import type {
+  RoleHolder,
+  RoleHolderRow,
   AssignmentView,
   CreateRoleInput,
   InviteDetails,
@@ -149,7 +151,7 @@ export interface OrganizationService {
 
   listTeam(query: MembersQuery, actor: Actor): Promise<Page<Member>>;
   listAssignments(orgUserId: string, actor: Actor): Promise<AssignmentView[]>;
-  listAssignmentsOn(contentId: string, actor: Actor): Promise<AssignmentView[]>;
+  listAssignmentsOn(contentId: string, actor: Actor): Promise<RoleHolder[]>;
   setOrgRole(orgUserId: string, roleKey: string, actor: Actor): Promise<AssignmentView[]>;
   assignRole(
     orgUserId: string,
@@ -218,7 +220,7 @@ export interface RolesRepository {
   deleteStoredRole(orgId: string, key: string): Promise<boolean>;
   assignmentsOf(orgId: string, orgUserId: string): Promise<RoleAssignment[]>;
   assignmentsOfMany(orgId: string, orgUserIds: string[]): Promise<Map<string, AssignmentRow[]>>;
-  assignmentsOn(orgId: string, contentId: string): Promise<RoleAssignment[]>;
+  holdersOn(orgId: string, contentId: string): Promise<RoleHolderRow[]>;
   holdersOf(orgId: string, roleKeys: string[], contentId?: string): Promise<string[]>;
   setOrgRole(
     orgId: string,
@@ -322,7 +324,7 @@ export interface TeamRow extends OrgUserProfile {
   invitedAt: Date | null;
   orgRoleKey: string | null;
   inviteRoleKey: string | null;
-  items: { contentId: string; contentType: ContentType; roleKey: string }[];
+  items: { contentId: string; contentType: ContentType; title: string; roleKey: string }[];
 }
 
 export interface MembersRepository {

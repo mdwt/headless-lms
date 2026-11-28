@@ -4,8 +4,10 @@ import type {
   ActivityView,
   Bundle,
   BundleItem,
+  BundleListItem,
   Community,
   CommunityView,
+  ContentType,
   CourseSettings,
   CourseView,
   DmSettings,
@@ -47,6 +49,8 @@ import type {
   ListBundlesQuery,
   ListCommunitiesQuery,
   ListCoursesQuery,
+  ListContentQuery,
+  ContentListItem,
   ListDownloadsQuery,
   ListEventsQuery,
   Page,
@@ -102,6 +106,7 @@ function actorMetadata(actor: Actor): { actorId: string } {
 }
 
 const COMMUNITY_READERS: readonly Permission[] = ['communities:read', 'communities:moderate'];
+const contentTypes: ContentType[] = ['course', 'download', 'community', 'event'];
 
 function eventChange(actor: Actor, previous: Event, next: Event): EventMetadata {
   return {
@@ -405,6 +410,40 @@ export class ContentService
       throw new NotFoundError('Event', eventId);
     }
     return [event.thumbnailAssetId, ...links.map((link) => link.assetId)];
+  }
+
+  async listContent(query: ListContentQuery, actor: Actor): Promise<Page<ContentListItem>> {
+    const readers: Record<ContentType, readonly Permission[]> = {
+      course: ['courses:read'],
+      download: ['downloads:read'],
+      community: COMMUNITY_READERS,
+      event: ['events:read'],
+    };
+    const asked = query.type?.length ? [...new Set(query.type)] : undefined;
+    const scopes: { type: ContentType; ids?: string[] }[] = [];
+    for (const type of asked ?? contentTypes) {
+      const wheres = readers[type].map((permission) => actor.permissions.where(permission));
+      if (wheres.some((where) => where.org)) {
+        scopes.push({ type });
+        continue;
+      }
+      const ids = [...new Set(wheres.flatMap((where) => where.content))];
+      if (ids.length > 0) {
+        scopes.push({ type, ids });
+      } else if (asked) {
+        this.logger.warn('content list refused', {
+          orgId: actor.orgId,
+          actorId: actor.id,
+          permission: readers[type].join(' or '),
+        });
+        throw new ForbiddenError(`You cannot see ${type}s`);
+      }
+    }
+    if (scopes.length === 0) {
+      this.logger.warn('content list refused', { orgId: actor.orgId, actorId: actor.id });
+      throw new ForbiddenError('You cannot see any content');
+    }
+    return this.repo.listContent(actor.orgId, query, scopes);
   }
 
   async listCourses(query: ListCoursesQuery, actor: Actor): Promise<Page<CourseView>> {
@@ -1377,7 +1416,7 @@ export class ContentService
 
   // --- bundles --------------------------------------------------------------
 
-  async listBundles(query: ListBundlesQuery, actor: Actor): Promise<Page<Bundle>> {
+  async listBundles(query: ListBundlesQuery, actor: Actor): Promise<Page<BundleListItem>> {
     this.require(actor, 'bundles:read');
     return this.repo.listBundles(actor.orgId, query);
   }

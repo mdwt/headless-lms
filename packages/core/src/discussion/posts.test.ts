@@ -362,11 +362,23 @@ function harness(options?: {
         pageSize: query.pageSize,
       };
     },
-    async listPending(orgId, spaceId, limit) {
+    async listPending(orgId, spaceIds, limit) {
       return rows
-        .filter((row) => row.orgId === orgId && row.spaceId === spaceId && row.status === 'pending')
+        .filter(
+          (row) =>
+            row.orgId === orgId && spaceIds.includes(row.spaceId) && row.status === 'pending',
+        )
         .slice(0, limit)
         .map((row) => ({ ...row }));
+    },
+    async pendingCounts(orgId, spaceIds) {
+      const counts: Record<string, number> = {};
+      for (const row of rows) {
+        if (row.orgId === orgId && spaceIds.includes(row.spaceId) && row.status === 'pending') {
+          counts[row.spaceId] = (counts[row.spaceId] ?? 0) + 1;
+        }
+      }
+      return counts;
     },
     async reactionsOf(_orgId, postIds, viewerId) {
       const byPost: Record<string, PostReactions> = {};
@@ -423,14 +435,28 @@ function harness(options?: {
       const flag = flags.find((row) => row.postId === postId && row.orgUserId === orgUserId);
       return flag ? { ...flag } : null;
     },
-    async listOpenFlags(orgId, spaceId, limit) {
+    async listOpenFlags(orgId, spaceIds, limit) {
       const postIds = new Set(
-        rows.filter((row) => row.orgId === orgId && row.spaceId === spaceId).map((row) => row.id),
+        rows
+          .filter((row) => row.orgId === orgId && spaceIds.includes(row.spaceId))
+          .map((row) => row.id),
       );
       return flags
         .filter((flag) => flag.orgId === orgId && postIds.has(flag.postId) && !flag.resolvedAt)
         .slice(0, limit)
         .map((flag) => ({ ...flag }));
+    },
+    async flaggedPostCounts(orgId, spaceIds) {
+      const flagged = new Set(
+        flags.filter((flag) => flag.orgId === orgId && !flag.resolvedAt).map((flag) => flag.postId),
+      );
+      const counts: Record<string, number> = {};
+      for (const row of rows) {
+        if (row.orgId === orgId && spaceIds.includes(row.spaceId) && flagged.has(row.id)) {
+          counts[row.spaceId] = (counts[row.spaceId] ?? 0) + 1;
+        }
+      }
+      return counts;
     },
     async resolveFlags(orgId, postId, resolved) {
       for (const flag of flags) {
@@ -474,14 +500,29 @@ function harness(options?: {
   };
 
   const comments: PostCommentReader = {
-    async listOpenFlagsForSpace(orgId, spaceId, limit) {
+    async listOpenFlagsForSpaces(orgId, spaceIds, limit) {
       return commentFlagRows
         .filter(
           (row) =>
-            row.flag.orgId === orgId && row.spaceId === spaceId && row.flag.resolvedAt === null,
+            row.flag.orgId === orgId &&
+            spaceIds.includes(row.spaceId) &&
+            row.flag.resolvedAt === null,
         )
         .slice(0, limit)
         .map((row) => ({ ...row.flag, comment: { ...row.flag.comment } }));
+    },
+    async flaggedCommentCounts(orgId, spaceIds) {
+      const bySpace = new Map<string, Set<string>>();
+      for (const row of commentFlagRows) {
+        if (
+          row.flag.orgId === orgId &&
+          spaceIds.includes(row.spaceId) &&
+          row.flag.resolvedAt === null
+        ) {
+          bySpace.set(row.spaceId, (bySpace.get(row.spaceId) ?? new Set()).add(row.flag.commentId));
+        }
+      }
+      return Object.fromEntries([...bySpace].map(([spaceId, ids]) => [spaceId, ids.size]));
     },
     async publishedCommentCounts(_orgId, postIds) {
       const counts: Record<string, number> = {};
@@ -937,6 +978,58 @@ describe('posts', () => {
     expect(queue.commentFlags).toEqual([]);
   });
 
+  it("reads the whole community's queue at once, with each space's counts, and refuses a member", async () => {
+    const { svc, setSpaces, commentFlagRows } = harness();
+    const review = { comments: true, reactions: true, requireReview: true };
+    setSpaces([
+      space({ settings: review }),
+      space({ id: 'spc_2', name: 'Critique', settings: review }),
+      space({ id: 'spc_3', name: 'Quiet', settings: review }),
+    ]);
+    const first = await svc.create(draftInput(), member);
+    const second = await svc.create(draftInput({ spaceId: 'spc_2' }), member);
+    await svc.create(draftInput({ spaceId: 'spc_2' }), member);
+    await svc.flag(second.id, 'check', moderator);
+    commentFlagRows.push({
+      spaceId: 'spc_2',
+      flag: {
+        id: 'crp_1',
+        orgId: ORG,
+        commentId: 'cmt_1',
+        orgUserId: other.id,
+        reason: 'spam',
+        resolvedAt: null,
+        resolution: null,
+        resolvedBy: null,
+        createdAt: AT,
+        updatedAt: AT,
+        comment: {
+          id: 'cmt_1',
+          postId: second.id,
+          spaceId: 'spc_2',
+          body: 'Buy now',
+          orgUserId: member.id,
+          status: 'published',
+        },
+      },
+    });
+
+    await expect(svc.communityModerationQueue('cmy_1', member)).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    const queue = await svc.communityModerationQueue('cmy_1', moderator);
+    expect(queue.pending.map((post) => post.id)).toContain(first.id);
+    expect(queue.pending).toHaveLength(3);
+    expect(queue.flags).toHaveLength(1);
+    expect(queue.flaggedPosts.map((post) => post.id)).toEqual([second.id]);
+    expect(queue.commentFlags.map((flag) => flag.comment.spaceId)).toEqual(['spc_2']);
+    expect(queue.counts).toEqual([
+      { spaceId: 'spc_1', pending: 1, flaggedPosts: 0, flaggedComments: 0 },
+      { spaceId: 'spc_2', pending: 2, flaggedPosts: 1, flaggedComments: 1 },
+      { spaceId: 'spc_3', pending: 0, flaggedPosts: 0, flaggedComments: 0 },
+    ]);
+  });
+
   it('caps each queue list at the oldest hundred', async () => {
     const { svc, commentFlagRows } = harness();
     const flag: FlaggedComment = {
@@ -953,6 +1046,7 @@ describe('posts', () => {
       comment: {
         id: 'cmt_1',
         postId: 'pst_1',
+        spaceId: 'spc_1',
         body: 'x',
         orgUserId: member.id,
         status: 'published',
@@ -982,6 +1076,7 @@ describe('posts', () => {
       comment: {
         id: 'cmt_1',
         postId: 'pst_1',
+        spaceId: 'spc_1',
         body: 'Buy now',
         orgUserId: member.id,
         status: 'published',
@@ -1032,6 +1127,7 @@ describe('posts', () => {
         comment: {
           id: 'cmt_1',
           postId: 'pst_1',
+          spaceId: 'spc_1',
           body: 'Buy now',
           orgUserId: member.id,
           status: 'published',

@@ -794,6 +794,8 @@ describe('community home', () => {
     spaceId,
     contentId,
     seq: 0,
+    type: contentId.startsWith('d') ? ('download' as const) : ('course' as const),
+    title: contentId,
     createdAt: AT,
     updatedAt: AT,
   });

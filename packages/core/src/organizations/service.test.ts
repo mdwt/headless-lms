@@ -321,8 +321,20 @@ function store(
       }
       return out;
     },
-    assignmentsOn: async (_orgId, contentId) =>
-      assignments.filter((a) => a.contentId === contentId),
+    holdersOn: async (_orgId, contentId) =>
+      assignments
+        .filter((a) => a.contentId === contentId)
+        .map((a) => ({
+          orgUserId: a.orgUserId,
+          roleKey: a.roleKey,
+          contentId: a.contentId,
+          contentType: a.contentType,
+          firstName: null,
+          lastName: null,
+          email: `${a.orgUserId}@example.com`,
+          image: null,
+          communityMember: a.contentType === 'community' ? false : null,
+        })),
     holdersOf: async (_orgId, keys, contentId) => [
       ...new Set(
         assignments

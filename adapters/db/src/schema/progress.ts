@@ -10,6 +10,7 @@ import {
   jsonb,
   timestamp,
   primaryKey,
+  index,
   unique,
   foreignKey,
 } from "drizzle-orm/pg-core";
@@ -44,6 +45,7 @@ export const progressRecords = pgTable(
   (t) => ({
     pk: primaryKey({ columns: [t.orgId, t.id] }),
     targetUq: unique().on(t.orgId, t.orgUserId, t.targetType, t.targetId),
+    targetIdx: index("progress_records_target_idx").on(t.orgId, t.targetType, t.targetId),
     // The one org user reference the schema previously left unenforced.
     orgUserFk: foreignKey({
       columns: [t.orgId, t.orgUserId],

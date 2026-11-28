@@ -7,6 +7,8 @@ import {
   Course,
   CourseIdParam,
   CourseSettings,
+  ContentPage,
+  ContentQuery,
   CoursesPage,
   CoursesQuery,
   CreateCourse,
@@ -21,6 +23,24 @@ import { resolveActor } from '../scope.js';
 export async function coursesRoutes(app: FastifyInstance, container: Container): Promise<void> {
   const r = app.withTypeProvider<ZodTypeProvider>();
   const courses = container.content;
+
+  r.route({
+    method: 'GET',
+    url: '/api/content',
+    preHandler: app.requireOrgSession,
+    schema: {
+      operationId: 'listContent',
+      tags: ['Content'],
+      summary: 'List content of every type',
+      description: `Courses, downloads, communities and events in one list, searched by title and sorted by title. Each type is listed only to an actor who may read it: \`courses:read\`, \`downloads:read\`, \`communities:read\` or \`communities:moderate\`, \`events:read\`. Naming a type in \`type\` that the actor may not read is a 403, as is an actor who may read none.`,
+      querystring: ContentQuery,
+      response: { 200: ContentPage, ...refusals(403) },
+    },
+    handler: async (req) => {
+      const actor = await resolveActor(container, req);
+      return courses.listContent(req.query, actor);
+    },
+  });
 
   r.route({
     method: 'GET',

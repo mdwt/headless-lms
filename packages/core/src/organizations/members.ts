@@ -5,6 +5,7 @@ export type MemberStatus = 'active' | 'invited';
 export interface ItemRole {
   contentId: string;
   contentType: ContentType;
+  title: string;
   roleKey: string;
   roleName: string;
 }
@@ -73,6 +74,16 @@ export interface AssignmentView {
   contentId: string | null;
   contentType: ContentType | null;
 }
+
+export interface RoleHolder extends AssignmentView {
+  firstName: string | null;
+  lastName: string | null;
+  email: string;
+  image: string | null;
+  communityMember: boolean | null;
+}
+
+export type RoleHolderRow = Omit<RoleHolder, 'roleName'>;
 
 export interface ViewerPermissions {
   orgRole: { key: string; name: string };

@@ -119,6 +119,26 @@ describe.skipIf(!url)("space roster on Postgres", () => {
     expect(found?.rows.map((row) => row.firstName)).toEqual(["Daniel"]);
   });
 
+  it("counts places per status among those the search matches, whatever the status filter is", async () => {
+    const active = await admin.spaceRoster(org, community, space, {
+      page: 1,
+      pageSize: 1,
+      status: "active",
+      excluding: [],
+    });
+    expect(active?.counts).toEqual({ requested: 1, invited: 1, active: 2, revoked: 1 });
+    expect(active?.total).toBe(2);
+    expect(active?.rows).toHaveLength(1);
+    const searched = await admin.spaceRoster(org, community, space, {
+      page: 1,
+      pageSize: 20,
+      search: "Oliver",
+      excluding: [people.sophie],
+    });
+    expect(searched?.counts).toEqual({ requested: 1, invited: 0, active: 0, revoked: 0 });
+    expect(searched?.total).toBe(1);
+  });
+
   it("lists as space candidates the community members with no open place in it", async () => {
     const page = await admin.communityMembers(org, community, {
       page: 1,

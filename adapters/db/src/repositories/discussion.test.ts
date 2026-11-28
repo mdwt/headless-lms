@@ -18,8 +18,8 @@ function capture(rows: unknown[][] = []) {
 
 const at = "2026-01-01T00:00:00.000Z";
 
-describe("DrizzleDiscussionRepository.listOpenFlagsForSpace", () => {
-  it("serves each open flag on the space with the flagged comment", async () => {
+describe("DrizzleDiscussionRepository.listOpenFlagsForSpaces", () => {
+  it("serves each open flag on the spaces with the flagged comment and its space", async () => {
     const { repo, statements } = capture([
       [
         "org1",
@@ -34,12 +34,13 @@ describe("DrizzleDiscussionRepository.listOpenFlagsForSpace", () => {
         at,
         "cmt_1",
         "pst_1",
+        "spc_1",
         "Buy now",
         "ou_author",
         "published",
       ],
     ]);
-    const flags = await repo.listOpenFlagsForSpace("org1", "spc_1", 100);
+    const flags = await repo.listOpenFlagsForSpaces("org1", ["spc_1"], 100);
     expect(flags).toEqual([
       {
         id: "crp_1",
@@ -55,6 +56,7 @@ describe("DrizzleDiscussionRepository.listOpenFlagsForSpace", () => {
         comment: {
           id: "cmt_1",
           postId: "pst_1",
+          spaceId: "spc_1",
           body: "Buy now",
           orgUserId: "ou_author",
           status: "published",
@@ -63,9 +65,9 @@ describe("DrizzleDiscussionRepository.listOpenFlagsForSpace", () => {
     ]);
     expect(statements).toHaveLength(1);
     expect(statements[0]?.text).toMatch(
-      /^select "comment_flags"\."org_id", "comment_flags"\."id", .*"comments"\."id", "posts"\."id", "comments"\."body", "comments"\."org_user_id", "comments"\."status" from "comment_flags" inner join "comments" on .* inner join "posts" on .* where \("comment_flags"\."org_id" = \$\d+ and "posts"\."space_id" = \$\d+ and "comment_flags"\."resolved_at" is null\) order by "comment_flags"\."created_at" asc, "comment_flags"\."id" asc limit \$\d+$/,
+      /^select "comment_flags"\."org_id", "comment_flags"\."id", .*"comments"\."id", "posts"\."id", "posts"\."space_id", "comments"\."body", "comments"\."org_user_id", "comments"\."status" from "comment_flags" inner join "comments" on .* inner join "posts" on .* where \("comment_flags"\."org_id" = \$\d+ and "comment_flags"\."id" in \([^]*row_number\(\) over \(partition by p\.space_id order by f\.created_at, f\.id\)[^]*p\.space_id in \(\$\d+\) and f\.resolved_at is null[^]*ranked\.rank <= \$\d+[^]*\)\) order by "comment_flags"\."created_at" asc, "comment_flags"\."id" asc$/,
     );
-    expect(statements[0]?.params).toEqual(["org1", "spc_1", 100]);
+    expect(statements[0]?.params).toEqual(["org1", "org1", "spc_1", 100]);
   });
 });
 
@@ -171,6 +173,7 @@ describe("DrizzleDiscussionRepository.listComments", () => {
       total: 0,
       page: 1,
       pageSize: 20,
+      counts: { pending: 0, published: 0, removed: 0, reported: 0 },
     });
     expect(statements).toEqual([]);
   });

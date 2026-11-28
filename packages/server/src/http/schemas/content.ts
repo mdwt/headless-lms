@@ -3,6 +3,8 @@
 // concerns such as defaults, params, and pagination envelopes.
 import { z } from 'zod';
 import {
+  contentListItemSchema,
+  contentTypeSchema,
   courseSettingsSchema,
   courseStatusSchema,
   courseViewSchema,
@@ -46,6 +48,45 @@ export const CoursesQuery = ListQuery.extend({
 export type CoursesQuery = z.infer<typeof CoursesQuery>;
 
 export const CoursesPage = paginated(Course);
+
+export const ContentQuery = ListQuery.extend({
+  sort: z.enum(['title', '-title']).optional().describe('By title; `-title` for Z to A.'),
+  type: z
+    .string()
+    .max(200)
+    .transform((value) =>
+      value
+        .split(',')
+        .map((part) => part.trim())
+        .filter((part) => part.length > 0),
+    )
+    .pipe(z.array(contentTypeSchema).min(1).max(4))
+    .optional()
+    .describe(
+      'Comma-separated content types to keep, e.g. `course,download`; all types when absent.',
+    ),
+  ids: z
+    .string()
+    .max(5000)
+    .transform((value) => [
+      ...new Set(
+        value
+          .split(',')
+          .map((part) => part.trim())
+          .filter((part) => part.length > 0),
+      ),
+    ])
+    .pipe(z.array(idSchema).min(1).max(100))
+    .optional()
+    .describe(
+      'Comma-separated ids to keep, at most 100, to name a known set of items in one read.',
+    ),
+});
+export type ContentQuery = z.infer<typeof ContentQuery>;
+
+export const ContentListItem = contentListItemSchema;
+export const ContentPage = paginated(ContentListItem);
+export type ContentPage = z.infer<typeof ContentPage>;
 export type CoursesPage = z.infer<typeof CoursesPage>;
 
 export const CourseIdParam = z.object({ id: z.string() });

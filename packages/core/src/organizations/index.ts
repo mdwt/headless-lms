@@ -50,6 +50,8 @@ export type { Organization, OrganizationMetadata, OrgUser, Invite } from './mode
 export { InviteError, OrganizationRuleError } from './members.js';
 export type {
   AssignmentView,
+  RoleHolder,
+  RoleHolderRow,
   CreateRoleInput,
   InviteDetails,
   ItemRole,
