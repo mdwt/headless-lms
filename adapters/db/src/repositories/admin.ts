@@ -54,7 +54,8 @@ import { noopLogger } from "@headless-lms/core/shared/logger";
 import { translateDbErrors } from "./pg-errors.js";
 import { idsParam, namedPeople, namedPerson, namedPosition } from "./people-order.js";
 import { contentTitleOf } from "./content-title.js";
-import { grantExpired, grantOpensItem } from "./grant-covers.js";
+import { grantExpired } from "./grant-covers.js";
+import { grantOpensItem } from "./reporting-access.js";
 import { eventAnalyticsFigures, eventAttendeePage, upcomingEventCount } from "./event-reports.js";
 
 const entitlementCountExpr = sql<number>`(

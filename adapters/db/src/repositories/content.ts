@@ -29,6 +29,7 @@ import type {
   Community,
   CommunityDigest,
   CommunityStatus,
+  CommunityWithBundles,
   BundleListItem,
   ContentListItem,
   ContentRepository,
@@ -1558,6 +1559,59 @@ export class DrizzleContentRepository implements ContentRepository {
       .from(bundleItems)
       .where(and(eq(bundleItems.orgId, orgId), eq(bundleItems.bundleId, bundleId)))
       .orderBy(asc(bundleItems.createdAt));
+  }
+
+  async findBundleItems(
+    orgId: string,
+    query: { bundleIds?: string[]; contentIds?: string[] },
+  ): Promise<BundleItem[]> {
+    if (query.bundleIds?.length === 0 || query.contentIds?.length === 0) {
+      return [];
+    }
+    return this.db
+      .select()
+      .from(bundleItems)
+      .where(
+        and(
+          eq(bundleItems.orgId, orgId),
+          query.bundleIds
+            ? sql`${bundleItems.bundleId} = any(${sql.param(query.bundleIds)}::text[])`
+            : undefined,
+          query.contentIds
+            ? sql`${bundleItems.contentId} = any(${sql.param(query.contentIds)}::text[])`
+            : undefined,
+        ),
+      )
+      .orderBy(asc(bundleItems.bundleId), asc(bundleItems.contentId));
+  }
+
+  async listCommunitiesWithBundles(
+    orgIds: string[],
+    query: { ids?: string[]; status?: CommunityStatus },
+  ): Promise<CommunityWithBundles[]> {
+    if (orgIds.length === 0 || query.ids?.length === 0) {
+      return [];
+    }
+    return this.db
+      .select({
+        orgId: communities.orgId,
+        id: communities.id,
+        status: communities.status,
+        bundleIds: sql<string[]>`array(
+          select bi.bundle_id from bundle_items bi
+          where bi.org_id = "communities"."org_id" and bi.content_id = "communities"."id"
+          order by bi.bundle_id
+        )`,
+      })
+      .from(communities)
+      .where(
+        and(
+          sql`${communities.orgId} = any(${sql.param(orgIds)}::text[])`,
+          query.ids ? sql`${communities.id} = any(${sql.param(query.ids)}::text[])` : undefined,
+          query.status ? eq(communities.status, query.status) : undefined,
+        ),
+      )
+      .orderBy(asc(communities.orgId), asc(communities.id));
   }
 
   /** Assert the bundle exists in the org; throw otherwise. */

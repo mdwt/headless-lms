@@ -6,6 +6,7 @@ import type {
   BundleItem,
   BundleListItem,
   Community,
+  CommunityStatus,
   CommunityView,
   ContentType,
   Course,
@@ -74,7 +75,19 @@ export interface ContentService
   ): Promise<{ id: string; type: ContentType | 'bundle'; title: string }[]>;
   getCourseSettings(orgId: string, courseId: string): Promise<CourseSettings | null>;
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
+  findBundleItems(
+    orgId: string,
+    query: { bundleIds?: string[]; contentIds?: string[] },
+  ): Promise<BundleItem[]>;
+  listCommunitiesWithBundles(
+    orgIds: string[],
+    query: { ids?: string[]; status?: CommunityStatus },
+  ): Promise<CommunityWithBundles[]>;
 }
+
+export type CommunityWithBundles = Pick<Community, 'orgId' | 'id' | 'status'> & {
+  bundleIds: string[];
+};
 
 export interface PostTopicReader {
   topicsInUse(orgId: string, spaceId: string, topicIds: string[]): Promise<string[]>;
@@ -108,10 +121,6 @@ export interface CommunityReader {
   getSpace(spaceId: string, actor: Actor): Promise<SpaceView | null>;
   listSpaces(communityId: string, actor: Actor): Promise<SpaceView[]>;
   getDmSettings(communityId: string, actor: Actor): Promise<DmSettings | null>;
-}
-
-export interface SpaceRowLock {
-  lockSpace(orgId: string, spaceId: string): Promise<Space | null>;
 }
 
 export interface CommunityDigest {
@@ -441,6 +450,14 @@ export interface ContentRepository {
   deleteBundle(orgId: string, id: string): Promise<boolean>;
 
   listBundleItems(orgId: string, bundleId: string): Promise<BundleItem[]>;
+  findBundleItems(
+    orgId: string,
+    query: { bundleIds?: string[]; contentIds?: string[] },
+  ): Promise<BundleItem[]>;
+  listCommunitiesWithBundles(
+    orgIds: string[],
+    query: { ids?: string[]; status?: CommunityStatus },
+  ): Promise<CommunityWithBundles[]>;
   /** Content already in the bundle is left as it is — adding twice is a no-op. */
   addBundleItem(orgId: string, bundleId: string, contentId: string): Promise<BundleItem[]>;
   removeBundleItem(orgId: string, bundleId: string, contentId: string): Promise<BundleItem[]>;

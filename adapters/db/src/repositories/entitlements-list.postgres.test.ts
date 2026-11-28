@@ -83,6 +83,9 @@ describe.skipIf(!url)("grant list on Postgres", () => {
       content: {
         contentTypeOf: (orgId, contentId) => content.contentTypeOf(orgId, contentId),
         listContentTitles: (orgId, query) => content.listContentTitles(orgId, query),
+        findBundleItems: (orgId, query) => content.findBundleItems(orgId, query),
+        listCommunitiesWithBundles: (orgIds, query) =>
+          content.listCommunitiesWithBundles(orgIds, query),
         getSpace: unused,
         listSpaces: unused,
         getEvent: unused,
@@ -91,7 +94,6 @@ describe.skipIf(!url)("grant list on Postgres", () => {
       permissions: organizations,
       uow: new DrizzleUnitOfWork(db, (tx) => ({
         entitlements: new DrizzleEntitlementsRepository(tx),
-        spaces: new DrizzleContentRepository(tx),
         outbox: new DrizzleOutboxAppender(tx),
       })),
     });

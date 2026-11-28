@@ -15,8 +15,8 @@ import { DrizzleOutboxAppender } from "./outbox.js";
 const url = process.env.TEST_DATABASE_URL;
 
 class SlowCountRepository extends DrizzleEntitlementsRepository {
-  override async grantedOrgUserIds(orgId: string, contentId: string): Promise<string[]> {
-    const ids = await super.grantedOrgUserIds(orgId, contentId);
+  override async grantedOrgUserIds(orgId: string, targetIds: string[]): Promise<string[]> {
+    const ids = await super.grantedOrgUserIds(orgId, targetIds);
     await new Promise((resolve) => setTimeout(resolve, 150));
     return ids;
   }
@@ -55,6 +55,9 @@ describe.skipIf(!url)("grants to an event on Postgres", () => {
       content: {
         contentTypeOf: (orgId, contentId) => content.contentTypeOf(orgId, contentId),
         listContentTitles: (orgId, query) => content.listContentTitles(orgId, query),
+        findBundleItems: (orgId, query) => content.findBundleItems(orgId, query),
+        listCommunitiesWithBundles: (orgIds, query) =>
+          content.listCommunitiesWithBundles(orgIds, query),
         getSpace: async () => null,
         listSpaces: async () => [],
         getEvent: async (eventId) => {
@@ -69,7 +72,6 @@ describe.skipIf(!url)("grants to an event on Postgres", () => {
       permissions: { holders: async () => [], systemActor: () => system },
       uow: new DrizzleUnitOfWork(db, (tx: Tx) => ({
         entitlements: new SlowCountRepository(tx),
-        spaces: new DrizzleContentRepository(tx),
         outbox: new DrizzleOutboxAppender(tx),
       })),
     });
@@ -112,7 +114,7 @@ describe.skipIf(!url)("grants to an event on Postgres", () => {
     expect(refused?.reason).toBeInstanceOf(ConflictError);
     expect((refused?.reason as ConflictError).code).toBe("full");
     await expect(
-      new DrizzleEntitlementsRepository(drizzle(pool)).grantedOrgUserIds(org, eventId),
+      new DrizzleEntitlementsRepository(drizzle(pool)).grantedOrgUserIds(org, [eventId]),
     ).resolves.toHaveLength(2);
   });
 

@@ -1,8 +1,7 @@
-import { and, asc, desc, eq, gt, inArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, sql, type SQL } from "drizzle-orm";
 import type { DbExecutor } from "../client.js";
 import type {
   AccessFacts,
-  CommunityReaders,
   EndingGrant,
   EndingGrantKey,
   EntitlementNotice,
@@ -14,6 +13,7 @@ import type {
   InsertSpaceMemberInput,
   SpaceMembersQuery,
 } from "@headless-lms/core/entitlements";
+import type { CommunityWithBundles } from "@headless-lms/core/content";
 import type {
   Entitlement,
   EntitlementStatus,
@@ -23,22 +23,12 @@ import type {
   SpaceMemberStatus,
 } from "@headless-lms/core/types";
 import {
-  contentAccess,
   entitlementEndingSoonNotices,
   entitlementExpiryNotices,
   entitlements,
-  orgUsers,
   spaceMembers,
-} from "../schema/index.js";
-import {
-  grantExpired,
-  grantIsActive,
-  communityMember,
-  grantOpens,
-  holdsCommunity,
-  oneOf,
-} from "./grant-covers.js";
-import { communities } from "../schema/content.js";
+} from "../schema/entitlements.js";
+import { grantExpired, grantIsActive, grantUnexpired, oneOf } from "./grant-covers.js";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import { pgErrorFields, translateDbErrors } from "./pg-errors.js";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
@@ -68,15 +58,35 @@ const endingSoonNoticed = sql`exists (
   select 1 from ${entitlementEndingSoonNotices}
   where ${entitlementEndingSoonNotices.orgId} = ${entitlements.orgId}
     and ${entitlementEndingSoonNotices.entitlementId} = ${entitlements.id}
-    and ${entitlementEndingSoonNotices.communityId} = ${communities.id}
+    and ${entitlementEndingSoonNotices.communityId} = opens.community_id
     and ${entitlementEndingSoonNotices.expiresAt} = ${entitlements.expiresAt}
 )`;
 
-const opensPublishedCommunity = and(
-  eq(communities.orgId, entitlements.orgId),
-  eq(communities.status, "published"),
-  grantOpens(entitlements, sql`${communities.id}`, "community"),
-);
+const opensJoin = sql`opens.target_id in (${entitlements.contentId}, ${entitlements.bundleId})`;
+
+function opensOf(communities: Pick<CommunityWithBundles, "id" | "bundleIds">[]): SQL {
+  const pairs = communities.flatMap((community) =>
+    [community.id, ...community.bundleIds].map((targetId) => [targetId, community.id] as const),
+  );
+  return sql`unnest(${textArray(pairs.map(([targetId]) => targetId))}, ${textArray(
+    pairs.map(([, communityId]) => communityId),
+  )}) as opens(target_id, community_id)`;
+}
+
+function orgOpensOf(communities: Pick<CommunityWithBundles, "orgId" | "id" | "bundleIds">[]): SQL {
+  const rows = communities.flatMap((community) =>
+    [community.id, ...community.bundleIds].map(
+      (targetId) => [community.orgId, targetId, community.id] as const,
+    ),
+  );
+  return sql`unnest(${textArray(rows.map(([orgId]) => orgId))}, ${textArray(
+    rows.map(([, targetId]) => targetId),
+  )}, ${textArray(rows.map(([, , communityId]) => communityId))}) as opens(org_id, target_id, community_id)`;
+}
+
+function grantToAny(alias: SQL, targetIds: string[]): SQL {
+  return sql`(${alias}.status = 'active' and ${grantUnexpired(sql`${alias}.expires_at`)} and (${alias}.content_id = any(${textArray(targetIds)}) or ${alias}.bundle_id = any(${textArray(targetIds)})))`;
+}
 
 const sortColumns = {
   status: derivedStatus,
@@ -293,31 +303,17 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
     return toEntitlement(row);
   }
 
-  async hasAccess(orgId: string, orgUserId: string, contentId: string): Promise<boolean> {
-    const rows = await this.db
-      .select({ id: contentAccess.entitlementId })
-      .from(contentAccess)
+  async listGrantTargets(orgId: string, orgUserId: string): Promise<GrantTarget[]> {
+    return this.db
+      .select({ contentId: entitlements.contentId, bundleId: entitlements.bundleId })
+      .from(entitlements)
       .where(
         and(
-          eq(contentAccess.orgId, orgId),
-          eq(contentAccess.orgUserId, orgUserId),
-          eq(contentAccess.contentId, contentId),
+          eq(entitlements.orgId, orgId),
+          eq(entitlements.orgUserId, orgUserId),
+          grantIsActive(entitlements),
         ),
-      )
-      .limit(1);
-    return rows.length > 0;
-  }
-
-  async listAccessibleContent(orgId: string, orgUserId: string): Promise<string[]> {
-    const rows = await this.db
-      .selectDistinct({ contentId: contentAccess.contentId })
-      .from(contentAccess)
-      .where(and(eq(contentAccess.orgId, orgId), eq(contentAccess.orgUserId, orgUserId)));
-    return rows.map((r) => r.contentId);
-  }
-
-  hasCommunityAccess(orgId: string, orgUserId: string, communityId: string): Promise<boolean> {
-    return this.holds(holdsCommunity(sql`${orgId}`, sql`${orgUserId}`, sql`${communityId}`));
+      );
   }
 
   holdsAnyGrant(orgId: string, orgUserId: string): Promise<boolean> {
@@ -335,59 +331,44 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
     return rows[0]?.covered === true;
   }
 
-  async communitiesOpenedBy(orgId: string, grant: GrantTarget): Promise<string[]> {
-    if (!grant.contentId && !grant.bundleId) {
-      return [];
-    }
-    const target = {
-      orgId: sql`${orgId}`,
-      contentId: sql`${grant.contentId ?? null}::text`,
-      bundleId: sql`${grant.bundleId ?? null}::text`,
-    };
-    const rows = await this.db
-      .select({ id: communities.id })
-      .from(communities)
-      .where(
-        and(
-          eq(communities.orgId, orgId),
-          eq(communities.status, "published"),
-          grantOpens(target, sql`${communities.id}`, "community"),
-        ),
-      )
-      .orderBy(asc(communities.id));
-    return rows.map((row) => row.id);
-  }
-
   async accessAmong(
     orgId: string,
-    communityId: string,
+    targetIds: string[],
     spaceId: string | null,
     orgUserIds: string[],
   ): Promise<AccessFacts[]> {
-    if (orgUserIds.length === 0) {
+    const ids = [...new Set(orgUserIds)];
+    if (ids.length === 0) {
       return [];
     }
     const activeInSpace = spaceId
-      ? sql<boolean>`exists (
+      ? sql`exists (
           select 1 from space_members sm
-          where sm.org_id = ${sql`${orgUsers.orgId}`}
+          where sm.org_id = ${orgId}
             and sm.space_id = ${spaceId}
-            and sm.org_user_id = ${sql`${orgUsers.id}`}
+            and sm.org_user_id = asked.org_user_id
             and sm.status = 'active'
         )`
-      : sql<boolean>`false`;
-    const rows = await this.db
-      .select({
-        orgUserId: orgUsers.id,
-        granted: sql<boolean>`${holdsCommunity(sql`${orgUsers.orgId}`, sql`${orgUsers.id}`, sql`${communityId}`)}`,
-        activeInSpace,
-      })
-      .from(orgUsers)
-      .where(and(eq(orgUsers.orgId, orgId), inArray(orgUsers.id, orgUserIds)));
+      : sql`false`;
+    const result = await this.db.execute<{
+      org_user_id: string;
+      granted: boolean;
+      active_in_space: boolean;
+    }>(sql`select asked.org_user_id,
+        exists (
+          select 1 from entitlements e
+          where e.org_id = ${orgId}
+            and e.org_user_id = asked.org_user_id
+            and ${grantToAny(sql`e`, targetIds)}
+        ) as granted,
+        ${activeInSpace} as active_in_space
+      from unnest(${textArray(ids)}) with ordinality as asked(org_user_id, position)
+      order by asked.position`);
+    const rows = Array.isArray(result) ? result : result.rows;
     return rows.map((row) => ({
-      orgUserId: row.orgUserId,
+      orgUserId: row.org_user_id,
       granted: row.granted === true,
-      activeInSpace: row.activeInSpace === true,
+      activeInSpace: row.active_in_space === true,
     }));
   }
 
@@ -515,6 +496,7 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
   async countActiveSpaceMembers(
     orgId: string,
     spaceId: string,
+    targetIds: string[],
     excluding: string[],
   ): Promise<number> {
     const [row] = await this.db
@@ -525,11 +507,12 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
           eq(spaceMembers.orgId, orgId),
           eq(spaceMembers.spaceId, spaceId),
           eq(spaceMembers.status, "active"),
-          holdsCommunity(
-            sql`${spaceMembers.orgId}`,
-            sql`${spaceMembers.orgUserId}`,
-            sql`${spaceMembers.communityId}`,
-          ),
+          sql`exists (
+            select 1 from entitlements e
+            where e.org_id = "space_members"."org_id"
+              and e.org_user_id = "space_members"."org_user_id"
+              and ${grantToAny(sql`e`, targetIds)}
+          )`,
           excluding.length > 0
             ? sql`not ${oneOf(sql`${spaceMembers.orgUserId}`, excluding)}`
             : undefined,
@@ -575,24 +558,28 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
 
   async listGrantsEndingBetween(
     orgId: string,
+    communities: Pick<CommunityWithBundles, "id" | "bundleIds">[],
     after: Date,
     until: Date,
     limit: number,
     afterKey?: EndingGrantKey,
   ): Promise<EndingGrant[]> {
+    if (communities.length === 0) {
+      return [];
+    }
     const rows = await this.db
-      .select({ ...selection, communityId: communities.id })
+      .select({ ...selection, communityId: sql<string>`opens.community_id` })
       .from(entitlements)
-      .innerJoin(communities, opensPublishedCommunity)
+      .innerJoin(opensOf(communities), opensJoin)
       .where(
         and(
           this.endingUnnoticed(orgId, after, until),
           afterKey
-            ? sql`(${entitlements.id}, ${communities.id}) > (${afterKey.entitlementId}, ${afterKey.communityId})`
+            ? sql`(${entitlements.id}, opens.community_id) > (${afterKey.entitlementId}, ${afterKey.communityId})`
             : undefined,
         ),
       )
-      .orderBy(asc(entitlements.id), asc(communities.id))
+      .orderBy(asc(entitlements.id), sql`opens.community_id asc`)
       .limit(limit);
     return rows.map(({ communityId, ...grant }) => ({
       grant: toEntitlement(grant),
@@ -600,15 +587,38 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
     }));
   }
 
-  async orgIdsWithDueNotices(now: Date, until: Date): Promise<string[]> {
+  async orgIdsWithGrantsEndingBetween(after: Date, until: Date): Promise<string[]> {
+    const rows = await this.db
+      .selectDistinct({ orgId: entitlements.orgId })
+      .from(entitlements)
+      .where(
+        and(
+          grantIsActive(entitlements, at(after)),
+          grantExpired(entitlements.expiresAt, at(until)),
+        ),
+      );
+    return rows.map((row) => row.orgId);
+  }
+
+  async orgIdsWithDueNotices(
+    now: Date,
+    until: Date,
+    communities: Pick<CommunityWithBundles, "orgId" | "id" | "bundleIds">[],
+  ): Promise<string[]> {
     const expired = this.db
       .selectDistinct({ orgId: entitlements.orgId })
       .from(entitlements)
       .where(this.expiredUnnoticed(null, now));
+    if (communities.length === 0) {
+      return (await expired).map((row) => row.orgId).sort();
+    }
     const ending = this.db
       .selectDistinct({ orgId: entitlements.orgId })
       .from(entitlements)
-      .innerJoin(communities, opensPublishedCommunity)
+      .innerJoin(
+        orgOpensOf(communities),
+        sql`opens.org_id = ${entitlements.orgId} and ${opensJoin}`,
+      )
       .where(this.endingUnnoticed(null, now, until));
     const rows = await expired.union(ending);
     return rows.map((row) => row.orgId).sort();
@@ -650,81 +660,35 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
 
   async communityMemberIds(
     orgId: string,
-    communityId: string,
+    targetIds: string[],
     readerIds: string[],
   ): Promise<string[]> {
-    const rows = await this.db
-      .select({ id: orgUsers.id })
-      .from(orgUsers)
-      .where(
-        and(
-          eq(orgUsers.orgId, orgId),
-          communityMember(
-            sql`${orgUsers.orgId}`,
-            sql`${orgUsers.id}`,
-            sql`${communityId}`,
-            readerIds,
-          ),
-        ),
-      )
-      .orderBy(asc(orgUsers.id));
-    return rows.map((row) => row.id);
+    const result = await this.db.execute<{ org_user_id: string }>(sql`select org_user_id from (
+        select unnest(${textArray(readerIds)}) as org_user_id
+        union
+        select e.org_user_id from entitlements e
+        where e.org_id = ${orgId} and ${grantToAny(sql`e`, targetIds)}
+      ) as members
+      order by org_user_id`);
+    const rows = Array.isArray(result) ? result : result.rows;
+    return rows.map((row) => row.org_user_id);
   }
 
-  async communityIdsOpenedFor(orgId: string, orgUserId: string): Promise<string[]> {
-    const rows = await this.db
-      .selectDistinct({ id: communities.id })
-      .from(communities)
-      .where(
-        and(
-          eq(communities.orgId, orgId),
-          holdsCommunity(sql`${communities.orgId}`, sql`${orgUserId}`, sql`${communities.id}`),
-        ),
-      )
-      .orderBy(asc(communities.id));
-    return rows.map((row) => row.id);
-  }
-
-  async lockCapacity(orgId: string, contentId: string): Promise<void> {
+  async lockCapacity(orgId: string, id: string): Promise<void> {
     await this.db.execute(
-      sql`select pg_advisory_xact_lock(hashtext(${`entitlements:${orgId}:${contentId}`}))`,
+      sql`select pg_advisory_xact_lock(hashtext(${`entitlements:${orgId}:${id}`}))`,
     );
   }
 
-  async grantedOrgUserIds(orgId: string, contentId: string): Promise<string[]> {
+  async grantedOrgUserIds(orgId: string, targetIds: string[]): Promise<string[]> {
     const rows = await this.db
-      .selectDistinct({ orgUserId: contentAccess.orgUserId })
-      .from(contentAccess)
-      .where(and(eq(contentAccess.orgId, orgId), eq(contentAccess.contentId, contentId)))
-      .orderBy(asc(contentAccess.orgUserId));
-    return rows.map((row) => row.orgUserId);
-  }
-
-  async openCommunityIds(
-    orgId: string,
-    orgUserId: string,
-    readers: CommunityReaders,
-  ): Promise<string[]> {
-    const rows = await this.db
-      .select({ id: communities.id })
-      .from(communities)
+      .selectDistinct({ orgUserId: entitlements.orgUserId })
+      .from(entitlements)
       .where(
-        and(
-          eq(communities.orgId, orgId),
-          readers.all
-            ? undefined
-            : or(
-                oneOf(sql`${communities.id}`, readers.ids),
-                holdsCommunity(
-                  sql`${communities.orgId}`,
-                  sql`${orgUserId}`,
-                  sql`${communities.id}`,
-                ),
-              ),
-        ),
+        and(eq(entitlements.orgId, orgId), grantIsActive(entitlements), targetAmong(targetIds)),
       )
-      .orderBy(asc(communities.id));
-    return rows.map((row) => row.id);
+      .orderBy(asc(entitlements.orgUserId));
+    return rows.map((row) => row.orgUserId);
   }
 }
 

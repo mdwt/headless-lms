@@ -34,24 +34,40 @@ describe("expiry notices", () => {
     expect(values).toContain(now.toISOString());
   });
 
-  it("selects ending grants per published community they open with no notice for that term", async () => {
+  it("selects ending grants per community they open, as content gives them, with no notice for that term", async () => {
     const { repo, queries } = capturingDb();
-    await repo.listGrantsEndingBetween("org-1", now, until, 100, {
-      entitlementId: "ent_9",
-      communityId: "cmy_2",
-    });
+    await repo.listGrantsEndingBetween(
+      "org-1",
+      [
+        { id: "cmy_1", bundleIds: ["bnd_1"] },
+        { id: "cmy_2", bundleIds: [] },
+      ],
+      now,
+      until,
+      100,
+      { entitlementId: "ent_9", communityId: "cmy_2" },
+    );
     const { text, values } = queries[0]!;
     expect(text).toMatch(
-      /\("entitlements"\."id", "communities"\."id"\) > \(\$\d+, \$\d+\)\) order by "entitlements"\."id" asc, "communities"\."id" asc limit \$\d+$/,
+      /\("entitlements"\."id", opens\.community_id\) > \(\$\d+, \$\d+\)\) order by "entitlements"\."id" asc, opens\.community_id asc limit \$\d+$/,
     );
     expect(values).toEqual(expect.arrayContaining(["ent_9", "cmy_2", 100]));
-    expect(text).toContain('inner join "communities"');
-    expect(text).toContain('"communities"."status" = $');
-    expect(values).toContain("published");
-    expect(text).toContain('"entitlement_ending_soon_notices"."community_id" = "communities"."id"');
+    expect(text).toMatch(
+      /inner join unnest\(\$\d+::text\[\], \$\d+::text\[\]\) as opens\(target_id, community_id\) on opens\.target_id in \("entitlements"\."content_id", "entitlements"\."bundle_id"\)/,
+    );
+    expect(values).toContainEqual(["cmy_1", "bnd_1", "cmy_2"]);
+    expect(values).toContainEqual(["cmy_1", "cmy_1", "cmy_2"]);
+    expect(text).toContain('"entitlement_ending_soon_notices"."community_id" = opens.community_id');
     expect(text).toContain(
       '"entitlement_ending_soon_notices"."expires_at" = "entitlements"."expires_at"',
     );
+    expect(text).not.toMatch(/communities|bundle_items|content_items/);
+  });
+
+  it("asks nothing for ending grants when no community is given", async () => {
+    const { repo, queries } = capturingDb();
+    await expect(repo.listGrantsEndingBetween("org-1", [], now, until, 100)).resolves.toEqual([]);
+    expect(queries).toHaveLength(0);
   });
 
   it("claims a notice with a plain insert of the term it was listed with", async () => {
@@ -93,80 +109,112 @@ describe("expiry notices", () => {
     ]);
   });
 
-  it("lists the orgs with a due notice across every org in one query", async () => {
+  it("lists the orgs with a due notice across every org in one query, per community content gives", async () => {
     const { repo, queries } = capturingDb([["org-2"], ["org-1"]]);
-    await expect(repo.orgIdsWithDueNotices(now, until)).resolves.toEqual(["org-1", "org-2"]);
+    await expect(
+      repo.orgIdsWithDueNotices(now, until, [
+        { orgId: "org-1", id: "cmy_1", bundleIds: ["bnd_1"] },
+        { orgId: "org-2", id: "cmy_2", bundleIds: [] },
+      ]),
+    ).resolves.toEqual(["org-1", "org-2"]);
     expect(queries).toHaveLength(1);
     const { text, values } = queries[0]!;
     expect(text).toMatch(/^\(select distinct "org_id" from "entitlements"/);
     expect(text).toContain(") union (select distinct");
     expect(text).toContain("entitlement_expiry_notices");
     expect(text).toContain("entitlement_ending_soon_notices");
+    expect(text).toContain("as opens(org_id, target_id, community_id) on opens.org_id = ");
     expect(text).not.toMatch(/"entitlements"\."org_id" = \$/);
+    expect(text).not.toMatch(/communities|bundle_items|content_items/);
+    expect(values).toContainEqual(["org-1", "org-1", "org-2"]);
+    expect(values).toContainEqual(["cmy_1", "bnd_1", "cmy_2"]);
     expect(values).toEqual(expect.arrayContaining([now.toISOString(), until.toISOString()]));
+  });
+
+  it("lists only the orgs with an expiry due when no community is given", async () => {
+    const { repo, queries } = capturingDb([["org-1"]]);
+    await repo.orgIdsWithDueNotices(now, until, []);
+    expect(queries[0]!.text).not.toContain("union");
+    expect(queries[0]!.text).not.toContain("entitlement_ending_soon_notices");
+  });
+
+  it("lists the orgs with a grant active now that ends in the window", async () => {
+    const { repo, queries } = capturingDb([["org-1"]]);
+    await expect(repo.orgIdsWithGrantsEndingBetween(now, until)).resolves.toEqual(["org-1"]);
+    const { text, values } = queries[0]!;
+    expect(text).toMatch(/^select distinct "org_id" from "entitlements"/);
+    expect(values).toEqual([now.toISOString(), until.toISOString()]);
   });
 });
 
 describe("community access", () => {
-  it("refuses a community that is not published", async () => {
-    const { repo, queries } = capturingDb([]);
-    await repo.hasCommunityAccess("org-1", "ou_1", "cmy_1");
-    expect(queries[0]!.text).toContain("pc.status = 'published'");
-  });
-
-  it("lists the published communities a grant opens through the opens rule", async () => {
-    const { repo, queries } = capturingDb([]);
-    await repo.communitiesOpenedBy("org-1", { contentId: null, bundleId: "bnd_1" });
+  it("lists the targets of a person's active grants from entitlements only", async () => {
+    const { repo, queries } = capturingDb([
+      ["crs_1", null],
+      [null, "bnd_1"],
+    ]);
+    await expect(repo.listGrantTargets("org-1", "ou_1")).resolves.toEqual([
+      { contentId: "crs_1", bundleId: null },
+      { contentId: null, bundleId: "bnd_1" },
+    ]);
     const { text, values } = queries[0]!;
-    expect(text).toContain("from bundle_items bi");
-    expect(text).toContain('"communities"."status" = $');
-    expect(values).toEqual(expect.arrayContaining(["published", "bnd_1"]));
+    expect(text).toMatch(/^select "content_id", "bundle_id" from "entitlements"/);
+    expect(text).toContain('"entitlements"."status" = \'active\'');
+    expect(values).toEqual(["org-1", "ou_1"]);
   });
 
-  it("counts toward capacity only active rows whose holder still holds the community", async () => {
+  it("counts toward capacity only active rows whose holder still holds a target that opens the community", async () => {
     const { repo, queries } = capturingDb([[0]]);
-    await repo.countActiveSpaceMembers("org-1", "spc_1", ["ou_mod"]);
+    await repo.countActiveSpaceMembers("org-1", "spc_1", ["cmy_1", "bnd_1"], ["ou_mod"]);
     const { text, values } = queries[0]!;
-    expect(text).toContain("pc.status = 'published'");
-    expect(text).toContain('"space_members"."org_user_id"');
+    expect(text).toContain('e.org_user_id = "space_members"."org_user_id"');
+    expect(text).toMatch(
+      /e\.content_id = any\(\$\d+::text\[\]\) or e\.bundle_id = any\(\$\d+::text\[\]\)/,
+    );
     expect(text).toMatch(/not "space_members"\."org_user_id" in \(\$\d+\)/);
     expect(values).toContain("ou_mod");
+    expect(values).toContainEqual(["cmy_1", "bnd_1"]);
   });
 
-  it("answers the grant and space row for many people in one query, reading no role", async () => {
-    const { repo, queries } = capturingDb([["ou_1", true, false]]);
-    await expect(repo.accessAmong("org-1", "cmy_1", "spc_1", ["ou_1"])).resolves.toEqual([
-      { orgUserId: "ou_1", granted: true, activeInSpace: false },
-    ]);
+  it("answers the grant and space row for many people in one query, in the order asked", async () => {
+    const { repo, queries } = capturingDb([
+      { org_user_id: "ou_1", granted: true, active_in_space: false },
+    ] as never);
+    await expect(
+      repo.accessAmong("org-1", ["cmy_1", "bnd_1"], "spc_1", ["ou_1", "ou_1"]),
+    ).resolves.toEqual([{ orgUserId: "ou_1", granted: true, activeInSpace: false }]);
     expect(queries).toHaveLength(1);
     const { text, values } = queries[0]!;
-    expect(text).not.toContain('"org_users"."role"');
-    expect(text).toContain("pc.status = 'published'");
-    expect(text).toContain('sm.org_id = "org_users"."org_id"');
-    expect(text).toContain('sm.org_user_id = "org_users"."id"');
-    expect(values).toEqual(expect.arrayContaining(["community"]));
+    expect(text).not.toContain("org_users");
+    expect(text).toContain("unnest($");
+    expect(text).toContain("with ordinality as asked(org_user_id, position)");
+    expect(text).toContain("sm.org_user_id = asked.org_user_id");
+    expect(text).toMatch(/order by asked\.position$/);
+    expect(values).toContainEqual(["ou_1"]);
+    expect(values).toContainEqual(["cmy_1", "bnd_1"]);
   });
 
-  it("takes the holders of communities:read as members beside the grant holders", async () => {
+  it("asks nothing for an empty list of people", async () => {
     const { repo, queries } = capturingDb([]);
-    await repo.communityMemberIds("org-1", "cmy_1", ["ou_reader"]);
-    const { text, values } = queries[0]!;
-    expect(text).toMatch(/"org_users"\."id" in \(\$\d+\) or/);
-    expect(text).not.toContain('"org_users"."role"');
-    expect(values).toEqual(expect.arrayContaining(["ou_reader", "cmy_1"]));
+    await expect(repo.accessAmong("org-1", ["cmy_1"], null, [])).resolves.toEqual([]);
+    expect(queries).toHaveLength(0);
   });
 
-  it("opens the communities read on, or held through a published grant", async () => {
-    const { repo, queries } = capturingDb([["cmy_1"], ["cmy_2"]]);
-    await expect(
-      repo.openCommunityIds("org-1", "ou_1", { all: false, ids: ["cmy_9"] }),
-    ).resolves.toEqual(["cmy_1", "cmy_2"]);
+  it("takes the holders of communities:read as members beside the grant holders, in id order", async () => {
+    const { repo, queries } = capturingDb([
+      { org_user_id: "ou_a" },
+      { org_user_id: "ou_reader" },
+    ] as never);
+    await expect(repo.communityMemberIds("org-1", ["cmy_1"], ["ou_reader"])).resolves.toEqual([
+      "ou_a",
+      "ou_reader",
+    ]);
     const { text, values } = queries[0]!;
-    expect(text).not.toContain('"org_users"');
-    expect(text).toContain("pc.status = 'published'");
-    expect(values).toEqual(expect.arrayContaining(["org-1", "ou_1", "cmy_9"]));
-    await repo.openCommunityIds("org-1", "ou_1", { all: true, ids: [] });
-    expect(queries[1]!.text).not.toContain("pc.status");
+    expect(text).toMatch(/select unnest\(\$\d+::text\[\]\) as org_user_id\s+union/);
+    expect(text).toMatch(/order by org_user_id$/);
+    expect(text).not.toContain("org_users");
+    expect(values).toContainEqual(["ou_reader"]);
+    expect(values).toContainEqual(["cmy_1"]);
   });
 
   it("answers whether a person holds an active grant", async () => {
@@ -174,6 +222,66 @@ describe("community access", () => {
     await repo.holdsAnyGrant("org-1", "ou_1");
     expect(queries[0]!.text).toContain('"entitlements"."status" = \'active\'');
     expect(queries[0]!.values).toEqual(expect.arrayContaining(["org-1", "ou_1"]));
+  });
+});
+
+describe("tables read", () => {
+  const notEntitlements =
+    /\b(communities|content_items|bundle_items|bundles|courses|downloads|events|spaces|org_users|users|user_profiles|ba_user|content_access)\b/;
+
+  it("reads only entitlements, space members and the notice ledgers in every statement", async () => {
+    const { repo, queries } = capturingDb([]);
+    const targets = ["cmy_1", "bnd_1"];
+    const communities = [{ orgId: "org-1", id: "cmy_1", bundleIds: ["bnd_1"] }];
+    await repo.list("org-1", {
+      page: 1,
+      pageSize: 20,
+      search: { orgUserIds: ["ou_1"], targetIds: targets },
+      order: { targetIds: targets },
+    });
+    await repo.list("org-1", { page: 1, pageSize: 20, sort: "-status" });
+    await repo
+      .insert("org-1", { orgUserId: "ou_1", contentId: "cmy_1", expiresAt: null, source: "manual" })
+      .catch(() => undefined);
+    await repo.lockGrant("org-1", { orgUserId: "ou_1", bundleId: "bnd_1" });
+    await repo.revoke("org-1", "ent_1");
+    await repo.listGrantTargets("org-1", "ou_1");
+    await repo.holdsAnyGrant("org-1", "ou_1");
+    await repo.accessAmong("org-1", targets, "spc_1", ["ou_1"]);
+    await repo.accessAmong("org-1", targets, null, ["ou_1"]);
+    await repo.findSpaceMember("org-1", "spc_1", "ou_1");
+    await repo.listSpaceMembersFor("org-1", "ou_1", "cmy_1");
+    await repo.lockSpaceMember("org-1", "spc_1", "ou_1");
+    await repo.listSpaceMembers("org-1", "spc_1", { page: 1, pageSize: 20, excluding: ["ou_2"] });
+    await repo
+      .insertSpaceMember("org-1", {
+        communityId: "cmy_1",
+        spaceId: "spc_1",
+        orgUserId: "ou_1",
+        status: "requested",
+        source: "request",
+      })
+      .catch(() => undefined);
+    await repo.updateSpaceMemberStatus("org-1", "spm_1", "active");
+    await repo.deleteSpaceMember("org-1", "spm_1");
+    await repo.countActiveSpaceMembers("org-1", "spc_1", targets, ["ou_2"]);
+    await repo.activeSpaceIds("org-1", "ou_1", "cmy_1");
+    await repo.listGrantsExpiredBy("org-1", now, 100);
+    await repo.listGrantsEndingBetween("org-1", communities, now, until, 100);
+    await repo.orgIdsWithGrantsEndingBetween(now, until);
+    await repo.orgIdsWithDueNotices(now, until, communities);
+    await repo.claimNotice(
+      "org-1",
+      { kind: "ending_soon", entitlementId: "ent_1", communityId: "cmy_1", expiresAt: until },
+      now,
+    );
+    await repo.communityMemberIds("org-1", targets, ["ou_2"]);
+    await repo.grantedOrgUserIds("org-1", targets);
+    await repo.lockCapacity("org-1", "spc_1");
+    expect(queries.length).toBeGreaterThanOrEqual(26);
+    for (const { text } of queries) {
+      expect(text).not.toMatch(notEntitlements);
+    }
   });
 });
 
@@ -255,11 +363,15 @@ describe("grants to an event", () => {
 });
 
 describe("holders", () => {
-  it("lists the people whose active grants open the content", async () => {
+  it("lists the people whose active grants are to one of the targets", async () => {
     const { repo, queries } = capturingDb([["ou_1"], ["ou_2"]]);
-    await expect(repo.grantedOrgUserIds("org-1", "crs_1")).resolves.toEqual(["ou_1", "ou_2"]);
+    await expect(repo.grantedOrgUserIds("org-1", ["crs_1", "bnd_1"])).resolves.toEqual([
+      "ou_1",
+      "ou_2",
+    ]);
     const { text, values } = queries[0]!;
-    expect(text).toMatch(/^select distinct "org_user_id" from "content_access"/);
-    expect(values).toEqual(["org-1", "crs_1"]);
+    expect(text).toMatch(/^select distinct "org_user_id" from "entitlements"/);
+    expect(text).toMatch(/order by "entitlements"\."org_user_id" asc$/);
+    expect(values).toEqual(["org-1", ["crs_1", "bnd_1"], ["crs_1", "bnd_1"]]);
   });
 });

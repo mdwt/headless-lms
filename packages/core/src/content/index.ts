@@ -9,6 +9,7 @@ export type {
   CommunitiesService,
   CommunityDigest,
   CommunityReader,
+  CommunityWithBundles,
   ContentAssetReader,
   PostTopicReader,
   CourseManagementService,
@@ -21,7 +22,6 @@ export type {
   ItemTitleAccess,
   ItemTitles,
   LibraryAssetRef,
-  SpaceRowLock,
 } from './ports.js';
 export type {
   Course,

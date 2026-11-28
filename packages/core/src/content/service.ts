@@ -6,6 +6,7 @@ import type {
   BundleItem,
   BundleListItem,
   Community,
+  CommunityStatus,
   CommunityView,
   ContentType,
   CourseSettings,
@@ -30,6 +31,7 @@ import type {
   BundlesService,
   CommunitiesService,
   CommunityDigest,
+  CommunityWithBundles,
   CourseManagementService,
   ContentAssetReader,
   ContentRepository,
@@ -433,6 +435,26 @@ export class ContentService
     query: { ids?: string[]; search?: string; type?: (ContentType | 'bundle')[] },
   ): Promise<{ id: string; type: ContentType | 'bundle'; title: string }[]> {
     return this.repo.listContentTitles(orgId, query);
+  }
+
+  async findBundleItems(
+    orgId: string,
+    query: { bundleIds?: string[]; contentIds?: string[] },
+  ): Promise<BundleItem[]> {
+    if (query.bundleIds?.length === 0 || query.contentIds?.length === 0) {
+      return [];
+    }
+    return this.repo.findBundleItems(orgId, query);
+  }
+
+  async listCommunitiesWithBundles(
+    orgIds: string[],
+    query: { ids?: string[]; status?: CommunityStatus },
+  ): Promise<CommunityWithBundles[]> {
+    if (orgIds.length === 0 || query.ids?.length === 0) {
+      return [];
+    }
+    return this.repo.listCommunitiesWithBundles(orgIds, query);
   }
 
   async listContent(query: ListContentQuery, actor: Actor): Promise<Page<ContentListItem>> {

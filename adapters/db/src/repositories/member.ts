@@ -14,7 +14,8 @@ import type { Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import { translateDbErrors } from "./pg-errors.js";
 import { namedPeople, namedPerson, namedPosition } from "./people-order.js";
-import { communityMember, communityPublished, oneOf } from "./grant-covers.js";
+import { oneOf } from "./grant-covers.js";
+import { communityMember, communityPublished } from "./reporting-access.js";
 import {
   directEventGrantIds,
   eventAttendeePage,

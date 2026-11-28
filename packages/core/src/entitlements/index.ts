@@ -6,7 +6,6 @@ export { GRANTS_EXPIRE_JOB, entitlementsJobs, entitlementsRecurringJobs } from '
 export type {
   AccessFacts,
   CommunityAccessReader,
-  CommunityReaders,
   EndingGrant,
   EndingGrantKey,
   EntitlementNotice,

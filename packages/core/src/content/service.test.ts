@@ -86,6 +86,8 @@ function makeRepo(): ContentRepository {
     updateBundle: vi.fn(),
     deleteBundle: vi.fn(),
     listBundleItems: vi.fn(),
+    findBundleItems: vi.fn().mockResolvedValue([]),
+    listCommunitiesWithBundles: vi.fn().mockResolvedValue([]),
     addBundleItem: vi.fn(),
     removeBundleItem: vi.fn(),
     listCommunities: vi.fn(),
@@ -2791,5 +2793,27 @@ describe('reads for other contexts', () => {
     expect(await svc.assetsInUse('org1', [])).toEqual([]);
     expect(repo.assetsInUse).toHaveBeenCalledTimes(1);
     expect(repo.assetsInUse).toHaveBeenCalledWith('org1', ['ast_1', 'ast_2']);
+  });
+
+  it('answers bundle items and communities with their bundles in one read each, and none for an empty set', async () => {
+    const repo = makeRepo();
+    const { svc } = build(repo);
+
+    await svc.findBundleItems('org1', { bundleIds: ['bnd_1'], contentIds: ['c1'] });
+    expect(await svc.findBundleItems('org1', { bundleIds: [] })).toEqual([]);
+    expect(await svc.findBundleItems('org1', { contentIds: [] })).toEqual([]);
+    expect(repo.findBundleItems).toHaveBeenCalledTimes(1);
+    expect(repo.findBundleItems).toHaveBeenCalledWith('org1', {
+      bundleIds: ['bnd_1'],
+      contentIds: ['c1'],
+    });
+
+    await svc.listCommunitiesWithBundles(['org1', 'org2'], { status: 'published' });
+    expect(await svc.listCommunitiesWithBundles([], {})).toEqual([]);
+    expect(await svc.listCommunitiesWithBundles(['org1'], { ids: [] })).toEqual([]);
+    expect(repo.listCommunitiesWithBundles).toHaveBeenCalledTimes(1);
+    expect(repo.listCommunitiesWithBundles).toHaveBeenCalledWith(['org1', 'org2'], {
+      status: 'published',
+    });
   });
 });
