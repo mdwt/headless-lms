@@ -288,6 +288,7 @@ describe("commentsReducer", () => {
     expect(loading.loadingMore).toBe(true);
     const more = commentsReducer(loading, {
       kind: "more",
+      askedWithPosted: loading.posted,
       summary: { comments: 21 },
       page: pageOf([comment({ id: "r1" }), comment({ id: "r2" })], 2, 21),
     });
@@ -334,6 +335,7 @@ describe("commentsReducer", () => {
 
     const second = commentsReducer(posted, {
       kind: "more",
+      askedWithPosted: posted.posted,
       summary: { comments: 4 },
       page: { rows: [comment({ id: "r2" })], total: 4, page: 2, pageSize: 1 },
     });
@@ -343,6 +345,7 @@ describe("commentsReducer", () => {
 
     const third = commentsReducer(second, {
       kind: "more",
+      askedWithPosted: second.posted,
       summary: { comments: 4 },
       page: { rows: [comment({ id: "r3" })], total: 4, page: 3, pageSize: 1 },
     });
@@ -350,11 +353,84 @@ describe("commentsReducer", () => {
 
     const last = commentsReducer(third, {
       kind: "more",
+      askedWithPosted: third.posted,
       summary: { comments: 4 },
       page: { rows: [mine({ id: "n1" })], total: 4, page: 4, pageSize: 1 },
     });
     expect(visible(last)).toEqual(["r1", "r2", "r3", "n1"]);
     expect(last.posted).toEqual([]);
+    expect(last.nextPage).toBeNull();
+  });
+
+  it("offers no further page when only the reader's own comments, already shown, remain", () => {
+    const loaded = commentsReducer(initialCommentsState, {
+      kind: "loaded",
+      config: open,
+      summary: { comments: 40 },
+      page: { rows: [comment({ id: "r1" })], total: 40, page: 1, pageSize: 20 },
+    });
+    const posted = commentsReducer(loaded, { kind: "inserted", comment: mine({ id: "n1" }) });
+    expect(posted.nextPage).toBe(2);
+    const last = commentsReducer(posted, {
+      kind: "more",
+      askedWithPosted: posted.posted,
+      summary: { comments: 41 },
+      page: { rows: [comment({ id: "r21" })], total: 41, page: 2, pageSize: 20 },
+    });
+    expect(last.nextPage).toBeNull();
+    expect(last.posted).toEqual(["n1"]);
+    expect(visible(last)).toEqual(["r1", "r21", "n1"]);
+  });
+
+  it("still offers the next page when others commented after the reader", () => {
+    const loaded = commentsReducer(initialCommentsState, {
+      kind: "loaded",
+      config: open,
+      summary: { comments: 40 },
+      page: { rows: [comment({ id: "r1" })], total: 40, page: 1, pageSize: 20 },
+    });
+    const posted = commentsReducer(loaded, { kind: "inserted", comment: mine({ id: "n1" }) });
+    const second = commentsReducer(posted, {
+      kind: "more",
+      askedWithPosted: posted.posted,
+      summary: { comments: 42 },
+      page: { rows: [comment({ id: "r21" })], total: 42, page: 2, pageSize: 20 },
+    });
+    expect(second.nextPage).toBe(3);
+  });
+
+  it("does not take a comment posted while a page loads off a count read before it", () => {
+    const loaded = commentsReducer(initialCommentsState, {
+      kind: "loaded",
+      config: open,
+      summary: { comments: 60 },
+      page: { rows: [comment({ id: "r1" })], total: 41, page: 1, pageSize: 20 },
+    });
+    const posted = commentsReducer(loaded, { kind: "inserted", comment: mine({ id: "n1" }) });
+    const second = commentsReducer(posted, {
+      kind: "more",
+      askedWithPosted: loaded.posted,
+      summary: { comments: 60 },
+      page: { rows: [comment({ id: "r21" })], total: 41, page: 2, pageSize: 20 },
+    });
+    expect(second.nextPage).toBe(3);
+  });
+
+  it("does not count the reader's removed comment as one still to load", () => {
+    const loaded = commentsReducer(initialCommentsState, {
+      kind: "loaded",
+      config: open,
+      summary: { comments: 40 },
+      page: { rows: [comment({ id: "r1" })], total: 40, page: 1, pageSize: 20 },
+    });
+    const posted = commentsReducer(loaded, { kind: "inserted", comment: mine({ id: "n1" }) });
+    const removed = commentsReducer(posted, { kind: "removed", id: "n1", by: author });
+    const last = commentsReducer(removed, {
+      kind: "more",
+      askedWithPosted: removed.posted,
+      summary: { comments: 40 },
+      page: { rows: [comment({ id: "r21" })], total: 40, page: 2, pageSize: 20 },
+    });
     expect(last.nextPage).toBeNull();
   });
 
@@ -373,6 +449,7 @@ describe("commentsReducer", () => {
     expect(reply.posted).toEqual(["n1"]);
     const more = commentsReducer(reply, {
       kind: "more",
+      askedWithPosted: reply.posted,
       summary: { comments: 4 },
       page: { rows: [comment({ id: "r2" })], total: 3, page: 2, pageSize: 1 },
     });
@@ -414,6 +491,7 @@ describe("commentsReducer", () => {
     });
     const more = commentsReducer(loaded, {
       kind: "more",
+      askedWithPosted: loaded.posted,
       summary: { comments: 3 },
       page: {
         rows: [comment({ id: "r2", body: "edited" }), comment({ id: "r3" })],
@@ -435,6 +513,7 @@ describe("commentsReducer", () => {
     });
     const more = commentsReducer(loaded, {
       kind: "more",
+      askedWithPosted: loaded.posted,
       summary: { comments: 3 },
       page: { rows: [comment({ id: "r2" })], total: 3, page: 2, pageSize: 1 },
     });

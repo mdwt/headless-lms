@@ -45,7 +45,12 @@ export type CommentsAction =
       page: ActivityCommentsPage;
     }
   | { kind: "loadingMore" }
-  | { kind: "more"; summary: CommentSummary; page: ActivityCommentsPage }
+  | {
+      kind: "more";
+      summary: CommentSummary;
+      page: ActivityCommentsPage;
+      askedWithPosted: string[];
+    }
   | { kind: "failed"; message: string }
   | { kind: "inserted"; comment: CommentView }
   | { kind: "replaced"; id: string; comment: CommentView }
@@ -54,8 +59,17 @@ export type CommentsAction =
   /** Rollback: put back the snapshot taken before an optimistic change. */
   | { kind: "restored"; comments: CommentView[]; count: number };
 
-function nextPageOf(page: ActivityCommentsPage): number | null {
-  return page.page * page.pageSize < page.total ? page.page + 1 : null;
+function nextPageOf(page: ActivityCommentsPage, shown = 0): number | null {
+  return page.page * page.pageSize + shown < page.total ? page.page + 1 : null;
+}
+
+function served(comments: CommentView[], id: string): boolean {
+  const comment = comments.find((c) => c.id === id);
+  if (!comment) return false;
+  return (
+    comment.status !== "removed" ||
+    comments.some((c) => c.parentId === id && c.status !== "removed")
+  );
 }
 
 function mapOne(
@@ -98,16 +112,20 @@ export function commentsReducer(
       const kept = state.comments.filter((c) => !incoming.has(c.id));
       const isWaiting = (c: CommentView) =>
         waiting.has(c.id) || (c.parentId !== null && waiting.has(c.parentId));
+      const comments = [
+        ...kept.filter((c) => !isWaiting(c)),
+        ...action.page.rows,
+        ...kept.filter(isWaiting),
+      ];
+      const shown = action.askedWithPosted.filter(
+        (id) => waiting.has(id) && served(comments, id),
+      ).length;
       return {
         ...state,
-        comments: [
-          ...kept.filter((c) => !isWaiting(c)),
-          ...action.page.rows,
-          ...kept.filter(isWaiting),
-        ],
+        comments,
         posted,
         count: action.summary.comments,
-        nextPage: nextPageOf(action.page),
+        nextPage: nextPageOf(action.page, shown),
         loadingMore: false,
         error: null,
       };

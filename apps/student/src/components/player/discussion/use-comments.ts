@@ -33,10 +33,12 @@ export function useComments(activityId: string): UseComments {
   // share (and clobber each other via) the same rollback snapshot.
   const commentsRef = useRef(state.comments);
   const countRef = useRef(state.count);
+  const postedRef = useRef(state.posted);
   useEffect(() => {
     commentsRef.current = state.comments;
     countRef.current = state.count;
-  }, [state.comments, state.count]);
+    postedRef.current = state.posted;
+  }, [state.comments, state.count, state.posted]);
 
   useEffect(() => {
     if (!activityId) return;
@@ -67,13 +69,14 @@ export function useComments(activityId: string): UseComments {
     if (nextPage === null) return;
     ensureClientSdk();
     dispatch({ kind: "loadingMore" });
+    const askedWithPosted = postedRef.current;
     try {
       const [summary, page] = await Promise.all([
         Discussion.getActivityCommentSummary({ activityId }),
         Discussion.listActivityComments({ activityId, page: nextPage }),
       ]);
       if (current.current !== activityId) return;
-      dispatch({ kind: "more", summary, page });
+      dispatch({ kind: "more", summary, page, askedWithPosted });
     } catch (err: unknown) {
       if (current.current !== activityId) return;
       dispatch({ kind: "failed", message: message(err) });
