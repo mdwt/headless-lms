@@ -1,6 +1,6 @@
 {
   "name": "@headless-lms/cli",
-  "version": "0.2.11",
+  "version": "0.2.12",
   "type": "module",
   "bin": {
     "headless-lms": "dist/index.js"

@@ -1,5 +1,15 @@
 # @headless-lms/adapter-defaults
 
+## 0.5.8
+
+### Patch Changes
+
+- [#47](https://github.com/mdwt/headless-lms/pull/47) [`0a36e45`](https://github.com/mdwt/headless-lms/commit/0a36e45d43300b9b84468c86e314f95392082fb6) Thanks [@mdwt](https://github.com/mdwt)! - Released alongside the new core, server, database adapter and SDK, so every package in a project can be upgraded to one consistent set.
+
+- Updated dependencies [[`0a36e45`](https://github.com/mdwt/headless-lms/commit/0a36e45d43300b9b84468c86e314f95392082fb6), [`0a36e45`](https://github.com/mdwt/headless-lms/commit/0a36e45d43300b9b84468c86e314f95392082fb6)]:
+  - @headless-lms/core@0.13.0
+  - @headless-lms/adapter-db@0.9.0
+
 ## 0.5.7
 
 ### Patch Changes

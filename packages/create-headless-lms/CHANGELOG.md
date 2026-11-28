@@ -1,5 +1,11 @@
 # create-headless-lms
 
+## 0.4.2
+
+### Patch Changes
+
+- [#47](https://github.com/mdwt/headless-lms/pull/47) [`0a36e45`](https://github.com/mdwt/headless-lms/commit/0a36e45d43300b9b84468c86e314f95392082fb6) Thanks [@mdwt](https://github.com/mdwt)! - Released alongside the new core, server, database adapter and SDK, so every package in a project can be upgraded to one consistent set.
+
 ## 0.4.1
 
 ### Patch Changes
