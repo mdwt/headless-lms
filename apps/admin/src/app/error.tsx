@@ -5,7 +5,7 @@
 // the group's own boundary). Rendered inside the root layout, so fonts and
 // global styles still apply, but there is no app chrome — center the card.
 import { useEffect } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { RotateCw, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 

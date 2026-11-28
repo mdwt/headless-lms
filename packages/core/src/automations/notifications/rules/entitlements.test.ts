@@ -23,6 +23,7 @@ const GRANT = {
   source: 'manual',
   grantedAt: T,
   expiresAt: new Date('2026-11-08T00:00:00Z'),
+  revokedAt: null,
   createdAt: T,
   updatedAt: T,
 };
@@ -60,7 +61,6 @@ function fakeReads(world: World = {}): NotificationReads {
     eventAttendees: async () => [],
     contentLostBy: async () => world.lost ?? ['crs_1'],
     activity: async () => null,
-    emailOf: async () => null,
     message: async () => null,
     postsPublished: async () => [],
     unreadInChat: async () => ({ count: 0, latest: null }),

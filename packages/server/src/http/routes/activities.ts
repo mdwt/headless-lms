@@ -4,9 +4,13 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import {
+  Activity,
   ActivityAssetList,
   ActivityList,
+  ActivityOutline,
+  ActivityOutlineQuery,
   ActivityPathParam,
+  CourseActivityPathParam,
   CourseIdPathParam,
   CreateModule,
   ModuleList,
@@ -58,6 +62,43 @@ export async function activitiesRoutes(app: FastifyInstance, container: Containe
     handler: async (req) => {
       const actor = await resolveActor(container, req);
       return content.listCourseActivityViews(req.params.courseId, actor);
+    },
+  });
+
+  r.route({
+    method: 'GET',
+    url: '/api/courses/:courseId/activities/:activityId',
+    preHandler: app.requireOrgSession,
+    schema: {
+      operationId: 'getActivity',
+      tags,
+      summary: 'Get one activity of a course',
+      description: `Requires \`courses:read\`. The activity with its whole settings and the file links of the files it shows. 404 when the course has no such activity.`,
+      params: CourseActivityPathParam,
+      response: { 200: Activity, ...refusals(403, 404) },
+    },
+    handler: async (req) => {
+      const actor = await resolveActor(container, req);
+      return content.getActivityView(req.params.courseId, req.params.activityId, actor);
+    },
+  });
+
+  r.route({
+    method: 'GET',
+    url: '/api/courses/:courseId/activity-outline',
+    preHandler: app.requireOrgSession,
+    schema: {
+      operationId: 'listActivityOutline',
+      tags,
+      summary: "List a course's activities with only some of their settings",
+      description: `Requires \`courses:read\`. Every activity, published or not, ordered by module and position, each with only the settings keys asked for and no file links. For outlines and counts that do not need each activity's whole settings.`,
+      params: CourseIdPathParam,
+      querystring: ActivityOutlineQuery,
+      response: { 200: ActivityOutline, ...refusals(403) },
+    },
+    handler: async (req) => {
+      const actor = await resolveActor(container, req);
+      return content.listCourseActivityOutline(req.params.courseId, req.query.keys, actor);
     },
   });
 

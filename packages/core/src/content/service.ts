@@ -4,8 +4,11 @@ import type {
   ActivityView,
   Bundle,
   BundleItem,
+  BundleListItem,
   Community,
+  CommunityStatus,
   CommunityView,
+  ContentType,
   CourseSettings,
   CourseView,
   DmSettings,
@@ -28,12 +31,14 @@ import type {
   BundlesService,
   CommunitiesService,
   CommunityDigest,
+  CommunityWithBundles,
   CourseManagementService,
   ContentAssetReader,
   ContentRepository,
   ContentUnitOfWork,
   DownloadablesService,
   EventsService,
+  PostTopicReader,
 } from './ports.js';
 import type {
   AddDownloadAssetInput,
@@ -47,6 +52,8 @@ import type {
   ListBundlesQuery,
   ListCommunitiesQuery,
   ListCoursesQuery,
+  ListContentQuery,
+  ContentListItem,
   ListDownloadsQuery,
   ListEventsQuery,
   Page,
@@ -90,6 +97,7 @@ export type ContentServiceParams = {
   files: Pick<AssetFiles, 'readyFiles' | 'fileLinks' | 'syncPublicImages'>;
   fileUrls: FileUrls;
   scheduler: Pick<Scheduler, 'at' | 'cancel'>;
+  postTopics: () => PostTopicReader;
   logger?: Logger;
 };
 
@@ -101,7 +109,9 @@ function actorMetadata(actor: Actor): { actorId: string } {
   return { actorId: actor.id };
 }
 
+const TOPIC_IN_USE = 'A topic used by a post cannot be removed';
 const COMMUNITY_READERS: readonly Permission[] = ['communities:read', 'communities:moderate'];
+const contentTypes: ContentType[] = ['course', 'download', 'community', 'event'];
 
 function eventChange(actor: Actor, previous: Event, next: Event): EventMetadata {
   return {
@@ -166,6 +176,7 @@ export class ContentService
   private readonly files: Pick<AssetFiles, 'readyFiles' | 'fileLinks' | 'syncPublicImages'>;
   private readonly fileUrls: FileUrls;
   private readonly scheduler: Pick<Scheduler, 'at' | 'cancel'>;
+  private readonly postTopics: () => PostTopicReader;
   private readonly logger: Logger;
 
   constructor(params: ContentServiceParams) {
@@ -175,6 +186,7 @@ export class ContentService
     this.files = params.files;
     this.fileUrls = params.fileUrls;
     this.scheduler = params.scheduler;
+    this.postTopics = params.postTopics;
     this.logger = params.logger ?? noopLogger;
   }
 
@@ -407,6 +419,79 @@ export class ContentService
     return [event.thumbnailAssetId, ...links.map((link) => link.assetId)];
   }
 
+  contentTypeOf(orgId: string, contentId: string): Promise<ContentType | null> {
+    return this.repo.contentTypeOf(orgId, contentId);
+  }
+
+  async assetsInUse(orgId: string, assetIds: string[]): Promise<string[]> {
+    return assetIds.length > 0 ? this.repo.assetsInUse(orgId, assetIds) : [];
+  }
+
+  async getCourseSettings(orgId: string, courseId: string): Promise<CourseSettings | null> {
+    return (await this.repo.findCourseById(orgId, courseId))?.settings ?? null;
+  }
+
+  listContentTitles(
+    orgId: string,
+    query: { ids?: string[]; search?: string; type?: (ContentType | 'bundle')[] },
+  ): Promise<{ id: string; type: ContentType | 'bundle'; title: string }[]> {
+    return this.repo.listContentTitles(orgId, query);
+  }
+
+  async findBundleItems(
+    orgId: string,
+    query: { bundleIds?: string[]; contentIds?: string[] },
+  ): Promise<BundleItem[]> {
+    if (query.bundleIds?.length === 0 || query.contentIds?.length === 0) {
+      return [];
+    }
+    return this.repo.findBundleItems(orgId, query);
+  }
+
+  async listCommunitiesWithBundles(
+    orgIds: string[],
+    query: { ids?: string[]; status?: CommunityStatus },
+  ): Promise<CommunityWithBundles[]> {
+    if (orgIds.length === 0 || query.ids?.length === 0) {
+      return [];
+    }
+    return this.repo.listCommunitiesWithBundles(orgIds, query);
+  }
+
+  async listContent(query: ListContentQuery, actor: Actor): Promise<Page<ContentListItem>> {
+    const readers: Record<ContentType, readonly Permission[]> = {
+      course: ['courses:read'],
+      download: ['downloads:read'],
+      community: COMMUNITY_READERS,
+      event: ['events:read'],
+    };
+    const asked = query.type?.length ? [...new Set(query.type)] : undefined;
+    const scopes: { type: ContentType; ids?: string[] }[] = [];
+    for (const type of asked ?? contentTypes) {
+      const wheres = readers[type].map((permission) => actor.permissions.where(permission));
+      if (wheres.some((where) => where.org)) {
+        scopes.push({ type });
+        continue;
+      }
+      const ids = [...new Set(wheres.flatMap((where) => where.content))];
+      if (ids.length > 0) {
+        scopes.push({ type, ids });
+      } else if (asked) {
+        this.logger.warn('content list refused', {
+          orgId: actor.orgId,
+          actorId: actor.id,
+          permission: readers[type].join(' or '),
+        });
+        throw new ForbiddenError(`You cannot see ${type}s`);
+      }
+    }
+    if (scopes.length === 0) {
+      this.logger.warn('content list refused', { orgId: actor.orgId, actorId: actor.id });
+      throw new ForbiddenError('You cannot see any content');
+    }
+    return this.repo.listContent(actor.orgId, query, scopes);
+  }
+
   async listCourses(query: ListCoursesQuery, actor: Actor): Promise<Page<CourseView>> {
     const ids = this.visibleIds(actor, ['courses:read'], 'courses');
     return this.pageWithThumbnails(await this.repo.listCourses(actor.orgId, query, ids));
@@ -548,6 +633,48 @@ export class ContentService
         }),
       ),
     }));
+  }
+  async getActivityView(courseId: string, activityId: string, actor: Actor): Promise<ActivityView> {
+    this.require(actor, 'courses:read', courseId);
+    const activity = await this.repo.findActivity(actor.orgId, activityId);
+    if (!activity || activity.courseId !== courseId) {
+      throw new NotFoundError('Activity', activityId);
+    }
+    const links = await this.repo.listActivityAssetsForCourse(actor.orgId, courseId, activityId);
+    const urls = await this.files.fileLinks(
+      actor.orgId,
+      links.map((link) => ({ assetId: link.assetId })),
+    );
+    return {
+      ...activity,
+      assetUrls: Object.fromEntries(
+        links.flatMap((link) => {
+          const url = urls[link.assetId];
+          return url ? [[link.assetId, url]] : [];
+        }),
+      ),
+    };
+  }
+  async listCourseActivityOutline(
+    courseId: string,
+    settingsKeys: string[],
+    actor: Actor,
+  ): Promise<Activity[]> {
+    this.require(actor, 'courses:read', courseId);
+    return this.repo.listActivitiesForCourse(actor.orgId, courseId, settingsKeys);
+  }
+  async listActivityOutline(
+    filter: { courseIds?: string[]; ids?: string[] },
+    settingsKeys: string[],
+    actor: Actor,
+  ): Promise<Activity[]> {
+    if (filter.courseIds?.length === 0 || filter.ids?.length === 0) {
+      return [];
+    }
+    const activities = await this.repo.listActivities(actor.orgId, filter, settingsKeys);
+    return activities.filter((activity) =>
+      actor.permissions.has('courses:read', activity.courseId),
+    );
   }
   async listCourseActivityAssets(courseId: string, actor: Actor): Promise<ActivityAsset[]> {
     this.require(actor, 'courses:read', courseId);
@@ -1348,7 +1475,7 @@ export class ContentService
 
   // --- bundles --------------------------------------------------------------
 
-  async listBundles(query: ListBundlesQuery, actor: Actor): Promise<Page<Bundle>> {
+  async listBundles(query: ListBundlesQuery, actor: Actor): Promise<Page<BundleListItem>> {
     this.require(actor, 'bundles:read');
     return this.repo.listBundles(actor.orgId, query);
   }
@@ -1905,27 +2032,31 @@ export class ContentService
     if (new Set(names).size !== names.length) {
       throw new InvalidInputError('A space topic name is already used');
     }
+    const notFound = (): NotFoundError => {
+      this.logger.warn('space topics rejected — space not found', {
+        orgId,
+        communityId,
+        spaceId,
+        actorId: actor.id,
+      });
+      return new NotFoundError('Space', spaceId);
+    };
+    const current = await this.repo.findSpace(orgId, spaceId);
+    if (!current || current.communityId !== communityId) {
+      throw notFound();
+    }
+    const kept = new Set(input.topics.flatMap((topic) => (topic.id ? [topic.id] : [])));
+    const removed = current.topics.filter((topic) => !kept.has(topic.id)).map((topic) => topic.id);
+    if (
+      removed.length > 0 &&
+      (await this.postTopics().topicsInUse(orgId, spaceId, removed)).length > 0
+    ) {
+      throw new ConflictError(TOPIC_IN_USE);
+    }
     const space = await this.uow.run(async ({ content, outbox }) => {
       const locked = await content.lockSpace(orgId, spaceId);
       if (!locked || locked.communityId !== communityId) {
-        this.logger.warn('space topics rejected — space not found', {
-          orgId,
-          communityId,
-          spaceId,
-          actorId: actor.id,
-        });
-        throw new NotFoundError('Space', spaceId);
-      }
-      const current = await content.findSpace(orgId, spaceId);
-      if (!current) {
-        throw new NotFoundError('Space', spaceId);
-      }
-      const kept = new Set(input.topics.flatMap((topic) => (topic.id ? [topic.id] : [])));
-      const removed = current.topics
-        .filter((topic) => !kept.has(topic.id))
-        .map((topic) => topic.id);
-      if (removed.length > 0 && (await content.topicsInUse(orgId, spaceId, removed)).length > 0) {
-        throw new ConflictError('A topic used by a post cannot be removed');
+        throw notFound();
       }
       const updated = await content.setSpaceTopics(orgId, spaceId, input);
       await outbox.append([

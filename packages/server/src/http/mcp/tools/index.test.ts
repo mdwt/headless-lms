@@ -115,6 +115,7 @@ const NAMES = [
   'decline_space_request',
   'remove_space_member',
   'get_space_moderation_queue',
+  'get_community_moderation_queue',
   'get_message_moderation_queue',
   'approve_post',
   'dismiss_post_flags',

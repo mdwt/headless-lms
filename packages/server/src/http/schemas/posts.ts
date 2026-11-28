@@ -81,7 +81,33 @@ export const ResolvePostFlags = z
 export const SpaceQueue = z.object({
   pending: z.array(PostView),
   flags: z.array(PostFlag),
+  flaggedPosts: z.array(PostView).describe('The posts the open flags are on, once each.'),
   commentFlags: z.array(flaggedCommentViewSchema),
+});
+
+export const CommunityQueueQuery = z.object({
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .default(100)
+    .describe('The most entries each space returns in each list, oldest first.'),
+});
+
+export const CommunityQueue = SpaceQueue.extend({
+  counts: z
+    .array(
+      z.object({
+        spaceId: z.string(),
+        pending: z.number().int(),
+        flaggedPosts: z.number().int(),
+        flaggedComments: z.number().int(),
+      }),
+    )
+    .describe(
+      'For each space the moderator can open, how many posts await review and how many posts and comments carry open flags, counting past the listed entries.',
+    ),
 });
 
 export const PostCommentsPage = paginated(CommentView);

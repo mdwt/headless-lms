@@ -4,8 +4,11 @@ import type {
   ActivityView,
   Bundle,
   BundleItem,
+  BundleListItem,
   Community,
+  CommunityStatus,
   CommunityView,
+  ContentType,
   Course,
   CourseSettings,
   CourseView,
@@ -42,6 +45,8 @@ import type {
   ListBundlesQuery,
   ListCommunitiesQuery,
   ListCoursesQuery,
+  ListContentQuery,
+  ContentListItem,
   ListDownloadsQuery,
   Page,
   PatchCommunitySettingsInput,
@@ -62,7 +67,31 @@ export interface ContentService
     CourseManagementService,
     BundlesService,
     CommunitiesService,
-    EventsService {}
+    EventsService {
+  contentTypeOf(orgId: string, contentId: string): Promise<ContentType | null>;
+  listContentTitles(
+    orgId: string,
+    query: { ids?: string[]; search?: string; type?: (ContentType | 'bundle')[] },
+  ): Promise<{ id: string; type: ContentType | 'bundle'; title: string }[]>;
+  getCourseSettings(orgId: string, courseId: string): Promise<CourseSettings | null>;
+  assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
+  findBundleItems(
+    orgId: string,
+    query: { bundleIds?: string[]; contentIds?: string[] },
+  ): Promise<BundleItem[]>;
+  listCommunitiesWithBundles(
+    orgIds: string[],
+    query: { ids?: string[]; status?: CommunityStatus },
+  ): Promise<CommunityWithBundles[]>;
+}
+
+export type CommunityWithBundles = Pick<Community, 'orgId' | 'id' | 'status'> & {
+  bundleIds: string[];
+};
+
+export interface PostTopicReader {
+  topicsInUse(orgId: string, spaceId: string, topicIds: string[]): Promise<string[]>;
+}
 
 export interface ItemTitle {
   title: string;
@@ -92,10 +121,6 @@ export interface CommunityReader {
   getSpace(spaceId: string, actor: Actor): Promise<SpaceView | null>;
   listSpaces(communityId: string, actor: Actor): Promise<SpaceView[]>;
   getDmSettings(communityId: string, actor: Actor): Promise<DmSettings | null>;
-}
-
-export interface SpaceRowLock {
-  lockSpace(orgId: string, spaceId: string): Promise<Space | null>;
 }
 
 export interface CommunityDigest {
@@ -159,6 +184,7 @@ export interface CommunitiesService extends CommunityReader {
 
 export interface CourseManagementService {
   listCourses(query: ListCoursesQuery, actor: Actor): Promise<Page<CourseView>>;
+  listContent(query: ListContentQuery, actor: Actor): Promise<Page<ContentListItem>>;
   getCourse(id: string, actor: Actor): Promise<CourseView>;
   findCourse(id: string, actor: Actor): Promise<CourseView | null>;
   createCourse(input: CreateCourseInput, actor: Actor): Promise<CourseView>;
@@ -176,6 +202,17 @@ export interface CourseManagementService {
   listCourseModules(courseId: string, actor: Actor): Promise<Module[]>;
   listCourseActivities(courseId: string, actor: Actor): Promise<Activity[]>;
   listCourseActivityViews(courseId: string, actor: Actor): Promise<ActivityView[]>;
+  getActivityView(courseId: string, activityId: string, actor: Actor): Promise<ActivityView>;
+  listCourseActivityOutline(
+    courseId: string,
+    settingsKeys: string[],
+    actor: Actor,
+  ): Promise<Activity[]>;
+  listActivityOutline(
+    filter: { courseIds?: string[]; ids?: string[] },
+    settingsKeys: string[],
+    actor: Actor,
+  ): Promise<Activity[]>;
   listCourseActivityAssets(courseId: string, actor: Actor): Promise<ActivityAsset[]>;
   getActivity(activityId: string, actor: Actor): Promise<Activity | null>;
   getModule(moduleId: string, actor: Actor): Promise<Module | null>;
@@ -267,7 +304,7 @@ export interface EventsService {
 export type EventPatch = Omit<UpdateEventInput, 'status' | 'settings'> & { status?: EventStatus };
 
 export interface BundlesService {
-  listBundles(query: ListBundlesQuery, actor: Actor): Promise<Page<Bundle>>;
+  listBundles(query: ListBundlesQuery, actor: Actor): Promise<Page<BundleListItem>>;
   getBundle(id: string, actor: Actor): Promise<Bundle>;
   findBundle(id: string, actor: Actor): Promise<Bundle | null>;
   /** Bundle and its initial items are created together, or not at all.
@@ -286,7 +323,24 @@ export interface BundlesService {
 }
 
 export interface ContentRepository {
+  contentTypeOf(orgId: string, contentId: string): Promise<ContentType | null>;
+  assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
+  listContentTitles(
+    orgId: string,
+    query: { ids?: string[]; search?: string; type?: (ContentType | 'bundle')[] },
+  ): Promise<{ id: string; type: ContentType | 'bundle'; title: string }[]>;
+  findSettings(orgId: string, scopeId: string): Promise<Record<string, unknown> | null>;
+  patchSettings(
+    orgId: string,
+    scopeId: string,
+    patch: Record<string, unknown>,
+  ): Promise<Record<string, unknown>>;
   listCourses(orgId: string, query: ListCoursesQuery, ids?: string[]): Promise<Page<Course>>;
+  listContent(
+    orgId: string,
+    query: ListContentQuery,
+    scopes: { type: ContentType; ids?: string[] }[],
+  ): Promise<Page<ContentListItem>>;
   findCourseById(orgId: string, id: string): Promise<Course | null>;
   createCourse(orgId: string, input: CreateCourseInput, slug: string): Promise<Course>;
   updateCourse(orgId: string, id: string, patch: UpdateCourseInput): Promise<Course | null>;
@@ -298,8 +352,21 @@ export interface ContentRepository {
   deleteCourse(orgId: string, id: string): Promise<boolean>;
 
   listCourseModules(orgId: string, courseId: string): Promise<Module[]>;
-  listActivitiesForCourse(orgId: string, courseId: string): Promise<Activity[]>;
-  listActivityAssetsForCourse(orgId: string, courseId: string): Promise<ActivityAsset[]>;
+  listActivitiesForCourse(
+    orgId: string,
+    courseId: string,
+    settingsKeys?: string[],
+  ): Promise<Activity[]>;
+  listActivities(
+    orgId: string,
+    filter: { courseIds?: string[]; ids?: string[] },
+    settingsKeys: string[],
+  ): Promise<Activity[]>;
+  listActivityAssetsForCourse(
+    orgId: string,
+    courseId: string,
+    activityId?: string,
+  ): Promise<ActivityAsset[]>;
   findActivity(orgId: string, activityId: string): Promise<Activity | null>;
   findModule(orgId: string, moduleId: string): Promise<Module | null>;
   reorderModules(orgId: string, courseId: string, orderedIds: string[]): Promise<Module[]>;
@@ -376,13 +443,21 @@ export interface ContentRepository {
   ): Promise<EventAsset[]>;
   reorderEventAssets(orgId: string, eventId: string, assetIds: string[]): Promise<EventAsset[]>;
 
-  listBundles(orgId: string, query: ListBundlesQuery): Promise<Page<Bundle>>;
+  listBundles(orgId: string, query: ListBundlesQuery): Promise<Page<BundleListItem>>;
   findBundleById(orgId: string, id: string): Promise<Bundle | null>;
   createBundle(orgId: string, input: CreateBundleInput): Promise<Bundle>;
   updateBundle(orgId: string, id: string, patch: UpdateBundleInput): Promise<Bundle | null>;
   deleteBundle(orgId: string, id: string): Promise<boolean>;
 
   listBundleItems(orgId: string, bundleId: string): Promise<BundleItem[]>;
+  findBundleItems(
+    orgId: string,
+    query: { bundleIds?: string[]; contentIds?: string[] },
+  ): Promise<BundleItem[]>;
+  listCommunitiesWithBundles(
+    orgIds: string[],
+    query: { ids?: string[]; status?: CommunityStatus },
+  ): Promise<CommunityWithBundles[]>;
   /** Content already in the bundle is left as it is — adding twice is a no-op. */
   addBundleItem(orgId: string, bundleId: string, contentId: string): Promise<BundleItem[]>;
   removeBundleItem(orgId: string, bundleId: string, contentId: string): Promise<BundleItem[]>;
@@ -422,7 +497,6 @@ export interface ContentRepository {
   deleteSpace(orgId: string, communityId: string, spaceId: string): Promise<boolean>;
   reorderSpaces(orgId: string, communityId: string, orderedIds: string[]): Promise<SpaceDetail[]>;
   setSpaceTopics(orgId: string, spaceId: string, input: SetSpaceTopicsInput): Promise<SpaceDetail>;
-  topicsInUse(orgId: string, spaceId: string, topicIds: string[]): Promise<string[]>;
   addSpaceLink(orgId: string, spaceId: string, contentId: string): Promise<SpaceDetail>;
   removeSpaceLink(orgId: string, spaceId: string, linkId: string): Promise<SpaceDetail>;
   reorderSpaceLinks(orgId: string, spaceId: string, orderedIds: string[]): Promise<SpaceDetail>;

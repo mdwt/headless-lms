@@ -27,13 +27,11 @@ function StudentsTableInner({
   total,
   params,
   roles,
-  titles,
 }: {
   rows: Student[];
   total: number;
   params: ListParams;
   roles: OrgRole[];
-  titles: Record<string, string>;
 }) {
   const permissions = usePermissions();
   const canWrite = permissions.has("people:write");
@@ -91,13 +89,12 @@ function StudentsTableInner({
   const columns = useMemo(
     () =>
       studentColumns({
-        titles,
         onView: goToStudent,
         onSetRole: canSetRole ? setRoleTarget : undefined,
         onResend: canWrite ? resend : undefined,
         onRemove: canRemove ? setToDelete : undefined,
       }),
-    [titles, goToStudent, canSetRole, canWrite, canRemove, resend],
+    [goToStudent, canSetRole, canWrite, canRemove, resend],
   );
 
   return (
@@ -167,7 +164,6 @@ export function StudentsTable(props: {
   total: number;
   params: ListParams;
   roles: OrgRole[];
-  titles: Record<string, string>;
 }) {
   // `useDataTable` reads `useSearchParams()`, which requires a Suspense
   // boundary in the App Router.

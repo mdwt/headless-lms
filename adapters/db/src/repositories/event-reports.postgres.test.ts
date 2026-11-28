@@ -61,8 +61,8 @@ describe.skipIf(!url)("event reports on Postgres", () => {
     status: "active" | "revoked" = "active",
   ): Promise<void> {
     await pool.query(
-      `insert into entitlements (org_id, id, org_user_id, content_id, bundle_id, status, source, granted_at)
-       values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      `insert into entitlements (org_id, id, org_user_id, content_id, bundle_id, status, source, granted_at, revoked_at)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, case when $6 = 'revoked' then now() end)`,
       [
         org,
         genId("entitlement"),
@@ -136,18 +136,13 @@ describe.skipIf(!url)("event reports on Postgres", () => {
     const page = await member.eventAttendees(org, upcoming, { page: 1, pageSize: 20 });
     expect(page.total).toBe(5);
     expect(
-      page.rows.map((row) => [
-        row.orgUserId,
-        row.displayName,
-        row.source,
-        row.grantedAt.toISOString(),
-      ]),
+      page.rows.map((row) => [row.orgUserId, row.source, row.grantedAt.toISOString()]),
     ).toEqual([
-      [people.lucy, null, "bundle", "2026-04-20T09:00:00.000Z"],
-      [people.james, "James", "self", "2026-05-01T09:00:00.000Z"],
-      [people.emma, "Emma", "manual", "2026-05-02T09:00:00.000Z"],
-      [people.tom, "Tom", "automation", "2026-05-02T10:00:00.000Z"],
-      [people.olivia, "Olivia", "manual", "2026-05-03T09:00:00.000Z"],
+      [people.lucy, "bundle", "2026-04-20T09:00:00.000Z"],
+      [people.james, "self", "2026-05-01T09:00:00.000Z"],
+      [people.emma, "manual", "2026-05-02T09:00:00.000Z"],
+      [people.tom, "automation", "2026-05-02T10:00:00.000Z"],
+      [people.olivia, "manual", "2026-05-03T09:00:00.000Z"],
     ]);
     const second = await admin.eventAttendees(org, upcoming, { page: 2, pageSize: 2 });
     expect(second.rows.map((row) => row.orgUserId)).toEqual([people.emma, people.tom]);
@@ -160,14 +155,11 @@ describe.skipIf(!url)("event reports on Postgres", () => {
     const faces = await member.eventFaces(org, [upcoming, hidden, draft], 2);
     expect(faces[upcoming]).toEqual({
       total: 5,
-      rows: [
-        { orgUserId: people.lucy, displayName: null, imageAssetId: null },
-        { orgUserId: people.james, displayName: "James", imageAssetId: null },
-      ],
+      rows: [{ orgUserId: people.lucy }, { orgUserId: people.james }],
     });
     expect(faces[hidden]).toEqual({
       total: 1,
-      rows: [{ orgUserId: people.emma, displayName: "Emma", imageAssetId: null }],
+      rows: [{ orgUserId: people.emma }],
     });
     expect(faces[draft]).toEqual({ total: 0, rows: [] });
     await expect(member.eventFaces(org, [], 10)).resolves.toEqual({});

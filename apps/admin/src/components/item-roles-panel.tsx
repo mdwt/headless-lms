@@ -14,6 +14,7 @@ import { Field } from "@/components/forms/field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
+import { useRemoteOptions } from "@/components/ui/use-remote-options";
 import {
   Select,
   SelectContent,
@@ -23,19 +24,21 @@ import {
 } from "@/components/ui/select";
 import type { ContentType, OrgRole } from "@/lib/api/types";
 
-import { assignRoleAction, unassignRoleAction } from "@/app/(dashboard)/settings/team/actions";
+import {
+  assignRoleAction,
+  searchPeopleAction,
+  unassignRoleAction,
+} from "@/app/(dashboard)/settings/team/actions";
 
 const FORM_ID = "give-item-role-form";
 
 export type ItemRoleRow = {
   orgUserId: string;
   name: string;
-  email: string;
+  email: string | null;
   roleKey: string;
   roleName: string;
 };
-
-export type LitePerson = { id: string; name: string; email: string };
 
 const schema = z.object({
   orgUserId: z.string().min(1, "Select a person"),
@@ -50,7 +53,6 @@ export function ItemRolesPanel({
   contentNoun,
   rows,
   roles,
-  people,
   canWrite,
   memberIds,
 }: {
@@ -59,7 +61,6 @@ export function ItemRolesPanel({
   contentNoun: string;
   rows: ItemRoleRow[];
   roles: OrgRole[];
-  people: LitePerson[];
   canWrite: boolean;
   memberIds?: string[] | null;
 }) {
@@ -138,7 +139,7 @@ export function ItemRolesPanel({
                     <td className="px-3 py-3.5">
                       <div className="flex flex-col">
                         <span className="font-medium text-ink">{row.name}</span>
-                        <span className="text-ink-4">{row.email}</span>
+                        {row.email ? <span className="text-ink-4">{row.email}</span> : null}
                       </div>
                     </td>
                     <td className="px-3 py-3.5">
@@ -171,9 +172,7 @@ export function ItemRolesPanel({
           contentId={contentId}
           contentNoun={contentNoun}
           community={community}
-          members={members}
           roles={offered}
-          people={people}
         />
       ) : null}
 
@@ -200,18 +199,14 @@ function GiveRoleDialog({
   contentId,
   contentNoun,
   community,
-  members,
   roles,
-  people,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   contentId: string;
   contentNoun: string;
   community: boolean;
-  members: Set<string> | null;
   roles: OrgRole[];
-  people: LitePerson[];
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -228,23 +223,24 @@ function GiveRoleDialog({
     if (open) reset({ orgUserId: "", roleKey: roles[0]?.key ?? "" });
   }, [open, reset, roles]);
 
-  const options = useMemo(
-    () => people.map((p) => ({ value: p.id, label: p.name, description: p.email })),
-    [people],
+  const people = useRemoteOptions(
+    async (search) =>
+      (await searchPeopleAction(search)).map((p) => ({
+        value: p.id,
+        label: p.name,
+        description: p.email ?? undefined,
+      })),
+    open,
   );
 
   const onSubmit = handleSubmit((values) => {
     startTransition(async () => {
       try {
         await assignRoleAction({ ...values, contentId });
-        const person = people.find((p) => p.id === values.orgUserId);
-        const description = !community
-          ? person?.name
-          : members === null
-            ? "A community role applies while they're a member of the community."
-            : members.has(values.orgUserId)
-              ? person?.name
-              : `${person?.name ?? "They"} isn't a member of this community yet. The role applies once they have access.`;
+        const name = people.optionFor(values.orgUserId)?.label;
+        const description = community
+          ? "A community role applies while they're a member of the community."
+          : name;
         toast.success("Role given", { description });
         onOpenChange(false);
         router.refresh();
@@ -263,7 +259,6 @@ function GiveRoleDialog({
       formId={FORM_ID}
       submitLabel="Give role"
       pending={pending}
-      submitDisabled={people.length === 0}
     >
       <form id={FORM_ID} onSubmit={onSubmit} className="flex flex-col gap-5">
         <Controller
@@ -275,7 +270,9 @@ function GiveRoleDialog({
                 id="item-role-person"
                 value={field.value}
                 onValueChange={field.onChange}
-                options={options}
+                options={people.options}
+                onSearch={people.onSearch}
+                searching={people.searching}
                 placeholder="Select a person"
                 searchPlaceholder="Search by name or email…"
                 emptyText="No people match"

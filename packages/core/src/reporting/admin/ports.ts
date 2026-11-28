@@ -1,13 +1,14 @@
 // reporting/admin — ports.
 import type { Actor, EffectivePermissions } from '../../shared/actor.js';
-import type { OrgUserProfile } from '../../types/index.js';
+import type { OrganizationService } from '../../organizations/index.js';
 import type {
   CommunityAnalytics,
   CommunityMember,
   CommunityMembersQuery,
   CourseAnalytics,
   CourseEnrollmentPoint,
-  CourseLearner,
+  CourseLearnerRow,
+  CourseLearnersPage,
   CourseLearnersQuery,
   EnrollmentPoint,
   EventAnalytics,
@@ -15,6 +16,9 @@ import type {
   EventAttendeeRow,
   OverviewStats,
   Page,
+  SpaceRosterPage,
+  SpaceRosterQuery,
+  SpaceRosterRow,
   Student,
   StudentAnalytics,
   StudentRow,
@@ -30,7 +34,7 @@ export interface AdminReportService {
     courseId: string,
     query: CourseLearnersQuery,
     actor: Actor,
-  ): Promise<Page<CourseLearner>>;
+  ): Promise<CourseLearnersPage>;
   listStudents(query: StudentsQuery, actor: Actor): Promise<Page<Student>>;
   getStudent(id: string, actor: Actor): Promise<Student>;
   studentAnalytics(id: string, actor: Actor): Promise<StudentAnalytics>;
@@ -40,6 +44,12 @@ export interface AdminReportService {
     query: CommunityMembersQuery,
     actor: Actor,
   ): Promise<Page<CommunityMember>>;
+  spaceRoster(
+    communityId: string,
+    spaceId: string,
+    query: SpaceRosterQuery,
+    actor: Actor,
+  ): Promise<SpaceRosterPage>;
   eventAttendees(
     eventId: string,
     query: { page: number; pageSize: number },
@@ -54,6 +64,11 @@ export interface PermissionsReader {
     orgUserIds: string[],
   ): Promise<Map<string, EffectivePermissions>>;
 }
+
+export type PeopleReader = Pick<
+  OrganizationService,
+  'getOrgUserProfilesByIds' | 'listOrgUserIds' | 'getOrgUsersByEmails'
+>;
 
 export interface SpaceOpenersReader {
   everySpaceOpeners(orgId: string, communityId: string): Promise<string[]>;
@@ -71,23 +86,28 @@ export interface AdminReportRepository {
   courseLearners(
     orgId: string,
     courseId: string,
-    query: CourseLearnersQuery,
-  ): Promise<Page<CourseLearner> | null>;
-  /** Active and invited org users whose org role is `memberRoleKey`: no org assignment,
-   *  and for an invited one, a pending invite carrying that key. */
+    query: CourseLearnersQuery & { people?: string[] },
+  ): Promise<CourseLearnersPage<CourseLearnerRow> | null>;
+  /** Active and invited org users with no org assignment, except those in `invitedTeam`. */
   listStudents(
     orgId: string,
-    query: StudentsQuery,
-    memberRoleKey: string,
+    query: StudentsQuery & { people?: string[]; invitedTeam?: string[] },
   ): Promise<Page<StudentRow>>;
+  listTeamInviteEmails(orgId: string, memberRoleKey: string): Promise<string[]>;
   getStudent(orgId: string, id: string): Promise<StudentRow | null>;
   studentAnalytics(orgId: string, id: string): Promise<StudentAnalytics | null>;
   communityAnalytics(orgId: string, communityId: string): Promise<CommunityAnalytics | null>;
   communityMembers(
     orgId: string,
     communityId: string,
-    query: CommunityMembersQuery,
-  ): Promise<Page<OrgUserProfile> | null>;
+    query: CommunityMembersQuery & { excluding?: string[]; people: string[] },
+  ): Promise<Page<string> | null>;
+  spaceRoster(
+    orgId: string,
+    communityId: string,
+    spaceId: string,
+    query: SpaceRosterQuery & { excluding: string[]; people?: string[] },
+  ): Promise<SpaceRosterPage<SpaceRosterRow> | null>;
   eventAttendees(
     orgId: string,
     eventId: string,

@@ -4,7 +4,8 @@ import type { DigestRun } from '../types/index.js';
 import type { NewDomainEvent } from '../shared/ports.js';
 import { createCapturingLogger } from '../shared/logger.js';
 import { DigestServiceImpl, latestDueAt } from './digests.js';
-import type { DigestRunRepository, DigestUnitOfWork } from './ports.js';
+import type { DiscussionRepository, DiscussionUnitOfWork } from './ports.js';
+import { discussionRepository } from './testing.js';
 
 const daily = (hour: number, timeZone: string): DigestSchedule => ({
   cadence: 'daily',
@@ -59,11 +60,11 @@ function harness(communities: CommunityDigest[], initial: DigestRun[] = []) {
   const appended: NewDomainEvent[] = [];
   const advances: { orgId: string; communityId: string; dueAt: Date }[] = [];
   let failFor: string | null = null;
-  const repo: DigestRunRepository = {
-    async listRuns() {
+  const repo = {
+    async listDigestRuns() {
       return [...runs.values()].map((run) => ({ ...run }));
     },
-    async advance(orgId, communityId, dueAt) {
+    async advanceDigestRun(orgId, communityId, dueAt) {
       if (communityId === failFor) {
         throw new Error('db down');
       }
@@ -76,11 +77,11 @@ function harness(communities: CommunityDigest[], initial: DigestRun[] = []) {
       runs.set(key, { orgId, communityId, lastDueAt: dueAt });
       return true;
     },
-  };
-  const uow: DigestUnitOfWork = {
+  } satisfies Partial<DiscussionRepository>;
+  const uow: DiscussionUnitOfWork = {
     run: (fn) =>
       fn({
-        digests: repo,
+        discussion: discussionRepository(repo),
         outbox: {
           async append(events: NewDomainEvent[]) {
             appended.push(...events);
@@ -91,7 +92,7 @@ function harness(communities: CommunityDigest[], initial: DigestRun[] = []) {
   const { logger, entries } = createCapturingLogger();
   const svc = new DigestServiceImpl({
     schedules: { communitiesWithDigest: async () => communities },
-    runs: repo,
+    repo,
     uow,
     logger,
   });
@@ -184,7 +185,7 @@ describe('DigestService.openDue', () => {
       [spring],
       [{ orgId: 'org_1', communityId: 'cmy_spring', lastDueAt: at('2026-10-29T06:00:00Z') }],
     );
-    repo.listRuns = async () => [
+    repo.listDigestRuns = async () => [
       { orgId: 'org_1', communityId: 'cmy_spring', lastDueAt: at('2026-10-29T06:00:00Z') },
     ];
     await Promise.all([

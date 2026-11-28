@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";

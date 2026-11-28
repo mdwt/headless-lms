@@ -9,7 +9,8 @@ import {
   useSyncExternalStore,
   type MouseEvent as ReactMouseEvent,
 } from "react";
-import Link from "next/link";
+import dynamic from "next/dynamic";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -34,9 +35,10 @@ import {
 } from "@/app/(dashboard)/courses/[courseId]/actions";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { activityPublished } from "@/lib/api/compose";
-import type { ActivityNode, ActivitySettings, ModuleTree } from "@/lib/api/types";
+import type { Activity, ActivityNode, ActivitySettings, ModuleTree } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
 import type { BuilderPanel } from "../load-activity";
@@ -45,7 +47,18 @@ import { CurriculumPanel } from "./curriculum-panel";
 import { useAssetPicker } from "./editor-pick-asset";
 import { uploadEditorFile } from "./editor-upload";
 
-const { Editor, validate, meta } = editorModule;
+const { validate, meta } = editorModule;
+const Editor = dynamic(() => import("@/editor.config").then((m) => m.default.Editor), {
+  ssr: false,
+  loading: () => (
+    <div className="flex flex-col gap-3" aria-busy="true" aria-label="Loading the editor">
+      <Skeleton className="h-5 w-3/4" />
+      <Skeleton className="h-5 w-full" />
+      <Skeleton className="h-5 w-5/6" />
+      <Skeleton className="h-48 w-full" />
+    </div>
+  ),
+});
 const hasBlockLibrary = editorModule.slots?.includes("blocks") ?? false;
 const hasToolbar = editorModule.slots?.includes("toolbar") ?? false;
 
@@ -118,7 +131,7 @@ export function ActivityBuilder({
   course: { id: string; title: string };
   modules: ModuleTree[];
   moduleId: string;
-  activity: ActivityNode;
+  activity: Activity;
   initialConfig: unknown;
   foreignFormat: string | null;
   installedFormat: string;

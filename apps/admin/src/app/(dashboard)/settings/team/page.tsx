@@ -16,11 +16,10 @@ export default async function MembersPage({
     initialSort: [{ id: "status", desc: false }],
   });
 
-  const [{ rows, total }, roles, titles] = await Promise.all([
+  const [{ rows, total }, roles] = await Promise.all([
     serverApi.listMembers(params),
     permissions.has("roles:read") ? serverApi.listRoles() : Promise.resolve([]),
-    serverApi.contentTitles(permissions),
   ]);
 
-  return <MembersTable rows={rows} total={total} params={params} roles={roles} titles={titles} />;
+  return <MembersTable rows={rows} total={total} params={params} roles={roles} />;
 }

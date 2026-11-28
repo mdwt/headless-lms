@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  index,
   jsonb,
   pgTable,
   text,
@@ -68,6 +69,7 @@ export const orgUsers = pgTable(
   (t) => ({
     pk: primaryKey({ columns: [t.orgId, t.id] }),
     userUq: unique().on(t.orgId, t.userId),
+    userIdx: index("org_users_user_idx").on(t.userId),
   }),
 );
 

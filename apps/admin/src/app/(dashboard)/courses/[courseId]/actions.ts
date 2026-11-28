@@ -103,9 +103,8 @@ export async function updateActivitySettingsAction(
   patch: Partial<ActivitySettings>,
 ): Promise<SaveRefusal | null> {
   const headers = await authHeaders();
-  const activities = await Content.listActivities({ courseId }, headers);
-  const activity = activities.find((a) => a.id === activityId && a.moduleId === moduleId);
-  if (!activity) throw new Error("Activity not found");
+  const activity = await Content.getActivity({ courseId, activityId }, headers);
+  if (activity.moduleId !== moduleId) throw new Error("Activity not found");
 
   const settings: ActivitySettings = {
     ...((activity.settings ?? {}) as ActivitySettings),
@@ -140,9 +139,8 @@ export async function setActivityPublishedAction(
   published: boolean,
 ): Promise<void> {
   const headers = await authHeaders();
-  const activities = await Content.listActivities({ courseId }, headers);
-  const activity = activities.find((a) => a.id === activityId && a.moduleId === moduleId);
-  if (!activity) throw new Error("Activity not found");
+  const activity = await Content.getActivity({ courseId, activityId }, headers);
+  if (activity.moduleId !== moduleId) throw new Error("Activity not found");
 
   const settings: ActivitySettings = {
     ...((activity.settings ?? {}) as ActivitySettings),

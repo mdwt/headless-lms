@@ -7,10 +7,9 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "@/components/data-table/data-table";
 import { useDataTable } from "@/components/data-table/use-data-table";
 import { GrantAccessButton } from "@/components/grant-access-button";
-import type { LiteStudent } from "@/components/grant-access-dialog";
 import { NameAvatar } from "@/components/ui/avatar";
 import { RoleBadge } from "@/components/status-badge";
-import { fullName } from "@/lib/format";
+import { personLines } from "@/lib/format";
 import type { CommunityMember, ListParams } from "@/lib/api/types";
 
 const columns: ColumnDef<CommunityMember, unknown>[] = [
@@ -21,12 +20,13 @@ const columns: ColumnDef<CommunityMember, unknown>[] = [
     enableHiding: false,
     cell: ({ row }) => {
       const member = row.original;
+      const person = personLines(member, "Member");
       return (
         <div className="flex min-w-0 items-center gap-3">
-          <NameAvatar name={fullName(member)} image={member.image} className="size-8" />
+          <NameAvatar name={person.name} image={member.image} className="size-8" />
           <div className="flex min-w-0 flex-col">
-            <span className="truncate font-medium text-ink">{fullName(member)}</span>
-            <span className="truncate text-ink-4">{member.email}</span>
+            <span className="truncate font-medium text-ink">{person.name}</span>
+            {person.email ? <span className="truncate text-ink-4">{person.email}</span> : null}
           </div>
         </div>
       );
@@ -54,14 +54,12 @@ function CommunityMembersTableInner({
   rows,
   total,
   params,
-  grantCandidates,
   canGrant,
 }: {
   communityId: string;
   rows: CommunityMember[];
   total: number;
   params: ListParams;
-  grantCandidates: LiteStudent[];
   canGrant: boolean;
 }) {
   const router = useRouter();
@@ -75,12 +73,7 @@ function CommunityMembersTableInner({
           Everyone with access to this community, granted directly or through a bundle.
         </p>
         {canGrant && (
-          <GrantAccessButton
-            contentId={communityId}
-            contentNoun="community"
-            students={grantCandidates}
-            variant="secondary"
-          />
+          <GrantAccessButton contentId={communityId} contentNoun="community" variant="secondary" />
         )}
       </div>
       <DataTable<CommunityMember>
@@ -106,7 +99,6 @@ export function CommunityMembersTable(props: {
   rows: CommunityMember[];
   total: number;
   params: ListParams;
-  grantCandidates: LiteStudent[];
   canGrant: boolean;
 }) {
   return (

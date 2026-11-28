@@ -9,11 +9,11 @@ import {
   count,
   asc,
   desc,
-  ilike,
   or,
   inArray,
   gt,
   lt,
+  getTableColumns,
   type SQL,
   type AnyColumn,
 } from "drizzle-orm";
@@ -28,6 +28,9 @@ import type {
   Community,
   CommunityDigest,
   CommunityStatus,
+  CommunityWithBundles,
+  BundleListItem,
+  ContentListItem,
   ContentRepository,
   Course,
   CourseSettings,
@@ -51,6 +54,7 @@ import type {
   ListEventsQuery,
   ListBundlesQuery,
   ListCommunitiesQuery,
+  ListContentQuery,
   ListCoursesQuery,
   ListDownloadsQuery,
   Module,
@@ -67,6 +71,7 @@ import type {
   UpdateDownloadInput,
   UpdateSpaceInput,
 } from "@headless-lms/core/content";
+import type { ContentType } from "@headless-lms/core/types";
 import {
   communitySettingsDefaults,
   courseSettingsDefaults,
@@ -93,8 +98,8 @@ import {
   spaces,
 } from "../schema/content.js";
 import { settings } from "../schema/settings.js";
-import { posts } from "../schema/discussion.js";
-import { deepMerge } from "./settings.js";
+import { deepMerge } from "./deep-merge.js";
+import { contains } from "./contains.js";
 import { genId } from "@headless-lms/core/shared/id";
 import type { Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";
@@ -112,6 +117,18 @@ function refusedLink(err: unknown): ConflictError | undefined {
   const missing = pg.detail?.match(MISSING_ASSET_DETAIL)?.[1];
   const message = missing ? `${LIBRARY_ONLY}. Not available: ${missing}` : LIBRARY_ONLY;
   return Object.assign(new ConflictError(message), { cause: err });
+}
+
+const POST_TOPIC_FK = "posts_org_id_space_id_topic_id_space_topics_org_id_space_id_id_";
+
+function topicInUse(err: unknown): ConflictError | undefined {
+  const pg = pgErrorFields(err);
+  if (pg?.code !== "23503" || pg.constraint !== POST_TOPIC_FK) {
+    return undefined;
+  }
+  return Object.assign(new ConflictError("A topic used by a post cannot be removed"), {
+    cause: err,
+  });
 }
 
 // A course's settings live in the shared `settings` table (namespace
@@ -231,6 +248,20 @@ const bundleSortColumns: Record<string, AnyColumn | SQL> = {
   updatedAt: bundles.updatedAt,
 };
 
+function keyedActivitySettings(settingsKeys: string[]) {
+  const keys = sql`array[${sql.join(
+    settingsKeys.map((key) => sql`${key}`),
+    sql`, `,
+  )}]::text[]`;
+  return sql<Activity["settings"]>`(
+    select coalesce(jsonb_object_agg(kv.key, kv.value), '{}'::jsonb)
+    from jsonb_each(
+      case when jsonb_typeof(${activities.settings}) = 'object' then ${activities.settings} else '{}'::jsonb end
+    ) as kv
+    where kv.key = any(${keys})
+  )`;
+}
+
 export class DrizzleContentRepository implements ContentRepository {
   constructor(
     private readonly db: DbExecutor,
@@ -241,6 +272,112 @@ export class DrizzleContentRepository implements ContentRepository {
    *  nests as a savepoint inside the surrounding transaction. */
   private tx<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
     return (this.db as NodePgDatabase).transaction(fn);
+  }
+
+  async contentTypeOf(orgId: string, contentId: string): Promise<ContentType | null> {
+    const [row] = await this.db
+      .select({ type: contentItems.type })
+      .from(contentItems)
+      .where(and(eq(contentItems.orgId, orgId), eq(contentItems.id, contentId)))
+      .limit(1);
+    return (row?.type as ContentType | undefined) ?? null;
+  }
+
+  async assetsInUse(orgId: string, assetIds: string[]): Promise<string[]> {
+    if (assetIds.length === 0) {
+      return [];
+    }
+    const result = await this.db.execute(sql`
+      with ids as (select unnest(${sql.param(assetIds)}::text[]) as id)
+      select t.asset_id from activity_assets t join ids on ids.id = t.asset_id where t.org_id = ${orgId}
+      union select t.asset_id from download_assets t join ids on ids.id = t.asset_id where t.org_id = ${orgId}
+      union select t.asset_id from event_assets t join ids on ids.id = t.asset_id where t.org_id = ${orgId}
+      union select t.thumbnail_asset_id from courses t join ids on ids.id = t.thumbnail_asset_id where t.org_id = ${orgId}
+      union select t.thumbnail_asset_id from downloads t join ids on ids.id = t.thumbnail_asset_id where t.org_id = ${orgId}
+      union select t.thumbnail_asset_id from communities t join ids on ids.id = t.thumbnail_asset_id where t.org_id = ${orgId}
+      union select t.thumbnail_asset_id from events t join ids on ids.id = t.thumbnail_asset_id where t.org_id = ${orgId}
+      union select ids.id from spaces t join ids on ids.id in (t.cover_asset_id, t.background_asset_id, t.icon_asset_id) where t.org_id = ${orgId}
+    `);
+    return (result.rows as { asset_id: string }[]).map((row) => row.asset_id);
+  }
+
+  async listContentTitles(
+    orgId: string,
+    query: { ids?: string[]; search?: string; type?: (ContentType | "bundle")[] },
+  ): Promise<{ id: string; type: ContentType | "bundle"; title: string }[]> {
+    if (query.ids?.length === 0 || query.type?.length === 0) {
+      return [];
+    }
+    const among = (column: AnyColumn) =>
+      query.ids ? sql`and ${column} = any(${sql.param(query.ids)}::text[])` : sql``;
+    const itemTypes = query.type?.filter((type) => type !== "bundle");
+    const parts: SQL[] = [];
+    if (!itemTypes || itemTypes.length > 0) {
+      parts.push(sql`select ${contentItems.id} as id, ${contentItems.type}::text as type,
+          coalesce(${courses.title}, ${downloads.title}, ${communities.title}, ${events.title}, '') as title
+        from ${contentItems}
+        left join ${courses} on ${courses.orgId} = ${contentItems.orgId} and ${courses.id} = ${contentItems.id}
+        left join ${downloads} on ${downloads.orgId} = ${contentItems.orgId} and ${downloads.id} = ${contentItems.id}
+        left join ${communities} on ${communities.orgId} = ${contentItems.orgId} and ${communities.id} = ${contentItems.id}
+        left join ${events} on ${events.orgId} = ${contentItems.orgId} and ${events.id} = ${contentItems.id}
+        where ${contentItems.orgId} = ${orgId} ${among(contentItems.id)}
+          ${itemTypes ? sql`and ${contentItems.type}::text = any(${sql.param(itemTypes)}::text[])` : sql``}`);
+    }
+    if (!query.type || query.type.includes("bundle")) {
+      parts.push(sql`select ${bundles.id} as id, 'bundle' as type, ${bundles.name} as title
+        from ${bundles}
+        where ${bundles.orgId} = ${orgId} ${among(bundles.id)}`);
+    }
+    const search = query.search?.trim();
+    const result = await this.db.execute(
+      sql`select id, type, title from (${sql.join(parts, sql` union all `)}) as titles
+        ${search ? sql`where ${contains(sql`title`, search)}` : sql``}
+        order by lower(title), id`,
+    );
+    return result.rows as { id: string; type: ContentType | "bundle"; title: string }[];
+  }
+
+  async listContent(
+    orgId: string,
+    query: ListContentQuery,
+    scopes: { type: ContentType; ids?: string[] }[],
+  ): Promise<Page<ContentListItem>> {
+    const page = { page: query.page, pageSize: query.pageSize };
+    if (scopes.length === 0 || query.ids?.length === 0) {
+      return { rows: [], total: 0, ...page };
+    }
+    const tables: Record<
+      ContentType,
+      typeof courses | typeof downloads | typeof communities | typeof events
+    > = { course: courses, download: downloads, community: communities, event: events };
+    const search = query.search?.trim();
+    const parts = scopes.map(({ type, ids }) => {
+      const table = tables[type];
+      const conditions: SQL[] = [eq(table.orgId, orgId)];
+      if (ids) {
+        conditions.push(inArray(table.id, ids));
+      }
+      if (query.ids) {
+        conditions.push(inArray(table.id, query.ids));
+      }
+      if (search) {
+        conditions.push(contains(table.title, search));
+      }
+      return sql`select ${table.id} as id, ${type}::text as type, ${table.title} as title, ${table.status}::text as status from ${table} where ${and(...conditions)}`;
+    });
+    const content = sql.join(parts, sql` union all `);
+    const direction = query.sort === "-title" ? sql`desc` : sql`asc`;
+    const [rows, totals] = await Promise.all([
+      this.db.execute(
+        sql`select id, type, title, status from (${content}) as content order by lower(title) ${direction}, id ${direction} limit ${query.pageSize} offset ${(query.page - 1) * query.pageSize}`,
+      ),
+      this.db.execute(sql`select cast(count(*) as int) as total from (${content}) as content`),
+    ]);
+    return {
+      rows: rows.rows as ContentListItem[],
+      total: (totals.rows[0] as { total: number } | undefined)?.total ?? 0,
+      ...page,
+    };
   }
 
   async listCourses(orgId: string, query: ListCoursesQuery, ids?: string[]): Promise<Page<Course>> {
@@ -260,8 +397,7 @@ export class DrizzleContentRepository implements ContentRepository {
 
     const search = query.search?.trim();
     if (search) {
-      const like = `%${search}%`;
-      const match = or(ilike(courses.title, like), ilike(courses.category, like));
+      const match = or(contains(courses.title, search), contains(courses.category, search));
       if (match) {
         conditions.push(match);
       }
@@ -406,7 +542,18 @@ export class DrizzleContentRepository implements ContentRepository {
     return this.tx((tx) => this.listModules(tx, orgId, courseId));
   }
 
-  async listActivitiesForCourse(orgId: string, courseId: string): Promise<Activity[]> {
+  async listActivitiesForCourse(
+    orgId: string,
+    courseId: string,
+    settingsKeys?: string[],
+  ): Promise<Activity[]> {
+    if (settingsKeys) {
+      return this.db
+        .select({ ...getTableColumns(activities), settings: keyedActivitySettings(settingsKeys) })
+        .from(activities)
+        .where(and(eq(activities.orgId, orgId), eq(activities.courseId, courseId)))
+        .orderBy(activities.moduleId, activities.seq);
+    }
     return this.db
       .select()
       .from(activities)
@@ -414,8 +561,31 @@ export class DrizzleContentRepository implements ContentRepository {
       .orderBy(activities.moduleId, activities.seq);
   }
 
+  async listActivities(
+    orgId: string,
+    filter: { courseIds?: string[]; ids?: string[] },
+    settingsKeys: string[],
+  ): Promise<Activity[]> {
+    const conditions: SQL[] = [eq(activities.orgId, orgId)];
+    if (filter.courseIds) {
+      conditions.push(inArray(activities.courseId, filter.courseIds));
+    }
+    if (filter.ids) {
+      conditions.push(inArray(activities.id, filter.ids));
+    }
+    return this.db
+      .select({ ...getTableColumns(activities), settings: keyedActivitySettings(settingsKeys) })
+      .from(activities)
+      .where(and(...conditions))
+      .orderBy(activities.courseId, activities.moduleId, activities.seq);
+  }
+
   // Bare join-table rows; the activities join only scopes them to the course.
-  async listActivityAssetsForCourse(orgId: string, courseId: string): Promise<ActivityAsset[]> {
+  async listActivityAssetsForCourse(
+    orgId: string,
+    courseId: string,
+    activityId?: string,
+  ): Promise<ActivityAsset[]> {
     return this.db
       .select({
         orgId: activityAssets.orgId,
@@ -434,7 +604,13 @@ export class DrizzleContentRepository implements ContentRepository {
           eq(activities.id, activityAssets.activityId),
         ),
       )
-      .where(and(eq(activityAssets.orgId, orgId), eq(activities.courseId, courseId)))
+      .where(
+        and(
+          eq(activityAssets.orgId, orgId),
+          eq(activities.courseId, courseId),
+          activityId ? eq(activityAssets.activityId, activityId) : undefined,
+        ),
+      )
       .orderBy(activityAssets.activityId, activityAssets.seq);
   }
 
@@ -740,8 +916,7 @@ export class DrizzleContentRepository implements ContentRepository {
 
     const search = query.search?.trim();
     if (search) {
-      const like = `%${search}%`;
-      const match = or(ilike(downloads.title, like), ilike(downloads.category, like));
+      const match = or(contains(downloads.title, search), contains(downloads.category, search));
       if (match) {
         conditions.push(match);
       }
@@ -986,7 +1161,7 @@ export class DrizzleContentRepository implements ContentRepository {
     }
     const search = query.search?.trim();
     if (search) {
-      conditions.push(ilike(events.title, `%${search}%`));
+      conditions.push(contains(events.title, search));
     }
     const where = and(...conditions);
 
@@ -1224,12 +1399,12 @@ export class DrizzleContentRepository implements ContentRepository {
 
   // --- bundles ----------------------------------------------------------
 
-  async listBundles(orgId: string, query: ListBundlesQuery): Promise<Page<Bundle>> {
+  async listBundles(orgId: string, query: ListBundlesQuery): Promise<Page<BundleListItem>> {
     const conditions: SQL[] = [eq(bundles.orgId, orgId)];
 
     const search = query.search?.trim();
     if (search) {
-      conditions.push(ilike(bundles.name, `%${search}%`));
+      conditions.push(contains(bundles.name, search));
     }
 
     const where = and(...conditions);
@@ -1252,14 +1427,67 @@ export class DrizzleContentRepository implements ContentRepository {
       .select()
       .from(bundles)
       .where(where)
-      .orderBy(orderBy)
+      .orderBy(orderBy, asc(bundles.id))
       .limit(query.pageSize)
       .offset((query.page - 1) * query.pageSize);
 
-    const [totalRow] = await this.db.select({ value: count() }).from(bundles).where(where);
+    const [[totalRow], items] = await Promise.all([
+      this.db.select({ value: count() }).from(bundles).where(where),
+      rows.length === 0
+        ? Promise.resolve([])
+        : this.db
+            .select({
+              bundleId: bundleItems.bundleId,
+              contentId: bundleItems.contentId,
+              type: contentItems.type,
+              title: sql<string>`coalesce(${courses.title}, ${downloads.title}, ${communities.title}, ${events.title})`,
+            })
+            .from(bundleItems)
+            .innerJoin(
+              contentItems,
+              and(
+                eq(contentItems.orgId, bundleItems.orgId),
+                eq(contentItems.id, bundleItems.contentId),
+              ),
+            )
+            .leftJoin(
+              courses,
+              and(eq(courses.orgId, bundleItems.orgId), eq(courses.id, bundleItems.contentId)),
+            )
+            .leftJoin(
+              downloads,
+              and(eq(downloads.orgId, bundleItems.orgId), eq(downloads.id, bundleItems.contentId)),
+            )
+            .leftJoin(
+              communities,
+              and(
+                eq(communities.orgId, bundleItems.orgId),
+                eq(communities.id, bundleItems.contentId),
+              ),
+            )
+            .leftJoin(
+              events,
+              and(eq(events.orgId, bundleItems.orgId), eq(events.id, bundleItems.contentId)),
+            )
+            .where(
+              and(
+                eq(bundleItems.orgId, orgId),
+                inArray(
+                  bundleItems.bundleId,
+                  rows.map((row) => row.id),
+                ),
+              ),
+            )
+            .orderBy(asc(bundleItems.createdAt), asc(bundleItems.contentId)),
+    ]);
 
     return {
-      rows,
+      rows: rows.map((row) => ({
+        ...row,
+        items: items
+          .filter((item) => item.bundleId === row.id)
+          .map(({ contentId, type, title }) => ({ contentId, type, title })),
+      })),
       total: totalRow?.value ?? 0,
       page: query.page,
       pageSize: query.pageSize,
@@ -1343,6 +1571,59 @@ export class DrizzleContentRepository implements ContentRepository {
       .orderBy(asc(bundleItems.createdAt));
   }
 
+  async findBundleItems(
+    orgId: string,
+    query: { bundleIds?: string[]; contentIds?: string[] },
+  ): Promise<BundleItem[]> {
+    if (query.bundleIds?.length === 0 || query.contentIds?.length === 0) {
+      return [];
+    }
+    return this.db
+      .select()
+      .from(bundleItems)
+      .where(
+        and(
+          eq(bundleItems.orgId, orgId),
+          query.bundleIds
+            ? sql`${bundleItems.bundleId} = any(${sql.param(query.bundleIds)}::text[])`
+            : undefined,
+          query.contentIds
+            ? sql`${bundleItems.contentId} = any(${sql.param(query.contentIds)}::text[])`
+            : undefined,
+        ),
+      )
+      .orderBy(asc(bundleItems.bundleId), asc(bundleItems.contentId));
+  }
+
+  async listCommunitiesWithBundles(
+    orgIds: string[],
+    query: { ids?: string[]; status?: CommunityStatus },
+  ): Promise<CommunityWithBundles[]> {
+    if (orgIds.length === 0 || query.ids?.length === 0) {
+      return [];
+    }
+    return this.db
+      .select({
+        orgId: communities.orgId,
+        id: communities.id,
+        status: communities.status,
+        bundleIds: sql<string[]>`array(
+          select bi.bundle_id from bundle_items bi
+          where bi.org_id = "communities"."org_id" and bi.content_id = "communities"."id"
+          order by bi.bundle_id
+        )`,
+      })
+      .from(communities)
+      .where(
+        and(
+          sql`${communities.orgId} = any(${sql.param(orgIds)}::text[])`,
+          query.ids ? sql`${communities.id} = any(${sql.param(query.ids)}::text[])` : undefined,
+          query.status ? eq(communities.status, query.status) : undefined,
+        ),
+      )
+      .orderBy(asc(communities.orgId), asc(communities.id));
+  }
+
   /** Assert the bundle exists in the org; throw otherwise. */
   private async assertBundle(orgId: string, bundleId: string): Promise<void> {
     const [row] = await this.db
@@ -1410,8 +1691,10 @@ export class DrizzleContentRepository implements ContentRepository {
     }
     const search = query.search?.trim();
     if (search) {
-      const like = `%${search}%`;
-      const match = or(ilike(communities.title, like), ilike(communities.description, like));
+      const match = or(
+        contains(communities.title, search),
+        contains(communities.description, search),
+      );
       if (match) {
         conditions.push(match);
       }
@@ -1558,11 +1841,26 @@ export class DrizzleContentRepository implements ContentRepository {
     return this.findCommunityById(orgId, id);
   }
 
-  private async patchSettings(
+  async findSettings(orgId: string, scopeId: string): Promise<Record<string, unknown> | null> {
+    const [row] = await this.db
+      .select({ value: settings.value })
+      .from(settings)
+      .where(
+        and(
+          eq(settings.orgId, orgId),
+          eq(settings.namespace, SETTINGS_NAMESPACE),
+          eq(settings.scopeId, scopeId),
+        ),
+      )
+      .limit(1);
+    return row?.value ?? null;
+  }
+
+  async patchSettings(
     orgId: string,
     scopeId: string,
-    patch: object,
-  ): Promise<Setting["value"]> {
+    patch: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
     const key = and(
       eq(settings.orgId, orgId),
       eq(settings.namespace, SETTINGS_NAMESPACE),
@@ -1782,9 +2080,13 @@ export class DrizzleContentRepository implements ContentRepository {
       }
       const removed = existing.filter((topic) => !kept.has(topic.id)).map((topic) => topic.id);
       if (removed.length) {
-        await tx
-          .delete(spaceTopics)
-          .where(and(eq(spaceTopics.orgId, orgId), inArray(spaceTopics.id, removed)));
+        try {
+          await tx
+            .delete(spaceTopics)
+            .where(and(eq(spaceTopics.orgId, orgId), inArray(spaceTopics.id, removed)));
+        } catch (err) {
+          throw topicInUse(err) ?? err;
+        }
       }
       for (let seq = 0; seq < input.topics.length; seq++) {
         const topic = input.topics[seq]!;
@@ -1803,30 +2105,6 @@ export class DrizzleContentRepository implements ContentRepository {
       throw new NotFoundError("Space", spaceId);
     }
     return space;
-  }
-
-  async topicsInUse(orgId: string, spaceId: string, topicIds: string[]): Promise<string[]> {
-    if (topicIds.length === 0) {
-      return [];
-    }
-    await this.db
-      .select({ id: spaceTopics.id })
-      .from(spaceTopics)
-      .where(
-        and(
-          eq(spaceTopics.orgId, orgId),
-          eq(spaceTopics.spaceId, spaceId),
-          inArray(spaceTopics.id, topicIds),
-        ),
-      )
-      .for("update");
-    const rows = await this.db
-      .selectDistinct({ topicId: posts.topicId })
-      .from(posts)
-      .where(
-        and(eq(posts.orgId, orgId), eq(posts.spaceId, spaceId), inArray(posts.topicId, topicIds)),
-      );
-    return rows.flatMap((row) => (row.topicId ? [row.topicId] : []));
   }
 
   async addSpaceLink(orgId: string, spaceId: string, contentId: string): Promise<SpaceDetail> {
@@ -1917,9 +2195,24 @@ export class DrizzleContentRepository implements ContentRepository {
       .from(spaceTopics)
       .where(and(eq(spaceTopics.orgId, orgId), inArray(spaceTopics.spaceId, ids)))
       .orderBy(asc(spaceTopics.seq));
+    const linked = (
+      table: typeof courses | typeof downloads | typeof communities | typeof events,
+    ) => and(eq(table.orgId, spaceLinks.orgId), eq(table.id, spaceLinks.contentId));
     const links = await this.db
-      .select()
+      .select({
+        ...getTableColumns(spaceLinks),
+        type: contentItems.type,
+        title: sql<string>`coalesce(${courses.title}, ${downloads.title}, ${communities.title}, ${events.title})`,
+      })
       .from(spaceLinks)
+      .innerJoin(
+        contentItems,
+        and(eq(contentItems.orgId, spaceLinks.orgId), eq(contentItems.id, spaceLinks.contentId)),
+      )
+      .leftJoin(courses, linked(courses))
+      .leftJoin(downloads, linked(downloads))
+      .leftJoin(communities, linked(communities))
+      .leftJoin(events, linked(events))
       .where(and(eq(spaceLinks.orgId, orgId), inArray(spaceLinks.spaceId, ids)))
       .orderBy(asc(spaceLinks.seq));
     return rows.map((space) => ({

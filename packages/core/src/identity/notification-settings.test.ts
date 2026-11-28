@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NotificationSettingsServiceImpl } from './notification-settings.js';
-import type { NotificationSettingsRepository, SettingKey } from './ports.js';
+import type { IdentityRepository, SettingKey } from './ports.js';
 import { NotFoundError, ValidationError } from '../shared/errors.js';
 import { actorWith } from '../organizations/index.js';
 import type { NotificationCategory, StoredSetting } from '../types/index.js';
@@ -48,15 +48,15 @@ function sameKey(row: Row, key: SettingKey): boolean {
 function harness(options: { canOpen?: boolean } = {}) {
   const rows: Row[] = [];
   const orgUserOf: Record<string, string> = { usr_sarah: 'ou_sarah', usr_james: 'ou_james' };
-  const repo: NotificationSettingsRepository = {
-    forUsers: async (_orgId, userIds, communityId, categories) =>
+  const repo: Pick<IdentityRepository, 'findSettings' | 'applySettings' | 'findSwitchedOn'> = {
+    findSettings: async (_orgId, userIds, communityId, categories) =>
       rows.filter(
         (row) =>
           userIds.includes(row.userId) &&
           row.communityId === communityId &&
           (categories === null || categories.includes(row.category)),
       ),
-    apply: async (_orgId, userId, upserts, deletes) => {
+    applySettings: async (_orgId, userId, upserts, deletes) => {
       for (const key of deletes) {
         const index = rows.findIndex((row) => row.userId === userId && sameKey(row, key));
         if (index >= 0) {
@@ -72,7 +72,7 @@ function harness(options: { canOpen?: boolean } = {}) {
         }
       }
     },
-    switchedOn: async (_orgId, communityId, category, spaceId) => [
+    findSwitchedOn: async (_orgId, communityId, category, spaceId) => [
       ...new Set(
         rows
           .filter(
@@ -82,7 +82,7 @@ function harness(options: { canOpen?: boolean } = {}) {
               row.category === category &&
               (row.spaceId === null || row.spaceId === spaceId),
           )
-          .map((row) => orgUserOf[row.userId]!),
+          .map((row) => row.userId),
       ),
     ],
   };
@@ -93,6 +93,10 @@ function harness(options: { canOpen?: boolean } = {}) {
       orgList: async () => ORG,
     },
     access: { canOpen: async () => options.canOpen ?? true },
+    orgUsers: {
+      getOrgUsersByUserIds: async (_orgId, userIds) =>
+        userIds.map((userId) => ({ id: orgUserOf[userId]!, userId })),
+    },
     channels: { list: () => ['inApp', 'email', 'push'] },
   });
   return { service, rows };
@@ -217,9 +221,14 @@ describe('notification settings', () => {
 
   it('refuses a channel the category offers that the deployment does not have', async () => {
     const configuredWithoutPush = new NotificationSettingsServiceImpl({
-      repo: { forUsers: async () => [], apply: async () => {}, switchedOn: async () => [] },
+      repo: {
+        findSettings: async () => [],
+        applySettings: async () => {},
+        findSwitchedOn: async () => [],
+      },
       categories: { communityList: async () => COMMUNITY, orgList: async () => ORG },
       access: { canOpen: async () => true },
+      orgUsers: { getOrgUsersByUserIds: async () => [] },
       channels: { list: () => ['inApp', 'email'] },
     });
     await expect(

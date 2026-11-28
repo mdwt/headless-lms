@@ -4,7 +4,7 @@ import { parseListParams } from "@/lib/table/parse-list-params";
 
 import { EntitlementsTable } from "./entitlements-table";
 
-// Entitlements list page: reads URL params, fetches the page plus grant-form lookup lists server-side.
+// Entitlements list page: reads URL params and fetches the page server-side.
 export default async function EntitlementsPage({
   searchParams,
 }: {
@@ -18,20 +18,7 @@ export default async function EntitlementsPage({
     initialSort: [{ id: "grantedAt", desc: true }],
   });
 
-  const [{ rows, total }, students, content] = await Promise.all([
-    serverApi.listEntitlements(params),
-    canGrant ? serverApi.studentsLite() : Promise.resolve([]),
-    canGrant ? serverApi.contentLite(permissions) : Promise.resolve([]),
-  ]);
+  const { rows, total } = await serverApi.listEntitlements(params);
 
-  return (
-    <EntitlementsTable
-      rows={rows}
-      total={total}
-      params={params}
-      students={students}
-      content={content}
-      canGrant={canGrant}
-    />
-  );
+  return <EntitlementsTable rows={rows} total={total} params={params} canGrant={canGrant} />;
 }

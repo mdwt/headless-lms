@@ -14,3 +14,4 @@ export * from "./automations.js";
 export * from "./settings.js";
 export * from "./discussion.js";
 export * from "./roles.js";
+export * from "./reporting.js";

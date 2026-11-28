@@ -63,6 +63,7 @@ const ENTITLEMENT = {
   source: 'manual',
   grantedAt: new Date('2026-01-01T00:00:00Z'),
   expiresAt: null,
+  revokedAt: null,
   createdAt: new Date('2026-01-01T00:00:00Z'),
   updatedAt: new Date('2026-01-01T00:00:00Z'),
 };
@@ -593,8 +594,8 @@ describe('executeAction fan-out', () => {
     });
 
   it('emails everyone after a rejected address and records who failed', async () => {
-    const send = vi.fn(async (to: string) => {
-      if (to === 'ou_2@example.com') {
+    const send = vi.fn(async (to: { email: string; orgUserId: string | null }) => {
+      if (to.email === 'ou_2@example.com') {
         throw new Error('address rejected');
       }
     });

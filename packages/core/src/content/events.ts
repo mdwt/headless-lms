@@ -12,6 +12,7 @@ import {
   idSchema,
   moduleSchema,
   spaceDetailSchema,
+  spaceLinkViewSchema,
 } from '../types/schemas/index.js';
 import { defineEvent, type EventOf, type EventOfValues } from '../shared/ports.js';
 
@@ -114,6 +115,10 @@ const eventStartingSoonSchema = z
 const publicDownloadAssets = z.object({
   downloadId: idSchema,
   assets: z.array(publicDownloadAsset),
+});
+
+const eventSpaceSchema = spaceDetailSchema.extend({
+  links: z.array(spaceLinkViewSchema.partial({ type: true, title: true })),
 });
 
 export const contentEvents = {
@@ -301,26 +306,26 @@ export const contentEvents = {
   spaceCreated: defineEvent({
     type: 'content.community.space.created',
     version: 1,
-    data: spaceDetailSchema,
-    publicData: spaceDetailSchema,
+    data: eventSpaceSchema,
+    publicData: eventSpaceSchema,
   }),
   spaceUpdated: defineEvent({
     type: 'content.community.space.updated',
     version: 1,
-    data: spaceDetailSchema,
-    publicData: spaceDetailSchema,
+    data: eventSpaceSchema,
+    publicData: eventSpaceSchema,
   }),
   spaceDeleted: defineEvent({
     type: 'content.community.space.deleted',
     version: 1,
-    data: spaceDetailSchema,
-    publicData: spaceDetailSchema,
+    data: eventSpaceSchema,
+    publicData: eventSpaceSchema,
   }),
   spacesReordered: defineEvent({
     type: 'content.community.spaces.reordered',
     version: 1,
-    data: z.array(spaceDetailSchema),
-    publicData: z.array(spaceDetailSchema),
+    data: z.array(eventSpaceSchema),
+    publicData: z.array(eventSpaceSchema),
   }),
 };
 

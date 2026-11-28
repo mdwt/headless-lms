@@ -78,8 +78,41 @@ export const CommunityMember = OrgUserProfileSchema.extend({
 });
 type _CommunityMemberMatches = Matches<DomainCommunityMember, z.infer<typeof CommunityMember>> &
   Matches<z.infer<typeof CommunityMember>, DomainCommunityMember>;
-export const CommunityMembersQuery = PageQuery.extend({ search: z.string().trim().optional() });
+export const CommunityMembersQuery = PageQuery.extend({
+  search: z.string().trim().optional(),
+  notInSpace: z
+    .string()
+    .optional()
+    .describe(
+      'Only members who can still be placed in this space: no open place in it, and not opening every space.',
+    ),
+});
 export const CommunityMembersPage = paginated(CommunityMember);
+
+const SpacePlacementStatus = z.enum(['requested', 'invited', 'active', 'revoked']);
+export const SpaceRosterQuery = PageQuery.extend({
+  search: z.string().trim().optional(),
+  status: SpacePlacementStatus.optional().describe('Only placements with this status.'),
+});
+export const SpaceRosterEntry = OrgUserProfileSchema.extend({
+  placementId: z.string().describe("The id of the person's place in the space."),
+  status: SpacePlacementStatus,
+  source: z.enum(['request', 'invite', 'manual']),
+  createdAt: z.string(),
+  updatedAt: z
+    .string()
+    .describe('When the place last changed, such as when a request was approved.'),
+});
+export const SpaceRosterPage = paginated(SpaceRosterEntry).extend({
+  counts: z
+    .object({
+      requested: z.number().int(),
+      invited: z.number().int(),
+      active: z.number().int(),
+      revoked: z.number().int(),
+    })
+    .describe('Places per status among those the search matches, whatever `status` is.'),
+});
 
 export const DirectoryEntry = z.object({
   orgUserId: z.string(),

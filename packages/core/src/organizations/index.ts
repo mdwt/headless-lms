@@ -14,8 +14,10 @@ export type { ActorShape } from './testing.js';
 
 export type {
   OrganizationService,
-  MembersRepository,
   TeamRow,
+  TeamQuery,
+  OrgUsersQuery,
+  ContentItemReader,
   OrgAdmin,
   ApiKeys,
   Accounts,
@@ -35,7 +37,6 @@ export type {
   AuthHeaders,
   AuthOrganization,
   OrganizationsRepository,
-  RolesRepository,
   ActorFacts,
   CallerFacts,
   ResolvedCaller,
@@ -46,16 +47,24 @@ export type {
   AppLookup,
   LinkDomain,
 } from './ports.js';
-export type { Organization, OrganizationMetadata, OrgUser, Invite } from './model.js';
+export type {
+  Organization,
+  OrganizationMetadata,
+  OrgUser,
+  OrgUserProfile,
+  Invite,
+} from './model.js';
 export { InviteError, OrganizationRuleError } from './members.js';
 export type {
   AssignmentView,
+  RoleHolder,
   CreateRoleInput,
   InviteDetails,
   ItemRole,
   Member,
   MemberStatus,
   MembersQuery,
+  OrgUserIdsQuery,
   Page,
   RoleView,
   UpdateRoleInput,

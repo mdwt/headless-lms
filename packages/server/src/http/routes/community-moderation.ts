@@ -23,7 +23,11 @@ import {
   SpaceMember,
   SpaceMemberParam,
   SpaceMembersPage,
+  SpaceRosterPage,
+  SpaceRosterQuery,
   SpaceQueue,
+  CommunityQueue,
+  CommunityQueueQuery,
   refusals,
 } from '../schemas/index.js';
 
@@ -67,6 +71,29 @@ export async function communityModerationRoutes(
     handler: async (req) => {
       const actor = await resolveActor(container, req);
       return container.entitlements.listSpaceMembers(
+        req.params.communityId,
+        req.params.spaceId,
+        req.query,
+        actor,
+      );
+    },
+  });
+
+  r.route({
+    method: 'GET',
+    url: '/api/communities/:communityId/spaces/:spaceId/roster',
+    schema: {
+      operationId: 'listCommunitySpaceRoster',
+      tags,
+      summary: "List a space's members, requests and invitations with their people",
+      description: `Requires \`communities:moderate\` on the community. Every place in the space with the person's name, email and photo, paged in the order they were created, searched by name or email and filtered by status. People who open every space of the community through their role are not listed. 404 when the community has no such space.`,
+      params: CommunitySpaceParam,
+      querystring: SpaceRosterQuery,
+      response: { 200: SpaceRosterPage, ...refusals(403, 404) },
+    },
+    handler: async (req) => {
+      const actor = await resolveActor(container, req);
+      return container.reporting.admin.spaceRoster(
         req.params.communityId,
         req.params.spaceId,
         req.query,
@@ -196,13 +223,35 @@ export async function communityModerationRoutes(
       operationId: 'getCommunitySpaceQueue',
       tags,
       summary: 'The moderation queue of a space',
-      description: `Requires \`communities:moderate\`. Posts awaiting review, and the open flags on posts and on comments in the space. Each list holds at most the 100 oldest entries: pending posts by creation, flags by when they were raised; working the queue brings in the next ones.`,
+      description: `Requires \`communities:moderate\`. Posts awaiting review, the open flags on posts with the posts they are on, and the open flags on comments in the space. Each list holds at most the 100 oldest entries: pending posts by creation, flags by when they were raised; working the queue brings in the next ones.`,
       params: CommunitySpaceParam,
       response: { 200: SpaceQueue, ...refusals(403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
       return container.posts.moderationQueue(req.params.communityId, req.params.spaceId, actor);
+    },
+  });
+
+  r.route({
+    method: 'GET',
+    url: '/api/communities/:communityId/queue',
+    schema: {
+      operationId: 'getCommunityQueue',
+      tags,
+      summary: 'The moderation queue of a community',
+      description: `Requires \`communities:moderate\`. The queue of every space in the community at once: posts awaiting review, the open flags on posts with the posts they are on, and the open flags on comments, each flagged comment naming its space. Each list holds at most \`limit\` of each space's oldest entries (100 by default); \`counts\` gives each space's full numbers.`,
+      params: CommunityIdParam,
+      querystring: CommunityQueueQuery,
+      response: { 200: CommunityQueue, ...refusals(403, 404) },
+    },
+    handler: async (req) => {
+      const actor = await resolveActor(container, req);
+      return container.posts.communityModerationQueue(
+        req.params.communityId,
+        actor,
+        req.query.limit,
+      );
     },
   });
 

@@ -1,6 +1,13 @@
 import type { IdentityRepository, IdentityService, IdentityUnitOfWork } from './ports.js';
 import type { User, UserProfile, UserProfileView } from './model.js';
-import type { MemberActor, RequestedOn, SessionAdmin, UpdateProfileInput } from './ports.js';
+import type {
+  MemberActor,
+  RequestedOn,
+  SessionAdmin,
+  UpdateProfileInput,
+  UserDetails,
+  UserIdsQuery,
+} from './ports.js';
 import type { CreateUserInput, UpdateUserInput } from './types.js';
 import type { Logger } from '../shared/ports.js';
 import { noopLogger } from '../shared/logger.js';
@@ -102,6 +109,33 @@ export class IdentityServiceImpl implements IdentityService {
 
   async getUserById(id: string): Promise<User | null> {
     return this.repo.findUserById(id);
+  }
+
+  async getUsersByIds(ids: string[]): Promise<UserDetails[]> {
+    const unique = [...new Set(ids)];
+    return unique.length > 0 ? this.repo.findUsersByIds(unique) : [];
+  }
+
+  async getUsersByEmails(emails: string[]): Promise<User[]> {
+    const unique = [...new Set(emails.map((email) => email.toLowerCase()))];
+    return unique.length > 0 ? this.repo.findUsersByEmails(unique) : [];
+  }
+
+  async assetsInUse(orgId: string, assetIds: string[]): Promise<string[]> {
+    return assetIds.length > 0 ? this.repo.assetsInUse(orgId, assetIds) : [];
+  }
+
+  async listUserIds(query: UserIdsQuery): Promise<string[]> {
+    const ids = [...new Set(query.ids)];
+    if (ids.length === 0) {
+      return [];
+    }
+    const search = query.search?.trim();
+    return this.repo.findUserIds({
+      ids,
+      ...(search && { search }),
+      ...(query.sort && { sort: query.sort }),
+    });
   }
 
   async sendPasswordReset(input: {

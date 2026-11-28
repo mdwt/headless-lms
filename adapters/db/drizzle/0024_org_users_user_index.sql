@@ -1,0 +1,1 @@
+CREATE INDEX "org_users_user_idx" ON "org_users" USING btree ("user_id");

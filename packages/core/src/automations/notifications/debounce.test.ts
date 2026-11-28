@@ -41,7 +41,6 @@ function fakeReads(
     eventAttendees: async () => [],
     contentLostBy: async () => [],
     activity: async () => null,
-    emailOf: async () => null,
     contentInfo: async () => null,
     message: async () => null,
     postsPublished: async () => [],
@@ -114,7 +113,7 @@ function processorWith(
     settings: { getMany: async () => ({}) },
     devices: { withActiveDevices: async () => [] },
     repo: {
-      insert: vi.fn(async (_o: string, rows: NewNotification[]) => {
+      insertNotifications: vi.fn(async (_o: string, rows: NewNotification[]) => {
         for (const row of rows) {
           if (!notifications.some((stored) => keyOf(stored) === keyOf(row))) {
             notifications.push(row);

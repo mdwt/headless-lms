@@ -3,31 +3,19 @@ import {
   createDb,
   type DatabasePoolOptions,
   DrizzleAssetsRepository,
-  DrizzleAutomationRunsRepository,
   DrizzleAutomationsRepository,
   DrizzleConnectionsRepository,
   DrizzleContentRepository,
   DrizzleCredentialStore,
   DrizzleAdminRepository,
-  DrizzleDigestRunRepository,
-  DrizzleDevicesRepository,
   DrizzleDiscussionRepository,
-  DrizzlePostRepository,
-  DrizzleChatRepository,
   DrizzleEntitlementsRepository,
   DrizzleIdentityRepository,
   DrizzleMemberRepository,
-  DrizzleMembersRepository,
-  DrizzleMentionsRepository,
-  DrizzleNotificationsRepository,
-  DrizzleNotificationSettingsRepository,
   DrizzleOrganizationsRepository,
-  DrizzleRolesRepository,
   DrizzleOutboxAppender,
   DrizzleOutboxStore,
   DrizzleProgressRepository,
-  DrizzleSettingsRepository,
-  DrizzleSubscriptionsRepository,
   DrizzleUnitOfWork,
 } from '@headless-lms/adapter-db';
 import { InMemoryEventBus } from '@headless-lms/adapter-defaults/events';
@@ -121,7 +109,6 @@ import { notificationReads } from './notification-reads.js';
 import { AdminReportServiceImpl } from '@headless-lms/core/reporting/admin';
 import { MemberReportServiceImpl } from '@headless-lms/core/reporting/member';
 import { Mailer, type MailerLookups } from '@headless-lms/core/shared/mailer';
-import { SettingsService } from '@headless-lms/core/shared/settings';
 import { platformKeyCheck, type PlatformConfig, type PlatformKeyCheck } from './platform.js';
 
 import type {
@@ -279,9 +266,6 @@ export interface Container {
   notificationSettings: NotificationSettingsServiceImpl;
   devices: DevicesServiceImpl;
   notificationList: NotificationsServiceImpl;
-  /** Cross-cutting settings store. Not a context — a leaf every context may use;
-   *  inject `settings.for('<namespace>')` into a service, never the service itself. */
-  settings: SettingsService;
   // Reporting read layer (composed cross-context reads; owns no domain rules).
   reporting: {
     admin: AdminReportServiceImpl;
@@ -356,13 +340,11 @@ export async function buildContainer(
     typeof pubsubOption === 'function'
       ? pubsubOption(logger.child({ name: 'pubsub' }))
       : (pubsubOption ?? null);
-  const settings = new SettingsService(
-    new DrizzleSettingsRepository(db, logger.child({ name: 'settings' })),
-  );
   const mailerSources = createMailerSources({
     organization: (orgId) => organizations.getById(orgId),
     apps: (orgId) => apps.of(orgId),
     person: (address) => identity.getUserByEmail(address),
+    orgUsers: (orgId, orgUserIds) => organizations.getOrgUserProfilesByIds(orgId, orgUserIds),
   });
   const mailer = new Mailer(
     templates,
@@ -372,13 +354,15 @@ export async function buildContainer(
   );
 
   const fileUrls = createFileUrls((key) => storage.publicUrl(key));
-  const assets = new AssetsServiceImpl({
+  const assets: AssetsServiceImpl = new AssetsServiceImpl({
     storage,
     repo: new DrizzleAssetsRepository(db, assetsLogger),
     uow: new DrizzleUnitOfWork(db, (tx) => ({
       assets: new DrizzleAssetsRepository(tx, assetsLogger),
       outbox: new DrizzleOutboxAppender(tx, outboxLogger),
     })),
+    content: () => content,
+    usage: () => [content, discussion, identity],
     memberImageMaxBytes: config.memberImageMaxBytes,
     memberFileMaxBytes: config.memberFileMaxBytes,
     downloadLinkExpirySeconds: config.deliveryExpirySeconds,
@@ -392,8 +376,9 @@ export async function buildContainer(
     identity: new DrizzleIdentityRepository(tx, logger.child({ name: 'identity' })),
     outbox: new DrizzleOutboxAppender(tx, logger.child({ name: 'identity' })),
   }));
+  const identityRepo = new DrizzleIdentityRepository(db, logger.child({ name: 'identity_repo' }));
   const identity = new IdentityServiceImpl({
-    repo: new DrizzleIdentityRepository(db, logger.child({ name: 'identity_repo' })),
+    repo: identityRepo,
     logger: logger.child({ name: 'identity' }),
     uow: identityUoW,
     mailer,
@@ -413,7 +398,6 @@ export async function buildContainer(
   const organizationsRepo = new DrizzleOrganizationsRepository(db, logger.child({ name: 'org' }));
   const organizationsUow = new DrizzleUnitOfWork(db, (tx) => ({
     organizations: new DrizzleOrganizationsRepository(tx, logger.child({ name: 'org' })),
-    roles: new DrizzleRolesRepository(tx),
     outbox: new DrizzleOutboxAppender(tx, logger.child({ name: 'org' })),
   }));
   const orgAdminRef: { current: BetterAuth | undefined } = { current: undefined };
@@ -425,7 +409,6 @@ export async function buildContainer(
   });
   const organizations: OrganizationServiceImpl = new OrganizationServiceImpl({
     repo: organizationsRepo,
-    roles: new DrizzleRolesRepository(db),
     apps,
     ...(options?.roles && { defaultRoles: options.roles }),
     apiKeys: (): ApiKeys => {
@@ -446,8 +429,8 @@ export async function buildContainer(
         name: config.platform.accountName ?? 'Platform',
       },
     }),
-    membersRepo: new DrizzleMembersRepository(db, logger.child({ name: 'org' })),
     people: identity,
+    content: () => content,
     images: assets,
     uow: organizationsUow,
     orgAdmin: () => {
@@ -473,13 +456,14 @@ export async function buildContainer(
     content: new DrizzleContentRepository(tx, contentLogger),
     outbox: new DrizzleOutboxAppender(tx, outboxLogger),
   }));
-  const content = new ContentService({
+  const content: ContentService = new ContentService({
     repo: new DrizzleContentRepository(db, contentLogger),
     uow: contentUow,
     libraryAssets: assets,
     files: assets,
     fileUrls,
     scheduler: automationEngine,
+    postTopics: () => posts,
     logger: contentLogger,
   });
   const pushConfig = options?.adapters?.push ?? {};
@@ -489,6 +473,8 @@ export async function buildContainer(
     defaults: { community: DEFAULT_COMMUNITY_CATEGORIES, org: DEFAULT_ORG_CATEGORIES },
     mailer: options?.adapters?.email ? mailer : null,
     emailOf: async (_orgId, userId) => (await identity.getUserById(userId))?.email ?? null,
+    orgUserIdOf: async (orgId, userId) =>
+      (await organizations.getOrgUsersByUserIds(orgId, [userId]))[0]?.id ?? null,
     push: pushSender
       ? {
           sender: pushSender,
@@ -499,14 +485,13 @@ export async function buildContainer(
   });
   const notificationCategories = {
     community: new CommunityNotificationCategories({
-      communities: new DrizzleContentRepository(db, contentLogger),
-      settings,
+      repo: new DrizzleContentRepository(db, contentLogger),
       types: notificationRegistries.types,
       channels: notificationRegistries.channels,
       logger: contentLogger,
     }),
     org: new OrgNotificationCategories({
-      settings,
+      repo: organizationsRepo,
       types: notificationRegistries.types,
       channels: notificationRegistries.channels,
       logger: logger.child({ name: 'org' }),
@@ -526,7 +511,6 @@ export async function buildContainer(
   // Entitlements: reads on the root db; writes + outbox append in one tx.
   const entitlementsUow = new DrizzleUnitOfWork(db, (tx) => ({
     entitlements: new DrizzleEntitlementsRepository(tx, entitlementsLogger),
-    spaces: new DrizzleContentRepository(tx, contentLogger),
     outbox: new DrizzleOutboxAppender(tx, outboxLogger),
   }));
   const authors: AuthorPermissionReader = organizations;
@@ -534,13 +518,14 @@ export async function buildContainer(
   const entitlements = new EntitlementsServiceImpl({
     repo: entitlementsRepo,
     content,
+    people: organizations,
     permissions: organizations,
     uow: entitlementsUow,
     logger: entitlementsLogger,
   });
   const identityLogger = logger.child({ name: 'identity' });
   const notificationSettings = new NotificationSettingsServiceImpl({
-    repo: new DrizzleNotificationSettingsRepository(db, identityLogger),
+    repo: identityRepo,
     categories: {
       communityList: async (orgId, communityId) =>
         (await notificationCategories.community.get(communityId, organizations.systemActor(orgId)))
@@ -551,11 +536,12 @@ export async function buildContainer(
     access: {
       canOpen: (orgId, actor, communityId) => entitlements.isCommunityMember(communityId, actor),
     },
+    orgUsers: organizations,
     channels: notificationRegistries.channels,
     logger: identityLogger,
   });
   const devices = new DevicesServiceImpl({
-    repo: new DrizzleDevicesRepository(db, identityLogger),
+    repo: identityRepo,
     push: pushConfig,
     logger: identityLogger,
   });
@@ -574,46 +560,33 @@ export async function buildContainer(
     logger: progressLogger,
   });
 
-  const postReads = new DrizzlePostRepository(db, discussionLogger);
   const discussionReads = new DrizzleDiscussionRepository(db, discussionLogger);
-  const chatReads = new DrizzleChatRepository(db, discussionLogger);
-  const subscriptionReads = new DrizzleSubscriptionsRepository(db, discussionLogger);
-  const mentionReads = new DrizzleMentionsRepository(db, discussionLogger);
-  const posts = new PostServiceImpl({
-    repo: postReads,
+  const discussionUow = new DrizzleUnitOfWork(db, (tx) => ({
+    discussion: new DrizzleDiscussionRepository(tx, discussionLogger),
+    outbox: new DrizzleOutboxAppender(tx, outboxLogger),
+  }));
+  const posts: PostServiceImpl = new PostServiceImpl({
+    repo: discussionReads,
     access: entitlements,
     content,
     authors,
-    profiles: discussionReads,
-    comments: discussionReads,
-    subscriptions: subscriptionReads,
-    mentions: mentionReads,
+    profiles: organizations,
     images: assets,
     fileUrls,
     bodies,
-    uow: new DrizzleUnitOfWork(db, (tx) => ({
-      posts: new DrizzlePostRepository(tx, discussionLogger),
-      mentions: new DrizzleMentionsRepository(tx, discussionLogger),
-      outbox: new DrizzleOutboxAppender(tx, outboxLogger),
-    })),
+    uow: discussionUow,
     scheduler: automationEngine,
     logger: discussionLogger,
   });
   const chats = new ChatServiceImpl({
-    repo: chatReads,
+    repo: discussionReads,
     access: entitlements,
     content,
     authors,
-    profiles: discussionReads,
-    subscriptions: subscriptionReads,
-    mentions: mentionReads,
+    profiles: organizations,
     images: assets,
     fileUrls,
-    uow: new DrizzleUnitOfWork(db, (tx) => ({
-      chats: new DrizzleChatRepository(tx, discussionLogger),
-      mentions: new DrizzleMentionsRepository(tx, discussionLogger),
-      outbox: new DrizzleOutboxAppender(tx, outboxLogger),
-    })),
+    uow: discussionUow,
     ...(pubsub && { pubsub }),
     ...(options?.live && { live: options.live }),
     logger: discussionLogger,
@@ -625,51 +598,39 @@ export async function buildContainer(
     posts,
     spaces: entitlements,
     authors,
-    mentions: mentionReads,
+    profiles: organizations,
     fileUrls,
-    uow: new DrizzleUnitOfWork(db, (tx) => ({
-      discussion: new DrizzleDiscussionRepository(tx, discussionLogger),
-      mentions: new DrizzleMentionsRepository(tx, discussionLogger),
-      outbox: new DrizzleOutboxAppender(tx, outboxLogger),
-    })),
-    settings,
+    uow: discussionUow,
     logger: discussionLogger,
   });
 
   const subscriptions = new SubscriptionServiceImpl({
-    repo: subscriptionReads,
+    repo: discussionReads,
     access: entitlements,
     posts,
     chats,
-    uow: new DrizzleUnitOfWork(db, (tx) => ({
-      subscriptions: new DrizzleSubscriptionsRepository(tx, discussionLogger),
-      outbox: new DrizzleOutboxAppender(tx, outboxLogger),
-    })),
+    uow: discussionUow,
     logger: discussionLogger,
   });
 
   const digests = new DigestServiceImpl({
     schedules: { communitiesWithDigest: () => content.communitiesWithDigest() },
-    runs: new DrizzleDigestRunRepository(db, discussionLogger),
-    uow: new DrizzleUnitOfWork(db, (tx) => ({
-      digests: new DrizzleDigestRunRepository(tx, discussionLogger),
-      outbox: new DrizzleOutboxAppender(tx, outboxLogger),
-    })),
+    repo: discussionReads,
+    uow: discussionUow,
     logger: discussionLogger,
   });
 
-  const notificationsRepo = new DrizzleNotificationsRepository(db);
+  const automationsRepo = new DrizzleAutomationsRepository(db, automationsLogger);
   const notificationList = new NotificationsServiceImpl({
-    repo: notificationsRepo,
+    repo: automationsRepo,
     logger: automationsLogger,
   });
   const itemTitles = {
     discussion: new DiscussionItemTitles({
       posts,
       chats,
-      comments: discussionReads,
-      messages: chatReads,
-      profiles: discussionReads,
+      repo: discussionReads,
+      profiles: organizations,
       activities: content,
       access: entitlements,
       actors: organizations,
@@ -681,6 +642,7 @@ export async function buildContainer(
     admin: new AdminReportServiceImpl({
       repo: new DrizzleAdminRepository(db, reportingLogger),
       permissions: organizations,
+      people: organizations,
       spaces: entitlements,
       events: content,
       fileUrls,
@@ -732,7 +694,6 @@ export async function buildContainer(
   // integrations' actions for `available`.
   const automationsUow = new DrizzleUnitOfWork(db, (tx) => ({
     automations: new DrizzleAutomationsRepository(tx, automationsLogger),
-    runs: new DrizzleAutomationRunsRepository(tx, automationsLogger),
     credentials: new DrizzleCredentialStore(tx, config.credentialStoreKey, automationsLogger),
     outbox: new DrizzleOutboxAppender(tx, automationsLogger),
   }));
@@ -740,9 +701,11 @@ export async function buildContainer(
   // details at send time — the event carries ids only.
   const mailerLookups: MailerLookups = {
     orgUserPerson: async (orgId, orgUserId) => {
-      const orgUser = await organizationsRepo.findOrgUserById(orgId, orgUserId);
-      const user = orgUser ? await identity.getUserById(orgUser.userId) : null;
-      return user ? { userId: user.id, email: user.email } : null;
+      const [[orgUser], [person]] = await Promise.all([
+        organizations.getOrgUsersByIds(orgId, [orgUserId]),
+        organizations.getOrgUserProfilesByIds(orgId, [orgUserId]),
+      ]);
+      return orgUser && person?.email ? { userId: orgUser.userId, email: person.email } : null;
     },
     contentInfo: async (orgId, contentId) => {
       const system = organizations.systemActor(orgId);
@@ -763,12 +726,10 @@ export async function buildContainer(
     },
   };
 
-  const runsRepo = new DrizzleAutomationRunsRepository(db, automationsLogger);
   const wired = communityMail({
     content,
     entitlements,
     organizations,
-    identity,
     posts,
     subscriptions,
     discussion,
@@ -779,7 +740,6 @@ export async function buildContainer(
     content,
     entitlements,
     organizations,
-    identity,
     posts,
     subscriptions,
     discussion,
@@ -795,14 +755,13 @@ export async function buildContainer(
     categories: notificationCategoryLists,
     settings: notificationSettings,
     devices,
-    repo: notificationsRepo,
+    repo: automationsRepo,
     engine: automationEngine,
     debounce: new SchedulerChatDebounce(automationEngine),
     logger: automationsLogger,
   });
   const automations = new AutomationsServiceImpl({
-    repo: new DrizzleAutomationsRepository(db, automationsLogger),
-    runsRepo,
+    repo: automationsRepo,
     uow: automationsUow,
     engine: automationEngine,
     mailer,
@@ -820,7 +779,7 @@ export async function buildContainer(
   automationEngine.register(automations);
   automationEngine.registerDeliveries(
     new NotificationDelivery({
-      repo: notificationsRepo,
+      repo: automationsRepo,
       channels: notificationRegistries.channels,
       devices,
       logger: automationsLogger,
@@ -1018,7 +977,6 @@ export async function buildContainer(
     notificationSettings,
     devices,
     notificationList,
-    settings,
     reporting,
     storage,
     mailer,

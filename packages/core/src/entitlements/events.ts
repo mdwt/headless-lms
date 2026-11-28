@@ -1,7 +1,12 @@
+import { z } from 'zod';
 import { entitlementSchema, idSchema, spaceMemberSchema } from '../types/schemas/index.js';
 import { defineEvent, type EventOf, type EventOfValues } from '../shared/ports.js';
 
-const publicEntitlement = entitlementSchema
+const eventEntitlement = entitlementSchema
+  .extend({ revokedAt: z.coerce.date().nullable().default(null) })
+  .strict();
+
+const publicEntitlement = eventEntitlement
   .pick({
     orgId: true,
     id: true,
@@ -12,37 +17,38 @@ const publicEntitlement = entitlementSchema
     source: true,
     grantedAt: true,
     expiresAt: true,
+    revokedAt: true,
     createdAt: true,
     updatedAt: true,
   })
   .strip();
 
-const endingSoonSchema = entitlementSchema.extend({ communityId: idSchema }).strict();
+const endingSoonSchema = eventEntitlement.extend({ communityId: idSchema }).strict();
 const publicEndingSoon = publicEntitlement.extend({ communityId: idSchema }).strip();
 
 export const entitlementEvents = {
   entitlementCreated: defineEvent({
     type: 'entitlement.created',
     version: 1,
-    data: entitlementSchema,
+    data: eventEntitlement,
     publicData: publicEntitlement,
   }),
   entitlementUpdated: defineEvent({
     type: 'entitlement.updated',
     version: 1,
-    data: entitlementSchema,
+    data: eventEntitlement,
     publicData: publicEntitlement,
   }),
   entitlementDeleted: defineEvent({
     type: 'entitlement.deleted',
     version: 1,
-    data: entitlementSchema,
+    data: eventEntitlement,
     publicData: publicEntitlement,
   }),
   entitlementExpired: defineEvent({
     type: 'entitlement.expired',
     version: 1,
-    data: entitlementSchema,
+    data: eventEntitlement,
     publicData: publicEntitlement,
   }),
   entitlementEndingSoon: defineEvent({

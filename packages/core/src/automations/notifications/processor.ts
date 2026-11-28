@@ -17,12 +17,12 @@ import type {
 } from '../../types/index.js';
 import type {
   AutomationEngine,
+  AutomationsRepository,
   ChatDebounce,
   NewDelivery,
   NewNotification,
   NotificationCategories,
   NotificationReads,
-  NotificationsRepository,
   RecipientRule,
 } from '../ports.js';
 
@@ -68,7 +68,7 @@ export type NotificationProcessorParams = {
   categories: NotificationCategories;
   settings: Pick<NotificationSettingsService, 'getMany'>;
   devices: Pick<DevicesService, 'withActiveDevices'>;
-  repo: Pick<NotificationsRepository, 'insert' | 'pendingDeliveriesForEvent'>;
+  repo: Pick<AutomationsRepository, 'insertNotifications' | 'pendingDeliveriesForEvent'>;
   engine: Pick<AutomationEngine, 'deliver'>;
   debounce?: ChatDebounce;
   now?: () => Date;
@@ -96,7 +96,7 @@ export class NotificationProcessor {
   private readonly categories: NotificationCategories;
   private readonly settings: Pick<NotificationSettingsService, 'getMany'>;
   private readonly devices: Pick<DevicesService, 'withActiveDevices'>;
-  private readonly repo: Pick<NotificationsRepository, 'insert' | 'pendingDeliveriesForEvent'>;
+  private readonly repo: NotificationProcessorParams['repo'];
   private readonly engine: Pick<AutomationEngine, 'deliver'>;
   private readonly debounce: ChatDebounce;
   private readonly now: () => Date;
@@ -158,7 +158,7 @@ export class NotificationProcessor {
       );
     }
     if (filed.length > 0) {
-      await this.repo.insert(
+      await this.repo.insertNotifications(
         orgId,
         filed.map((entry) => entry.notification),
         filed.flatMap((entry) => entry.deliveries),

@@ -1,8 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { DrizzleChatRepository } from "./chats.js";
 import { DrizzleDiscussionRepository } from "./discussion.js";
-import { DrizzlePostRepository } from "./posts.js";
 
 function client(rows: unknown[][]) {
   const statements: string[] = [];
@@ -23,10 +21,10 @@ describe("reaction writes", () => {
       table: "post_reactions",
       write: (rows: unknown[][]) => {
         const { db, statements } = client(rows);
-        const repo = new DrizzlePostRepository(db);
+        const repo = new DrizzleDiscussionRepository(db);
         return {
           statements,
-          run: (emoji: string | null) => repo.setReaction("o", "p", "u", emoji),
+          run: (emoji: string | null) => repo.setPostReaction("o", "p", "u", emoji),
         };
       },
     },
@@ -37,7 +35,7 @@ describe("reaction writes", () => {
         const repo = new DrizzleDiscussionRepository(db);
         return {
           statements,
-          run: (emoji: string | null) => repo.setReaction("o", "c", "u", emoji),
+          run: (emoji: string | null) => repo.setCommentReaction("o", "c", "u", emoji),
         };
       },
     },
@@ -45,11 +43,11 @@ describe("reaction writes", () => {
       table: "message_reactions",
       write: (rows: unknown[][]) => {
         const { db, statements } = client(rows);
-        const repo = new DrizzleChatRepository(db);
+        const repo = new DrizzleDiscussionRepository(db);
         return {
           statements,
           run: async (emoji: string | null) =>
-            (await repo.setReaction("o", "cmy", "m", "u", emoji)).inserted,
+            (await repo.setMessageReaction("o", "cmy", "m", "u", emoji)).inserted,
         };
       },
     },
@@ -80,7 +78,7 @@ describe("reaction writes", () => {
       const { db, statements } = client(rows);
       return {
         statements,
-        result: new DrizzleChatRepository(db).setReaction("o", "cmy", "m", "u", emoji),
+        result: new DrizzleDiscussionRepository(db).setMessageReaction("o", "cmy", "m", "u", emoji),
       };
     };
     const changed = run([[false]], "🎉");

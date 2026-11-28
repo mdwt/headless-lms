@@ -2,12 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { Communities, Notifications } from "@headless-lms/sdk";
+import { Communities, Content, Notifications } from "@headless-lms/sdk";
 
+import { serverApi } from "@/lib/api/server";
 import { authHeaders } from "@/lib/api/server-call";
+import { personLines } from "@/lib/format";
 import { listRefusal, type ListRefusal } from "@/components/notification-categories/problems";
 import type {
   Community,
+  CommunityModeration,
   CommunityStatus,
   DigestSchedule,
   DmSettings,
@@ -179,6 +182,42 @@ export async function reorderSpaceLinksAction(
 }
 
 export type SpaceMemberMove = "add" | "invite" | "approve" | "decline" | "remove";
+
+export async function loadModerationAction(
+  communityId: string,
+  limit: number,
+): Promise<CommunityModeration> {
+  const spaces = await Communities.listCommunitySpaces({ communityId }, await authHeaders());
+  return serverApi.communityModeration(communityId, spaces, limit);
+}
+
+export async function searchLinkableContentAction(
+  search: string,
+): Promise<{ id: string; title: string; type: "course" | "download" | "community" | "event" }[]> {
+  const page = await Content.listContent(
+    {
+      page: 1,
+      pageSize: 20,
+      sort: "title",
+      search: search || undefined,
+      type: "course,download,community",
+    },
+    await authHeaders(),
+  );
+  return page.rows;
+}
+
+export async function searchSpaceCandidatesAction(
+  communityId: string,
+  spaceId: string,
+  search: string,
+): Promise<{ id: string; name: string; email: string | null }[]> {
+  const page = await Communities.listCommunityMembers(
+    { communityId, page: 1, pageSize: 20, search: search || undefined, notInSpace: spaceId },
+    await authHeaders(),
+  );
+  return page.rows.map((m) => ({ id: m.id, ...personLines(m, "Member") }));
+}
 
 export async function moveSpaceMemberAction(
   communityId: string,

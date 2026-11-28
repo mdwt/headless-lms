@@ -61,9 +61,9 @@ function build(options: {
     findDelivery: vi.fn(async () =>
       options.found === undefined ? { delivery: delivery(), notification } : options.found,
     ),
-    markSent: vi.fn(async () => {}),
-    recordError: vi.fn(async () => {}),
-    markFailed: vi.fn(async () => {}),
+    markDeliverySent: vi.fn(async () => {}),
+    recordDeliveryError: vi.fn(async () => {}),
+    markDeliveryFailed: vi.fn(async () => {}),
   };
   const channel: NotificationChannel | undefined =
     options.channel === null
@@ -93,30 +93,30 @@ describe('NotificationDelivery', () => {
     expect(channel?.deliver).toHaveBeenCalledWith(notification, {
       devices: [device('dev_1'), device('dev_2')],
     });
-    expect(repo.markSent).toHaveBeenCalledWith('org_1', 'ndl_1', expect.any(Date));
-    expect(repo.markFailed).not.toHaveBeenCalled();
+    expect(repo.markDeliverySent).toHaveBeenCalledWith('org_1', 'ndl_1', expect.any(Date));
+    expect(repo.markDeliveryFailed).not.toHaveBeenCalled();
   });
 
   it('stops when the delivery is missing or no longer pending', async () => {
     for (const found of [null, { delivery: delivery({ status: 'sent' }), notification }]) {
       const { repo, task } = build({ found });
       await task.runDelivery(D, false);
-      expect(repo.markSent).not.toHaveBeenCalled();
-      expect(repo.markFailed).not.toHaveBeenCalled();
-      expect(repo.recordError).not.toHaveBeenCalled();
+      expect(repo.markDeliverySent).not.toHaveBeenCalled();
+      expect(repo.markDeliveryFailed).not.toHaveBeenCalled();
+      expect(repo.recordDeliveryError).not.toHaveBeenCalled();
     }
   });
 
   it('fails a delivery whose channel is no longer configured', async () => {
     const { repo, task } = build({ channel: null });
     await task.runDelivery(D, false);
-    expect(repo.markFailed).toHaveBeenCalledWith('org_1', 'ndl_1', CHANNEL_NOT_CONFIGURED);
+    expect(repo.markDeliveryFailed).toHaveBeenCalledWith('org_1', 'ndl_1', CHANNEL_NOT_CONFIGURED);
   });
 
   it('fails a delivery with no address without retrying', async () => {
     const { repo, channel, task } = build({ channel: { recipient: vi.fn(async () => null) } });
     await expect(task.runDelivery(D, false)).resolves.toBeUndefined();
-    expect(repo.markFailed).toHaveBeenCalledWith('org_1', 'ndl_1', NO_ADDRESS);
+    expect(repo.markDeliveryFailed).toHaveBeenCalledWith('org_1', 'ndl_1', NO_ADDRESS);
     expect(channel?.deliver).not.toHaveBeenCalled();
   });
 
@@ -130,9 +130,9 @@ describe('NotificationDelivery', () => {
       },
     });
     await expect(task.runDelivery(D, false)).rejects.toBe(error);
-    expect(repo.recordError).toHaveBeenCalledWith('org_1', 'ndl_1', 'apns 503');
-    expect(repo.markFailed).not.toHaveBeenCalled();
-    expect(repo.markSent).not.toHaveBeenCalled();
+    expect(repo.recordDeliveryError).toHaveBeenCalledWith('org_1', 'ndl_1', 'apns 503');
+    expect(repo.markDeliveryFailed).not.toHaveBeenCalled();
+    expect(repo.markDeliverySent).not.toHaveBeenCalled();
   });
 
   it('marks the delivery failed instead of rethrowing on the last attempt', async () => {
@@ -144,8 +144,8 @@ describe('NotificationDelivery', () => {
       },
     });
     await expect(task.runDelivery(D, true)).resolves.toBeUndefined();
-    expect(repo.markFailed).toHaveBeenCalledWith('org_1', 'ndl_1', 'identity down');
-    expect(repo.recordError).not.toHaveBeenCalled();
+    expect(repo.markDeliveryFailed).toHaveBeenCalledWith('org_1', 'ndl_1', 'identity down');
+    expect(repo.recordDeliveryError).not.toHaveBeenCalled();
   });
 
   it('removes the devices reported dead and keeps the delivery sent when another accepted', async () => {
@@ -154,7 +154,7 @@ describe('NotificationDelivery', () => {
     });
     await task.runDelivery(D, false);
     expect(devices.removeDead).toHaveBeenCalledWith('org_1', ['dev_1']);
-    expect(repo.markSent).toHaveBeenCalled();
+    expect(repo.markDeliverySent).toHaveBeenCalled();
   });
 
   it('fails the delivery with the provider answers when every device was dead', async () => {
@@ -171,8 +171,8 @@ describe('NotificationDelivery', () => {
     });
     await task.runDelivery(D, false);
     expect(devices.removeDead).toHaveBeenCalledWith('org_1', ['dev_1', 'dev_2']);
-    expect(repo.markFailed).toHaveBeenCalledWith('org_1', 'ndl_1', error);
-    expect(repo.markSent).not.toHaveBeenCalled();
+    expect(repo.markDeliveryFailed).toHaveBeenCalledWith('org_1', 'ndl_1', error);
+    expect(repo.markDeliverySent).not.toHaveBeenCalled();
   });
 
   it('fails without retrying when no device accepted and no failure was dead or retryable', async () => {
@@ -182,9 +182,9 @@ describe('NotificationDelivery', () => {
     });
     await expect(task.runDelivery(D, false)).resolves.toBeUndefined();
     expect(devices.removeDead).not.toHaveBeenCalled();
-    expect(repo.markFailed).toHaveBeenCalledWith('org_1', 'ndl_1', error);
-    expect(repo.recordError).not.toHaveBeenCalled();
-    expect(repo.markSent).not.toHaveBeenCalled();
+    expect(repo.markDeliveryFailed).toHaveBeenCalledWith('org_1', 'ndl_1', error);
+    expect(repo.recordDeliveryError).not.toHaveBeenCalled();
+    expect(repo.markDeliverySent).not.toHaveBeenCalled();
   });
 
   it('names no answer when a channel refuses without one', async () => {
@@ -192,6 +192,6 @@ describe('NotificationDelivery', () => {
       channel: { deliver: vi.fn(async () => ({ accepted: false, deadDeviceIds: [] })) },
     });
     await task.runDelivery(D, false);
-    expect(repo.markFailed).toHaveBeenCalledWith('org_1', 'ndl_1', NOT_ACCEPTED);
+    expect(repo.markDeliveryFailed).toHaveBeenCalledWith('org_1', 'ndl_1', NOT_ACCEPTED);
   });
 });

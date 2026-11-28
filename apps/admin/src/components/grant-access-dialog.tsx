@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useTransition } from "react";
+import { useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -11,6 +11,7 @@ import { FormDialog } from "@/components/forms/form-dialog";
 import { Field } from "@/components/forms/field";
 import { Input } from "@/components/ui/input";
 import { Combobox } from "@/components/ui/combobox";
+import { useRemoteOptions } from "@/components/ui/use-remote-options";
 import {
   Select,
   SelectContent,
@@ -19,11 +20,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-import { grantEntitlementAction } from "@/app/(dashboard)/entitlements/actions";
+import {
+  grantEntitlementAction,
+  searchStudentsAction,
+} from "@/app/(dashboard)/entitlements/actions";
 
 const FORM_ID = "grant-access-form";
-
-export type LiteStudent = { id: string; name: string; email: string };
 
 const schema = z
   .object({
@@ -45,13 +47,11 @@ export function GrantAccessDialog({
   onOpenChange,
   contentId,
   contentNoun,
-  students,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   contentId: string;
   contentNoun: string;
-  students: LiteStudent[];
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -73,10 +73,16 @@ export function GrantAccessDialog({
 
   const expiryMode = useWatch({ control, name: "expiryMode" });
 
-  const studentOptions = useMemo(
-    () => students.map((s) => ({ value: s.id, label: s.name, description: s.email })),
-    [students],
+  const students = useRemoteOptions(
+    async (search) =>
+      (await searchStudentsAction(search, contentId)).map((s) => ({
+        value: s.id,
+        label: s.name,
+        description: s.email ?? undefined,
+      })),
+    open,
   );
+  const noneLeft = students.loaded && !students.searching && students.options.length === 0;
 
   const onSubmit = handleSubmit((values) => {
     const input = {
@@ -109,29 +115,24 @@ export function GrantAccessDialog({
       formId={FORM_ID}
       submitLabel="Grant access"
       pending={pending}
-      submitDisabled={students.length === 0}
+      submitDisabled={noneLeft}
     >
       <form id={FORM_ID} onSubmit={onSubmit} className="flex flex-col gap-5">
         <Controller
           control={control}
           name="studentId"
           render={({ field }) => (
-            <Field
-              id="studentId"
-              label="Student"
-              required
-              error={errors.studentId?.message}
-              hint={students.length === 0 ? "Every student already has access." : undefined}
-            >
+            <Field id="studentId" label="Student" required error={errors.studentId?.message}>
               <Combobox
                 id="studentId"
                 value={field.value}
                 onValueChange={field.onChange}
-                options={studentOptions}
+                options={students.options}
+                onSearch={students.onSearch}
+                searching={students.searching}
                 placeholder="Select a student"
                 searchPlaceholder="Search by name or email…"
-                emptyText="No students match"
-                disabled={students.length === 0}
+                emptyText="No students without access match"
                 aria-invalid={!!errors.studentId}
               />
             </Field>

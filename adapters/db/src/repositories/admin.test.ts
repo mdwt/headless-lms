@@ -8,7 +8,10 @@ function capture() {
     async query(config: string | { text: string }, params: unknown[] = []) {
       const text = typeof config === "string" ? config : config.text;
       statements.push({ text, params });
-      return { rows: text.includes("count(*)") ? [{ total: 0 }] : [], rowCount: 0 };
+      if (text.startsWith('select "org_users"."id" from')) {
+        return { rows: [["ou_1"]], rowCount: 1 };
+      }
+      return { rows: text.startsWith("select count(*)") ? [{ total: 0 }] : [], rowCount: 0 };
     },
   };
   return {
@@ -17,32 +20,39 @@ function capture() {
   };
 }
 
+const IDENTITY_TABLES = /"users"|\busers\b|user_profiles|"ba_user"/;
+
 describe("DrizzleAdminRepository students", () => {
-  it("hides an invited student's name and avatar unless the profile is the org's own", async () => {
+  it("reads no identity table and applies a name search as the given org user ids, in their order", async () => {
     const { repo, statements } = capture();
-    await repo.listStudents("org1", { page: 1, pageSize: 20, search: "ada" }, "member");
-    const list = statements.find((s) => s.text.includes("limit"));
-    const guard =
-      /case when \("org_users"\."status" <> 'invited' or \("users"\."external_id" is null and not exists/;
-    expect(list?.text).toMatch(new RegExp(`${guard.source}[^]*then "users"\\."first_name" end`));
-    expect(list?.text).toMatch(new RegExp(`${guard.source}[^]*then "ba_user"\\."image" end`));
+    await repo.listStudents("org1", {
+      page: 1,
+      pageSize: 20,
+      search: "ada",
+      people: ["ou_2", "ou_1"],
+    });
     for (const statement of statements) {
-      expect(statement.text).not.toMatch(/"users"\."first_name" ilike/);
+      expect(statement.text).not.toMatch(IDENTITY_TABLES);
+      expect(statement.text).not.toMatch(/ilike/);
     }
+    const page = statements.find((s) => s.text.includes("limit"));
+    expect(page?.text).toMatch(
+      /inner join unnest\(\$\d+::text\[\]\) with ordinality as named\(org_user_id, position\) on named\.org_user_id = "org_users"\."id"/,
+    );
+    expect(page?.text).toMatch(/order by named\.position/);
+    expect(page?.params).toContainEqual(["ou_2", "ou_1"]);
   });
 
-  it("lists as students the org users without an org role, invited ones by their pending invite", async () => {
+  it("lists as students the org users without an org role, leaving out who was invited to the team", async () => {
     const { repo, statements } = capture();
-    await repo.listStudents("org1", { page: 1, pageSize: 20 }, "member");
+    await repo.listStudents("org1", { page: 1, pageSize: 20, invitedTeam: ["ou_9"] });
     const list = statements.find((s) => s.text.includes("limit"));
     expect(list?.text).not.toMatch(/"org_users"\."role"/);
     expect(list?.text).toMatch(
       /not exists \(\s*select 1 from "role_assignments" ra[^]*ra\.content_id is null/,
     );
-    expect(list?.text).toMatch(
-      /select 1 from "invites" i[^]*i\.status = 'pending' and i\.role <> \$/,
-    );
-    expect(list?.params).toContain("member");
+    expect(list?.text).toMatch(/not \(org_users\.id = any\(\$\d+::text\[\]\)\)/);
+    expect(list?.params).toContainEqual(["ou_9"]);
   });
 
   it("opens any person's record and analytics whatever their roles", async () => {
@@ -51,6 +61,7 @@ describe("DrizzleAdminRepository students", () => {
     await repo.studentAnalytics("org1", "ou_1");
     for (const statement of statements) {
       expect(statement.text).not.toMatch(/role/);
+      expect(statement.text).not.toMatch(IDENTITY_TABLES);
     }
   });
 });
@@ -86,17 +97,27 @@ describe("DrizzleAdminRepository course learners", () => {
 
   it("lists one row per learner from any grant opening the course, bundles and inactive grants included", async () => {
     const { repo, statements } = captureCourse();
-    await repo.courseLearners("org1", "crs_1", { page: 1, pageSize: 20, search: "sar" });
+    await repo.courseLearners("org1", "crs_1", {
+      page: 1,
+      pageSize: 20,
+      search: "sar",
+      people: ["ou_1"],
+    });
     const list = statements.find((s) => s.text.includes("limit"));
     expect(list?.text).toMatch(
       /with "learner_grant" as \(select distinct on \("entitlements"\."org_user_id"\)/,
     );
-    expect(list?.text).toMatch(/select 1 from bundle_items bi/);
+    expect(list?.text).toMatch(
+      /"entitlements"\."bundle_id" = any \(array\(\s*select bi\.bundle_id from bundle_items bi/,
+    );
     expect(list?.text).toMatch(/end as "grant_status"/);
     expect(list?.text).not.toMatch(/as "status"/);
     expect(list?.text).not.toMatch(/"entitlements"\."status" = 'active'/);
     expect(list?.text).not.toMatch(/content_access/);
-    expect(list?.text).toMatch(/case when \("org_users"\."status" <> 'invited'/);
+    expect(list?.text).toMatch(/inner join unnest\(\$\d+::text\[\]\) with ordinality as named/);
+    for (const statement of statements) {
+      expect(statement.text).not.toMatch(IDENTITY_TABLES);
+    }
     expect(list?.params).toContain("crs_1");
   });
 });

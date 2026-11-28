@@ -12,12 +12,8 @@ import { useDataTable } from "@/components/data-table/use-data-table";
 import type { Entitlement, ListParams } from "@/lib/api/types";
 
 import { entitlementColumns } from "./entitlements-columns";
-import { fullName } from "@/lib/format";
-import {
-  GrantAccessDialog,
-  type LiteContent,
-  type LiteStudent,
-} from "./_components/grant-access-dialog";
+import { personLines } from "@/lib/format";
+import { GrantAccessDialog } from "./_components/grant-access-dialog";
 import { grantEntitlementAction, revokeEntitlementAction } from "./actions";
 
 /** Deep-equal on the small, JSON-safe `ListParams` shape (both sides built by
@@ -31,15 +27,11 @@ function EntitlementsTableInner({
   rows,
   total,
   params,
-  students,
-  content,
   canGrant,
 }: {
   rows: Entitlement[];
   total: number;
   params: ListParams;
-  students: LiteStudent[];
-  content: LiteContent[];
   canGrant: boolean;
 }) {
   const router = useRouter();
@@ -162,12 +154,7 @@ function EntitlementsTableInner({
         }
       />
 
-      <GrantAccessDialog
-        open={grantOpen}
-        onOpenChange={setGrantOpen}
-        students={students}
-        content={content}
-      />
+      <GrantAccessDialog open={grantOpen} onOpenChange={setGrantOpen} />
 
       <ConfirmDialog
         open={!!revokeTarget}
@@ -175,7 +162,7 @@ function EntitlementsTableInner({
         title="Revoke access?"
         description={
           revokeTarget
-            ? `${fullName(revokeTarget)} will immediately lose access to ${revokeTarget.content.title}. You can reinstate it later.`
+            ? `${personLines(revokeTarget, "This student").name} will immediately lose access to ${revokeTarget.content.title}. You can reinstate it later.`
             : ""
         }
         confirmLabel="Revoke access"
@@ -191,8 +178,6 @@ export function EntitlementsTable(props: {
   rows: Entitlement[];
   total: number;
   params: ListParams;
-  students: LiteStudent[];
-  content: LiteContent[];
   canGrant: boolean;
 }) {
   // `useDataTable` reads `useSearchParams()`, which requires a Suspense boundary.

@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
+
+import { useRemoteOptions } from "@/components/ui/use-remote-options";
 import {
   BookOpen,
   CalendarDays,
@@ -24,8 +26,15 @@ import {
 import type { ContentType } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
-/** Static lookup option source fetched by the Server Component and passed in. */
+import { searchBundleContentAction } from "../actions";
+
 export type LiteContent = { id: string; title: string; type: ContentType };
+
+type ContentOption = { value: string; label: string; type: ContentType };
+
+function optionOf(item: LiteContent): ContentOption {
+  return { value: item.id, label: item.title, type: item.type };
+}
 
 const GROUPS: [string, ContentType][] = [
   ["Courses", "course"],
@@ -50,33 +59,43 @@ export function ContentMultiSelect({
   id,
   value,
   onValueChange,
-  content,
+  known,
   disabled,
   "aria-invalid": ariaInvalid,
 }: {
   id?: string;
   value: string[];
   onValueChange: (value: string[]) => void;
-  content: LiteContent[];
+  known: LiteContent[];
   disabled?: boolean;
   "aria-invalid"?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const content = useRemoteOptions<ContentOption>(
+    async (search) => (await searchBundleContentAction(search)).map(optionOf),
+    open,
+    known.map(optionOf),
+  );
 
-  const byId = useMemo(() => new Map(content.map((c) => [c.id, c])), [content]);
-  const selected = value.map((cid) => byId.get(cid)).filter((c): c is LiteContent => !!c);
+  const selected = value
+    .map((cid) => content.optionFor(cid))
+    .filter((c): c is ContentOption => !!c)
+    .map((c) => ({ id: c.value, title: c.label, type: c.type }));
 
-  const groups = useMemo(() => {
-    const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const found =
-      terms.length === 0
-        ? content
-        : content.filter((c) => terms.every((t) => c.title.toLowerCase().includes(t)));
-    return GROUPS.map(
-      ([heading, type]) => [heading, found.filter((c) => c.type === type)] as const,
-    ).filter(([, items]) => items.length > 0);
-  }, [content, query]);
+  const groups = useMemo(
+    () =>
+      GROUPS.map(
+        ([heading, type]) =>
+          [
+            heading,
+            content.options
+              .filter((c) => c.type === type)
+              .map((c) => ({ id: c.value, title: c.label, type: c.type })),
+          ] as const,
+      ).filter(([, items]) => items.length > 0),
+    [content.options],
+  );
 
   const toggle = (contentId: string) => {
     onValueChange(
@@ -113,12 +132,15 @@ export function ContentMultiSelect({
           <Command shouldFilter={false} loop>
             <CommandInput
               value={query}
-              onValueChange={setQuery}
+              onValueChange={(next) => {
+                setQuery(next);
+                content.onSearch(next);
+              }}
               placeholder="Search courses, downloads and communities…"
               autoFocus
             />
             <CommandList>
-              <CommandEmpty>No content matches</CommandEmpty>
+              <CommandEmpty>{content.searching ? "Searching…" : "No content matches"}</CommandEmpty>
               {groups.map(([heading, items]) => (
                 <CommandGroup key={heading} heading={heading}>
                   {items.map((item) => {

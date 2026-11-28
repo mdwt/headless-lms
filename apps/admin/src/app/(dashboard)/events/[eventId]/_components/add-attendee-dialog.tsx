@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -10,10 +10,10 @@ import { FormDialog } from "@/components/forms/form-dialog";
 import { Field } from "@/components/forms/field";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
+import { useRemoteOptions } from "@/components/ui/use-remote-options";
 
+import { searchPeopleAction } from "../../../settings/team/actions";
 import { addEventAttendeeAction } from "../../actions";
-
-export type LitePerson = { id: string; name: string; email: string };
 
 const FORM_ID = "add-attendee-form";
 
@@ -27,12 +27,10 @@ function AddAttendeeDialog({
   open,
   onOpenChange,
   eventId,
-  people,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   eventId: string;
-  people: LitePerson[];
 }) {
   const [pending, startTransition] = useTransition();
   const {
@@ -46,17 +44,22 @@ function AddAttendeeDialog({
     if (open) reset({ orgUserId: "" });
   }, [open, reset]);
 
-  const options = useMemo(
-    () => people.map((p) => ({ value: p.id, label: p.name, description: p.email })),
-    [people],
+  const people = useRemoteOptions(
+    async (search) =>
+      (await searchPeopleAction(search, eventId)).map((p) => ({
+        value: p.id,
+        label: p.name,
+        description: p.email ?? undefined,
+      })),
+    open,
   );
 
   const onSubmit = handleSubmit((values) => {
-    const person = people.find((p) => p.id === values.orgUserId);
+    const person = people.optionFor(values.orgUserId);
     startTransition(async () => {
       try {
         await addEventAttendeeAction(eventId, values.orgUserId);
-        toast.success(`${person?.name ?? "They"} added`);
+        toast.success(`${person?.label ?? "They"} added`);
         onOpenChange(false);
       } catch (e) {
         toast.error("Couldn't add attendee", { description: (e as Error).message });
@@ -73,29 +76,23 @@ function AddAttendeeDialog({
       formId={FORM_ID}
       submitLabel="Add"
       pending={pending}
-      submitDisabled={people.length === 0}
     >
       <form id={FORM_ID} onSubmit={onSubmit} className="flex flex-col gap-5">
         <Controller
           control={control}
           name="orgUserId"
           render={({ field }) => (
-            <Field
-              id="orgUserId"
-              label="Person"
-              required
-              error={errors.orgUserId?.message}
-              hint={people.length === 0 ? "Everyone is already going." : undefined}
-            >
+            <Field id="orgUserId" label="Person" required error={errors.orgUserId?.message}>
               <Combobox
                 id="orgUserId"
                 value={field.value}
                 onValueChange={field.onChange}
-                options={options}
+                options={people.options}
+                onSearch={people.onSearch}
+                searching={people.searching}
                 placeholder="Select a person"
                 searchPlaceholder="Search by name or email…"
                 emptyText="No one matches"
-                disabled={people.length === 0}
                 aria-invalid={Boolean(errors.orgUserId)}
               />
             </Field>
@@ -108,11 +105,9 @@ function AddAttendeeDialog({
 
 export function AddAttendeeButton({
   eventId,
-  people,
   blockedReason,
 }: {
   eventId: string;
-  people: LitePerson[];
   blockedReason: string | null;
 }) {
   const [open, setOpen] = useState(false);
@@ -128,7 +123,7 @@ export function AddAttendeeButton({
       >
         Add people
       </Button>
-      <AddAttendeeDialog open={open} onOpenChange={setOpen} eventId={eventId} people={people} />
+      <AddAttendeeDialog open={open} onOpenChange={setOpen} eventId={eventId} />
     </div>
   );
 }

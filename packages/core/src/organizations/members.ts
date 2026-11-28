@@ -1,15 +1,33 @@
-import type { ContentType, Level, OrgUserProfile, Permission } from '../types/index.js';
+import type {
+  ContentType,
+  Level,
+  OrgUserProfile,
+  OrgUserStatus,
+  Permission,
+} from '../types/index.js';
+import type { UserSort } from '../identity/index.js';
 
 export type MemberStatus = 'active' | 'invited';
 
 export interface ItemRole {
   contentId: string;
   contentType: ContentType;
+  title: string;
   roleKey: string;
   roleName: string;
 }
 
-export interface Member extends OrgUserProfile {
+export interface OrgUserIdsQuery {
+  search?: string | undefined;
+  sort?: UserSort | undefined;
+  status?: OrgUserStatus | undefined;
+  ids?: string[] | undefined;
+}
+
+export interface Member extends Pick<
+  OrgUserProfile,
+  'id' | 'firstName' | 'lastName' | 'email' | 'image'
+> {
   orgRole: { key: string; name: string };
   isOwner: boolean;
   items: ItemRole[];
@@ -72,6 +90,14 @@ export interface AssignmentView {
   roleName: string;
   contentId: string | null;
   contentType: ContentType | null;
+}
+
+export interface RoleHolder extends AssignmentView {
+  firstName: string | null;
+  lastName: string | null;
+  email: string | null;
+  image: string | null;
+  communityMember: boolean | null;
 }
 
 export interface ViewerPermissions {

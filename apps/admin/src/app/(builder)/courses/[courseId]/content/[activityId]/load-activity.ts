@@ -12,16 +12,24 @@ export function panelFromParam(value: string | undefined): BuilderPanel | "none"
   return BUILDER_PANELS.find((panel) => panel === value);
 }
 
+export async function loadLesson(courseId: string, activityId: string) {
+  await requireAuth();
+  if (!(await getPermissions()).has("courses:write", courseId)) return null;
+  const activity = await serverApi.getActivity(courseId, activityId);
+  if (!activity) notFound();
+  return activity;
+}
+
 export async function loadActivity(courseId: string, activityId: string) {
   await requireAuth();
   if (!(await getPermissions()).has("courses:write", courseId)) return null;
 
-  const [course, modules] = await Promise.all([
+  const [course, modules, activity] = await Promise.all([
     serverApi.getCourse(courseId),
     serverApi.moduleTree(courseId),
+    serverApi.getActivity(courseId, activityId),
   ]);
-  const parent = modules.find((m) => m.activities.some((a) => a.id === activityId));
-  const activity = parent?.activities.find((a) => a.id === activityId);
+  const parent = activity ? modules.find((m) => m.id === activity.moduleId) : undefined;
   if (!parent || !activity) notFound();
 
   return { course, modules, parent, activity };

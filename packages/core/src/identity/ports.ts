@@ -74,8 +74,33 @@ export interface SessionAdmin {
   confirmEmail(authUserId: string): Promise<void>;
 }
 
+export type UserDetails = User &
+  Pick<UserProfile, 'displayName' | 'headline' | 'bio' | 'imageAssetOrgId' | 'imageAssetId'> & {
+    image: string | null;
+  };
+
+export type UserSort =
+  | 'firstName'
+  | '-firstName'
+  | 'lastName'
+  | '-lastName'
+  | 'email'
+  | '-email'
+  | 'displayName'
+  | '-displayName';
+
+export interface UserIdsQuery {
+  ids: string[];
+  search?: string | undefined;
+  sort?: UserSort | undefined;
+}
+
 // Inbound port (use cases the service exposes).
 export interface IdentityService extends UserProvisioner, UserResolver, UserEditor {
+  getUsersByIds(ids: string[]): Promise<UserDetails[]>;
+  getUsersByEmails(emails: string[]): Promise<User[]>;
+  listUserIds(query: UserIdsQuery): Promise<string[]>;
+  assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
   profileOf(actor: MemberActor): Promise<UserProfileView>;
   displayName(userId: string | null): Promise<string>;
   updateProfile(patch: UpdateProfileInput, actor: MemberActor): Promise<UserProfileView>;
@@ -88,8 +113,36 @@ export interface IdentityRepository {
   findUserById(id: string): Promise<User | null>;
   findUserByExternalId(externalId: string): Promise<User | null>;
   findUserByEmail(email: string): Promise<User | null>;
+  findUsersByIds(ids: string[]): Promise<UserDetails[]>;
+  findUsersByEmails(emails: string[]): Promise<User[]>;
+  assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
+  findUserIds(query: UserIdsQuery): Promise<string[]>;
   findProfile(userId: string): Promise<UserProfile | null>;
   upsertProfile(userId: string, patch: ProfilePatch): Promise<UserProfile>;
+  findSettings(
+    orgId: string,
+    userIds: string[],
+    communityId: string | null,
+    categories: string[] | null,
+  ): Promise<(StoredSetting & { userId: string })[]>;
+  applySettings(
+    orgId: string,
+    userId: string,
+    upserts: (SettingKey & { enabled: boolean })[],
+    deletes: SettingKey[],
+    at: Date,
+  ): Promise<void>;
+  findSwitchedOn(
+    orgId: string,
+    communityId: string,
+    category: string,
+    spaceId: string | null,
+  ): Promise<string[]>;
+  upsertDevice(orgId: string, device: NewDevice, at: Date): Promise<DeviceView>;
+  findDevices(orgId: string, userId: string, since: Date | null): Promise<DeviceView[]>;
+  findUsersWithDevices(orgId: string, userIds: string[], since: Date): Promise<string[]>;
+  deleteOwnDevice(orgId: string, userId: string, deviceId: string): Promise<boolean>;
+  deleteDevices(orgId: string, deviceIds: string[]): Promise<void>;
 }
 
 export interface IdentityTxScope {
@@ -134,33 +187,15 @@ export interface CommunityAccessReader {
   canOpen(orgId: string, actor: Actor, communityId: string): Promise<boolean>;
 }
 
+export interface OrgUserReader {
+  getOrgUsersByUserIds(orgId: string, userIds: string[]): Promise<{ id: string; userId: string }[]>;
+}
+
 export interface SettingKey {
   communityId: string | null;
   spaceId: string | null;
   category: string;
   channel: string;
-}
-
-export interface NotificationSettingsRepository {
-  forUsers(
-    orgId: string,
-    userIds: string[],
-    communityId: string | null,
-    categories: string[] | null,
-  ): Promise<(StoredSetting & { userId: string })[]>;
-  apply(
-    orgId: string,
-    userId: string,
-    upserts: (SettingKey & { enabled: boolean })[],
-    deletes: SettingKey[],
-    at: Date,
-  ): Promise<void>;
-  switchedOn(
-    orgId: string,
-    communityId: string,
-    category: string,
-    spaceId: string | null,
-  ): Promise<string[]>;
 }
 
 export interface DeviceRegistration {
@@ -189,12 +224,4 @@ export interface NewDevice {
   auth: string | null;
   appId: string | null;
   environment: 'production' | 'sandbox' | null;
-}
-
-export interface DevicesRepository {
-  upsert(orgId: string, device: NewDevice, at: Date): Promise<DeviceView>;
-  listForUser(orgId: string, userId: string, since: Date | null): Promise<DeviceView[]>;
-  usersWithDevices(orgId: string, userIds: string[], since: Date): Promise<string[]>;
-  deleteOwn(orgId: string, userId: string, deviceId: string): Promise<boolean>;
-  deleteMany(orgId: string, deviceIds: string[]): Promise<void>;
 }

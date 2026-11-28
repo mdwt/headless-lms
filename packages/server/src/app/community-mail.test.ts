@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Community } from '@headless-lms/core/types';
-import { actorWith } from '@headless-lms/core/organizations';
+import { actorWith, type OrgUserProfile } from '@headless-lms/core/organizations';
 import { NotFoundError } from '@headless-lms/core/shared/errors';
 import { PlainBodyParser } from '@headless-lms/adapter-defaults/body';
 import { communityMail, type CommunityMailDeps } from './community-mail.js';
@@ -35,14 +35,13 @@ function deps(over: Partial<CommunityMailDeps> = {}): CommunityMailDeps {
     },
     organizations: {
       getById: reject,
-      getOrgUserById: reject,
+      getOrgUserProfilesByIds: reject,
       actorFor: reject,
       systemActor: () => SYSTEM,
       holders: reject,
       getRole: reject,
       permissionsOfMany: reject,
     },
-    identity: { displayName: reject },
     posts: { find: reject },
     subscriptions: { followerIds: reject, itemSubscriptions: reject },
     discussion: { getComment: reject },
@@ -92,17 +91,38 @@ describe('communityMail', () => {
     await expect(mail.openSpaceNames('org_1', 'ou_gone', 'cmy_1')).resolves.toEqual([]);
   });
 
-  it('lets identity name an org user that does not exist', async () => {
-    const displayName = vi.fn(async (userId: string | null) => (userId ? 'Sarah' : 'A member'));
+  it('names an org user from the profile organizations returns for the org', async () => {
+    const person = (over: Partial<OrgUserProfile>): OrgUserProfile => ({
+      id: 'ou_sarah',
+      status: 'active',
+      firstName: null,
+      lastName: null,
+      email: null,
+      image: null,
+      displayName: null,
+      headline: null,
+      bio: null,
+      imageAssetOrgId: null,
+      imageAssetId: null,
+      ...over,
+    });
+    const people: Record<string, OrgUserProfile> = {
+      ou_sarah: person({ displayName: ' Sarah ', firstName: 'Sarah', lastName: 'Jones' }),
+      ou_james: person({ id: 'ou_james', firstName: 'James', lastName: 'Smith' }),
+      ou_ivy: person({ id: 'ou_ivy', status: 'invited', email: 'ivy@example.com' }),
+    };
+    const getOrgUserProfilesByIds = vi.fn(async (_orgId: string, ids: string[]) =>
+      ids.flatMap((id) => (people[id] ? [people[id]] : [])),
+    );
     const { mail } = communityMail(
-      deps({
-        organizations: organizations({ getOrgUserById: async () => null }),
-        identity: { displayName },
-      }),
+      deps({ organizations: organizations({ getOrgUserProfilesByIds }) }),
     );
 
+    await expect(mail.displayName('org_1', 'ou_sarah')).resolves.toBe('Sarah');
+    await expect(mail.displayName('org_1', 'ou_james')).resolves.toBe('James Smith');
+    await expect(mail.displayName('org_1', 'ou_ivy')).resolves.toBe('A member');
     await expect(mail.displayName('org_1', 'ou_gone')).resolves.toBe('A member');
-    expect(displayName).toHaveBeenCalledWith(null);
+    expect(getOrgUserProfilesByIds).toHaveBeenCalledWith('org_1', ['ou_gone']);
   });
 
   it('reads the titles of the communities a member opens in one content call', async () => {

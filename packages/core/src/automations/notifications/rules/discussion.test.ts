@@ -137,7 +137,6 @@ function fakeReads(world: World = {}) {
     threadParticipants: async () => world.thread ?? [],
     mutedAmong: muted,
     switchedOn: async () => [],
-    emailOf: async () => null,
     contentInfo: async () => null,
     unreadInChat: async () => ({ count: 0, latest: null }),
     courseMembers: async () => world.holders ?? [],

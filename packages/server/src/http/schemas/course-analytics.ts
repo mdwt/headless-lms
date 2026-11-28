@@ -29,6 +29,7 @@ export const CourseLearner = OrgUserProfileSchema.extend({
   source: z.string().describe('Where the grant came from.'),
   grantedAt: z.string(),
   expiresAt: z.string().nullable(),
+  revokedAt: z.string().nullable().describe('When the grant was revoked; null unless revoked.'),
   totalActivities: z.number().int().describe('Published activities in the course.'),
   completedActivities: z.number().int(),
   progress: z.number().int().describe('Completed published activities over the total, 0–100.'),
@@ -37,5 +38,28 @@ export const CourseLearner = OrgUserProfileSchema.extend({
 });
 type _CourseLearnerMatches = Matches<DomainCourseLearner, z.infer<typeof CourseLearner>> &
   Matches<z.infer<typeof CourseLearner>, DomainCourseLearner>;
-export const CourseLearnersQuery = PageQuery.extend({ search: z.string().trim().optional() });
-export const CourseLearnersPage = paginated(CourseLearner);
+const LearnerGrantStatus = z.enum(['active', 'expired', 'revoked']);
+export const CourseLearnersQuery = PageQuery.extend({
+  search: z.string().trim().optional(),
+  status: LearnerGrantStatus.optional().describe('Only learners whose grant has this status.'),
+  sort: z
+    .enum([
+      'name',
+      '-name',
+      'grantedAt',
+      '-grantedAt',
+      'lastActivityAt',
+      '-lastActivityAt',
+      'progress',
+      '-progress',
+    ])
+    .optional()
+    .describe(
+      'Sort field, `-` for descending. Defaults to name. Learners without activity sort last.',
+    ),
+});
+export const CourseLearnersPage = paginated(CourseLearner).extend({
+  counts: z
+    .object({ active: z.number().int(), expired: z.number().int(), revoked: z.number().int() })
+    .describe('Learners per grant status among those the search matches, whatever `status` is.'),
+});

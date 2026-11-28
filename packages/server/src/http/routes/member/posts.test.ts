@@ -94,7 +94,12 @@ const container = {
   chats: { messageQueue: record('messageQueue', { entries: [] }) },
   posts: {
     spaceFeed: record('spaceFeed', { rows: [], total: 0, page: 1, pageSize: 5 }),
-    moderationQueue: record('moderationQueue', { pending: [], flags: [], commentFlags: [] }),
+    moderationQueue: record('moderationQueue', {
+      pending: [],
+      flags: [],
+      flaggedPosts: [],
+      commentFlags: [],
+    }),
     listOwn: record('listOwn', { rows: [], total: 0, page: 2, pageSize: 5 }),
     listBookmarked: record('listBookmarked', { rows: [], total: 0, page: 1, pageSize: 20 }),
     setReaction: record('setPostReaction', { reactions: {} }),

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Eye, EyeOff, FileText, GripVertical, SlidersHorizontal, Trash2 } from "lucide-react";
@@ -12,13 +12,13 @@ import { RowActions } from "@/components/data-table/row-actions";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { activityPublished } from "@/lib/api/compose";
-import type { Activity, ActivitySettings } from "@/lib/api/types";
+import type { ActivityNode, ActivitySettings } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
 import { deleteActivityAction, setActivityPublishedAction } from "../actions";
 
 /** Read the opaque settings blob as the admin-side shape. */
-function settingsOf(activity: Activity): ActivitySettings {
+function settingsOf(activity: ActivityNode): ActivitySettings {
   return (activity.settings ?? {}) as ActivitySettings;
 }
 
@@ -36,7 +36,7 @@ export function ItemRow({
   moduleId,
   canEdit,
 }: {
-  item: Activity;
+  item: ActivityNode;
   courseId: string;
   moduleId: string;
   canEdit: boolean;

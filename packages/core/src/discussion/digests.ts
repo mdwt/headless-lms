@@ -3,10 +3,10 @@ import type { Logger } from '../shared/ports.js';
 import { noopLogger } from '../shared/logger.js';
 import { discussionEvents } from './events.js';
 import type {
-  DigestRunRepository,
+  DiscussionRepository,
   DigestScheduleReader,
   DigestService,
-  DigestUnitOfWork,
+  DiscussionUnitOfWork,
 } from './ports.js';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -72,20 +72,20 @@ function runKey(orgId: string, communityId: string): string {
 
 export type DigestServiceParams = {
   schedules: DigestScheduleReader;
-  runs: Pick<DigestRunRepository, 'listRuns'>;
-  uow: DigestUnitOfWork;
+  repo: Pick<DiscussionRepository, 'listDigestRuns'>;
+  uow: DiscussionUnitOfWork;
   logger?: Logger;
 };
 
 export class DigestServiceImpl implements DigestService {
   private readonly schedules: DigestScheduleReader;
-  private readonly runs: Pick<DigestRunRepository, 'listRuns'>;
-  private readonly uow: DigestUnitOfWork;
+  private readonly repo: Pick<DiscussionRepository, 'listDigestRuns'>;
+  private readonly uow: DiscussionUnitOfWork;
   private readonly logger: Logger;
 
   constructor(params: DigestServiceParams) {
     this.schedules = params.schedules;
-    this.runs = params.runs;
+    this.repo = params.repo;
     this.uow = params.uow;
     this.logger = params.logger ?? noopLogger;
   }
@@ -93,7 +93,7 @@ export class DigestServiceImpl implements DigestService {
   async openDue(now: Date): Promise<void> {
     const [communities, runs] = await Promise.all([
       this.schedules.communitiesWithDigest(),
-      this.runs.listRuns(),
+      this.repo.listDigestRuns(),
     ]);
     const handled = new Map(runs.map((run) => [runKey(run.orgId, run.communityId), run.lastDueAt]));
     let due = 0;
@@ -107,8 +107,8 @@ export class DigestServiceImpl implements DigestService {
       }
       const emits = previous !== null && now.getTime() - dueAt.getTime() <= HOUR_MS;
       try {
-        const advanced = await this.uow.run(async ({ digests, outbox }) => {
-          if (!(await digests.advance(orgId, communityId, dueAt))) {
+        const advanced = await this.uow.run(async ({ discussion, outbox }) => {
+          if (!(await discussion.advanceDigestRun(orgId, communityId, dueAt))) {
             return false;
           }
           if (emits && previous !== null) {

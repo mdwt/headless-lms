@@ -9,8 +9,10 @@ export { assetEvents } from './events.js';
 export { UPLOADS_REMOVE_UNATTACHED_JOB, assetsJobs, assetsRecurringJobs } from './jobs.js';
 export type {
   AssetFiles,
+  AssetUsageReader,
   AssetsService,
   AssetsRepository,
+  ContentTypeReader,
   FileLinkRequest,
   LibraryAssetReader,
   MemberImageReader,

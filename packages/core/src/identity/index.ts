@@ -15,13 +15,15 @@ export type {
   SettingChange,
   SettingKey,
   NotificationSettingsService,
-  NotificationSettingsRepository,
   NotificationCategoryReader,
   CommunityAccessReader,
+  OrgUserReader,
   DeviceRegistration,
   DevicesService,
-  DevicesRepository,
   NewDevice,
+  UserDetails,
+  UserIdsQuery,
+  UserSort,
 } from './ports.js';
 export type { User, UserProfile, UserProfileView } from './model.js';
 export type { ProfilePatch, UpdateProfileInput } from './ports.js';

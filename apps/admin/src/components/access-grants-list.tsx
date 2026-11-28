@@ -1,10 +1,16 @@
-import type { ReactNode } from "react";
-import { KeyRound } from "lucide-react";
+"use client";
 
+import { Suspense, useMemo, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { KeyRound } from "lucide-react";
+import type { ColumnDef } from "@tanstack/react-table";
+
+import { DataTable } from "@/components/data-table/data-table";
+import { useDataTable } from "@/components/data-table/use-data-table";
 import { EntitlementStatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
-import { formatDate, fullName, relativeTime } from "@/lib/format";
-import type { Entitlement } from "@/lib/api/types";
+import { formatDate, personLines, relativeTime } from "@/lib/format";
+import type { Entitlement, ListParams } from "@/lib/api/types";
 
 const SOURCE_LABEL: Record<string, string> = {
   manual: "Manual",
@@ -13,88 +19,117 @@ const SOURCE_LABEL: Record<string, string> = {
   automation: "Automation",
 };
 
+const columns: ColumnDef<Entitlement, unknown>[] = [
+  {
+    id: "student",
+    header: "Student",
+    enableSorting: false,
+    enableHiding: false,
+    cell: ({ row }) => {
+      const person = personLines(row.original, "Student");
+      return (
+        <div className="flex flex-col">
+          <span className="font-medium text-ink">{person.name}</span>
+          {person.email ? <span className="text-ink-4">{person.email}</span> : null}
+        </div>
+      );
+    },
+  },
+  {
+    id: "status",
+    header: "Status",
+    enableSorting: false,
+    cell: ({ row }) => <EntitlementStatusBadge status={row.original.status} />,
+  },
+  {
+    id: "source",
+    header: "Source",
+    enableSorting: false,
+    cell: ({ row }) => (
+      <Badge variant="outline">{SOURCE_LABEL[row.original.source] ?? row.original.source}</Badge>
+    ),
+  },
+  {
+    id: "grantedAt",
+    header: "Granted",
+    enableSorting: false,
+    cell: ({ row }) => <span className="text-ink-3">{relativeTime(row.original.grantedAt)}</span>,
+  },
+  {
+    id: "expiresAt",
+    header: "Expires",
+    enableSorting: false,
+    cell: ({ row }) => (
+      <span className="text-ink-3">
+        {row.original.expiresAt ? formatDate(row.original.expiresAt) : "—"}
+      </span>
+    ),
+  },
+];
+
+function sameParams(a: ListParams, b: ListParams): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 /**
- * The students granted access to one content item (course or download).
- * Entitlements are generic over content type, so this list is shared between
- * every content type's Access tab. `action`/`emptyAction` are the slots a page
- * uses to offer granting in place; without them the list is read-only.
+ * The students granted access to one content item (course or download), a page
+ * at a time. Entitlements are generic over content type, so this list is shared
+ * between every content type's Access tab. `action`/`emptyAction` are the slots
+ * a page uses to offer granting in place; without them the list is read-only.
  */
-export function AccessGrantsList({
-  grants,
+function AccessGrantsListInner({
+  rows,
+  total,
+  params,
   emptyDescription,
   action,
   emptyAction,
 }: {
-  grants: Entitlement[];
+  rows: Entitlement[];
+  total: number;
+  params: ListParams;
   emptyDescription: string;
   action?: ReactNode;
   emptyAction?: ReactNode;
 }) {
-  if (grants.length === 0) {
-    return (
-      <div className="flex min-h-[40vh] flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-line px-6 text-center">
-        <span className="flex size-11 items-center justify-center rounded-full bg-well text-ink-3">
-          <KeyRound className="size-5" />
-        </span>
-        <div className="flex flex-col gap-1.5">
-          <h2 className="text-base font-medium tracking-tight text-ink">No one has access yet</h2>
-          <p className="max-w-[44ch] text-pretty text-sm text-ink-3">{emptyDescription}</p>
-        </div>
-        {emptyAction}
-      </div>
-    );
-  }
+  const router = useRouter();
+  const table = useDataTable({ pageSize: params.pageSize, initialSort: params.sort });
+  const memoColumns = useMemo(() => columns, []);
 
   return (
     <section className="flex flex-col gap-5">
-      {action ? <div className="flex justify-end">{action}</div> : null}
-      <div className="-mx-4 -my-2 overflow-x-auto sm:-mx-6 lg:-mx-8">
-        <div className="inline-block min-w-full px-4 py-2 align-middle sm:px-6 lg:px-8">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="text-left text-xs font-medium whitespace-nowrap text-ink-3">
-                <th scope="col" className="px-3 pb-3">
-                  Student
-                </th>
-                <th scope="col" className="px-3 pb-3">
-                  Status
-                </th>
-                <th scope="col" className="px-3 pb-3">
-                  Source
-                </th>
-                <th scope="col" className="px-3 pb-3">
-                  Granted
-                </th>
-                <th scope="col" className="px-3 pb-3">
-                  Expires
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {grants.map((g) => (
-                <tr key={g.id} className="border-t border-line align-middle">
-                  <td className="px-3 py-3.5">
-                    <div className="flex flex-col">
-                      <span className="font-medium text-ink">{fullName(g) || "Learner"}</span>
-                      {g.email ? <span className="text-ink-4">{g.email}</span> : null}
-                    </div>
-                  </td>
-                  <td className="px-3 py-3.5">
-                    <EntitlementStatusBadge status={g.status} />
-                  </td>
-                  <td className="px-3 py-3.5">
-                    <Badge variant="outline">{SOURCE_LABEL[g.source] ?? g.source}</Badge>
-                  </td>
-                  <td className="px-3 py-3.5 text-ink-3">{relativeTime(g.grantedAt)}</td>
-                  <td className="px-3 py-3.5 text-ink-3">
-                    {g.expiresAt ? formatDate(g.expiresAt) : "—"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      {action && total > 0 ? <div className="flex justify-end">{action}</div> : null}
+      <DataTable<Entitlement>
+        columns={memoColumns}
+        rows={rows}
+        total={total}
+        state={table}
+        isLoading={false}
+        isFetching={!sameParams(table.params, params)}
+        isError={false}
+        refetch={() => router.refresh()}
+        getRowId={(g) => g.id}
+        searchPlaceholder="Search by name or email…"
+        emptyIcon={<KeyRound className="size-5" />}
+        emptyTitle="No one has access yet"
+        emptyDescription={emptyDescription}
+        emptyAction={emptyAction}
+      />
     </section>
+  );
+}
+
+export function AccessGrantsList(props: {
+  rows: Entitlement[];
+  total: number;
+  params: ListParams;
+  emptyDescription: string;
+  action?: ReactNode;
+  emptyAction?: ReactNode;
+}) {
+  return (
+    <Suspense fallback={null}>
+      <AccessGrantsListInner {...props} />
+    </Suspense>
   );
 }

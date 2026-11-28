@@ -8,7 +8,7 @@ import { NameAvatar } from "@/components/ui/avatar";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { ColumnHeader } from "@/components/data-table/column-header";
 import { RowActions } from "@/components/data-table/row-actions";
-import { fullName, relativeTime } from "@/lib/format";
+import { personLines, relativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Entitlement } from "@/lib/api/types";
 
@@ -42,13 +42,15 @@ export function entitlementColumns(
       header: ({ column }) => <ColumnHeader column={column} title="Student" />,
       cell: ({ row }) => {
         const e = row.original;
-        const name = fullName(e);
+        const person = personLines(e, "Student");
         return (
           <div className="flex min-w-0 items-center gap-2.5">
-            <NameAvatar name={name} className="size-7 shrink-0" />
+            <NameAvatar name={person.name} className="size-7 shrink-0" />
             <div className="min-w-0">
-              <div className="truncate font-medium text-ink">{name}</div>
-              <div className="truncate text-sm text-ink-4">{e.email}</div>
+              <div className="truncate font-medium text-ink">{person.name}</div>
+              {person.email ? (
+                <div className="truncate text-sm text-ink-4">{person.email}</div>
+              ) : null}
             </div>
           </div>
         );

@@ -8,6 +8,16 @@ import { Content } from "@headless-lms/sdk";
 import { authHeaders } from "@/lib/api/server-call";
 import type { Bundle } from "@/lib/api/types";
 
+export async function searchBundleContentAction(
+  search: string,
+): Promise<{ id: string; title: string; type: "course" | "download" | "community" | "event" }[]> {
+  const page = await Content.listContent(
+    { page: 1, pageSize: 20, sort: "title", search: search || undefined },
+    await authHeaders(),
+  );
+  return page.rows.map(({ id, title, type }) => ({ id, title, type }));
+}
+
 function revalidateBundles(): void {
   revalidatePath("/bundles");
 }

@@ -14,7 +14,6 @@ import type { BundleRow, ListParams } from "@/lib/api/types";
 
 import { bundlesColumns } from "./bundles-columns";
 import { BundleFormDialog } from "./_components/bundle-form-dialog";
-import type { LiteContent } from "./_components/content-multi-select";
 import { deleteBundleAction } from "./actions";
 
 /** Deep-equal on the small, JSON-safe `ListParams` shape (both sides built by
@@ -28,12 +27,10 @@ function BundlesTableInner({
   rows,
   total,
   params,
-  content,
 }: {
   rows: BundleRow[];
   total: number;
   params: ListParams;
-  content: LiteContent[];
 }) {
   const router = useRouter();
   const permissions = usePermissions();
@@ -131,12 +128,7 @@ function BundlesTableInner({
       />
 
       {/* Opened only via gated triggers (create button / Edit menu item). */}
-      <BundleFormDialog
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
-        bundle={editing}
-        content={content}
-      />
+      <BundleFormDialog open={dialogOpen} onOpenChange={setDialogOpen} bundle={editing} />
 
       <ConfirmDialog
         open={toDelete !== null}
@@ -161,12 +153,7 @@ function BundlesTableInner({
   );
 }
 
-export function BundlesTable(props: {
-  rows: BundleRow[];
-  total: number;
-  params: ListParams;
-  content: LiteContent[];
-}) {
+export function BundlesTable(props: { rows: BundleRow[]; total: number; params: ListParams }) {
   // `useDataTable` reads `useSearchParams()`, which requires a Suspense boundary.
   return (
     <Suspense fallback={null}>

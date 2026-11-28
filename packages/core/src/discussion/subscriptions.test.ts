@@ -4,7 +4,8 @@ import { actorWith } from '../organizations/index.js';
 import type { NewDomainEvent } from '../shared/ports.js';
 import type { Chat, ChatUser, Subscription } from '../types/index.js';
 import { SubscriptionServiceImpl } from './subscriptions.js';
-import type { SubscriptionsRepository } from './ports.js';
+import type { DiscussionRepository } from './ports.js';
+import { discussionRepository } from './testing.js';
 
 const ORG = 'org-1';
 const sarah = actorWith({ id: 'ou_sarah', orgId: ORG });
@@ -17,8 +18,8 @@ function subscriptionStore() {
   const rows: Subscription[] = [];
   const same = (row: Subscription, orgUserId: string, itemType: string, itemId: string) =>
     row.orgUserId === orgUserId && row.itemType === itemType && row.itemId === itemId;
-  const repo: SubscriptionsRepository = {
-    async upsert(_orgId, subscription) {
+  const repo = {
+    async upsertSubscription(_orgId, subscription) {
       const index = rows.findIndex((row) =>
         same(row, subscription.orgUserId, subscription.itemType, subscription.itemId),
       );
@@ -32,19 +33,19 @@ function subscriptionStore() {
       }
       rows.push({ ...subscription });
     },
-    async remove(_orgId, orgUserId, itemType, itemId) {
+    async removeSubscription(_orgId, orgUserId, itemType, itemId) {
       const index = rows.findIndex((row) => same(row, orgUserId, itemType, itemId));
       if (index >= 0) {
         rows.splice(index, 1);
       }
     },
-    async forViewer(_orgId, orgUserId, itemType, itemIds) {
+    async subscriptionsForViewer(_orgId, orgUserId, itemType, itemIds) {
       return rows.filter(
         (row) =>
           row.orgUserId === orgUserId && row.itemType === itemType && itemIds.includes(row.itemId),
       );
     },
-    async ofItem(_orgId, itemType, itemId) {
+    async subscriptionsOfItem(_orgId, itemType, itemId) {
       return rows.filter((row) => row.itemType === itemType && row.itemId === itemId);
     },
     async followerIds(_orgId, postId) {
@@ -66,7 +67,7 @@ function subscriptionStore() {
         )
         .map((row) => row.orgUserId);
     },
-  };
+  } satisfies Partial<DiscussionRepository>;
   return { rows, repo };
 }
 
@@ -88,11 +89,11 @@ function harness() {
   const store = subscriptionStore();
   const events: NewDomainEvent[] = [];
   const svc = new SubscriptionServiceImpl({
-    repo: store.repo,
+    repo: discussionRepository(store.repo),
     uow: {
       run: (fn) =>
         fn({
-          subscriptions: store.repo,
+          discussion: discussionRepository(store.repo),
           outbox: {
             async append(appended: NewDomainEvent[]) {
               events.push(...appended);

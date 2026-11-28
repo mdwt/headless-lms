@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Headless LMS API",
-    "version": "0.10.0",
+    "version": "0.11.0",
     "description": "API documentation for the Headless LMS platform. Every route under /api takes a signed-in session or an API key, sent in the `x-api-key` header or as `Authorization: Bearer <key>`. The platform routes take the platform key as `Authorization: Bearer <platform key>`.",
     "license": {
       "name": "MIT",
@@ -2441,7 +2441,7 @@
         "tags": [
           "People"
         ],
-        "description": "Requires `people:read`. Everyone with an org role other than Member or a role on a content item, invited people included.",
+        "description": "Requires `people:read`. Everyone with an org role other than Member or a role on a content item, invited people included. An invited person shows only the email on the organization's invite; their name and avatar are null until they accept. Search matches names and emails, and an invited person only by that email. Invited people sort after everyone else.",
         "parameters": [
           {
             "schema": {
@@ -2528,6 +2528,8 @@
                             "type": "string"
                           },
                           "email": {
+                            "nullable": true,
+                            "description": "An invited person's email is the one on the organization's own invite.",
                             "type": "string"
                           },
                           "image": {
@@ -2570,6 +2572,9 @@
                                     "event"
                                   ]
                                 },
+                                "title": {
+                                  "type": "string"
+                                },
                                 "roleKey": {
                                   "type": "string"
                                 },
@@ -2580,6 +2585,7 @@
                               "required": [
                                 "contentId",
                                 "contentType",
+                                "title",
                                 "roleKey",
                                 "roleName"
                               ],
@@ -3708,7 +3714,7 @@
         "tags": [
           "People"
         ],
-        "description": "Requires `people:read`.",
+        "description": "Requires `people:read`. Each holder comes with their name, email and avatar, and on a community with whether they can open it. An invited holder shows only the email on the organization's invite.",
         "parameters": [
           {
             "schema": {
@@ -3751,6 +3757,27 @@
                           "community",
                           "event"
                         ]
+                      },
+                      "firstName": {
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "lastName": {
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "email": {
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "image": {
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "communityMember": {
+                        "nullable": true,
+                        "description": "On a community, whether the holder can open it; null on other content.",
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -3758,7 +3785,12 @@
                       "roleKey",
                       "roleName",
                       "contentId",
-                      "contentType"
+                      "contentType",
+                      "firstName",
+                      "lastName",
+                      "email",
+                      "image",
+                      "communityMember"
                     ],
                     "additionalProperties": false
                   }
@@ -7229,6 +7261,277 @@
             }
           },
           "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/content": {
+      "get": {
+        "operationId": "listContent",
+        "summary": "List content of every type",
+        "tags": [
+          "Content"
+        ],
+        "description": "Courses, downloads, communities and events in one list, searched by title and sorted by title. Each type is listed only to an actor who may read it: `courses:read`, `downloads:read`, `communities:read` or `communities:moderate`, `events:read`. Naming a type in `type` that the actor may not read is a 403, as is an actor who may read none.",
+        "parameters": [
+          {
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "page",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "in": "query",
+            "name": "pageSize",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "search",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "title",
+                "-title"
+              ]
+            },
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "description": "By title; `-title` for Z to A."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "description": "Comma-separated content types to keep, e.g. `course,download`; all types when absent."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "in": "query",
+            "name": "ids",
+            "required": false,
+            "description": "Comma-separated ids to keep, at most 100, to name a known set of items in one read."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "course",
+                              "download",
+                              "community",
+                              "event"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "draft",
+                              "published",
+                              "canceled"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "type",
+                          "title",
+                          "status"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -13530,6 +13833,18 @@
                             "updatedAt": {
                               "type": "string",
                               "format": "date-time"
+                            },
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "course",
+                                "download",
+                                "community",
+                                "event"
+                              ]
+                            },
+                            "title": {
+                              "type": "string"
                             }
                           },
                           "required": [
@@ -13539,7 +13854,9 @@
                             "contentId",
                             "seq",
                             "createdAt",
-                            "updatedAt"
+                            "updatedAt",
+                            "type",
+                            "title"
                           ],
                           "additionalProperties": false
                         }
@@ -13969,6 +14286,18 @@
                           "updatedAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "course",
+                              "download",
+                              "community",
+                              "event"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -13978,7 +14307,9 @@
                           "contentId",
                           "seq",
                           "createdAt",
-                          "updatedAt"
+                          "updatedAt",
+                          "type",
+                          "title"
                         ],
                         "additionalProperties": false
                       }
@@ -14408,6 +14739,18 @@
                             "updatedAt": {
                               "type": "string",
                               "format": "date-time"
+                            },
+                            "type": {
+                              "type": "string",
+                              "enum": [
+                                "course",
+                                "download",
+                                "community",
+                                "event"
+                              ]
+                            },
+                            "title": {
+                              "type": "string"
                             }
                           },
                           "required": [
@@ -14417,7 +14760,9 @@
                             "contentId",
                             "seq",
                             "createdAt",
-                            "updatedAt"
+                            "updatedAt",
+                            "type",
+                            "title"
                           ],
                           "additionalProperties": false
                         }
@@ -14828,6 +15173,18 @@
                           "updatedAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "course",
+                              "download",
+                              "community",
+                              "event"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -14837,7 +15194,9 @@
                           "contentId",
                           "seq",
                           "createdAt",
-                          "updatedAt"
+                          "updatedAt",
+                          "type",
+                          "title"
                         ],
                         "additionalProperties": false
                       }
@@ -15286,6 +15645,18 @@
                           "updatedAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "course",
+                              "download",
+                              "community",
+                              "event"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -15295,7 +15666,9 @@
                           "contentId",
                           "seq",
                           "createdAt",
-                          "updatedAt"
+                          "updatedAt",
+                          "type",
+                          "title"
                         ],
                         "additionalProperties": false
                       }
@@ -15926,6 +16299,18 @@
                           "updatedAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "course",
+                              "download",
+                              "community",
+                              "event"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -15935,7 +16320,9 @@
                           "contentId",
                           "seq",
                           "createdAt",
-                          "updatedAt"
+                          "updatedAt",
+                          "type",
+                          "title"
                         ],
                         "additionalProperties": false
                       }
@@ -16366,6 +16753,18 @@
                           "updatedAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "course",
+                              "download",
+                              "community",
+                              "event"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -16375,7 +16774,9 @@
                           "contentId",
                           "seq",
                           "createdAt",
-                          "updatedAt"
+                          "updatedAt",
+                          "type",
+                          "title"
                         ],
                         "additionalProperties": false
                       }
@@ -16793,6 +17194,18 @@
                           "updatedAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "course",
+                              "download",
+                              "community",
+                              "event"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -16802,7 +17215,9 @@
                           "contentId",
                           "seq",
                           "createdAt",
-                          "updatedAt"
+                          "updatedAt",
+                          "type",
+                          "title"
                         ],
                         "additionalProperties": false
                       }
@@ -17213,6 +17628,18 @@
                           "updatedAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "course",
+                              "download",
+                              "community",
+                              "event"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -17222,7 +17649,9 @@
                           "contentId",
                           "seq",
                           "createdAt",
-                          "updatedAt"
+                          "updatedAt",
+                          "type",
+                          "title"
                         ],
                         "additionalProperties": false
                       }
@@ -17482,6 +17911,15 @@
             "schema": {
               "type": "string"
             },
+            "in": "query",
+            "name": "notInSpace",
+            "required": false,
+            "description": "Only members who can still be placed in this space: no open place in it, and not opening every space."
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
             "in": "path",
             "name": "communityId",
             "required": true
@@ -17512,6 +17950,8 @@
                             "type": "string"
                           },
                           "email": {
+                            "nullable": true,
+                            "description": "An invited person's email is the one on the organization's own invite.",
                             "type": "string"
                           },
                           "image": {
@@ -18251,6 +18691,363 @@
             }
           },
           "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/communities/{communityId}/spaces/{spaceId}/roster": {
+      "get": {
+        "operationId": "listCommunitySpaceRoster",
+        "summary": "List a space's members, requests and invitations with their people",
+        "tags": [
+          "Communities"
+        ],
+        "description": "Requires `communities:moderate` on the community. Every place in the space with the person's name, email and photo, paged in the order they were created, searched by name or email and filtered by status. People who open every space of the community through their role are not listed. 404 when the community has no such space.",
+        "parameters": [
+          {
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "page",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "in": "query",
+            "name": "pageSize",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "search",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "requested",
+                "invited",
+                "active",
+                "revoked"
+              ]
+            },
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "description": "Only placements with this status."
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "communityId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "spaceId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "firstName": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "lastName": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "email": {
+                            "nullable": true,
+                            "description": "An invited person's email is the one on the organization's own invite.",
+                            "type": "string"
+                          },
+                          "image": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "placementId": {
+                            "type": "string",
+                            "description": "The id of the person's place in the space."
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "requested",
+                              "invited",
+                              "active",
+                              "revoked"
+                            ]
+                          },
+                          "source": {
+                            "type": "string",
+                            "enum": [
+                              "request",
+                              "invite",
+                              "manual"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "description": "When the place last changed, such as when a request was approved."
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "firstName",
+                          "lastName",
+                          "email",
+                          "image",
+                          "placementId",
+                          "status",
+                          "source",
+                          "createdAt",
+                          "updatedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "counts": {
+                      "type": "object",
+                      "properties": {
+                        "requested": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "invited": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "active": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "revoked": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "requested",
+                        "invited",
+                        "active",
+                        "revoked"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Places per status among those the search matches, whatever `status` is."
+                    }
+                  },
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize",
+                    "counts"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -19430,7 +20227,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "Requires `communities:moderate`. Posts awaiting review, and the open flags on posts and on comments in the space. Each list holds at most the 100 oldest entries: pending posts by creation, flags by when they were raised; working the queue brings in the next ones.",
+        "description": "Requires `communities:moderate`. Posts awaiting review, the open flags on posts with the posts they are on, and the open flags on comments in the space. Each list holds at most the 100 oldest entries: pending posts by creation, flags by when they were raised; working the queue brings in the next ones.",
         "parameters": [
           {
             "schema": {
@@ -19805,6 +20602,289 @@
                         "additionalProperties": false
                       }
                     },
+                    "flaggedPosts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "orgId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "communityId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "spaceId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "orgUserId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "topicId": {
+                            "nullable": true,
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "extra": {
+                            "$ref": "#/components/schemas/JsonValue"
+                          },
+                          "coverAssetId": {
+                            "nullable": true,
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "draft",
+                              "scheduled",
+                              "pending",
+                              "published",
+                              "removed"
+                            ]
+                          },
+                          "scheduledAt": {
+                            "nullable": true,
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "publishedAt": {
+                            "nullable": true,
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "removedBy": {
+                            "nullable": true,
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "pinned": {
+                            "type": "boolean"
+                          },
+                          "commentsClosed": {
+                            "nullable": true,
+                            "type": "boolean"
+                          },
+                          "reactionsEnabled": {
+                            "nullable": true,
+                            "type": "boolean"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "coverUrl": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "assets": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "object",
+                              "properties": {
+                                "url": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "image",
+                                    "video",
+                                    "audio",
+                                    "document"
+                                  ]
+                                },
+                                "filename": {
+                                  "type": "string"
+                                },
+                                "size": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "url",
+                                "kind",
+                                "filename",
+                                "size"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "author": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "firstName": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "lastName": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "displayName": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "headline": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "image": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "imageAssetId": {
+                                "nullable": true,
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "imageUrl": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "team": {
+                                "type": "boolean"
+                              },
+                              "roleName": {
+                                "nullable": true,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "firstName",
+                              "lastName",
+                              "displayName",
+                              "headline",
+                              "image",
+                              "imageAssetId",
+                              "imageUrl",
+                              "team",
+                              "roleName"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "reactions": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "viewerReaction": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "commentCount": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "subscription": {
+                            "nullable": true,
+                            "type": "object",
+                            "properties": {
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "following",
+                                  "muted"
+                                ]
+                              },
+                              "mutedUntil": {
+                                "nullable": true,
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "state",
+                              "mutedUntil"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "bookmarked": {
+                            "type": "boolean"
+                          },
+                          "mentions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "orgUserId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "orgUserId",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "orgId",
+                          "id",
+                          "communityId",
+                          "spaceId",
+                          "orgUserId",
+                          "topicId",
+                          "title",
+                          "body",
+                          "extra",
+                          "coverAssetId",
+                          "status",
+                          "scheduledAt",
+                          "publishedAt",
+                          "removedBy",
+                          "pinned",
+                          "commentsClosed",
+                          "reactionsEnabled",
+                          "createdAt",
+                          "updatedAt",
+                          "coverUrl",
+                          "assets",
+                          "author",
+                          "reactions",
+                          "viewerReaction",
+                          "commentCount",
+                          "subscription",
+                          "bookmarked",
+                          "mentions"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The posts the open flags are on, once each."
+                    },
                     "commentFlags": {
                       "type": "array",
                       "items": {
@@ -19863,6 +20943,10 @@
                                 "minLength": 1
                               },
                               "postId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "spaceId": {
                                 "type": "string",
                                 "minLength": 1
                               },
@@ -19943,6 +21027,7 @@
                             "required": [
                               "id",
                               "postId",
+                              "spaceId",
                               "body",
                               "orgUserId",
                               "status",
@@ -19971,7 +21056,1039 @@
                   "required": [
                     "pending",
                     "flags",
+                    "flaggedPosts",
                     "commentFlags"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/communities/{communityId}/queue": {
+      "get": {
+        "operationId": "getCommunityQueue",
+        "summary": "The moderation queue of a community",
+        "tags": [
+          "Communities"
+        ],
+        "description": "Requires `communities:moderate`. The queue of every space in the community at once: posts awaiting review, the open flags on posts with the posts they are on, and the open flags on comments, each flagged comment naming its space. Each list holds at most `limit` of each space's oldest entries (100 by default); `counts` gives each space's full numbers.",
+        "parameters": [
+          {
+            "schema": {
+              "default": 100,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "description": "The most entries each space returns in each list, oldest first."
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "communityId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "pending": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "orgId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "communityId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "spaceId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "orgUserId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "topicId": {
+                            "nullable": true,
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "extra": {
+                            "$ref": "#/components/schemas/JsonValue"
+                          },
+                          "coverAssetId": {
+                            "nullable": true,
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "draft",
+                              "scheduled",
+                              "pending",
+                              "published",
+                              "removed"
+                            ]
+                          },
+                          "scheduledAt": {
+                            "nullable": true,
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "publishedAt": {
+                            "nullable": true,
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "removedBy": {
+                            "nullable": true,
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "pinned": {
+                            "type": "boolean"
+                          },
+                          "commentsClosed": {
+                            "nullable": true,
+                            "type": "boolean"
+                          },
+                          "reactionsEnabled": {
+                            "nullable": true,
+                            "type": "boolean"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "coverUrl": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "assets": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "object",
+                              "properties": {
+                                "url": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "image",
+                                    "video",
+                                    "audio",
+                                    "document"
+                                  ]
+                                },
+                                "filename": {
+                                  "type": "string"
+                                },
+                                "size": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "url",
+                                "kind",
+                                "filename",
+                                "size"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "author": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "firstName": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "lastName": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "displayName": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "headline": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "image": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "imageAssetId": {
+                                "nullable": true,
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "imageUrl": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "team": {
+                                "type": "boolean"
+                              },
+                              "roleName": {
+                                "nullable": true,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "firstName",
+                              "lastName",
+                              "displayName",
+                              "headline",
+                              "image",
+                              "imageAssetId",
+                              "imageUrl",
+                              "team",
+                              "roleName"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "reactions": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "viewerReaction": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "commentCount": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "subscription": {
+                            "nullable": true,
+                            "type": "object",
+                            "properties": {
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "following",
+                                  "muted"
+                                ]
+                              },
+                              "mutedUntil": {
+                                "nullable": true,
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "state",
+                              "mutedUntil"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "bookmarked": {
+                            "type": "boolean"
+                          },
+                          "mentions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "orgUserId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "orgUserId",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "orgId",
+                          "id",
+                          "communityId",
+                          "spaceId",
+                          "orgUserId",
+                          "topicId",
+                          "title",
+                          "body",
+                          "extra",
+                          "coverAssetId",
+                          "status",
+                          "scheduledAt",
+                          "publishedAt",
+                          "removedBy",
+                          "pinned",
+                          "commentsClosed",
+                          "reactionsEnabled",
+                          "createdAt",
+                          "updatedAt",
+                          "coverUrl",
+                          "assets",
+                          "author",
+                          "reactions",
+                          "viewerReaction",
+                          "commentCount",
+                          "subscription",
+                          "bookmarked",
+                          "mentions"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "flags": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "orgId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "postId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "orgUserId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "resolvedAt": {
+                            "nullable": true,
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "resolution": {
+                            "nullable": true,
+                            "type": "string",
+                            "enum": [
+                              "dismissed",
+                              "removed"
+                            ]
+                          },
+                          "resolvedBy": {
+                            "nullable": true,
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "orgId",
+                          "id",
+                          "postId",
+                          "orgUserId",
+                          "reason",
+                          "resolvedAt",
+                          "resolution",
+                          "resolvedBy",
+                          "createdAt",
+                          "updatedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "flaggedPosts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "orgId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "communityId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "spaceId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "orgUserId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "topicId": {
+                            "nullable": true,
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "extra": {
+                            "$ref": "#/components/schemas/JsonValue"
+                          },
+                          "coverAssetId": {
+                            "nullable": true,
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "draft",
+                              "scheduled",
+                              "pending",
+                              "published",
+                              "removed"
+                            ]
+                          },
+                          "scheduledAt": {
+                            "nullable": true,
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "publishedAt": {
+                            "nullable": true,
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "removedBy": {
+                            "nullable": true,
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "pinned": {
+                            "type": "boolean"
+                          },
+                          "commentsClosed": {
+                            "nullable": true,
+                            "type": "boolean"
+                          },
+                          "reactionsEnabled": {
+                            "nullable": true,
+                            "type": "boolean"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "coverUrl": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "assets": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "object",
+                              "properties": {
+                                "url": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "image",
+                                    "video",
+                                    "audio",
+                                    "document"
+                                  ]
+                                },
+                                "filename": {
+                                  "type": "string"
+                                },
+                                "size": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "url",
+                                "kind",
+                                "filename",
+                                "size"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "author": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "firstName": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "lastName": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "displayName": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "headline": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "image": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "imageAssetId": {
+                                "nullable": true,
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "imageUrl": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "team": {
+                                "type": "boolean"
+                              },
+                              "roleName": {
+                                "nullable": true,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "firstName",
+                              "lastName",
+                              "displayName",
+                              "headline",
+                              "image",
+                              "imageAssetId",
+                              "imageUrl",
+                              "team",
+                              "roleName"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "reactions": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "viewerReaction": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "commentCount": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "subscription": {
+                            "nullable": true,
+                            "type": "object",
+                            "properties": {
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "following",
+                                  "muted"
+                                ]
+                              },
+                              "mutedUntil": {
+                                "nullable": true,
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "state",
+                              "mutedUntil"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "bookmarked": {
+                            "type": "boolean"
+                          },
+                          "mentions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "orgUserId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "orgUserId",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "orgId",
+                          "id",
+                          "communityId",
+                          "spaceId",
+                          "orgUserId",
+                          "topicId",
+                          "title",
+                          "body",
+                          "extra",
+                          "coverAssetId",
+                          "status",
+                          "scheduledAt",
+                          "publishedAt",
+                          "removedBy",
+                          "pinned",
+                          "commentsClosed",
+                          "reactionsEnabled",
+                          "createdAt",
+                          "updatedAt",
+                          "coverUrl",
+                          "assets",
+                          "author",
+                          "reactions",
+                          "viewerReaction",
+                          "commentCount",
+                          "subscription",
+                          "bookmarked",
+                          "mentions"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The posts the open flags are on, once each."
+                    },
+                    "commentFlags": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "orgId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "commentId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "orgUserId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "resolvedAt": {
+                            "nullable": true,
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "resolution": {
+                            "nullable": true,
+                            "type": "string",
+                            "enum": [
+                              "dismissed",
+                              "removed"
+                            ]
+                          },
+                          "resolvedBy": {
+                            "nullable": true,
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "comment": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "postId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "spaceId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "body": {
+                                "type": "string"
+                              },
+                              "orgUserId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "pending",
+                                  "published",
+                                  "removed"
+                                ]
+                              },
+                              "author": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "firstName": {
+                                    "nullable": true,
+                                    "type": "string"
+                                  },
+                                  "lastName": {
+                                    "nullable": true,
+                                    "type": "string"
+                                  },
+                                  "displayName": {
+                                    "nullable": true,
+                                    "type": "string"
+                                  },
+                                  "headline": {
+                                    "nullable": true,
+                                    "type": "string"
+                                  },
+                                  "image": {
+                                    "nullable": true,
+                                    "type": "string"
+                                  },
+                                  "imageAssetId": {
+                                    "nullable": true,
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "imageUrl": {
+                                    "nullable": true,
+                                    "type": "string"
+                                  },
+                                  "team": {
+                                    "type": "boolean"
+                                  },
+                                  "roleName": {
+                                    "nullable": true,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "firstName",
+                                  "lastName",
+                                  "displayName",
+                                  "headline",
+                                  "image",
+                                  "imageAssetId",
+                                  "imageUrl",
+                                  "team",
+                                  "roleName"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "postId",
+                              "spaceId",
+                              "body",
+                              "orgUserId",
+                              "status",
+                              "author"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "orgId",
+                          "commentId",
+                          "orgUserId",
+                          "reason",
+                          "resolvedAt",
+                          "resolution",
+                          "resolvedBy",
+                          "createdAt",
+                          "updatedAt",
+                          "comment"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "counts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "spaceId": {
+                            "type": "string"
+                          },
+                          "pending": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "flaggedPosts": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "flaggedComments": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "spaceId",
+                          "pending",
+                          "flaggedPosts",
+                          "flaggedComments"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "For each space the moderator can open, how many posts await review and how many posts and comments carry open flags, counting past the listed entries."
+                    }
+                  },
+                  "required": [
+                    "pending",
+                    "flags",
+                    "flaggedPosts",
+                    "commentFlags",
+                    "counts"
                   ],
                   "additionalProperties": false
                 }
@@ -31123,6 +33240,36 @@
                           "updatedAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "contentId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "type": {
+                                  "type": "string",
+                                  "enum": [
+                                    "course",
+                                    "download",
+                                    "community",
+                                    "event"
+                                  ]
+                                },
+                                "title": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "contentId",
+                                "type",
+                                "title"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -31130,7 +33277,8 @@
                           "id",
                           "name",
                           "createdAt",
-                          "updatedAt"
+                          "updatedAt",
+                          "items"
                         ],
                         "additionalProperties": false
                       }
@@ -40182,6 +42330,289 @@
                         "additionalProperties": false
                       }
                     },
+                    "flaggedPosts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "orgId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "communityId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "spaceId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "orgUserId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "topicId": {
+                            "nullable": true,
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "extra": {
+                            "$ref": "#/components/schemas/JsonValue"
+                          },
+                          "coverAssetId": {
+                            "nullable": true,
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "draft",
+                              "scheduled",
+                              "pending",
+                              "published",
+                              "removed"
+                            ]
+                          },
+                          "scheduledAt": {
+                            "nullable": true,
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "publishedAt": {
+                            "nullable": true,
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "removedBy": {
+                            "nullable": true,
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "pinned": {
+                            "type": "boolean"
+                          },
+                          "commentsClosed": {
+                            "nullable": true,
+                            "type": "boolean"
+                          },
+                          "reactionsEnabled": {
+                            "nullable": true,
+                            "type": "boolean"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "coverUrl": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "assets": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "object",
+                              "properties": {
+                                "url": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "image",
+                                    "video",
+                                    "audio",
+                                    "document"
+                                  ]
+                                },
+                                "filename": {
+                                  "type": "string"
+                                },
+                                "size": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "url",
+                                "kind",
+                                "filename",
+                                "size"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "author": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "firstName": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "lastName": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "displayName": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "headline": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "image": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "imageAssetId": {
+                                "nullable": true,
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "imageUrl": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "team": {
+                                "type": "boolean"
+                              },
+                              "roleName": {
+                                "nullable": true,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "firstName",
+                              "lastName",
+                              "displayName",
+                              "headline",
+                              "image",
+                              "imageAssetId",
+                              "imageUrl",
+                              "team",
+                              "roleName"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "reactions": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "viewerReaction": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "commentCount": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "subscription": {
+                            "nullable": true,
+                            "type": "object",
+                            "properties": {
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "following",
+                                  "muted"
+                                ]
+                              },
+                              "mutedUntil": {
+                                "nullable": true,
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "state",
+                              "mutedUntil"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "bookmarked": {
+                            "type": "boolean"
+                          },
+                          "mentions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "orgUserId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "orgUserId",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "orgId",
+                          "id",
+                          "communityId",
+                          "spaceId",
+                          "orgUserId",
+                          "topicId",
+                          "title",
+                          "body",
+                          "extra",
+                          "coverAssetId",
+                          "status",
+                          "scheduledAt",
+                          "publishedAt",
+                          "removedBy",
+                          "pinned",
+                          "commentsClosed",
+                          "reactionsEnabled",
+                          "createdAt",
+                          "updatedAt",
+                          "coverUrl",
+                          "assets",
+                          "author",
+                          "reactions",
+                          "viewerReaction",
+                          "commentCount",
+                          "subscription",
+                          "bookmarked",
+                          "mentions"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The posts the open flags are on, once each."
+                    },
                     "commentFlags": {
                       "type": "array",
                       "items": {
@@ -40240,6 +42671,10 @@
                                 "minLength": 1
                               },
                               "postId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "spaceId": {
                                 "type": "string",
                                 "minLength": 1
                               },
@@ -40320,6 +42755,7 @@
                             "required": [
                               "id",
                               "postId",
+                              "spaceId",
                               "body",
                               "orgUserId",
                               "status",
@@ -40348,6 +42784,7 @@
                   "required": [
                     "pending",
                     "flags",
+                    "flaggedPosts",
                     "commentFlags"
                   ],
                   "additionalProperties": false
@@ -72709,6 +75146,7 @@
                             "additionalProperties": false
                           },
                           "authorEmail": {
+                            "nullable": true,
                             "type": "string",
                             "format": "email",
                             "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
@@ -72838,13 +75276,47 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "counts": {
+                      "type": "object",
+                      "properties": {
+                        "pending": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "published": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "removed": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "reported": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "pending",
+                        "published",
+                        "removed",
+                        "reported"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Comments per status, and those with an open report, among those the scope and search match, whatever `status` and `reported` are."
                     }
                   },
                   "required": [
                     "rows",
                     "total",
                     "page",
-                    "pageSize"
+                    "pageSize",
+                    "counts"
                   ],
                   "additionalProperties": false
                 }
@@ -74700,6 +77172,461 @@
                       "createdAt",
                       "updatedAt",
                       "assetUrls"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/courses/{courseId}/activities/{activityId}": {
+      "get": {
+        "operationId": "getActivity",
+        "summary": "Get one activity of a course",
+        "tags": [
+          "Content"
+        ],
+        "description": "Requires `courses:read`. The activity with its whole settings and the file links of the files it shows. 404 when the course has no such activity.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "courseId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "activityId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "orgId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "moduleId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "courseId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "seq": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "settings": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "assetUrls": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "orgId",
+                    "id",
+                    "moduleId",
+                    "courseId",
+                    "seq",
+                    "settings",
+                    "createdAt",
+                    "updatedAt",
+                    "assetUrls"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/courses/{courseId}/activity-outline": {
+      "get": {
+        "operationId": "listActivityOutline",
+        "summary": "List a course's activities with only some of their settings",
+        "tags": [
+          "Content"
+        ],
+        "description": "Requires `courses:read`. Every activity, published or not, ordered by module and position, each with only the settings keys asked for and no file links. For outlines and counts that do not need each activity's whole settings.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_]+(,[A-Za-z0-9_]+){0,19}$"
+            },
+            "in": "query",
+            "name": "keys",
+            "required": true,
+            "description": "Comma-separated top-level settings keys to keep, at most 20, e.g. `title,published`"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "courseId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "orgId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "moduleId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "courseId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "seq": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "settings": {
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/JsonValue"
+                          }
+                        ]
+                      },
+                      "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "updatedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    },
+                    "required": [
+                      "orgId",
+                      "id",
+                      "moduleId",
+                      "courseId",
+                      "seq",
+                      "settings",
+                      "createdAt",
+                      "updatedAt"
                     ],
                     "additionalProperties": false
                   }
@@ -76844,6 +79771,15 @@
             "in": "query",
             "name": "sort",
             "required": false
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "withoutAccessTo",
+            "required": false,
+            "description": "Only students without active access to this content, for a grant picker."
           }
         ],
         "responses": {
@@ -76871,6 +79807,8 @@
                             "type": "string"
                           },
                           "email": {
+                            "nullable": true,
+                            "description": "An invited person's email is the one on the organization's own invite.",
                             "type": "string"
                           },
                           "image": {
@@ -76918,6 +79856,9 @@
                                     "event"
                                   ]
                                 },
+                                "title": {
+                                  "type": "string"
+                                },
                                 "roleKey": {
                                   "type": "string"
                                 },
@@ -76928,6 +79869,7 @@
                               "required": [
                                 "contentId",
                                 "contentType",
+                                "title",
                                 "roleKey",
                                 "roleName"
                               ],
@@ -77140,6 +80082,8 @@
                       "type": "string"
                     },
                     "email": {
+                      "nullable": true,
+                      "description": "An invited person's email is the one on the organization's own invite.",
                       "type": "string"
                     },
                     "image": {
@@ -77187,6 +80131,9 @@
                               "event"
                             ]
                           },
+                          "title": {
+                            "type": "string"
+                          },
                           "roleKey": {
                             "type": "string"
                           },
@@ -77197,6 +80144,7 @@
                         "required": [
                           "contentId",
                           "contentType",
+                          "title",
                           "roleKey",
                           "roleName"
                         ],
@@ -77637,7 +80585,7 @@
         "tags": [
           "Entitlements"
         ],
-        "description": "Requires one of `access:read`, `progress:read`. `access:read` lists every grant; `progress:read` on a course lists that course's grants when `contentId` names it.",
+        "description": "Requires one of `access:read`, `progress:read`. `access:read` lists every grant; `progress:read` on a course lists that course's grants when `contentId` names it. Holder names and email need `people:read`, or `progress:read` on the course; an invited holder shows only the email of the organization's invite.",
         "parameters": [
           {
             "schema": {
@@ -77784,6 +80732,11 @@
                             "type": "string",
                             "format": "date-time"
                           },
+                          "revokedAt": {
+                            "nullable": true,
+                            "type": "string",
+                            "format": "date-time"
+                          },
                           "createdAt": {
                             "type": "string",
                             "format": "date-time"
@@ -77791,6 +80744,41 @@
                           "updatedAt": {
                             "type": "string",
                             "format": "date-time"
+                          },
+                          "firstName": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "lastName": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "email": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "target": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "course",
+                                  "download",
+                                  "community",
+                                  "event",
+                                  "bundle"
+                                ]
+                              },
+                              "title": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "title"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -77803,8 +80791,13 @@
                           "source",
                           "grantedAt",
                           "expiresAt",
+                          "revokedAt",
                           "createdAt",
-                          "updatedAt"
+                          "updatedAt",
+                          "firstName",
+                          "lastName",
+                          "email",
+                          "target"
                         ],
                         "additionalProperties": false
                       }
@@ -78051,6 +81044,11 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "revokedAt": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time"
+                    },
                     "createdAt": {
                       "type": "string",
                       "format": "date-time"
@@ -78070,6 +81068,7 @@
                     "source",
                     "grantedAt",
                     "expiresAt",
+                    "revokedAt",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -78337,6 +81336,11 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "revokedAt": {
+                      "nullable": true,
+                      "type": "string",
+                      "format": "date-time"
+                    },
                     "createdAt": {
                       "type": "string",
                       "format": "date-time"
@@ -78356,6 +81360,7 @@
                     "source",
                     "grantedAt",
                     "expiresAt",
+                    "revokedAt",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -83007,7 +86012,7 @@
         "tags": [
           "Reporting"
         ],
-        "description": "Requires `progress:read`. Everyone with a grant that opens the course, directly or through a bundle, active or not, each with that grant and their progress. Paged and searched by name or email.",
+        "description": "Requires `progress:read`. Everyone with a grant that opens the course, directly or through a bundle, active or not, each with that grant and their progress. Paged, searched by name or email, filtered by grant status and sorted by name, grant date, last activity or progress, with the count per grant status.",
         "parameters": [
           {
             "schema": {
@@ -83038,6 +86043,39 @@
             "in": "query",
             "name": "search",
             "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "expired",
+                "revoked"
+              ]
+            },
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "description": "Only learners whose grant has this status."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "-name",
+                "grantedAt",
+                "-grantedAt",
+                "lastActivityAt",
+                "-lastActivityAt",
+                "progress",
+                "-progress"
+              ]
+            },
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "description": "Sort field, `-` for descending. Defaults to name. Learners without activity sort last."
           },
           {
             "schema": {
@@ -83073,6 +86111,8 @@
                             "type": "string"
                           },
                           "email": {
+                            "nullable": true,
+                            "description": "An invited person's email is the one on the organization's own invite.",
                             "type": "string"
                           },
                           "image": {
@@ -83097,6 +86137,11 @@
                           },
                           "expiresAt": {
                             "nullable": true,
+                            "type": "string"
+                          },
+                          "revokedAt": {
+                            "nullable": true,
+                            "description": "When the grant was revoked; null unless revoked.",
                             "type": "string"
                           },
                           "totalActivities": {
@@ -83135,6 +86180,7 @@
                           "source",
                           "grantedAt",
                           "expiresAt",
+                          "revokedAt",
                           "totalActivities",
                           "completedActivities",
                           "progress",
@@ -83158,13 +86204,41 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "counts": {
+                      "type": "object",
+                      "properties": {
+                        "active": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "expired": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "revoked": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "active",
+                        "expired",
+                        "revoked"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Learners per grant status among those the search matches, whatever `status` is."
                     }
                   },
                   "required": [
                     "rows",
                     "total",
                     "page",
-                    "pageSize"
+                    "pageSize",
+                    "counts"
                   ],
                   "additionalProperties": false
                 }

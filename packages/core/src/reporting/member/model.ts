@@ -31,7 +31,6 @@ export type {
  *  current published structure — never stored. */
 export interface DirectoryRow {
   orgUserId: string;
-  userId: string;
   displayName: string | null;
   headline: string | null;
   bio: string | null;

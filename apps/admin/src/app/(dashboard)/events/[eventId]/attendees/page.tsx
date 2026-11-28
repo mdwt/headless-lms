@@ -36,16 +36,6 @@ export default async function EventAttendeesTab({
   const canRun = permissions.has("events:write", eventId) && event.status !== "canceled";
   const canAdd = canRun && permissions.has("people:read");
 
-  const [people, attending] = canAdd
-    ? await Promise.all([
-        serverApi.peopleLite(),
-        page.total > page.rows.length
-          ? serverApi.eventAttendees(eventId, { page: 1, pageSize: 100 }).then((p) => p.rows)
-          : Promise.resolve(page.rows),
-      ])
-    : [[], []];
-  const going = new Set(attending.map((a) => a.orgUserId));
-
   return (
     <AttendeesTable
       eventId={eventId}
@@ -55,7 +45,6 @@ export default async function EventAttendeesTab({
       canRemove={canRun}
       canAdd={canAdd}
       addBlockedReason={addBlockedReason(event, page.total, requestTime())}
-      candidates={people.filter((p) => !going.has(p.id))}
       notifies={event.settings.notifications}
     />
   );

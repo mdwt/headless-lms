@@ -101,12 +101,14 @@ export const UserProfileSchema = z.object({
 });
 export type UserProfileSchema = z.infer<typeof UserProfileSchema>;
 
-/** Mirrors OrgUserProfile in @headless-lms/core/types — keyed on org_users.id. */
 export const OrgUserProfileSchema = z.object({
   id: z.string(),
   firstName: z.string().nullable(),
   lastName: z.string().nullable(),
-  email: z.string(),
+  email: z
+    .string()
+    .nullable()
+    .describe("An invited person's email is the one on the organization's own invite."),
   image: z.string().nullable(),
 });
 export type OrgUserProfileSchema = z.infer<typeof OrgUserProfileSchema>;

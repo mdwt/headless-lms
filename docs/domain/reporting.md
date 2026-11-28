@@ -7,7 +7,7 @@ There are two services, one per product. A person calls the service for the prod
 ## Scope
 
 - Owns **composed reads** across the contexts. Each product has one service, and that service holds every read that product asks for.
-- Reads the domains' data directly and computes each report on demand.
+- Reads the domains' data directly and computes each report on demand, except people: a report that names, searches or sorts people gets them from organizations, never from identity's tables.
 - Owns no records and no writes. It is purely a read side.
 
 ## Why it's a read domain
@@ -23,7 +23,7 @@ The person in the member product. A student in a course, a member in a community
 - The courses, modules, and activities they can open.
 - Their progress in a course.
 - The downloads they can open, and the paywall in front of a download.
-- **Directory** — the people in one community: members from their grants and holders of `communities:read` on it, each with their profile and, for team, the name of their role there. No write-context owns this join.
+- **Directory** — the people in one community: members from their grants and holders of `communities:read` on it, each with their profile and, for team, the name of their role there, in name order and searched by the name each shows, never by an email. No write-context owns this join.
 - **Community home** — every space of the community with its topics, links, post defaults, member count and where the person stands with it, plus the community's description and direct-message settings, and whether the person can create events. The community's thumbnail and the spaces' images show while the community is published, and to holders of `communities:read` on it before then. One space can be read on its own in the same shape.
 - **Events** — an event as the person may see it. A holder of `events:read` on it sees it in any status, with everything. An attendee, directly or through a bundle, sees a published or canceled event with its location and files, and its recording after the end when replay is on. Anyone else in the org sees a published `public` event without its location, files and recording. Each event carries its attendee count, the faces of up to ten attendees, the places left, and what the person can do with it: whether they attend, can register, can open it, can manage its attendees, can edit, cancel or delete it. The events can be listed upcoming or past, and only the ones the person attends.
 - **Event calendar file** — the event as a calendar entry with its title and times, its event page when an app serves the community, and its location and meeting link when the person can open it.
@@ -59,6 +59,7 @@ The person in the admin app, whatever their role. Each report needs a permission
 The contexts' boundaries hold because no context reaches into another. Reporting is the deliberate exception — it reads across all of them. It lives in `packages/core`, exported as `@headless-lms/core/reporting/*`, and the other contexts do not import it. Enforced by the boundary linter:
 
 - Reporting may read the domains' data for aggregation — the one place allowed to depend on multiple contexts at once.
+- People are the exception. Reporting reads no identity table. It pages and counts org user ids, and names the people on the page with organizations' profiles by id, so an invited person shows only the email on the organization's own invite. A name search or name sort asks organizations for the matching org user ids in name order and pages through them in the database.
 - Reporting writes to nothing and owns nothing.
 - The other contexts may not depend on reporting.
 - The inbound layer and composition may depend on reporting.

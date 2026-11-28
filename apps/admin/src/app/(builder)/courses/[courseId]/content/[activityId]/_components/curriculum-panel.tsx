@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type MouseEvent as ReactMouseEvent } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Plus } from "lucide-react";
 
 import { ModuleComposer } from "@/app/(dashboard)/courses/[courseId]/_components/module-list";

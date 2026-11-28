@@ -7,7 +7,7 @@ import type {
   SubscriptionService,
 } from '@headless-lms/core/discussion';
 import type { EntitlementsService } from '@headless-lms/core/entitlements';
-import type { IdentityService, NotificationSettingsService } from '@headless-lms/core/identity';
+import type { NotificationSettingsService } from '@headless-lms/core/identity';
 import type { OrganizationService } from '@headless-lms/core/organizations';
 import { communityMail, type CommunityMailDeps } from './community-mail.js';
 
@@ -18,7 +18,6 @@ export type NotificationReadsDeps = CommunityMailDeps & {
   >;
   entitlements: Pick<EntitlementsService, 'communityMemberIds' | 'grantedOrgUserIds' | 'hasAccess'>;
   organizations: Pick<OrganizationService, 'getOrgUsersByIds' | 'systemActor'>;
-  identity: Pick<IdentityService, 'getUserById'>;
   posts: Pick<PostService, 'publishedBetween'>;
   subscriptions: Pick<SubscriptionService, 'mutedAmong'>;
   discussion: Pick<DiscussionService, 'commenterIds'>;
@@ -85,9 +84,6 @@ export function notificationReads(deps: NotificationReadsDeps): NotificationRead
     async userIdsOf(orgId, orgUserIds) {
       const orgUsers = await deps.organizations.getOrgUsersByIds(orgId, orgUserIds);
       return Object.fromEntries(orgUsers.map((orgUser) => [orgUser.id, orgUser.userId]));
-    },
-    async emailOf(_orgId, userId) {
-      return (await deps.identity.getUserById(userId))?.email ?? null;
     },
     async message(orgId, messageId) {
       const message = await deps.chats.findMessage(orgId, messageId);

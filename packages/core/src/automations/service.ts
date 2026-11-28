@@ -45,7 +45,6 @@ import type {
   AutomationDispatch,
   AutomationEngine,
   AutomationExecutor,
-  AutomationRunsRepository,
   AutomationsRepository,
   AutomationsService,
   AutomationsUnitOfWork,
@@ -200,7 +199,6 @@ function updateEvent(orgId: string, input: { enabled?: boolean }, updated: Autom
 export type AutomationsServiceParams = {
   /** Read-only access (list/get/available) — runs outside any transaction. */
   repo: AutomationsRepository;
-  runsRepo: AutomationRunsRepository;
   /** Atomic write scope: tx-bound repos + credential store + outbox appender. */
   uow: AutomationsUnitOfWork;
   engine: AutomationEngine;
@@ -217,7 +215,6 @@ export type AutomationsServiceParams = {
 
 export class AutomationsServiceImpl implements AutomationsService, AutomationExecutor {
   private readonly repo: AutomationsRepository;
-  private readonly runsRepo: AutomationRunsRepository;
   private readonly uow: AutomationsUnitOfWork;
   private readonly engine: AutomationEngine;
   private readonly mailer: Pick<Mailer, 'send'>;
@@ -232,7 +229,6 @@ export class AutomationsServiceImpl implements AutomationsService, AutomationExe
 
   constructor(params: AutomationsServiceParams) {
     this.repo = params.repo;
-    this.runsRepo = params.runsRepo;
     this.uow = params.uow;
     this.engine = params.engine;
     this.mailer = params.mailer;
@@ -244,7 +240,7 @@ export class AutomationsServiceImpl implements AutomationsService, AutomationExe
     this.mail = {
       ...params.mail,
       recentMessageRecipients: (orgId, automationId, chatId, since) =>
-        this.runsRepo.recentRecipients(orgId, automationId, chatId, since),
+        this.repo.recentRecipients(orgId, automationId, chatId, since),
     };
     this.grants = params.grants;
     this.logger = params.logger ?? noopLogger;
@@ -319,8 +315,8 @@ export class AutomationsServiceImpl implements AutomationsService, AutomationExe
 
   private openRun(automation: Automation, event: DomainEvent): Promise<AutomationRun | null> {
     const now = new Date();
-    return this.uow.run(async ({ runs, outbox }) => {
-      const inserted = await runs.insert(event.orgId, {
+    return this.uow.run(async ({ automations, outbox }) => {
+      const inserted = await automations.insertRun(event.orgId, {
         orgId: event.orgId,
         automationId: automation.id,
         trigger: event.type,
@@ -362,8 +358,8 @@ export class AutomationsServiceImpl implements AutomationsService, AutomationExe
   /** Best-effort: logs and never rethrows, so an org automation never fails `handle`. */
   private async recordFailure(run: AutomationRun, error: string): Promise<AutomationRun | null> {
     try {
-      return await this.uow.run(async ({ runs, outbox }) => {
-        const failed = await runs.recordOutcome(run.orgId, run.id, {
+      return await this.uow.run(async ({ automations, outbox }) => {
+        const failed = await automations.recordRunOutcome(run.orgId, run.id, {
           status: 'failed',
           actionResults: run.actionResults,
           finishedAt: new Date(),
@@ -467,8 +463,8 @@ export class AutomationsServiceImpl implements AutomationsService, AutomationExe
       results.length === d.actions.length && results.every((r) => r.status === 'completed')
         ? 'completed'
         : 'failed';
-    await this.uow.run(async ({ runs, outbox }) => {
-      const run = await runs.recordOutcome(d.orgId, d.runId, {
+    await this.uow.run(async ({ automations, outbox }) => {
+      const run = await automations.recordRunOutcome(d.orgId, d.runId, {
         status,
         actionResults: results,
         finishedAt: new Date(),
@@ -630,14 +626,14 @@ export class AutomationsServiceImpl implements AutomationsService, AutomationExe
     actor: Actor,
   ): Promise<Page<AutomationRun>> {
     actor.permissions.require('automations:read');
-    const page = await this.runsRepo.list(actor.orgId, automationId, query);
+    const page = await this.repo.listRuns(actor.orgId, automationId, query);
     return { ...page, rows: page.rows.map(toRunView) };
   }
 
   async rerun(automationId: string, runId: string, actor: Actor): Promise<AutomationRun> {
     actor.permissions.require('automations:write');
     const orgId = actor.orgId;
-    const existing = await this.runsRepo.findById(orgId, runId);
+    const existing = await this.repo.findRunById(orgId, runId);
     if (!existing || existing.automationId !== automationId) {
       throw new NotFoundError('Automation run', runId);
     }
@@ -646,8 +642,8 @@ export class AutomationsServiceImpl implements AutomationsService, AutomationExe
       throw new NotFoundError('Automation', automationId);
     }
     assertGrantsAllowed(actor, automation.actions);
-    const run = await this.uow.run(async ({ runs, outbox }) => {
-      const restarted = await runs.restart(orgId, runId, new Date());
+    const run = await this.uow.run(async ({ automations, outbox }) => {
+      const restarted = await automations.restartRun(orgId, runId, new Date());
       if (!restarted) {
         return null;
       }

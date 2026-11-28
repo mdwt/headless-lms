@@ -2,7 +2,12 @@
 // a piece of content — generic over content types (course today) — its
 // validity + source. Distinct from payment and from completion.
 import { z } from 'zod';
-import { contentTypeSchema, entitlementSchema, idSchema } from '@headless-lms/core/schemas';
+import {
+  contentTypeSchema,
+  entitlementListItemSchema,
+  entitlementSchema,
+  idSchema,
+} from '@headless-lms/core/schemas';
 import { DateTimeInput, ListQuery, paginated } from './shared.js';
 
 export const EntitlementStatus = z.enum(['active', 'expired', 'revoked']);
@@ -35,7 +40,10 @@ export const EntitlementsQuery = ListQuery.extend({
 });
 export type EntitlementsQuery = z.infer<typeof EntitlementsQuery>;
 
-export const EntitlementsPage = paginated(Entitlement);
+export const EntitlementListItem = entitlementListItemSchema;
+export type EntitlementListItem = z.infer<typeof EntitlementListItem>;
+
+export const EntitlementsPage = paginated(EntitlementListItem);
 export type EntitlementsPage = z.infer<typeof EntitlementsPage>;
 
 /** A grant targets exactly one of: a single content item or a bundle. */

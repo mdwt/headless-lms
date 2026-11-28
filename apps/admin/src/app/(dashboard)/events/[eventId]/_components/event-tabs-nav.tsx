@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { usePathname } from "next/navigation";
 import { BarChart3, FileText, Settings2, UserCog, Users, type LucideIcon } from "lucide-react";
 

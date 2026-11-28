@@ -7,6 +7,45 @@ import { Organizations, People } from "@headless-lms/sdk";
 
 import { refusable, type Refusal } from "@/lib/api/refusal";
 import { authHeaders } from "@/lib/api/server-call";
+import { personLines } from "@/lib/format";
+
+const PICKER_SIZE = 20;
+
+export interface PickerPerson {
+  id: string;
+  name: string;
+  email: string | null;
+}
+
+export async function searchPeopleAction(
+  search: string,
+  withoutAccessTo?: string,
+): Promise<PickerPerson[]> {
+  const headers = await authHeaders();
+  const query = { page: 1, pageSize: PICKER_SIZE, search: search || undefined, sort: "name" };
+  const [team, students] = await Promise.all([
+    People.listTeam(query, headers),
+    People.listStudents({ ...query, ...(withoutAccessTo ? { withoutAccessTo } : {}) }, headers),
+  ]);
+  const people = new Map<string, PickerPerson>();
+  for (const person of [...team.rows, ...students.rows]) {
+    people.set(person.id, { id: person.id, ...personLines(person) });
+  }
+  return [...people.values()].sort((a, b) => a.name.localeCompare(b.name)).slice(0, PICKER_SIZE);
+}
+
+export async function searchOwnershipCandidatesAction(
+  search: string,
+  excludeEmail: string,
+): Promise<PickerPerson[]> {
+  const page = await People.listTeam(
+    { page: 1, pageSize: PICKER_SIZE, search: search || undefined, sort: "name", status: "active" },
+    await authHeaders(),
+  );
+  return page.rows
+    .filter((m) => !m.isOwner && m.email?.toLowerCase() !== excludeEmail.toLowerCase())
+    .map((m) => ({ id: m.id, ...personLines(m, "Team member") }));
+}
 
 function revalidatePeople() {
   revalidatePath("/settings/team");

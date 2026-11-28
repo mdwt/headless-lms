@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { activityPublished, contentTypeOf, entitlementStatusOf } from "./compose";
-import type { EntitlementGrant } from "./types";
+import {
+  activityPublished,
+  buildModuleTree,
+  contentTypeOf,
+  entitlementStatusOf,
+  grantTargetOf,
+  grantTargetValue,
+} from "./compose";
+import type { ActivityNode, EntitlementGrant, Module } from "./types";
 
 const NOW = new Date("2026-06-01T00:00:00.000Z");
 
@@ -41,5 +48,34 @@ describe("activityPublished", () => {
     expect(activityPublished({})).toBe(true);
     expect(activityPublished({ published: true })).toBe(true);
     expect(activityPublished({ published: false })).toBe(false);
+  });
+});
+
+describe("grantTargetValue and grantTargetOf", () => {
+  it("round-trips a content item and a bundle into the grant's target", () => {
+    expect(grantTargetOf(grantTargetValue({ id: "crs_1", type: "course" }))).toEqual({
+      contentId: "crs_1",
+      bundleId: null,
+    });
+    expect(grantTargetOf(grantTargetValue({ id: "bun_1", type: "bundle" }))).toEqual({
+      contentId: null,
+      bundleId: "bun_1",
+    });
+  });
+});
+
+describe("buildModuleTree", () => {
+  it("places each outline activity under its module, in the order given", () => {
+    const modules = [{ id: "m1" }, { id: "m2" }] as Module[];
+    const activities = [
+      { id: "a1", moduleId: "m1" },
+      { id: "a2", moduleId: "m2" },
+      { id: "a3", moduleId: "m1" },
+    ] as ActivityNode[];
+    const tree = buildModuleTree(modules, activities);
+    expect(tree.map((m) => [m.id, m.activities.map((a) => a.id)])).toEqual([
+      ["m1", ["a1", "a3"]],
+      ["m2", ["a2"]],
+    ]);
   });
 });

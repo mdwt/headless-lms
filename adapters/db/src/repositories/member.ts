@@ -1,48 +1,30 @@
 // member — Drizzle read repo (implements the reporting/member outbound port).
-import { and, asc, eq, ilike, inArray, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
   DirectoryQuery,
-  DirectoryRow,
   EventAttendeeRow,
   EventReader,
   MemberReportRepository,
 } from "@headless-lms/core/reporting/member";
 import type { MemberEventsQuery, Page } from "@headless-lms/core/types";
 import type { EventFaces } from "@headless-lms/core/reporting/events";
-import {
-  contentAccess,
-  orgUsers,
-  spaceMembers,
-  spaces,
-  userProfiles,
-  users,
-} from "../schema/index.js";
+import { spaces } from "../schema/content.js";
+import { spaceMembers } from "../schema/entitlements.js";
+import { orgUsers } from "../schema/organizations.js";
+import { contentAccess } from "../schema/reporting.js";
 import type { Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import { translateDbErrors } from "./pg-errors.js";
-import { communityMember, communityPublished, oneOf } from "./grant-covers.js";
+import { namedPeople, namedPerson, namedPosition } from "./people-order.js";
+import { oneOf } from "./grant-covers.js";
+import { communityMember, communityPublished } from "./reporting-access.js";
 import {
   directEventGrantIds,
   eventAttendeePage,
   eventFacesFor,
   memberEventIds,
 } from "./event-reports.js";
-
-function personColumns(orgId: string) {
-  return {
-    orgUserId: orgUsers.id,
-    userId: orgUsers.userId,
-    displayName: sql<
-      string | null
-    >`coalesce(nullif(trim(${userProfiles.displayName}), ''), nullif(trim(concat_ws(' ', ${users.firstName}, ${users.lastName})), ''))`,
-    headline: userProfiles.headline,
-    bio: userProfiles.bio,
-    imageAssetId: sql<
-      string | null
-    >`case when ${userProfiles.imageAssetOrgId} = ${orgId} then ${userProfiles.imageAssetId} end`,
-  };
-}
 
 export class DrizzleMemberRepository implements MemberReportRepository {
   constructor(
@@ -53,44 +35,30 @@ export class DrizzleMemberRepository implements MemberReportRepository {
   async directory(
     orgId: string,
     communityId: string,
-    query: DirectoryQuery,
+    query: DirectoryQuery & { people: string[] },
     readerIds: string[],
-  ): Promise<Page<DirectoryRow>> {
-    const columns = personColumns(orgId);
-    const q = query.search?.trim();
+  ): Promise<Page<string>> {
+    const people = namedPeople(query.people);
     const where = and(
       eq(orgUsers.orgId, orgId),
       communityMember(sql`${orgUsers.orgId}`, sql`${orgUsers.id}`, sql`${communityId}`, readerIds),
-      q ? ilike(columns.displayName, `%${q}%`) : undefined,
     );
-    const rows = await this.db
-      .select(columns)
-      .from(orgUsers)
-      .leftJoin(userProfiles, eq(userProfiles.userId, orgUsers.userId))
-      .leftJoin(users, eq(users.id, orgUsers.userId))
-      .where(where)
-      .orderBy(asc(userProfiles.displayName), asc(orgUsers.id))
-      .limit(query.pageSize)
-      .offset((query.page - 1) * query.pageSize);
-    const [{ total } = { total: 0 }] = await this.db
-      .select({ total: sql<number>`cast(count(*) as int)` })
-      .from(orgUsers)
-      .leftJoin(userProfiles, eq(userProfiles.userId, orgUsers.userId))
-      .leftJoin(users, eq(users.id, orgUsers.userId))
-      .where(where);
-    return { rows, total, page: query.page, pageSize: query.pageSize };
-  }
-
-  async people(orgId: string, orgUserIds: string[]): Promise<DirectoryRow[]> {
-    if (orgUserIds.length === 0) {
-      return [];
-    }
-    return this.db
-      .select(personColumns(orgId))
-      .from(orgUsers)
-      .leftJoin(userProfiles, eq(userProfiles.userId, orgUsers.userId))
-      .leftJoin(users, eq(users.id, orgUsers.userId))
-      .where(and(eq(orgUsers.orgId, orgId), inArray(orgUsers.id, orgUserIds)));
+    const [rows, [{ total } = { total: 0 }]] = await Promise.all([
+      this.db
+        .select({ id: orgUsers.id })
+        .from(orgUsers)
+        .innerJoin(people, namedPerson(orgUsers.id))
+        .where(where)
+        .orderBy(namedPosition)
+        .limit(query.pageSize)
+        .offset((query.page - 1) * query.pageSize),
+      this.db
+        .select({ total: sql<number>`cast(count(*) as int)` })
+        .from(orgUsers)
+        .innerJoin(people, namedPerson(orgUsers.id))
+        .where(where),
+    ]);
+    return { rows: rows.map((row) => row.id), total, page: query.page, pageSize: query.pageSize };
   }
 
   eventAttendees(

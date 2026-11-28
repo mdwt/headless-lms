@@ -171,7 +171,18 @@ export const CommentsQuery = ListQuery.extend({
 });
 export type CommentsQuery = z.infer<typeof CommentsQuery>;
 
-export const CommentsPage = paginated(CommentListItem);
+export const CommentsPage = paginated(CommentListItem).extend({
+  counts: z
+    .object({
+      pending: z.number().int(),
+      published: z.number().int(),
+      removed: z.number().int(),
+      reported: z.number().int(),
+    })
+    .describe(
+      'Comments per status, and those with an open report, among those the scope and search match, whatever `status` and `reported` are.',
+    ),
+});
 export type CommentsPage = z.infer<typeof CommentsPage>;
 
 export const DiscussionActivityParam = z.object({ activityId: z.string() });

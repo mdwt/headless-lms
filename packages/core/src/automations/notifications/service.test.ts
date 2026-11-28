@@ -1,21 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 import { NotFoundError } from '../../shared/errors.js';
-import type { NotificationsRepository } from '../ports.js';
+import type { NotificationsServiceParams } from './service.js';
 import { NotificationsServiceImpl } from './service.js';
 import { actorWith } from '../../organizations/index.js';
 
 const ACTOR = { ...actorWith({ id: 'ou_1', orgId: 'org_1' }), userId: 'usr_1' };
 
-function fakeRepo(over: Partial<NotificationsRepository> = {}): NotificationsRepository {
+type Repo = NotificationsServiceParams['repo'];
+
+function fakeRepo(over: Partial<Repo> = {}): Repo {
   return {
-    insert: vi.fn(async () => {}),
-    pendingDeliveriesForEvent: vi.fn(async () => []),
-    findDelivery: vi.fn(async () => null),
-    markSent: vi.fn(async () => {}),
-    recordError: vi.fn(async () => {}),
-    markFailed: vi.fn(async () => {}),
-    page: vi.fn(async () => ({ items: [], total: 0, unreadCount: 0 })),
-    find: vi.fn(async () => null),
+    listNotifications: vi.fn(async () => ({ items: [], total: 0, unreadCount: 0 })),
+    findNotification: vi.fn(async () => null),
     unreadCounts: vi.fn(async () => ({ org: 0, communities: [] })),
     markRead: vi.fn(async () => true),
     markAllRead: vi.fn(async () => 0),
@@ -28,7 +24,7 @@ describe('NotificationsService', () => {
     const repo = fakeRepo();
     const svc = new NotificationsServiceImpl({ repo });
     await svc.list({ category: ['mentions'] }, { page: 1, pageSize: 20 }, ACTOR);
-    expect(repo.page).toHaveBeenCalledWith(
+    expect(repo.listNotifications).toHaveBeenCalledWith(
       'org_1',
       'usr_1',
       { category: ['mentions'] },
@@ -40,12 +36,12 @@ describe('NotificationsService', () => {
     const repo = fakeRepo();
     const svc = new NotificationsServiceImpl({ repo });
     await expect(svc.get('ntf_1', ACTOR)).resolves.toBeNull();
-    expect(repo.find).toHaveBeenCalledWith('org_1', 'usr_1', 'ntf_1');
+    expect(repo.findNotification).toHaveBeenCalledWith('org_1', 'usr_1', 'ntf_1');
   });
 
   it('reads only the acting member’s notifications, never another member’s', async () => {
     const repo = fakeRepo({
-      find: vi.fn(async (_orgId, userId, id) =>
+      findNotification: vi.fn(async (_orgId, userId, id) =>
         userId === 'usr_james' && id === 'ntf_james' ? ({ id } as never) : null,
       ),
       markRead: vi.fn(async (_orgId, userId, id) => userId === 'usr_james' && id === 'ntf_james'),
@@ -53,8 +49,8 @@ describe('NotificationsService', () => {
     const svc = new NotificationsServiceImpl({ repo });
     const sarah = { ...actorWith({ id: 'ou_sarah', orgId: 'org_1' }), userId: 'usr_sarah' };
     await expect(svc.get('ntf_james', sarah)).resolves.toBeNull();
-    expect(repo.find).toHaveBeenCalledTimes(1);
-    expect(repo.find).toHaveBeenCalledWith('org_1', 'usr_sarah', 'ntf_james');
+    expect(repo.findNotification).toHaveBeenCalledTimes(1);
+    expect(repo.findNotification).toHaveBeenCalledWith('org_1', 'usr_sarah', 'ntf_james');
     await expect(svc.markRead('ntf_james', sarah)).rejects.toBeInstanceOf(NotFoundError);
     expect(repo.markRead).toHaveBeenCalledWith('org_1', 'usr_sarah', 'ntf_james', expect.any(Date));
   });

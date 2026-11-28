@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { AuthorRecord } from './ports.js';
+import type { OrgUserProfile } from '../organizations/index.js';
+import { profileReader } from './testing.js';
 import { keepAllowed, mentionTokens, mentionViews, nameMentions } from './mentions.js';
 
-function record(id: string, over: Partial<AuthorRecord> = {}): AuthorRecord {
+function record(id: string, over: Partial<OrgUserProfile> = {}): OrgUserProfile {
   return {
     id,
+    status: 'active',
+    bio: null,
     firstName: null,
     lastName: null,
     email: `${id}@example.test`,
@@ -51,23 +54,25 @@ describe('mentionViews', () => {
   it('names each mentioned person when read, skipping anyone who is gone', async () => {
     const views = await mentionViews(
       {
-        forItems: async () => ({ pst_1: ['ou_sarah', 'ou_gone', 'ou_james'], pst_2: ['ou_emma'] }),
+        mentionsForItems: async () => ({
+          pst_1: ['ou_sarah', 'ou_gone', 'ou_james'],
+          pst_2: ['ou_emma'],
+        }),
       },
-      {
-        authorsOf: async (_orgId, ids) =>
-          Object.fromEntries(
-            ids
-              .filter((id) => id !== 'ou_gone')
-              .map((id) => [
-                id,
-                id === 'ou_sarah'
-                  ? record(id, { displayName: 'Sarah' })
-                  : id === 'ou_james'
-                    ? record(id, { firstName: 'James', lastName: 'Lee' })
-                    : record(id),
-              ]),
-          ),
-      },
+      profileReader(async (_orgId, ids) =>
+        Object.fromEntries(
+          ids
+            .filter((id) => id !== 'ou_gone')
+            .map((id) => [
+              id,
+              id === 'ou_sarah'
+                ? record(id, { displayName: 'Sarah' })
+                : id === 'ou_james'
+                  ? record(id, { firstName: 'James', lastName: 'Lee' })
+                  : record(id),
+            ]),
+        ),
+      ),
       'org_1',
       'post',
       ['pst_1', 'pst_2', 'pst_1'],
@@ -84,15 +89,13 @@ describe('mentionViews', () => {
   it('reads nothing for no items', async () => {
     const views = await mentionViews(
       {
-        forItems: async () => {
+        mentionsForItems: async () => {
           throw new Error('not expected');
         },
       },
-      {
-        authorsOf: async () => {
-          throw new Error('not expected');
-        },
-      },
+      profileReader(async () => {
+        throw new Error('not expected');
+      }),
       'org_1',
       'comment',
       [],

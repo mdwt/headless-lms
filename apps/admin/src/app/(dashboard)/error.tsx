@@ -5,7 +5,7 @@
 // the failure. Catches anything thrown while rendering a dashboard page —
 // including a failed server-side API fetch — instead of letting it 500 the route.
 import { useEffect } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { RotateCw, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 

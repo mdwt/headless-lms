@@ -17,51 +17,36 @@ export default async function CourseAccessTab({
   const { permissions } = await requirePermission(["access:read", "progress:read"], courseId);
   const canGrant = permissions.has("access:write") && permissions.has("people:read");
 
-  if (permissions.has("progress:read", courseId)) {
-    const listParams = parseListParams(await searchParams, { pageSize: 20, initialSort: [] });
-    const [page, students, grants] = await Promise.all([
-      serverApi.courseLearners(courseId, listParams),
-      canGrant ? serverApi.studentsLite() : Promise.resolve([]),
-      canGrant ? serverApi.contentEntitlements(courseId, false) : Promise.resolve([]),
-    ]);
-    const granted = new Set(grants.map((g) => g.orgUserId));
+  const listParams = parseListParams(await searchParams, { pageSize: 20, initialSort: [] });
 
+  if (permissions.has("progress:read", courseId)) {
+    const page = await serverApi.courseLearners(courseId, listParams);
     return (
       <CourseLearnersTable
         courseId={courseId}
         rows={page.rows}
         total={page.total}
+        counts={page.counts}
         params={listParams}
-        grantCandidates={students.filter((s) => !granted.has(s.id))}
         canGrant={canGrant}
       />
     );
   }
 
-  const [grants, students] = await Promise.all([
-    serverApi.contentEntitlements(courseId, permissions.has("people:read")),
-    canGrant ? serverApi.studentsLite() : Promise.resolve([]),
-  ]);
-  const granted = new Set(grants.map((g) => g.orgUserId));
-  const candidates = students.filter((s) => !granted.has(s.id));
+  const page = await serverApi.contentEntitlements(courseId, listParams);
 
   return (
     <AccessGrantsList
-      grants={grants}
+      rows={page.rows}
+      total={page.total}
+      params={listParams}
       emptyDescription="Students granted access to this course will appear here."
       action={
-        canGrant ? (
-          <GrantAccessButton contentId={courseId} contentNoun="course" students={candidates} />
-        ) : undefined
+        canGrant ? <GrantAccessButton contentId={courseId} contentNoun="course" /> : undefined
       }
       emptyAction={
         canGrant ? (
-          <GrantAccessButton
-            contentId={courseId}
-            contentNoun="course"
-            students={candidates}
-            variant="secondary"
-          />
+          <GrantAccessButton contentId={courseId} contentNoun="course" variant="secondary" />
         ) : undefined
       }
     />

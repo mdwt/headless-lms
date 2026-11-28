@@ -9,6 +9,7 @@ import { Field } from "@/components/forms/field";
 import { SettingsSection } from "@/components/forms/settings-section";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
+import { useRemoteOptions } from "@/components/ui/use-remote-options";
 import {
   Dialog,
   DialogContent,
@@ -23,6 +24,7 @@ import {
   addSpaceLinkAction,
   removeSpaceLinkAction,
   reorderSpaceLinksAction,
+  searchLinkableContentAction,
 } from "../../../../../actions";
 import { SortableList, SortableRow } from "./sortable-row";
 
@@ -37,12 +39,10 @@ export function LinksEditor({
   communityId,
   spaceId,
   links: initial,
-  content,
 }: {
   communityId: string;
   spaceId: string;
   links: SpaceLinkRow[];
-  content: { id: string; title: string; type: ContentType }[];
 }) {
   const router = useRouter();
   const [links, setLinks] = useState(initial);
@@ -55,10 +55,7 @@ export function LinksEditor({
     setLinks(initial);
   }
 
-  const linked = new Set(links.map((l) => l.contentId));
-  const options = content
-    .filter((c) => !linked.has(c.id))
-    .map((c) => ({ value: c.id, label: c.title, group: TYPE[c.type].group }));
+  const linked = new Set([communityId, ...links.map((l) => l.contentId)]);
 
   function reorder(next: SpaceLinkRow[]) {
     setLinks(next);
@@ -124,7 +121,6 @@ export function LinksEditor({
         variant="secondary"
         size="sm"
         className="w-fit"
-        disabled={options.length === 0}
         onClick={() => setAdding(true)}
       >
         <Plus />
@@ -134,7 +130,7 @@ export function LinksEditor({
       <AddLinkDialog
         open={adding}
         onOpenChange={setAdding}
-        options={options}
+        linked={linked}
         onAdd={(contentId) => addSpaceLinkAction(communityId, spaceId, contentId)}
       />
     </SettingsSection>
@@ -144,16 +140,26 @@ export function LinksEditor({
 function AddLinkDialog({
   open,
   onOpenChange,
-  options,
+  linked,
   onAdd,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  options: { value: string; label: string; group: string }[];
+  linked: Set<string>;
   onAdd: (contentId: string) => Promise<void>;
 }) {
   const [contentId, setContentId] = useState("");
   const [isPending, startTransition] = useTransition();
+  const content = useRemoteOptions(
+    async (search) =>
+      (await searchLinkableContentAction(search)).map((c) => ({
+        value: c.id,
+        label: c.title,
+        group: TYPE[c.type].group,
+      })),
+    open,
+  );
+  const options = content.options.filter((o) => !linked.has(o.value));
 
   function submit() {
     startTransition(async () => {
@@ -183,9 +189,11 @@ function AddLinkDialog({
             value={contentId}
             onValueChange={setContentId}
             options={options}
+            onSearch={content.onSearch}
+            searching={content.searching}
             placeholder="Select content"
             searchPlaceholder="Search courses, downloads and communities…"
-            emptyText="Nothing left to link."
+            emptyText="Nothing to link matches."
           />
         </Field>
         <DialogFooter>

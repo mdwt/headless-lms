@@ -1907,6 +1907,12 @@
           "type": "string",
           "required": false,
           "description": null
+        },
+        {
+          "name": "withoutAccessTo",
+          "type": "string",
+          "required": false,
+          "description": "Only students without active access to this content, for a grant picker."
         }
       ]
     },
@@ -2156,6 +2162,18 @@
           "type": "string",
           "required": false,
           "description": null
+        },
+        {
+          "name": "status",
+          "type": "\"active\" | \"expired\" | \"revoked\"",
+          "required": false,
+          "description": "Only learners whose grant has this status."
+        },
+        {
+          "name": "sort",
+          "type": "\"name\" | \"-name\" | \"grantedAt\" | \"-grantedAt\" | \"lastActivityAt\" | \"-lastActivityAt\" | \"progress\" | \"-progress\"",
+          "required": false,
+          "description": "Sort field, `-` for descending. Defaults to name. Learners without activity sort last."
         }
       ]
     },
@@ -3694,6 +3712,12 @@
           "type": "string",
           "required": false,
           "description": null
+        },
+        {
+          "name": "notInSpace",
+          "type": "string",
+          "required": false,
+          "description": "Only members who can still be placed in this space: no open place in it, and not opening every space."
         }
       ]
     },
@@ -3894,6 +3918,23 @@
         },
         {
           "name": "spaceId",
+          "type": "string",
+          "required": true,
+          "description": null
+        }
+      ]
+    },
+    {
+      "name": "get_community_moderation_queue",
+      "title": "Get community moderation queue",
+      "description": "The moderation queue of every space in a community at once, with how many posts await review and how many posts and comments carry open flags in each space. Each list holds at most each space's 100 oldest entries.",
+      "group": "Community moderation",
+      "kind": "read",
+      "idempotent": true,
+      "openWorld": false,
+      "fields": [
+        {
+          "name": "communityId",
           "type": "string",
           "required": true,
           "description": null

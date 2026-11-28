@@ -154,7 +154,7 @@ export const commentListItemSchema = z
     body: z.string(),
     status: commentStatusSchema,
     author: commentAuthorSchema,
-    authorEmail: emailSchema,
+    authorEmail: emailSchema.nullable(),
     removedBy: idSchema.nullable(),
     reports: z.array(commentReportSummarySchema),
     createdAt: z.coerce.date(),
@@ -264,6 +264,7 @@ export const flaggedCommentSchema = commentReportSchema
       .object({
         id: idSchema,
         postId: idSchema,
+        spaceId: idSchema,
         body: z.string(),
         orgUserId: idSchema,
         status: commentStatusSchema,

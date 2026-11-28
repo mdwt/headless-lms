@@ -20,7 +20,6 @@ function fakeReads(course = true): NotificationReads {
     eventAttendees: async () => [],
     contentLostBy: async () => [],
     activity: async () => null,
-    emailOf: async () => null,
     contentInfo: async () => (course ? { title: 'Spanish in 90 Days', type: 'course' } : null),
     message: async () => null,
     postsPublished: async () => [],

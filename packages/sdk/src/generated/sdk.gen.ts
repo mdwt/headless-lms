@@ -169,6 +169,8 @@ import type {
   FlagMessageResponses,
   FlagPostErrors,
   FlagPostResponses,
+  GetActivityErrors,
+  GetActivityResponses,
   GetAppErrors,
   GetAppResponses,
   GetAssetErrors,
@@ -184,6 +186,8 @@ import type {
   GetCommunityMessageQueueResponses,
   GetCommunityNotificationCategoriesErrors,
   GetCommunityNotificationCategoriesResponses,
+  GetCommunityQueueErrors,
+  GetCommunityQueueResponses,
   GetCommunityResponses,
   GetCommunitySpaceQueueErrors,
   GetCommunitySpaceQueueResponses,
@@ -294,6 +298,8 @@ import type {
   ListActivityAssetsResponses,
   ListActivityCommentsErrors,
   ListActivityCommentsResponses,
+  ListActivityOutlineErrors,
+  ListActivityOutlineResponses,
   ListApiKeyRolesErrors,
   ListApiKeyRolesResponses,
   ListApiKeysErrors,
@@ -328,12 +334,16 @@ import type {
   ListCommunityMembersResponses,
   ListCommunitySpaceMembersErrors,
   ListCommunitySpaceMembersResponses,
+  ListCommunitySpaceRosterErrors,
+  ListCommunitySpaceRosterResponses,
   ListCommunitySpacesErrors,
   ListCommunitySpacesResponses,
   ListConnectedAppsErrors,
   ListConnectedAppsResponses,
   ListConnectionsErrors,
   ListConnectionsResponses,
+  ListContentErrors,
+  ListContentResponses,
   ListCourseLearnersErrors,
   ListCourseLearnersResponses,
   ListCoursesErrors,
@@ -1000,7 +1010,7 @@ export class People {
   /**
    * The organization's team
    *
-   * Requires `people:read`. Everyone with an org role other than Member or a role on a content item, invited people included.
+   * Requires `people:read`. Everyone with an org role other than Member or a role on a content item, invited people included. An invited person shows only the email on the organization's invite; their name and avatar are null until they accept. Search matches names and emails, and an invited person only by that email. Invited people sort after everyone else.
    */
   public static listTeam<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -1186,7 +1196,7 @@ export class People {
   /**
    * The people with a role on a content item
    *
-   * Requires `people:read`.
+   * Requires `people:read`. Each holder comes with their name, email and avatar, and on a community with whether they can open it. An invited holder shows only the email on the organization's invite.
    */
   public static listRolesOn<ThrowOnError extends boolean = false>(
     parameters: {
@@ -1409,6 +1419,7 @@ export class People {
       pageSize?: number;
       search?: string;
       sort?: string;
+      withoutAccessTo?: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListStudentsResponses, ListStudentsErrors, ThrowOnError, "data"> {
@@ -1421,6 +1432,7 @@ export class People {
             { in: "query", key: "pageSize" },
             { in: "query", key: "search" },
             { in: "query", key: "sort" },
+            { in: "query", key: "withoutAccessTo" },
           ],
         },
       ],
@@ -2440,6 +2452,50 @@ export class Apps {
 }
 
 export class Content {
+  /**
+   * List content of every type
+   *
+   * Courses, downloads, communities and events in one list, searched by title and sorted by title. Each type is listed only to an actor who may read it: `courses:read`, `downloads:read`, `communities:read` or `communities:moderate`, `events:read`. Naming a type in `type` that the actor may not read is a 403, as is an actor who may read none.
+   */
+  public static listContent<ThrowOnError extends boolean = false>(
+    parameters?: {
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      sort?: "title" | "-title";
+      type?: string;
+      ids?: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<ListContentResponses, ListContentErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "sort" },
+            { in: "query", key: "type" },
+            { in: "query", key: "ids" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).get<
+      ListContentResponses,
+      ListContentErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/content",
+      ...options,
+      ...params,
+    });
+  }
+
   /**
    * List courses
    *
@@ -3563,6 +3619,78 @@ export class Content {
     >({
       responseStyle: "data",
       url: "/api/courses/{courseId}/activities",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Get one activity of a course
+   *
+   * Requires `courses:read`. The activity with its whole settings and the file links of the files it shows. 404 when the course has no such activity.
+   */
+  public static getActivity<ThrowOnError extends boolean = false>(
+    parameters: {
+      courseId: string;
+      activityId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<GetActivityResponses, GetActivityErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "courseId" },
+            { in: "path", key: "activityId" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).get<
+      GetActivityResponses,
+      GetActivityErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/courses/{courseId}/activities/{activityId}",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * List a course's activities with only some of their settings
+   *
+   * Requires `courses:read`. Every activity, published or not, ordered by module and position, each with only the settings keys asked for and no file links. For outlines and counts that do not need each activity's whole settings.
+   */
+  public static listActivityOutline<ThrowOnError extends boolean = false>(
+    parameters: {
+      courseId: string;
+      keys: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<ListActivityOutlineResponses, ListActivityOutlineErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "courseId" },
+            { in: "query", key: "keys" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).get<
+      ListActivityOutlineResponses,
+      ListActivityOutlineErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/courses/{courseId}/activity-outline",
       ...options,
       ...params,
     });
@@ -4706,6 +4834,7 @@ export class Communities {
       page?: number;
       pageSize?: number;
       search?: string;
+      notInSpace?: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<
@@ -4723,6 +4852,7 @@ export class Communities {
             { in: "query", key: "page" },
             { in: "query", key: "pageSize" },
             { in: "query", key: "search" },
+            { in: "query", key: "notInSpace" },
           ],
         },
       ],
@@ -4830,6 +4960,55 @@ export class Communities {
         ...options?.headers,
         ...params.headers,
       },
+    });
+  }
+
+  /**
+   * List a space's members, requests and invitations with their people
+   *
+   * Requires `communities:moderate` on the community. Every place in the space with the person's name, email and photo, paged in the order they were created, searched by name or email and filtered by status. People who open every space of the community through their role are not listed. 404 when the community has no such space.
+   */
+  public static listCommunitySpaceRoster<ThrowOnError extends boolean = false>(
+    parameters: {
+      communityId: string;
+      spaceId: string;
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      status?: "requested" | "invited" | "active" | "revoked";
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<
+    ListCommunitySpaceRosterResponses,
+    ListCommunitySpaceRosterErrors,
+    ThrowOnError,
+    "data"
+  > {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "communityId" },
+            { in: "path", key: "spaceId" },
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "status" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).get<
+      ListCommunitySpaceRosterResponses,
+      ListCommunitySpaceRosterErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/communities/{communityId}/spaces/{spaceId}/roster",
+      ...options,
+      ...params,
     });
   }
 
@@ -5013,7 +5192,7 @@ export class Communities {
   /**
    * The moderation queue of a space
    *
-   * Requires `communities:moderate`. Posts awaiting review, and the open flags on posts and on comments in the space. Each list holds at most the 100 oldest entries: pending posts by creation, flags by when they were raised; working the queue brings in the next ones.
+   * Requires `communities:moderate`. Posts awaiting review, the open flags on posts with the posts they are on, and the open flags on comments in the space. Each list holds at most the 100 oldest entries: pending posts by creation, flags by when they were raised; working the queue brings in the next ones.
    */
   public static getCommunitySpaceQueue<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5046,6 +5225,42 @@ export class Communities {
     >({
       responseStyle: "data",
       url: "/api/communities/{communityId}/spaces/{spaceId}/queue",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * The moderation queue of a community
+   *
+   * Requires `communities:moderate`. The queue of every space in the community at once: posts awaiting review, the open flags on posts with the posts they are on, and the open flags on comments, each flagged comment naming its space. Each list holds at most `limit` of each space's oldest entries (100 by default); `counts` gives each space's full numbers.
+   */
+  public static getCommunityQueue<ThrowOnError extends boolean = false>(
+    parameters: {
+      communityId: string;
+      limit?: number;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<GetCommunityQueueResponses, GetCommunityQueueErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "communityId" },
+            { in: "query", key: "limit" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).get<
+      GetCommunityQueueResponses,
+      GetCommunityQueueErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/communities/{communityId}/queue",
       ...options,
       ...params,
     });
@@ -10399,7 +10614,7 @@ export class Reporting {
   /**
    * List a course's learners with their access and progress
    *
-   * Requires `progress:read`. Everyone with a grant that opens the course, directly or through a bundle, active or not, each with that grant and their progress. Paged and searched by name or email.
+   * Requires `progress:read`. Everyone with a grant that opens the course, directly or through a bundle, active or not, each with that grant and their progress. Paged, searched by name or email, filtered by grant status and sorted by name, grant date, last activity or progress, with the count per grant status.
    */
   public static listCourseLearners<ThrowOnError extends boolean = false>(
     parameters: {
@@ -10407,6 +10622,16 @@ export class Reporting {
       page?: number;
       pageSize?: number;
       search?: string;
+      status?: "active" | "expired" | "revoked";
+      sort?:
+        | "name"
+        | "-name"
+        | "grantedAt"
+        | "-grantedAt"
+        | "lastActivityAt"
+        | "-lastActivityAt"
+        | "progress"
+        | "-progress";
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListCourseLearnersResponses, ListCourseLearnersErrors, ThrowOnError, "data"> {
@@ -10419,6 +10644,8 @@ export class Reporting {
             { in: "query", key: "page" },
             { in: "query", key: "pageSize" },
             { in: "query", key: "search" },
+            { in: "query", key: "status" },
+            { in: "query", key: "sort" },
           ],
         },
       ],
@@ -10441,7 +10668,7 @@ export class Entitlements {
   /**
    * List entitlements
    *
-   * Requires one of `access:read`, `progress:read`. `access:read` lists every grant; `progress:read` on a course lists that course's grants when `contentId` names it.
+   * Requires one of `access:read`, `progress:read`. `access:read` lists every grant; `progress:read` on a course lists that course's grants when `contentId` names it. Holder names and email need `people:read`, or `progress:read` on the course; an invited holder shows only the email of the organization's invite.
    */
   public static listEntitlements<ThrowOnError extends boolean = false>(
     parameters?: {

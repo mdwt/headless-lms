@@ -3,6 +3,8 @@ export type {
   ContentType,
   EntitlementStatus,
   Entitlement,
+  EntitlementListItem,
+  EntitlementTarget,
   EntitlementsQuery,
   GrantEntitlementInput,
   GrantSource,

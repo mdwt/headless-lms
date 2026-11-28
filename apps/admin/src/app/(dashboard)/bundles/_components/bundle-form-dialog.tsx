@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import type { BundleRow } from "@/lib/api/types";
 
 import { createBundleAction, updateBundleAction } from "../actions";
-import { ContentMultiSelect, type LiteContent } from "./content-multi-select";
+import { ContentMultiSelect } from "./content-multi-select";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Name is required").max(120, "Keep it under 120 characters"),
@@ -27,13 +27,11 @@ export function BundleFormDialog({
   open,
   onOpenChange,
   bundle,
-  content,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Present = edit mode; absent = create mode. */
   bundle?: BundleRow;
-  content: LiteContent[];
 }) {
   const isEdit = Boolean(bundle);
   const [pending, startTransition] = useTransition();
@@ -117,7 +115,11 @@ export function BundleFormDialog({
                 id="contentIds"
                 value={field.value}
                 onValueChange={field.onChange}
-                content={content}
+                known={(bundle?.items ?? []).map((item) => ({
+                  id: item.contentId,
+                  title: item.title,
+                  type: item.type,
+                }))}
               />
             </Field>
           )}

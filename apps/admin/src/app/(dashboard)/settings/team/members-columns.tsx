@@ -14,7 +14,7 @@ import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdow
 import { ItemRoleBadges, MemberStatusBadge, RoleBadge } from "@/components/status-badge";
 import { ColumnHeader } from "@/components/data-table/column-header";
 import { RowActions } from "@/components/data-table/row-actions";
-import { fullName, relativeTime } from "@/lib/format";
+import { fullName, personLines, relativeTime } from "@/lib/format";
 import type { Member, OrgRole } from "@/lib/api/types";
 
 function RoleCell({
@@ -61,7 +61,6 @@ export function memberColumns({
   currentUserEmail,
   roles,
   teamRoleKeys,
-  titles,
   onRemove,
   onChangeRole,
   onResend,
@@ -75,13 +74,12 @@ export function memberColumns({
   currentUserEmail: string;
   roles: OrgRole[];
   teamRoleKeys: Set<string>;
-  titles: Record<string, string>;
   onRemove: (member: Member) => void;
   onChangeRole: (member: Member, roleKey: string) => void;
   onResend: (member: Member) => void;
   onCancelInvite: (member: Member) => void;
 }): ColumnDef<Member, unknown>[] {
-  const isSelf = (m: Member) => m.email.toLowerCase() === currentUserEmail.toLowerCase();
+  const isSelf = (m: Member) => m.email?.toLowerCase() === currentUserEmail.toLowerCase();
   return [
     {
       id: "name",
@@ -91,12 +89,15 @@ export function memberColumns({
       enableHiding: false,
       cell: ({ row }) => {
         const m = row.original;
+        const person = personLines(m, "Team member");
         return (
           <div className="flex items-center gap-3">
-            <NameAvatar name={fullName(m)} image={m.image} />
+            <NameAvatar name={person.name} image={m.image} />
             <div className="flex min-w-0 flex-col">
-              <span className="truncate font-medium text-ink">{fullName(m)}</span>
-              <span className="truncate text-xs text-ink-3">{m.email}</span>
+              <span className="truncate font-medium text-ink">{person.name}</span>
+              {person.email ? (
+                <span className="truncate text-xs text-ink-3">{person.email}</span>
+              ) : null}
             </div>
           </div>
         );
@@ -123,7 +124,7 @@ export function memberColumns({
       id: "items",
       header: ({ column }) => <ColumnHeader column={column} title="Roles on items" />,
       enableSorting: false,
-      cell: ({ row }) => <ItemRoleBadges items={row.original.items} titles={titles} />,
+      cell: ({ row }) => <ItemRoleBadges items={row.original.items} />,
     },
     {
       id: "status",

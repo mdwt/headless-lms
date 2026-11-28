@@ -16,11 +16,10 @@ export default async function StudentsPage({
     initialSort: [{ id: "lastActiveAt", desc: true }],
   });
 
-  const [{ rows, total }, roles, titles] = await Promise.all([
+  const [{ rows, total }, roles] = await Promise.all([
     serverApi.listStudents(params),
     permissions.has("roles:read") ? serverApi.listRoles() : Promise.resolve([]),
-    serverApi.contentTitles(permissions),
   ]);
 
-  return <StudentsTable rows={rows} total={total} params={params} roles={roles} titles={titles} />;
+  return <StudentsTable rows={rows} total={total} params={params} roles={roles} />;
 }

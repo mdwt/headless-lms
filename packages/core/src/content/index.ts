@@ -9,7 +9,9 @@ export type {
   CommunitiesService,
   CommunityDigest,
   CommunityReader,
+  CommunityWithBundles,
   ContentAssetReader,
+  PostTopicReader,
   CourseManagementService,
   ContentRepository,
   ContentService as ContentServicePort,
@@ -20,7 +22,6 @@ export type {
   ItemTitleAccess,
   ItemTitles,
   LibraryAssetRef,
-  SpaceRowLock,
 } from './ports.js';
 export type {
   Course,
@@ -49,6 +50,7 @@ export type {
   EventView,
   Bundle,
   BundleItem,
+  BundleListItem,
   Community,
   CommunityStatus,
   CommunityView,
@@ -60,11 +62,14 @@ export type {
   SpaceImage,
   SpaceView,
   SpaceLink,
+  SpaceLinkView,
   SpaceTopic,
 } from './model.js';
 export type {
   CreateCourseInput,
   ListCoursesQuery,
+  ListContentQuery,
+  ContentListItem,
   Page,
   UpdateCourseInput,
   CreateDownloadInput,

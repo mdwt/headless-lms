@@ -4,18 +4,26 @@ import type { Logger } from '../../shared/ports.js';
 import type { NotificationFilter } from '../../types/index.js';
 import type { MemberActor } from '../../identity/index.js';
 import type {
+  AutomationsRepository,
   ListedNotification,
   NotificationPage,
-  NotificationsRepository,
   NotificationsService,
   UnreadCounts,
 } from '../ports.js';
 
+export type NotificationsServiceParams = {
+  repo: Pick<
+    AutomationsRepository,
+    'listNotifications' | 'findNotification' | 'unreadCounts' | 'markRead' | 'markAllRead'
+  >;
+  logger?: Logger;
+};
+
 export class NotificationsServiceImpl implements NotificationsService {
-  private readonly repo: NotificationsRepository;
+  private readonly repo: NotificationsServiceParams['repo'];
   private readonly logger: Logger;
 
-  constructor(params: { repo: NotificationsRepository; logger?: Logger }) {
+  constructor(params: NotificationsServiceParams) {
     this.repo = params.repo;
     this.logger = params.logger ?? noopLogger;
   }
@@ -25,11 +33,11 @@ export class NotificationsServiceImpl implements NotificationsService {
     page: { page: number; pageSize: number },
     actor: MemberActor,
   ): Promise<NotificationPage> {
-    return this.repo.page(actor.orgId, actor.userId, filter, page);
+    return this.repo.listNotifications(actor.orgId, actor.userId, filter, page);
   }
 
   get(notificationId: string, actor: MemberActor): Promise<ListedNotification | null> {
-    return this.repo.find(actor.orgId, actor.userId, notificationId);
+    return this.repo.findNotification(actor.orgId, actor.userId, notificationId);
   }
 
   async unreadCounts(communityIds: string[], actor: MemberActor): Promise<UnreadCounts> {

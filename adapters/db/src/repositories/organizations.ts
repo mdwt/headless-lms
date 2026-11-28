@@ -2,6 +2,9 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
+  ActorFacts,
+  AssignmentRow,
+  CallerFacts,
   CreateOrgUserInput,
   Invite,
   NewInviteRow,
@@ -10,15 +13,22 @@ import type {
   OrganizationMetadata,
   OrganizationsRepository,
   OrgUser,
+  OrgUsersQuery,
+  StoredOrgRole,
+  TeamQuery,
+  TeamRow,
   UpdateOrganizationInput,
   UpdateOrgUserInput,
 } from "@headless-lms/core/organizations";
-import type { App, UpdateAppInput } from "@headless-lms/core/types";
+import type { App, ContentType, RoleAssignment, UpdateAppInput } from "@headless-lms/core/types";
 import { apps, invites, organizations, orgUsers } from "../schema/organizations.js";
 import type { Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import { ConflictError, InvalidInputError } from "@headless-lms/core/shared/errors";
 import { isUniqueViolation, pgErrorFields, translateDbErrors } from "./pg-errors.js";
+import * as roles from "./organizations/roles.js";
+import * as settings from "./organizations/settings.js";
+import { findInvitesByEmails, findOrgUsers, findTeam } from "./organizations/people.js";
 
 const APP_TAKEN: Record<string, { code: string; message: string }> = {
   apps_domain_uq: { code: "domain_taken", message: "That domain is already in use" },
@@ -139,6 +149,18 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
     return row;
   }
 
+  findSettings(orgId: string, scopeId: string): Promise<Record<string, unknown> | null> {
+    return settings.findSettings(this.db, orgId, scopeId);
+  }
+
+  patchSettings(
+    orgId: string,
+    scopeId: string,
+    patch: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    return settings.patchSettings(this.db, orgId, scopeId, patch);
+  }
+
   async findBySlug(slug: string): Promise<Organization | null> {
     const [row] = await this.db
       .select()
@@ -224,6 +246,10 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
     return row ? toInvite(row) : null;
   }
 
+  findInvitesByEmails(orgId: string, emails: string[]): Promise<Invite[]> {
+    return findInvitesByEmails(this.db, orgId, emails);
+  }
+
   async setInviteToken(
     orgId: string,
     id: string,
@@ -275,6 +301,14 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
       .from(orgUsers)
       .where(and(eq(orgUsers.orgId, orgId), inArray(orgUsers.id, ids)));
     return rows;
+  }
+
+  findOrgUsers(orgId: string, filter: OrgUsersQuery): Promise<OrgUser[]> {
+    return findOrgUsers(this.db, orgId, filter);
+  }
+
+  findTeam(orgId: string, query: TeamQuery): Promise<TeamRow[]> {
+    return findTeam(this.db, orgId, query);
   }
 
   async createOrgUser(input: CreateOrgUserInput): Promise<OrgUser> {
@@ -393,6 +427,100 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
       .where(and(eq(apps.orgId, orgId), eq(apps.id, id)))
       .returning();
     return row ?? null;
+  }
+
+  actorFacts(orgId: string, orgUserId: string): Promise<ActorFacts | null> {
+    return roles.actorFacts(this.db, orgId, orgUserId);
+  }
+
+  callerFacts(authOrgId: string, userId: string | null): Promise<CallerFacts | null> {
+    return roles.callerFacts(this.db, authOrgId, userId);
+  }
+
+  storedRoles(orgId: string): Promise<StoredOrgRole[]> {
+    return roles.storedRoles(this.db, orgId);
+  }
+
+  saveStoredRole(orgId: string, role: StoredOrgRole): Promise<void> {
+    return roles.saveStoredRole(this.db, orgId, role);
+  }
+
+  deleteStoredRole(orgId: string, key: string): Promise<boolean> {
+    return roles.deleteStoredRole(this.db, orgId, key);
+  }
+
+  assignmentsOf(orgId: string, orgUserId: string): Promise<RoleAssignment[]> {
+    return roles.assignmentsOf(this.db, orgId, orgUserId);
+  }
+
+  assignmentsOfMany(orgId: string, orgUserIds: string[]): Promise<Map<string, AssignmentRow[]>> {
+    return roles.assignmentsOfMany(this.db, orgId, orgUserIds);
+  }
+
+  holdersOn(orgId: string, contentId: string): Promise<RoleAssignment[]> {
+    return roles.holdersOn(this.db, orgId, contentId);
+  }
+
+  holdersOf(orgId: string, roleKeys: string[], contentId?: string): Promise<string[]> {
+    return roles.holdersOf(this.db, orgId, roleKeys, contentId);
+  }
+
+  setOrgRole(
+    orgId: string,
+    orgUserId: string,
+    roleKey: string | null,
+    assignedBy: string,
+  ): Promise<void> {
+    return roles.setOrgRole(this.db, orgId, orgUserId, roleKey, assignedBy);
+  }
+
+  setItemRole(
+    orgId: string,
+    orgUserId: string,
+    contentId: string,
+    contentType: ContentType,
+    roleKey: string,
+    assignedBy: string,
+  ): Promise<void> {
+    return roles.setItemRole(
+      this.db,
+      orgId,
+      orgUserId,
+      contentId,
+      contentType,
+      roleKey,
+      assignedBy,
+    );
+  }
+
+  removeItemRole(
+    orgId: string,
+    orgUserId: string,
+    contentId: string,
+  ): Promise<RoleAssignment | null> {
+    return roles.removeItemRole(this.db, orgId, orgUserId, contentId);
+  }
+
+  countHolders(orgId: string, roleKey: string, contentType?: ContentType | "org"): Promise<number> {
+    return roles.countHolders(this.db, orgId, roleKey, contentType);
+  }
+
+  holderCounts(orgId: string): Promise<Record<string, number>> {
+    return roles.holderCounts(this.db, orgId);
+  }
+
+  ownerOrgUserId(orgId: string): Promise<string | null> {
+    return roles.ownerOrgUserId(this.db, orgId);
+  }
+
+  roleKeyUsage(): Promise<
+    { orgId: string; roleKey: string; level: string; count: number; stored: boolean }[]
+  > {
+    return roles.roleKeyUsage(this.db);
+  }
+
+  lock(keys: string[]): Promise<void> {
+    return roles.lock(this.db, keys);
   }
 }
 translateDbErrors(DrizzleOrganizationsRepository);

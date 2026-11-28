@@ -13,6 +13,7 @@ import {
   type AdminReportRepository,
   type CourseLearner,
 } from '@headless-lms/core/reporting/admin';
+import type { OrgUserProfile } from '@headless-lms/core/organizations';
 import { resolvedCaller } from '../test-caller.js';
 
 const ORG = { id: 'org_1', name: 'Acme', slug: 'acme', externalId: 'org_1' };
@@ -28,6 +29,7 @@ const LEARNER: CourseLearner = {
   source: 'manual',
   grantedAt: '2026-10-01T00:00:00.000Z',
   expiresAt: null,
+  revokedAt: null,
   totalActivities: 4,
   completedActivities: 1,
   progress: 25,
@@ -35,10 +37,39 @@ const LEARNER: CourseLearner = {
   completedAt: null,
 };
 
+const SARAH: OrgUserProfile = {
+  id: 'ou_sarah',
+  status: 'active',
+  firstName: 'Sarah',
+  lastName: 'Jones',
+  email: 'sarah@example.com',
+  image: null,
+  displayName: null,
+  headline: null,
+  bio: null,
+  imageAssetOrgId: null,
+  imageAssetId: null,
+};
+
+const { firstName: _first, lastName: _last, email: _email, image: _image, ...RECORD } = LEARNER;
+
+const PAGE = {
+  rows: [LEARNER],
+  total: 1,
+  counts: { active: 1, expired: 0, revoked: 0 },
+  page: 1,
+  pageSize: 20,
+};
+
 const courseLearners = vi.fn<AdminReportRepository['courseLearners']>();
 const admin = new AdminReportServiceImpl({
   repo: { courseLearners } as unknown as AdminReportRepository,
   permissions: { permissionsOfMany: async () => new Map() },
+  people: {
+    getOrgUserProfilesByIds: async () => [SARAH],
+    listOrgUserIds: async () => ['ou_sarah'],
+    getOrgUsersByEmails: async () => [],
+  },
   spaces: { everySpaceOpeners: async () => [] },
   events: { findEvent: async () => null },
   fileUrls: {
@@ -90,7 +121,7 @@ afterAll(async () => {
 beforeEach(() => {
   actor = JAMES;
   courseLearners.mockReset();
-  courseLearners.mockResolvedValue({ rows: [LEARNER], total: 1, page: 1, pageSize: 20 });
+  courseLearners.mockResolvedValue({ ...PAGE, rows: [RECORD] });
 });
 
 describe('course learners route', () => {
@@ -100,12 +131,33 @@ describe('course learners route', () => {
       url: '/api/courses/crs_1/learners?search=sarah',
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ rows: [LEARNER], total: 1, page: 1, pageSize: 20 });
+    expect(res.json()).toEqual(PAGE);
     expect(courseLearners).toHaveBeenCalledWith('org_1', 'crs_1', {
       page: 1,
       pageSize: 20,
       search: 'sarah',
+      people: ['ou_sarah'],
     });
+  });
+
+  it('passes the status filter and sort through', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/courses/crs_1/learners?status=revoked&sort=-lastActivityAt&pageSize=5',
+    });
+    expect(res.statusCode).toBe(200);
+    expect(courseLearners).toHaveBeenCalledWith('org_1', 'crs_1', {
+      page: 1,
+      pageSize: 5,
+      status: 'revoked',
+      sort: '-lastActivityAt',
+    });
+  });
+
+  it('refuses a sort it does not know', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/courses/crs_1/learners?sort=email' });
+    expect(res.statusCode).toBe(400);
+    expect(courseLearners).not.toHaveBeenCalled();
   });
 
   it('refuses another course', async () => {

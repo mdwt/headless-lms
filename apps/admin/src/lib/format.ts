@@ -6,9 +6,18 @@
 export function fullName(p: {
   firstName?: string | null;
   lastName?: string | null;
-  email?: string;
+  email?: string | null;
 }): string {
   return [p.firstName, p.lastName].filter(Boolean).join(" ") || (p.email ?? "");
+}
+
+export function personLines(
+  p: { firstName?: string | null; lastName?: string | null; email?: string | null },
+  fallback = "Unnamed person",
+): { name: string; email: string | null } {
+  const named = [p.firstName, p.lastName].filter(Boolean).join(" ");
+  if (named) return { name: named, email: p.email || null };
+  return { name: p.email || fallback, email: null };
 }
 
 export function initials(name: string): string {

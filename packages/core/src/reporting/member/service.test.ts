@@ -14,7 +14,7 @@ import type {
 import type { SpaceMember } from '../../entitlements/index.js';
 import type { ProgressRecord, ProgressService } from '../../progress/index.js';
 import { createFileUrls } from '../../assets/index.js';
-import { actorWith } from '../../organizations/index.js';
+import { actorWith, type OrgUserProfile } from '../../organizations/index.js';
 import { NotFoundError } from '../../shared/errors.js';
 import type { Actor } from '../../shared/actor.js';
 
@@ -26,11 +26,52 @@ const modActor: Actor = actorWith({
   orgId: 'o1',
   content: { cmy_1: ['communities:moderate'] },
 });
+function person(id: string, fields: Partial<OrgUserProfile>): OrgUserProfile {
+  return {
+    id,
+    status: 'active',
+    firstName: null,
+    lastName: null,
+    email: null,
+    image: null,
+    displayName: null,
+    headline: null,
+    bio: null,
+    imageAssetOrgId: null,
+    imageAssetId: null,
+    ...fields,
+  };
+}
+
+const PERSONS = [
+  person('ou_emma', { displayName: 'Emma', email: 'emma@example.com' }),
+  person('ou_james', { firstName: 'James', lastName: 'Park', email: 'james@example.com' }),
+  person('ou_oliver', { displayName: 'Oliver', email: 'oliver.emma@example.com' }),
+  person('ou_sarah', {
+    displayName: 'Sarah',
+    email: 'sarah@example.com',
+    imageAssetOrgId: 'o1',
+    imageAssetId: 'ast_photo',
+  }),
+  person('ou_lucy', { status: 'invited', email: 'emma.lucy@invite.test' }),
+];
+
 const people: MemberReportServiceParams['people'] = {
   systemActor: () => SYSTEM,
   holders: async () => [],
   permissionsOfMany: async (_orgId, ids) =>
     new Map(ids.map((id) => [id, actorWith({ id, orgId: 'o1' }).permissions])),
+  getOrgUserProfilesByIds: async (_orgId, ids) =>
+    ids.flatMap((id) => PERSONS.filter((one) => one.id === id)),
+  listOrgUserIds: async (_orgId, query) =>
+    PERSONS.filter((one) => {
+      const needle = query.search?.toLowerCase();
+      const words =
+        one.status === 'active'
+          ? [one.displayName, one.firstName, one.lastName, one.email]
+          : [one.email];
+      return !needle || words.some((word) => word?.toLowerCase().includes(needle));
+    }).map((one) => one.id),
 };
 
 const AT = new Date('2026-01-01T00:00:00.000Z');
@@ -96,7 +137,6 @@ function fakeRepo(): MemberReportRepository {
   return {
     directory: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
     spaceMemberCounts: async () => ({}),
-    people: async () => [],
     eventAttendees: async () => ({ rows: [], total: 0, page: 1, pageSize: 10 }),
     eventFaces: async () => ({}),
     directEventGrants: async () => [],
@@ -263,7 +303,6 @@ function fakeEntitlementReader(over: Partial<MemberReportRepository> = {}): Memb
   return {
     directory: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
     spaceMemberCounts: async () => ({}),
-    people: async () => [],
     eventAttendees: async () => ({ rows: [], total: 0, page: 1, pageSize: 10 }),
     eventFaces: async () => ({}),
     directEventGrants: async () => [],
@@ -506,20 +545,10 @@ describe('file URLs', () => {
   });
 
   it('adds the signed photo URL to each directory entry', async () => {
-    const row = {
-      orgUserId: 'ou_sarah',
-      userId: 'usr_sarah',
-      displayName: 'Sarah',
-      headline: null,
-      bio: null,
-    };
     const svc = new MemberReportServiceImpl({
       repo: fakeEntitlementReader({
         directory: async (_orgId, _communityId, query) => ({
-          rows: [
-            { ...row, imageAssetId: 'ast_photo' },
-            { ...row, orgUserId: 'ou_james', userId: 'usr_james', imageAssetId: null },
-          ],
+          rows: ['ou_sarah', 'ou_james'],
           total: 2,
           page: query.page,
           pageSize: query.pageSize,
@@ -548,10 +577,31 @@ describe('file URLs', () => {
     );
 
     expect(entries).toMatchObject({ total: 2, page: 1, pageSize: 20 });
-    expect(entries?.rows.map((e) => [e.orgUserId, e.imageUrl])).toEqual([
-      ['ou_sarah', fileUrls.publicImage('o1', 'ou_sarah', 'ast_photo')],
-      ['ou_james', null],
+    expect(entries?.rows.map((e) => [e.orgUserId, e.displayName, e.imageUrl])).toEqual([
+      ['ou_sarah', 'Sarah', fileUrls.publicImage('o1', 'ou_sarah', 'ast_photo')],
+      ['ou_james', 'James Park', null],
     ]);
+  });
+
+  it('searches the directory on the names people show, never on an email', async () => {
+    const directory = vi.fn(async (_o: string, _c: string, query: { people: string[] }) => ({
+      rows: query.people,
+      total: query.people.length,
+      page: 1,
+      pageSize: 20,
+    }));
+    const svc = new MemberReportServiceImpl({
+      repo: fakeEntitlementReader({ directory }),
+      content: fakeContentService({ findCommunity: async () => ({ id: 'cmy_1' }) as never }),
+      progress: fakeProgress([]),
+      fileUrls,
+      people,
+      access: { ...deps.access, isCommunityMember: async () => true },
+      ...readers,
+    });
+    const page = await svc.directory('cmy_1', { page: 1, pageSize: 20, search: 'EMMA' }, stu);
+    expect(directory.mock.lastCall?.[2]).toEqual({ page: 1, pageSize: 20, people: ['ou_emma'] });
+    expect(page.rows.map((row) => row.displayName)).toEqual(['Emma']);
   });
 
   it('names what each notification refers to and leaves out what the viewer cannot see', async () => {
@@ -598,18 +648,7 @@ describe('file URLs', () => {
       'space:spc_1': { title: 'Announcements' },
     }));
     const svc = new MemberReportServiceImpl({
-      repo: fakeEntitlementReader({
-        people: async () => [
-          {
-            orgUserId: 'ou_sarah',
-            userId: 'usr_sarah',
-            displayName: 'Sarah',
-            headline: null,
-            bio: null,
-            imageAssetId: 'ast_photo',
-          },
-        ],
-      }),
+      repo: fakeEntitlementReader(),
       content: fakeContentService(),
       progress: fakeProgress([]),
       ...deps,
@@ -794,6 +833,8 @@ describe('community home', () => {
     spaceId,
     contentId,
     seq: 0,
+    type: contentId.startsWith('d') ? ('download' as const) : ('course' as const),
+    title: contentId,
     createdAt: AT,
     updatedAt: AT,
   });
@@ -1122,16 +1163,8 @@ describe('a learner with a grant', () => {
 
 describe('directory and viewer', () => {
   it('marks team and who opens every space, resolved on the community', async () => {
-    const row = {
-      orgUserId: 'ou_emma',
-      userId: 'usr_emma',
-      displayName: 'Emma',
-      headline: null,
-      bio: null,
-      imageAssetId: null,
-    };
     const directory = vi.fn(async () => ({
-      rows: [row, { ...row, orgUserId: 'ou_oliver', userId: 'usr_oliver' }],
+      rows: ['ou_emma', 'ou_oliver'],
       total: 2,
       page: 1,
       pageSize: 20,
@@ -1165,7 +1198,12 @@ describe('directory and viewer', () => {
     });
     const page = await svc.directory('cmy_1', { page: 1, pageSize: 20 }, stu);
     expect(holders).toHaveBeenCalledWith('o1', 'communities:read', 'cmy_1');
-    expect(directory).toHaveBeenCalledWith('o1', 'cmy_1', { page: 1, pageSize: 20 }, ['ou_sarah']);
+    expect(directory).toHaveBeenCalledWith(
+      'o1',
+      'cmy_1',
+      { page: 1, pageSize: 20, people: PERSONS.map((one) => one.id) },
+      ['ou_sarah'],
+    );
     expect(page?.rows.map((r) => [r.orgUserId, r.team, r.roleName, r.opensEverySpace])).toEqual([
       ['ou_emma', true, 'Moderator', true],
       ['ou_oliver', false, null, false],
