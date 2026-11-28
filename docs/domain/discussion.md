@@ -17,9 +17,14 @@ the author made.
   change it.
 - Comments attach to an activity — the leaf a learner opens — or, in a
   community, to a post. There are no module-level or course-level comments.
-- References the activity its comments attach to (content), the person who
-  wrote each comment (identity), and access to the content (entitlements).
+- References the activity its comments attach to (content), the org user who
+  wrote each comment (organizations), and access to the content (entitlements).
   Does **not** own content, access, identity, or notification delivery.
+- Authors come through organizations. Discussion stores the org user and asks
+  organizations for the name, email and photo it shows, for comment and post
+  authors, the people who remove and report, the people mentioned, and chat
+  participants. An invited author shows only the email on the organization's
+  own invite.
 - Owns a member's **follows and mutes** on posts, spaces and chats, the
   **mentions** in what members write, and the **digest ledger**.
 - Defines the timed work that publishes a scheduled post and that opens a
@@ -155,8 +160,8 @@ flags scope to the community.
 ## Boundaries
 
 1. **discussion → content** — discussion references the activity its comments
-   attach to, or the post's space; content owns both and knows nothing of
-   discussion. Which course an activity sits in is content's fact — discussion
+   attach to, or the post's space; content owns both. Content asks discussion
+   only whether posts use a space's topics, before it removes them. Which course an activity sits in is content's fact — discussion
    resolves it when scoping settings or a queue and never stores a copy. A post
    stores the community id, because a space is not moved between communities.
    A course's discussion settings, an activity's comments state, a space's post
@@ -166,8 +171,10 @@ flags scope to the community.
    space removes its posts.
 2. **discussion → organizations** — discussion references the person's org user
    in the org on every comment, reaction and report, and asks organizations for
-   their permissions on the course or community. Organizations owns the org
-   user, the roles and the permissions; discussion stores none of them.
+   their permissions on the course or community. It names authors through
+   organizations, by the rule in "People in an organization", and never reads
+   identity. Organizations owns the org user, the roles and the permissions;
+   discussion stores none of them.
 3. **discussion → entitlements** — an activity's comments are gated by access to
    the content it attaches to. Entitlements resolves access; discussion serves
    and accepts nothing for content a person cannot open. Entitlements decides

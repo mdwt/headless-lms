@@ -24,7 +24,7 @@ import type {
   SubjectRef,
 } from "@headless-lms/core/types";
 import type { DbExecutor } from "../../client.js";
-import { notificationDeliveries, notifications } from "../../schema/index.js";
+import { notificationDeliveries, notifications } from "../../schema/automations.js";
 
 const n = notifications;
 const d = notificationDeliveries;

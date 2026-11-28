@@ -1010,7 +1010,7 @@ export class People {
   /**
    * The organization's team
    *
-   * Requires `people:read`. Everyone with an org role other than Member or a role on a content item, invited people included.
+   * Requires `people:read`. Everyone with an org role other than Member or a role on a content item, invited people included. An invited person shows only the email on the organization's invite; their name and avatar are null until they accept. Search matches names and emails, and an invited person only by that email. Invited people sort after everyone else.
    */
   public static listTeam<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -1196,7 +1196,7 @@ export class People {
   /**
    * The people with a role on a content item
    *
-   * Requires `people:read`. Each holder comes with their name, email and avatar, and on a community with whether they can open it.
+   * Requires `people:read`. Each holder comes with their name, email and avatar, and on a community with whether they can open it. An invited holder shows only the email on the organization's invite.
    */
   public static listRolesOn<ThrowOnError extends boolean = false>(
     parameters: {
@@ -10668,7 +10668,7 @@ export class Entitlements {
   /**
    * List entitlements
    *
-   * Requires one of `access:read`, `progress:read`. `access:read` lists every grant; `progress:read` on a course lists that course's grants when `contentId` names it.
+   * Requires one of `access:read`, `progress:read`. `access:read` lists every grant; `progress:read` on a course lists that course's grants when `contentId` names it. Holder names and email need `people:read`, or `progress:read` on the course; an invited holder shows only the email of the organization's invite.
    */
   public static listEntitlements<ThrowOnError extends boolean = false>(
     parameters?: {

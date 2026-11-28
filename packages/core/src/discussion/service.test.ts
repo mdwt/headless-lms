@@ -10,7 +10,7 @@ import type {
   DiscussionUnitOfWork,
 } from './ports.js';
 import { discussionRepository, profileReader } from './testing.js';
-import type { OrgUserPerson } from '../organizations/index.js';
+import type { OrgUserProfile } from '../organizations/index.js';
 import type { ActivityCommentsRule, Comment, CommentReport, CommentSettings } from './model.js';
 import type { NewDiscussionEvent } from './events.js';
 import type { ListCommentsQuery, ReactionEmoji } from './types.js';
@@ -56,7 +56,7 @@ function mentionStore() {
   return { rows, repo };
 }
 
-function photo(id: string, imageAssetId: string): OrgUserPerson {
+function photo(id: string, imageAssetId: string): OrgUserProfile {
   return {
     id,
     status: 'active',
@@ -133,7 +133,7 @@ export function fakeRepo() {
   const comments: Comment[] = [];
   const reactions: { commentId: string; orgUserId: string; type: ReactionEmoji }[] = [];
   const reports: CommentReport[] = [];
-  const authors = new Map<string, OrgUserPerson>();
+  const authors = new Map<string, OrgUserProfile>();
   const activityCourse = new Map<string, string>([
     ['a1', 'c1'],
     ['a2', 'c1'],
@@ -145,7 +145,7 @@ export function fakeRepo() {
     ['b1', 'Grammar one'],
   ]);
 
-  function author(id: string): OrgUserPerson {
+  function author(id: string): OrgUserProfile {
     return (
       authors.get(id) ?? {
         id,

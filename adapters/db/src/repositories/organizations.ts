@@ -13,7 +13,7 @@ import type {
   OrganizationMetadata,
   OrganizationsRepository,
   OrgUser,
-  OrgUsersFilter,
+  OrgUsersQuery,
   StoredOrgRole,
   TeamQuery,
   TeamRow,
@@ -303,7 +303,7 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
     return rows;
   }
 
-  findOrgUsers(orgId: string, filter: OrgUsersFilter): Promise<OrgUser[]> {
+  findOrgUsers(orgId: string, filter: OrgUsersQuery): Promise<OrgUser[]> {
     return findOrgUsers(this.db, orgId, filter);
   }
 

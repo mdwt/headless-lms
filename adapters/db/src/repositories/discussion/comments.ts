@@ -13,7 +13,7 @@ import type {
   Page,
   ReactionEmoji,
 } from "@headless-lms/core/types";
-import { commentFlags, commentReactions, comments, posts } from "../../schema/index.js";
+import { commentFlags, commentReactions, comments, posts } from "../../schema/discussion.js";
 import { insertedRow } from "../inserted-row.js";
 
 type CommentRow = typeof comments.$inferSelect;

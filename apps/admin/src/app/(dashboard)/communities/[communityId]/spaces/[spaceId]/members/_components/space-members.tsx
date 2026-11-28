@@ -377,7 +377,7 @@ function PlaceDialog({
       (await searchSpaceCandidatesAction(communityId, spaceId, search)).map((c) => ({
         value: c.id,
         label: c.name,
-        description: c.email,
+        description: c.email ?? undefined,
       })),
     mode !== null,
   );

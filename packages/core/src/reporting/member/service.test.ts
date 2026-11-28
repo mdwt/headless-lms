@@ -14,7 +14,7 @@ import type {
 import type { SpaceMember } from '../../entitlements/index.js';
 import type { ProgressRecord, ProgressService } from '../../progress/index.js';
 import { createFileUrls } from '../../assets/index.js';
-import { actorWith, type OrgUserPerson } from '../../organizations/index.js';
+import { actorWith, type OrgUserProfile } from '../../organizations/index.js';
 import { NotFoundError } from '../../shared/errors.js';
 import type { Actor } from '../../shared/actor.js';
 
@@ -26,7 +26,7 @@ const modActor: Actor = actorWith({
   orgId: 'o1',
   content: { cmy_1: ['communities:moderate'] },
 });
-function person(id: string, fields: Partial<OrgUserPerson>): OrgUserPerson {
+function person(id: string, fields: Partial<OrgUserProfile>): OrgUserProfile {
   return {
     id,
     status: 'active',

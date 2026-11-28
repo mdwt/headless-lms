@@ -79,7 +79,7 @@ export function memberColumns({
   onResend: (member: Member) => void;
   onCancelInvite: (member: Member) => void;
 }): ColumnDef<Member, unknown>[] {
-  const isSelf = (m: Member) => m.email.toLowerCase() === currentUserEmail.toLowerCase();
+  const isSelf = (m: Member) => m.email?.toLowerCase() === currentUserEmail.toLowerCase();
   return [
     {
       id: "name",

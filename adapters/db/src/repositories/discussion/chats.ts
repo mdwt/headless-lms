@@ -30,7 +30,7 @@ import {
   messageReactions,
   messages,
   subscriptions,
-} from "../../schema/index.js";
+} from "../../schema/discussion.js";
 import { insertedRow } from "../inserted-row.js";
 
 type ChatRow = typeof chats.$inferSelect;

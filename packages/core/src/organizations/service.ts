@@ -25,7 +25,7 @@ import type {
   TeamRow,
   TransferOwnershipInput,
 } from './ports.js';
-import type { Invite, Organization, OrgUser } from './model.js';
+import type { Invite, Organization, OrgUser, OrgUserProfile } from './model.js';
 import { servesCourses, type OrgApps } from './apps.js';
 import {
   InviteError,
@@ -37,7 +37,6 @@ import {
   type Member,
   type MembersQuery,
   type OrgUserIdsQuery,
-  type OrgUserPerson,
   type Page,
   type RoleView,
   type UpdateRoleInput,
@@ -393,7 +392,7 @@ export class OrganizationServiceImpl implements OrganizationService {
     return unique.length > 0 ? this.repo.findOrgUsers(orgId, { userIds: unique }) : [];
   }
 
-  async getOrgUserProfilesByIds(orgId: string, ids: string[]): Promise<OrgUserPerson[]> {
+  async getOrgUserProfilesByIds(orgId: string, ids: string[]): Promise<OrgUserProfile[]> {
     const unique = [...new Set(ids)];
     if (unique.length === 0) {
       return [];
@@ -2070,7 +2069,7 @@ export class OrganizationServiceImpl implements OrganizationService {
     orgId: string,
     orgUsers: readonly OrgUserRef[],
     invites?: ReadonlyMap<string, Invite>,
-  ): Promise<OrgUserPerson[]> {
+  ): Promise<OrgUserProfile[]> {
     if (orgUsers.length === 0) {
       return [];
     }

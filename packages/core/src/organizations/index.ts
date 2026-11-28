@@ -16,7 +16,7 @@ export type {
   OrganizationService,
   TeamRow,
   TeamQuery,
-  OrgUsersFilter,
+  OrgUsersQuery,
   ContentItemReader,
   OrgAdmin,
   ApiKeys,
@@ -47,7 +47,13 @@ export type {
   AppLookup,
   LinkDomain,
 } from './ports.js';
-export type { Organization, OrganizationMetadata, OrgUser, Invite } from './model.js';
+export type {
+  Organization,
+  OrganizationMetadata,
+  OrgUser,
+  OrgUserProfile,
+  Invite,
+} from './model.js';
 export { InviteError, OrganizationRuleError } from './members.js';
 export type {
   AssignmentView,
@@ -59,7 +65,6 @@ export type {
   MemberStatus,
   MembersQuery,
   OrgUserIdsQuery,
-  OrgUserPerson,
   Page,
   RoleView,
   UpdateRoleInput,

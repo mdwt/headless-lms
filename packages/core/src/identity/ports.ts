@@ -74,15 +74,10 @@ export interface SessionAdmin {
   confirmEmail(authUserId: string): Promise<void>;
 }
 
-// Inbound port (use cases the service exposes).
-export interface UserDetails extends User {
-  image: string | null;
-  displayName: string | null;
-  headline: string | null;
-  bio: string | null;
-  imageAssetOrgId: string | null;
-  imageAssetId: string | null;
-}
+export type UserDetails = User &
+  Pick<UserProfile, 'displayName' | 'headline' | 'bio' | 'imageAssetOrgId' | 'imageAssetId'> & {
+    image: string | null;
+  };
 
 export type UserSort =
   | 'firstName'
@@ -100,6 +95,7 @@ export interface UserIdsQuery {
   sort?: UserSort | undefined;
 }
 
+// Inbound port (use cases the service exposes).
 export interface IdentityService extends UserProvisioner, UserResolver, UserEditor {
   getUsersByIds(ids: string[]): Promise<UserDetails[]>;
   listUserIds(query: UserIdsQuery): Promise<string[]>;

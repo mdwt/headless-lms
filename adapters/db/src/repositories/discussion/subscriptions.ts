@@ -1,7 +1,7 @@
 import { and, eq, gt, inArray, isNull, or } from "drizzle-orm";
 import type { DbExecutor } from "../../client.js";
 import type { Logger, Subscription, SubscriptionItemType } from "@headless-lms/core/types";
-import { subscriptions } from "../../schema/index.js";
+import { subscriptions } from "../../schema/discussion.js";
 
 type SubscriptionRow = typeof subscriptions.$inferSelect;
 

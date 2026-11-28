@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { OrgUser } from '@headless-lms/core/types';
-import type { OrgUserPerson } from '@headless-lms/core/organizations';
+import type { OrgUserProfile } from '@headless-lms/core/organizations';
 import { PlainBodyParser } from '@headless-lms/adapter-defaults/body';
 import { notificationReads, type NotificationReadsDeps } from './notification-reads.js';
 
@@ -280,7 +280,7 @@ describe('notificationReads', () => {
         organizations: {
           ...base.organizations,
           getOrgUserProfilesByIds: async () => [
-            { id: 'ou_sarah', status: 'active', displayName: 'Sarah' } as OrgUserPerson,
+            { id: 'ou_sarah', status: 'active', displayName: 'Sarah' } as OrgUserProfile,
           ],
         },
       }),

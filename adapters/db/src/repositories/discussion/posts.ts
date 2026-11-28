@@ -24,7 +24,7 @@ import {
   postBookmarks,
   postReactions,
   posts,
-} from "../../schema/index.js";
+} from "../../schema/discussion.js";
 import { insertedRow } from "../inserted-row.js";
 
 type PostRow = typeof posts.$inferSelect;

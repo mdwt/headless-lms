@@ -71,7 +71,7 @@ import {
   shownName,
   type EventFaces,
 } from '../events/index.js';
-import type { OrgUserPerson } from '../../organizations/index.js';
+import type { OrgUserProfile } from '../../organizations/index.js';
 
 function refKey(ref: SubjectRef): string {
   return `${ref.type}:${ref.id}`;
@@ -549,7 +549,7 @@ export class MemberReportServiceImpl implements MemberReportService {
   private eventSummary(
     seen: SeenEvent,
     faces: EventFaces,
-    persons: Map<string, OrgUserPerson>,
+    persons: Map<string, OrgUserProfile>,
     canLeave: boolean,
     actor: Actor,
     now: Date,

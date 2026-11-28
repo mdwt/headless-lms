@@ -1,5 +1,5 @@
 import type { FileUrls } from '../assets/index.js';
-import type { OrgUserPerson } from '../organizations/index.js';
+import type { OrgUserProfile } from '../organizations/index.js';
 import type { CommentAuthor } from './model.js';
 import type { AuthorProfileReader } from './ports.js';
 import type { TeamBadge } from './rules.js';
@@ -8,7 +8,7 @@ export async function authorsById(
   profiles: AuthorProfileReader,
   orgId: string,
   orgUserIds: string[],
-): Promise<Record<string, OrgUserPerson>> {
+): Promise<Record<string, OrgUserProfile>> {
   if (orgUserIds.length === 0) {
     return {};
   }
@@ -16,18 +16,18 @@ export async function authorsById(
   return Object.fromEntries(found.map((person) => [person.id, person]));
 }
 
-function imageOf(orgId: string, record: OrgUserPerson): string | null {
+function imageOf(orgId: string, record: OrgUserProfile): string | null {
   return record.imageAssetOrgId === orgId ? record.imageAssetId : null;
 }
 
-export function authorName(record: OrgUserPerson): string | null {
+export function authorName(record: OrgUserProfile): string | null {
   const fullName = [record.firstName, record.lastName].filter(Boolean).join(' ');
   return record.displayName?.trim() || fullName || null;
 }
 
 export function authorView(
   orgId: string,
-  record: OrgUserPerson,
+  record: OrgUserProfile,
   fileUrls: FileUrls,
   badge: TeamBadge,
 ): CommentAuthor {

@@ -78,7 +78,7 @@ export function GrantAccessDialog({
       (await searchStudentsAction(search, contentId)).map((s) => ({
         value: s.id,
         label: s.name,
-        description: s.email,
+        description: s.email ?? undefined,
       })),
     open,
   );

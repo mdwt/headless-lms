@@ -10,7 +10,6 @@ export * from "./repositories/entitlements.js";
 export * from "./repositories/identity.js";
 export * from "./repositories/integrations.js";
 export * from "./repositories/member.js";
-export * from "./repositories/org-user-profile.js";
 export * from "./repositories/organizations.js";
 export * from "./repositories/outbox.js";
 export * from "./repositories/progress.js";

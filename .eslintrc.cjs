@@ -45,6 +45,93 @@ const REPORTING_CROSS_CONTEXT_DEEP_IMPORTS = CONTEXTS.flatMap((c) => [
   `!../../${c}/index.js`,
 ]);
 
+const ADAPTER_RESTRICTED_IMPORTS = {
+  paths: [
+    {
+      name: "@headless-lms/editor",
+      message: "the editor contract is React-bound; server-side code never imports it",
+    },
+  ],
+  patterns: [
+    {
+      group: ["@headless-lms/server", "@headless-lms/server/*"],
+      message: "adapters implement core ports; they never import the server",
+    },
+  ],
+};
+
+const REPOSITORIES = "adapters/db/src/repositories";
+const REPOSITORY_TESTS = ["**/*.test.ts", "**/testing.ts"];
+
+const REPOSITORY_FOLDERS = ["identity", "organizations", "discussion", "automations"];
+
+const repositorySchemaRule = (schemaModules, message, folder) => [
+  "error",
+  {
+    paths: ADAPTER_RESTRICTED_IMPORTS.paths,
+    patterns: [
+      ...ADAPTER_RESTRICTED_IMPORTS.patterns,
+      {
+        group: ["**/schema/*", ...schemaModules.map((m) => `!**/schema/${m}.js`)],
+        message,
+      },
+      {
+        group: REPOSITORY_FOLDERS.filter((f) => f !== folder).flatMap((f) => [
+          `./${f}/*`,
+          `../${f}/*`,
+        ]),
+        message: "a context's query modules are imported only by that context's repository",
+      },
+    ],
+  },
+];
+
+const REPOSITORY_SCHEMA = [
+  {
+    files: ["identity.ts", "identity/*.ts"],
+    schema: ["identity", "better-auth"],
+    owner: "identity",
+  },
+  {
+    files: ["organizations.ts", "organizations/*.ts"],
+    schema: ["organizations", "roles", "settings"],
+    owner: "organizations",
+  },
+  { files: ["content.ts"], schema: ["content", "settings"], owner: "content" },
+  {
+    files: ["entitlements.ts", "grant-covers.ts"],
+    schema: ["entitlements"],
+    owner: "entitlements",
+  },
+  { files: ["discussion.ts", "discussion/*.ts"], schema: ["discussion"], owner: "discussion" },
+  { files: ["automations.ts", "automations/*.ts"], schema: ["automations"], owner: "automations" },
+  { files: ["assets.ts"], schema: ["assets"], owner: "assets" },
+  { files: ["progress.ts"], schema: ["progress"], owner: "progress" },
+  { files: ["integrations.ts"], schema: ["integrations"], owner: "integrations" },
+  { files: ["credentials.ts"], schema: ["credentials"], owner: "the credentials store" },
+  { files: ["outbox.ts"], schema: ["outbox"], owner: "the outbox" },
+  {
+    files: ["admin.ts", "member.ts", "event-reports.ts", "reporting-access.ts"],
+    schema: [
+      "organizations",
+      "roles",
+      "settings",
+      "content",
+      "entitlements",
+      "discussion",
+      "automations",
+      "assets",
+      "progress",
+      "integrations",
+      "credentials",
+      "outbox",
+      "reporting",
+    ],
+    message:
+      "reporting reads every context's tables except identity's and better-auth's; people come through organizations",
+  },
+];
+
 module.exports = {
   root: true,
   parser: "@typescript-eslint/parser",
@@ -154,25 +241,31 @@ module.exports = {
     {
       files: ["adapters/*/src/**/*.ts"],
       rules: {
-        "no-restricted-imports": [
-          "error",
-          {
-            paths: [
-              {
-                name: "@headless-lms/editor",
-                message: "the editor contract is React-bound; server-side code never imports it",
-              },
-            ],
-            patterns: [
-              {
-                group: ["@headless-lms/server", "@headless-lms/server/*"],
-                message: "adapters implement core ports; they never import the server",
-              },
-            ],
-          },
-        ],
+        "no-restricted-imports": ["error", ADAPTER_RESTRICTED_IMPORTS],
       },
     },
+    {
+      files: [`${REPOSITORIES}/**/*.ts`],
+      excludedFiles: REPOSITORY_TESTS,
+      rules: {
+        "no-restricted-imports": repositorySchemaRule(
+          [],
+          "a repository reads only its own context's tables; import its context's schema module, never the schema index",
+        ),
+      },
+    },
+    ...REPOSITORY_SCHEMA.map(({ files, schema, owner, message }) => ({
+      files: files.map((f) => `${REPOSITORIES}/${f}`),
+      excludedFiles: REPOSITORY_TESTS,
+      rules: {
+        "no-restricted-imports": repositorySchemaRule(
+          schema,
+          message ??
+            `a repository reads only its own context's tables: ${owner} imports only schema/${schema.join(", schema/")}`,
+          owner,
+        ),
+      },
+    })),
     {
       files: ["adapters/auth/src/access.ts", "adapters/auth/src/better-auth.ts"],
       rules: { "no-restricted-syntax": "off" },

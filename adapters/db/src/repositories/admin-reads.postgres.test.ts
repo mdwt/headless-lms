@@ -9,7 +9,7 @@ import { DrizzleDiscussionRepository } from "./discussion.js";
 import { DrizzleContentRepository } from "./content.js";
 import { DrizzleAdminRepository } from "./admin.js";
 import { DrizzleOrganizationsRepository } from "./organizations.js";
-import { adminReportsOn } from "./reporting.testing.js";
+import { adminReportsOn } from "./testing.js";
 
 const url = process.env.TEST_DATABASE_URL;
 

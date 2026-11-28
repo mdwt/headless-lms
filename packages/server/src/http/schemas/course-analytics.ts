@@ -23,10 +23,6 @@ export const CourseAnalytics = z.object({
 export type CourseAnalytics = z.infer<typeof CourseAnalytics>;
 
 export const CourseLearner = OrgUserProfileSchema.extend({
-  email: z
-    .string()
-    .nullable()
-    .describe("An invited person's email is the one on the organization's own invite."),
   status: z
     .enum(['active', 'expired', 'revoked'])
     .describe('The status of the grant that opens the course to them.'),

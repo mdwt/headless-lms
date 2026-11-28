@@ -9,7 +9,10 @@ import type {
 } from "@headless-lms/core/reporting/member";
 import type { MemberEventsQuery, Page } from "@headless-lms/core/types";
 import type { EventFaces } from "@headless-lms/core/reporting/events";
-import { contentAccess, orgUsers, spaceMembers, spaces } from "../schema/index.js";
+import { spaces } from "../schema/content.js";
+import { spaceMembers } from "../schema/entitlements.js";
+import { orgUsers } from "../schema/organizations.js";
+import { contentAccess } from "../schema/reporting.js";
 import type { Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import { translateDbErrors } from "./pg-errors.js";

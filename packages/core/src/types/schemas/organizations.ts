@@ -134,10 +134,16 @@ export type OrgUserInput = z.input<typeof orgUserSchema>;
 export const orgUserProfileSchema = z
   .object({
     id: idSchema,
+    status: orgUserStatusSchema,
     firstName: z.string().nullable(),
     lastName: z.string().nullable(),
-    email: emailSchema,
+    email: emailSchema.nullable(),
     image: z.string().nullable(),
+    displayName: z.string().nullable(),
+    headline: z.string().nullable(),
+    bio: z.string().nullable(),
+    imageAssetOrgId: idSchema.nullable(),
+    imageAssetId: idSchema.nullable(),
   })
   .strict();
 export type OrgUserProfile = z.infer<typeof orgUserProfileSchema>;

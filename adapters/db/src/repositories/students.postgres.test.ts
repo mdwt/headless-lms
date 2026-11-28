@@ -6,7 +6,7 @@ import { runMigrations } from "../migrate.js";
 import type { AdminReportServiceImpl } from "@headless-lms/core/reporting/admin";
 import type { Actor } from "@headless-lms/core/shared/actor";
 import { DrizzleAdminRepository } from "./admin.js";
-import { adminReportsOn } from "./reporting.testing.js";
+import { adminReportsOn } from "./testing.js";
 
 const url = process.env.TEST_DATABASE_URL;
 

@@ -1,4 +1,4 @@
-import type { OrgUserPerson } from '../organizations/index.js';
+import type { OrgUserProfile } from '../organizations/index.js';
 import type { AuthorProfileReader, DiscussionRepository } from './ports.js';
 
 export function discussionRepository(
@@ -24,7 +24,7 @@ export function discussionRepository(
 }
 
 export function profileReader(
-  profilesOf: (orgId: string, ids: string[]) => Promise<Record<string, OrgUserPerson>>,
+  profilesOf: (orgId: string, ids: string[]) => Promise<Record<string, OrgUserProfile>>,
 ): AuthorProfileReader {
   return {
     async getOrgUserProfilesByIds(orgId, ids) {

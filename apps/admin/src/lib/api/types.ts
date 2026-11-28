@@ -106,7 +106,6 @@ export type Module = ListModulesResponse[number];
  */
 export type Activity = GetActivityResponse;
 export type ActivityAssetLink = ListActivityAssetsResponse[number];
-/** An activity in the course outline: its settings carry only the keys the outline asks for. */
 export type ActivityNode = ListActivityOutlineResponse[number];
 
 /** The module→activity tree, composed client-side from the modules and the outline. */
@@ -160,7 +159,6 @@ export type Student = GetStudentResponse;
 /** An entitlement as the API stores and returns it from a grant or a revoke. */
 export type EntitlementRecord = GrantEntitlementResponse;
 
-/** An entitlement grant row as the API lists it: the grant, the student, and what it opens. */
 export type EntitlementGrant = ListEntitlementsResponse["rows"][number];
 /** active|expired|revoked — `expired` is derived client-side from `expiresAt`. */
 export type EntitlementStatus = EntitlementGrant["status"] | "expired";

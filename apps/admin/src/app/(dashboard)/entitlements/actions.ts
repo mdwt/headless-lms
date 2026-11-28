@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { Content, Entitlements, People } from "@headless-lms/sdk";
 
 import { authHeaders } from "@/lib/api/server-call";
-import { fullName } from "@/lib/format";
+import { personLines } from "@/lib/format";
 import type { ContentType, EntitlementRecord } from "@/lib/api/types";
 
 const PICKER_SIZE = 20;
@@ -14,7 +14,7 @@ const PICKER_SIZE = 20;
 export interface PickerStudent {
   id: string;
   name: string;
-  email: string;
+  email: string | null;
 }
 
 export interface PickerTarget {
@@ -38,7 +38,7 @@ export async function searchStudentsAction(
     },
     await authHeaders(),
   );
-  return page.rows.map((s) => ({ id: s.id, name: fullName(s), email: s.email }));
+  return page.rows.map((s) => ({ id: s.id, ...personLines(s, "Student") }));
 }
 
 export async function searchGrantTargetsAction(search: string): Promise<PickerTarget[]> {

@@ -228,7 +228,7 @@ function GiveRoleDialog({
       (await searchPeopleAction(search)).map((p) => ({
         value: p.id,
         label: p.name,
-        description: p.email,
+        description: p.email ?? undefined,
       })),
     open,
   );

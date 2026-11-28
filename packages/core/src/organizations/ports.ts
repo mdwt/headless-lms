@@ -1,4 +1,10 @@
-import type { Invite, Organization, OrganizationMetadata, OrgUser } from './model.js';
+import type {
+  Invite,
+  Organization,
+  OrganizationMetadata,
+  OrgUser,
+  OrgUserProfile,
+} from './model.js';
 import type {
   RoleHolder,
   AssignmentView,
@@ -7,7 +13,6 @@ import type {
   Member,
   MembersQuery,
   OrgUserIdsQuery,
-  OrgUserPerson,
   Page,
   RoleView,
   UpdateRoleInput,
@@ -118,7 +123,7 @@ export interface OrganizationService {
   getOrgUserById(orgId: string, id: string): Promise<OrgUser | null>;
   getOrgUsersByIds(orgId: string, ids: string[]): Promise<OrgUser[]>;
   getOrgUsersByUserIds(orgId: string, userIds: string[]): Promise<OrgUser[]>;
-  getOrgUserProfilesByIds(orgId: string, ids: string[]): Promise<OrgUserPerson[]>;
+  getOrgUserProfilesByIds(orgId: string, ids: string[]): Promise<OrgUserProfile[]>;
   listOrgUserIds(orgId: string, query: OrgUserIdsQuery): Promise<string[]>;
   orgIds(): Promise<string[]>;
 
@@ -217,7 +222,7 @@ export interface ResolvedCaller {
   actor: Actor | null;
 }
 
-export interface OrgUsersFilter {
+export interface OrgUsersQuery {
   status?: OrgUserStatus | undefined;
   ids?: string[] | undefined;
   userIds?: string[] | undefined;
@@ -303,7 +308,7 @@ export interface OrganizationsRepository {
   deleteApp(orgId: string, id: string): Promise<App | null>;
   findOrgUserById(orgId: string, id: string): Promise<OrgUser | null>;
   findOrgUsersByIds(orgId: string, ids: string[]): Promise<OrgUser[]>;
-  findOrgUsers(orgId: string, filter: OrgUsersFilter): Promise<OrgUser[]>;
+  findOrgUsers(orgId: string, filter: OrgUsersQuery): Promise<OrgUser[]>;
   findTeam(orgId: string, query: TeamQuery): Promise<TeamRow[]>;
   createOrgUser(input: CreateOrgUserInput): Promise<OrgUser>;
   updateOrgUser(orgId: string, id: string, patch: UpdateOrgUserInput): Promise<OrgUser | null>;

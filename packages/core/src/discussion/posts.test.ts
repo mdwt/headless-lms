@@ -31,7 +31,7 @@ import type {
 } from './ports.js';
 import type { FlaggedComment, Post, PostFlag, Subscription } from '../types/index.js';
 import { discussionRepository, profileReader } from './testing.js';
-import type { OrgUserPerson } from '../organizations/index.js';
+import type { OrgUserProfile } from '../organizations/index.js';
 
 function mentionStore() {
   const rows: { itemType: string; itemId: string; orgUserId: string; createdAt: Date }[] = [];
@@ -236,7 +236,7 @@ function harness(options?: {
   images?: Partial<
     MemberImageReader & MemberUploadReader & Pick<AssetFiles, 'fileLinks' | 'syncPublicImages'>
   >;
-  profiles?: Record<string, Partial<OrgUserPerson>>;
+  profiles?: Record<string, Partial<OrgUserProfile>>;
   scheduler?: Partial<Pick<Scheduler, 'at' | 'cancel'>>;
   bodies?: BodyParser;
 }) {
@@ -548,25 +548,25 @@ function harness(options?: {
   };
 
   const profiles = profileReader(async (_orgId, orgUserIds) =>
-      Object.fromEntries(
-        orgUserIds.map((id) => [
+    Object.fromEntries(
+      orgUserIds.map((id) => [
+        id,
+        {
           id,
-          {
-            id,
-            status: 'active' as const,
-            bio: null,
-            firstName: 'First',
-            lastName: 'Last',
-            email: `${id}@example.test`,
-            image: null,
-            displayName: null,
-            headline: null,
-            imageAssetOrgId: null,
-            imageAssetId: null,
-            ...options?.profiles?.[id],
-          },
-        ]),
-      ),
+          status: 'active' as const,
+          bio: null,
+          firstName: 'First',
+          lastName: 'Last',
+          email: `${id}@example.test`,
+          image: null,
+          displayName: null,
+          headline: null,
+          imageAssetOrgId: null,
+          imageAssetId: null,
+          ...options?.profiles?.[id],
+        },
+      ]),
+    ),
   );
 
   const mentions = mentionStore();

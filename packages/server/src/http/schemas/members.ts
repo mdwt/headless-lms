@@ -21,10 +21,6 @@ export const ItemRole = z.object({
 });
 
 export const Member = OrgUserProfileSchema.extend({
-  email: z
-    .string()
-    .nullable()
-    .describe("An invited person's email is the one on the organization's own invite."),
   orgRole: RoleRef,
   isOwner: z.boolean(),
   items: z.array(ItemRole),

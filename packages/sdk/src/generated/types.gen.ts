@@ -1041,7 +1041,10 @@ export type ListTeamResponses = {
       id: string;
       firstName: string | null;
       lastName: string | null;
-      email: string;
+      /**
+       * An invited person's email is the one on the organization's own invite.
+       */
+      email: string | null;
       image: string | null;
       orgRole: {
         key: string;
@@ -1450,7 +1453,7 @@ export type ListRolesOnResponses = {
     contentType: "course" | "download" | "community" | "event";
     firstName: string | null;
     lastName: string | null;
-    email: string;
+    email: string | null;
     image: string | null;
     /**
      * On a community, whether the holder can open it; null on other content.
@@ -6199,7 +6202,10 @@ export type ListCommunityMembersResponses = {
       id: string;
       firstName: string | null;
       lastName: string | null;
-      email: string;
+      /**
+       * An invited person's email is the one on the organization's own invite.
+       */
+      email: string | null;
       image: string | null;
       /**
        * Shown as team in the community.
@@ -6487,7 +6493,10 @@ export type ListCommunitySpaceRosterResponses = {
       id: string;
       firstName: string | null;
       lastName: string | null;
-      email: string;
+      /**
+       * An invited person's email is the one on the organization's own invite.
+       */
+      email: string | null;
       image: string | null;
       /**
        * The id of the person's place in the space.
@@ -24656,7 +24665,7 @@ export type ListCommentsResponses = {
         team: boolean;
         roleName: string | null;
       };
-      authorEmail: string;
+      authorEmail: string | null;
       removedBy: string | null;
       reports: Array<{
         reporter: {
@@ -26181,7 +26190,10 @@ export type ListStudentsResponses = {
       id: string;
       firstName: string | null;
       lastName: string | null;
-      email: string;
+      /**
+       * An invited person's email is the one on the organization's own invite.
+       */
+      email: string | null;
       image: string | null;
       entitlementCount: number;
       avgProgress: number;
@@ -26276,7 +26288,10 @@ export type GetStudentResponses = {
     id: string;
     firstName: string | null;
     lastName: string | null;
-    email: string;
+    /**
+     * An invited person's email is the one on the organization's own invite.
+     */
+    email: string | null;
     image: string | null;
     entitlementCount: number;
     avgProgress: number;
@@ -28306,7 +28321,10 @@ export type ListCourseLearnersResponses = {
       id: string;
       firstName: string | null;
       lastName: string | null;
-      email: string;
+      /**
+       * An invited person's email is the one on the organization's own invite.
+       */
+      email: string | null;
       image: string | null;
       /**
        * The status of the grant that opens the course to them.

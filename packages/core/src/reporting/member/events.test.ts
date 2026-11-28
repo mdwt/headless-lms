@@ -4,7 +4,7 @@ import type { MemberReportRepository } from './ports.js';
 import type { EventAttendeeRow } from './model.js';
 import type { ContentServicePort, EventFile, EventView } from '../../content/index.js';
 import { createFileUrls } from '../../assets/index.js';
-import { actorWith, type OrgUserPerson } from '../../organizations/index.js';
+import { actorWith, type OrgUserProfile } from '../../organizations/index.js';
 import { ForbiddenError, NotFoundError } from '../../shared/errors.js';
 import { eventCalendar } from './calendar.js';
 
@@ -69,7 +69,7 @@ const FILE: EventFile = {
   url: 'https://signed.test/ast_slides?as=Slides.pdf',
 };
 
-const JAMES: OrgUserPerson = {
+const JAMES: OrgUserProfile = {
   id: 'ou_james',
   status: 'active',
   firstName: 'James',

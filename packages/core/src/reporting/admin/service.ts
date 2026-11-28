@@ -1,10 +1,6 @@
 import type { Actor } from '../../shared/actor.js';
 import { NotFoundError } from '../../shared/errors.js';
-import {
-  MEMBER_ROLE_KEY,
-  type OrganizationService,
-  type OrgUserPerson,
-} from '../../organizations/index.js';
+import { MEMBER_ROLE_KEY, type OrgUserProfile } from '../../organizations/index.js';
 import type { UserSort } from '../../identity/index.js';
 import type { EventsService } from '../../content/index.js';
 import type { FileUrls } from '../../assets/index.js';
@@ -31,17 +27,16 @@ import type {
 import type {
   AdminReportRepository,
   AdminReportService,
+  PeopleReader,
   PermissionsReader,
   SpaceOpenersReader,
 } from './ports.js';
 import { attendeeView, peopleById } from '../events/index.js';
 
-type People = Pick<OrganizationService, 'getOrgUserProfilesByIds' | 'listOrgUserIds'>;
-
 export type AdminReportServiceParams = {
   repo: AdminReportRepository;
   permissions: PermissionsReader;
-  people: People;
+  people: PeopleReader;
   spaces: SpaceOpenersReader;
   events: Pick<EventsService, 'findEvent'>;
   fileUrls: Pick<FileUrls, 'publicImage'>;
@@ -50,7 +45,7 @@ export type AdminReportServiceParams = {
 export class AdminReportServiceImpl implements AdminReportService {
   private readonly repo: AdminReportRepository;
   private readonly permissions: PermissionsReader;
-  private readonly people: People;
+  private readonly people: PeopleReader;
   private readonly spaces: SpaceOpenersReader;
   private readonly events: Pick<EventsService, 'findEvent'>;
   private readonly fileUrls: Pick<FileUrls, 'publicImage'>;
@@ -310,7 +305,7 @@ export class AdminReportServiceImpl implements AdminReportService {
 }
 
 function profileOf(
-  person: OrgUserPerson | undefined,
+  person: OrgUserProfile | undefined,
 ): Pick<Student, 'firstName' | 'lastName' | 'email' | 'image'> {
   return {
     firstName: person?.firstName ?? null,

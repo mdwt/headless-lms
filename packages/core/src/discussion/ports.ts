@@ -30,7 +30,7 @@ import type {
   SubscriptionView,
 } from '../types/index.js';
 import type { CommunityDigest, DmSettings, SpaceDetail } from '../content/index.js';
-import type { OrgUserPerson } from '../organizations/index.js';
+import type { OrgUserProfile } from '../organizations/index.js';
 import type { OutboxAppender, UnitOfWork } from '../shared/ports.js';
 import type { Actor, EffectivePermissions } from '../shared/actor.js';
 import type { Comment, CommentAuthor, CommentReport } from './model.js';
@@ -83,7 +83,7 @@ export interface ItemTitles {
 }
 
 export interface AuthorProfileReader {
-  getOrgUserProfilesByIds(orgId: string, ids: string[]): Promise<OrgUserPerson[]>;
+  getOrgUserProfilesByIds(orgId: string, ids: string[]): Promise<OrgUserProfile[]>;
 }
 
 /** Where a comment must be for a moderation call: in one community, on a

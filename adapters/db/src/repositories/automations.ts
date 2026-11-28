@@ -28,7 +28,7 @@ import type {
   ScheduledAutomation,
   StoredNotification,
 } from "@headless-lms/core/types";
-import { automations } from "../schema/index.js";
+import { automations } from "../schema/automations.js";
 import type { Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import { translateDbErrors } from "./pg-errors.js";

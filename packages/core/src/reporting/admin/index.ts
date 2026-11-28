@@ -4,6 +4,7 @@ export type { AdminReportServiceParams } from './service.js';
 export type {
   AdminReportService,
   AdminReportRepository,
+  PeopleReader,
   PermissionsReader,
   SpaceOpenersReader,
 } from './ports.js';

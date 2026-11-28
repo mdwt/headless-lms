@@ -58,7 +58,7 @@ export function TransferOwnership({
       (await searchOwnershipCandidatesAction(search, ownerEmail)).map((c) => ({
         value: c.id,
         label: c.name,
-        description: c.email,
+        description: c.email ?? undefined,
       })),
     picking,
   );

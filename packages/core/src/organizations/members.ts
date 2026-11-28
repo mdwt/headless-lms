@@ -17,20 +17,6 @@ export interface ItemRole {
   roleName: string;
 }
 
-export interface OrgUserPerson {
-  id: string;
-  status: OrgUserStatus;
-  firstName: string | null;
-  lastName: string | null;
-  email: string | null;
-  image: string | null;
-  displayName: string | null;
-  headline: string | null;
-  bio: string | null;
-  imageAssetOrgId: string | null;
-  imageAssetId: string | null;
-}
-
 export interface OrgUserIdsQuery {
   search?: string | undefined;
   sort?: UserSort | undefined;
@@ -38,8 +24,10 @@ export interface OrgUserIdsQuery {
   ids?: string[] | undefined;
 }
 
-export interface Member extends Omit<OrgUserProfile, 'email'> {
-  email: string | null;
+export interface Member extends Pick<
+  OrgUserProfile,
+  'id' | 'firstName' | 'lastName' | 'email' | 'image'
+> {
   orgRole: { key: string; name: string };
   isOwner: boolean;
   items: ItemRole[];

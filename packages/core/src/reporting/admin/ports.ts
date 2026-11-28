@@ -1,5 +1,6 @@
 // reporting/admin — ports.
 import type { Actor, EffectivePermissions } from '../../shared/actor.js';
+import type { OrganizationService } from '../../organizations/index.js';
 import type {
   CommunityAnalytics,
   CommunityMember,
@@ -63,6 +64,8 @@ export interface PermissionsReader {
     orgUserIds: string[],
   ): Promise<Map<string, EffectivePermissions>>;
 }
+
+export type PeopleReader = Pick<OrganizationService, 'getOrgUserProfilesByIds' | 'listOrgUserIds'>;
 
 export interface SpaceOpenersReader {
   everySpaceOpeners(orgId: string, communityId: string): Promise<string[]>;

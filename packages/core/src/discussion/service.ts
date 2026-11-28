@@ -36,7 +36,7 @@ import { authorView, authorsById } from './authors.js';
 import { keepAllowed, mentionTokens, mentionViews } from './mentions.js';
 import { skipsReview, teamBadge } from './rules.js';
 import type { FileUrls } from '../assets/index.js';
-import type { OrgUserPerson } from '../organizations/index.js';
+import type { OrgUserProfile } from '../organizations/index.js';
 
 /** A course with no stored settings. Discussion is opt-in, so the common case
  *  persists no row at all and every existing course stays silent. */
@@ -116,7 +116,7 @@ export class DiscussionServiceImpl implements DiscussionService {
     orgId: string,
     comment: Comment,
     itemId: string,
-    authors: Record<string, OrgUserPerson>,
+    authors: Record<string, OrgUserProfile>,
     permissions: Map<string, EffectivePermissions>,
     reactions: CommentReactions,
     mentions: MentionView[],

@@ -6,7 +6,7 @@ import type {
   Page,
 } from "@headless-lms/core/automations";
 import type { DbExecutor } from "../../client.js";
-import { automationRuns } from "../../schema/index.js";
+import { automationRuns } from "../../schema/automations.js";
 
 const runSelection = {
   id: automationRuns.id,

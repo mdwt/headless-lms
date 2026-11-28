@@ -63,10 +63,24 @@ The core is organized by context (or domain). A context uses another only throug
 There is no orchastration layer at this point - and that's a decision that ensures that each use case has a domain
 owner as we build out the system.
 
+### Repositories
+
+Each context has one repository: one port in the core and one implementation in the database adapter. A repository
+reads and writes only its own context's tables. When a context needs another context's data, its service asks that
+context's public service.
+
+People come through organizations. Only identity's repository reads identity's tables; every other context, reporting
+included, asks organizations for the people it shows, and organizations decides what an organization sees of each
+person.
+
+The boundary lint covers the database adapter too. A repository imports only its own context's schema modules and
+never the schema index, and reporting's repositories import every schema module except identity's and Better Auth's.
+`pnpm lint` fails otherwise.
+
 ### Reporting
 
-Reporting is the read domain. It reads every context, owns no data and writes nothing. No other context depends on
-it.
+Reporting is the read domain. It reads other contexts' tables directly, except people, which it gets from
+organizations like every other context. It owns no data and writes nothing. No other context depends on it.
 
 There is one reporting service per product, and a person uses the one for the product they are signed into. Each
 read checks the caller's permissions itself; there is no service per role.

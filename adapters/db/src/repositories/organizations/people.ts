@@ -3,7 +3,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
   Invite,
   OrgUser,
-  OrgUsersFilter,
+  OrgUsersQuery,
   TeamQuery,
   TeamRow,
 } from "@headless-lms/core/organizations";
@@ -17,7 +17,7 @@ function textArray(values: string[]): SQL {
 export async function findOrgUsers(
   db: NodePgDatabase,
   orgId: string,
-  filter: OrgUsersFilter,
+  filter: OrgUsersQuery,
 ): Promise<OrgUser[]> {
   if (filter.ids?.length === 0 || filter.userIds?.length === 0) {
     return [];

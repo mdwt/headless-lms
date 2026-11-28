@@ -6,7 +6,7 @@ import { Communities, Content, Notifications } from "@headless-lms/sdk";
 
 import { serverApi } from "@/lib/api/server";
 import { authHeaders } from "@/lib/api/server-call";
-import { fullName } from "@/lib/format";
+import { personLines } from "@/lib/format";
 import { listRefusal, type ListRefusal } from "@/components/notification-categories/problems";
 import type {
   Community,
@@ -211,12 +211,12 @@ export async function searchSpaceCandidatesAction(
   communityId: string,
   spaceId: string,
   search: string,
-): Promise<{ id: string; name: string; email: string }[]> {
+): Promise<{ id: string; name: string; email: string | null }[]> {
   const page = await Communities.listCommunityMembers(
     { communityId, page: 1, pageSize: 20, search: search || undefined, notInSpace: spaceId },
     await authHeaders(),
   );
-  return page.rows.map((m) => ({ id: m.id, name: fullName(m), email: m.email }));
+  return page.rows.map((m) => ({ id: m.id, ...personLines(m, "Member") }));
 }
 
 export async function moveSpaceMemberAction(

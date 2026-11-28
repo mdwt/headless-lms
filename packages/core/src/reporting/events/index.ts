@@ -1,6 +1,6 @@
 import type { FileUrls } from '../../assets/index.js';
 import { UNNAMED_MEMBER } from '../../identity/index.js';
-import type { OrganizationService, OrgUserPerson } from '../../organizations/index.js';
+import type { OrganizationService, OrgUserProfile } from '../../organizations/index.js';
 import type { EventAttendee, EventAttendeeFace, EventAttendeeSource } from '../../types/index.js';
 
 export interface EventAttendeeRow {
@@ -26,7 +26,7 @@ export async function peopleById(
   people: Pick<OrganizationService, 'getOrgUserProfilesByIds'>,
   orgId: string,
   ids: string[],
-): Promise<Map<string, OrgUserPerson>> {
+): Promise<Map<string, OrgUserProfile>> {
   if (ids.length === 0) {
     return new Map();
   }
@@ -34,7 +34,7 @@ export async function peopleById(
   return new Map(found.map((person) => [person.id, person]));
 }
 
-export function shownName(person: OrgUserPerson | undefined): string | null {
+export function shownName(person: OrgUserProfile | undefined): string | null {
   const named = person?.displayName?.trim();
   if (named) {
     return named;
@@ -46,14 +46,14 @@ export function shownName(person: OrgUserPerson | undefined): string | null {
   return composed || null;
 }
 
-export function orgImageAssetId(orgId: string, person: OrgUserPerson | undefined): string | null {
+export function orgImageAssetId(orgId: string, person: OrgUserProfile | undefined): string | null {
   return person?.imageAssetOrgId === orgId ? person.imageAssetId : null;
 }
 
 export function attendeeFace(
   orgId: string,
   row: EventFaceRow,
-  person: OrgUserPerson | undefined,
+  person: OrgUserProfile | undefined,
   fileUrls: Pick<FileUrls, 'publicImage'>,
 ): EventAttendeeFace {
   const imageAssetId = orgImageAssetId(orgId, person);
@@ -67,7 +67,7 @@ export function attendeeFace(
 export function attendeeView(
   orgId: string,
   row: EventAttendeeRow,
-  person: OrgUserPerson | undefined,
+  person: OrgUserProfile | undefined,
   fileUrls: Pick<FileUrls, 'publicImage'>,
 ): EventAttendee {
   return {

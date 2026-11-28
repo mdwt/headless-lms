@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { DbExecutor } from "../../client.js";
 import type { DigestRun, Logger } from "@headless-lms/core/types";
-import { digestRuns } from "../../schema/index.js";
+import { digestRuns } from "../../schema/discussion.js";
 
 export async function listDigestRuns(db: DbExecutor): Promise<DigestRun[]> {
   return db.select().from(digestRuns);

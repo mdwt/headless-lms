@@ -29,25 +29,20 @@ import type {
   StudentRow as StudentRecord,
   StudentsQuery,
 } from "@headless-lms/core/reporting/admin";
+import { activities, communities, courses, spaces } from "../schema/content.js";
 import {
-  activities,
   commentFlags,
   comments,
-  communities,
-  contentAccess,
-  courses,
-  entitlements,
-  invites,
   messageFlags,
   messages,
-  orgUsers,
-  progressRecords,
-  roleAssignments,
   postFlags,
   posts,
-  spaceMembers,
-  spaces,
-} from "../schema/index.js";
+} from "../schema/discussion.js";
+import { entitlements, spaceMembers } from "../schema/entitlements.js";
+import { invites, orgUsers } from "../schema/organizations.js";
+import { progressRecords } from "../schema/progress.js";
+import { contentAccess } from "../schema/reporting.js";
+import { roleAssignments } from "../schema/roles.js";
 import type { OrgUserStatus } from "@headless-lms/core/types";
 import type { Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";

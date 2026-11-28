@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { actorWith, MEMBER_ROLE_KEY, type OrgUserPerson } from '../../organizations/index.js';
+import { actorWith, MEMBER_ROLE_KEY, type OrgUserProfile } from '../../organizations/index.js';
 import type { OrgUserIdsQuery } from '../../organizations/index.js';
 import type { EffectivePermissions } from '../../shared/actor.js';
 import { ForbiddenError, NotFoundError } from '../../shared/errors.js';
@@ -80,8 +80,8 @@ function fakeRepo(): AdminReportRepository {
 
 function person(
   id: string,
-  fields: Partial<OrgUserPerson> & Pick<OrgUserPerson, 'email'>,
-): OrgUserPerson {
+  fields: Partial<OrgUserProfile> & Pick<OrgUserProfile, 'email'>,
+): OrgUserProfile {
   return {
     id,
     status: 'active',

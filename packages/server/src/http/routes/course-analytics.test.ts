@@ -13,7 +13,7 @@ import {
   type AdminReportRepository,
   type CourseLearner,
 } from '@headless-lms/core/reporting/admin';
-import type { OrgUserPerson } from '@headless-lms/core/organizations';
+import type { OrgUserProfile } from '@headless-lms/core/organizations';
 import { resolvedCaller } from '../test-caller.js';
 
 const ORG = { id: 'org_1', name: 'Acme', slug: 'acme', externalId: 'org_1' };
@@ -37,7 +37,7 @@ const LEARNER: CourseLearner = {
   completedAt: null,
 };
 
-const SARAH: OrgUserPerson = {
+const SARAH: OrgUserProfile = {
   id: 'ou_sarah',
   status: 'active',
   firstName: 'Sarah',

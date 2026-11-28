@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { OrgUserPerson } from '../organizations/index.js';
+import type { OrgUserProfile } from '../organizations/index.js';
 import { profileReader } from './testing.js';
 import { keepAllowed, mentionTokens, mentionViews, nameMentions } from './mentions.js';
 
-function record(id: string, over: Partial<OrgUserPerson> = {}): OrgUserPerson {
+function record(id: string, over: Partial<OrgUserProfile> = {}): OrgUserProfile {
   return {
     id,
     status: 'active',
@@ -54,21 +54,24 @@ describe('mentionViews', () => {
   it('names each mentioned person when read, skipping anyone who is gone', async () => {
     const views = await mentionViews(
       {
-        mentionsForItems: async () => ({ pst_1: ['ou_sarah', 'ou_gone', 'ou_james'], pst_2: ['ou_emma'] }),
+        mentionsForItems: async () => ({
+          pst_1: ['ou_sarah', 'ou_gone', 'ou_james'],
+          pst_2: ['ou_emma'],
+        }),
       },
       profileReader(async (_orgId, ids) =>
-          Object.fromEntries(
-            ids
-              .filter((id) => id !== 'ou_gone')
-              .map((id) => [
-                id,
-                id === 'ou_sarah'
-                  ? record(id, { displayName: 'Sarah' })
-                  : id === 'ou_james'
-                    ? record(id, { firstName: 'James', lastName: 'Lee' })
-                    : record(id),
-              ]),
-          ),
+        Object.fromEntries(
+          ids
+            .filter((id) => id !== 'ou_gone')
+            .map((id) => [
+              id,
+              id === 'ou_sarah'
+                ? record(id, { displayName: 'Sarah' })
+                : id === 'ou_james'
+                  ? record(id, { firstName: 'James', lastName: 'Lee' })
+                  : record(id),
+            ]),
+        ),
       ),
       'org_1',
       'post',

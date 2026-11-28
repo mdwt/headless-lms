@@ -49,7 +49,7 @@ function AddAttendeeDialog({
       (await searchPeopleAction(search, eventId)).map((p) => ({
         value: p.id,
         label: p.name,
-        description: p.email,
+        description: p.email ?? undefined,
       })),
     open,
   );

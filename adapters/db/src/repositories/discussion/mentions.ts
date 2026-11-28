@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, notInArray } from "drizzle-orm";
 import type { DbExecutor } from "../../client.js";
 import type { Logger, MentionItemType } from "@headless-lms/core/types";
-import { mentions } from "../../schema/index.js";
+import { mentions } from "../../schema/discussion.js";
 
 export async function mentionsOfItem(
   db: DbExecutor,

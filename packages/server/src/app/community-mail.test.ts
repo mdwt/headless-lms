@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Community } from '@headless-lms/core/types';
-import { actorWith, type OrgUserPerson } from '@headless-lms/core/organizations';
+import { actorWith, type OrgUserProfile } from '@headless-lms/core/organizations';
 import { NotFoundError } from '@headless-lms/core/shared/errors';
 import { PlainBodyParser } from '@headless-lms/adapter-defaults/body';
 import { communityMail, type CommunityMailDeps } from './community-mail.js';
@@ -92,7 +92,7 @@ describe('communityMail', () => {
   });
 
   it('names an org user from the profile organizations returns for the org', async () => {
-    const person = (over: Partial<OrgUserPerson>): OrgUserPerson => ({
+    const person = (over: Partial<OrgUserProfile>): OrgUserProfile => ({
       id: 'ou_sarah',
       status: 'active',
       firstName: null,
@@ -106,7 +106,7 @@ describe('communityMail', () => {
       imageAssetId: null,
       ...over,
     });
-    const people: Record<string, OrgUserPerson> = {
+    const people: Record<string, OrgUserProfile> = {
       ou_sarah: person({ displayName: ' Sarah ', firstName: 'Sarah', lastName: 'Jones' }),
       ou_james: person({ id: 'ou_james', firstName: 'James', lastName: 'Smith' }),
       ou_ivy: person({ id: 'ou_ivy', status: 'invited', email: 'ivy@example.com' }),

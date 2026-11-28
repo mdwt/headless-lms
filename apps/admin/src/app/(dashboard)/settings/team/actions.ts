@@ -7,14 +7,14 @@ import { Organizations, People } from "@headless-lms/sdk";
 
 import { refusable, type Refusal } from "@/lib/api/refusal";
 import { authHeaders } from "@/lib/api/server-call";
-import { fullName } from "@/lib/format";
+import { personLines } from "@/lib/format";
 
 const PICKER_SIZE = 20;
 
 export interface PickerPerson {
   id: string;
   name: string;
-  email: string;
+  email: string | null;
 }
 
 export async function searchPeopleAction(
@@ -29,7 +29,7 @@ export async function searchPeopleAction(
   ]);
   const people = new Map<string, PickerPerson>();
   for (const person of [...team.rows, ...students.rows]) {
-    people.set(person.id, { id: person.id, name: fullName(person), email: person.email });
+    people.set(person.id, { id: person.id, ...personLines(person) });
   }
   return [...people.values()].sort((a, b) => a.name.localeCompare(b.name)).slice(0, PICKER_SIZE);
 }
@@ -43,8 +43,8 @@ export async function searchOwnershipCandidatesAction(
     await authHeaders(),
   );
   return page.rows
-    .filter((m) => !m.isOwner && m.email.toLowerCase() !== excludeEmail.toLowerCase())
-    .map((m) => ({ id: m.id, name: fullName(m), email: m.email }));
+    .filter((m) => !m.isOwner && m.email?.toLowerCase() !== excludeEmail.toLowerCase())
+    .map((m) => ({ id: m.id, ...personLines(m, "Team member") }));
 }
 
 function revalidatePeople() {

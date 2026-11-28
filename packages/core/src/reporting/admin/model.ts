@@ -63,7 +63,10 @@ export interface CourseEnrollmentPoint {
   count: number;
 }
 
-export interface Student extends Omit<OrgUserProfile, 'email'> {
+export interface Student extends Pick<
+  OrgUserProfile,
+  'id' | 'firstName' | 'lastName' | 'email' | 'image'
+> {
   /** As typed on the invite form. `name` is the composed rendering name and
    *  drifts once the person edits their own profile; these are what the admin
    *  edits. Null for anyone who arrived by self-signup. */
@@ -86,8 +89,10 @@ export interface StudentItem {
   title: string;
 }
 
-export interface StudentRow extends Omit<Student, 'items' | keyof OrgUserProfile> {
-  id: string;
+export interface StudentRow extends Omit<
+  Student,
+  'items' | 'firstName' | 'lastName' | 'email' | 'image'
+> {
   items: StudentItem[];
 }
 
@@ -113,8 +118,10 @@ export interface StudentAnalytics {
   courses: StudentCourseProgress[];
 }
 
-export interface CommunityMember extends Omit<OrgUserProfile, 'email'> {
-  email: string | null;
+export interface CommunityMember extends Pick<
+  OrgUserProfile,
+  'id' | 'firstName' | 'lastName' | 'email' | 'image'
+> {
   team: boolean;
   roleName: string | null;
   opensEverySpace: boolean;
@@ -122,8 +129,10 @@ export interface CommunityMember extends Omit<OrgUserProfile, 'email'> {
 
 export type LearnerGrantStatus = 'active' | 'expired' | 'revoked';
 
-export interface CourseLearner extends Omit<OrgUserProfile, 'email'> {
-  email: string | null;
+export interface CourseLearner extends Pick<
+  OrgUserProfile,
+  'id' | 'firstName' | 'lastName' | 'email' | 'image'
+> {
   status: LearnerGrantStatus;
   source: string;
   grantedAt: string;
@@ -154,9 +163,7 @@ export interface CourseLearnersQuery {
   sort?: CourseLearnerSort | undefined;
 }
 
-export interface CourseLearnerRow extends Omit<CourseLearner, keyof OrgUserProfile> {
-  id: string;
-}
+export type CourseLearnerRow = Omit<CourseLearner, 'firstName' | 'lastName' | 'email' | 'image'>;
 
 export interface CourseLearnersPage<T = CourseLearner> extends Page<T> {
   counts: Record<LearnerGrantStatus, number>;
@@ -178,8 +185,10 @@ export interface SpaceRosterQuery {
   status?: SpacePlacementStatus | undefined;
 }
 
-export interface SpaceRosterEntry extends Omit<OrgUserProfile, 'email'> {
-  email: string | null;
+export interface SpaceRosterEntry extends Pick<
+  OrgUserProfile,
+  'id' | 'firstName' | 'lastName' | 'email' | 'image'
+> {
   placementId: string;
   status: SpacePlacementStatus;
   source: 'request' | 'invite' | 'manual';
@@ -187,9 +196,7 @@ export interface SpaceRosterEntry extends Omit<OrgUserProfile, 'email'> {
   updatedAt: string;
 }
 
-export interface SpaceRosterRow extends Omit<SpaceRosterEntry, keyof OrgUserProfile> {
-  id: string;
-}
+export type SpaceRosterRow = Omit<SpaceRosterEntry, 'firstName' | 'lastName' | 'email' | 'image'>;
 
 export interface SpaceRosterPage<T = SpaceRosterEntry> extends Page<T> {
   counts: Record<SpacePlacementStatus, number>;
