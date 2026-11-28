@@ -20,12 +20,12 @@ import {
   EVENT_ATTENDEE_SORTS,
   type AdminEventAttendee as DomainAdminEventAttendee,
 } from '@headless-lms/core/reporting/admin';
+import { MEMBER_EVENT_ATTENDEE_SORTS } from '@headless-lms/core/reporting/member';
 import {
   anyOf,
   DateTimeInput,
   ListQuery,
   OrgUserProfileSchema,
-  PageQuery,
   paginated,
   sortSchema,
   type Matches,
@@ -78,7 +78,7 @@ export type UpdateEvent = z.infer<typeof UpdateEvent>;
 export const EventsQuery = ListQuery.extend({
   status: anyOf(EventStatus)
     .optional()
-    .describe('Comma-separated for several, e.g. `draft,published`'),
+    .describe('Repeat the parameter for several, e.g. `status=draft&status=published`'),
   from: DateTimeInput.optional().describe('Events that end after this time'),
   to: DateTimeInput.optional().describe('Events that start before this time'),
   sort: eventSortSchema.optional().describe('Default `startsAt`'),
@@ -120,7 +120,12 @@ export type EventAttendeeParams = z.infer<typeof EventAttendeeParams>;
 export const MemberEvent = memberEventSchema;
 export type MemberEvent = z.infer<typeof MemberEvent>;
 
-export const MemberEventsQuery = PageQuery.extend({
+export const MemberEventsQuery = ListQuery.extend({
+  sort: eventSortSchema
+    .optional()
+    .describe(
+      'Default `startsAt` for upcoming events and `-startsAt` for past ones. Ties break on id in the same direction.',
+    ),
   when: z
     .enum(['upcoming', 'past'])
     .optional()
@@ -164,6 +169,15 @@ export const EventAttendeesQuery = ListQuery.extend({
     ),
 });
 export type EventAttendeesQuery = z.infer<typeof EventAttendeesQuery>;
+
+export const MemberEventAttendeesQuery = ListQuery.extend({
+  sort: sortSchema(MEMBER_EVENT_ATTENDEE_SORTS)
+    .optional()
+    .describe(
+      'Sort field, `-` for descending. Defaults to `grantedAt`. People without a name sort last.',
+    ),
+});
+export type MemberEventAttendeesQuery = z.infer<typeof MemberEventAttendeesQuery>;
 
 export const EventAnalytics = eventAnalyticsSchema;
 export type EventAnalytics = z.infer<typeof EventAnalytics>;

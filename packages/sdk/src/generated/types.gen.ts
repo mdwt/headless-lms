@@ -1034,15 +1034,17 @@ export type ListTeamData = {
       | "status"
       | "-status"
       | "joinedAt"
-      | "-joinedAt";
+      | "-joinedAt"
+      | "invitedAt"
+      | "-invitedAt";
     /**
-     * People holding any of these roles, on the org or on an item, comma-separated
+     * People holding any of these roles, on the org or on an item; repeat the parameter for several
      */
-    roleKey?: string;
+    roleKey?: string | Array<string>;
     /**
-     * Comma-separated for several, e.g. `active,invited`
+     * Repeat the parameter for several, e.g. `status=active&status=invited`
      */
-    status?: string;
+    status?: "active" | "invited" | Array<"active" | "invited">;
   };
   url: "/api/organizations/people";
 };
@@ -1108,6 +1110,10 @@ export type ListTeamResponses = {
       orgRole: {
         key: string;
         name: string;
+        /**
+         * Whether the org role is a team role
+         */
+        team: boolean;
       };
       isOwner: boolean;
       items: Array<{
@@ -2997,13 +3003,13 @@ export type ListCoursesData = {
       | "updatedAt"
       | "-updatedAt";
     /**
-     * Comma-separated for several, e.g. `draft,published`
+     * Repeat the parameter for several, e.g. `status=draft&status=published`
      */
-    status?: string;
+    status?: "draft" | "published" | Array<"draft" | "published">;
     /**
-     * Comma-separated for several, e.g. `Design,Data`
+     * Repeat the parameter for several; a value is matched whole, commas included, e.g. `category=Design&category=Design, UX`
      */
-    category?: string;
+    category?: string | Array<string>;
   };
   url: "/api/courses";
 };
@@ -3558,9 +3564,9 @@ export type ListCommunitiesData = {
       | "updatedAt"
       | "-updatedAt";
     /**
-     * Comma-separated for several, e.g. `draft,published`
+     * Repeat the parameter for several, e.g. `status=draft&status=published`
      */
-    status?: string;
+    status?: "draft" | "published" | Array<"draft" | "published">;
   };
   url: "/api/communities";
 };
@@ -7326,9 +7332,13 @@ export type GetCommunitySummaryResponses = {
    */
   200: {
     /**
-     * Spaces in the community.
+     * Spaces in the community. Null unless you hold `communities:read` or `communities:moderate` on it.
      */
-    spaces: number;
+    spaces: number | null;
+    /**
+     * People with active access to the community, directly or through a bundle. Null unless you hold `access:read` on it.
+     */
+    members: number | null;
     /**
      * Null unless you hold `communities:moderate` on the community and are a member of it.
      */
@@ -7352,6 +7362,87 @@ export type GetCommunitySummaryResponses = {
 
 export type GetCommunitySummaryResponse =
   GetCommunitySummaryResponses[keyof GetCommunitySummaryResponses];
+
+export type GetModerationSummaryData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/moderation/summary";
+};
+
+export type GetModerationSummaryErrors = {
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type GetModerationSummaryError =
+  GetModerationSummaryErrors[keyof GetModerationSummaryErrors];
+
+export type GetModerationSummaryResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * Each community you moderate and are a member of, by title.
+     */
+    communities: Array<{
+      /**
+       * Spaces in the community. Null unless you hold `communities:read` or `communities:moderate` on it.
+       */
+      spaces: number | null;
+      /**
+       * People with active access to the community, directly or through a bundle. Null unless you hold `access:read` on it.
+       */
+      members: number | null;
+      /**
+       * Null unless you hold `communities:moderate` on the community and are a member of it.
+       */
+      moderation: {
+        /**
+         * For each space you can open: posts awaiting review, and posts and comments with open flags.
+         */
+        spaces: Array<{
+          spaceId: string;
+          pendingPosts: number;
+          flaggedPosts: number;
+          flaggedComments: number;
+        }>;
+        /**
+         * Messages with open flags in the community.
+         */
+        flaggedMessages: number;
+      } | null;
+      communityId: string;
+      title: string;
+    }>;
+  };
+};
+
+export type GetModerationSummaryResponse =
+  GetModerationSummaryResponses[keyof GetModerationSummaryResponses];
 
 export type ApproveCommunityPostData = {
   body?: never;
@@ -8405,13 +8496,13 @@ export type ListDownloadsData = {
       | "updatedAt"
       | "-updatedAt";
     /**
-     * Comma-separated for several, e.g. `draft,published`
+     * Repeat the parameter for several, e.g. `status=draft&status=published`
      */
-    status?: string;
+    status?: "draft" | "published" | Array<"draft" | "published">;
     /**
-     * Comma-separated for several, e.g. `Design,Data`
+     * Repeat the parameter for several; a value is matched whole, commas included, e.g. `category=Design&category=Design, UX`
      */
-    category?: string;
+    category?: string | Array<string>;
   };
   url: "/api/downloads";
 };
@@ -9349,9 +9440,9 @@ export type ListEventsData = {
     pageSize?: number;
     search?: string;
     /**
-     * Comma-separated for several, e.g. `draft,published`
+     * Repeat the parameter for several, e.g. `status=draft&status=published`
      */
-    status?: string;
+    status?: "draft" | "published" | "canceled" | Array<"draft" | "published" | "canceled">;
     /**
      * Events that end after this time
      */
@@ -21935,6 +22026,11 @@ export type ListMemberEventsData = {
   query?: {
     page?: number;
     pageSize?: number;
+    search?: string;
+    /**
+     * Default `startsAt` for upcoming events and `-startsAt` for past ones. Ties break on id in the same direction.
+     */
+    sort?: "startsAt" | "-startsAt" | "title" | "-title";
     /**
      * `upcoming` (default): not yet ended, soonest first. `past`: ended, latest first
      */
@@ -22911,6 +23007,11 @@ export type ListMemberEventAttendeesData = {
   query?: {
     page?: number;
     pageSize?: number;
+    search?: string;
+    /**
+     * Sort field, `-` for descending. Defaults to `grantedAt`. People without a name sort last.
+     */
+    sort?: "grantedAt" | "-grantedAt" | "name" | "-name";
   };
   url: "/api/member/events/{eventId}/attendees";
 };
@@ -23894,6 +23995,7 @@ export type ListMemberNotificationsData = {
   query?: {
     page?: number;
     pageSize?: number;
+    search?: string;
     /**
      * `org`: the org list only; `community`: notifications in any community
      */
@@ -23907,21 +24009,25 @@ export type ListMemberNotificationsData = {
      */
     includeOrg?: string;
     /**
-     * One or more category keys, comma separated
+     * One or more category keys: repeat the parameter, or put them in one, comma-separated
      */
-    category?: string;
+    category?: string | Array<string>;
     /**
-     * One or more reasons, comma separated; matches any
+     * One or more reasons, matching any: repeat the parameter, or put them in one, comma-separated
      */
-    reason?: string;
+    reason?: string | Array<string>;
     /**
-     * One or more types, comma separated
+     * One or more types: repeat the parameter, or put them in one, comma-separated
      */
-    type?: string;
+    type?: string | Array<string>;
     /**
      * `true` for unread notifications only
      */
     unread?: string;
+    /**
+     * Default `-createdAt`, newest first. Ties break on id in the same direction.
+     */
+    sort?: "createdAt" | "-createdAt";
   };
   url: "/api/member/notifications";
 };
@@ -24397,17 +24503,17 @@ export type MarkAllMemberNotificationsReadData = {
      */
     includeOrg?: string;
     /**
-     * One or more category keys, comma separated
+     * One or more category keys: repeat the parameter, or put them in one, comma-separated
      */
-    category?: string;
+    category?: string | Array<string>;
     /**
-     * One or more reasons, comma separated; matches any
+     * One or more reasons, matching any: repeat the parameter, or put them in one, comma-separated
      */
-    reason?: string;
+    reason?: string | Array<string>;
     /**
-     * One or more types, comma separated
+     * One or more types: repeat the parameter, or put them in one, comma-separated
      */
-    type?: string;
+    type?: string | Array<string>;
     /**
      * `true` for unread notifications only
      */
@@ -26983,13 +27089,13 @@ export type ListEntitlementsData = {
       | "title"
       | "-title";
     /**
-     * Comma-separated for several, e.g. `active,expired`
+     * Repeat the parameter for several, e.g. `status=active&status=expired`
      */
-    status?: string;
+    status?: "active" | "expired" | "revoked" | Array<"active" | "expired" | "revoked">;
     /**
-     * Comma-separated for several, e.g. `manual,import`
+     * Repeat the parameter for several, e.g. `source=manual&source=import`
      */
-    source?: string;
+    source?: string | Array<string>;
     orgUserId?: string;
     contentId?: string;
     type?: "course" | "download" | "community" | "event";
@@ -27296,9 +27402,9 @@ export type ListAutomationsData = {
      */
     enabled?: string;
     /**
-     * Only the ones with any of these triggers, comma-separated, e.g. `entitlement.created,message.sent`
+     * Only the ones with any of these triggers; repeat the parameter for several, e.g. `trigger=entitlement.created&trigger=message.sent`
      */
-    trigger?: string;
+    trigger?: string | Array<string>;
   };
   url: "/api/automations";
 };
@@ -27869,9 +27975,9 @@ export type ListAutomationRunsData = {
      */
     sort?: "startedAt" | "-startedAt" | "finishedAt" | "-finishedAt" | "status" | "-status";
     /**
-     * Comma-separated for several, e.g. `completed,failed`
+     * Repeat the parameter for several, e.g. `status=completed&status=failed`
      */
-    status?: string;
+    status?: "running" | "completed" | "failed" | Array<"running" | "completed" | "failed">;
   };
   url: "/api/automations/{id}/runs";
 };
@@ -28097,9 +28203,9 @@ export type ListWebhooksData = {
      */
     enabled?: string;
     /**
-     * Only the ones sent for any of these events, comma-separated, e.g. `entitlement.created,entitlement.deleted`
+     * Only the ones sent for any of these events; repeat the parameter for several, e.g. `event=entitlement.created&event=entitlement.deleted`
      */
-    event?: string;
+    event?: string | Array<string>;
   };
   url: "/api/automations/webhooks";
 };
@@ -29692,6 +29798,10 @@ export type ListConnectionsData = {
      * Default `integrationId`
      */
     sort?: "integrationId" | "-integrationId" | "createdAt" | "-createdAt";
+    /**
+     * Only the connections to these integrations; repeat the parameter for several, e.g. `integrationId=slack&integrationId=hubspot`
+     */
+    integrationId?: string | Array<string>;
   };
   url: "/api/integrations";
 };

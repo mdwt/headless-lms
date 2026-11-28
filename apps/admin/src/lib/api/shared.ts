@@ -39,7 +39,7 @@ export const SORTS = {
   bundles: ["name", "updatedAt"],
   assets: ["filename", "size", "createdAt"],
   students: ["name", "email", "joinedAt", "lastActivityAt", "avgProgress", "entitlementCount"],
-  team: ["name", "email", "role", "status", "joinedAt"],
+  team: ["name", "email", "role", "status", "joinedAt", "invitedAt"],
   entitlements: ["name", "email", "title", "status", "source", "grantedAt", "expiresAt"],
   comments: ["createdAt", "updatedAt", "status", "activityTitle"],
   learners: ["name", "grantedAt", "lastActivityAt", "progress"],
@@ -72,14 +72,6 @@ export const SORTS = {
   connectedApps: readonly SortKeys<ListConnectedAppsData>[];
 };
 
-/**
- * Map the dashboard table's params onto the SDK's typed query.
- *
- * Two intentional narrowings vs. the table's capabilities: the API takes a
- * single `sort` field (`-field` for desc), so only the primary sort column is
- * sent, and only when it is one of the list's sort keys. Every selected value
- * of a facet is sent as one comma-separated filter.
- */
 export function sortOf<K extends string>(
   params: ListParams,
   sortKeys: readonly K[],
@@ -103,7 +95,7 @@ export function toQuery(
   };
   for (const key of facetKeys) {
     const values = params.filters?.[key];
-    if (values?.length) q[key] = values.join(",");
+    if (values?.length) q[key] = [...values];
   }
   return q;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -9,14 +9,9 @@ import { toast } from "sonner";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { Field } from "@/components/forms/field";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { RolePicker, type PickedRole } from "@/components/role-picker";
 import type { OrgRole } from "@/lib/api/types";
+import { GIVABLE_ORG_ROLES } from "@/lib/org-roles";
 import { inviteMemberAction } from "../actions";
 
 const FORM_ID = "invite-member-form";
@@ -37,7 +32,9 @@ export function InviteDialog({
   onOpenChange: (open: boolean) => void;
   roles: OrgRole[];
 }) {
-  const initialRole = (roles.find((r) => r.permissions.length > 0) ?? roles[0])?.key ?? "";
+  const firstRole = roles.find((r) => r.permissions.length > 0) ?? roles[0] ?? null;
+  const initialRole = firstRole?.key ?? "";
+  const [picked, setPicked] = useState<PickedRole | null>(firstRole);
   const [pending, startTransition] = useTransition();
   const {
     register,
@@ -105,22 +102,24 @@ export function InviteDialog({
               required
               error={errors.roleKey?.message}
               hint={
-                roles.find((r) => r.key === field.value)?.description ||
-                "The role they hold across the whole org once they accept."
+                (picked?.key === field.value
+                  ? picked.description
+                  : firstRole?.key === field.value
+                    ? firstRole.description
+                    : null) || "The role they hold across the whole org once they accept."
               }
             >
-              <Select value={field.value} onValueChange={field.onChange}>
-                <SelectTrigger id="invite-role" aria-invalid={!!errors.roleKey}>
-                  <SelectValue placeholder="Select a role" />
-                </SelectTrigger>
-                <SelectContent>
-                  {roles.map((r) => (
-                    <SelectItem key={r.key} value={r.key}>
-                      {r.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <RolePicker
+                id="invite-role"
+                query={GIVABLE_ORG_ROLES}
+                value={field.value}
+                current={firstRole}
+                onChange={(role) => {
+                  setPicked(role);
+                  field.onChange(role.key);
+                }}
+                aria-invalid={!!errors.roleKey}
+              />
             </Field>
           )}
         />

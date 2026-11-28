@@ -704,15 +704,15 @@
         },
         {
           "name": "status",
-          "type": "string",
+          "type": "\"draft\" | \"published\" | \"draft\" | \"published\"[]",
           "required": false,
-          "description": "Comma-separated for several, e.g. `draft,published`"
+          "description": "Repeat the parameter for several, e.g. `status=draft&status=published`"
         },
         {
           "name": "category",
-          "type": "string",
+          "type": "string | string[]",
           "required": false,
-          "description": "Comma-separated for several, e.g. `Design,Data`"
+          "description": "Repeat the parameter for several; a value is matched whole, commas included, e.g. `category=Design&category=Design, UX`"
         }
       ]
     },
@@ -994,15 +994,15 @@
         },
         {
           "name": "status",
-          "type": "string",
+          "type": "\"draft\" | \"published\" | \"draft\" | \"published\"[]",
           "required": false,
-          "description": "Comma-separated for several, e.g. `draft,published`"
+          "description": "Repeat the parameter for several, e.g. `status=draft&status=published`"
         },
         {
           "name": "category",
-          "type": "string",
+          "type": "string | string[]",
           "required": false,
-          "description": "Comma-separated for several, e.g. `Design,Data`"
+          "description": "Repeat the parameter for several; a value is matched whole, commas included, e.g. `category=Design&category=Design, UX`"
         }
       ]
     },
@@ -1475,9 +1475,9 @@
         },
         {
           "name": "status",
-          "type": "string",
+          "type": "\"draft\" | \"published\" | \"canceled\" | \"draft\" | \"published\" | \"canceled\"[]",
           "required": false,
-          "description": "Comma-separated for several, e.g. `draft,published`"
+          "description": "Repeat the parameter for several, e.g. `status=draft&status=published`"
         },
         {
           "name": "from",
@@ -2022,15 +2022,15 @@
         },
         {
           "name": "status",
-          "type": "string",
+          "type": "\"active\" | \"expired\" | \"revoked\" | \"active\" | \"expired\" | \"revoked\"[]",
           "required": false,
-          "description": "Comma-separated for several, e.g. `active,expired`"
+          "description": "Repeat the parameter for several, e.g. `status=active&status=expired`"
         },
         {
           "name": "source",
-          "type": "string",
+          "type": "string | string[]",
           "required": false,
-          "description": "Comma-separated for several, e.g. `manual,import`"
+          "description": "Repeat the parameter for several, e.g. `source=manual&source=import`"
         },
         {
           "name": "orgUserId",
@@ -2514,21 +2514,21 @@
         },
         {
           "name": "sort",
-          "type": "\"name\" | \"-name\" | \"email\" | \"-email\" | \"role\" | \"-role\" | \"status\" | \"-status\" | \"joinedAt\" | \"-joinedAt\"",
+          "type": "\"name\" | \"-name\" | \"email\" | \"-email\" | \"role\" | \"-role\" | \"status\" | \"-status\" | \"joinedAt\" | \"-joinedAt\" | \"invitedAt\" | \"-invitedAt\"",
           "required": false,
           "description": "Sort field, `-` for descending. Defaults to `name`. People without a name sort last; on `joinedAt`, invited people sort last."
         },
         {
           "name": "roleKey",
-          "type": "string",
+          "type": "string | string[]",
           "required": false,
-          "description": "People holding any of these roles, on the org or on an item, comma-separated"
+          "description": "People holding any of these roles, on the org or on an item; repeat the parameter for several"
         },
         {
           "name": "status",
-          "type": "string",
+          "type": "\"active\" | \"invited\" | \"active\" | \"invited\"[]",
           "required": false,
-          "description": "Comma-separated for several, e.g. `active,invited`"
+          "description": "Repeat the parameter for several, e.g. `status=active&status=invited`"
         }
       ]
     },
@@ -2988,9 +2988,9 @@
         },
         {
           "name": "trigger",
-          "type": "string",
+          "type": "string | string[]",
           "required": false,
-          "description": "Only the ones with any of these triggers, comma-separated, e.g. `entitlement.created,message.sent`"
+          "description": "Only the ones with any of these triggers; repeat the parameter for several, e.g. `trigger=entitlement.created&trigger=message.sent`"
         }
       ]
     },
@@ -3029,9 +3029,9 @@
         },
         {
           "name": "status",
-          "type": "string",
+          "type": "\"running\" | \"completed\" | \"failed\" | \"running\" | \"completed\" | \"failed\"[]",
           "required": false,
-          "description": "Comma-separated for several, e.g. `completed,failed`"
+          "description": "Repeat the parameter for several, e.g. `status=completed&status=failed`"
         }
       ]
     },
@@ -3401,9 +3401,9 @@
         },
         {
           "name": "status",
-          "type": "string",
+          "type": "\"draft\" | \"published\" | \"draft\" | \"published\"[]",
           "required": false,
-          "description": "Comma-separated for several, e.g. `draft,published`"
+          "description": "Repeat the parameter for several, e.g. `status=draft&status=published`"
         }
       ]
     },

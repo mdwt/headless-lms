@@ -120,7 +120,6 @@ export interface ContentAssetReader {
 export interface CommunityReader {
   getSpace(spaceId: string, actor: Actor): Promise<SpaceView | null>;
   listSpaces(communityId: string, actor: Actor): Promise<SpaceView[]>;
-  /** How many spaces the community has; the same permission as listing them. */
   countSpaces(communityId: string, actor: Actor): Promise<number>;
   getDmSettings(communityId: string, actor: Actor): Promise<DmSettings | null>;
 }

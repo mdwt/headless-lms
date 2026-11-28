@@ -11,8 +11,11 @@ _openapi:
   structuredData:
     headings: []
     contents:
-      - content: 'Requires one of `communities:read`, `communities:moderate`. How many
-          spaces the community has. For a holder of `communities:moderate` who
+      - content: 'Requires one of `communities:read`, `communities:moderate`,
+          `access:read` on the community. How many spaces the community has
+          (with `communities:read` or `communities:moderate`) and how many
+          people have active access to it (with `access:read`); a part the
+          caller cannot read is null. For a holder of `communities:moderate` who
           is a member of the community, also what awaits moderation: for each
           space they can open, how many posts await review and how many posts
           and comments carry open flags, and how many messages carry open flags;

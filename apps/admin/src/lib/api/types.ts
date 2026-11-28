@@ -50,6 +50,7 @@ import type {
   ListCommunitySpaceMembersResponse,
   GetCommunitySpaceSummaryResponse,
   GetCommunitySummaryResponse,
+  GetModerationSummaryResponse,
   ListCommunityModerationItemsData,
   ListCommunityModerationItemsResponse,
   ListCommunitySpacesResponse,
@@ -259,6 +260,7 @@ export type SpaceMemberStatus = SpaceMember["status"];
 export type SpaceMemberCounts = GetCommunitySpaceSummaryResponse["members"];
 
 export type CommunitySummary = GetCommunitySummaryResponse;
+export type ModerationSummary = GetModerationSummaryResponse;
 export type ModerationItemsPage = ListCommunityModerationItemsResponse;
 export type ModerationItem = ModerationItemsPage["rows"][number];
 export type ModerationKind = ModerationItem["kind"];

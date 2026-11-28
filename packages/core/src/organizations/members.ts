@@ -30,7 +30,7 @@ export interface Member extends Pick<
   OrgUserProfile,
   'id' | 'firstName' | 'lastName' | 'email' | 'image'
 > {
-  orgRole: { key: string; name: string };
+  orgRole: { key: string; name: string; team: boolean };
   isOwner: boolean;
   items: ItemRole[];
   status: MemberStatus;
@@ -38,7 +38,7 @@ export interface Member extends Pick<
   invitedAt: string | null;
 }
 
-export const TEAM_SORTS = ['name', 'email', 'role', 'status', 'joinedAt'] as const;
+export const TEAM_SORTS = ['name', 'email', 'role', 'status', 'joinedAt', 'invitedAt'] as const;
 export type TeamSortField = (typeof TEAM_SORTS)[number];
 export type TeamSort = SortKey<TeamSortField>;
 

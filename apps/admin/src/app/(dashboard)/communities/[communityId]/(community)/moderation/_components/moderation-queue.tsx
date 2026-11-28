@@ -1,29 +1,31 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { useTransition, type ReactNode } from "react";
 import { Check, Flag, Lock, LockOpen, ShieldCheck, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { NameAvatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatNumber, personLines, relativeTime } from "@/lib/format";
-import type { ModerationItem, ModerationItemsPage, ModerationKind } from "@/lib/api/types";
+import { personLines, relativeTime } from "@/lib/format";
+import type { ModerationItem, ModerationKind } from "@/lib/api/types";
 
 import {
   dismissMessageFlagsAction,
-  loadModerationItemsAction,
   moderateCommentAction,
   moderatePostAction,
   setChatLockedAction,
 } from "../../../../actions";
-import { MODERATION_PAGE_SIZE } from "../_lib/queue";
 
 type Person = ModerationItem["person"];
 type ItemOf<K extends ModerationKind> = Extract<ModerationItem, { kind: K }>;
 
-export type ModerationCounts = Record<ModerationKind, number>;
-type ModerationPages = Partial<Record<ModerationKind, ModerationItemsPage>>;
+const KIND_LABELS: Record<ModerationKind, string> = {
+  pending_post: "Awaiting review",
+  flagged_post: "Flagged post",
+  flagged_comment: "Flagged comment",
+  flagged_message: "Flagged message",
+};
 
 function nameOf(person: Person): string {
   return personLines(person, "Unknown person").name;
@@ -36,51 +38,19 @@ function reasonsOf(item: ModerationItem): string[] {
 export function ModerationQueue({
   communityId,
   spaceNames,
-  counts,
-  pages,
+  items,
+  showKind,
 }: {
   communityId: string;
   spaceNames: Record<string, string>;
-  counts: ModerationCounts;
-  pages: ModerationPages;
+  items: ModerationItem[];
+  showKind: boolean;
 }) {
-  const [server, setServer] = useState(pages);
-  const [data, setData] = useState(pages);
-  const [loading, startLoading] = useTransition();
-
-  if (pages !== server) {
-    setServer(pages);
-    setData(pages);
-  }
-
-  function loadMore(kind: ModerationKind) {
-    const current = data[kind];
-    if (!current) return;
-    startLoading(async () => {
-      try {
-        const next = await loadModerationItemsAction(communityId, kind, current.page + 1);
-        setData((d) => ({ ...d, [kind]: { ...next, rows: [...current.rows, ...next.rows] } }));
-      } catch (err) {
-        toast.error("Couldn't load more", { description: (err as Error).message });
-      }
-    });
-  }
-
   const spaceName = (spaceId: string) => spaceNames[spaceId] ?? "Space";
-  const rowsOf = <K extends ModerationKind>(kind: K) => (data[kind]?.rows ?? []) as ItemOf<K>[];
-  const section = (kind: ModerationKind) => ({
-    count: counts[kind],
-    remaining: Math.max(0, counts[kind] - (data[kind]?.rows.length ?? 0)),
-    loading,
-    onMore: () => loadMore(kind),
-  });
+  const kindBadge = (kind: ModerationKind) =>
+    showKind ? <Badge variant="outline">{KIND_LABELS[kind]}</Badge> : null;
 
-  const pending = rowsOf("pending_post");
-  const flaggedPosts = rowsOf("flagged_post");
-  const flaggedComments = rowsOf("flagged_comment");
-  const messages = rowsOf("flagged_message");
-
-  if (pending.length + flaggedPosts.length + flaggedComments.length + messages.length === 0) {
+  if (items.length === 0) {
     return (
       <div className="flex min-h-[40vh] flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-line px-6 text-center">
         <ShieldCheck className="size-5 text-ink-3" aria-hidden />
@@ -95,18 +65,16 @@ export function ModerationQueue({
   }
 
   return (
-    <div className="flex flex-col gap-10">
-      {pending.length > 0 && (
-        <QueueSection
-          title="Awaiting review"
-          items={pending}
-          {...section("pending_post")}
-          render={(entry) => (
+    <ul role="list" className="flex flex-col gap-3">
+      {items.map((entry) => {
+        if (entry.kind === "pending_post") {
+          return (
             <QueueItem
-              key={entry.post.id}
+              key={`${entry.kind}:${entry.post.id}`}
               person={entry.person}
               meta={
                 <>
+                  {kindBadge(entry.kind)}
                   <Badge variant="outline">{spaceName(entry.spaceId)}</Badge>
                   <span>{relativeTime(entry.createdAt)}</span>
                 </>
@@ -134,22 +102,17 @@ export function ModerationQueue({
                 />
               }
             />
-          )}
-        />
-      )}
-
-      {flaggedPosts.length > 0 && (
-        <QueueSection
-          title="Flagged posts"
-          items={flaggedPosts}
-          {...section("flagged_post")}
-          render={(entry) => (
+          );
+        }
+        if (entry.kind === "flagged_post") {
+          return (
             <QueueItem
-              key={entry.post.id}
+              key={`${entry.kind}:${entry.post.id}`}
               flagged
               person={entry.person}
               meta={
                 <>
+                  {kindBadge(entry.kind)}
                   <Badge variant="outline">{spaceName(entry.spaceId)}</Badge>
                   <span>{relativeTime(entry.post.createdAt)}</span>
                 </>
@@ -178,21 +141,20 @@ export function ModerationQueue({
                 />
               }
             />
-          )}
-        />
-      )}
-
-      {flaggedComments.length > 0 && (
-        <QueueSection
-          title="Flagged comments"
-          items={flaggedComments}
-          {...section("flagged_comment")}
-          render={(entry) => (
+          );
+        }
+        if (entry.kind === "flagged_comment") {
+          return (
             <QueueItem
-              key={entry.comment.id}
+              key={`${entry.kind}:${entry.comment.id}`}
               flagged
               person={entry.person}
-              meta={<Badge variant="outline">{spaceName(entry.spaceId)}</Badge>}
+              meta={
+                <>
+                  {kindBadge(entry.kind)}
+                  <Badge variant="outline">{spaceName(entry.spaceId)}</Badge>
+                </>
+              }
               flags={reasonsOf(entry)}
               body={entry.comment.body}
               actions={
@@ -216,30 +178,29 @@ export function ModerationQueue({
                 />
               }
             />
-          )}
-        />
-      )}
-
-      {messages.length > 0 && (
-        <QueueSection
-          title="Flagged messages"
-          items={messages}
-          {...section("flagged_message")}
-          render={(entry) => (
-            <MessageItem key={entry.message.id} communityId={communityId} entry={entry} />
-          )}
-        />
-      )}
-    </div>
+          );
+        }
+        return (
+          <MessageItem
+            key={`${entry.kind}:${entry.message.id}`}
+            communityId={communityId}
+            entry={entry}
+            kindBadge={kindBadge(entry.kind)}
+          />
+        );
+      })}
+    </ul>
   );
 }
 
 function MessageItem({
   communityId,
   entry,
+  kindBadge,
 }: {
   communityId: string;
   entry: ItemOf<"flagged_message">;
+  kindBadge: ReactNode;
 }) {
   const { message, chat } = entry;
   const locked = chat.lockedAt !== null;
@@ -249,6 +210,7 @@ function MessageItem({
       person={entry.person}
       meta={
         <>
+          {kindBadge}
           <Badge variant="outline">
             {chat.kind === "direct" ? "Direct message" : `Group chat · ${chat.memberCount}`}
           </Badge>
@@ -292,43 +254,6 @@ function MessageItem({
         />
       }
     />
-  );
-}
-
-function QueueSection<T>({
-  title,
-  items,
-  count,
-  remaining,
-  loading,
-  onMore,
-  render,
-}: {
-  title: string;
-  items: T[];
-  count: number;
-  remaining: number;
-  loading: boolean;
-  onMore: () => void;
-  render: (item: T) => ReactNode;
-}) {
-  return (
-    <section className="flex flex-col gap-4">
-      <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
-        {title}
-        <span className="font-normal text-ink-4 tabular-nums">{formatNumber(count)}</span>
-      </h2>
-      <ul role="list" className="flex flex-col gap-3">
-        {items.map(render)}
-      </ul>
-      {remaining > 0 ? (
-        <Button variant="secondary" size="sm" className="w-fit" disabled={loading} onClick={onMore}>
-          {loading
-            ? "Loading…"
-            : `Show ${formatNumber(Math.min(MODERATION_PAGE_SIZE, remaining))} more`}
-        </Button>
-      ) : null}
-    </section>
   );
 }
 

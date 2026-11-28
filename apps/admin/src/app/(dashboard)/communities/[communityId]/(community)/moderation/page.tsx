@@ -1,27 +1,26 @@
 import { ShieldCheck } from "lucide-react";
 
 import { EmptyState } from "@/components/data-table/states";
+import { UrlPagination } from "@/components/data-table/url-pagination";
 import { requirePermission } from "@/lib/auth/server-permissions";
 import { serverApi } from "@/lib/api/server";
-import type { ModerationKind } from "@/lib/api/types";
+import { parseListParams } from "@/lib/table/parse-list-params";
 
-import { ModerationQueue, type ModerationCounts } from "./_components/moderation-queue";
-import { MODERATION_PAGE_SIZE } from "./_lib/queue";
-
-const KINDS: ModerationKind[] = [
-  "pending_post",
-  "flagged_post",
-  "flagged_comment",
-  "flagged_message",
-];
+import { ModerationQueue } from "./_components/moderation-queue";
+import { ModerationTabs } from "./_components/moderation-tabs";
+import { kindOf, MODERATION_PAGE_SIZE, type ModerationCounts } from "./_lib/queue";
 
 export default async function CommunityModerationTab({
   params,
+  searchParams,
 }: {
   params: Promise<{ communityId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { communityId } = await params;
+  const [{ communityId }, search] = await Promise.all([params, searchParams]);
   await requirePermission("communities:moderate", communityId);
+  const { page, pageSize } = parseListParams(search, { pageSize: MODERATION_PAGE_SIZE });
+  const kind = kindOf(search.kind);
   const [summary, spaces] = await Promise.all([
     serverApi.communitySummary(communityId),
     serverApi.communitySpaces(communityId),
@@ -43,19 +42,27 @@ export default async function CommunityModerationTab({
     flagged_comment: moderation.spaces.reduce((sum, s) => sum + s.flaggedComments, 0),
     flagged_message: moderation.flaggedMessages,
   };
-  const kinds = KINDS.filter((kind) => counts[kind] > 0);
-  const pages = await Promise.all(
-    kinds.map((kind) =>
-      serverApi.moderationItems(communityId, { kind, page: 1, pageSize: MODERATION_PAGE_SIZE }),
-    ),
-  );
+  const items = await serverApi.moderationItems(communityId, {
+    ...(kind && { kind }),
+    page,
+    pageSize,
+  });
 
   return (
-    <ModerationQueue
-      communityId={communityId}
-      spaceNames={Object.fromEntries(spaces.map((space) => [space.id, space.name]))}
-      counts={counts}
-      pages={Object.fromEntries(kinds.map((kind, i) => [kind, pages[i]]))}
-    />
+    <section className="flex flex-col gap-6">
+      <ModerationTabs
+        path={`/communities/${communityId}/moderation`}
+        search={search}
+        kind={kind}
+        counts={counts}
+      />
+      <ModerationQueue
+        communityId={communityId}
+        spaceNames={Object.fromEntries(spaces.map((space) => [space.id, space.name]))}
+        items={items.rows}
+        showKind={kind === null}
+      />
+      <UrlPagination pageSize={pageSize} total={items.total} />
+    </section>
   );
 }

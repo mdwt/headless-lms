@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { UrlPagination } from "@/components/data-table/url-pagination";
 import { IntegrationStatusBadge } from "@/components/status-badge";
 import type { AvailableIntegration, IntegrationConnection } from "@/lib/api/types";
 import { formatDate } from "@/lib/format";
@@ -38,7 +39,15 @@ function displayName(id: string): string {
 
 // Integrations view (client): rows come in as props; mutations go through
 // server actions from the sheets. One row per available integration.
-export function IntegrationsView({ rows }: { rows: IntegrationRow[] }) {
+export function IntegrationsView({
+  rows,
+  total,
+  pageSize,
+}: {
+  rows: IntegrationRow[];
+  total: number;
+  pageSize: number;
+}) {
   const [connectTarget, setConnectTarget] = useState<IntegrationRow | null>(null);
   const [configureTarget, setConfigureTarget] = useState<IntegrationRow | null>(null);
   const [reconnectTarget, setReconnectTarget] = useState<IntegrationRow | null>(null);
@@ -139,6 +148,7 @@ export function IntegrationsView({ rows }: { rows: IntegrationRow[] }) {
           </table>
         </div>
       )}
+      <UrlPagination pageSize={pageSize} total={total} />
 
       <ConnectDialog
         row={connectTarget}

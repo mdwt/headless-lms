@@ -42,6 +42,7 @@ export interface ProgressRepository {
       Pick<ProgressRecord, 'position' | 'completedAt' | 'completedActivities' | 'lastActivityAt'>
     >,
   ): Promise<ProgressRecord | null>;
+  lockCourse(orgId: string, courseId: string, mode: 'shared' | 'exclusive'): Promise<void>;
   recountCompletedActivities(
     orgId: string,
     courseId: string,

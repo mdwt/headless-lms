@@ -2595,7 +2595,7 @@
         "tags": [
           "People"
         ],
-        "description": "Requires `people:read`. Everyone with an org role other than Member or a role on a content item, invited people included, paged in the database. An invited person shows only the email on the organization's invite; their name and avatar are null until they accept. Search matches names and emails, and an invited person only by that email. Sorted by name (the default), email, org role name, status or join date; invited people sort after everyone named. An item's title is null when the caller cannot read the item. 400 for an unknown sort.",
+        "description": "Requires `people:read`. Everyone with an org role other than Member or a role on a content item, invited people included, paged in the database. An invited person shows only the email on the organization's invite; their name and avatar are null until they accept. Search matches names and emails, and an invited person only by that email. Sorted by name (the default), email, org role name, status, join date or invite date; invited people sort after everyone named, and people with no pending invite sort last by invite date. An item's title is null when the caller cannot read the item. 400 for an unknown sort.",
         "parameters": [
           {
             "schema": {
@@ -2641,7 +2641,9 @@
                 "status",
                 "-status",
                 "joinedAt",
-                "-joinedAt"
+                "-joinedAt",
+                "invitedAt",
+                "-invitedAt"
               ]
             },
             "in": "query",
@@ -2651,23 +2653,57 @@
           },
           {
             "schema": {
-              "type": "string",
-              "maxLength": 2000
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                }
+              ]
             },
             "in": "query",
             "name": "roleKey",
             "required": false,
-            "description": "People holding any of these roles, on the org or on an item, comma-separated"
+            "description": "People holding any of these roles, on the org or on an item; repeat the parameter for several"
           },
           {
             "schema": {
-              "type": "string",
-              "maxLength": 2000
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "invited"
+                  ]
+                },
+                {
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "invited"
+                    ]
+                  }
+                }
+              ]
             },
             "in": "query",
             "name": "status",
             "required": false,
-            "description": "Comma-separated for several, e.g. `active,invited`"
+            "description": "Repeat the parameter for several, e.g. `status=active&status=invited`"
           }
         ],
         "responses": {
@@ -2711,11 +2747,16 @@
                               },
                               "name": {
                                 "type": "string"
+                              },
+                              "team": {
+                                "type": "boolean",
+                                "description": "Whether the org role is a team role"
                               }
                             },
                             "required": [
                               "key",
-                              "name"
+                              "name",
+                              "team"
                             ],
                             "additionalProperties": false
                           },
@@ -7801,23 +7842,57 @@
           },
           {
             "schema": {
-              "type": "string",
-              "maxLength": 2000
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "published"
+                  ]
+                },
+                {
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "published"
+                    ]
+                  }
+                }
+              ]
             },
             "in": "query",
             "name": "status",
             "required": false,
-            "description": "Comma-separated for several, e.g. `draft,published`"
+            "description": "Repeat the parameter for several, e.g. `status=draft&status=published`"
           },
           {
             "schema": {
-              "type": "string",
-              "maxLength": 2000
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                }
+              ]
             },
             "in": "query",
             "name": "category",
             "required": false,
-            "description": "Comma-separated for several, e.g. `Design,Data`"
+            "description": "Repeat the parameter for several; a value is matched whole, commas included, e.g. `category=Design&category=Design, UX`"
           }
         ],
         "responses": {
@@ -9495,13 +9570,32 @@
           },
           {
             "schema": {
-              "type": "string",
-              "maxLength": 2000
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "published"
+                  ]
+                },
+                {
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "published"
+                    ]
+                  }
+                }
+              ]
             },
             "in": "query",
             "name": "status",
             "required": false,
-            "description": "Comma-separated for several, e.g. `draft,published`"
+            "description": "Repeat the parameter for several, e.g. `status=draft&status=published`"
           }
         ],
         "responses": {
@@ -17539,7 +17633,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "Requires `access:read`. Everyone with active access to the community, granted directly or through a bundle, paged, searched by name or email and sorted by name or email. 400 for an unknown sort; 404 when the community, or the `notInSpace` space in it, does not exist.",
+        "description": "Requires `access:read` on the community. Everyone with active access to the community, granted directly or through a bundle, paged, searched by name or email and sorted by name or email. 400 for an unknown sort; 404 when the community, or the `notInSpace` space in it, does not exist.",
         "parameters": [
           {
             "schema": {
@@ -21497,7 +21591,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "Requires one of `communities:read`, `communities:moderate`. How many spaces the community has. For a holder of `communities:moderate` who is a member of the community, also what awaits moderation: for each space they can open, how many posts await review and how many posts and comments carry open flags, and how many messages carry open flags; otherwise `moderation` is null. 404 for an unknown community.",
+        "description": "Requires one of `communities:read`, `communities:moderate`, `access:read` on the community. How many spaces the community has (with `communities:read` or `communities:moderate`) and how many people have active access to it (with `access:read`); a part the caller cannot read is null. For a holder of `communities:moderate` who is a member of the community, also what awaits moderation: for each space they can open, how many posts await review and how many posts and comments carry open flags, and how many messages carry open flags; otherwise `moderation` is null. 404 for an unknown community.",
         "parameters": [
           {
             "schema": {
@@ -21517,10 +21611,18 @@
                   "type": "object",
                   "properties": {
                     "spaces": {
+                      "nullable": true,
+                      "description": "Spaces in the community. Null unless you hold `communities:read` or `communities:moderate` on it.",
                       "type": "integer",
                       "minimum": -9007199254740991,
-                      "maximum": 9007199254740991,
-                      "description": "Spaces in the community."
+                      "maximum": 9007199254740991
+                    },
+                    "members": {
+                      "nullable": true,
+                      "description": "People with active access to the community, directly or through a bundle. Null unless you hold `access:read` on it.",
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
                     },
                     "moderation": {
                       "nullable": true,
@@ -21577,6 +21679,7 @@
                   },
                   "required": [
                     "spaces",
+                    "members",
                     "moderation"
                   ],
                   "additionalProperties": false
@@ -21680,6 +21783,198 @@
             }
           },
           "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/moderation/summary": {
+      "get": {
+        "operationId": "getModerationSummary",
+        "summary": "Summarize the communities you moderate",
+        "tags": [
+          "Communities"
+        ],
+        "description": "Each community you hold `communities:moderate` on and are a member of, with its title and its community summary, by title. Empty when there is none.",
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "communities": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "spaces": {
+                            "nullable": true,
+                            "description": "Spaces in the community. Null unless you hold `communities:read` or `communities:moderate` on it.",
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "members": {
+                            "nullable": true,
+                            "description": "People with active access to the community, directly or through a bundle. Null unless you hold `access:read` on it.",
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "moderation": {
+                            "nullable": true,
+                            "description": "Null unless you hold `communities:moderate` on the community and are a member of it.",
+                            "type": "object",
+                            "properties": {
+                              "spaces": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "spaceId": {
+                                      "type": "string"
+                                    },
+                                    "pendingPosts": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "flaggedPosts": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "flaggedComments": {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "spaceId",
+                                    "pendingPosts",
+                                    "flaggedPosts",
+                                    "flaggedComments"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "description": "For each space you can open: posts awaiting review, and posts and comments with open flags."
+                              },
+                              "flaggedMessages": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991,
+                                "description": "Messages with open flags in the community."
+                              }
+                            },
+                            "required": [
+                              "spaces",
+                              "flaggedMessages"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "communityId": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "spaces",
+                          "members",
+                          "moderation",
+                          "communityId",
+                          "title"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Each community you moderate and are a member of, by title."
+                    }
+                  },
+                  "required": [
+                    "communities"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -25163,23 +25458,57 @@
           },
           {
             "schema": {
-              "type": "string",
-              "maxLength": 2000
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "published"
+                  ]
+                },
+                {
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "published"
+                    ]
+                  }
+                }
+              ]
             },
             "in": "query",
             "name": "status",
             "required": false,
-            "description": "Comma-separated for several, e.g. `draft,published`"
+            "description": "Repeat the parameter for several, e.g. `status=draft&status=published`"
           },
           {
             "schema": {
-              "type": "string",
-              "maxLength": 2000
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                }
+              ]
             },
             "in": "query",
             "name": "category",
             "required": false,
-            "description": "Comma-separated for several, e.g. `Design,Data`"
+            "description": "Repeat the parameter for several; a value is matched whole, commas included, e.g. `category=Design&category=Design, UX`"
           }
         ],
         "responses": {
@@ -27969,13 +28298,34 @@
           },
           {
             "schema": {
-              "type": "string",
-              "maxLength": 2000
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "published",
+                    "canceled"
+                  ]
+                },
+                {
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "published",
+                      "canceled"
+                    ]
+                  }
+                }
+              ]
             },
             "in": "query",
             "name": "status",
             "required": false,
-            "description": "Comma-separated for several, e.g. `draft,published`"
+            "description": "Repeat the parameter for several, e.g. `status=draft&status=published`"
           },
           {
             "schema": {
@@ -67489,7 +67839,7 @@
         "tags": [
           "Events"
         ],
-        "description": "For a member of the organization. The published `public` events, and the published and canceled events you attend; with `events:read`, every published and canceled event it covers. Each as the event read returns it.",
+        "description": "For a member of the organization. The published `public` events, and the published and canceled events you attend; with `events:read`, every published and canceled event it covers. Each as the event read returns it. Searched by title; sorted by start (soonest first for upcoming events, latest first for past ones) or title. 400 for an unknown sort.",
         "parameters": [
           {
             "schema": {
@@ -67512,6 +67862,30 @@
             "in": "query",
             "name": "pageSize",
             "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "search",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "startsAt",
+                "-startsAt",
+                "title",
+                "-title"
+              ]
+            },
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "description": "Default `startsAt` for upcoming events and `-startsAt` for past ones. Ties break on id in the same direction."
           },
           {
             "schema": {
@@ -70093,7 +70467,7 @@
         "tags": [
           "Events"
         ],
-        "description": "Requires `events:read`. On the event or the org. The people attending, directly or through a bundle, by grant date. `source` is `bundle` for someone who attends only through a bundle.",
+        "description": "Requires `events:read`. On the event or the org. The people attending, directly or through a bundle, searched by the name shown and sorted by grant date (the default) or name. `source` is `bundle` for someone who attends only through a bundle. 400 for an unknown sort.",
         "parameters": [
           {
             "schema": {
@@ -70116,6 +70490,30 @@
             "in": "query",
             "name": "pageSize",
             "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "search",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "grantedAt",
+                "-grantedAt",
+                "name",
+                "-name"
+              ]
+            },
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "description": "Sort field, `-` for descending. Defaults to `grantedAt`. People without a name sort last."
           },
           {
             "schema": {
@@ -72910,11 +73308,11 @@
     "/api/member/notifications": {
       "get": {
         "operationId": "listMemberNotifications",
-        "summary": "List your notifications, newest first, with the unread count of the same filters",
+        "summary": "List your notifications, with the unread count of the same filters",
         "tags": [
           "Notifications"
         ],
-        "description": "For any member of the organization. Filters combine with AND; the values of one filter combine with OR, and `includeOrg=true` with `communityId` adds the org list, so one query reads a community with the course and account notifications. 400 for `includeOrg` without `communityId` or with `scope`. Each notification carries the current titles, names and excerpts of what it refers to; a subject or parent you can no longer open, or that was deleted, is null. `display` is the text stored when it was sent.",
+        "description": "For any member of the organization. Filters combine with AND; the values of one filter combine with OR, and `includeOrg=true` with `communityId` adds the org list, so one query reads a community with the course and account notifications. `search` matches the text stored when it was sent (names, titles, excerpts). Newest first unless `sort=createdAt`. 400 for `includeOrg` without `communityId` or with `scope`. Each notification carries the current titles, names and excerpts of what it refers to; a subject or parent you can no longer open, or that was deleted, is null. `display` is the text stored when it was sent.",
         "parameters": [
           {
             "schema": {
@@ -72936,6 +73334,15 @@
             },
             "in": "query",
             "name": "pageSize",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "search",
             "required": false
           },
           {
@@ -72973,33 +73380,72 @@
           },
           {
             "schema": {
-              "type": "string",
-              "maxLength": 2000
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              ]
             },
             "in": "query",
             "name": "category",
             "required": false,
-            "description": "One or more category keys, comma separated"
+            "description": "One or more category keys: repeat the parameter, or put them in one, comma-separated"
           },
           {
             "schema": {
-              "type": "string",
-              "maxLength": 2000
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              ]
             },
             "in": "query",
             "name": "reason",
             "required": false,
-            "description": "One or more reasons, comma separated; matches any"
+            "description": "One or more reasons, matching any: repeat the parameter, or put them in one, comma-separated"
           },
           {
             "schema": {
-              "type": "string",
-              "maxLength": 2000
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              ]
             },
             "in": "query",
             "name": "type",
             "required": false,
-            "description": "One or more types, comma separated"
+            "description": "One or more types: repeat the parameter, or put them in one, comma-separated"
           },
           {
             "schema": {
@@ -73009,6 +73455,19 @@
             "name": "unread",
             "required": false,
             "description": "`true` for unread notifications only"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "createdAt",
+                "-createdAt"
+              ]
+            },
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "description": "Default `-createdAt`, newest first. Ties break on id in the same direction."
           }
         ],
         "responses": {
@@ -74156,33 +74615,72 @@
           },
           {
             "schema": {
-              "type": "string",
-              "maxLength": 2000
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              ]
             },
             "in": "query",
             "name": "category",
             "required": false,
-            "description": "One or more category keys, comma separated"
+            "description": "One or more category keys: repeat the parameter, or put them in one, comma-separated"
           },
           {
             "schema": {
-              "type": "string",
-              "maxLength": 2000
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              ]
             },
             "in": "query",
             "name": "reason",
             "required": false,
-            "description": "One or more reasons, comma separated; matches any"
+            "description": "One or more reasons, matching any: repeat the parameter, or put them in one, comma-separated"
           },
           {
             "schema": {
-              "type": "string",
-              "maxLength": 2000
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              ]
             },
             "in": "query",
             "name": "type",
             "required": false,
-            "description": "One or more types, comma separated"
+            "description": "One or more types: repeat the parameter, or put them in one, comma-separated"
           },
           {
             "schema": {
@@ -80877,7 +81375,7 @@
         "tags": [
           "People"
         ],
-        "description": "Requires `people:read`, and `access:read` with `withoutAccessTo`. People whose org role is Member, invited ones included, with the roles they hold on content items. Paged, searched by name or email, and sorted by name, email, join date, last activity, average progress or number of grants. 400 for an unknown sort; 404 when `withoutAccessTo` names no product.",
+        "description": "Requires `people:read`; with `withoutAccessTo`, requires `access:read` on that product instead. People whose org role is Member, invited ones included, with the roles they hold on content items. Paged, searched by name or email, and sorted by name, email, join date, last activity, average progress or number of grants. 400 for an unknown sort; 404 when `withoutAccessTo` names no product.",
         "parameters": [
           {
             "schema": {
@@ -81775,7 +82273,7 @@
         "tags": [
           "Entitlements"
         ],
-        "description": "Requires one of `access:read`, `progress:read`. `access:read` lists every grant; `progress:read` on a course lists that course's grants when `contentId` names it. Each grant carries its holder as `person` and what it opens as `target`. Holder names and email need `people:read`, or `progress:read` on the course; an invited holder shows only the email of the organization's invite. The target's title is null when the caller cannot read that product or bundle. Searched by holder name or email and target title. 400 for an unknown sort.",
+        "description": "Requires one of `access:read`, `progress:read`. `access:read` lists every grant, or the grants of the product `contentId` names when held on that product; `progress:read` on a course lists that course's grants when `contentId` names it. Each grant carries its holder as `person` and what it opens as `target`. Holder names and email need `people:read`, or `progress:read` on the course; an invited holder shows only the email of the organization's invite. The target's title is null when the caller cannot read that product or bundle. Searched by holder name or email and target title. 400 for an unknown sort.",
         "parameters": [
           {
             "schema": {
@@ -81835,23 +82333,59 @@
           },
           {
             "schema": {
-              "type": "string",
-              "maxLength": 2000
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "expired",
+                    "revoked"
+                  ]
+                },
+                {
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "expired",
+                      "revoked"
+                    ]
+                  }
+                }
+              ]
             },
             "in": "query",
             "name": "status",
             "required": false,
-            "description": "Comma-separated for several, e.g. `active,expired`"
+            "description": "Repeat the parameter for several, e.g. `status=active&status=expired`"
           },
           {
             "schema": {
-              "type": "string",
-              "maxLength": 2000
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                }
+              ]
             },
             "in": "query",
             "name": "source",
             "required": false,
-            "description": "Comma-separated for several, e.g. `manual,import`"
+            "description": "Repeat the parameter for several, e.g. `source=manual&source=import`"
           },
           {
             "schema": {
@@ -82759,7 +83293,7 @@
         "tags": [
           "Automations"
         ],
-        "description": "Requires `automations:read`. Optionally only workflows or only webhooks, only enabled or disabled ones, or only those with a trigger; searched by name and description. Sorted by name, first trigger, number of steps or date.",
+        "description": "Requires `automations:read`. Optionally only workflows or only webhooks, only enabled or disabled ones, or only those with a trigger; searched by name, description, trigger and, for workflows, step type. Sorted by name, first trigger, number of steps or date.",
         "parameters": [
           {
             "schema": {
@@ -82836,13 +83370,28 @@
           },
           {
             "schema": {
-              "type": "string",
-              "maxLength": 2000
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                {
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                }
+              ]
             },
             "in": "query",
             "name": "trigger",
             "required": false,
-            "description": "Only the ones with any of these triggers, comma-separated, e.g. `entitlement.created,message.sent`"
+            "description": "Only the ones with any of these triggers; repeat the parameter for several, e.g. `trigger=entitlement.created&trigger=message.sent`"
           }
         ],
         "responses": {
@@ -84504,13 +85053,34 @@
           },
           {
             "schema": {
-              "type": "string",
-              "maxLength": 2000
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "running",
+                    "completed",
+                    "failed"
+                  ]
+                },
+                {
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "running",
+                      "completed",
+                      "failed"
+                    ]
+                  }
+                }
+              ]
             },
             "in": "query",
             "name": "status",
             "required": false,
-            "description": "Comma-separated for several, e.g. `completed,failed`"
+            "description": "Repeat the parameter for several, e.g. `status=completed&status=failed`"
           },
           {
             "schema": {
@@ -85194,7 +85764,7 @@
         "tags": [
           "Automations"
         ],
-        "description": "Requires `automations:read`. Searched by URL and description, filtered by enabled state and event, sorted by URL, number of events or date. Signing secrets are not included.",
+        "description": "Requires `automations:read`. Searched by URL, description and event, filtered by enabled state and event, sorted by URL, number of events or date. Signing secrets are not included.",
         "parameters": [
           {
             "schema": {
@@ -85257,13 +85827,28 @@
           },
           {
             "schema": {
-              "type": "string",
-              "maxLength": 2000
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                {
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                }
+              ]
             },
             "in": "query",
             "name": "event",
             "required": false,
-            "description": "Only the ones sent for any of these events, comma-separated, e.g. `entitlement.created,entitlement.deleted`"
+            "description": "Only the ones sent for any of these events; repeat the parameter for several, e.g. `event=entitlement.created&event=entitlement.deleted`"
           }
         ],
         "responses": {
@@ -89649,7 +90234,7 @@
         "tags": [
           "Integrations"
         ],
-        "description": "Requires `integrations:read`. Searched by integration id. Secrets are never returned.",
+        "description": "Requires `integrations:read`. Searched by integration id, and filtered to the integrations `integrationId` names. Secrets are never returned.",
         "parameters": [
           {
             "schema": {
@@ -89696,6 +90281,31 @@
             "name": "sort",
             "required": false,
             "description": "Default `integrationId`"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                {
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                }
+              ]
+            },
+            "in": "query",
+            "name": "integrationId",
+            "required": false,
+            "description": "Only the connections to these integrations; repeat the parameter for several, e.g. `integrationId=slack&integrationId=hubspot`"
           }
         ],
         "responses": {

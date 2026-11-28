@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { Field } from "@/components/forms/field";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import type { BundleItem, BundleRow } from "@/lib/api/types";
 
 import { bundleItemsAction, createBundleAction, updateBundleAction } from "../actions";
@@ -35,14 +36,23 @@ export function BundleFormDialog({
 }) {
   const isEdit = Boolean(bundle);
   const [pending, startTransition] = useTransition();
-  const [items, setItems] = useState<{ bundleId: string; rows: BundleItem[] } | null>(null);
-  const loadedItems = bundle && items?.bundleId === bundle.id ? items.rows : null;
+  const [items, setItems] = useState<{
+    bundleId: string;
+    rows: BundleItem[];
+    page: number;
+    more: boolean;
+  } | null>(null);
+  const loaded = bundle && items?.bundleId === bundle.id ? items : null;
+  const loadedItems = loaded?.rows ?? null;
+  const [loadingMore, startLoadingMore] = useTransition();
 
   const {
     register,
     control,
     handleSubmit,
     reset,
+    setValue,
+    getValues,
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -58,10 +68,10 @@ export function BundleFormDialog({
     reset({ name: bundle?.name ?? "", contentIds: [] });
     if (!bundle) return;
     let stale = false;
-    bundleItemsAction(bundle.id).then(
-      (rows) => {
+    bundleItemsAction(bundle.id, 1).then(
+      ({ rows, more }) => {
         if (stale) return;
-        setItems({ bundleId: bundle.id, rows });
+        setItems({ bundleId: bundle.id, rows, page: 1, more });
         reset({ name: bundle.name, contentIds: rows.map((item) => item.contentId) });
       },
       (err: Error) => {
@@ -73,6 +83,27 @@ export function BundleFormDialog({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, bundle?.id]);
+
+  function loadMore() {
+    if (!bundle || !loaded) return;
+    const next = loaded.page + 1;
+    startLoadingMore(async () => {
+      try {
+        const { rows, more } = await bundleItemsAction(bundle.id, next);
+        const fresh = rows.filter((row) => !loaded.rows.some((r) => r.contentId === row.contentId));
+        setItems({ bundleId: bundle.id, rows: [...loaded.rows, ...fresh], page: next, more });
+        setValue(
+          "contentIds",
+          [...getValues("contentIds"), ...fresh.map((item) => item.contentId)],
+          { shouldDirty: false },
+        );
+      } catch (err) {
+        toast.error("Couldn't load the bundle's content", {
+          description: (err as Error).message,
+        });
+      }
+    });
+  }
 
   const onSubmit = handleSubmit((values) => {
     const name = values.name.trim();
@@ -144,6 +175,18 @@ export function BundleFormDialog({
             </Field>
           )}
         />
+        {loaded?.more ? (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="w-fit"
+            disabled={loadingMore}
+            onClick={loadMore}
+          >
+            {loadingMore ? "Loading…" : "Show more of this bundle's content"}
+          </Button>
+        ) : null}
       </form>
     </FormDialog>
   );

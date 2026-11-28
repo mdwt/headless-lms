@@ -265,6 +265,8 @@ import type {
   GetMemberSummaryResponses,
   GetMemberViewerErrors,
   GetMemberViewerResponses,
+  GetModerationSummaryErrors,
+  GetModerationSummaryResponses,
   GetMyPermissionsErrors,
   GetMyPermissionsResponses,
   GetOrgNotificationCategoriesErrors,
@@ -1038,7 +1040,7 @@ export class People {
   /**
    * The organization's team
    *
-   * Requires `people:read`. Everyone with an org role other than Member or a role on a content item, invited people included, paged in the database. An invited person shows only the email on the organization's invite; their name and avatar are null until they accept. Search matches names and emails, and an invited person only by that email. Sorted by name (the default), email, org role name, status or join date; invited people sort after everyone named. An item's title is null when the caller cannot read the item. 400 for an unknown sort.
+   * Requires `people:read`. Everyone with an org role other than Member or a role on a content item, invited people included, paged in the database. An invited person shows only the email on the organization's invite; their name and avatar are null until they accept. Search matches names and emails, and an invited person only by that email. Sorted by name (the default), email, org role name, status, join date or invite date; invited people sort after everyone named, and people with no pending invite sort last by invite date. An item's title is null when the caller cannot read the item. 400 for an unknown sort.
    */
   public static listTeam<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -1055,9 +1057,11 @@ export class People {
         | "status"
         | "-status"
         | "joinedAt"
-        | "-joinedAt";
-      roleKey?: string;
-      status?: string;
+        | "-joinedAt"
+        | "invitedAt"
+        | "-invitedAt";
+      roleKey?: string | Array<string>;
+      status?: "active" | "invited" | Array<"active" | "invited">;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListTeamResponses, ListTeamErrors, ThrowOnError, "data"> {
@@ -1479,7 +1483,7 @@ export class People {
   /**
    * List students
    *
-   * Requires `people:read`, and `access:read` with `withoutAccessTo`. People whose org role is Member, invited ones included, with the roles they hold on content items. Paged, searched by name or email, and sorted by name, email, join date, last activity, average progress or number of grants. 400 for an unknown sort; 404 when `withoutAccessTo` names no product.
+   * Requires `people:read`; with `withoutAccessTo`, requires `access:read` on that product instead. People whose org role is Member, invited ones included, with the roles they hold on content items. Paged, searched by name or email, and sorted by name, email, join date, last activity, average progress or number of grants. 400 for an unknown sort; 404 when `withoutAccessTo` names no product.
    */
   public static listStudents<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -1904,21 +1908,23 @@ export class Notifications {
   }
 
   /**
-   * List your notifications, newest first, with the unread count of the same filters
+   * List your notifications, with the unread count of the same filters
    *
-   * For any member of the organization. Filters combine with AND; the values of one filter combine with OR, and `includeOrg=true` with `communityId` adds the org list, so one query reads a community with the course and account notifications. 400 for `includeOrg` without `communityId` or with `scope`. Each notification carries the current titles, names and excerpts of what it refers to; a subject or parent you can no longer open, or that was deleted, is null. `display` is the text stored when it was sent.
+   * For any member of the organization. Filters combine with AND; the values of one filter combine with OR, and `includeOrg=true` with `communityId` adds the org list, so one query reads a community with the course and account notifications. `search` matches the text stored when it was sent (names, titles, excerpts). Newest first unless `sort=createdAt`. 400 for `includeOrg` without `communityId` or with `scope`. Each notification carries the current titles, names and excerpts of what it refers to; a subject or parent you can no longer open, or that was deleted, is null. `display` is the text stored when it was sent.
    */
   public static listMemberNotifications<ThrowOnError extends boolean = false>(
     parameters?: {
       page?: number;
       pageSize?: number;
+      search?: string;
       scope?: "org" | "community";
       communityId?: string;
       includeOrg?: string;
-      category?: string;
-      reason?: string;
-      type?: string;
+      category?: string | Array<string>;
+      reason?: string | Array<string>;
+      type?: string | Array<string>;
       unread?: string;
+      sort?: "createdAt" | "-createdAt";
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<
@@ -1934,6 +1940,7 @@ export class Notifications {
           args: [
             { in: "query", key: "page" },
             { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
             { in: "query", key: "scope" },
             { in: "query", key: "communityId" },
             { in: "query", key: "includeOrg" },
@@ -1941,6 +1948,7 @@ export class Notifications {
             { in: "query", key: "reason" },
             { in: "query", key: "type" },
             { in: "query", key: "unread" },
+            { in: "query", key: "sort" },
           ],
         },
       ],
@@ -2059,9 +2067,9 @@ export class Notifications {
       scope?: "org" | "community";
       communityId?: string;
       includeOrg?: string;
-      category?: string;
-      reason?: string;
-      type?: string;
+      category?: string | Array<string>;
+      reason?: string | Array<string>;
+      type?: string | Array<string>;
       unread?: string;
     },
     options?: Options<never, ThrowOnError>,
@@ -2593,8 +2601,8 @@ export class Content {
         | "-createdAt"
         | "updatedAt"
         | "-updatedAt";
-      status?: string;
-      category?: string;
+      status?: "draft" | "published" | Array<"draft" | "published">;
+      category?: string | Array<string>;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListCoursesResponses, ListCoursesErrors, ThrowOnError, "data"> {
@@ -2844,8 +2852,8 @@ export class Content {
         | "-createdAt"
         | "updatedAt"
         | "-updatedAt";
-      status?: string;
-      category?: string;
+      status?: "draft" | "published" | Array<"draft" | "published">;
+      category?: string | Array<string>;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListDownloadsResponses, ListDownloadsErrors, ThrowOnError, "data"> {
@@ -4245,7 +4253,7 @@ export class Communities {
         | "-createdAt"
         | "updatedAt"
         | "-updatedAt";
-      status?: string;
+      status?: "draft" | "published" | Array<"draft" | "published">;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListCommunitiesResponses, ListCommunitiesErrors, ThrowOnError, "data"> {
@@ -5011,7 +5019,7 @@ export class Communities {
   /**
    * List the people who hold a community
    *
-   * Requires `access:read`. Everyone with active access to the community, granted directly or through a bundle, paged, searched by name or email and sorted by name or email. 400 for an unknown sort; 404 when the community, or the `notInSpace` space in it, does not exist.
+   * Requires `access:read` on the community. Everyone with active access to the community, granted directly or through a bundle, paged, searched by name or email and sorted by name or email. 400 for an unknown sort; 404 when the community, or the `notInSpace` space in it, does not exist.
    */
   public static listCommunityMembers<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5429,7 +5437,7 @@ export class Communities {
   /**
    * Summarize a community
    *
-   * Requires one of `communities:read`, `communities:moderate`. How many spaces the community has. For a holder of `communities:moderate` who is a member of the community, also what awaits moderation: for each space they can open, how many posts await review and how many posts and comments carry open flags, and how many messages carry open flags; otherwise `moderation` is null. 404 for an unknown community.
+   * Requires one of `communities:read`, `communities:moderate`, `access:read` on the community. How many spaces the community has (with `communities:read` or `communities:moderate`) and how many people have active access to it (with `access:read`); a part the caller cannot read is null. For a holder of `communities:moderate` who is a member of the community, also what awaits moderation: for each space they can open, how many posts await review and how many posts and comments carry open flags, and how many messages carry open flags; otherwise `moderation` is null. 404 for an unknown community.
    */
   public static getCommunitySummary<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5451,6 +5459,31 @@ export class Communities {
       url: "/api/communities/{communityId}/summary",
       ...options,
       ...params,
+    });
+  }
+
+  /**
+   * Summarize the communities you moderate
+   *
+   * Each community you hold `communities:moderate` on and are a member of, with its title and its community summary, by title. Empty when there is none.
+   */
+  public static getModerationSummary<ThrowOnError extends boolean = false>(
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<
+    GetModerationSummaryResponses,
+    GetModerationSummaryErrors,
+    ThrowOnError,
+    "data"
+  > {
+    return (options?.client ?? client).get<
+      GetModerationSummaryResponses,
+      GetModerationSummaryErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/moderation/summary",
+      ...options,
     });
   }
 
@@ -6691,7 +6724,7 @@ export class Events {
       page?: number;
       pageSize?: number;
       search?: string;
-      status?: string;
+      status?: "draft" | "published" | "canceled" | Array<"draft" | "published" | "canceled">;
       from?: string;
       to?: string;
       sort?: "startsAt" | "-startsAt" | "title" | "-title";
@@ -7349,12 +7382,14 @@ export class Events {
   /**
    * List the events you can see
    *
-   * For a member of the organization. The published `public` events, and the published and canceled events you attend; with `events:read`, every published and canceled event it covers. Each as the event read returns it.
+   * For a member of the organization. The published `public` events, and the published and canceled events you attend; with `events:read`, every published and canceled event it covers. Each as the event read returns it. Searched by title; sorted by start (soonest first for upcoming events, latest first for past ones) or title. 400 for an unknown sort.
    */
   public static listMemberEvents<ThrowOnError extends boolean = false>(
     parameters?: {
       page?: number;
       pageSize?: number;
+      search?: string;
+      sort?: "startsAt" | "-startsAt" | "title" | "-title";
       when?: "upcoming" | "past";
       attending?: string;
     },
@@ -7367,6 +7402,8 @@ export class Events {
           args: [
             { in: "query", key: "page" },
             { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "sort" },
             { in: "query", key: "when" },
             { in: "query", key: "attending" },
           ],
@@ -7679,13 +7716,15 @@ export class Events {
   /**
    * List the attendees of an event you run
    *
-   * Requires `events:read`. On the event or the org. The people attending, directly or through a bundle, by grant date. `source` is `bundle` for someone who attends only through a bundle.
+   * Requires `events:read`. On the event or the org. The people attending, directly or through a bundle, searched by the name shown and sorted by grant date (the default) or name. `source` is `bundle` for someone who attends only through a bundle. 400 for an unknown sort.
    */
   public static listMemberEventAttendees<ThrowOnError extends boolean = false>(
     parameters: {
       eventId: string;
       page?: number;
       pageSize?: number;
+      search?: string;
+      sort?: "grantedAt" | "-grantedAt" | "name" | "-name";
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<
@@ -7702,6 +7741,8 @@ export class Events {
             { in: "path", key: "eventId" },
             { in: "query", key: "page" },
             { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "sort" },
           ],
         },
       ],
@@ -10999,7 +11040,7 @@ export class Entitlements {
   /**
    * List entitlements
    *
-   * Requires one of `access:read`, `progress:read`. `access:read` lists every grant; `progress:read` on a course lists that course's grants when `contentId` names it. Each grant carries its holder as `person` and what it opens as `target`. Holder names and email need `people:read`, or `progress:read` on the course; an invited holder shows only the email of the organization's invite. The target's title is null when the caller cannot read that product or bundle. Searched by holder name or email and target title. 400 for an unknown sort.
+   * Requires one of `access:read`, `progress:read`. `access:read` lists every grant, or the grants of the product `contentId` names when held on that product; `progress:read` on a course lists that course's grants when `contentId` names it. Each grant carries its holder as `person` and what it opens as `target`. Holder names and email need `people:read`, or `progress:read` on the course; an invited holder shows only the email of the organization's invite. The target's title is null when the caller cannot read that product or bundle. Searched by holder name or email and target title. 400 for an unknown sort.
    */
   public static listEntitlements<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -11021,8 +11062,8 @@ export class Entitlements {
         | "-email"
         | "title"
         | "-title";
-      status?: string;
-      source?: string;
+      status?: "active" | "expired" | "revoked" | Array<"active" | "expired" | "revoked">;
+      source?: string | Array<string>;
       orgUserId?: string;
       contentId?: string;
       type?: "course" | "download" | "community" | "event";
@@ -11153,7 +11194,7 @@ export class Automations {
   /**
    * List automations
    *
-   * Requires `automations:read`. Optionally only workflows or only webhooks, only enabled or disabled ones, or only those with a trigger; searched by name and description. Sorted by name, first trigger, number of steps or date.
+   * Requires `automations:read`. Optionally only workflows or only webhooks, only enabled or disabled ones, or only those with a trigger; searched by name, description, trigger and, for workflows, step type. Sorted by name, first trigger, number of steps or date.
    */
   public static listAutomations<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -11173,7 +11214,7 @@ export class Automations {
         | "-steps";
       kind?: "workflow" | "webhook";
       enabled?: string;
-      trigger?: string;
+      trigger?: string | Array<string>;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListAutomationsResponses, ListAutomationsErrors, ThrowOnError, "data"> {
@@ -11429,7 +11470,7 @@ export class Automations {
       page?: number;
       pageSize?: number;
       sort?: "startedAt" | "-startedAt" | "finishedAt" | "-finishedAt" | "status" | "-status";
-      status?: string;
+      status?: "running" | "completed" | "failed" | Array<"running" | "completed" | "failed">;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListAutomationRunsResponses, ListAutomationRunsErrors, ThrowOnError, "data"> {
@@ -11499,7 +11540,7 @@ export class Automations {
   /**
    * List the organization's webhooks
    *
-   * Requires `automations:read`. Searched by URL and description, filtered by enabled state and event, sorted by URL, number of events or date. Signing secrets are not included.
+   * Requires `automations:read`. Searched by URL, description and event, filtered by enabled state and event, sorted by URL, number of events or date. Signing secrets are not included.
    */
   public static listWebhooks<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -11516,7 +11557,7 @@ export class Automations {
         | "events"
         | "-events";
       enabled?: string;
-      event?: string;
+      event?: string | Array<string>;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListWebhooksResponses, ListWebhooksErrors, ThrowOnError, "data"> {
@@ -11768,7 +11809,7 @@ export class Integrations {
   /**
    * List the organization's integration connections
    *
-   * Requires `integrations:read`. Searched by integration id. Secrets are never returned.
+   * Requires `integrations:read`. Searched by integration id, and filtered to the integrations `integrationId` names. Secrets are never returned.
    */
   public static listConnections<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -11776,6 +11817,7 @@ export class Integrations {
       pageSize?: number;
       search?: string;
       sort?: "integrationId" | "-integrationId" | "createdAt" | "-createdAt";
+      integrationId?: string | Array<string>;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListConnectionsResponses, ListConnectionsErrors, ThrowOnError, "data"> {
@@ -11788,6 +11830,7 @@ export class Integrations {
             { in: "query", key: "pageSize" },
             { in: "query", key: "search" },
             { in: "query", key: "sort" },
+            { in: "query", key: "integrationId" },
           ],
         },
       ],

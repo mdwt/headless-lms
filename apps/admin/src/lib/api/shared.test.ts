@@ -24,7 +24,7 @@ describe("toQuery", () => {
           page: 2,
           pageSize: 10,
           search: "emma",
-          sort: [{ id: "invitedAt", desc: false }],
+          sort: [{ id: "items", desc: false }],
           filters: { status: ["active", "invited"] },
         },
         ["status"],
@@ -35,7 +35,7 @@ describe("toQuery", () => {
       pageSize: 10,
       search: "emma",
       sort: undefined,
-      status: "active,invited",
+      status: ["active", "invited"],
     });
   });
 });

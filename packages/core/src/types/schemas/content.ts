@@ -900,6 +900,8 @@ export const memberEventsQuerySchema = z
   .object({
     page: z.number().int().min(1),
     pageSize: z.number().int().min(1),
+    search: z.string().optional(),
+    sort: eventSortSchema.optional(),
     when: z.enum(['upcoming', 'past']).optional(),
     attending: z.boolean().optional(),
   })

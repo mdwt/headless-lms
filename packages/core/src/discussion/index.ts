@@ -60,6 +60,8 @@ export type {
   PostReactions,
   MessageReactions,
   CommunitySummary,
+  ModeratedCommunitySummary,
+  ModerationSummary,
   CommunitySpaceCounter,
   FlaggedMessage,
   ModerationChat,

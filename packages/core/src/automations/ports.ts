@@ -27,6 +27,7 @@ import type {
   Delivery,
   NotificationCategory,
   NotificationFilter,
+  NotificationListPage,
   RecipientList,
   ScheduledAutomation,
   StoredNotification,
@@ -144,7 +145,7 @@ export interface UnreadCounts {
 export interface NotificationsService {
   list(
     filter: NotificationFilter,
-    page: { page: number; pageSize: number },
+    page: NotificationListPage,
     actor: MemberActor,
   ): Promise<NotificationPage>;
   get(notificationId: string, actor: MemberActor): Promise<ListedNotification | null>;
@@ -237,7 +238,7 @@ export interface AutomationsRepository {
     orgId: string,
     userId: string,
     filter: NotificationFilter,
-    page: { page: number; pageSize: number },
+    page: NotificationListPage,
   ): Promise<NotificationPage>;
   findNotification(
     orgId: string,

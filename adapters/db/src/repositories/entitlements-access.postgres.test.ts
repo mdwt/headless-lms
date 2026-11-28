@@ -277,6 +277,24 @@ describe.skipIf(!url)("access resolution on Postgres", () => {
     await content.updateCommunity(org, items.community, { status: "published" });
   });
 
+  it("counts the people holding a community the way the content_access view does", async () => {
+    const viewed = async (communityId: string) =>
+      Number(
+        (
+          await pool.query<{ n: string }>(
+            "select count(distinct org_user_id) as n from content_access where org_id = $1 and content_id = $2",
+            [org, communityId],
+          )
+        ).rows[0]?.n ?? 0,
+      );
+    for (const communityId of [items.community, items.inBundle, items.draft]) {
+      await expect(service.countCommunityMembers(communityId, system)).resolves.toBe(
+        await viewed(communityId),
+      );
+    }
+    expect(await service.countCommunityMembers(items.community, system)).toBeGreaterThan(0);
+  });
+
   it("counts no grant of another organization, even to the same ids", async () => {
     const elsewhere = genId("organization");
     await addOrg(elsewhere);

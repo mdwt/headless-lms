@@ -13,14 +13,9 @@ import { SettingsSection } from "@/components/forms/settings-section";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { useRemoteOptions } from "@/components/ui/use-remote-options";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { RolePicker, type PickedRole } from "@/components/role-picker";
 import type { OrgRole } from "@/lib/api/types";
+import { GIVABLE_ORG_ROLES } from "@/lib/org-roles";
 
 import { searchOwnershipCandidatesAction, transferOwnershipAction } from "../team/actions";
 
@@ -31,13 +26,7 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
-export function TransferOwnership({
-  roles,
-  defaultRoleKey,
-}: {
-  roles: OrgRole[];
-  defaultRoleKey: string;
-}) {
+export function TransferOwnership({ defaultRole }: { defaultRole: OrgRole | null }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [confirming, setConfirming] = useState<FormValues | null>(null);
@@ -47,8 +36,9 @@ export function TransferOwnership({
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { newOwnerOrgUserId: "", previousOwnerRoleKey: defaultRoleKey },
+    defaultValues: { newOwnerOrgUserId: "", previousOwnerRoleKey: defaultRole?.key ?? "" },
   });
+  const [pickedRole, setPickedRole] = useState<PickedRole | null>(defaultRole);
 
   const [picking, setPicking] = useState(false);
   const candidates = useRemoteOptions(
@@ -63,7 +53,12 @@ export function TransferOwnership({
   );
 
   const newOwner = confirming ? candidates.optionFor(confirming.newOwnerOrgUserId) : undefined;
-  const nextRole = roles.find((r) => r.key === confirming?.previousOwnerRoleKey);
+  const nextRole =
+    pickedRole?.key === confirming?.previousOwnerRoleKey
+      ? pickedRole
+      : defaultRole?.key === confirming?.previousOwnerRoleKey
+        ? defaultRole
+        : undefined;
 
   function transfer() {
     if (!confirming) return;
@@ -128,21 +123,17 @@ export function TransferOwnership({
                 required
                 error={errors.previousOwnerRoleKey?.message}
               >
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <SelectTrigger
-                    id="previous-owner-role"
-                    aria-invalid={!!errors.previousOwnerRoleKey}
-                  >
-                    <SelectValue placeholder="Select a role" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {roles.map((r) => (
-                      <SelectItem key={r.key} value={r.key}>
-                        {r.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <RolePicker
+                  id="previous-owner-role"
+                  query={GIVABLE_ORG_ROLES}
+                  value={field.value}
+                  current={defaultRole}
+                  onChange={(role) => {
+                    setPickedRole(role);
+                    field.onChange(role.key);
+                  }}
+                  aria-invalid={!!errors.previousOwnerRoleKey}
+                />
               </Field>
             )}
           />

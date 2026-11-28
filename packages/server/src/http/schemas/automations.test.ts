@@ -77,8 +77,9 @@ describe('automation and webhook list queries', () => {
     });
     expect(WebhooksQuery.safeParse({ trigger: 'entitlement.created' }).success).toBe(false);
     expect(
-      WebhooksQuery.parse({ event: 'entitlement.created, entitlement.deleted,entitlement.created' })
-        .event,
+      WebhooksQuery.parse({
+        event: ['entitlement.created', 'entitlement.deleted', 'entitlement.created'],
+      }).event,
     ).toEqual(['entitlement.created', 'entitlement.deleted']);
   });
 });

@@ -37,10 +37,10 @@ export const EntitlementsQuery = ListQuery.extend({
     ),
   status: anyOf(EntitlementStatus)
     .optional()
-    .describe('Comma-separated for several, e.g. `active,expired`'),
-  source: anyOf(z.string().max(100))
+    .describe('Repeat the parameter for several, e.g. `status=active&status=expired`'),
+  source: anyOf(z.string().min(1).max(100))
     .optional()
-    .describe('Comma-separated for several, e.g. `manual,import`'),
+    .describe('Repeat the parameter for several, e.g. `source=manual&source=import`'),
   /** Scope to a single student (used by the student detail view). */
   orgUserId: z.string().optional(),
   /** Scope to a single piece of content. */

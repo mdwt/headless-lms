@@ -23,7 +23,7 @@ export async function studentsRoutes(app: FastifyInstance, container: Container)
       operationId: 'listStudents',
       tags: ['People'],
       summary: 'List students',
-      description: `Requires \`people:read\`, and \`access:read\` with \`withoutAccessTo\`. People whose org role is Member, invited ones included, with the roles they hold on content items. Paged, searched by name or email, and sorted by name, email, join date, last activity, average progress or number of grants. 400 for an unknown sort; 404 when \`withoutAccessTo\` names no product.`,
+      description: `Requires \`people:read\`; with \`withoutAccessTo\`, requires \`access:read\` on that product instead. People whose org role is Member, invited ones included, with the roles they hold on content items. Paged, searched by name or email, and sorted by name, email, join date, last activity, average progress or number of grants. 400 for an unknown sort; 404 when \`withoutAccessTo\` names no product.`,
       querystring: StudentsQuery,
       response: { 200: StudentsPage, ...refusals(400, 403, 404) },
     },

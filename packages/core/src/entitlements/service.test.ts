@@ -156,6 +156,7 @@ function fakeRepo(
     claimNotice: vi.fn().mockResolvedValue(true),
     communityMemberIds: vi.fn().mockResolvedValue([]),
     grantedOrgUserIds: vi.fn().mockResolvedValue([]),
+    countGrantHolders: vi.fn().mockResolvedValue(3),
     lockCapacity: vi.fn().mockResolvedValue(undefined),
     listSpaceMembersFor: vi.fn().mockResolvedValue([]),
     ...rest,
@@ -1592,6 +1593,19 @@ describe('permission checks', () => {
     expect(repo.list).toHaveBeenCalledTimes(1);
   });
 
+  it('lists the grants of a product with access:read on that product only', async () => {
+    const { svc } = build();
+    const reader = actorWith({ orgId: 'org-1', content: { dl_1: ['access:read'] } });
+    const query = { page: 1, pageSize: 20 };
+    await expect(svc.list({ ...query, contentId: 'dl_1' }, reader)).resolves.toMatchObject({
+      total: 1,
+    });
+    await expect(svc.list({ ...query, contentId: 'dl_2' }, reader)).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    await expect(svc.list(query, reader)).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
   it('names the people on grant rows only for an actor who may see them', async () => {
     const { svc, people } = build();
     const query = { page: 1, pageSize: 20 };
@@ -1944,6 +1958,23 @@ describe('holders passed to the repository', () => {
     await svc.grantedOrgUserIds('org-1', 'crs_1');
     expect(content.findBundleItems).toHaveBeenCalledWith('org-1', { contentIds: ['crs_1'] });
     expect(repo.grantedOrgUserIds).toHaveBeenCalledWith('org-1', ['crs_1', 'bnd_1']);
+  });
+
+  it('counts the people holding a community, through its bundles too, with access:read on it', async () => {
+    const content = fakeContent({
+      listCommunitiesWithBundles: vi
+        .fn()
+        .mockResolvedValue([
+          { orgId: 'org-1', id: 'cmy_1', status: 'draft', bundleIds: ['bnd_1'] },
+        ]),
+    });
+    const { svc, repo } = build(fakeRepo(), content);
+    const reader = actorWith({ orgId: 'org-1', content: { cmy_1: ['access:read'] } });
+    await expect(svc.countCommunityMembers('cmy_1', reader)).resolves.toBe(3);
+    expect(repo.countGrantHolders).toHaveBeenCalledWith('org-1', ['cmy_1', 'bnd_1']);
+    await expect(svc.countCommunityMembers('cmy_2', reader)).rejects.toBeInstanceOf(ForbiddenError);
+    vi.mocked(content.listCommunitiesWithBundles).mockResolvedValue([]);
+    await expect(svc.countCommunityMembers('cmy_1', reader)).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('lists the published communities a grant opens, directly or through its bundle', async () => {

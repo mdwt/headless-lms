@@ -25,7 +25,6 @@ export type Module = z.infer<typeof Module>;
 export const ModuleList = z.array(Module);
 export type ModuleList = z.infer<typeof ModuleList>;
 
-/** A page of a course's activities, each with the stable file URLs of the files it links, in course order. */
 export const ActivitiesPage = paginated(Activity);
 export type ActivitiesPage = z.infer<typeof ActivitiesPage>;
 

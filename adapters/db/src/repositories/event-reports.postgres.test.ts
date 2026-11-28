@@ -254,6 +254,37 @@ describe.skipIf(!url)("event reports on Postgres", () => {
     expect(one.rows).toEqual([hidden, upcoming]);
   });
 
+  it("searches a member's events by title and sorts them by title or start", async () => {
+    const all = reader(people.ben, [], true);
+    const calls = await member.events(org, { ...page, search: "CALL" }, all, now);
+    expect(calls).toMatchObject({ rows: [canceled], total: 1 });
+    const byTitle = await member.events(org, { ...page, sort: "title" }, all, now);
+    expect(byTitle.rows).toEqual([canceled, upcoming, hidden]);
+    const byTitleDesc = await member.events(org, { ...page, sort: "-title" }, all, now);
+    expect(byTitleDesc.rows).toEqual([hidden, upcoming, canceled]);
+    const latestFirst = await member.events(org, { ...page, sort: "-startsAt" }, all, now);
+    expect(latestFirst.rows).toEqual([canceled, upcoming, hidden]);
+    const none = await member.events(org, { ...page, search: "100%" }, all, now);
+    expect(none).toMatchObject({ rows: [], total: 0 });
+  });
+
+  it("orders the member attendee list by a given people order and newest first", async () => {
+    const named = await member.eventAttendees(org, upcoming, {
+      page: 1,
+      pageSize: 20,
+      sort: "-name",
+      people: [people.tom, people.olivia, people.ben],
+    });
+    expect(named).toMatchObject({ total: 2 });
+    expect(named.rows.map((row) => row.orgUserId)).toEqual([people.tom, people.olivia]);
+    const newest = await member.eventAttendees(org, upcoming, {
+      page: 1,
+      pageSize: 2,
+      sort: "-grantedAt",
+    });
+    expect(newest.rows.map((row) => row.orgUserId)).toEqual([people.olivia, people.tom]);
+  });
+
   it("counts the published events that have not ended in the org overview", async () => {
     await expect(admin.overview(org)).resolves.toMatchObject({ upcomingEvents: 2 });
   });

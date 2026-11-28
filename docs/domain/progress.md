@@ -39,6 +39,8 @@ Progress is measured against the course's current published structure, so adding
 
 Lessons completed counts only published lessons, so it follows structure too. Progress listens for courses' lesson updated, lesson deleted and module deleted events and recounts the course records they affect: a lesson that is unpublished or deleted stops counting for the students who completed it, and one that is published again counts again. A recount changes neither last activity nor completion.
 
+A report and a recount of the same course never overlap. A report holds the course shared for its transaction and reads the course's lessons after taking it; a recount holds it alone and reads the lessons after taking it, so it waits for the reports under way and the reports that start meanwhile wait for it. Whichever finishes last counts against the lessons as they are then.
+
 ## Boundaries
 
 1. **progress → courses** — progress references the lessons and assessments it tracks and reads the current structure to derive percentage; courses owns that structure and knows nothing of progress.

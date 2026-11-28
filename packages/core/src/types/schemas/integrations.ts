@@ -31,6 +31,7 @@ export const connectionsQuerySchema = z
     pageSize: z.number().int().min(1),
     search: z.string().optional(),
     sort: connectionSortSchema.optional(),
+    integrationId: z.array(z.string()).optional(),
   })
   .strict();
 export type ConnectionsQuery = z.infer<typeof connectionsQuerySchema>;

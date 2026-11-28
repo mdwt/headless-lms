@@ -18,10 +18,7 @@ export default async function GeneralSettingsPage() {
     <SettingsSurface>
       <GeneralView name={name} slug={slug} canEdit={permissions.has("organizations:write")} />
       {permissions.isOwner ? (
-        <TransferOwnership
-          roles={orgRoles}
-          defaultRoleKey={defaultOrgRole(orgRoles)?.key ?? orgRoles[0]?.key ?? ""}
-        />
+        <TransferOwnership defaultRole={defaultOrgRole(orgRoles) ?? orgRoles[0] ?? null} />
       ) : null}
     </SettingsSurface>
   );

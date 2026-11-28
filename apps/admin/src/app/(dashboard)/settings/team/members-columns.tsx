@@ -3,54 +3,41 @@
 import type { ColumnDef } from "@tanstack/react-table";
 
 import { NameAvatar } from "@/components/ui/avatar";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { RolePicker } from "@/components/role-picker";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { ItemRoleBadges, MemberStatusBadge, RoleBadge } from "@/components/status-badge";
 import { ColumnHeader } from "@/components/data-table/column-header";
 import { RowActions } from "@/components/data-table/row-actions";
 import { fullName, personLines, relativeTime } from "@/lib/format";
 import type { Member, OrgRole } from "@/lib/api/types";
+import { GIVABLE_ORG_ROLES } from "@/lib/org-roles";
 
 function RoleCell({
   member,
   editable,
-  roles,
-  team,
   onChange,
 }: {
   member: Member;
   editable: boolean;
-  roles: OrgRole[];
-  team: boolean;
-  onChange: (member: Member, roleKey: string) => void;
+  onChange: (member: Member, role: Pick<OrgRole, "key" | "name" | "team">) => void;
 }) {
-  if (!editable || roles.length === 0) {
-    return <RoleBadge name={member.orgRole.name} isOwner={member.isOwner} team={team} />;
+  if (!editable) {
+    return (
+      <RoleBadge name={member.orgRole.name} isOwner={member.isOwner} team={member.orgRole.team} />
+    );
   }
 
   return (
-    <Select value={member.orgRole.key} onValueChange={(roleKey) => onChange(member, roleKey)}>
-      <SelectTrigger
-        size="sm"
-        className="w-[11rem]"
-        aria-label={`Change org role for ${fullName(member)}`}
-      >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {roles.map((r) => (
-          <SelectItem key={r.key} value={r.key}>
-            {r.name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <RolePicker
+      query={GIVABLE_ORG_ROLES}
+      value={member.orgRole.key}
+      current={{ ...member.orgRole, description: "" }}
+      onChange={(role) => {
+        if (role.key !== member.orgRole.key) onChange(member, role);
+      }}
+      className="h-8 w-[11rem]"
+      aria-label={`Change org role for ${fullName(member)}`}
+    />
   );
 }
 
@@ -59,8 +46,6 @@ export function memberColumns({
   canInvite,
   canRemove,
   currentUserEmail,
-  roles,
-  teamRoleKeys,
   onRemove,
   onChangeRole,
   onResend,
@@ -72,10 +57,8 @@ export function memberColumns({
   /** Matched on rather than an id: `Member.id` is the org_users row, while the
    *  session carries the auth account id — the two never compare equal. */
   currentUserEmail: string;
-  roles: OrgRole[];
-  teamRoleKeys: Set<string>;
   onRemove: (member: Member) => void;
-  onChangeRole: (member: Member, roleKey: string) => void;
+  onChangeRole: (member: Member, role: Pick<OrgRole, "key" | "name" | "team">) => void;
   onResend: (member: Member) => void;
   onCancelInvite: (member: Member) => void;
 }): ColumnDef<Member, unknown>[] {
@@ -113,8 +96,6 @@ export function memberColumns({
           <RoleCell
             member={m}
             editable={canSetRole && !m.isOwner && !isSelf(m)}
-            roles={roles}
-            team={teamRoleKeys.has(m.orgRole.key)}
             onChange={onChangeRole}
           />
         );
@@ -142,7 +123,6 @@ export function memberColumns({
       id: "invitedAt",
       accessorKey: "invitedAt",
       header: ({ column }) => <ColumnHeader column={column} title="Invited" />,
-      enableSorting: false,
       cell: ({ row }) => (
         <span className="text-ink-3">
           {row.original.status === "invited" ? relativeTime(row.original.invitedAt) : "—"}

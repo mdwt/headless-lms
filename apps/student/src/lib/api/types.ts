@@ -22,7 +22,6 @@ export type CourseSummary = CoursesPage["rows"][number];
 export type OutlineModule = GetMemberCourseOutlineResponse[number];
 export type Activity = GetMemberCourseActivityResponse;
 
-/** One page of an activity's comments as the learner may see them. */
 export type ActivityCommentsPage = ListActivityCommentsResponse;
 export type CommentsConfig = GetActivityCommentSettingsResponse;
 export type CommentSummary = GetActivityCommentSummaryResponse;

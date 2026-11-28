@@ -71,9 +71,12 @@ type TeamRecord = {
 function teamSource(orgId: string, scope: TeamScope): SQL {
   const invitedIds = scope.invited.map((row) => row.orgUserId);
   const invitedRoles = scope.invited.map((row) => row.roleKey);
+  const invitedAt = scope.invited.map((row) => row.invitedAt.toISOString());
   return sql`
-    invited (org_user_id, role_key) as (
-      select * from unnest(${textArray(invitedIds)}, ${textArray(invitedRoles)})
+    invited (org_user_id, role_key, invited_at) as (
+      select ids.org_user_id, ids.role_key, ids.invited_at::timestamptz
+      from unnest(${textArray(invitedIds)}, ${textArray(invitedRoles)}, ${textArray(invitedAt)})
+        as ids(org_user_id, role_key, invited_at)
     ),
     held as (
       select ra.org_user_id,
@@ -166,6 +169,8 @@ export async function findTeam(
         return sql`ou.status ${way}, ${query.people ? sql`named.position, ` : sql``}ou.id ${way}`;
       case "joinedAt":
         return sql`case when ou.status = 'active' then ou.created_at end ${way} nulls last, ou.id ${way}`;
+      case "invitedAt":
+        return sql`i.invited_at ${way} nulls last, ou.id ${way}`;
       default:
         return query.people ? sql`named.position` : sql`ou.id ${way}`;
     }

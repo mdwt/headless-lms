@@ -23,6 +23,7 @@ import {
   resendInviteAction,
   setOrgRoleAction,
 } from "./actions";
+import { searchRolesAction } from "../roles/actions";
 
 const STATUS_FACETS = [
   { label: "Active", value: "active" },
@@ -37,16 +38,14 @@ function MembersTableInner({
   rows,
   total,
   params,
-  roles,
+  readsRoles,
   givableRoles,
-  teamRoleKeys,
 }: {
   rows: Member[];
   total: number;
   params: ListParams;
-  roles: OrgRole[];
+  readsRoles: boolean;
   givableRoles: OrgRole[];
-  teamRoleKeys: string[];
 }) {
   const router = useRouter();
   const user = useCurrentUser();
@@ -66,21 +65,20 @@ function MembersTableInner({
   const [removeTarget, setRemoveTarget] = useState<Member | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Member | null>(null);
 
-  const orgRoles = givableRoles;
-  const teamKeys = useMemo(() => new Set(teamRoleKeys), [teamRoleKeys]);
   const canWrite = permissions.has("people:write");
-  const canSetRole = canWrite && orgRoles.length > 0;
-  const canInvite = canWrite && orgRoles.length > 0;
+  const canSetRole = canWrite && readsRoles;
+  const canInvite = canWrite && givableRoles.length > 0;
   const canRemove = permissions.has("people:delete");
 
   const onChangeRole = useCallback(
-    (member: Member, roleKey: string) => {
-      const next = orgRoles.find((r) => r.key === roleKey);
-      if (!next) return;
+    (member: Member, next: Pick<OrgRole, "key" | "name" | "team">) => {
       startTransition(async () => {
-        applyOptimistic({ id: member.id, orgRole: { key: next.key, name: next.name } });
+        applyOptimistic({
+          id: member.id,
+          orgRole: { key: next.key, name: next.name, team: next.team },
+        });
         try {
-          await setOrgRoleAction(member.id, roleKey);
+          await setOrgRoleAction(member.id, next.key);
           toast.success("Org role updated", {
             description: `${fullName(member)} is now ${next.name}`,
           });
@@ -89,7 +87,7 @@ function MembersTableInner({
         }
       });
     },
-    [applyOptimistic, orgRoles],
+    [applyOptimistic],
   );
 
   const onResend = useCallback((member: Member) => {
@@ -142,14 +140,12 @@ function MembersTableInner({
         canInvite: canWrite,
         canRemove,
         currentUserEmail: user.email,
-        roles: orgRoles,
-        teamRoleKeys: teamKeys,
         onRemove: setRemoveTarget,
         onChangeRole,
         onResend,
         onCancelInvite: setCancelTarget,
       }),
-    [canSetRole, canWrite, canRemove, user.email, orgRoles, teamKeys, onChangeRole, onResend],
+    [canSetRole, canWrite, canRemove, user.email, onChangeRole, onResend],
   );
 
   return (
@@ -166,12 +162,17 @@ function MembersTableInner({
         getRowId={(m) => m.id}
         searchPlaceholder="Search by name or email…"
         facets={[
-          ...(roles.length > 0
+          ...(readsRoles
             ? [
                 {
                   columnId: "roleKey",
                   title: "Org role",
-                  options: roles.map((r) => ({ label: r.name, value: r.key })),
+                  options: [],
+                  load: async (search: string) =>
+                    (await searchRolesAction({}, search)).map((r) => ({
+                      label: r.name,
+                      value: r.key,
+                    })),
                 },
               ]
             : []),
@@ -198,7 +199,7 @@ function MembersTableInner({
       />
 
       {canInvite ? (
-        <InviteDialog open={inviteOpen} onOpenChange={setInviteOpen} roles={orgRoles} />
+        <InviteDialog open={inviteOpen} onOpenChange={setInviteOpen} roles={givableRoles} />
       ) : null}
 
       <ConfirmDialog
@@ -238,9 +239,8 @@ export function MembersTable(props: {
   rows: Member[];
   total: number;
   params: ListParams;
-  roles: OrgRole[];
+  readsRoles: boolean;
   givableRoles: OrgRole[];
-  teamRoleKeys: string[];
 }) {
   // `useDataTable` reads `useSearchParams()`, which requires a Suspense boundary.
   return (

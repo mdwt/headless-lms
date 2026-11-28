@@ -265,7 +265,7 @@ export interface RoleHoldersPageQuery {
 
 export interface TeamScope {
   memberRoleKey: string;
-  invited: { orgUserId: string; roleKey: string }[];
+  invited: { orgUserId: string; roleKey: string; invitedAt: Date }[];
   roleKeys?: string[] | undefined;
   statuses?: OrgUserStatus[] | undefined;
 }

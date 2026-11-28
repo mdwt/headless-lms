@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { adaptCourse } from "./adapt";
-import { resumeLesson } from "./progress";
+import { neighbourLessonIds, resumeLesson } from "./progress";
 import type { Course as WireCourse, OutlineModule } from "./api/types";
 
 const AT = "2026-11-01T09:00:00.000Z";
@@ -86,5 +86,22 @@ describe("resumeLesson", () => {
 
   it("is nothing for a course without lessons", () => {
     expect(resumeLesson(adaptCourse(wire, [module("m1", 0, [])]), {})).toBeUndefined();
+  });
+});
+
+describe("neighbourLessonIds", () => {
+  const course = adaptCourse(wire, outline);
+
+  it("is the next and the previous lesson, across modules", () => {
+    expect(neighbourLessonIds(course, "a2")).toEqual(["a3", "a1"]);
+  });
+
+  it("is only the lesson that exists at either end of the course", () => {
+    expect(neighbourLessonIds(course, "a1")).toEqual(["a2"]);
+    expect(neighbourLessonIds(course, "a3")).toEqual(["a2"]);
+  });
+
+  it("is nothing for a lesson not in the course", () => {
+    expect(neighbourLessonIds(course, "missing")).toEqual([]);
   });
 });

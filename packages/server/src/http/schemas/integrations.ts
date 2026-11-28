@@ -8,7 +8,7 @@ import {
   connectionSortSchema,
   jsonRecordSchema,
 } from '@headless-lms/core/schemas';
-import { ListQuery, paginated } from './shared.js';
+import { anyOf, ListQuery, paginated } from './shared.js';
 
 /** An action an integration can be invoked with; schemas are JSON Schema. */
 export const IntegrationActionInfo = z.object({
@@ -38,6 +38,11 @@ export type Connection = z.infer<typeof Connection>;
 
 export const ConnectionsQuery = ListQuery.extend({
   sort: connectionSortSchema.optional().describe('Default `integrationId`'),
+  integrationId: anyOf(z.string().min(1).max(200))
+    .optional()
+    .describe(
+      'Only the connections to these integrations; repeat the parameter for several, e.g. `integrationId=slack&integrationId=hubspot`',
+    ),
 });
 export type ConnectionsQuery = z.infer<typeof ConnectionsQuery>;
 

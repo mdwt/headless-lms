@@ -100,6 +100,25 @@ describe('member event routes', () => {
     );
   });
 
+  it('reads search and sort from the query and refuses a sort outside the set', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/member/events?search=call&sort=-title',
+    });
+    expect(res.statusCode).toBe(200);
+    expect(member.listEvents).toHaveBeenLastCalledWith(
+      { page: 1, pageSize: 20, search: 'call', sort: '-title' },
+      JAMES,
+    );
+    for (const url of [
+      '/api/member/events?sort=name',
+      '/api/member/events/evn_1/attendees?sort=email',
+      '/api/member/events/evn_1/attendees?limit=5',
+    ]) {
+      expect((await app.inject({ method: 'GET', url })).statusCode, url).toBe(400);
+    }
+  });
+
   it('asks for an event on every attendee route, so another id answers 404', async () => {
     const calls = [
       {

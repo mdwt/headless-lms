@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { Field } from "@/components/forms/field";
 import { Input } from "@/components/ui/input";
+import { useBundleTitles } from "@/components/use-bundle-titles";
 import { Combobox } from "@/components/ui/combobox";
 import { useRemoteOptions } from "@/components/ui/use-remote-options";
 import { grantTargetOf, grantTargetValue } from "@/lib/api/compose";
@@ -96,6 +97,8 @@ export function GrantAccessDialog({
     open,
   );
 
+  const bundleTitles = useBundleTitles(useWatch({ control, name: "contentId" }));
+
   const onSubmit = handleSubmit((values) => {
     const input = {
       orgUserId: studentId,
@@ -131,7 +134,13 @@ export function GrantAccessDialog({
           control={control}
           name="contentId"
           render={({ field }) => (
-            <Field id="contentId" label="Content" required error={errors.contentId?.message}>
+            <Field
+              id="contentId"
+              label="Content"
+              required
+              error={errors.contentId?.message}
+              hint={bundleTitles}
+            >
               <Combobox
                 id="contentId"
                 value={field.value}

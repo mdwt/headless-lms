@@ -12,6 +12,7 @@ import type {
   DownloadView,
   EventAttendee,
   EventAttendeeRow,
+  MemberEventAttendeesQuery,
   EventReader,
   MemberEvent,
   MemberEventSummary,
@@ -32,7 +33,7 @@ import type {
   CommunityNotificationSettingsView,
   OrgNotificationSettingsView,
 } from './model.js';
-import type { NotificationFilter } from '../../types/index.js';
+import type { NotificationFilter, NotificationListPage } from '../../types/index.js';
 import type { MemberActor } from '../../identity/index.js';
 import type { EventFaces } from '../events/index.js';
 
@@ -59,7 +60,7 @@ export interface MemberReportService {
   eventCalendar(eventId: string, actor: Actor): Promise<string>;
   eventAttendees(
     eventId: string,
-    query: { page: number; pageSize: number },
+    query: MemberEventAttendeesQuery,
     actor: Actor,
   ): Promise<Page<EventAttendee>>;
   directory(
@@ -71,7 +72,7 @@ export interface MemberReportService {
   communitySpace(communityId: string, spaceId: string, actor: Actor): Promise<CommunityHomeSpace>;
   notifications(
     filter: NotificationFilter,
-    page: { page: number; pageSize: number },
+    page: NotificationListPage,
     actor: MemberActor,
   ): Promise<NotificationsView>;
   notification(notificationId: string, actor: MemberActor): Promise<NotificationView>;
@@ -111,7 +112,7 @@ export interface MemberReportRepository {
   eventAttendees(
     orgId: string,
     eventId: string,
-    page: { page: number; pageSize: number },
+    query: MemberEventAttendeesQuery & { people?: string[] },
   ): Promise<Page<EventAttendeeRow>>;
   eventFaces(orgId: string, eventIds: string[], limit: number): Promise<Record<string, EventFaces>>;
   directEventGrants(orgId: string, orgUserId: string, eventIds: string[]): Promise<string[]>;

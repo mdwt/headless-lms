@@ -8,12 +8,30 @@ import { Content } from "@headless-lms/sdk";
 import { authHeaders } from "@/lib/api/server-call";
 import type { Bundle, BundleItem } from "@/lib/api/types";
 
-export async function bundleItemsAction(bundleId: string): Promise<BundleItem[]> {
-  const page = await Content.listBundleItems(
-    { bundleId, page: 1, pageSize: 100 },
+const BUNDLE_ITEMS_PAGE = 100;
+
+export async function bundleItemsAction(
+  bundleId: string,
+  page: number,
+): Promise<{ rows: BundleItem[]; more: boolean }> {
+  const found = await Content.listBundleItems(
+    { bundleId, page, pageSize: BUNDLE_ITEMS_PAGE },
     await authHeaders(),
   );
-  return page.rows;
+  return { rows: found.rows, more: found.total > page * BUNDLE_ITEMS_PAGE };
+}
+
+export async function bundleItemTitlesAction(
+  bundleId: string,
+): Promise<{ titles: string[]; more: boolean }> {
+  const page = await Content.listBundleItems(
+    { bundleId, page: 1, pageSize: 20 },
+    await authHeaders(),
+  );
+  return {
+    titles: page.rows.flatMap((item) => (item.title ? [item.title] : [])),
+    more: page.total > page.rows.length,
+  };
 }
 
 function revalidateBundles(): void {

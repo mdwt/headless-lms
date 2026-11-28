@@ -12,6 +12,8 @@ import { Field } from "@/components/forms/field";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Combobox } from "@/components/ui/combobox";
+import { useRemoteOptions } from "@/components/ui/use-remote-options";
 import {
   Select,
   SelectContent,
@@ -21,7 +23,7 @@ import {
 } from "@/components/ui/select";
 import type { ApiKeyRole } from "@/lib/api/types";
 
-import { createApiKeyAction } from "./actions";
+import { createApiKeyAction, searchApiKeyRolesAction } from "./actions";
 
 const FORM_ID = "create-api-key-form";
 
@@ -52,6 +54,17 @@ export function CreateApiKeyDialog({
   roles: ApiKeyRole[];
 }) {
   const router = useRouter();
+  const [picking, setPicking] = useState(false);
+  const roleOptions = useRemoteOptions(
+    async (search) =>
+      (await searchApiKeyRolesAction(search)).map((r) => ({
+        value: r.key,
+        label: r.name,
+        role: r,
+      })),
+    picking,
+    roles.map((r) => ({ value: r.key, label: r.name, role: r })),
+  );
   const [pending, startTransition] = useTransition();
   const [createdKey, setCreatedKey] = useState<string | null>(null);
 
@@ -159,22 +172,23 @@ export function CreateApiKeyDialog({
               required
               error={errors.role?.message}
               hint={
-                roles.find((r) => r.key === field.value)?.description ||
+                roleOptions.optionFor(field.value)?.role.description ||
                 "The key holds this role's permissions, never more than you hold."
               }
             >
-              <Select value={field.value} onValueChange={field.onChange}>
-                <SelectTrigger id="api-key-role" aria-invalid={!!errors.role}>
-                  <SelectValue placeholder="Select a role" />
-                </SelectTrigger>
-                <SelectContent>
-                  {roles.map((r) => (
-                    <SelectItem key={r.key} value={r.key}>
-                      {r.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Combobox
+                id="api-key-role"
+                value={field.value}
+                onValueChange={field.onChange}
+                options={roleOptions.options}
+                onSearch={roleOptions.onSearch}
+                searching={roleOptions.searching}
+                onOpenChange={setPicking}
+                placeholder="Select a role"
+                searchPlaceholder="Search roles…"
+                emptyText="No roles match"
+                aria-invalid={!!errors.role}
+              />
             </Field>
           )}
         />

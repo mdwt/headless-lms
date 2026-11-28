@@ -399,6 +399,24 @@ describe('AdminReportService', () => {
     );
   });
 
+  it('lists grant candidates for a product to someone with access:read on that product only', async () => {
+    const { svc, repo } = build();
+    const instructor = actorWith({
+      orgId: 'org_1',
+      content: { crs_1: ['courses:read', 'progress:read', 'access:read'] },
+    });
+    await expect(
+      svc.listStudents({ ...PAGE, withoutAccessTo: 'crs_1' }, instructor),
+    ).resolves.toMatchObject({ total: 1 });
+    expect(vi.mocked(repo.listStudents).mock.lastCall?.[1]).toMatchObject({
+      withoutAccessTo: 'crs_1',
+    });
+    await expect(
+      svc.listStudents({ ...PAGE, withoutAccessTo: 'crs_2' }, instructor),
+    ).rejects.toThrow(ForbiddenError);
+    await expect(svc.listStudents(PAGE, instructor)).rejects.toThrow(ForbiddenError);
+  });
+
   it('lists the people who hold a community with access:read, each member team or not on that community', async () => {
     const { svc } = build();
     const page = await svc.communityMembers('cmy_1', PAGE, actorWith({ org: ['access:read'] }));
@@ -406,6 +424,15 @@ describe('AdminReportService', () => {
       { id: 'ou_emma', team: true, roleName: 'Community lead' },
       { id: 'ou_oliver', team: false, roleName: null },
     ]);
+  });
+
+  it("lists a community's members with access:read on that community only", async () => {
+    const { svc } = build();
+    const reader = actorWith({ orgId: 'org_1', content: { cmy_1: ['access:read'] } });
+    await expect(svc.communityMembers('cmy_1', PAGE, reader)).resolves.toMatchObject({
+      total: 2,
+    });
+    await expect(svc.communityMembers('cmy_2', PAGE, reader)).rejects.toThrow(ForbiddenError);
   });
 
   it('marks the community members who open every space', async () => {

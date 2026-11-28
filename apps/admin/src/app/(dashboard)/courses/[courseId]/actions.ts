@@ -199,8 +199,8 @@ async function courseActivities(
 
 /**
  * Duplicate a course by composing existing endpoints: create the course, copy
- * its settings and thumbnail, then recreate every module and activity in
- * course order (activities carry their settings blob and asset links verbatim).
+ * its settings and thumbnail, then recreate every module and activity in seq
+ * order (activities carry their settings blob and asset links verbatim).
  */
 export async function duplicateCourseAction(courseId: string): Promise<Course> {
   const headers = await authHeaders();

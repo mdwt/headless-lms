@@ -17,6 +17,10 @@ export default async function AppsPage({
   });
 
   const { rows, total } = await serverApi.listApps(params);
+  const apps =
+    total <= rows.length
+      ? rows
+      : (await serverApi.listApps({ page: 1, pageSize: Math.min(total, 100) })).rows;
 
-  return <AppsTable rows={rows} total={total} params={params} apps={rows} />;
+  return <AppsTable rows={rows} total={total} params={params} apps={apps} />;
 }

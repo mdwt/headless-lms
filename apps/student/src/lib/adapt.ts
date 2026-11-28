@@ -1,4 +1,3 @@
-// Maps the member wire types → the presentational view-model.
 import type {
   ActivitySettings,
   CourseSummary,

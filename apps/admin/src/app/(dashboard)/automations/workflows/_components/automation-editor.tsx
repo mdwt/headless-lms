@@ -17,7 +17,6 @@ import type {
   AutomationAction,
   AutomationTriggerInfo,
   AvailableAction,
-  IntegrationConnection,
 } from "@/lib/api/types";
 
 import { createAutomationAction, deleteAutomationAction, updateAutomationAction } from "../actions";
@@ -41,12 +40,10 @@ export function AutomationEditor({
   automation,
   triggers,
   availableActions,
-  connections,
 }: {
   automation: Automation | null;
   triggers: AutomationTriggerInfo[];
   availableActions: AvailableAction[];
-  connections: IntegrationConnection[];
 }) {
   const router = useRouter();
   const permissions = usePermissions();
@@ -274,7 +271,6 @@ export function AutomationEditor({
             selection={selection}
             triggers={triggers}
             availableActions={availableActions}
-            connections={connections}
             defs={defs}
             onTriggersChange={setTriggers}
             onActionTypeChange={changeActionType}

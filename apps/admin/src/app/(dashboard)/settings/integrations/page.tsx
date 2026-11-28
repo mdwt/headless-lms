@@ -1,24 +1,30 @@
 import { requirePermission } from "@/lib/auth/server-permissions";
 import { serverApi } from "@/lib/api/server";
+import { parseListParams } from "@/lib/table/parse-list-params";
 
 import { IntegrationsView } from "./integrations-view";
 
-// Integrations page: what this deployment supports (from the plugin registry)
-// merged with the org's connections. Fetches server-side, renders the client view.
-export default async function IntegrationsPage() {
-  // Start both fetches immediately, await the manager gate, then the data —
-  // the API round-trips run in parallel instead of sequentially.
-  await requirePermission("integrations:read");
-  const dataPromise = Promise.all([
-    serverApi.listAvailableIntegrations(),
-    serverApi.listConnections(),
-  ]);
-  const [available, connections] = await dataPromise;
+const PAGE_SIZE = 20;
 
-  const rows = available.map((integration) => ({
+export default async function IntegrationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  await requirePermission("integrations:read");
+  const [available, sp] = await Promise.all([serverApi.listAvailableIntegrations(), searchParams]);
+  const params = parseListParams(sp, { pageSize: PAGE_SIZE });
+  const start = (params.page - 1) * params.pageSize;
+  const shown = available.slice(start, start + params.pageSize);
+  const connections =
+    shown.length > 0
+      ? (await serverApi.listConnections(shown.map((integration) => integration.id))).rows
+      : [];
+
+  const rows = shown.map((integration) => ({
     integration,
-    connection: connections.rows.find((c) => c.integrationId === integration.id) ?? null,
+    connection: connections.find((c) => c.integrationId === integration.id) ?? null,
   }));
 
-  return <IntegrationsView rows={rows} />;
+  return <IntegrationsView rows={rows} total={available.length} pageSize={params.pageSize} />;
 }

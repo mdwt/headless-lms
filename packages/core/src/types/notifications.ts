@@ -142,6 +142,13 @@ export interface NotificationFilter {
   unread?: boolean;
 }
 
+export interface NotificationListPage {
+  page: number;
+  pageSize: number;
+  search?: string | undefined;
+  sort?: 'createdAt' | '-createdAt' | undefined;
+}
+
 export interface RecipientList {
   type: string;
   scope: Scope;

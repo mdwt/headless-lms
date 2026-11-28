@@ -76,7 +76,20 @@ export const MemberModerationItem = moderationItem(commentAuthorSchema);
 export const MemberModerationItemsPage = paginated(MemberModerationItem);
 
 export const CommunitySummary = z.object({
-  spaces: z.number().int().describe('Spaces in the community.'),
+  spaces: z
+    .number()
+    .int()
+    .nullable()
+    .describe(
+      'Spaces in the community. Null unless you hold `communities:read` or `communities:moderate` on it.',
+    ),
+  members: z
+    .number()
+    .int()
+    .nullable()
+    .describe(
+      'People with active access to the community, directly or through a bundle. Null unless you hold `access:read` on it.',
+    ),
   moderation: z
     .object({
       spaces: z
@@ -97,4 +110,15 @@ export const CommunitySummary = z.object({
     .describe(
       'Null unless you hold `communities:moderate` on the community and are a member of it.',
     ),
+});
+
+export const ModerationSummary = z.object({
+  communities: z
+    .array(
+      CommunitySummary.extend({
+        communityId: z.string(),
+        title: z.string(),
+      }),
+    )
+    .describe('Each community you moderate and are a member of, by title.'),
 });

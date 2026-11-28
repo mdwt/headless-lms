@@ -1,5 +1,5 @@
 // integrations — Drizzle repository (implements the core outbound port).
-import { and, asc, count, desc, eq, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, type SQL } from "drizzle-orm";
 import type { DbExecutor } from "../client.js";
 import type {
   Connection,
@@ -81,6 +81,9 @@ export class DrizzleConnectionsRepository implements ConnectionsRepository {
     const search = query.search?.trim();
     if (search) {
       conditions.push(contains(connections.integrationId, search));
+    }
+    if (query.integrationId) {
+      conditions.push(inArray(connections.integrationId, query.integrationId));
     }
     const where = and(...conditions);
     const { field, direction } = parseSort(query.sort ?? "integrationId");

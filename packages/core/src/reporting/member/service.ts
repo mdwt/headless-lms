@@ -30,6 +30,7 @@ import { channelOrder } from '../../shared/notification-categories.js';
 import type {
   NotificationCategory,
   NotificationFilter,
+  NotificationListPage,
   StoredSetting,
   SubjectRef,
 } from '../../types/index.js';
@@ -48,6 +49,7 @@ import type {
   DownloadView,
   EventAttendee,
   MemberEvent,
+  MemberEventAttendeesQuery,
   MemberEventSummary,
   MemberEventsQuery,
   MemberCoursesQuery,
@@ -67,6 +69,7 @@ import type {
   SettingsChannelView,
 } from './model.js';
 import type { MemberReportRepository, MemberReportService } from './ports.js';
+import { parseSort } from '../../types/schemas/shared.js';
 import { eventCalendar } from './calendar.js';
 import {
   attendeeFace,
@@ -314,7 +317,7 @@ export class MemberReportServiceImpl implements MemberReportService {
 
   async notifications(
     filter: NotificationFilter,
-    page: { page: number; pageSize: number },
+    page: NotificationListPage,
     actor: MemberActor,
   ): Promise<NotificationsView> {
     const listed = await this.notificationList.list(filter, page, actor);
@@ -703,19 +706,41 @@ export class MemberReportServiceImpl implements MemberReportService {
 
   async eventAttendees(
     eventId: string,
-    query: { page: number; pageSize: number },
+    query: MemberEventAttendeesQuery,
     actor: Actor,
   ): Promise<Page<EventAttendee>> {
     actor.permissions.require('events:read', eventId);
     if (!(await this.content.findEvent(eventId, this.system(actor)))) {
       throw new NotFoundError('Event', eventId);
     }
-    const page = await this.repo.eventAttendees(actor.orgId, eventId, query);
-    const persons = await peopleById(
-      this.people,
-      actor.orgId,
-      page.rows.map((row) => row.orgUserId),
-    );
+    const orgId = actor.orgId;
+    const { field, direction } = parseSort(query.sort ?? 'grantedAt');
+    const search = query.search?.trim().toLowerCase() || undefined;
+    const ordered =
+      search || field === 'name'
+        ? await this.people.listOrgUserIds(orgId, {
+            search,
+            sort: direction === 'desc' ? '-displayName' : 'displayName',
+          })
+        : undefined;
+    const searched = search && ordered ? await peopleById(this.people, orgId, ordered) : undefined;
+    const people =
+      searched && ordered
+        ? ordered.filter((id) => shownName(searched.get(id))?.toLowerCase().includes(search!))
+        : ordered;
+    const page = await this.repo.eventAttendees(orgId, eventId, {
+      page: query.page,
+      pageSize: query.pageSize,
+      ...(query.sort && { sort: query.sort }),
+      ...(people && { people }),
+    });
+    const persons =
+      searched ??
+      (await peopleById(
+        this.people,
+        orgId,
+        page.rows.map((row) => row.orgUserId),
+      ));
     return {
       ...page,
       rows: page.rows.map((row) =>

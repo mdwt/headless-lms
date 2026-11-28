@@ -17,13 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { peopleOptions } from "@/components/people-options";
 import { useRemoteOptions } from "@/components/ui/use-remote-options";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { RolePicker, type PickedRole } from "@/components/role-picker";
 import type { ContentType, OrgRole } from "@/lib/api/types";
 
 import {
@@ -176,6 +170,7 @@ export function ItemRolesPanel({
           open={giving}
           onOpenChange={setGiving}
           contentId={contentId}
+          contentType={contentType}
           contentNoun={contentNoun}
           community={community}
           roles={roles}
@@ -203,6 +198,7 @@ function GiveRoleDialog({
   open,
   onOpenChange,
   contentId,
+  contentType,
   contentNoun,
   community,
   roles,
@@ -210,13 +206,16 @@ function GiveRoleDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   contentId: string;
+  contentType: ContentType;
   contentNoun: string;
   community: boolean;
   roles: OrgRole[];
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const defaults: FormValues = { orgUserId: "", roleKey: roles[0]?.key ?? "" };
+  const firstRole = roles[0] ?? null;
+  const [picked, setPicked] = useState<PickedRole | null>(firstRole);
+  const defaults: FormValues = { orgUserId: "", roleKey: firstRole?.key ?? "" };
 
   const {
     control,
@@ -226,8 +225,8 @@ function GiveRoleDialog({
   } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: defaults });
 
   useEffect(() => {
-    if (open) reset({ orgUserId: "", roleKey: roles[0]?.key ?? "" });
-  }, [open, reset, roles]);
+    if (open) reset({ orgUserId: "", roleKey: firstRole?.key ?? "" });
+  }, [open, reset, firstRole]);
 
   const people = useRemoteOptions(
     async (search) => peopleOptions(await searchPeopleAction(search)),
@@ -291,20 +290,25 @@ function GiveRoleDialog({
               label="Role"
               required
               error={errors.roleKey?.message}
-              hint={roles.find((r) => r.key === field.value)?.description || undefined}
+              hint={
+                (picked?.key === field.value
+                  ? picked.description
+                  : firstRole?.key === field.value
+                    ? firstRole.description
+                    : null) || undefined
+              }
             >
-              <Select value={field.value} onValueChange={field.onChange}>
-                <SelectTrigger id="item-role-role" aria-invalid={!!errors.roleKey}>
-                  <SelectValue placeholder="Select a role" />
-                </SelectTrigger>
-                <SelectContent>
-                  {roles.map((r) => (
-                    <SelectItem key={r.key} value={r.key}>
-                      {r.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <RolePicker
+                id="item-role-role"
+                query={{ level: contentType, givable: "true" }}
+                value={field.value}
+                current={firstRole}
+                onChange={(role) => {
+                  setPicked(role);
+                  field.onChange(role.key);
+                }}
+                aria-invalid={!!errors.roleKey}
+              />
             </Field>
           )}
         />

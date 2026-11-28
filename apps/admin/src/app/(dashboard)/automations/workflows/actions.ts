@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { Automations, Integrations } from "@headless-lms/sdk";
 
 import { authHeaders } from "@/lib/api/server-call";
-import type { Automation, AutomationAction } from "@/lib/api/types";
+import type { Automation, AutomationAction, IntegrationConnection } from "@/lib/api/types";
 
 export interface SaveAutomationInput {
   name: string;
@@ -46,4 +46,14 @@ export async function invokeConnectionActionAction(
     await authHeaders(),
   );
   return output;
+}
+
+export async function findConnectionAction(
+  integrationId: string,
+): Promise<IntegrationConnection | null> {
+  const page = await Integrations.listConnections(
+    { page: 1, pageSize: 1, integrationId: [integrationId] },
+    await authHeaders(),
+  );
+  return page.rows[0] ?? null;
 }

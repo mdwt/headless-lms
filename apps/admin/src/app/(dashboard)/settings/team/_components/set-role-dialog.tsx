@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -8,14 +8,9 @@ import { toast } from "sonner";
 
 import { FormDialog } from "@/components/forms/form-dialog";
 import { Field } from "@/components/forms/field";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { RolePicker, type PickedRole } from "@/components/role-picker";
 import type { OrgRole } from "@/lib/api/types";
+import { GIVABLE_ORG_ROLES } from "@/lib/org-roles";
 import { setOrgRoleAction } from "../actions";
 
 const FORM_ID = "set-org-role-form";
@@ -36,6 +31,8 @@ export function SetRoleDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const [pending, startTransition] = useTransition();
+  const current = roles.find((r) => r.key === person?.roleKey) ?? null;
+  const [picked, setPicked] = useState<PickedRole | null>(current);
   const {
     control,
     handleSubmit,
@@ -52,7 +49,8 @@ export function SetRoleDialog({
 
   const onSubmit = handleSubmit((values) => {
     if (!person) return;
-    const next = roles.find((r) => r.key === values.roleKey);
+    const next =
+      picked?.key === values.roleKey ? picked : current?.key === values.roleKey ? current : null;
     startTransition(async () => {
       try {
         await setOrgRoleAction(person.id, values.roleKey);
@@ -91,20 +89,25 @@ export function SetRoleDialog({
               label="Org role"
               required
               error={errors.roleKey?.message}
-              hint={roles.find((r) => r.key === field.value)?.description || undefined}
+              hint={
+                (picked?.key === field.value
+                  ? picked.description
+                  : current?.key === field.value
+                    ? current.description
+                    : null) || undefined
+              }
             >
-              <Select value={field.value} onValueChange={field.onChange}>
-                <SelectTrigger id="set-org-role" aria-invalid={!!errors.roleKey}>
-                  <SelectValue placeholder="Select a role" />
-                </SelectTrigger>
-                <SelectContent>
-                  {roles.map((r) => (
-                    <SelectItem key={r.key} value={r.key}>
-                      {r.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <RolePicker
+                id="set-org-role"
+                query={GIVABLE_ORG_ROLES}
+                value={field.value}
+                current={current}
+                onChange={(role) => {
+                  setPicked(role);
+                  field.onChange(role.key);
+                }}
+                aria-invalid={!!errors.roleKey}
+              />
             </Field>
           )}
         />

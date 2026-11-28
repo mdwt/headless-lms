@@ -1,7 +1,7 @@
 import { NotFoundError } from '../../shared/errors.js';
 import { noopLogger } from '../../shared/logger.js';
 import type { Logger } from '../../shared/ports.js';
-import type { NotificationFilter } from '../../types/index.js';
+import type { NotificationFilter, NotificationListPage } from '../../types/index.js';
 import type { MemberActor } from '../../identity/index.js';
 import type {
   AutomationsRepository,
@@ -30,7 +30,7 @@ export class NotificationsServiceImpl implements NotificationsService {
 
   list(
     filter: NotificationFilter,
-    page: { page: number; pageSize: number },
+    page: NotificationListPage,
     actor: MemberActor,
   ): Promise<NotificationPage> {
     return this.repo.listNotifications(actor.orgId, actor.userId, filter, page);

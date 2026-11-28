@@ -21,6 +21,7 @@ export function CurriculumSidebar({
   isNarrow,
   onToggleModule,
   onSelectLesson,
+  onPrefetchLesson,
   onClose,
 }: {
   course: Course;
@@ -32,6 +33,7 @@ export function CurriculumSidebar({
   isNarrow: boolean;
   onToggleModule: (moduleId: string) => void;
   onSelectLesson: (lessonId: string) => void;
+  onPrefetchLesson: (lessonId: string) => void;
   onClose: () => void;
 }) {
   const width = sidebarStyle === "compact" ? 308 : 340;
@@ -140,6 +142,7 @@ export function CurriculumSidebar({
                           sequentialLocking,
                         )}
                         onSelect={() => onSelectLesson(lesson.id)}
+                        onIntent={() => onPrefetchLesson(lesson.id)}
                       />
                     );
                   })}
@@ -161,6 +164,7 @@ function LessonRow({
   isDone,
   locked,
   onSelect,
+  onIntent,
 }: {
   lesson: Lesson;
   number: string;
@@ -169,6 +173,7 @@ function LessonRow({
   isDone: boolean;
   locked: boolean;
   onSelect: () => void;
+  onIntent: () => void;
 }) {
   const Icon = LESSON_ICON;
   const showNumber = sidebarStyle === "numbered";
@@ -187,6 +192,8 @@ function LessonRow({
     <button
       type="button"
       onClick={onSelect}
+      onPointerEnter={locked ? undefined : onIntent}
+      onFocus={locked ? undefined : onIntent}
       disabled={locked}
       className={cn(
         "flex w-full items-center gap-[11px] rounded-[9px] text-left",

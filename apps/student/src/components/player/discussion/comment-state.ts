@@ -17,6 +17,7 @@ export interface CommentsPanelState {
   status: CommentsStatus;
   config: CommentsConfig | null;
   comments: CommentView[];
+  posted: string[];
   count: number;
   nextPage: number | null;
   loadingMore: boolean;
@@ -28,6 +29,7 @@ export const initialCommentsState: CommentsPanelState = {
   status: "loading",
   config: null,
   comments: [],
+  posted: [],
   count: 0,
   nextPage: null,
   loadingMore: false,
@@ -43,7 +45,7 @@ export type CommentsAction =
       page: ActivityCommentsPage;
     }
   | { kind: "loadingMore" }
-  | { kind: "more"; page: ActivityCommentsPage }
+  | { kind: "more"; summary: CommentSummary; page: ActivityCommentsPage }
   | { kind: "failed"; message: string }
   | { kind: "inserted"; comment: CommentView }
   | { kind: "replaced"; id: string; comment: CommentView }
@@ -80,6 +82,7 @@ export function commentsReducer(
         status: off ? "off" : "ready",
         config,
         comments: page.rows,
+        posted: [],
         count: summary.comments,
         nextPage: nextPageOf(page),
         loadingMore: false,
@@ -89,10 +92,21 @@ export function commentsReducer(
     case "loadingMore":
       return { ...state, loadingMore: true };
     case "more": {
-      const known = new Set(state.comments.map((c) => c.id));
+      const incoming = new Set(action.page.rows.map((c) => c.id));
+      const posted = state.posted.filter((id) => !incoming.has(id));
+      const waiting = new Set(posted);
+      const kept = state.comments.filter((c) => !incoming.has(c.id));
+      const isWaiting = (c: CommentView) =>
+        waiting.has(c.id) || (c.parentId !== null && waiting.has(c.parentId));
       return {
         ...state,
-        comments: [...state.comments, ...action.page.rows.filter((c) => !known.has(c.id))],
+        comments: [
+          ...kept.filter((c) => !isWaiting(c)),
+          ...action.page.rows,
+          ...kept.filter(isWaiting),
+        ],
+        posted,
+        count: action.summary.comments,
         nextPage: nextPageOf(action.page),
         loadingMore: false,
         error: null,
@@ -109,6 +123,10 @@ export function commentsReducer(
       return {
         ...state,
         comments: [...state.comments, action.comment],
+        posted:
+          action.comment.parentId === null && state.nextPage !== null
+            ? [...state.posted, action.comment.id]
+            : state.posted,
         count: state.count + 1,
         error: null,
       };
@@ -167,6 +185,17 @@ export function groupComments(comments: CommentView[]): CommentNode[] {
   return roots
     .filter((c) => c.status !== "removed" || (byParent.get(c.id)?.length ?? 0) > 0)
     .map((comment) => ({ comment, replies: byParent.get(comment.id) ?? [] }));
+}
+
+export function splitThread(
+  nodes: CommentNode[],
+  posted: string[],
+): { loaded: CommentNode[]; posted: CommentNode[] } {
+  const waiting = new Set(posted);
+  return {
+    loaded: nodes.filter((node) => !waiting.has(node.comment.id)),
+    posted: nodes.filter((node) => waiting.has(node.comment.id)),
+  };
 }
 
 export interface CommentPermissions {

@@ -34,7 +34,9 @@ export const ItemRole = z.object({
 });
 
 export const Member = OrgUserProfileSchema.extend({
-  orgRole: RoleRef,
+  orgRole: RoleRef.extend({
+    team: z.boolean().describe('Whether the org role is a team role'),
+  }),
   isOwner: z.boolean(),
   items: z.array(ItemRole),
   status: MemberStatus,
@@ -49,12 +51,14 @@ export const MembersQuery = ListQuery.extend({
     .describe(
       'Sort field, `-` for descending. Defaults to `name`. People without a name sort last; on `joinedAt`, invited people sort last.',
     ),
-  roleKey: anyOf(z.string().max(100))
+  roleKey: anyOf(z.string().min(1).max(100))
     .optional()
-    .describe('People holding any of these roles, on the org or on an item, comma-separated'),
+    .describe(
+      'People holding any of these roles, on the org or on an item; repeat the parameter for several',
+    ),
   status: anyOf(MemberStatus)
     .optional()
-    .describe('Comma-separated for several, e.g. `active,invited`'),
+    .describe('Repeat the parameter for several, e.g. `status=active&status=invited`'),
 });
 export type MembersQuery = z.infer<typeof MembersQuery>;
 

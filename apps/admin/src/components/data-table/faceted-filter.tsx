@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Check, ListFilter } from "lucide-react";
 import type { Column } from "@tanstack/react-table";
 
@@ -7,7 +8,9 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useRemoteOptions } from "@/components/ui/use-remote-options";
 
 export interface FacetOption {
   label: string;
@@ -18,16 +21,28 @@ export interface FacetOption {
 export function FacetedFilter<TData, TValue>({
   column,
   title,
-  options,
+  options: fixed,
+  load,
 }: {
   column?: Column<TData, TValue>;
   title: string;
   options: FacetOption[];
+  load?: (search: string) => Promise<FacetOption[]>;
 }) {
   const selected = new Set((column?.getFilterValue() as string[]) ?? []);
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const remote = useRemoteOptions(load ?? (async () => fixed), open && load !== undefined);
+  const found = load ? remote.options : fixed;
+  const picked = load
+    ? [...selected]
+        .filter((value) => !found.some((option) => option.value === value))
+        .map((value) => remote.optionFor(value) ?? { value, label: value })
+    : [];
+  const options = [...picked, ...found];
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
@@ -47,7 +62,25 @@ export function FacetedFilter<TData, TValue>({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-52 p-1" align="start">
+        {load ? (
+          <Input
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              remote.onSearch(event.target.value);
+            }}
+            placeholder={`Search ${title.toLowerCase()}…`}
+            aria-label={`Search ${title.toLowerCase()}`}
+            className="mb-1 h-8"
+          />
+        ) : null}
         <div role="listbox" aria-label={title} className="flex flex-col">
+          {load && remote.searching && found.length === 0 ? (
+            <p className="px-2 py-1.5 text-sm text-ink-3">Searching…</p>
+          ) : null}
+          {load && !remote.searching && options.length === 0 ? (
+            <p className="px-2 py-1.5 text-sm text-ink-3">No matches</p>
+          ) : null}
           {options.map((option) => {
             const isSelected = selected.has(option.value);
             return (

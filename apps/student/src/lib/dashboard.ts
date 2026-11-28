@@ -1,5 +1,3 @@
-// Courses-page derivation. Pure functions over the server-fetched course list,
-// plus the URL vocabulary the toolbar writes into.
 import type { CourseSummaryVM } from "./types";
 import type { CourseSummary } from "./api/types";
 import { adaptCourseSummary } from "./adapt";

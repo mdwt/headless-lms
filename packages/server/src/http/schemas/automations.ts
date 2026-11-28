@@ -49,10 +49,10 @@ export const AutomationsQuery = ListQuery.extend({
     ),
   kind: AutomationKind.optional(),
   enabled: z.stringbool().optional().describe('`true` for enabled ones only, `false` for disabled'),
-  trigger: anyOf(z.string().max(200))
+  trigger: anyOf(z.string().min(1).max(200))
     .optional()
     .describe(
-      'Only the ones with any of these triggers, comma-separated, e.g. `entitlement.created,message.sent`',
+      'Only the ones with any of these triggers; repeat the parameter for several, e.g. `trigger=entitlement.created&trigger=message.sent`',
     ),
 });
 export type AutomationsQuery = z.infer<typeof AutomationsQuery>;
@@ -94,7 +94,7 @@ export const AutomationRunsQuery = PageQuery.extend({
   sort: automationRunSortSchema.optional().describe('Default `-startedAt`'),
   status: anyOf(AutomationRunStatus)
     .optional()
-    .describe('Comma-separated for several, e.g. `completed,failed`'),
+    .describe('Repeat the parameter for several, e.g. `status=completed&status=failed`'),
 });
 export type AutomationRunsQuery = z.infer<typeof AutomationRunsQuery>;
 
@@ -109,10 +109,10 @@ export const WebhooksQuery = ListQuery.extend({
     .optional()
     .describe('Default `-createdAt`. `events` sorts by the number of events.'),
   enabled: z.stringbool().optional().describe('`true` for enabled ones only, `false` for disabled'),
-  event: anyOf(z.string().max(200))
+  event: anyOf(z.string().min(1).max(200))
     .optional()
     .describe(
-      'Only the ones sent for any of these events, comma-separated, e.g. `entitlement.created,entitlement.deleted`',
+      'Only the ones sent for any of these events; repeat the parameter for several, e.g. `event=entitlement.created&event=entitlement.deleted`',
     ),
 });
 export type WebhooksQuery = z.infer<typeof WebhooksQuery>;

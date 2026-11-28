@@ -4,7 +4,6 @@ import { serverApi } from "@/lib/api/server";
 import type { ContentType } from "@/lib/api/types";
 import { requirePermission } from "@/lib/auth/server-permissions";
 import { personLines } from "@/lib/format";
-import { ROLE_CATALOGUE_SIZE } from "@/lib/org-roles";
 import { parseListParams, type SearchParamsInput } from "@/lib/table/parse-list-params";
 
 import { ItemRolesPanel } from "./item-roles-panel";
@@ -28,9 +27,7 @@ export async function ItemRolesSection({
   const [page, roles] = await Promise.all([
     serverApi.rolesOn(contentId, params),
     permissions.has("roles:read")
-      ? serverApi
-          .listRoles({ level: contentType, givable: "true", pageSize: ROLE_CATALOGUE_SIZE })
-          .then((roles) => roles.rows)
+      ? serverApi.listRoles({ level: contentType, givable: "true" }).then((roles) => roles.rows)
       : Promise.resolve([]),
   ]);
   const rows = page.rows.map((a) => ({

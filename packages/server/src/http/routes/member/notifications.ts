@@ -33,17 +33,17 @@ export async function memberNotificationRoutes(
     schema: {
       operationId: 'listMemberNotifications',
       tags,
-      summary: 'List your notifications, newest first, with the unread count of the same filters',
+      summary: 'List your notifications, with the unread count of the same filters',
       description:
-        'For any member of the organization. Filters combine with AND; the values of one filter combine with OR, and `includeOrg=true` with `communityId` adds the org list, so one query reads a community with the course and account notifications. 400 for `includeOrg` without `communityId` or with `scope`. Each notification carries the current titles, names and excerpts of what it refers to; a subject or parent you can no longer open, or that was deleted, is null. `display` is the text stored when it was sent.',
+        'For any member of the organization. Filters combine with AND; the values of one filter combine with OR, and `includeOrg=true` with `communityId` adds the org list, so one query reads a community with the course and account notifications. `search` matches the text stored when it was sent (names, titles, excerpts). Newest first unless `sort=createdAt`. 400 for `includeOrg` without `communityId` or with `scope`. Each notification carries the current titles, names and excerpts of what it refers to; a subject or parent you can no longer open, or that was deleted, is null. `display` is the text stored when it was sent.',
       querystring: NotificationListQuery,
       response: { 200: NotificationsPage, ...refusals(400, 403) },
     },
     handler: async (req) => {
-      const { page, pageSize, ...filter } = req.query;
+      const { page, pageSize, search, sort, ...filter } = req.query;
       return container.reporting.member.notifications(
         filter,
-        { page, pageSize },
+        { page, pageSize, ...(search && { search }), ...(sort && { sort }) },
         await memberOf(req),
       );
     },

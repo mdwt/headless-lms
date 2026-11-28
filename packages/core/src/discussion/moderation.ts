@@ -22,13 +22,17 @@ import type {
   ModerationItemRef,
   ModerationItemsQuery,
   ModerationService,
+  ModerationSummary,
   PostService,
 } from './ports.js';
 import type { Page } from './types.js';
 
 export type ModerationServiceParams = {
   repo: DiscussionRepository;
-  access: Pick<CommunityAccess, 'isCommunityMember' | 'openSpaceIds'>;
+  access: Pick<
+    CommunityAccess,
+    'isCommunityMember' | 'openSpaceIds' | 'openCommunityIds' | 'countCommunityMembers'
+  >;
   spaces: CommunitySpaceCounter;
   posts: Pick<PostService, 'moderationPosts'>;
   chats: Pick<ChatService, 'flaggedMessages'>;
@@ -89,11 +93,46 @@ export class ModerationServiceImpl implements ModerationService {
   }
 
   async communitySummary(communityId: string, actor: Actor): Promise<CommunitySummary> {
-    const [spaces, moderation] = await Promise.all([
-      this.spaces.countSpaces(communityId, actor),
+    const reads =
+      actor.permissions.has('communities:read', communityId) ||
+      actor.permissions.has('communities:moderate', communityId);
+    const counts = actor.permissions.has('access:read', communityId);
+    if (!reads && !counts) {
+      throw new ForbiddenError(
+        'You need communities:read, communities:moderate or access:read on this community',
+      );
+    }
+    const [spaces, members, moderation] = await Promise.all([
+      reads ? this.spaces.countSpaces(communityId, actor) : null,
+      counts ? this.access.countCommunityMembers(communityId, actor) : null,
       this.moderationCounts(communityId, actor),
     ]);
-    return { spaces, moderation };
+    return { spaces, members, moderation };
+  }
+
+  async summary(actor: Actor): Promise<ModerationSummary> {
+    const moderated = (await this.access.openCommunityIds(actor)).filter((id) =>
+      actor.permissions.has('communities:moderate', id),
+    );
+    if (moderated.length === 0) {
+      return { communities: [] };
+    }
+    const [titles, summaries] = await Promise.all([
+      this.spaces.listContentTitles(actor.orgId, { ids: moderated, type: ['community'] }),
+      Promise.all(moderated.map((id) => this.communitySummary(id, actor))),
+    ]);
+    const titleOf = new Map(titles.map((row) => [row.id, row.title]));
+    return {
+      communities: moderated
+        .map((communityId, index) => ({
+          communityId,
+          title: titleOf.get(communityId) ?? '',
+          ...summaries[index]!,
+        }))
+        .sort(
+          (a, b) => a.title.localeCompare(b.title) || a.communityId.localeCompare(b.communityId),
+        ),
+    };
   }
 
   private async moderationCounts(
@@ -193,82 +232,75 @@ export class ModerationServiceImpl implements ModerationService {
         ? this.authors.permissionsOfMany(orgId, people)
         : Promise.resolve(new Map<string, EffectivePermissions>()),
     ]);
-    const person = (orgUserId: string): P | null => {
+    const person = (orgUserId: string): P => {
       const record = records[orgUserId];
-      return record ? toPerson(record, permissions.get(orgUserId)) : null;
+      if (!record) {
+        throw new NotFoundError('Member', orgUserId);
+      }
+      return toPerson(record, permissions.get(orgUserId));
     };
     const flagsOf = (flags: RawFlag[]): ModerationFlag<P>[] =>
-      flags.flatMap((flag) => {
-        const flagger = person(flag.orgUserId);
-        return flagger
-          ? [{ id: flag.id, reason: flag.reason, createdAt: flag.createdAt, person: flagger }]
-          : [];
-      });
+      flags.map((flag) => ({
+        id: flag.id,
+        reason: flag.reason,
+        createdAt: flag.createdAt,
+        person: person(flag.orgUserId),
+      }));
     const postById = new Map(posts.map((post) => [post.id, post]));
     const commentById = new Map(comments.map((comment) => [comment.id, comment]));
     const messageById = new Map(messages.map((entry) => [entry.message.id, entry]));
-    const rows = page.rows.flatMap((row): ModerationItem<P>[] => {
-      if (row.kind === 'pending_post' || row.kind === 'flagged_post') {
-        const post = postById.get(row.id);
-        const author = post && person(post.orgUserId);
-        if (!post || !author) {
-          return [];
-        }
-        return [
-          {
+    const vanished = (row: ModerationItemRef) =>
+      row.kind === 'flagged_message'
+        ? !messageById.has(row.id)
+        : row.kind === 'flagged_comment'
+          ? !commentById.has(row.id)
+          : !postById.has(row.id);
+    const rows = page.rows
+      .filter((row) => !vanished(row))
+      .map((row): ModerationItem<P> => {
+        if (row.kind === 'pending_post' || row.kind === 'flagged_post') {
+          const post = postById.get(row.id)!;
+          return {
             kind: row.kind,
             spaceId: post.spaceId,
             createdAt: row.createdAt,
             post,
-            person: author,
+            person: person(post.orgUserId),
             flags:
               row.kind === 'flagged_post'
                 ? flagsOf(postFlags.filter((flag) => flag.postId === post.id))
                 : [],
-          },
-        ];
-      }
-      if (row.kind === 'flagged_comment') {
-        const comment = commentById.get(row.id);
-        const author = comment && person(comment.orgUserId);
-        if (!comment || !author || comment.postId === null || row.spaceId === null) {
-          return [];
+          };
         }
-        return [
-          {
+        if (row.kind === 'flagged_comment') {
+          const comment = commentById.get(row.id)!;
+          return {
             kind: row.kind,
             spaceId: row.spaceId,
             createdAt: row.createdAt,
             comment: {
               id: comment.id,
-              postId: comment.postId,
+              postId: row.postId,
               body: comment.body,
               status: comment.status,
               createdAt: comment.createdAt,
               updatedAt: comment.updatedAt,
             },
-            person: author,
+            person: person(comment.orgUserId),
             flags: flagsOf(commentFlags.filter((flag) => flag.commentId === comment.id)),
-          },
-        ];
-      }
-      const entry = messageById.get(row.id);
-      const sender = entry && person(entry.message.orgUserId);
-      if (!entry || !sender) {
-        return [];
-      }
-      return [
-        {
+          };
+        }
+        const entry = messageById.get(row.id)!;
+        return {
           kind: row.kind,
           spaceId: null,
           createdAt: row.createdAt,
           message: entry.message,
           chat: entry.chat,
-          person: sender,
+          person: person(entry.message.orgUserId),
           flags: flagsOf(entry.flags),
-        },
-      ];
-    });
+        };
+      });
     this.logger.debug('moderation items read', {
       orgId,
       communityId,

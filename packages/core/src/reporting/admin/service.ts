@@ -157,9 +157,10 @@ export class AdminReportServiceImpl implements AdminReportService {
   }
 
   async listStudents(query: StudentsQuery, actor: Actor): Promise<Page<Student>> {
-    actor.permissions.require('people:read');
     if (query.withoutAccessTo) {
-      actor.permissions.require('access:read');
+      actor.permissions.require('access:read', query.withoutAccessTo);
+    } else {
+      actor.permissions.require('people:read');
     }
     const orgId = actor.orgId;
     const [people, invitedTeam] = await Promise.all([
@@ -204,7 +205,7 @@ export class AdminReportServiceImpl implements AdminReportService {
     query: CommunityMembersQuery,
     actor: Actor,
   ): Promise<Page<CommunityMember>> {
-    actor.permissions.require('access:read');
+    actor.permissions.require('access:read', communityId);
     const orgId = actor.orgId;
     if (
       query.notInSpace &&

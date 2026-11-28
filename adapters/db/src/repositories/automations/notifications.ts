@@ -1,6 +1,7 @@
 import {
   and,
   arrayOverlaps,
+  asc,
   desc,
   eq,
   inArray,
@@ -20,11 +21,13 @@ import type {
 import type {
   Delivery,
   NotificationFilter,
+  NotificationListPage,
   StoredNotification,
   SubjectRef,
 } from "@headless-lms/core/types";
 import type { DbExecutor } from "../../client.js";
 import { notificationDeliveries, notifications } from "../../schema/automations.js";
+import { containsPattern } from "../contains.js";
 
 const n = notifications;
 const d = notificationDeliveries;
@@ -222,15 +225,24 @@ export async function listNotifications(
   orgId: string,
   userId: string,
   filter: NotificationFilter,
-  page: { page: number; pageSize: number },
+  page: NotificationListPage,
 ): Promise<NotificationPage> {
-  const where = and(...listed(orgId, userId, filter));
+  const term = page.search?.trim();
+  const where = and(
+    ...listed(orgId, userId, filter),
+    ...(term
+      ? [
+          sql`exists (select 1 from jsonb_each_text(${n.display}) shown where shown.value ilike ${containsPattern(term)} escape '\\')`,
+        ]
+      : []),
+  );
+  const way = page.sort === "createdAt" ? asc : desc;
   const [rows, counts] = await Promise.all([
     db
       .select()
       .from(n)
       .where(where)
-      .orderBy(desc(n.createdAt), desc(n.id))
+      .orderBy(way(n.createdAt), way(n.id))
       .limit(page.pageSize)
       .offset((page.page - 1) * page.pageSize),
     db

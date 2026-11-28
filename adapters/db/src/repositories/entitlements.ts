@@ -735,6 +735,16 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
     );
   }
 
+  async countGrantHolders(orgId: string, targetIds: string[]): Promise<number> {
+    const [row] = await this.db
+      .select({ total: sql<number>`count(distinct ${entitlements.orgUserId})::int` })
+      .from(entitlements)
+      .where(
+        and(eq(entitlements.orgId, orgId), grantIsActive(entitlements), targetAmong(targetIds)),
+      );
+    return Number(row?.total ?? 0);
+  }
+
   async grantedOrgUserIds(orgId: string, targetIds: string[]): Promise<string[]> {
     const rows = await this.db
       .selectDistinct({ orgUserId: entitlements.orgUserId })

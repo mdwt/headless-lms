@@ -49,6 +49,7 @@ export function Combobox({
   onSearch,
   searching,
   onOpenChange,
+  "aria-label": ariaLabel,
   "aria-invalid": ariaInvalid,
 }: {
   id?: string;
@@ -63,6 +64,7 @@ export function Combobox({
   onSearch?: (query: string) => void;
   searching?: boolean;
   onOpenChange?: (open: boolean) => void;
+  "aria-label"?: string;
   "aria-invalid"?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -103,6 +105,7 @@ export function Combobox({
         type="button"
         role="combobox"
         aria-expanded={open}
+        aria-label={ariaLabel}
         aria-invalid={ariaInvalid}
         disabled={disabled}
         className={cn(

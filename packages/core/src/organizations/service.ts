@@ -937,7 +937,9 @@ export class OrganizationServiceImpl implements OrganizationService {
       memberRoleKey: MEMBER_ROLE_KEY,
       invited: invitees.flatMap((orgUser) => {
         const invite = roleOfEmail.get(emails.get(orgUser.userId) ?? '');
-        return invite ? [{ orgUserId: orgUser.id, roleKey: invite.roleKey }] : [];
+        return invite
+          ? [{ orgUserId: orgUser.id, roleKey: invite.roleKey, invitedAt: invite.createdAt }]
+          : [];
       }),
       roleKeys: query.roleKey,
       statuses: query.status,
@@ -995,7 +997,11 @@ export class OrganizationServiceImpl implements OrganizationService {
           lastName: person.lastName,
           email: person.email,
           image: person.image,
-          orgRole: { key: orgRoleKey, name: nameOf(orgRoleKey) },
+          orgRole: {
+            key: orgRoleKey,
+            name: nameOf(orgRoleKey),
+            team: roles.get(orgRoleKey)?.team ?? false,
+          },
           isOwner: row.orgRoleKey === OWNER_ROLE_KEY,
           items: row.items.map((item) => ({
             ...item,

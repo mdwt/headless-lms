@@ -58,7 +58,7 @@ export async function integrationsRoutes(
       operationId: 'listConnections',
       tags,
       summary: "List the organization's integration connections",
-      description: `Requires \`integrations:read\`. Searched by integration id. Secrets are never returned.`,
+      description: `Requires \`integrations:read\`. Searched by integration id, and filtered to the integrations \`integrationId\` names. Secrets are never returned.`,
       querystring: ConnectionsQuery,
       response: { 200: ConnectionsPage, ...refusals(400, 403) },
     },

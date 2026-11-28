@@ -1,10 +1,6 @@
 // Discussion resource schemas. Comments attach to an activity; settings are
 // per course, with a per-activity override carried on the activity's own
 // settings blob rather than a resource of its own.
-//
-// The author is the org user's profile minus its email — learners read each
-// other's comments and the list must not be a directory of the cohort's
-// addresses. The staff-facing comment list carries the email on its author.
 import type { CommentSettings as DomainCommentSettings } from '@headless-lms/core/types';
 import {
   commentAuthorSchema,

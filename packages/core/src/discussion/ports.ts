@@ -118,8 +118,6 @@ export interface DiscussionService {
    *  carry the author's email and a removed comment's body. */
   listComments(query: ListCommentsQuery, actor: Actor): Promise<CommentsPage>;
 
-  /** Comments on the course's lessons per status, and those with an open
-   *  report. Needs `courses:moderate` on the course. */
   commentCounts(courseId: string, actor: Actor): Promise<CommentCounts>;
 
   setReaction(
@@ -170,6 +168,8 @@ export interface OpenableSpace {
 
 export interface CommunityAccess {
   isCommunityMember(communityId: string, actor: Actor): Promise<boolean>;
+  openCommunityIds(actor: Actor): Promise<string[]>;
+  countCommunityMembers(communityId: string, actor: Actor): Promise<number>;
   canOpenSpace(spaceId: string, actor: Actor): Promise<boolean>;
   canOpen(space: OpenableSpace, actor: Actor): Promise<boolean>;
   openSpaceIds(communityId: string, actor: Actor): Promise<string[]>;
@@ -577,8 +577,6 @@ export interface ModerationItemsQuery {
   kind?: ModerationItemKind | undefined;
 }
 
-/** What the moderation list reads: the community's flagged messages, and the
- *  posts and comments in `spaceIds`. */
 export interface ModerationItemsScope {
   page: number;
   pageSize: number;
@@ -590,12 +588,10 @@ export interface ModerationItemsScope {
   direction: 'asc' | 'desc';
 }
 
-export interface ModerationItemRef {
-  kind: ModerationItemKind;
-  id: string;
-  spaceId: string | null;
-  createdAt: Date;
-}
+export type ModerationItemRef =
+  | { kind: 'pending_post' | 'flagged_post'; id: string; spaceId: string; createdAt: Date }
+  | { kind: 'flagged_comment'; id: string; spaceId: string; postId: string; createdAt: Date }
+  | { kind: 'flagged_message'; id: string; spaceId: null; createdAt: Date };
 
 export interface ModerationFlag<P = Person> {
   id: string;
@@ -647,32 +643,44 @@ export interface SpaceModerationCounts {
 }
 
 export interface CommunitySummary {
-  spaces: number;
+  spaces: number | null;
+  members: number | null;
   moderation: {
     spaces: SpaceModerationCounts[];
     flaggedMessages: number;
   } | null;
 }
 
+export interface ModeratedCommunitySummary extends CommunitySummary {
+  communityId: string;
+  title: string;
+}
+
+export interface ModerationSummary {
+  communities: ModeratedCommunitySummary[];
+}
+
 export interface CommunitySpaceCounter {
   countSpaces(communityId: string, actor: Actor): Promise<number>;
+  listContentTitles(
+    orgId: string,
+    query: { ids?: string[]; type?: ('community' | 'course' | 'download' | 'event' | 'bundle')[] },
+  ): Promise<{ id: string; title: string }[]>;
 }
 
 export interface ModerationService {
-  /** The community's moderation items, oldest first by default: posts
-   *  awaiting review and posts, comments and messages with open flags. */
   listItems(
     communityId: string,
     query: ModerationItemsQuery,
     actor: Actor,
   ): Promise<Page<ModerationItem>>;
-  /** The same list as a member reads it: people without their email. */
   listMemberItems(
     communityId: string,
     query: ModerationItemsQuery,
     actor: Actor,
   ): Promise<Page<ModerationItem<CommentAuthor>>>;
   communitySummary(communityId: string, actor: Actor): Promise<CommunitySummary>;
+  summary(actor: Actor): Promise<ModerationSummary>;
 }
 
 export interface FlaggedMessage {
@@ -739,7 +747,6 @@ export interface PostService {
   getPost(postId: string, actor: Actor): Promise<PostView>;
   visible(postId: string, actor: Actor): Promise<{ post: Post; space: SpaceDetail }>;
   find(orgId: string, postId: string): Promise<Post | null>;
-  /** The posts of the community among `postIds`, as its moderator sees them. */
   moderationPosts(communityId: string, postIds: string[], actor: Actor): Promise<PostView[]>;
 }
 
@@ -899,8 +906,6 @@ export interface ChatService extends ChatLiveReads {
     query: Pick<FeedQuery, 'page' | 'pageSize'>,
     actor: Actor,
   ): Promise<Page<MessageView>>;
-  /** The messages of the community among `messageIds` that carry open flags,
-   *  each with its chat and flags, as its moderator sees them. */
   flaggedMessages(
     communityId: string,
     messageIds: string[],

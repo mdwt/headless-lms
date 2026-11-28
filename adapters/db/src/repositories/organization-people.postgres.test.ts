@@ -355,6 +355,8 @@ describe.skipIf(!url)("people through organizations on Postgres", () => {
     ]);
     await expect(ids({ sort: "joinedAt" })).resolves.toHaveLength(3);
     expect((await ids({ sort: "-joinedAt" })).at(-1)).toBe(isla!.orgUserId);
+    expect((await ids({ sort: "invitedAt" }))[0]).toBe(isla!.orgUserId);
+    expect((await ids({ sort: "-invitedAt" }))[0]).toBe(isla!.orgUserId);
     const second = await team({ page: 2, pageSize: 2, sort: "email" });
     expect(second.rows.map((row) => row.id)).toEqual([isla!.orgUserId]);
     expect(second.total).toBe(3);

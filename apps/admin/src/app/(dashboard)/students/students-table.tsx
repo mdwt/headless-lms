@@ -84,7 +84,7 @@ function StudentsTableInner({
     });
   }, []);
 
-  const canSetRole = canWrite && orgRoles.length > 0;
+  const canSetRole = canWrite && permissions.has("roles:read") && memberKey !== "";
   const canRemove = permissions.has("people:delete");
   const columns = useMemo(
     () =>

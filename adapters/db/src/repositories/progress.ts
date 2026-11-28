@@ -126,6 +126,15 @@ export class DrizzleProgressRepository implements ProgressRepository {
     return row ? toRecord(row) : null;
   }
 
+  async lockCourse(orgId: string, courseId: string, mode: "shared" | "exclusive"): Promise<void> {
+    const key = sql`hashtextextended(${orgId} || '/' || ${courseId}, 0)`;
+    await this.db.execute(
+      mode === "shared"
+        ? sql`select pg_advisory_xact_lock_shared(${key})`
+        : sql`select pg_advisory_xact_lock(${key})`,
+    );
+  }
+
   async recountCompletedActivities(
     orgId: string,
     courseId: string,

@@ -248,6 +248,39 @@ describe.skipIf(!url)("DrizzleAutomationsRepository on Postgres", () => {
     expect((await repo.listByOrg(other, { page: 1, pageSize: 10 })).total).toBe(0);
   });
 
+  it("searches workflows by trigger and action and webhooks by event", async () => {
+    const club = genId("organization");
+    await pool.query(
+      "insert into organizations (id, external_id, name, slug, owner_id) values ($1, $2, 'Search Club', $1, $3)",
+      [club, `ba_${club}`, sarah.user],
+    );
+    const granted = await repo.insert(club, {
+      ...workflow(["entitlement.created"]),
+      actions: [{ type: "addTag" as never, input: {} }],
+    });
+    const emailed = await repo.insert(club, workflow(["message.sent"]));
+    const hook = await repo.insert(club, {
+      ...workflow(["entitlement.deleted"]),
+      kind: "webhook",
+      name: "https://crm.example.com/hooks",
+      description: undefined,
+    });
+    const names = async (query: Parameters<typeof repo.listByOrg>[1]) =>
+      (await repo.listByOrg(club, query)).rows.map((row) => row.id).sort();
+    expect(await names({ page: 1, pageSize: 10, kind: "workflow", search: "ENTITLEMENT" })).toEqual(
+      [granted.id],
+    );
+    expect(await names({ page: 1, pageSize: 10, kind: "workflow", search: "sendemail" })).toEqual([
+      emailed.id,
+    ]);
+    expect(await names({ page: 1, pageSize: 10, kind: "webhook", search: "deleted" })).toEqual([
+      hook.id,
+    ]);
+    expect(await names({ page: 1, pageSize: 10, kind: "webhook", search: "sendEmail" })).toEqual(
+      [],
+    );
+  });
+
   it("filters automations by enabled state and trigger and sorts by trigger, steps and trigger count", async () => {
     const club = genId("organization");
     await pool.query(
@@ -431,6 +464,60 @@ describe.skipIf(!url)("DrizzleAutomationsRepository on Postgres", () => {
       communities: [],
     });
     expect((await repo.unreadCounts(org, sarah.user, [])).org).toBeGreaterThan(0);
+  });
+
+  it("searches the person's notifications by the text stored with them and sorts by date", async () => {
+    const tom = { user: genId("user") };
+    await pool.query("insert into users (id, email) values ($1, $2)", [
+      tom.user,
+      `${tom.user}@test`,
+    ]);
+    await pool.query("insert into org_users (org_id, id, user_id) values ($1, $2, $3)", [
+      org,
+      genId("orgUser"),
+      tom.user,
+    ]);
+    const rows = [
+      notification({
+        userId: tom.user,
+        display: { postTitle: "Sourdough 100% rye", authorName: "Emma" },
+        createdAt: new Date("2026-11-01T00:00:00Z"),
+      }),
+      notification({
+        userId: tom.user,
+        display: { postTitle: "Starter care", authorName: "Emma Stone" },
+        createdAt: new Date("2026-11-02T00:00:00Z"),
+      }),
+      notification({
+        userId: tom.user,
+        display: { postTitle: "Shaping", authorName: "Oliver" },
+        createdAt: new Date("2026-11-03T00:00:00Z"),
+      }),
+    ];
+    await repo.insertNotifications(org, rows, []);
+    const ids = (page: { items: { id: string }[] }) => page.items.map((item) => item.id);
+    const emma = await repo.listNotifications(
+      org,
+      tom.user,
+      {},
+      { page: 1, pageSize: 20, search: "emma" },
+    );
+    expect(emma).toMatchObject({ total: 2, unreadCount: 2 });
+    expect(ids(emma)).toEqual([rows[1]!.id, rows[0]!.id]);
+    const oldest = await repo.listNotifications(
+      org,
+      tom.user,
+      {},
+      { page: 1, pageSize: 20, sort: "createdAt" },
+    );
+    expect(ids(oldest)).toEqual(rows.map((row) => row.id));
+    const literal = await repo.listNotifications(
+      org,
+      tom.user,
+      {},
+      { page: 1, pageSize: 20, search: "100%" },
+    );
+    expect(ids(literal)).toEqual([rows[0]!.id]);
   });
 
   it("writes runs and automations in one transaction when bound to it", async () => {

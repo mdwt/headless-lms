@@ -17,15 +17,10 @@ export interface PickerPerson {
   email: string | null;
 }
 
-export interface PickerPeople {
-  team: PickerPerson[];
-  students: PickerPerson[];
-}
-
 export async function searchPeopleAction(
   search: string,
   withoutAccessTo?: string,
-): Promise<PickerPeople> {
+): Promise<PickerPerson[]> {
   const headers = await authHeaders();
   const query = {
     page: 1,
@@ -37,10 +32,11 @@ export async function searchPeopleAction(
     People.listTeam(query, headers),
     People.listStudents({ ...query, ...(withoutAccessTo ? { withoutAccessTo } : {}) }, headers),
   ]);
-  return {
-    team: team.rows.map((m) => ({ id: m.id, ...personLines(m) })),
-    students: students.rows.map((s) => ({ id: s.id, ...personLines(s) })),
-  };
+  const people = new Map<string, PickerPerson>();
+  for (const person of [...team.rows, ...students.rows]) {
+    people.set(person.id, { id: person.id, ...personLines(person) });
+  }
+  return [...people.values()].sort((a, b) => a.name.localeCompare(b.name)).slice(0, PICKER_SIZE);
 }
 
 export interface OwnershipCandidate extends PickerPerson {

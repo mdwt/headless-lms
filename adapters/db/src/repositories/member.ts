@@ -8,6 +8,7 @@ import type {
   MemberCourseCounts,
   MemberCourseRow,
   MemberDownloadRow,
+  MemberEventAttendeesQuery,
   MemberReportRepository,
 } from "@headless-lms/core/reporting/member";
 import type {
@@ -113,9 +114,9 @@ export class DrizzleMemberRepository implements MemberReportRepository {
   eventAttendees(
     orgId: string,
     eventId: string,
-    page: { page: number; pageSize: number },
+    query: MemberEventAttendeesQuery & { people?: string[] },
   ): Promise<Page<EventAttendeeRow>> {
-    return eventAttendeePage(this.db, orgId, eventId, page);
+    return eventAttendeePage(this.db, orgId, eventId, query, query);
   }
 
   eventFaces(

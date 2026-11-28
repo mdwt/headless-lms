@@ -11,6 +11,7 @@ export function FooterNav({
   onPrev,
   onNext,
   onMarkComplete,
+  onIntent,
 }: {
   isCompleted: boolean;
   prevDisabled: boolean;
@@ -18,6 +19,7 @@ export function FooterNav({
   onPrev: () => void;
   onNext: () => void;
   onMarkComplete: () => void;
+  onIntent: () => void;
 }) {
   const ghost = (disabled: boolean): CSSProperties => ({
     border: "1px solid var(--line-btn)",
@@ -27,7 +29,11 @@ export function FooterNav({
   });
 
   return (
-    <div className="flex flex-none items-center justify-between gap-3 border-t border-line-strong bg-surface-warm px-[22px] py-3">
+    <div
+      onPointerEnter={onIntent}
+      onFocus={onIntent}
+      className="flex flex-none items-center justify-between gap-3 border-t border-line-strong bg-surface-warm px-[22px] py-3"
+    >
       <button
         type="button"
         onClick={onPrev}

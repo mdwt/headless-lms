@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "@/components/ui/link";
 import { useForm } from "react-hook-form";
 import { ChevronDown, ChevronUp, MousePointerClick, Trash2 } from "lucide-react";
@@ -28,7 +28,7 @@ import type {
   AvailableAction,
   IntegrationConnection,
 } from "@/lib/api/types";
-import { invokeConnectionActionAction } from "../actions";
+import { findConnectionAction, invokeConnectionActionAction } from "../actions";
 import { actionLabel, type AutomationDraft, type EditorSelection } from "./draft";
 
 interface ConfigPanelProps {
@@ -36,7 +36,6 @@ interface ConfigPanelProps {
   selection: EditorSelection;
   triggers: AutomationTriggerInfo[];
   availableActions: AvailableAction[];
-  connections: IntegrationConnection[];
   defs: Map<string, AvailableAction>;
   onTriggersChange: (triggers: string[]) => void;
   onActionTypeChange: (index: number, type: string) => void;
@@ -110,7 +109,6 @@ function TriggerPanel({ draft, triggers, onTriggersChange }: ConfigPanelProps) {
 function ActionPanel({
   draft,
   availableActions,
-  connections,
   defs,
   index,
   action,
@@ -122,13 +120,27 @@ function ActionPanel({
   const def = defs.get(action.type);
   const count = draft.actions.length;
 
-  const connection = useMemo(
-    () =>
-      def && def.source !== "system"
-        ? (connections.find((c) => c.integrationId === def.source && c.active) ?? null)
-        : null,
-    [connections, def],
-  );
+  const source = def && def.source !== "system" ? def.source : null;
+  const [found, setFound] = useState<{
+    source: string;
+    connection: IntegrationConnection | null;
+  } | null>(null);
+  useEffect(() => {
+    if (!source) return;
+    let stale = false;
+    findConnectionAction(source)
+      .then((connection) => {
+        if (!stale) setFound({ source, connection });
+      })
+      .catch(() => {
+        if (!stale) setFound({ source, connection: null });
+      });
+    return () => {
+      stale = true;
+    };
+  }, [source]);
+  const connection =
+    source && found?.source === source && found.connection?.active ? found.connection : null;
 
   const remote = useMemo<RemoteOptionsSource>(() => {
     const source = def?.source ?? "";

@@ -4,19 +4,15 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Communities, Notifications } from "@headless-lms/sdk";
 
-import { serverApi } from "@/lib/api/server";
 import { authHeaders } from "@/lib/api/server-call";
 import { personLines } from "@/lib/format";
 import { listRefusal, type ListRefusal } from "@/components/notification-categories/problems";
 
-import { MODERATION_PAGE_SIZE } from "./[communityId]/(community)/moderation/_lib/queue";
 import type {
   Community,
   CommunityStatus,
   DigestSchedule,
   DmSettings,
-  ModerationItemsPage,
-  ModerationKind,
   NotificationCategory,
   Space,
   SpaceAccessRule,
@@ -185,14 +181,6 @@ export async function reorderSpaceLinksAction(
 }
 
 export type SpaceMemberMove = "add" | "invite" | "approve" | "decline" | "remove";
-
-export async function loadModerationItemsAction(
-  communityId: string,
-  kind: ModerationKind,
-  page: number,
-): Promise<ModerationItemsPage> {
-  return serverApi.moderationItems(communityId, { kind, page, pageSize: MODERATION_PAGE_SIZE });
-}
 
 export async function searchSpaceCandidatesAction(
   communityId: string,

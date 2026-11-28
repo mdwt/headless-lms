@@ -173,7 +173,9 @@ describe.skipIf(!url)("moderation items on Postgres", () => {
     );
     expect(critique.rows.map((row) => row.id)).toEqual([ids.otherPending]);
     const comments = await repo.listModerationItems(org, scope({ kind: "flagged_comment" }));
-    expect(comments.rows.map((row) => row.id)).toEqual([ids.comment]);
+    expect(comments.rows).toEqual([
+      expect.objectContaining({ id: ids.comment, spaceId: spaces.general, postId: ids.flagged }),
+    ]);
     expect(comments.total).toBe(1);
     const messages = await repo.listModerationItems(
       org,

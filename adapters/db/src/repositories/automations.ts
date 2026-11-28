@@ -4,7 +4,18 @@
 // column of their own in the domain type (mirrors the `Entitlement` shape) —
 // `AutomationRun` is the one exception, since it's the run's own `orgId`
 // field the service reads back off `handle`'s event.
-import { and, arrayContains, arrayOverlaps, asc, count, desc, eq, or, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  arrayContains,
+  arrayOverlaps,
+  asc,
+  count,
+  desc,
+  eq,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import type { DbExecutor } from "../client.js";
 import type {
   Automation,
@@ -26,6 +37,7 @@ import type {
 import type {
   Delivery,
   NotificationFilter,
+  NotificationListPage,
   ScheduledAutomation,
   StoredNotification,
 } from "@headless-lms/core/types";
@@ -33,7 +45,7 @@ import { automations } from "../schema/automations.js";
 import type { Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import { parseSort } from "@headless-lms/core/schemas";
-import { contains } from "./contains.js";
+import { contains, containsPattern } from "./contains.js";
 import { translateDbErrors } from "./pg-errors.js";
 import * as notificationQueries from "./automations/notifications.js";
 import * as runQueries from "./automations/runs.js";
@@ -177,9 +189,16 @@ export class DrizzleAutomationsRepository implements AutomationsRepository {
     }
     const search = query.search?.trim();
     if (search) {
+      const pattern = containsPattern(search);
       const match = or(
         contains(automations.name, search),
         contains(automations.description, search),
+        sql`exists (select 1 from unnest(${automations.triggers}) as trigger(key) where trigger.key ilike ${pattern} escape '\\')`,
+        ...(query.kind === "webhook"
+          ? []
+          : [
+              sql`exists (select 1 from jsonb_array_elements(${automations.actions}) as action(step) where action.step ->> 'type' ilike ${pattern} escape '\\')`,
+            ]),
       );
       if (match) {
         conditions.push(match);
@@ -329,7 +348,7 @@ export class DrizzleAutomationsRepository implements AutomationsRepository {
     orgId: string,
     userId: string,
     filter: NotificationFilter,
-    page: { page: number; pageSize: number },
+    page: NotificationListPage,
   ): Promise<NotificationPage> {
     return notificationQueries.listNotifications(this.db, orgId, userId, filter, page);
   }

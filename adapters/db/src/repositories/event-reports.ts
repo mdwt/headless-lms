@@ -13,6 +13,7 @@ import type {
   EventReader,
 } from "@headless-lms/core/reporting/events";
 import { oneOf } from "./grant-covers.js";
+import { contains } from "./contains.js";
 import { SETTINGS_NAMESPACE } from "./content.js";
 
 function attendance(orgId: string, eventIds: string[]): SQL {
@@ -226,18 +227,23 @@ export async function memberEventIds(
         or ${attends}
       )`;
   const past = query.when === "past";
+  const term = query.search?.trim();
   const where = sql`
     ev.org_id = ${orgId}
     and ev.status in ('published', 'canceled')
     and ${sees}
     and ${query.attending ? attends : sql`true`}
     and ${past ? sql`ev.ends_at <= ${now}` : sql`ev.ends_at > ${now}`}
+    and ${term ? contains(sql`ev.title`, term) : sql`true`}
   `;
   const from = sql`
     from events ev
     left join settings s on s.org_id = ev.org_id and s.namespace = ${SETTINGS_NAMESPACE} and s.scope_id = ev.id
   `;
-  const order = past ? sql`ev.starts_at desc, ev.id desc` : sql`ev.starts_at asc, ev.id asc`;
+  const { field, direction } = parseSort(query.sort ?? (past ? "-startsAt" : "startsAt"));
+  const way = direction === "desc" ? sql`desc` : sql`asc`;
+  const order =
+    field === "title" ? sql`ev.title ${way}, ev.id ${way}` : sql`ev.starts_at ${way}, ev.id ${way}`;
   const [rows, totals] = await Promise.all([
     db.execute(sql`
       select ev.id ${from} where ${where} order by ${order}

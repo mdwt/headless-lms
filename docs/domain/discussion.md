@@ -50,7 +50,10 @@ the author made.
   open flags. Each item names its author and its flags with the people who
   raised them, and the list filters by space and kind and searches their
   text. The community's summary counts these per space and kind, and the
-  flagged messages.
+  flagged messages, for a moderator who is a member of the community; it also
+  counts the community's spaces for someone who reads or moderates it, and the
+  people who hold it for someone with `access:read` on it. A moderator's summary
+  lists the community summary of every community they moderate as a member.
 - **Resolve settings** — read a course's discussion settings and an activity's
   comments state from content and resolve what the activity accepts and serves.
   Setting them is a content capability.

@@ -68,9 +68,12 @@ export function useComments(activityId: string): UseComments {
     ensureClientSdk();
     dispatch({ kind: "loadingMore" });
     try {
-      const page = await Discussion.listActivityComments({ activityId, page: nextPage });
+      const [summary, page] = await Promise.all([
+        Discussion.getActivityCommentSummary({ activityId }),
+        Discussion.listActivityComments({ activityId, page: nextPage }),
+      ]);
       if (current.current !== activityId) return;
-      dispatch({ kind: "more", page });
+      dispatch({ kind: "more", summary, page });
     } catch (err: unknown) {
       if (current.current !== activityId) return;
       dispatch({ kind: "failed", message: message(err) });

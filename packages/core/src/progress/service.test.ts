@@ -43,6 +43,7 @@ function fakeRepo() {
       Object.assign(record, patch);
       return record;
     },
+    lockCourse: vi.fn(async () => undefined),
     recountCompletedActivities: vi.fn(async () => 0),
   };
   return { repo, records };
@@ -351,6 +352,29 @@ describe('ProgressService course record', () => {
     expect(appended.map((e) => e.data.targetType)).toEqual(['activity']);
   });
 
+  it('reads the lessons of the course after taking the course lock shared', async () => {
+    const s = structure();
+    const { repo } = fakeRepo();
+    const { uow } = fakeUow(repo);
+    const content = fakeContent(s.modules, s.activities);
+    const svc = new ProgressServiceImpl({
+      repo,
+      content,
+      access: { hasAccess: async () => true },
+      system: { systemActor: () => SYSTEM },
+      uow,
+    });
+    await svc.report(input('a1', [{ completed: true }]), learner);
+    expect(repo.lockCourse).toHaveBeenCalledWith('org-1', 'c1', 'shared');
+    const locked = vi.mocked(repo.lockCourse).mock.invocationCallOrder[0]!;
+    expect(vi.mocked(content.listCourseActivities).mock.invocationCallOrder[0]).toBeGreaterThan(
+      locked,
+    );
+    expect(vi.mocked(content.listCourseModules).mock.invocationCallOrder[0]).toBeGreaterThan(
+      locked,
+    );
+  });
+
   it('moves last activity on every write and leaves it on a report that writes nothing', async () => {
     const { svc, records } = makeService(structure());
     await svc.report(input('a1', []), learner);
@@ -441,6 +465,7 @@ describe('ProgressService.recountCourse', () => {
       uow,
     });
     await svc.recountCourse('org-1', 'c1', 'a2');
+    expect(repo.lockCourse).toHaveBeenCalledWith('org-1', 'c1', 'exclusive');
     expect(repo.recountCompletedActivities).toHaveBeenCalledWith('org-1', 'c1', ['a1', 'a3'], 'a2');
     await svc.recountCourse('org-1', 'c1');
     expect(repo.recountCompletedActivities).toHaveBeenLastCalledWith(

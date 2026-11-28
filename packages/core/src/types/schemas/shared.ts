@@ -32,7 +32,6 @@ export const jsonRecordSchema = z.record(z.string(), jsonValueSchema);
 
 export type SortKey<K extends string> = K | `-${K}`;
 
-/** A list's fixed sort keys, each also accepted with a `-` prefix for descending. */
 export function sortSchema<const K extends string>(
   keys: readonly [K, ...K[]],
 ): z.ZodEnum<{ [V in SortKey<K>]: V }> {
@@ -42,7 +41,6 @@ export function sortSchema<const K extends string>(
 
 export type SortField<S extends string> = S extends `-${infer K}` ? K : S;
 
-/** Splits a sort key into its field and direction. */
 export function parseSort<S extends string>(
   sort: S,
 ): { field: SortField<S>; direction: 'asc' | 'desc' } {

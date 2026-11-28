@@ -209,6 +209,171 @@ describe.skipIf(!url)("course progress record on Postgres", () => {
   });
 });
 
+describe.skipIf(!url)("course progress record under concurrent lesson changes", () => {
+  let pool: pg.Pool;
+  let progress: ProgressServiceImpl;
+  const org = genId("organization");
+  const course = genId("course");
+  const module = genId("module");
+  const lessons = [genId("activity"), genId("activity"), genId("activity")];
+  const learners = [genId("orgUser"), genId("orgUser"), genId("orgUser"), genId("orgUser")];
+  const at = new Date("2026-01-01T00:00:00Z");
+  const published = new Map(lessons.map((id) => [id, true]));
+  let hold: { reached: () => void; release: Promise<void> } | null = null;
+  const structure = (): Activity[] =>
+    lessons.map((id, seq) => ({
+      orgId: org,
+      id,
+      moduleId: module,
+      courseId: course,
+      seq,
+      settings: { published: published.get(id) } as Activity["settings"],
+      createdAt: at,
+      updatedAt: at,
+    }));
+  const content = {
+    getActivity: async (id: string) => structure().find((a) => a.id === id) ?? null,
+    findCourse: async (id: string) => (id === course ? { id, status: "published" } : null),
+    listCourseModules: async () => [
+      {
+        orgId: org,
+        id: module,
+        courseId: course,
+        title: "Module",
+        seq: 0,
+        createdAt: at,
+        updatedAt: at,
+      },
+    ],
+    listCourseActivities: async () => {
+      const seen = structure();
+      const gate = hold;
+      if (gate) {
+        hold = null;
+        gate.reached();
+        await gate.release;
+      }
+      return seen;
+    },
+  } as unknown as CourseReader;
+  const complete = (orgUserId: string, activityId: string) =>
+    progress.report(
+      { activityId, reports: [{ completed: true }] },
+      actorWith({ id: orgUserId, orgId: org }),
+    );
+  const setPublished = (id: string, value: boolean) => {
+    published.set(id, value);
+    return progress.recountCourse(org, course, id);
+  };
+
+  async function counts(): Promise<Map<string, number | null>> {
+    const result = await pool.query<{ org_user_id: string; completed_activities: number | null }>(
+      `select org_user_id, completed_activities from progress_records
+       where org_id = $1 and target_type = 'course' and target_id = $2`,
+      [org, course],
+    );
+    return new Map(result.rows.map((row) => [row.org_user_id, row.completed_activities]));
+  }
+
+  async function expected(): Promise<Map<string, number>> {
+    const result = await pool.query<{ org_user_id: string; target_id: string }>(
+      `select org_user_id, target_id from progress_records
+       where org_id = $1 and target_type = 'activity' and completed_at is not null`,
+      [org],
+    );
+    const out = new Map<string, number>();
+    for (const row of result.rows) {
+      const done = published.get(row.target_id) ? 1 : 0;
+      out.set(row.org_user_id, (out.get(row.org_user_id) ?? 0) + done);
+    }
+    return out;
+  }
+
+  function holdNextRead() {
+    let reached!: () => void;
+    let release!: () => void;
+    const arrived = new Promise<void>((resolve) => (reached = resolve));
+    const released = new Promise<void>((resolve) => (release = resolve));
+    hold = { reached, release: released };
+    return { arrived, release };
+  }
+
+  beforeAll(async () => {
+    await runMigrations(url!);
+    pool = new pg.Pool({ connectionString: url, max: 8 });
+    const db = drizzle(pool);
+    progress = new ProgressServiceImpl({
+      repo: new DrizzleProgressRepository(db),
+      content,
+      access: { hasAccess: async () => true },
+      system: { systemActor: (orgId) => actorWith({ id: "system", orgId, owner: true }) },
+      uow: new DrizzleUnitOfWork(db, (tx) => ({
+        progress: new DrizzleProgressRepository(tx),
+        outbox: new DrizzleOutboxAppender(tx),
+      })),
+    });
+    await seedOrg(pool, org, learners);
+  });
+
+  afterAll(async () => {
+    await pool.end();
+  });
+
+  it("recounts after a lesson completion that read the lessons before they were unpublished", async () => {
+    const [sarah] = learners;
+    await complete(sarah!, lessons[0]!);
+    const gate = holdNextRead();
+    const completing = complete(sarah!, lessons[1]!);
+    await gate.arrived;
+    let recounted = false;
+    const recount = setPublished(lessons[0]!, false).then(() => {
+      recounted = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(recounted).toBe(false);
+    gate.release();
+    await Promise.all([completing, recount]);
+    expect((await counts()).get(sarah!)).toBe(1);
+    await setPublished(lessons[0]!, true);
+    expect((await counts()).get(sarah!)).toBe(2);
+  });
+
+  it("keeps a lesson completed during a recount in the count", async () => {
+    const [, james] = learners;
+    await complete(james!, lessons[0]!);
+    const gate = holdNextRead();
+    const recount = setPublished(lessons[2]!, true);
+    await gate.arrived;
+    let completed = false;
+    const completing = complete(james!, lessons[1]!).then(() => {
+      completed = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(completed).toBe(false);
+    gate.release();
+    await Promise.all([recount, completing]);
+    expect((await counts()).get(james!)).toBe(2);
+  });
+
+  it("ends on the right count for every learner when completions and lesson changes interleave", async () => {
+    const work: Promise<unknown>[] = [];
+    for (let round = 0; round < 4; round += 1) {
+      for (const learner of learners) {
+        for (const lesson of lessons) {
+          work.push(complete(learner, lesson).catch(() => undefined));
+        }
+      }
+      work.push(setPublished(lessons[round % lessons.length]!, round % 2 === 1));
+    }
+    await Promise.all(work);
+    const stored = await counts();
+    const truth = await expected();
+    for (const learner of learners) {
+      expect(stored.get(learner)).toBe(truth.get(learner) ?? 0);
+    }
+  });
+});
+
 describe.skipIf(!url)("course progress record backfill", () => {
   const database = `progress_backfill_${genId("event")
     .toLowerCase()
@@ -229,10 +394,12 @@ describe.skipIf(!url)("course progress record backfill", () => {
     genId("activity"),
   ];
   const elsewhere = genId("activity");
+  const oddlyMarked = [genId("activity"), genId("activity"), genId("activity"), genId("activity")];
   const sarah = genId("orgUser");
   const james = genId("orgUser");
   const emma = genId("orgUser");
   const tom = genId("orgUser");
+  const lucy = genId("orgUser");
   const finished = genId("progress");
   const orphaned = genId("progress");
 
@@ -291,7 +458,7 @@ describe.skipIf(!url)("course progress record backfill", () => {
     pool = new pg.Pool({ connectionString: target, max: 2 });
     await migrate(drizzle(pool), { migrationsFolder: folder });
 
-    await seedOrg(pool, org, [sarah, james, emma, tom]);
+    await seedOrg(pool, org, [sarah, james, emma, tom, lucy]);
     for (const [id, moduleId] of [
       [course, module],
       [other, otherModule],
@@ -314,6 +481,10 @@ describe.skipIf(!url)("course progress record backfill", () => {
       [a2, module, course, 1, { published: true }],
       [draft, module, course, 2, { published: false }],
       [elsewhere, otherModule, other, 0, {}],
+      [oddlyMarked[0]!, otherModule, other, 1, { published: "no" }],
+      [oddlyMarked[1]!, otherModule, other, 2, { published: 0 }],
+      [oddlyMarked[2]!, otherModule, other, 3, { published: "false" }],
+      [oddlyMarked[3]!, otherModule, other, 4, { published: null }],
     ];
     for (const [id, moduleId, courseId, seq, settings] of lessons) {
       await pool.query(
@@ -369,6 +540,14 @@ describe.skipIf(!url)("course progress record backfill", () => {
       },
       finished,
     );
+
+    for (const id of [...oddlyMarked, elsewhere]) {
+      await record(lucy, "activity", id, {
+        started: "2026-05-01T09:00:00Z",
+        updated: "2026-05-01T09:30:00Z",
+        completed: "2026-05-01T09:30:00Z",
+      });
+    }
 
     await record(
       emma,
@@ -428,6 +607,11 @@ describe.skipIf(!url)("course progress record backfill", () => {
       completed_activities: 0,
       last_activity_at: new Date("2026-01-10T12:00:00Z"),
     });
+  });
+
+  it("counts a lesson as published unless its settings mark it published: false", async () => {
+    const [record] = await courseRecord(lucy, other);
+    expect(record?.completed_activities).toBe(5);
   });
 
   it("creates nothing for a learner with no progress", async () => {

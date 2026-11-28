@@ -44,7 +44,7 @@ export const CommunitiesQuery = ListQuery.extend({
   sort: communitySortSchema.optional().describe('Default `-createdAt`'),
   status: anyOf(communityStatusSchema)
     .optional()
-    .describe('Comma-separated for several, e.g. `draft,published`'),
+    .describe('Repeat the parameter for several, e.g. `status=draft&status=published`'),
 });
 export const CommunitiesPage = paginated(Community);
 export const CreateCommunity = createCommunityInputSchema;

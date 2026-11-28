@@ -37,17 +37,24 @@ describe('list query', () => {
   });
 });
 
-describe('comma-separated filters', () => {
+describe('filters with several values', () => {
   const Filter = anyOf(z.enum(['draft', 'published', 'canceled']));
+  const Category = anyOf(z.string().min(1).max(100));
 
-  it('read one value or several, trimmed and without repeats', () => {
+  it('read one value or a repeated parameter, without repeats', () => {
     expect(Filter.parse('draft')).toEqual(['draft']);
-    expect(Filter.parse('draft, published,draft')).toEqual(['draft', 'published']);
+    expect(Filter.parse(['draft', 'published', 'draft'])).toEqual(['draft', 'published']);
   });
 
-  it('refuse an empty list and a value outside the set', () => {
-    expect(Filter.safeParse('').success).toBe(false);
-    expect(Filter.safeParse(',').success).toBe(false);
-    expect(Filter.safeParse('draft,archived').success).toBe(false);
+  it('keep a value whole, commas included', () => {
+    expect(Category.parse('Design, UX')).toEqual(['Design, UX']);
+    expect(Category.parse(['Design, UX', 'Data'])).toEqual(['Design, UX', 'Data']);
+  });
+
+  it('refuse an empty value, an empty list and a value outside the set', () => {
+    expect(Category.safeParse('').success).toBe(false);
+    expect(Filter.safeParse([]).success).toBe(false);
+    expect(Filter.safeParse('draft,published').success).toBe(false);
+    expect(Filter.safeParse(['draft', 'archived']).success).toBe(false);
   });
 });

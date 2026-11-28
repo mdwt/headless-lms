@@ -119,7 +119,7 @@ const flaggedMessage: FlaggedMessage = {
 const REFS: ModerationItemRef[] = [
   { kind: 'pending_post', id: 'pst_1', spaceId: 'spc_1', createdAt: AT },
   { kind: 'flagged_post', id: 'pst_2', spaceId: 'spc_1', createdAt: AT },
-  { kind: 'flagged_comment', id: 'cmt_1', spaceId: 'spc_1', createdAt: LATER },
+  { kind: 'flagged_comment', id: 'cmt_1', spaceId: 'spc_1', postId: 'pst_2', createdAt: LATER },
   { kind: 'flagged_message', id: 'msg_1', spaceId: null, createdAt: LATER },
 ];
 
@@ -182,6 +182,8 @@ function harness(options?: { member?: boolean }) {
   const access = {
     isCommunityMember: vi.fn(async () => options?.member ?? true),
     openSpaceIds: vi.fn(async () => ['spc_1', 'spc_2']),
+    openCommunityIds: vi.fn(async () => ['cmy_2', 'cmy_1', 'cmy_3']),
+    countCommunityMembers: vi.fn(async () => 7),
   };
   const permissionsOfMany = vi.fn(
     async (_orgId: string, ids: string[]) =>
@@ -199,6 +201,9 @@ function harness(options?: { member?: boolean }) {
       }
       return 2;
     }),
+    listContentTitles: vi.fn(async (_orgId: string, query: { ids?: string[] }) =>
+      (query.ids ?? []).map((id) => ({ id, title: id === 'cmy_2' ? 'Alpha' : 'Pottery club' })),
+    ),
   };
   const svc = new ModerationServiceImpl({
     repo,
@@ -267,6 +272,20 @@ describe('moderation items', () => {
     });
   });
 
+  it('keeps every row the page read, leaving out only an item deleted since', async () => {
+    const { svc, posts } = harness();
+    posts.moderationPosts.mockImplementationOnce(async (_communityId: string, ids: string[]) =>
+      ids.filter((id) => id !== 'pst_2').map((id) => post(id, 'pending')),
+    );
+    const page = await svc.listItems('cmy_1', PAGE, moderator);
+    expect(page.rows.map((row) => row.kind)).toEqual([
+      'pending_post',
+      'flagged_comment',
+      'flagged_message',
+    ]);
+    expect(page.rows[1]).toMatchObject({ comment: { id: 'cmt_1', postId: 'pst_2' } });
+  });
+
   it('names people without their email on the member read', async () => {
     const { svc } = harness();
     const page = await svc.listMemberItems('cmy_1', PAGE, moderator);
@@ -326,20 +345,55 @@ describe('moderation items', () => {
     });
     await expect(svc.communitySummary('cmy_1', reader)).resolves.toEqual({
       spaces: 2,
+      members: null,
       moderation: null,
     });
     expect(access.openSpaceIds).not.toHaveBeenCalled();
     const outside = harness({ member: false });
     await expect(outside.svc.communitySummary('cmy_1', moderator)).resolves.toEqual({
       spaces: 2,
+      members: null,
       moderation: null,
     });
+  });
+
+  it('gives a holder of access:read on the community its member count only', async () => {
+    const { svc, access } = harness();
+    const granter = actorWith({
+      id: 'ou_granter',
+      orgId: ORG,
+      content: { cmy_1: ['access:read'] },
+    });
+    await expect(svc.communitySummary('cmy_1', granter)).resolves.toEqual({
+      spaces: null,
+      members: 7,
+      moderation: null,
+    });
+    expect(access.countCommunityMembers).toHaveBeenCalledWith('cmy_1', granter);
+    await expect(svc.communitySummary('cmy_2', granter)).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it('summarizes every community the caller moderates as a member, by title', async () => {
+    const { svc } = harness();
+    const scoped = actorWith({
+      id: 'ou_mod',
+      orgId: ORG,
+      content: { cmy_1: ['communities:moderate'], cmy_2: ['communities:moderate'] },
+    });
+    const summary = await svc.summary(scoped);
+    expect(summary.communities.map((row) => [row.communityId, row.title, row.spaces])).toEqual([
+      ['cmy_2', 'Alpha', 2],
+      ['cmy_1', 'Pottery club', 2],
+    ]);
+    expect(summary.communities[1]?.moderation?.flaggedMessages).toBe(4);
+    await expect(svc.summary(member)).resolves.toEqual({ communities: [] });
   });
 
   it('summarizes the items per space and kind, and the flagged messages', async () => {
     const { svc } = harness();
     await expect(svc.communitySummary('cmy_1', moderator)).resolves.toEqual({
       spaces: 2,
+      members: null,
       moderation: {
         spaces: [
           { spaceId: 'spc_1', pendingPosts: 2, flaggedPosts: 0, flaggedComments: 3 },

@@ -102,6 +102,7 @@ type World = {
   direct?: string[];
   attendees?: EventAttendeeRow[];
   ids?: string[];
+  ordered?: string[];
   communityApp?: boolean;
 };
 
@@ -158,7 +159,7 @@ function build(world: World = {}) {
       permissionsOfMany: async () => new Map(),
       getOrgUserProfilesByIds: async (_orgId: string, ids: string[]) =>
         ids.flatMap((id) => (id === 'ou_james' ? [JAMES] : [])),
-      listOrgUserIds: async () => [],
+      listOrgUserIds: vi.fn(async () => world.ordered ?? []),
     },
     notifications: {} as never,
     titles: {} as never,
@@ -513,6 +514,29 @@ describe('the attendee list in the member app', () => {
     await expect(svc.eventAttendees('evn_1', { page: 1, pageSize: 20 }, james)).rejects.toThrow(
       ForbiddenError,
     );
+  });
+
+  it('searches by the name shown and sorts by name through the people order', async () => {
+    const { svc, repo } = build({ ordered: ['ou_james', 'ou_lucy'] });
+    await svc.eventAttendees('evn_1', { page: 1, pageSize: 20, search: ' JAM ' }, tom);
+    expect(repo.eventAttendees).toHaveBeenLastCalledWith('org_1', 'evn_1', {
+      page: 1,
+      pageSize: 20,
+      people: ['ou_james'],
+    });
+    await svc.eventAttendees('evn_1', { page: 1, pageSize: 20, sort: '-name' }, tom);
+    expect(repo.eventAttendees).toHaveBeenLastCalledWith('org_1', 'evn_1', {
+      page: 1,
+      pageSize: 20,
+      sort: '-name',
+      people: ['ou_james', 'ou_lucy'],
+    });
+    await svc.eventAttendees('evn_1', { page: 1, pageSize: 20, sort: '-grantedAt' }, tom);
+    expect(repo.eventAttendees).toHaveBeenLastCalledWith('org_1', 'evn_1', {
+      page: 1,
+      pageSize: 20,
+      sort: '-grantedAt',
+    });
   });
 
   it('answers 404 for an event that does not exist', async () => {

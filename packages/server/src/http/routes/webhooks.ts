@@ -31,7 +31,7 @@ export async function webhooksRoutes(app: FastifyInstance, container: Container)
       operationId: 'listWebhooks',
       tags,
       summary: "List the organization's webhooks",
-      description: `Requires \`automations:read\`. Searched by URL and description, filtered by enabled state and event, sorted by URL, number of events or date. Signing secrets are not included.`,
+      description: `Requires \`automations:read\`. Searched by URL, description and event, filtered by enabled state and event, sorted by URL, number of events or date. Signing secrets are not included.`,
       querystring: WebhooksQuery,
       response: { 200: WebhooksPage, ...refusals(400, 403) },
     },

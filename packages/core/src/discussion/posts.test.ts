@@ -453,6 +453,12 @@ function harness(options?: {
     async isCommunityMember() {
       return true;
     },
+    async openCommunityIds() {
+      return [];
+    },
+    async countCommunityMembers() {
+      return 0;
+    },
     async canOpenSpace(_spaceId, actor) {
       if (options?.open === false) {
         return false;

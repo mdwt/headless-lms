@@ -103,10 +103,16 @@ const container = {
     listItems: record('listItems', () => ({ rows: [], total: 0, page: 1, pageSize: 20 })),
     communitySummary: record('communitySummary', () => ({
       spaces: 4,
+      members: 12,
       moderation: {
         spaces: [{ spaceId: 'spc_1', pendingPosts: 3, flaggedPosts: 1, flaggedComments: 0 }],
         flaggedMessages: 2,
       },
+    })),
+    summary: record('moderationSummary', () => ({
+      communities: [
+        { communityId: 'cmy_1', title: 'Pottery club', spaces: 4, members: null, moderation: null },
+      ],
     })),
   },
   posts: {
@@ -308,12 +314,24 @@ describe('community moderation routes', () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
       spaces: 4,
+      members: 12,
       moderation: {
         spaces: [{ spaceId: 'spc_1', pendingPosts: 3, flaggedPosts: 1, flaggedComments: 0 }],
         flaggedMessages: 2,
       },
     });
     expect(last('communitySummary')).toEqual(['cmy_1', EMMA]);
+  });
+
+  it('summarizes the communities the caller moderates', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/moderation/summary' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      communities: [
+        { communityId: 'cmy_1', title: 'Pottery club', spaces: 4, members: null, moderation: null },
+      ],
+    });
+    expect(last('moderationSummary')).toEqual([EMMA]);
   });
 
   it('refuses a person who is not an active member of the organization', async () => {

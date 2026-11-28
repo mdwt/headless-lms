@@ -3,6 +3,7 @@ import type { CourseView, DownloadView } from '../../content/index.js';
 // reporting/member — read model. Reuses the content domain's Course/Module
 // entities (identical wire shape); adds the enrollment reference the service
 // resolves against the content service.
+import type { SortKey } from '../../types/schemas/shared.js';
 import type {
   DigestSchedule,
   JsonValue,
@@ -218,4 +219,14 @@ export interface CommunityNotificationSettingsView {
 
 export interface OrgNotificationSettingsView {
   categories: NotificationSettingsCategoryView[];
+}
+
+export const MEMBER_EVENT_ATTENDEE_SORTS = ['grantedAt', 'name'] as const;
+export type MemberEventAttendeeSort = SortKey<(typeof MEMBER_EVENT_ATTENDEE_SORTS)[number]>;
+
+export interface MemberEventAttendeesQuery {
+  page: number;
+  pageSize: number;
+  search?: string | undefined;
+  sort?: MemberEventAttendeeSort | undefined;
 }

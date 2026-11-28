@@ -1,7 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
 
 import { initials } from "@/lib/format";
 import {
@@ -14,6 +23,7 @@ import {
   isLessonLocked,
   lessonStatus,
   moduleOfLesson,
+  neighbourLessonIds,
   totalLessons,
 } from "@/lib/progress";
 import { useApp } from "@/lib/store";
@@ -197,20 +207,53 @@ export function CoursePlayer({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- report on lesson change only
   }, [curLessonId]);
 
+  const lessonHref = useCallback(
+    (id: string) => `/courses/${encodeURIComponent(course.id)}?activity=${encodeURIComponent(id)}`,
+    [course.id],
+  );
+
+  const [prefetched] = useState(() => new Set<string>());
+
+  const prefetchLesson = useCallback(
+    (id: string) => {
+      if (!id || id === curLessonId) return;
+      prefetched.add(id);
+      router.prefetch(lessonHref(id), {
+        kind: PrefetchKind.FULL,
+        onInvalidate: () => prefetched.delete(id),
+      });
+    },
+    [curLessonId, prefetched, router, lessonHref],
+  );
+
+  const prefetchNeighbours = useCallback(() => {
+    for (const id of neighbourLessonIds(course, curLessonId)) prefetchLesson(id);
+  }, [course, curLessonId, prefetchLesson]);
+
+  useEffect(() => {
+    prefetchNeighbours();
+  }, [prefetchNeighbours]);
+
   const goToLesson = useCallback(
     (id: string) => {
       const mod = moduleOfLesson(course, id);
-      setLessonId(id);
-      markOpened(id);
-      setExpanded((e) => (mod ? { ...e, [mod.id]: true } : e));
-      router.replace(
-        `/courses/${encodeURIComponent(course.id)}?activity=${encodeURIComponent(id)}`,
-        {
-          scroll: false,
-        },
-      );
+      const show = () => {
+        setLessonId(id);
+        markOpened(id);
+        setExpanded((e) => (mod ? { ...e, [mod.id]: true } : e));
+      };
+      const href = lessonHref(id);
+      if (prefetched.has(id)) {
+        startTransition(() => {
+          show();
+          router.replace(href, { scroll: false });
+        });
+      } else {
+        show();
+        router.replace(href, { scroll: false });
+      }
     },
-    [course, markOpened, router],
+    [course, markOpened, router, lessonHref, prefetched],
   );
 
   const selectLesson = useCallback(
@@ -314,6 +357,7 @@ export function CoursePlayer({
               isNarrow={isNarrow}
               onToggleModule={(id) => setExpanded((e) => ({ ...e, [id]: !e[id] }))}
               onSelectLesson={selectLesson}
+              onPrefetchLesson={prefetchLesson}
               onClose={() => setMobileSidebar(false)}
             />
           )}
@@ -354,6 +398,7 @@ export function CoursePlayer({
               onPrev={goPrev}
               onNext={() => goNext(false)}
               onMarkComplete={markComplete}
+              onIntent={prefetchNeighbours}
             />
           </main>
         </div>

@@ -17,20 +17,21 @@ import type {
   NotificationUnreadCounts as DomainNotificationUnreadCounts,
   NotificationView as DomainNotificationView,
 } from '@headless-lms/core/reporting/member';
-import { PageQuery, paginated, type Matches } from './shared.js';
+import { ListQuery, PageQuery, paginated, sortSchema, type Matches } from './shared.js';
 
 export const NotificationIdParam = z.object({ notificationId: z.string() });
 
-function commaSeparated<T extends string>(item: z.ZodType<T, string>, description: string) {
+function keysOf<T extends string>(item: z.ZodType<T, string>, description: string) {
   return z
-    .string()
-    .max(2000)
-    .transform((value) =>
-      value
-        .split(',')
-        .map((part) => part.trim())
-        .filter((part) => part.length > 0),
-    )
+    .union([z.string().max(2000), z.array(z.string().max(2000)).min(1).max(50)])
+    .transform((given) => [
+      ...new Set(
+        (Array.isArray(given) ? given : [given])
+          .flatMap((value) => value.split(','))
+          .map((part) => part.trim())
+          .filter((part) => part.length > 0),
+      ),
+    ])
     .pipe(z.array(item).min(1).max(50))
     .describe(description);
 }
@@ -80,17 +81,17 @@ const notificationFilterShape = z
       .describe(
         'With `communityId`, `true` adds the org list (notifications in no community); not with `scope`',
       ),
-    category: commaSeparated(
+    category: keysOf(
       notificationCategoryKeySchema,
-      'One or more category keys, comma separated',
+      'One or more category keys: repeat the parameter, or put them in one, comma-separated',
     ).optional(),
-    reason: commaSeparated(
+    reason: keysOf(
       reasonSchema,
-      'One or more reasons, comma separated; matches any',
+      'One or more reasons, matching any: repeat the parameter, or put them in one, comma-separated',
     ).optional(),
-    type: commaSeparated(
+    type: keysOf(
       notificationTypeKeySchema,
-      'One or more types, comma separated',
+      'One or more types: repeat the parameter, or put them in one, comma-separated',
     ).optional(),
     unread: z.stringbool().optional().describe('`true` for unread notifications only'),
   })
@@ -98,7 +99,12 @@ const notificationFilterShape = z
 
 export const NotificationFilterQuery = notificationFilterShape.superRefine(scopeMatchesCommunity);
 
-export const NotificationListQuery = PageQuery.extend(notificationFilterShape.shape)
+export const NotificationListQuery = ListQuery.extend({
+  ...notificationFilterShape.shape,
+  sort: sortSchema(['createdAt'])
+    .optional()
+    .describe('Default `-createdAt`, newest first. Ties break on id in the same direction.'),
+})
   .strict()
   .superRefine(scopeMatchesCommunity);
 

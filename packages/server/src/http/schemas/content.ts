@@ -44,10 +44,12 @@ export const CoursesQuery = ListQuery.extend({
   sort: courseSortSchema.optional().describe('Default `-createdAt`'),
   status: anyOf(CourseStatus)
     .optional()
-    .describe('Comma-separated for several, e.g. `draft,published`'),
-  category: anyOf(z.string().max(100))
+    .describe('Repeat the parameter for several, e.g. `status=draft&status=published`'),
+  category: anyOf(z.string().min(1).max(100))
     .optional()
-    .describe('Comma-separated for several, e.g. `Design,Data`'),
+    .describe(
+      'Repeat the parameter for several; a value is matched whole, commas included, e.g. `category=Design&category=Design, UX`',
+    ),
 });
 export type CoursesQuery = z.infer<typeof CoursesQuery>;
 

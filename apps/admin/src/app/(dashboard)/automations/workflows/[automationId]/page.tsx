@@ -3,12 +3,7 @@ import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth/server-permissions";
 import { serverApi } from "@/lib/api/server";
 import { ApiError } from "@/lib/api/http";
-import type {
-  Automation,
-  AutomationTriggerInfo,
-  AvailableAction,
-  IntegrationConnection,
-} from "@/lib/api/types";
+import type { Automation, AutomationTriggerInfo, AvailableAction } from "@/lib/api/types";
 
 import { AutomationEditor } from "../_components/automation-editor";
 
@@ -26,28 +21,19 @@ export default async function EditAutomationPage({
     serverApi.automationTriggers(),
     serverApi.automationActions(),
     serverApi.getAutomation(automationId),
-    serverApi.listConnections(),
   ]);
 
   let triggers: AutomationTriggerInfo[];
   let actions: AvailableAction[];
   let automation: Automation;
-  let connections: IntegrationConnection[];
   try {
-    let page: { rows: IntegrationConnection[] };
-    [triggers, actions, automation, page] = await dataPromise;
-    connections = page.rows;
+    [triggers, actions, automation] = await dataPromise;
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) notFound();
     throw err;
   }
 
   return (
-    <AutomationEditor
-      automation={automation}
-      triggers={triggers}
-      availableActions={actions}
-      connections={connections}
-    />
+    <AutomationEditor automation={automation} triggers={triggers} availableActions={actions} />
   );
 }

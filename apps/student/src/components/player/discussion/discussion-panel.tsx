@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { MessageCircle } from "lucide-react";
 
 import { useApp } from "@/lib/store";
-import { canPost, groupComments } from "./comment-state";
+import { canPost, groupComments, splitThread, type CommentNode } from "./comment-state";
 import { useComments } from "./use-comments";
 import { CommentAvatar } from "./avatar";
 import { CommentComposer } from "./comment-composer";
@@ -58,8 +58,54 @@ export function DiscussionPanel({
 
   const config = panel.config;
   const nodes = groupComments(panel.comments);
+  const thread = splitThread(nodes, panel.posted);
   const count = panel.count;
   const open = canPost(config);
+
+  const renderNode = ({ comment, replies }: CommentNode) => (
+    <CommentItem
+      key={comment.id}
+      comment={comment}
+      config={config}
+      orgUserId={orgUserId}
+      viewerName={viewerName}
+      onReply={(body) => panel.post(body, comment.id)}
+      onEdit={(body) => panel.edit(comment.id, body)}
+      onRemove={() => panel.remove(comment.id, comment.author)}
+      onReact={(emoji) => panel.react(comment.id, emoji)}
+      onReport={(reason) =>
+        panel.report(comment.id, reason).then(
+          () => showToast("Reported — thank you"),
+          () => undefined,
+        )
+      }
+      replies={
+        replies.length > 0 ? (
+          <div className="mt-3 flex flex-col gap-3 border-l border-line pl-4">
+            {replies.map((reply) => (
+              <CommentItem
+                key={reply.id}
+                comment={reply}
+                config={config}
+                orgUserId={orgUserId}
+                viewerName={viewerName}
+                isReply
+                onEdit={(body) => panel.edit(reply.id, body)}
+                onRemove={() => panel.remove(reply.id, reply.author)}
+                onReact={(emoji) => panel.react(reply.id, emoji)}
+                onReport={(reason) =>
+                  panel.report(reply.id, reason).then(
+                    () => showToast("Reported — thank you"),
+                    () => undefined,
+                  )
+                }
+              />
+            ))}
+          </div>
+        ) : null
+      }
+    />
+  );
 
   return (
     <section className="mx-auto w-full max-w-3xl px-6 pb-10">
@@ -95,54 +141,7 @@ export function DiscussionPanel({
           )
         ) : (
           <div className="flex flex-col gap-6 border-t border-line-divider pt-6">
-            {nodes.map(({ comment, replies }) => (
-              <CommentItem
-                key={comment.id}
-                comment={comment}
-                config={config}
-                orgUserId={orgUserId}
-                viewerName={viewerName}
-                onReply={(body) => panel.post(body, comment.id)}
-                onEdit={(body) => panel.edit(comment.id, body)}
-                onRemove={() => panel.remove(comment.id, comment.author)}
-                onReact={(emoji) => panel.react(comment.id, emoji)}
-                onReport={async (reason) => {
-                  try {
-                    await panel.report(comment.id, reason);
-                    showToast("Reported — thank you");
-                  } catch {
-                    // Already surfaced via the panel.error effect above.
-                  }
-                }}
-                replies={
-                  replies.length > 0 ? (
-                    <div className="mt-3 flex flex-col gap-3 border-l border-line pl-4">
-                      {replies.map((reply) => (
-                        <CommentItem
-                          key={reply.id}
-                          comment={reply}
-                          config={config}
-                          orgUserId={orgUserId}
-                          viewerName={viewerName}
-                          isReply
-                          onEdit={(body) => panel.edit(reply.id, body)}
-                          onRemove={() => panel.remove(reply.id, reply.author)}
-                          onReact={(emoji) => panel.react(reply.id, emoji)}
-                          onReport={async (reason) => {
-                            try {
-                              await panel.report(reply.id, reason);
-                              showToast("Reported — thank you");
-                            } catch {
-                              // Already surfaced via the panel.error effect above.
-                            }
-                          }}
-                        />
-                      ))}
-                    </div>
-                  ) : null
-                }
-              />
-            ))}
+            {thread.loaded.map(renderNode)}
             {panel.nextPage !== null && (
               <button
                 type="button"
@@ -153,6 +152,7 @@ export function DiscussionPanel({
                 {panel.loadingMore ? "Loading…" : "Show more comments"}
               </button>
             )}
+            {thread.posted.map(renderNode)}
           </div>
         )}
       </div>

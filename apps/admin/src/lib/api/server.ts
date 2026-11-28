@@ -35,6 +35,7 @@ import {
   People,
   Reporting,
   Roles,
+  type ListEventsData,
 } from "@headless-lms/sdk";
 
 import { oneOf, SORTS, sortOf, toQuery } from "./shared";
@@ -84,6 +85,8 @@ import type {
   Community,
   CommunityMember,
   CommunitySummary,
+  ModerationSummary,
+  ModerationItem,
   ModerationItemsPage,
   ModerationItemsQuery,
   Space,
@@ -198,7 +201,10 @@ const reads = {
   // events
   async listEvents(params: ListParams): Promise<Paginated<EventItem>> {
     const sort = params.sort?.[0];
-    const { status } = toQuery(params, ["status"], []);
+    const { status } = toQuery(params, ["status"], []) as Pick<
+      NonNullable<ListEventsData["query"]>,
+      "status"
+    >;
     return await Events.listEvents(
       {
         page: params.page,
@@ -207,7 +213,7 @@ const reads = {
         sort: sort
           ? (`${sort.desc ? "-" : ""}${sort.id === "title" ? "title" : "startsAt"}` as const)
           : undefined,
-        status: typeof status === "string" ? status : undefined,
+        status,
         ...eventRange(oneOf(params, "startsAt")),
       },
       await authHeaders(),
@@ -280,12 +286,12 @@ const reads = {
    *  the two facets the Comments tab exposes; `reported` goes over the wire as
    *  a string because query values always do. */
   async listComments(courseId: string, params: ListParams): Promise<CommentsPage> {
-    const { reported, ...query } = toQuery(params, ["status", "reported"], SORTS.comments);
+    const reported = oneOf(params, "reported");
     return await Discussion.listComments(
       {
-        ...query,
+        ...toQuery(params, ["status"], SORTS.comments),
         courseId,
-        ...(reported === undefined ? {} : { reported: String(reported) }),
+        ...(reported === undefined ? {} : { reported }),
       },
       await authHeaders(),
     );
@@ -332,10 +338,6 @@ const reads = {
   },
   async getSpace(communityId: string, spaceId: string): Promise<Space> {
     return await Communities.getSpace({ communityId, spaceId }, await authHeaders());
-  },
-  async communityMemberCount(communityId: string): Promise<number> {
-    const analytics = await Communities.getCommunityAnalytics({ communityId }, await authHeaders());
-    return analytics.memberCount;
   },
   async communityMembers(
     communityId: string,
@@ -384,14 +386,18 @@ const reads = {
   async communitySummary(communityId: string): Promise<CommunitySummary> {
     return await Communities.getCommunitySummary({ communityId }, await authHeaders());
   },
+  async moderationSummary(): Promise<ModerationSummary> {
+    return await Communities.getModerationSummary(await authHeaders());
+  },
   async moderationItems(
     communityId: string,
     query: ModerationItemsQuery,
   ): Promise<ModerationItemsPage> {
-    return await Communities.listCommunityModerationItems(
+    const page = await Communities.listCommunityModerationItems(
       { communityId, ...query },
       await authHeaders(),
     );
+    return { ...page, rows: page.rows.map(excerpted) };
   },
 
   // notification categories
@@ -421,9 +427,14 @@ const reads = {
   async listAvailableIntegrations(): Promise<AvailableIntegration[]> {
     return await Integrations.listAvailableIntegrations(await authHeaders());
   },
-  async listConnections(): Promise<Paginated<IntegrationConnection>> {
+  async listConnections(integrationIds: string[]): Promise<Paginated<IntegrationConnection>> {
     return await Integrations.listConnections(
-      { page: 1, pageSize: 100, sort: "integrationId" },
+      {
+        page: 1,
+        pageSize: Math.max(integrationIds.length, 1),
+        sort: "integrationId",
+        integrationId: integrationIds,
+      },
       await authHeaders(),
     );
   },
@@ -446,12 +457,14 @@ const reads = {
     );
   },
   async listWebhooks(params: ListParams): Promise<Paginated<Webhook>> {
-    const { events, ...query } = toQuery(params, ["events"], SORTS.webhooks);
+    const { events, ...query } = toQuery(params, ["events"], SORTS.webhooks) as {
+      events?: string[];
+    };
     return await Automations.listWebhooks(
       {
         ...query,
         enabled: oneOf(params, "enabled"),
-        event: typeof events === "string" ? events : undefined,
+        event: events,
       },
       await authHeaders(),
     );
@@ -483,9 +496,25 @@ const reads = {
     return await Access.listApiKeys(toQuery(params, [], SORTS.apiKeys), await authHeaders());
   },
   async listApiKeyRoles(): Promise<Paginated<ApiKeyRole>> {
-    return await Access.listApiKeyRoles({ page: 1, pageSize: 100 }, await authHeaders());
+    return await Access.listApiKeyRoles({ page: 1, pageSize: 20 }, await authHeaders());
   },
 };
+
+const EXCERPT_LENGTH = 600;
+
+function excerptOf(body: string): string {
+  return body.length > EXCERPT_LENGTH ? `${body.slice(0, EXCERPT_LENGTH).trimEnd()}…` : body;
+}
+
+function excerpted(item: ModerationItem): ModerationItem {
+  if (item.kind === "flagged_comment") {
+    return { ...item, comment: { ...item.comment, body: excerptOf(item.comment.body) } };
+  }
+  if (item.kind === "flagged_message") {
+    return { ...item, message: { ...item.message, body: excerptOf(item.message.body) } };
+  }
+  return { ...item, post: { ...item.post, body: excerptOf(item.post.body) } };
+}
 
 function perRequest<T extends object>(api: T): T {
   const cached = {} as T;

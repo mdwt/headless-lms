@@ -116,12 +116,15 @@ export class ProgressServiceImpl implements ProgressService {
       });
       throw new NotFoundError('Activity', input.activityId);
     }
-    const modules = await this.content.listCourseModules(courseId, system);
-    const courseActivities = await this.content.listCourseActivities(courseId, system);
-    const publishedIds = courseActivities
-      .filter((a) => isActivityPublished(a.settings))
-      .map((a) => a.id);
     return this.uow.run(async (scope) => {
+      await scope.progress.lockCourse(orgId, courseId, 'shared');
+      const [modules, courseActivities] = await Promise.all([
+        this.content.listCourseModules(courseId, system),
+        this.content.listCourseActivities(courseId, system),
+      ]);
+      const publishedIds = courseActivities
+        .filter((a) => isActivityPublished(a.settings))
+        .map((a) => a.id);
       // Serializes concurrent reports for this student+course (locks are tx-scoped;
       // both racers lock in the same order, the loser waits and then sees committed state).
       const lockIds = [...publishedIds, ...modules.map((m) => m.id), courseId];
@@ -357,14 +360,14 @@ export class ProgressServiceImpl implements ProgressService {
     if (!course) {
       return;
     }
-    const activities = await this.content.listCourseActivities(courseId, system);
-    const publishedIds = activities.filter((a) => isActivityPublished(a.settings)).map((a) => a.id);
-    const recounted = await this.repo.recountCompletedActivities(
-      orgId,
-      courseId,
-      publishedIds,
-      completersOf,
-    );
+    const recounted = await this.uow.run(async (scope) => {
+      await scope.progress.lockCourse(orgId, courseId, 'exclusive');
+      const activities = await this.content.listCourseActivities(courseId, system);
+      const publishedIds = activities
+        .filter((a) => isActivityPublished(a.settings))
+        .map((a) => a.id);
+      return scope.progress.recountCompletedActivities(orgId, courseId, publishedIds, completersOf);
+    });
     if (recounted > 0) {
       this.logger.info('course progress recounted', { orgId, courseId, recounted });
     }

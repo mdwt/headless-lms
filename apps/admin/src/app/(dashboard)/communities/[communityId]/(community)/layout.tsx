@@ -13,22 +13,19 @@ export default async function CommunityLayout({
   children: ReactNode;
 }) {
   const { communityId } = await params;
-  const { permissions } = await requirePermission(
-    ["communities:read", "communities:moderate"],
-    communityId,
-  );
+  await requirePermission(["communities:read", "communities:moderate"], communityId);
 
-  const [community, summary, memberCount] = await Promise.all([
+  const [community, summary] = await Promise.all([
     serverApi.getCommunity(communityId),
     serverApi.communitySummary(communityId),
-    permissions.has("communities:read", communityId)
-      ? serverApi.communityMemberCount(communityId)
-      : Promise.resolve(null),
   ]);
 
   return (
     <div className="flex flex-col gap-8">
-      <CommunityHeader community={community} stats={{ spaceCount: summary.spaces, memberCount }} />
+      <CommunityHeader
+        community={community}
+        stats={{ spaceCount: summary.spaces ?? 0, memberCount: summary.members }}
+      />
       {children}
     </div>
   );

@@ -1,6 +1,13 @@
 import { describe, it, expect } from "vitest";
 import type { ActivityCommentsPage, CommentView, CommentsConfig } from "@/lib/api/types";
-import { groupComments, initialCommentsState, permissions, commentsReducer } from "./comment-state";
+import {
+  groupComments,
+  initialCommentsState,
+  permissions,
+  commentsReducer,
+  splitThread,
+  type CommentsPanelState,
+} from "./comment-state";
 
 const author = {
   id: "orm_a",
@@ -281,6 +288,7 @@ describe("commentsReducer", () => {
     expect(loading.loadingMore).toBe(true);
     const more = commentsReducer(loading, {
       kind: "more",
+      summary: { comments: 21 },
       page: pageOf([comment({ id: "r1" }), comment({ id: "r2" })], 2, 21),
     });
     expect(more.comments.map((c) => c.id)).toEqual(["r1", "r2"]);
@@ -296,6 +304,162 @@ describe("commentsReducer", () => {
       page: pageOf([comment({ id: "r1" })]),
     });
     expect(loaded.nextPage).toBeNull();
+  });
+
+  function visible(state: CommentsPanelState) {
+    const { loaded, posted } = splitThread(groupComments(state.comments), state.posted);
+    return [...loaded, ...posted].flatMap((node) => [
+      node.comment.id,
+      ...node.replies.map((reply) => reply.id),
+    ]);
+  }
+
+  function readable(state: CommentsPanelState) {
+    return groupComments(state.comments).reduce(
+      (n, node) => n + (node.comment.status === "removed" ? 0 : 1) + node.replies.length,
+      0,
+    );
+  }
+
+  it("keeps a comment posted while pages remain after the comments still to load", () => {
+    const loaded = commentsReducer(initialCommentsState, {
+      kind: "loaded",
+      config: open,
+      summary: { comments: 3 },
+      page: { rows: [comment({ id: "r1" })], total: 3, page: 1, pageSize: 1 },
+    });
+    const posted = commentsReducer(loaded, { kind: "inserted", comment: mine({ id: "n1" }) });
+    expect(posted.posted).toEqual(["n1"]);
+    expect(splitThread(groupComments(posted.comments), posted.posted).posted).toHaveLength(1);
+
+    const second = commentsReducer(posted, {
+      kind: "more",
+      summary: { comments: 4 },
+      page: { rows: [comment({ id: "r2" })], total: 4, page: 2, pageSize: 1 },
+    });
+    expect(visible(second)).toEqual(["r1", "r2", "n1"]);
+    expect(second.posted).toEqual(["n1"]);
+    expect(second.nextPage).toBe(3);
+
+    const third = commentsReducer(second, {
+      kind: "more",
+      summary: { comments: 4 },
+      page: { rows: [comment({ id: "r3" })], total: 4, page: 3, pageSize: 1 },
+    });
+    expect(visible(third)).toEqual(["r1", "r2", "r3", "n1"]);
+
+    const last = commentsReducer(third, {
+      kind: "more",
+      summary: { comments: 4 },
+      page: { rows: [mine({ id: "n1" })], total: 4, page: 4, pageSize: 1 },
+    });
+    expect(visible(last)).toEqual(["r1", "r2", "r3", "n1"]);
+    expect(last.posted).toEqual([]);
+    expect(last.nextPage).toBeNull();
+  });
+
+  it("keeps replies to a waiting comment with it when an older page arrives", () => {
+    const loaded = commentsReducer(initialCommentsState, {
+      kind: "loaded",
+      config: open,
+      summary: { comments: 2 },
+      page: { rows: [comment({ id: "r1" })], total: 2, page: 1, pageSize: 1 },
+    });
+    const root = commentsReducer(loaded, { kind: "inserted", comment: mine({ id: "n1" }) });
+    const reply = commentsReducer(root, {
+      kind: "inserted",
+      comment: mine({ id: "n2", parentId: "n1" }),
+    });
+    expect(reply.posted).toEqual(["n1"]);
+    const more = commentsReducer(reply, {
+      kind: "more",
+      summary: { comments: 4 },
+      page: { rows: [comment({ id: "r2" })], total: 3, page: 2, pageSize: 1 },
+    });
+    expect(more.comments.map((c) => c.id)).toEqual(["r1", "r2", "n1", "n2"]);
+    expect(
+      groupComments(more.comments)
+        .at(-1)
+        ?.replies.map((r) => r.id),
+    ).toEqual(["n2"]);
+  });
+
+  it("appends a comment posted once every page is loaded, and a reply under its root", () => {
+    const loaded = commentsReducer(initialCommentsState, {
+      kind: "loaded",
+      config: open,
+      summary: { comments: 1 },
+      page: pageOf([comment({ id: "r1" })]),
+    });
+    const root = commentsReducer(loaded, { kind: "inserted", comment: mine({ id: "n1" }) });
+    const reply = commentsReducer(root, {
+      kind: "inserted",
+      comment: mine({ id: "n2", parentId: "r1" }),
+    });
+    expect(reply.posted).toEqual([]);
+    expect(visible(reply)).toEqual(["r1", "n2", "n1"]);
+  });
+
+  it("takes the server's copy and place for a comment a later page repeats", () => {
+    const loaded = commentsReducer(initialCommentsState, {
+      kind: "loaded",
+      config: open,
+      summary: { comments: 3 },
+      page: {
+        rows: [comment({ id: "r1" }), comment({ id: "r2" })],
+        total: 3,
+        page: 1,
+        pageSize: 2,
+      },
+    });
+    const more = commentsReducer(loaded, {
+      kind: "more",
+      summary: { comments: 3 },
+      page: {
+        rows: [comment({ id: "r2", body: "edited" }), comment({ id: "r3" })],
+        total: 3,
+        page: 2,
+        pageSize: 2,
+      },
+    });
+    expect(more.comments.map((c) => c.id)).toEqual(["r1", "r2", "r3"]);
+    expect(more.comments[1]?.body).toBe("edited");
+  });
+
+  it("refreshes the count from the summary read with each further page", () => {
+    const loaded = commentsReducer(initialCommentsState, {
+      kind: "loaded",
+      config: open,
+      summary: { comments: 2 },
+      page: { rows: [comment({ id: "r1" })], total: 2, page: 1, pageSize: 1 },
+    });
+    const more = commentsReducer(loaded, {
+      kind: "more",
+      summary: { comments: 3 },
+      page: { rows: [comment({ id: "r2" })], total: 3, page: 2, pageSize: 1 },
+    });
+    expect(more.count).toBe(3);
+  });
+
+  it("counts readable comments and replies, never a removed one shown as a placeholder", () => {
+    const rows = [
+      comment({ id: "r1" }),
+      comment({ id: "p1", parentId: "r1" }),
+      mine({ id: "r2" }),
+      comment({ id: "r3", status: "removed", body: null, removedBy: instructor }),
+      comment({ id: "p3", parentId: "r3" }),
+    ];
+    const loaded = commentsReducer(initialCommentsState, {
+      kind: "loaded",
+      config: open,
+      summary: { comments: 4 },
+      page: pageOf(rows, 1, 3),
+    });
+    expect(loaded.count).toBe(readable(loaded));
+    const removed = commentsReducer(loaded, { kind: "removed", id: "r1", by: author });
+    expect(visible(removed)).toEqual(["r1", "p1", "r2", "r3", "p3"]);
+    expect(removed.count).toBe(3);
+    expect(removed.count).toBe(readable(removed));
   });
 
   it("moves to error status when the initial load itself fails", () => {

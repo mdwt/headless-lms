@@ -70,6 +70,13 @@ describe.skipIf(!url)("connections on Postgres", () => {
       slack!.id,
     ]);
     expect(await ids({ page: 1, pageSize: 10, search: "STR" })).toEqual([stripe!.id]);
+    expect(
+      await ids({
+        page: 1,
+        pageSize: 10,
+        integrationId: [slack!.integrationId, stripe!.integrationId, "missing"],
+      }),
+    ).toEqual([slack!.id, stripe!.id]);
     expect((await repo.list(other, { page: 1, pageSize: 10 })).total).toBe(0);
   });
 });

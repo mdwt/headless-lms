@@ -132,6 +132,25 @@ describe('content lists', () => {
     ]);
   });
 
+  it('reads a repeated filter as several values, each kept whole', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/courses?status=draft&status=published&category=Design%2C%20UX&category=Data',
+    });
+    expect(res.statusCode).toBe(200);
+    expect(calls).toEqual([
+      [
+        'listCourses',
+        {
+          page: 1,
+          pageSize: 20,
+          status: ['draft', 'published'],
+          category: ['Design, UX', 'Data'],
+        },
+      ],
+    ]);
+  });
+
   it('refuses a sort key outside the list set and an unknown parameter', async () => {
     for (const url of [
       '/api/courses?sort=name',
@@ -139,6 +158,7 @@ describe('content lists', () => {
       '/api/courses?limit=5',
       '/api/bundles?sort=title',
       '/api/courses?pageSize=101',
+      '/api/courses?status=draft,published',
     ]) {
       const res = await app.inject({ method: 'GET', url });
       expect(res.statusCode, url).toBe(400);

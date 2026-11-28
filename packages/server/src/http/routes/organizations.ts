@@ -241,7 +241,7 @@ export async function organizationsRoutes(
       operationId: 'listTeam',
       tags: peopleTags,
       summary: "The organization's team",
-      description: `Requires \`people:read\`. Everyone with an org role other than Member or a role on a content item, invited people included, paged in the database. An invited person shows only the email on the organization's invite; their name and avatar are null until they accept. Search matches names and emails, and an invited person only by that email. Sorted by name (the default), email, org role name, status or join date; invited people sort after everyone named. An item's title is null when the caller cannot read the item. 400 for an unknown sort.`,
+      description: `Requires \`people:read\`. Everyone with an org role other than Member or a role on a content item, invited people included, paged in the database. An invited person shows only the email on the organization's invite; their name and avatar are null until they accept. Search matches names and emails, and an invited person only by that email. Sorted by name (the default), email, org role name, status, join date or invite date; invited people sort after everyone named, and people with no pending invite sort last by invite date. An item's title is null when the caller cannot read the item. 400 for an unknown sort.`,
       querystring: MembersQuery,
       response: { 200: MembersPage, ...refusals(400, 403) },
     },

@@ -135,6 +135,36 @@ describe('member notification routes', () => {
     ]);
   });
 
+  it('reads a repeated filter the same as a comma-separated one', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/member/notifications?reason=comment_author&reason=thread_participant&category=followed_posts&category=new_posts,mentions',
+    });
+    expect(res.statusCode).toBe(200);
+    expect(last('notifications')?.[0]).toEqual({
+      reason: ['comment_author', 'thread_participant'],
+      category: ['followed_posts', 'new_posts', 'mentions'],
+    });
+  });
+
+  it('passes search and sort to the list and refuses a sort outside the set', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/member/notifications?search=emma&sort=createdAt&unread=true',
+    });
+    expect(res.statusCode).toBe(200);
+    expect(last('notifications')).toEqual([
+      { unread: true },
+      { page: 1, pageSize: 20, search: 'emma', sort: 'createdAt' },
+      MEMBER,
+    ]);
+    const refused = await app.inject({
+      method: 'GET',
+      url: '/api/member/notifications?sort=-readAt',
+    });
+    expect(refused.statusCode).toBe(400);
+  });
+
   it('lists with no filters and reads unread=false as false', async () => {
     await app.inject({ method: 'GET', url: '/api/member/notifications?unread=false&scope=org' });
     expect(last('notifications')?.[0]).toEqual({ unread: false, scope: 'org' });

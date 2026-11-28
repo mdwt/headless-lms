@@ -92,3 +92,9 @@ export function adjacentLesson(course: Course, lessonId: string, dir: 1 | -1): L
   if (idx === -1) return undefined;
   return flat[idx + dir];
 }
+
+export function neighbourLessonIds(course: Course, lessonId: string): string[] {
+  return [adjacentLesson(course, lessonId, 1), adjacentLesson(course, lessonId, -1)]
+    .filter((lesson): lesson is Lesson => lesson !== undefined)
+    .map((lesson) => lesson.id);
+}
