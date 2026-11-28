@@ -101,10 +101,13 @@ describe.skipIf(!url)("access resolution on Postgres", () => {
     return new EntitlementsServiceImpl({
       repo: grants,
       content: reader ?? contentReader(content),
-      people: { getOrgUserProfilesByIds: async () => [], listOrgUserIds: async () => [] },
+      fileUrls: { publicImage: () => "" },
       permissions: {
         holders: async (orgId, permission) =>
           orgId === org && permission === "communities:read" ? [people.reader] : [],
+        roleKeysGranting: async () => {
+          throw new Error("not used");
+        },
         systemActor: () => system,
       },
       uow: new DrizzleUnitOfWork(db, (tx: Tx) => ({

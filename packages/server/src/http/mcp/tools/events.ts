@@ -92,7 +92,7 @@ export const eventTools: Tool[] = [
     openWorld: false,
     input: EventAttendeesQuery.extend(EventIdParam.shape),
     call: ({ eventId, ...query }, { container, caller }) =>
-      container.reporting.admin.eventAttendees(eventId, query, caller.actor),
+      container.entitlements.listEventAttendees(eventId, query, caller.actor),
   }),
   defineTool({
     name: 'get_event_analytics',

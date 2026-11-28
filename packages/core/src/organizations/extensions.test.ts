@@ -115,9 +115,9 @@ function service(storedRoles: StoredOrgRole[] = []) {
     people: {} as IdentityService,
     content: () => ({
       contentTypeOf: async (_orgId, id) => content.get(id) ?? null,
-      listContentTitles: async () => [],
     }),
     images: { syncPublicImages: async () => {} },
+    fileUrls: { publicImage: () => '' },
     uow,
     orgAdmin: () => {
       throw new Error('not used');

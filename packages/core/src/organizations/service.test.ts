@@ -9,10 +9,9 @@ import type {
   OrganizationsUnitOfWork,
   PlatformAccount,
   StoredApiKey,
-  TeamRow,
-  TeamScope,
 } from './ports.js';
-import type { Invite, Organization, OrgUser } from './model.js';
+import type { HolderRecord, TeamPageQuery, TeamRecord } from './members.js';
+import type { Invite, Organization, OrgUser, OrgUserProfile } from './model.js';
 import type { StoredOrgRole } from './org-roles.js';
 import type { AssignmentRow } from './effective-permissions.js';
 import type { IdentityService } from '../identity/index.js';
@@ -25,6 +24,7 @@ import { hashInviteToken } from '../shared/invite-token.js';
 import { createCapturingLogger } from '../shared/logger.js';
 import type { Logger } from '../shared/ports.js';
 import { DEFAULT_ROLES, RoleSetError, type RoleDefinition } from './default-roles.js';
+import { actorWith } from './testing.js';
 
 const ORG = 'org_1';
 const OWNER_KEY = 'owner';
@@ -97,43 +97,112 @@ function store(
     contentType: a.contentType,
   });
 
-  const teamRows = (orgId: string, query: TeamScope): TeamRow[] => {
-    const invitedRole = new Map(query.invited.map((row) => [row.orgUserId, row.roleKey]));
-    const rows: TeamRow[] = [];
-    for (const u of [...orgUsers.values()].sort((a, b) => a.id.localeCompare(b.id))) {
+  const bestInvite = (orgId: string, email: string): Invite | undefined => {
+    const own = [...invites.values()].filter(
+      (invite) => invite.orgId === orgId && invite.email.toLowerCase() === email.toLowerCase(),
+    );
+    return own.find((invite) => invite.status === 'pending') ?? own.at(-1);
+  };
+
+  const profileOf = (u: OrgUser): OrgUserProfile => {
+    const p = people.get(u.userId);
+    const active = u.status === 'active';
+    return {
+      id: u.id,
+      status: u.status,
+      firstName: active ? (p?.firstName ?? null) : null,
+      lastName: active ? (p?.lastName ?? null) : null,
+      email: active ? (p?.email ?? null) : (bestInvite(u.orgId, p?.email ?? '')?.email ?? null),
+      image: null,
+      displayName: null,
+      headline: null,
+      bio: null,
+      imageAssetOrgId: null,
+      imageAssetId: null,
+    };
+  };
+
+  const byName = (way: number) => (a: OrgUserProfile, b: OrgUserProfile) => {
+    if ((a.status === 'invited') !== (b.status === 'invited')) {
+      return a.status === 'invited' ? 1 : -1;
+    }
+    const x = a.firstName;
+    const y = b.firstName;
+    if (x !== y) {
+      return x === null ? 1 : y === null ? -1 : way * x.localeCompare(y);
+    }
+    return way * a.id.localeCompare(b.id);
+  };
+
+  const pageOf = <T>(rows: T[], query: { page: number; pageSize: number }) => {
+    const start = (query.page - 1) * query.pageSize;
+    return {
+      rows: rows.slice(start, start + query.pageSize),
+      total: rows.length,
+      page: query.page,
+      pageSize: query.pageSize,
+    };
+  };
+
+  const teamRecords = (orgId: string, query: TeamPageQuery): TeamRecord[] => {
+    const rows: TeamRecord[] = [];
+    for (const u of orgUsers.values()) {
       if (u.orgId !== orgId) {
         continue;
       }
       const own = assignments.filter((a) => a.orgUserId === u.id);
-      const pending = u.status === 'invited' ? invitedRole.get(u.id) : undefined;
-      const team = own.length > 0 || (pending !== undefined && pending !== query.memberRoleKey);
+      const invite = bestInvite(orgId, people.get(u.userId)?.email ?? '');
+      const pending =
+        u.status === 'invited' && invite?.status === 'pending' ? invite.roleKey : null;
+      const team = own.length > 0 || (pending !== null && pending !== query.memberRoleKey);
       const orgRoleKey = own.find((a) => a.contentId === null)?.roleKey ?? null;
       const effective = pending ?? orgRoleKey ?? query.memberRoleKey;
+      const profile = profileOf(u);
+      const needle = query.search?.trim().toLowerCase();
       if (
         !team ||
         (query.statuses && !query.statuses.includes(u.status)) ||
         (query.roleKeys &&
           !query.roleKeys.includes(effective) &&
-          !own.some((a) => a.contentId !== null && query.roleKeys!.includes(a.roleKey)))
+          !own.some((a) => a.contentId !== null && query.roleKeys!.includes(a.roleKey))) ||
+        (needle &&
+          ![profile.firstName, profile.lastName, profile.email].some((v) =>
+            v?.toLowerCase().includes(needle),
+          ))
       ) {
         continue;
       }
       rows.push({
-        id: u.id,
-        userId: u.userId,
-        status: u.status,
+        profile,
         joinedAt: u.createdAt,
         orgRoleKey,
+        inviteRoleKey: pending,
+        invitedAt: invite?.status === 'pending' ? invite.createdAt : null,
         items: own
           .filter((a) => a.contentId !== null && a.contentType !== null)
           .map((a) => ({
             contentId: a.contentId!,
             contentType: a.contentType!,
             roleKey: a.roleKey,
+            title: titles.get(a.contentId!) ?? null,
           })),
       });
     }
-    return rows;
+    const way = query.sort.direction === 'desc' ? -1 : 1;
+    const names = new Map(query.roleNames.map((role) => [role.key, role.name]));
+    const roleOf = (row: TeamRecord) =>
+      (names.get(row.inviteRoleKey ?? row.orgRoleKey ?? query.memberRoleKey) ?? '').toLowerCase();
+    return rows.sort((a, b) => {
+      const byId = way * a.profile.id.localeCompare(b.profile.id);
+      switch (query.sort.field) {
+        case 'role':
+          return way * roleOf(a).localeCompare(roleOf(b)) || byId;
+        case 'status':
+          return way * a.profile.status.localeCompare(b.profile.status) || byId;
+        default:
+          return byName(way)(a.profile, b.profile);
+      }
+    });
   };
 
   const repo: OrganizationsRepository = {
@@ -329,53 +398,18 @@ function store(
         .filter(
           (u) =>
             u.orgId === orgId &&
-            (filter.status === undefined || u.status === filter.status) &&
-            (filter.ids === undefined || filter.ids.includes(u.id)) &&
             (filter.userIds === undefined || filter.userIds.includes(u.userId)),
         )
         .sort((a, b) => a.id.localeCompare(b.id)),
-    findTeamOrgUsers: async (orgId, scope) =>
-      teamRows(orgId, scope).map((row) => orgUsers.get(row.id)!),
-    findPendingTeamInvites: async (orgId, memberRoleKey) =>
-      [...invites.values()].filter(
-        (invite) =>
-          invite.orgId === orgId && invite.status === 'pending' && invite.roleKey !== memberRoleKey,
-      ),
-    findTeam: async (orgId, query) => {
-      const position = new Map((query.people ?? []).map((id, index) => [id, index]));
-      const names = new Map(query.roleNames.map((role) => [role.key, role.name]));
-      const invitedRole = new Map(query.invited.map((row) => [row.orgUserId, row.roleKey]));
-      const way = query.sort.direction === 'desc' ? -1 : 1;
-      const roleOf = (row: TeamRow) =>
-        (
-          names.get(
-            (row.status === 'invited' ? invitedRole.get(row.id) : undefined) ??
-              row.orgRoleKey ??
-              query.memberRoleKey,
-          ) ?? ''
-        ).toLowerCase();
-      const rows = teamRows(orgId, query)
-        .filter((row) => !query.people || position.has(row.id))
-        .sort((a, b) => {
-          const byId = way * a.id.localeCompare(b.id);
-          switch (query.sort.field) {
-            case 'role':
-              return way * roleOf(a).localeCompare(roleOf(b)) || byId;
-            case 'status':
-              return way * a.status.localeCompare(b.status) || byId;
-            case 'joinedAt':
-              return way * (a.joinedAt.getTime() - b.joinedAt.getTime()) || byId;
-            default:
-              return query.people ? position.get(a.id)! - position.get(b.id)! : byId;
-          }
-        });
-      const start = (query.page - 1) * query.pageSize;
-      return {
-        rows: rows.slice(start, start + query.pageSize),
-        total: rows.length,
-        page: query.page,
-        pageSize: query.pageSize,
-      };
+    teamPage: async (orgId, query) => pageOf(teamRecords(orgId, query), query),
+    studentPage: async () => {
+      throw new Error('not used');
+    },
+    communityMemberPage: async () => {
+      throw new Error('not used');
+    },
+    directoryPage: async () => {
+      throw new Error('not used');
     },
     callerFacts: async (authOrgId, userId) => {
       const org = [...orgs.values()].find((o) => o.externalId === authOrgId);
@@ -453,26 +487,21 @@ function store(
       }
       return out;
     },
-    holdersOn: async (_orgId, contentId, query) => {
-      const position = new Map((query.people ?? []).map((id, index) => [id, index]));
-      const rows = assignments
+    holderPage: async (_orgId, contentId, query) => {
+      const contentType = content.get(contentId) ?? null;
+      const way = query.sort.direction === 'desc' ? -1 : 1;
+      const rows: HolderRecord[] = assignments
         .filter((a) => a.contentId === contentId)
-        .filter((a) => !query.people || position.has(a.orgUserId))
-        .sort((a, b) =>
-          query.people
-            ? position.get(a.orgUserId)! - position.get(b.orgUserId)!
-            : a.orgUserId.localeCompare(b.orgUserId),
-        );
-      const start = (query.page - 1) * query.pageSize;
-      return {
-        rows: rows.slice(start, start + query.pageSize),
-        total: rows.length,
-        page: query.page,
-        pageSize: query.pageSize,
-      };
+        .map((a) => ({
+          profile: profileOf(orgUsers.get(a.orgUserId)!),
+          roleKey: a.roleKey,
+          contentId,
+          contentType: a.contentType!,
+          hasCommunityAccess: a.contentType === 'community' ? holdsGrant.has(a.orgUserId) : null,
+        }))
+        .sort((a, b) => byName(way)(a.profile, b.profile));
+      return { ...pageOf(rows, query), contentType };
     },
-    holderOrgUsersOn: async (_orgId, contentId) =>
-      assignments.filter((a) => a.contentId === contentId).map((a) => orgUsers.get(a.orgUserId)!),
     holdersOf: async (_orgId, keys, contentId) => [
       ...new Set(
         assignments
@@ -588,33 +617,6 @@ function store(
         const p = people.get(id);
         return p ? [details(p)] : [];
       }),
-    listUserIds: async (query: { ids: string[]; search?: string; sort?: string }) => {
-      const needle = query.search?.toLowerCase();
-      const field = (query.sort?.replace(/^-/, '') ?? 'id') as 'firstName' | 'lastName' | 'email';
-      const direction = query.sort?.startsWith('-') ? -1 : 1;
-      return query.ids
-        .flatMap((id) => {
-          const p = people.get(id);
-          return p ? [p] : [];
-        })
-        .filter(
-          (p) =>
-            !needle ||
-            [p.firstName, p.lastName, p.email].some((v) => v?.toLowerCase().includes(needle)),
-        )
-        .sort((a, b) => {
-          const x = query.sort ? a[field] : a.id;
-          const y = query.sort ? b[field] : b.id;
-          return x === y
-            ? a.id.localeCompare(b.id)
-            : x === null
-              ? 1
-              : y === null
-                ? -1
-                : direction * x.localeCompare(y);
-        })
-        .map((p) => p.id);
-    },
     getUserById: async (id: string) => people.get(id) ?? null,
     getUserByExternalId: async (id: string) =>
       [...people.values()].find((p) => p.externalId === id) ?? null,
@@ -754,13 +756,9 @@ function store(
     people: guardedPeople,
     content: () => ({
       contentTypeOf: async (_orgId, id) => content.get(id) ?? null,
-      listContentTitles: async (_orgId, query) =>
-        (query.ids ?? [...content.keys()]).flatMap((id) => {
-          const type = content.get(id);
-          return type ? [{ id, type, title: titles.get(id) ?? id }] : [];
-        }),
     }),
     images,
+    fileUrls: { publicImage: (orgId, orgUserId, assetId) => `${orgId}/${orgUserId}/${assetId}` },
     uow,
     orgAdmin: () => orgAdmin,
     sessions: () => sessions,
@@ -768,8 +766,7 @@ function store(
     accounts: () => accounts,
     grants: () => ({
       holdsAnyGrant: async (_o, id) => holdsGrant.has(id),
-      communityMembersAmong: async (_o, _communityId, ids) =>
-        ids.filter((id) => holdsGrant.has(id)),
+      isCommunityMember: async () => true,
     }),
     mailer: { send },
     inviteUrls: { adminAppUrl: 'https://admin.test' },
@@ -2431,20 +2428,6 @@ describe('people through organizations', () => {
     await expect(w.service.getOrgUserProfilesByIds(ORG, [])).resolves.toEqual([]);
   });
 
-  it('list org user ids with invited people matched by their invite email only, after everyone named', async () => {
-    const ivy = await invitedInstructor();
-    await expect(w.service.listOrgUserIds(ORG, { search: 'moore' })).resolves.toEqual([]);
-    await expect(w.service.listOrgUserIds(ORG, { search: 'ivy@' })).resolves.toEqual([
-      ivy.orgUser.id,
-    ]);
-    const sorted = await w.service.listOrgUserIds(ORG, { sort: 'firstName' });
-    expect(sorted.at(-1)).toBe(ivy.orgUser.id);
-    expect(sorted.slice(0, 2)).toEqual([s.emma.orgUser.id, s.james.orgUser.id]);
-    await expect(
-      w.service.listOrgUserIds(ORG, { status: 'invited', sort: 'firstName' }),
-    ).resolves.toEqual([ivy.orgUser.id]);
-  });
-
   it('find org users by their user ids', async () => {
     await expect(
       w.service.getOrgUsersByUserIds(ORG, [s.james.person.id, 'usr_missing', s.james.person.id]),
@@ -2538,5 +2521,242 @@ describe('people through organizations', () => {
       externalId,
     );
     expect(callerFacts).toHaveBeenCalledWith(expect.any(String), s.james.orgUser.userId);
+  });
+});
+
+describe('people lists read in one query', () => {
+  const profile = (id: string, over: Partial<OrgUserProfile> = {}): OrgUserProfile => ({
+    id,
+    status: 'active',
+    firstName: null,
+    lastName: null,
+    email: `${id}@example.com`,
+    image: null,
+    displayName: null,
+    headline: null,
+    bio: null,
+    imageAssetOrgId: null,
+    imageAssetId: null,
+    ...over,
+  });
+  const student = (id: string, over: Partial<OrgUserProfile> = {}) => ({
+    ...profile(id, over),
+    joinedAt: '2026-01-01T00:00:00.000Z',
+    entitlementCount: 1,
+    avgProgress: 40,
+    lastActivityAt: null,
+    assignments: [
+      {
+        roleKey: 'instructor',
+        contentId: 'crs_1',
+        contentType: 'course' as const,
+        title: 'Spanish Basics',
+      },
+    ],
+  });
+
+  it('lists students with people:read, the item roles resolved from the roles the query read', async () => {
+    const studentPage = vi.spyOn(w.repo, 'studentPage').mockResolvedValue({
+      rows: [student('ou_james', { firstName: 'James' })],
+      total: 1,
+      ...FIRST_PAGE,
+      storedRoles: [
+        {
+          key: 'instructor',
+          name: 'Tutor',
+          description: null,
+          base: 'instructor',
+          levels: null,
+          permissions: {},
+          team: null,
+        },
+      ],
+    });
+    const reader = actorWith({ orgId: ORG, org: ['people:read'] });
+    const page = await w.service.listStudents(
+      { ...FIRST_PAGE, search: 'jam', sort: '-name' },
+      reader,
+    );
+    expect(studentPage).toHaveBeenCalledWith(ORG, {
+      ...FIRST_PAGE,
+      search: 'jam',
+      sort: '-name',
+      students: true,
+      memberRoleKey: 'member',
+    });
+    expect(page).toEqual({
+      rows: [
+        {
+          id: 'ou_james',
+          firstName: 'James',
+          lastName: null,
+          email: 'ou_james@example.com',
+          image: null,
+          entitlementCount: 1,
+          avgProgress: 40,
+          status: 'active',
+          joinedAt: '2026-01-01T00:00:00.000Z',
+          lastActivityAt: null,
+          items: [
+            {
+              contentId: 'crs_1',
+              contentType: 'course',
+              title: null,
+              roleKey: 'instructor',
+              roleName: 'Tutor',
+            },
+          ],
+        },
+      ],
+      total: 1,
+      ...FIRST_PAGE,
+    });
+    const titled = actorWith({ orgId: ORG, org: ['people:read', 'courses:read'] });
+    const one = await w.service.getStudent('ou_james', titled);
+    expect(one.items[0]?.title).toBe('Spanish Basics');
+    expect(studentPage).toHaveBeenLastCalledWith(ORG, {
+      page: 1,
+      pageSize: 1,
+      students: false,
+      memberRoleKey: 'member',
+      id: 'ou_james',
+    });
+  });
+
+  it('refuses students without people:read and grant candidates without access:read, and 404s a missing product or student', async () => {
+    const studentPage = vi.spyOn(w.repo, 'studentPage').mockResolvedValue(null);
+    const people = actorWith({ orgId: ORG, org: ['people:read'] });
+    const access = actorWith({ orgId: ORG, org: ['access:read'] });
+    const granter = actorWith({ orgId: ORG, org: ['people:read', 'access:read'] });
+    await expect(w.service.listStudents(FIRST_PAGE, access)).rejects.toThrow(ForbiddenError);
+    await expect(
+      w.service.listStudents({ ...FIRST_PAGE, withoutAccessTo: 'crs_1' }, people),
+    ).rejects.toThrow(ForbiddenError);
+    await expect(w.service.getStudent('ou_james', access)).rejects.toThrow(ForbiddenError);
+    expect(studentPage).not.toHaveBeenCalled();
+    await expect(
+      w.service.listStudents({ ...FIRST_PAGE, withoutAccessTo: 'crs_9' }, granter),
+    ).rejects.toThrow(NotFoundError);
+    await expect(w.service.getStudent('ou_none', granter)).rejects.toThrow(NotFoundError);
+  });
+
+  it('lists the people who hold a community with access:read, each team or not and whether they open every space', async () => {
+    const page = vi.spyOn(w.repo, 'communityMemberPage').mockResolvedValue({
+      rows: [
+        {
+          profile: profile('ou_emma', { firstName: 'Emma' }),
+          assignments: [{ roleKey: 'moderator', contentId: 'cmy_1', contentType: 'community' }],
+          opensEverySpace: true,
+        },
+        { profile: profile('ou_oliver'), assignments: [], opensEverySpace: false },
+      ],
+      total: 2,
+      ...FIRST_PAGE,
+    });
+    const reader = actorWith({ orgId: ORG, org: ['access:read'] });
+    const listed = await w.service.listCommunityMembers(
+      'cmy_1',
+      { ...FIRST_PAGE, notInSpace: 'spc_1' },
+      reader,
+    );
+    expect(
+      listed.rows.map(({ id, team, roleName, opensEverySpace }) => [
+        id,
+        team,
+        roleName,
+        opensEverySpace,
+      ]),
+    ).toEqual([
+      ['ou_emma', true, 'Moderator', true],
+      ['ou_oliver', false, null, false],
+    ]);
+    expect(page.mock.lastCall?.[2]).toMatchObject({
+      notInSpace: 'spc_1',
+      openers: {
+        readers: { org: expect.arrayContaining(['owner', 'admin']) },
+        moderators: { item: expect.arrayContaining(['moderator']) },
+      },
+    });
+    await expect(
+      w.service.listCommunityMembers(
+        'cmy_1',
+        FIRST_PAGE,
+        actorWith({ orgId: ORG, content: { cmy_1: ['communities:read'] } }),
+      ),
+    ).rejects.toThrow(ForbiddenError);
+    page.mockResolvedValueOnce('space');
+    await expect(
+      w.service.listCommunityMembers('cmy_1', { ...FIRST_PAGE, notInSpace: 'spc_x' }, reader),
+    ).rejects.toThrow(NotFoundError);
+    page.mockResolvedValueOnce(null);
+    await expect(w.service.listCommunityMembers('cmy_9', FIRST_PAGE, reader)).rejects.toThrow(
+      NotFoundError,
+    );
+  });
+
+  it('lists the community directory to a member by the name shown, with the image only from this organization', async () => {
+    const page = vi.spyOn(w.repo, 'directoryPage').mockResolvedValue({
+      rows: [
+        {
+          profile: profile('ou_emma', {
+            firstName: 'Emma',
+            displayName: 'Em',
+            headline: 'Teacher',
+            imageAssetOrgId: ORG,
+            imageAssetId: 'ast_1',
+          }),
+          assignments: [{ roleKey: 'moderator', contentId: 'cmy_1', contentType: 'community' }],
+        },
+        {
+          profile: profile('ou_oliver', {
+            firstName: 'Oliver',
+            lastName: 'Stone',
+            imageAssetOrgId: 'org_other',
+            imageAssetId: 'ast_2',
+          }),
+          assignments: [],
+        },
+      ],
+      total: 2,
+      ...FIRST_PAGE,
+    });
+    const member = actorWith({ orgId: ORG });
+    const listed = await w.service.listCommunityDirectory(
+      'cmy_1',
+      { ...FIRST_PAGE, sort: '-name' },
+      member,
+    );
+    expect(listed.rows).toEqual([
+      {
+        orgUserId: 'ou_emma',
+        displayName: 'Em',
+        headline: 'Teacher',
+        bio: null,
+        imageAssetId: 'ast_1',
+        imageUrl: `${ORG}/ou_emma/ast_1`,
+        team: true,
+        roleName: 'Moderator',
+        opensEverySpace: true,
+      },
+      {
+        orgUserId: 'ou_oliver',
+        displayName: 'Oliver Stone',
+        headline: null,
+        bio: null,
+        imageAssetId: null,
+        imageUrl: null,
+        team: false,
+        roleName: null,
+        opensEverySpace: false,
+      },
+    ]);
+    expect(page.mock.lastCall?.[2]).toMatchObject({
+      sort: '-name',
+      readers: { org: expect.arrayContaining(['owner', 'admin']) },
+    });
+    page.mockResolvedValueOnce(null);
+    await expect(w.service.listCommunityDirectory('cmy_9', FIRST_PAGE, member)).rejects.toThrow(
+      NotFoundError,
+    );
   });
 });

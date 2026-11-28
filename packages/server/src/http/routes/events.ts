@@ -307,7 +307,7 @@ export async function eventsRoutes(app: FastifyInstance, container: Container): 
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return container.reporting.admin.eventAttendees(req.params.eventId, req.query, actor);
+      return container.entitlements.listEventAttendees(req.params.eventId, req.query, actor);
     },
   });
 

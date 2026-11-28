@@ -1,8 +1,14 @@
 // entitlements context — ports.
 import type {
+  AdminEventAttendee,
   ContentType,
+  CourseLearner,
+  CourseLearnersQuery,
   Entitlement,
   EntitlementListItem,
+  EventAttendeePerson,
+  EventAttendeesQuery,
+  MemberEventAttendeesQuery,
   EntitlementsQuery,
   GrantEntitlementInput,
   GrantSource,
@@ -15,9 +21,9 @@ import type {
 } from './model.js';
 import type { OutboxAppender, UnitOfWork } from '../shared/ports.js';
 import type { CommunityWithBundles, ContentServicePort, Event, Space } from '../content/index.js';
-import type { OrganizationService } from '../organizations/index.js';
+import type { ReadScope, RoleKeys } from '../organizations/index.js';
 import type { Actor } from '../shared/actor.js';
-import type { Permission, Person } from '../types/index.js';
+import type { EventAttendee, OrgUserProfile, Permission, Person } from '../types/index.js';
 
 export interface GrantTarget {
   contentId: string | null;
@@ -70,6 +76,11 @@ export interface AccessFacts {
 
 export interface PermissionHolders {
   holders(orgId: string, permission: Permission, on?: string): Promise<string[]>;
+  roleKeysGranting<P extends Permission>(
+    orgId: string,
+    type: ContentType,
+    permissions: readonly P[],
+  ): Promise<Record<P, RoleKeys>>;
   systemActor(orgId: string): Actor;
 }
 
@@ -82,13 +93,25 @@ export interface ContentReader extends Pick<
   getEvent(eventId: string, actor: Actor): Promise<Event>;
 }
 
-export type PeopleReader = Pick<OrganizationService, 'getOrgUserProfilesByIds' | 'listOrgUserIds'>;
+export type GrantsQuery = EntitlementsQuery & { people: boolean; readable: ReadScope };
 
-export type GrantsQuery = Omit<EntitlementsQuery, 'search' | 'type'> & {
-  search?: { orgUserIds: string[]; targetIds: string[] };
-  targetIds?: string[];
-  order?: { orgUserIds: string[] } | { targetIds: string[] };
-};
+export interface GrantListRow extends Entitlement {
+  target: { type: ContentType | 'bundle'; id: string; title: string };
+  profile: OrgUserProfile;
+}
+
+export interface SpaceOpenerRoles {
+  readers: RoleKeys;
+  moderators: RoleKeys;
+}
+
+export interface AttendeesPageQuery {
+  page: number;
+  pageSize: number;
+  search?: string | undefined;
+  searchBy: 'admin' | 'shownName';
+  sort: { field: 'grantedAt' | 'name' | 'email' | 'shownName'; direction: 'asc' | 'desc' };
+}
 
 export interface RevokeGrantInput {
   orgUserId: string;
@@ -106,10 +129,16 @@ export interface GrantKey {
 export interface SpaceMembersQuery {
   page: number;
   pageSize: number;
-  statuses?: SpaceMemberStatus[];
-  excluding?: string[];
-  people?: string[];
-  sort?: { field: 'people' | 'createdAt' | 'status'; direction: 'asc' | 'desc' };
+  communityId: string;
+  statuses?: SpaceMemberStatus[] | undefined;
+  openers: SpaceOpenerRoles;
+  search?: string | undefined;
+  searchBy: 'admin' | 'names';
+  sort: { field: 'createdAt' | 'status' | 'name' | 'email'; direction: 'asc' | 'desc' };
+}
+
+export interface SpaceMemberWithProfile extends SpaceMember {
+  profile: OrgUserProfile;
 }
 
 export interface SpaceMemberListQuery {
@@ -155,6 +184,21 @@ export interface InsertSpaceMemberInput {
 // Inbound port (use cases the service exposes).
 export interface EntitlementsService extends CommunityAccessReader {
   list(query: EntitlementsQuery, actor: Actor): Promise<Page<EntitlementListItem>>;
+  listCourseLearners(
+    courseId: string,
+    query: CourseLearnersQuery,
+    actor: Actor,
+  ): Promise<Page<CourseLearner>>;
+  listEventAttendees(
+    eventId: string,
+    query: EventAttendeesQuery,
+    actor: Actor,
+  ): Promise<Page<AdminEventAttendee>>;
+  listMemberEventAttendees(
+    eventId: string,
+    query: MemberEventAttendeesQuery,
+    actor: Actor,
+  ): Promise<Page<EventAttendee>>;
   grant(input: GrantEntitlementInput, actor: Actor): Promise<Entitlement>;
   revoke(input: RevokeGrantInput, actor: Actor): Promise<Entitlement>;
   /** Whether this org user can open the content right now, through a grant to
@@ -228,7 +272,17 @@ export interface EntitlementsService extends CommunityAccessReader {
 
 // Outbound port (persistence contract the repository fulfils).
 export interface EntitlementsRepository {
-  list(orgId: string, query: GrantsQuery): Promise<Page<Entitlement>>;
+  list(orgId: string, query: GrantsQuery): Promise<Page<GrantListRow>>;
+  courseLearners(
+    orgId: string,
+    courseId: string,
+    query: CourseLearnersQuery,
+  ): Promise<Page<CourseLearner> | null>;
+  eventAttendees(
+    orgId: string,
+    eventId: string,
+    query: AttendeesPageQuery,
+  ): Promise<Page<EventAttendeePerson> | null>;
   insert(orgId: string, input: InsertGrantInput): Promise<Entitlement>;
   lockGrant(orgId: string, key: GrantKey): Promise<Entitlement | null>;
   revoke(orgId: string, id: string): Promise<Entitlement | null>;
@@ -251,7 +305,7 @@ export interface EntitlementsRepository {
     orgId: string,
     spaceId: string,
     query: SpaceMembersQuery,
-  ): Promise<Page<SpaceMember>>;
+  ): Promise<Page<SpaceMemberWithProfile>>;
   spaceMemberCounts(
     orgId: string,
     spaceId: string,

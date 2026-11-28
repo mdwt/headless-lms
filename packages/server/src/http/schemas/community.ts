@@ -21,15 +21,15 @@ import {
   updateCommunityInputSchema,
   updateSpaceInputSchema,
 } from '@headless-lms/core/schemas';
+import type { CommunityAnalytics as DomainCommunityAnalytics } from '@headless-lms/core/reporting/admin';
 import {
   COMMUNITY_MEMBER_SORTS,
-  type CommunityAnalytics as DomainCommunityAnalytics,
   type CommunityMember as DomainCommunityMember,
-} from '@headless-lms/core/reporting/admin';
+  type DirectoryEntry as DomainDirectoryEntry,
+} from '@headless-lms/core/organizations';
 import type {
   CommunityHome as DomainCommunityHome,
   CommunityHomeSpace as DomainCommunityHomeSpace,
-  DirectoryEntry as DomainDirectoryEntry,
 } from '@headless-lms/core/reporting/member';
 import {
   anyOf,

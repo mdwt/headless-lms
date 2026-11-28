@@ -66,16 +66,18 @@ owner as we build out the system.
 ### Repositories
 
 Each context has one repository: one port in the core and one implementation in the database adapter. A repository
-reads and writes only its own context's tables. When a context needs another context's data, its service asks that
-context's public service.
+writes only its own context's tables. When a context needs another context's data, its service asks that context's
+public service.
 
-People come through organizations. Only identity's repository reads identity's tables; every other context, reporting
-included, asks organizations for the people it shows, and organizations decides what an organization sees of each
-person.
+A list of people is one query in the repository of the context that owns its rows. The query reads the user table
+(users and user_profiles) to search, sort and show the people its rows refer to. An active org user shows their
+profile. An invited org user has no profile and shows only the email the organization typed on its invite. Only
+identity's repository writes identity's tables.
 
 The boundary lint covers the database adapter too. A repository imports only its own context's schema modules and
 never the schema index, and reporting's repositories import every schema module except identity's and Better Auth's.
-`pnpm lint` fails otherwise.
+One shared module, `person.ts`, imports identity's, Better Auth's and organizations' schema modules to join people to
+a list, and only reads them. `pnpm lint` fails otherwise.
 
 ### Reporting
 
@@ -86,10 +88,10 @@ There is one reporting service per product, and a person uses the one for the pr
 read checks the caller's permissions itself; there is no service per role.
 
 - **Member** is the person in the member product: a learner in a course, a member in a community, a moderator. It
-  answers what they can open and where they are: their courses, progress and downloads, the community directory and
-  home, events, and notifications.
-- **Admin** is the person in the admin app, whatever their role. It answers the org overview, course analytics, the
-  students, community members and analytics, and event attendees and analytics.
+  answers what they can open and where they are: their courses, progress and downloads, the community home, events,
+  and notifications.
+- **Admin** is the person in the admin app, whatever their role. It answers the org overview, course analytics,
+  community analytics and event analytics.
 
 For example, Sarah opens her community's home. Member reporting reads the spaces from content, her access from
 entitlements and the latest posts from discussion, and returns one view.

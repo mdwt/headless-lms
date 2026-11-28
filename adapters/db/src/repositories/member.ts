@@ -2,12 +2,9 @@
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
-  DirectoryQuery,
-  EventAttendeeRow,
   EventReader,
   MemberCourseRow,
   MemberDownloadRow,
-  MemberEventAttendeesQuery,
   MemberReportRepository,
   MemberSummary,
 } from "@headless-lms/core/reporting/member";
@@ -24,22 +21,15 @@ import { parseSort } from "@headless-lms/core/schemas";
 import type { EventFaces } from "@headless-lms/core/reporting/events";
 import { spaces } from "../schema/content.js";
 import { spaceMembers } from "../schema/entitlements.js";
-import { orgUsers } from "../schema/organizations.js";
 import { contentAccess } from "../schema/reporting.js";
 import type { Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import { translateDbErrors } from "./pg-errors.js";
 import { contains } from "./contains.js";
-import { namedPeople, namedPerson, namedPosition } from "./people-order.js";
 import { oneOf } from "./grant-covers.js";
 import { activityPublished } from "./activity-published.js";
-import { communityMember, communityPublished } from "./reporting-access.js";
-import {
-  directEventGrantIds,
-  eventAttendeePage,
-  eventFacesFor,
-  memberEventIds,
-} from "./event-reports.js";
+import { communityPublished } from "./reporting-access.js";
+import { directEventGrantIds, eventFacesFor, memberEventIds } from "./event-reports.js";
 import { eventFilePage } from "./linked-files.js";
 
 function heldContent(orgId: string, orgUserId: string): SQL {
@@ -86,43 +76,6 @@ export class DrizzleMemberRepository implements MemberReportRepository {
     private readonly db: NodePgDatabase,
     private readonly logger: Logger = noopLogger,
   ) {}
-
-  async directory(
-    orgId: string,
-    communityId: string,
-    query: DirectoryQuery & { people: string[] },
-    readerIds: string[],
-  ): Promise<Page<string>> {
-    const people = namedPeople(query.people);
-    const where = and(
-      eq(orgUsers.orgId, orgId),
-      communityMember(sql`${orgUsers.orgId}`, sql`${orgUsers.id}`, sql`${communityId}`, readerIds),
-    );
-    const [rows, [{ total } = { total: 0 }]] = await Promise.all([
-      this.db
-        .select({ id: orgUsers.id })
-        .from(orgUsers)
-        .innerJoin(people, namedPerson(orgUsers.id))
-        .where(where)
-        .orderBy(namedPosition)
-        .limit(query.pageSize)
-        .offset((query.page - 1) * query.pageSize),
-      this.db
-        .select({ total: sql<number>`cast(count(*) as int)` })
-        .from(orgUsers)
-        .innerJoin(people, namedPerson(orgUsers.id))
-        .where(where),
-    ]);
-    return { rows: rows.map((row) => row.id), total, page: query.page, pageSize: query.pageSize };
-  }
-
-  eventAttendees(
-    orgId: string,
-    eventId: string,
-    query: MemberEventAttendeesQuery & { people?: string[] },
-  ): Promise<Page<EventAttendeeRow>> {
-    return eventAttendeePage(this.db, orgId, eventId, query, query);
-  }
 
   eventFiles(
     orgId: string,

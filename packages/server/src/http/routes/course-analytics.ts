@@ -74,7 +74,7 @@ export async function courseAnalyticsRoutes(
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return container.reporting.admin.courseLearners(req.params.courseId, req.query, actor);
+      return container.entitlements.listCourseLearners(req.params.courseId, req.query, actor);
     },
   });
 

@@ -60,16 +60,16 @@ describe.skipIf(!url)("grant list on Postgres", () => {
       people: identity,
       content: () => ({
         contentTypeOf: (orgId, contentId) => content.contentTypeOf(orgId, contentId),
-        listContentTitles: (orgId, query) => content.listContentTitles(orgId, query),
       }),
       images: { syncPublicImages: async () => {} },
+      fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
       uow: new DrizzleUnitOfWork(db, (tx) => ({
         organizations: new DrizzleOrganizationsRepository(tx),
         outbox: new DrizzleOutboxAppender(tx),
       })),
       orgAdmin: unused,
       sessions: unused,
-      grants: () => ({ holdsAnyGrant: async () => false, communityMembersAmong: async () => [] }),
+      grants: () => ({ holdsAnyGrant: async () => false, isCommunityMember: async () => true }),
     });
     grants = new DrizzleEntitlementsRepository(db);
     entitlements = new EntitlementsServiceImpl({
@@ -84,8 +84,8 @@ describe.skipIf(!url)("grant list on Postgres", () => {
         listSpaces: unused,
         getEvent: unused,
       },
-      people: organizations,
       permissions: organizations,
+      fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
       uow: new DrizzleUnitOfWork(db, (tx) => ({
         entitlements: new DrizzleEntitlementsRepository(tx),
         outbox: new DrizzleOutboxAppender(tx),

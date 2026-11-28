@@ -16,3 +16,21 @@ export function readsContent(
 ): boolean {
   return type === 'bundle' ? permissions.has(READ_OF.bundle) : permissions.has(READ_OF[type], id);
 }
+
+export interface ReadScope {
+  course: { org: boolean; content: string[] };
+  download: { org: boolean; content: string[] };
+  community: { org: boolean; content: string[] };
+  event: { org: boolean; content: string[] };
+  bundle: boolean;
+}
+
+export function readScopeOf(permissions: EffectivePermissions): ReadScope {
+  return {
+    course: permissions.where(READ_OF.course),
+    download: permissions.where(READ_OF.download),
+    community: permissions.where(READ_OF.community),
+    event: permissions.where(READ_OF.event),
+    bundle: permissions.has(READ_OF.bundle),
+  };
+}

@@ -6,7 +6,6 @@ import type {
   SessionAdmin,
   UpdateProfileInput,
   UserDetails,
-  UserIdsQuery,
 } from './ports.js';
 import type { CreateUserInput, UpdateUserInput } from './types.js';
 import type { Logger } from '../shared/ports.js';
@@ -123,19 +122,6 @@ export class IdentityServiceImpl implements IdentityService {
 
   async assetsInUse(orgId: string, assetIds: string[]): Promise<string[]> {
     return assetIds.length > 0 ? this.repo.assetsInUse(orgId, assetIds) : [];
-  }
-
-  async listUserIds(query: UserIdsQuery): Promise<string[]> {
-    const ids = [...new Set(query.ids)];
-    if (ids.length === 0) {
-      return [];
-    }
-    const search = query.search?.trim();
-    return this.repo.findUserIds({
-      ids,
-      ...(search && { search }),
-      ...(query.sort && { sort: query.sort }),
-    });
   }
 
   async sendPasswordReset(input: {

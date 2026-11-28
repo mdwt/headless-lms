@@ -136,12 +136,17 @@ An organization sees a person's profile only through an `active` org user of its
 
 For example, Globex invites Emma and she signs up there as Emma Stone with a photo. Acme then invites the same address as an Instructor. Acme's team list shows the address from Acme's invite and nothing else. Once Emma accepts, Acme sees Emma Stone and her photo, and when she changes her headline Acme sees the new one.
 
-Organizations answers two lookups for every context that shows people, and no context reads identity's tables for people itself:
+Organizations answers **profiles by id** for a set of org users, each with their status and the profile the rule allows. Post and comment authors are named this way.
 
-- **Profiles by id** — for a set of org users, each with their status and the profile the rule allows.
-- **Org user ids** — the org users matching a search, in name order, optionally only those with a status or among given ids. A search matches an active person's names and email, and an invited person only on their invite's email. Invited people come after everyone named.
+A list of people applies the same rule in its own query: it joins the org user to the user table and the organization's invites, and searches, sorts, counts and pages in that one query. A search matches an active person's first name, last name, full name, display name and email, and an invited person only on their invite's email. Sorting by name puts people with no name, then invited people, last in both directions; ties go by id.
 
-The team list, role holders, grants, students, course learners, community members, a space's members, the member directory and post and comment authors all name people this way. The team list and the role holders on an item page, filter, search and sort in the database. A role holder on a community says whether they have access to it. The title of an item on a person's roles shows only to a caller who can read the item.
+Organizations serves the team list, role holders, the students, one student, a community's members and the member directory this way. The team list counts people with a pending invite to a team role. A role holder on a community says whether they have access to it. Lists that show roles or filter by them read the organization's roles once, then the list. The title of an item on a person's roles shows only to a caller who can read the item.
+
+## Lists of people
+
+- **Students** (`people:read`) — the people whose org role is Member: each learner with their enrolment count and overall progress, filtered, sorted and paged. Asked for the students without access to a product, for a grant picker, it needs `access:read` as well, and the product must exist.
+- **Community members** (`access:read`) — the people who hold a community, directly or through a bundle, searched, sorted by name or email, and paged. Asked for the members who can still be placed in a space, the space must be in that community.
+- **Directory** — the people in one community: members from their grants and holders of `communities:read` on it, each with their profile and, for team, the name of their role there, in name order and searched by the name each shows, never by an email.
 
 ## Membership
 
@@ -180,8 +185,8 @@ Sarah owns Spanish in 90 Days. Its courses are Spanish Basics and Spanish Gramma
 ## Boundaries
 
 1. **organizations ↔ Better Auth** — Better Auth is the source of truth for organizations, memberships and sessions; core holds a mirror and makes the membership writes after its own checks. Roles and assignments are core's alone.
-2. **organizations ↔ identity** — identity owns the person; organizations references them by id on an org user, and that reference is always present. Organizations reads a person's profile from identity only for an active org user, and an invited one's email only from its own invite.
-3. **organizations ↔ content** — content owns the content items and their types; organizations asks content for an item's type to check a role's level, and for the titles of the items people hold roles on. An assignment's item is always a real content item, and deleting the item deletes the assignment.
+2. **organizations ↔ identity** — identity owns the person; organizations references them by id on an org user, and that reference is always present. Organizations reads a person's profile from identity only for an active org user, and an invited one's email only from its own invite. A list of people reads the user table in its own query under that rule.
+3. **organizations ↔ content** — content owns the content items and their types; organizations asks content for an item's type to check a role's level; a list reads the titles of the items people hold roles on in its own query. An assignment's item is always a real content item, and deleting the item deletes the assignment.
 4. **organizations → all contexts** — provides the tenant scope, the caller's effective permissions, and who holds a permission on an item. Every context checks the permission the action needs; none reads a role.
 5. **organizations ↔ entitlements** — grants decide what a person opens; roles decide what they may do. A role opens content only through the read permission of its type.
 

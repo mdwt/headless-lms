@@ -85,7 +85,7 @@ const cases: ToolCase[] = [
   {
     tool: 'list_event_attendees',
     args: { eventId: 'evn_1', page: 2 },
-    service: 'reporting.admin.eventAttendees',
+    service: 'entitlements.listEventAttendees',
     expected: ['evn_1', { page: 2, pageSize: 20 }, OWNER],
   },
   {

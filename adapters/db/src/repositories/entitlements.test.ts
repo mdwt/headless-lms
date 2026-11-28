@@ -233,13 +233,6 @@ describe("tables read", () => {
     const { repo, queries } = capturingDb([]);
     const targets = ["cmy_1", "bnd_1"];
     const communities = [{ orgId: "org-1", id: "cmy_1", bundleIds: ["bnd_1"] }];
-    await repo.list("org-1", {
-      page: 1,
-      pageSize: 20,
-      search: { orgUserIds: ["ou_1"], targetIds: targets },
-      order: { targetIds: targets },
-    });
-    await repo.list("org-1", { page: 1, pageSize: 20, sort: "-status" });
     await repo
       .insert("org-1", { orgUserId: "ou_1", contentId: "cmy_1", expiresAt: null, source: "manual" })
       .catch(() => undefined);
@@ -252,7 +245,6 @@ describe("tables read", () => {
     await repo.findSpaceMember("org-1", "spc_1", "ou_1");
     await repo.listSpaceMembersFor("org-1", "ou_1", "cmy_1");
     await repo.lockSpaceMember("org-1", "spc_1", "ou_1");
-    await repo.listSpaceMembers("org-1", "spc_1", { page: 1, pageSize: 20, excluding: ["ou_2"] });
     await repo
       .insertSpaceMember("org-1", {
         communityId: "cmy_1",
@@ -278,7 +270,7 @@ describe("tables read", () => {
     await repo.communityMemberIds("org-1", targets, ["ou_2"]);
     await repo.grantedOrgUserIds("org-1", targets);
     await repo.lockCapacity("org-1", "spc_1");
-    expect(queries.length).toBeGreaterThanOrEqual(26);
+    expect(queries.length).toBeGreaterThanOrEqual(23);
     for (const { text } of queries) {
       expect(text).not.toMatch(notEntitlements);
     }
@@ -337,29 +329,57 @@ describe("grants to an event", () => {
     expect(queries[0]!.values).toEqual(["entitlements:org-1:evn_1"]);
   });
 
-  it("lists grants among the targets and holders it is given, reading only its own table", async () => {
+  it("lists grants in one statement that joins the holder and the product and counts the matches", async () => {
     const { repo, queries } = capturingDb();
+    const scope = { org: false, content: ["evn_1"] };
     await repo.list("org-1", {
+      page: 2,
+      pageSize: 20,
+      search: "ada",
+      type: "event",
+      sort: "title",
+      people: true,
+      readable: { course: scope, download: scope, community: scope, event: scope, bundle: false },
+    });
+    expect(queries).toHaveLength(1);
+    const [{ text, values }] = queries as [{ text: string; values: unknown[] }];
+    expect(text).toMatch(/count\(\*\)::int as total from listed/);
+    expect(text).toMatch(/join "users" person_user/);
+    expect(text).toMatch(/left join content_items ci/);
+    expect(text).toMatch(/left join bundles b/);
+    expect(text).toMatch(/limit \$\d+ offset \$\d+/);
+    expect(values).toContain("%ada%");
+    expect(values).toContainEqual(["evn_1"]);
+  });
+});
+
+describe("people lists", () => {
+  const none = { org: [], item: [] };
+
+  it("reads each list in one statement", async () => {
+    const { repo, queries } = capturingDb();
+    await repo.courseLearners("org-1", "crs_1", { page: 1, pageSize: 20, search: "ada" });
+    await repo.eventAttendees("org-1", "evn_1", {
       page: 1,
       pageSize: 20,
-      search: { orgUserIds: ["ou_1"], targetIds: ["evn_1"] },
-      targetIds: ["evn_1", "evn_2"],
-      sort: "title",
-      order: { targetIds: ["evn_2", "evn_1"] },
+      search: "ada",
+      searchBy: "shownName",
+      sort: { field: "shownName", direction: "asc" },
     });
-    expect(queries).toHaveLength(2);
-    for (const query of queries) {
-      expect(query.text).not.toMatch(
-        /"users"|"ba_user"|"org_users"|content_items|"events"|"bundles"/,
-      );
-      expect(query.values).toContainEqual(["evn_1", "evn_2"]);
-      expect(query.values).toContainEqual(["ou_1"]);
+    await repo.listSpaceMembers("org-1", "spc_1", {
+      page: 1,
+      pageSize: 20,
+      communityId: "cmy_1",
+      openers: { readers: none, moderators: none },
+      search: "ada",
+      searchBy: "names",
+      sort: { field: "name", direction: "desc" },
+    });
+    expect(queries).toHaveLength(3);
+    for (const { text } of queries) {
+      expect(text).toMatch(/^\s*with /);
+      expect(text).toMatch(/from \(select count\(\*\)::int as total from listed\) counted/);
     }
-    expect(queries[0]!.text).toMatch(/unnest\(\$\d+::text\[\]\) with ordinality as listed/);
-    expect(queries[0]!.text).toMatch(
-      /order by listed\.position nulls last, "entitlements"\."id" asc/,
-    );
-    expect(queries[0]!.values).toContainEqual(["evn_2", "evn_1"]);
   });
 });
 

@@ -434,6 +434,7 @@ export async function buildContainer(
     people: identity,
     content: () => content,
     images: assets,
+    fileUrls,
     uow: organizationsUow,
     orgAdmin: () => {
       if (!orgAdminRef.current) {
@@ -520,8 +521,8 @@ export async function buildContainer(
   const entitlements = new EntitlementsServiceImpl({
     repo: entitlementsRepo,
     content,
-    people: organizations,
     permissions: organizations,
+    fileUrls,
     uow: entitlementsUow,
     logger: entitlementsLogger,
   });
@@ -654,13 +655,9 @@ export async function buildContainer(
   const reporting = {
     admin: new AdminReportServiceImpl({
       repo: new DrizzleAdminRepository(db, reportingLogger),
-      permissions: organizations,
-      people: organizations,
-      spaces: entitlements,
       comments: discussion,
       moderation,
       events: content,
-      fileUrls,
       files: assets,
     }),
     member: new MemberReportServiceImpl({

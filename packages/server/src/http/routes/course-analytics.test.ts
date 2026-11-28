@@ -11,9 +11,13 @@ import type { Actor } from '@headless-lms/core/shared/actor';
 import {
   AdminReportServiceImpl,
   type AdminReportRepository,
-  type CourseLearner,
 } from '@headless-lms/core/reporting/admin';
-import type { OrgUserProfile } from '@headless-lms/core/organizations';
+import {
+  EntitlementsServiceImpl,
+  type CourseLearner,
+  type EntitlementsServiceParams,
+  type EntitlementsRepository,
+} from '@headless-lms/core/entitlements';
 import { resolvedCaller } from '../test-caller.js';
 
 const ORG = { id: 'org_1', name: 'Acme', slug: 'acme', externalId: 'org_1' };
@@ -37,22 +41,6 @@ const LEARNER: CourseLearner = {
   completedAt: null,
 };
 
-const SARAH: OrgUserProfile = {
-  id: 'ou_sarah',
-  status: 'active',
-  firstName: 'Sarah',
-  lastName: 'Jones',
-  email: 'sarah@example.com',
-  image: null,
-  displayName: null,
-  headline: null,
-  bio: null,
-  imageAssetOrgId: null,
-  imageAssetId: null,
-};
-
-const { firstName: _first, lastName: _last, email: _email, image: _image, ...RECORD } = LEARNER;
-
 const PAGE = {
   rows: [LEARNER],
   total: 1,
@@ -60,25 +48,22 @@ const PAGE = {
   pageSize: 20,
 };
 
-const courseLearners = vi.fn<AdminReportRepository['courseLearners']>();
+const courseLearners = vi.fn<EntitlementsRepository['courseLearners']>();
 const courseLearnerCounts = vi.fn<AdminReportRepository['courseLearnerCounts']>();
 const commentCounts = vi.fn(async () => ({ pending: 1, published: 2, removed: 0, reported: 1 }));
 const admin = new AdminReportServiceImpl({
-  repo: { courseLearners, courseLearnerCounts } as unknown as AdminReportRepository,
-  permissions: { permissionsOfMany: async () => new Map() },
-  people: {
-    getOrgUserProfilesByIds: async () => [SARAH],
-    listOrgUserIds: async () => ['ou_sarah'],
-    getOrgUsersByEmails: async () => [],
-  },
-  spaces: { everySpaceOpeners: async () => [] },
+  repo: { courseLearnerCounts } as unknown as AdminReportRepository,
   comments: { commentCounts },
   moderation: { moderationCounts: async () => null },
   events: { findEvent: async () => null },
-  fileUrls: {
-    publicImage: (orgId, ownerId, assetId) => `https://cdn.test/${orgId}/${ownerId}/${assetId}`,
-  },
   files: { fileLinks: async () => ({}) },
+});
+const entitlements = new EntitlementsServiceImpl({
+  repo: { courseLearners } as unknown as EntitlementsRepository,
+  content: {} as EntitlementsServiceParams['content'],
+  permissions: {} as EntitlementsServiceParams['permissions'],
+  fileUrls: { publicImage: () => '' },
+  uow: {} as EntitlementsServiceParams['uow'],
 });
 let actor: Actor = JAMES;
 
@@ -104,6 +89,7 @@ const container = {
   identity: { getUserByExternalId: async () => ({ id: 'usr_1' }) },
   requestContext: { set: () => {} },
   reporting: { admin },
+  entitlements,
 } as unknown as Container;
 
 let app: FastifyInstance;
@@ -125,7 +111,7 @@ afterAll(async () => {
 beforeEach(() => {
   actor = JAMES;
   courseLearners.mockReset();
-  courseLearners.mockResolvedValue({ ...PAGE, rows: [RECORD] });
+  courseLearners.mockResolvedValue(PAGE);
   courseLearnerCounts.mockReset();
   courseLearnerCounts.mockResolvedValue({ active: 3, expired: 1, revoked: 2 });
   commentCounts.mockClear();
@@ -143,7 +129,6 @@ describe('course learners route', () => {
       page: 1,
       pageSize: 20,
       search: 'sarah',
-      people: ['ou_sarah'],
     });
   });
 

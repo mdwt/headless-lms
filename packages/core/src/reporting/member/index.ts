@@ -1,6 +1,5 @@
 // reporting/member — public surface.
 export { MemberReportServiceImpl } from './service.js';
-export { MEMBER_EVENT_ATTENDEE_SORTS } from './model.js';
 export type { MemberReportService, MemberReportRepository } from './ports.js';
 export type {
   CourseView,
@@ -13,16 +12,10 @@ export type {
   MemberCourseView,
   MemberDownloadRow,
   MemberDownloadView,
-  DirectoryEntry,
-  DirectoryQuery,
-  DirectoryRow,
   CommunityHome,
   CommunityHomeSpace,
   CommunityViewer,
-  EventAttendeeRow,
   EventReader,
-  MemberEventAttendeeSort,
-  MemberEventAttendeesQuery,
   MemberViewer,
   LockedCommunitySpace,
   OpenCommunitySpace,

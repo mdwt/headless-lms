@@ -52,7 +52,7 @@ export async function communityModerationRoutes(
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return container.reporting.admin.communityMembers(req.params.communityId, req.query, actor);
+      return container.organizations.listCommunityMembers(req.params.communityId, req.query, actor);
     },
   });
 

@@ -6,11 +6,15 @@
 // the EventBus at-least-once.
 import type { CommunityWithBundles, Event, Space } from '../content/index.js';
 import type {
+  AdminEventAttendee,
   ContentType,
+  CourseLearner,
+  CourseLearnersQuery,
   Entitlement,
   EntitlementListItem,
-  EntitlementTarget,
   EntitlementsQuery,
+  EventAttendeesQuery,
+  MemberEventAttendeesQuery,
   GrantEntitlementInput,
   GrantSource,
   Page,
@@ -23,25 +27,26 @@ import type {
   EntitlementsService,
   EntitlementsUnitOfWork,
   EndingGrantKey,
-  GrantsQuery,
   GrantTarget,
   InsertSpaceMemberInput,
   MemberSpaceMemberListQuery,
   MemberSpaceMemberRow,
   OpenableSpace,
-  PeopleReader,
   PermissionHolders,
   RevokeGrantInput,
   SpaceAccessRule,
   SpaceMemberListQuery,
   SpaceMemberPerson,
   SpaceMemberRow,
+  SpaceMemberWithProfile,
   SpaceSummary,
   ContentReader,
 } from './ports.js';
 import type { Actor } from '../shared/actor.js';
-import { readsContent } from '../organizations/index.js';
-import type { UserSort } from '../identity/index.js';
+import { readScopeOf, readsContent } from '../organizations/index.js';
+import { UNNAMED_MEMBER } from '../identity/index.js';
+import type { FileUrls } from '../assets/index.js';
+import type { EventAttendee, OrgUserProfile } from '../types/index.js';
 import type { Logger, NewDomainEvent, OutboxAppender } from '../shared/ports.js';
 import { noopLogger } from '../shared/logger.js';
 import { ConflictError, ForbiddenError, NotFoundError } from '../shared/errors.js';
@@ -71,8 +76,8 @@ export type EntitlementsServiceParams = {
   /** Read-only access (list) — runs outside any transaction. */
   repo: EntitlementsRepository;
   content: ContentReader;
-  people: PeopleReader;
   permissions: PermissionHolders;
+  fileUrls: Pick<FileUrls, 'publicImage'>;
   /** Atomic write scope: tx-bound repo + outbox appender. */
   uow: EntitlementsUnitOfWork;
   logger?: Logger;
@@ -81,16 +86,16 @@ export type EntitlementsServiceParams = {
 export class EntitlementsServiceImpl implements EntitlementsService {
   private readonly repo: EntitlementsRepository;
   private readonly content: ContentReader;
-  private readonly people: PeopleReader;
   private readonly permissions: PermissionHolders;
+  private readonly fileUrls: Pick<FileUrls, 'publicImage'>;
   private readonly uow: EntitlementsUnitOfWork;
   private readonly logger: Logger;
 
   constructor(params: EntitlementsServiceParams) {
     this.repo = params.repo;
     this.content = params.content;
-    this.people = params.people;
     this.permissions = params.permissions;
+    this.fileUrls = params.fileUrls;
     this.uow = params.uow;
     this.logger = params.logger ?? noopLogger;
   }
@@ -119,89 +124,99 @@ export class EntitlementsServiceImpl implements EntitlementsService {
       }
     }
     const people = actor.permissions.has('people:read') || learners;
-    const page = await this.repo.list(orgId, await this.grantsQuery(query, people, actor));
-    return { ...page, rows: await this.listItems(orgId, page.rows, people, actor) };
-  }
-
-  private async grantsQuery(
-    query: EntitlementsQuery,
-    people: boolean,
-    actor: Actor,
-  ): Promise<GrantsQuery> {
-    const orgId = actor.orgId;
-    const { search, type, sort = '-grantedAt', ...rest } = query;
-    const { field, direction } = parseSort(sort);
-    const term = search?.trim() || undefined;
-    const readable = (rows: { id: string; type: ContentType | 'bundle' }[]) =>
-      rows.filter((row) => readsTarget(actor, row.type, row.id)).map((row) => row.id);
-    const [holders, titled, typed, order] = await Promise.all([
-      people && term ? this.people.listOrgUserIds(orgId, { search: term }) : [],
-      term ? this.content.listContentTitles(orgId, { search: term }).then(readable) : [],
-      type ? this.content.listContentTitles(orgId, { type: [type] }) : undefined,
-      this.orderOf(field, direction, people, actor),
-    ]);
+    const page = await this.repo.list(orgId, {
+      ...query,
+      people,
+      readable: readScopeOf(actor.permissions),
+    });
     return {
-      ...rest,
-      sort,
-      ...(term ? { search: { orgUserIds: holders, targetIds: titled } } : {}),
-      ...(typed ? { targetIds: typed.map((row) => row.id) } : {}),
-      ...(order ? { order } : {}),
+      ...page,
+      rows: page.rows.map(({ target, profile, ...grant }) => ({
+        ...grant,
+        person: personOf(grant.orgUserId, people ? profile : undefined),
+        target: {
+          type: target.type,
+          id: target.id,
+          title: readsTarget(actor, target.type, target.id) ? target.title : null,
+        },
+      })),
     };
   }
 
-  private async orderOf(
-    field: string,
-    direction: 'asc' | 'desc',
-    people: boolean,
+  async listCourseLearners(
+    courseId: string,
+    query: CourseLearnersQuery,
     actor: Actor,
-  ): Promise<GrantsQuery['order']> {
-    const orgId = actor.orgId;
-    if (field === 'name' || field === 'email') {
-      return {
-        orgUserIds: people
-          ? await this.people.listOrgUserIds(orgId, { sort: personSort(field, direction) })
-          : [],
-      };
+  ): Promise<Page<CourseLearner>> {
+    actor.permissions.require('progress:read', courseId);
+    const page = await this.repo.courseLearners(actor.orgId, courseId, query);
+    if (!page) {
+      throw new NotFoundError('Course', courseId);
     }
-    if (field === 'title') {
-      const ids = (await this.content.listContentTitles(orgId, {}))
-        .filter((row) => readsTarget(actor, row.type, row.id))
-        .map((row) => row.id);
-      return { targetIds: direction === 'desc' ? ids.reverse() : ids };
-    }
-    return undefined;
+    return page;
   }
 
-  private async listItems(
-    orgId: string,
-    rows: Entitlement[],
-    people: boolean,
+  async listEventAttendees(
+    eventId: string,
+    query: EventAttendeesQuery,
     actor: Actor,
-  ): Promise<EntitlementListItem[]> {
-    const targetIds = [...new Set(rows.flatMap((row) => row.contentId ?? row.bundleId ?? []))];
-    const [persons, targets] = await Promise.all([
-      people && rows.length > 0
-        ? this.people.getOrgUserProfilesByIds(
-            orgId,
-            rows.map((row) => row.orgUserId),
-          )
-        : [],
-      targetIds.length > 0 ? this.content.listContentTitles(orgId, { ids: targetIds }) : [],
-    ]);
-    const profiles = new Map(persons.map((person) => [person.id, person]));
-    const targetOf = new Map(targets.map((target) => [target.id, target]));
-    return rows.flatMap((row) => {
-      const found = targetOf.get(row.contentId ?? row.bundleId ?? '');
-      if (!found) {
-        return [];
-      }
-      const target: EntitlementTarget = {
-        type: found.type,
-        id: found.id,
-        title: readsTarget(actor, found.type, found.id) ? found.title : null,
-      };
-      return [{ ...row, person: personOf(row.orgUserId, profiles.get(row.orgUserId)), target }];
+  ): Promise<Page<AdminEventAttendee>> {
+    actor.permissions.require('events:read', eventId);
+    const { field, direction } = parseSort(query.sort ?? 'grantedAt');
+    const page = await this.repo.eventAttendees(actor.orgId, eventId, {
+      page: query.page,
+      pageSize: query.pageSize,
+      search: query.search,
+      searchBy: 'admin',
+      sort: { field, direction },
     });
+    if (!page) {
+      throw new NotFoundError('Event', eventId);
+    }
+    return {
+      ...page,
+      rows: page.rows.map((row) => ({
+        person: personOf(row.orgUserId, row.profile),
+        source: row.source,
+        grantedAt: row.grantedAt,
+      })),
+    };
+  }
+
+  async listMemberEventAttendees(
+    eventId: string,
+    query: MemberEventAttendeesQuery,
+    actor: Actor,
+  ): Promise<Page<EventAttendee>> {
+    actor.permissions.require('events:read', eventId);
+    const orgId = actor.orgId;
+    const { field, direction } = parseSort(query.sort ?? 'grantedAt');
+    const page = await this.repo.eventAttendees(orgId, eventId, {
+      page: query.page,
+      pageSize: query.pageSize,
+      search: query.search,
+      searchBy: 'shownName',
+      sort: { field: field === 'name' ? 'shownName' : field, direction },
+    });
+    if (!page) {
+      throw new NotFoundError('Event', eventId);
+    }
+    return {
+      ...page,
+      rows: page.rows.map((row) => {
+        const imageAssetId =
+          row.profile.imageAssetOrgId === orgId ? row.profile.imageAssetId : null;
+        return {
+          orgUserId: row.orgUserId,
+          name: shownNameOf(row.profile) ?? UNNAMED_MEMBER,
+          avatarUrl: imageAssetId
+            ? this.fileUrls.publicImage(orgId, row.orgUserId, imageAssetId)
+            : null,
+          source: row.source,
+          grantedAt: row.grantedAt,
+        };
+      }),
+    };
   }
 
   async grant(input: GrantEntitlementInput, actor: Actor): Promise<Entitlement> {
@@ -906,16 +921,11 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     query: SpaceMemberListQuery,
     actor: Actor,
   ): Promise<Page<SpaceMemberRow>> {
-    const { page, persons, seesEmail } = await this.spaceMembersPage(
-      communityId,
-      spaceId,
-      query,
-      actor,
-    );
+    const { page, seesEmail } = await this.spaceMembersPage(communityId, spaceId, query, actor);
     return {
       ...page,
-      rows: page.rows.map((row) => {
-        const person = personOf(row.orgUserId, persons.get(row.orgUserId));
+      rows: page.rows.map(({ profile, ...row }) => {
+        const person = personOf(row.orgUserId, profile);
         return { ...row, person: seesEmail ? person : { ...person, email: null } };
       }),
     };
@@ -927,7 +937,7 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     query: MemberSpaceMemberListQuery,
     actor: Actor,
   ): Promise<Page<MemberSpaceMemberRow>> {
-    const { page, persons } = await this.spaceMembersPage(
+    const { page } = await this.spaceMembersPage(
       communityId,
       spaceId,
       { ...query, member: true },
@@ -935,8 +945,8 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     );
     return {
       ...page,
-      rows: page.rows.map((row) => {
-        const { email: _email, ...person } = personOf(row.orgUserId, persons.get(row.orgUserId));
+      rows: page.rows.map(({ profile, ...row }) => {
+        const { email: _email, ...person } = personOf(row.orgUserId, profile);
         return { ...row, person };
       }),
     };
@@ -955,11 +965,7 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     spaceId: string,
     query: SpaceMemberListQuery | (MemberSpaceMemberListQuery & { member: true }),
     actor: Actor,
-  ): Promise<{
-    page: Page<SpaceMember>;
-    persons: Map<string, SpaceMemberPerson>;
-    seesEmail: boolean;
-  }> {
+  ): Promise<{ page: Page<SpaceMemberWithProfile>; seesEmail: boolean }> {
     const orgId = actor.orgId;
     const space = await this.requireVisibleSpaceIn(actor, communityId, spaceId);
     if (!(await this.canOpen(space, actor))) {
@@ -980,71 +986,23 @@ export class EntitlementsServiceImpl implements EntitlementsService {
         : [];
     const empty = { rows: [], total: 0, page: query.page, pageSize: query.pageSize };
     if (statuses?.length === 0) {
-      return { page: empty, persons: new Map(), seesEmail };
+      return { page: empty, seesEmail };
     }
-    const term = query.search?.trim() || undefined;
-    const byPerson = field === 'name' || field === 'email';
-    const [excluding, people] = await Promise.all([
-      this.everySpaceOpeners(orgId, space.communityId),
-      term || byPerson
-        ? this.matchingPeople(
-            orgId,
-            term,
-            seesEmail,
-            byPerson ? personSort(field, direction) : undefined,
-          )
-        : undefined,
+    const roles = await this.permissions.roleKeysGranting(orgId, 'community', [
+      'communities:read',
+      'communities:moderate',
     ]);
-    if (people?.ids.length === 0) {
-      return { page: empty, persons: new Map(), seesEmail };
-    }
     const page = await this.repo.listSpaceMembers(orgId, spaceId, {
       page: query.page,
       pageSize: query.pageSize,
-      excluding,
-      ...(statuses && { statuses }),
-      ...(people && { people: people.ids }),
-      sort: { field: byPerson ? 'people' : field, direction },
+      communityId: space.communityId,
+      statuses,
+      openers: { readers: roles['communities:read'], moderators: roles['communities:moderate'] },
+      search: query.search,
+      searchBy: seesEmail ? 'admin' : 'names',
+      sort: { field, direction },
     });
-    const missing = page.rows.map((row) => row.orgUserId).filter((id) => !people?.profiles.has(id));
-    const fetched =
-      missing.length > 0 ? await this.people.getOrgUserProfilesByIds(orgId, missing) : [];
-    const persons = new Map<string, SpaceMemberPerson>(people?.profiles);
-    for (const profile of fetched) {
-      persons.set(profile.id, profile);
-    }
-    return { page, persons, seesEmail };
-  }
-
-  private async matchingPeople(
-    orgId: string,
-    search: string | undefined,
-    seesEmail: boolean,
-    sort: UserSort | undefined,
-  ): Promise<{ ids: string[]; profiles: Map<string, SpaceMemberPerson> }> {
-    const ids = await this.people.listOrgUserIds(orgId, {
-      ...(search && { search }),
-      ...(sort && { sort }),
-    });
-    if (!search || seesEmail) {
-      return { ids, profiles: new Map() };
-    }
-    const needle = search.toLowerCase();
-    const profiles = new Map(
-      (await this.people.getOrgUserProfilesByIds(orgId, ids)).map((profile) => [
-        profile.id,
-        profile,
-      ]),
-    );
-    return {
-      ids: ids.filter((id) => {
-        const profile = profiles.get(id);
-        return [profile?.firstName, profile?.lastName].some((name) =>
-          name?.toLowerCase().includes(needle),
-        );
-      }),
-      profiles,
-    };
+    return { page, seesEmail };
   }
 
   async expireDueGrants(now: Date): Promise<void> {
@@ -1533,7 +1491,7 @@ function standingFrom(fact: AccessFacts, team: CommunityTeam): Standing {
   };
 }
 
-function personOf(orgUserId: string, profile: SpaceMemberPerson | undefined): SpaceMemberPerson {
+function personOf(orgUserId: string, profile: OrgUserProfile | undefined): SpaceMemberPerson {
   return {
     id: orgUserId,
     firstName: profile?.firstName ?? null,
@@ -1543,7 +1501,14 @@ function personOf(orgUserId: string, profile: SpaceMemberPerson | undefined): Sp
   };
 }
 
-function personSort(field: 'name' | 'email', direction: 'asc' | 'desc'): UserSort {
-  const key = field === 'name' ? 'firstName' : 'email';
-  return direction === 'desc' ? `-${key}` : key;
+function shownNameOf(profile: OrgUserProfile): string | null {
+  const named = profile.displayName?.trim();
+  if (named) {
+    return named;
+  }
+  const composed = [profile.firstName, profile.lastName]
+    .filter((part) => part !== null)
+    .join(' ')
+    .trim();
+  return composed || null;
 }

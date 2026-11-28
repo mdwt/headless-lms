@@ -19,7 +19,7 @@ export const communityMemberTools: Tool[] = [
     openWorld: false,
     input: CommunityMembersQuery.extend(CommunityIdParam.shape),
     call: ({ communityId, ...query }, { container, caller }) =>
-      container.reporting.admin.communityMembers(communityId, query, caller.actor),
+      container.organizations.listCommunityMembers(communityId, query, caller.actor),
   }),
   defineTool({
     name: 'list_space_members',

@@ -99,9 +99,15 @@ const REPOSITORY_SCHEMA = [
   },
   { files: ["content.ts"], schema: ["content", "settings"], owner: "content" },
   {
-    files: ["entitlements.ts", "grant-covers.ts"],
+    files: ["entitlements.ts", "grant-covers.ts", "entitlement-lists.ts"],
     schema: ["entitlements"],
     owner: "entitlements",
+  },
+  {
+    files: ["person.ts"],
+    schema: ["identity", "better-auth", "organizations"],
+    message:
+      "person.ts is the one module that reads identity's tables for lists: it joins users, user_profiles and the auth user to org users and their invites, read only",
   },
   { files: ["discussion.ts", "discussion/*.ts"], schema: ["discussion"], owner: "discussion" },
   { files: ["automations.ts", "automations/*.ts"], schema: ["automations"], owner: "automations" },

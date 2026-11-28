@@ -1,8 +1,12 @@
-import { and, asc, desc, eq, gt, inArray, sql, type SQL } from "drizzle-orm";
-import { parseSort } from "@headless-lms/core/schemas";
+import { and, asc, eq, gt, sql, type SQL } from "drizzle-orm";
 import type { DbExecutor } from "../client.js";
 import type {
   AccessFacts,
+  AttendeesPageQuery,
+  CourseLearner,
+  CourseLearnersQuery,
+  EventAttendeePerson,
+  GrantListRow,
   EndingGrant,
   EndingGrantKey,
   EntitlementNotice,
@@ -13,6 +17,7 @@ import type {
   InsertGrantInput,
   InsertSpaceMemberInput,
   SpaceMembersQuery,
+  SpaceMemberWithProfile,
 } from "@headless-lms/core/entitlements";
 import type { CommunityWithBundles } from "@headless-lms/core/content";
 import type {
@@ -31,19 +36,14 @@ import {
 } from "../schema/entitlements.js";
 import { grantExpired, grantIsActive, grantUnexpired, oneOf } from "./grant-covers.js";
 import { noopLogger } from "@headless-lms/core/shared/logger";
-import { idsParam, namedPeople, namedPerson, namedPosition } from "./people-order.js";
+import {
+  courseLearnerPage,
+  eventAttendeePersonPage,
+  grantPersonPage,
+  spaceMemberPersonPage,
+} from "./entitlement-lists.js";
 import { pgErrorFields, translateDbErrors } from "./pg-errors.js";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
-
-type ResolvedStatus = "active" | "expired" | "revoked";
-
-// CASE expression: revoked beats everything; otherwise an elapsed expiry reads as
-// expired; otherwise active.
-const derivedStatus = sql<ResolvedStatus>`case
-  when ${entitlements.status} = 'revoked' then 'revoked'
-  when ${grantExpired(entitlements.expiresAt)} then 'expired'
-  else 'active'
-end`;
 
 function at(date: Date): SQL {
   return sql`${date.toISOString()}::timestamptz`;
@@ -89,15 +89,6 @@ function orgOpensOf(communities: Pick<CommunityWithBundles, "orgId" | "id" | "bu
 function grantToAny(alias: SQL, targetIds: string[]): SQL {
   return sql`(${alias}.status = 'active' and ${grantUnexpired(sql`${alias}.expires_at`)} and (${alias}.content_id = any(${textArray(targetIds)}) or ${alias}.bundle_id = any(${textArray(targetIds)})))`;
 }
-
-const sortColumns = {
-  status: derivedStatus,
-  grantedAt: entitlements.grantedAt,
-  expiresAt: entitlements.expiresAt,
-  source: entitlements.source,
-} as const;
-
-const target = sql`coalesce(${entitlements.contentId}, ${entitlements.bundleId})`;
 
 function textArray(values: string[]): SQL {
   return sql`${sql.param(values)}::text[]`;
@@ -160,74 +151,24 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
     private readonly logger: Logger = noopLogger,
   ) {}
 
-  async list(orgId: string, query: GrantsQuery): Promise<Page<Entitlement>> {
-    const conditions: SQL[] = [eq(entitlements.orgId, orgId)];
-    if (query.status) {
-      conditions.push(inArray(derivedStatus, query.status));
-    }
-    if (query.source) {
-      conditions.push(inArray(entitlements.source, query.source));
-    }
-    if (query.orgUserId) {
-      conditions.push(eq(entitlements.orgUserId, query.orgUserId));
-    }
-    if (query.contentId) {
-      conditions.push(eq(entitlements.contentId, query.contentId));
-    }
-    if (query.bundleId) {
-      conditions.push(eq(entitlements.bundleId, query.bundleId));
-    }
-    if (query.targetIds) {
-      conditions.push(targetAmong(query.targetIds));
-    }
-    if (query.search) {
-      conditions.push(
-        sql`(${entitlements.orgUserId} = any(${textArray(query.search.orgUserIds)}) or ${targetAmong(query.search.targetIds)})`,
-      );
-    }
-    const where = and(...conditions);
-    const offset = (query.page - 1) * query.pageSize;
-    const { field, direction } = parseSort(query.sort ?? "-grantedAt");
-    const tiebreak = direction === "desc" ? desc(entitlements.id) : asc(entitlements.id);
-
-    const rows = query.order
-      ? await this.db
-          .select(selection)
-          .from(entitlements)
-          .leftJoin(
-            sql`unnest(${textArray(
-              "orgUserIds" in query.order ? query.order.orgUserIds : query.order.targetIds,
-            )}) with ordinality as listed(id, position)`,
-            sql`listed.id = ${"orgUserIds" in query.order ? entitlements.orgUserId : target}`,
-          )
-          .where(where)
-          .orderBy(sql`listed.position nulls last`, tiebreak)
-          .limit(query.pageSize)
-          .offset(offset)
-      : await this.db
-          .select(selection)
-          .from(entitlements)
-          .where(where)
-          .orderBy(this.sortOf(field, direction), tiebreak)
-          .limit(query.pageSize)
-          .offset(offset);
-
-    const [{ total } = { total: 0 }] = await this.db
-      .select({ total: sql<number>`cast(count(*) as int)` })
-      .from(entitlements)
-      .where(where);
-
-    return {
-      rows: rows.map(toEntitlement),
-      total,
-      page: query.page,
-      pageSize: query.pageSize,
-    };
+  list(orgId: string, query: GrantsQuery): Promise<Page<GrantListRow>> {
+    return grantPersonPage(this.db, orgId, query);
   }
 
-  private sortOf(field: string, direction: "asc" | "desc"): SQL {
-    const column = sortColumns[field as keyof typeof sortColumns] ?? entitlements.grantedAt;
-    return direction === "desc" ? desc(column) : asc(column);
+  courseLearners(
+    orgId: string,
+    courseId: string,
+    query: CourseLearnersQuery,
+  ): Promise<Page<CourseLearner> | null> {
+    return courseLearnerPage(this.db, orgId, courseId, query);
+  }
+
+  eventAttendees(
+    orgId: string,
+    eventId: string,
+    query: AttendeesPageQuery,
+  ): Promise<Page<EventAttendeePerson> | null> {
+    return eventAttendeePersonPage(this.db, orgId, eventId, query);
   }
 
   /** A grant targets exactly one of a bundle or a content item (db check
@@ -428,54 +369,12 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
     return row ? toSpaceMember(row) : null;
   }
 
-  async listSpaceMembers(
+  listSpaceMembers(
     orgId: string,
     spaceId: string,
     query: SpaceMembersQuery,
-  ): Promise<Page<SpaceMember>> {
-    const where = and(
-      eq(spaceMembers.orgId, orgId),
-      eq(spaceMembers.spaceId, spaceId),
-      query.statuses ? inArray(spaceMembers.status, query.statuses) : undefined,
-      query.excluding?.length
-        ? sql`not ${oneOf(sql`${spaceMembers.orgUserId}`, query.excluding)}`
-        : undefined,
-      query.people && query.sort?.field !== "people"
-        ? sql`${spaceMembers.orgUserId} = any(${idsParam(query.people)})`
-        : undefined,
-    );
-    const sort = query.sort ?? { field: "createdAt", direction: "asc" };
-    const order = sort.direction === "desc" ? desc : asc;
-    const byPeople = sort.field === "people" && query.people !== undefined;
-    const orderBy = byPeople
-      ? [asc(namedPosition), order(spaceMembers.id)]
-      : sort.field === "status"
-        ? [order(spaceMembers.status), order(spaceMembers.createdAt), order(spaceMembers.id)]
-        : [order(spaceMembers.createdAt), order(spaceMembers.id)];
-    const from = byPeople
-      ? this.db
-          .select({ member: spaceMembers })
-          .from(spaceMembers)
-          .innerJoin(namedPeople(query.people ?? []), namedPerson(spaceMembers.orgUserId))
-      : this.db.select({ member: spaceMembers }).from(spaceMembers);
-    const rows = await from
-      .where(where)
-      .orderBy(...orderBy)
-      .limit(query.pageSize)
-      .offset((query.page - 1) * query.pageSize);
-    const counted = byPeople
-      ? this.db
-          .select({ total: sql<number>`cast(count(*) as int)` })
-          .from(spaceMembers)
-          .innerJoin(namedPeople(query.people ?? []), namedPerson(spaceMembers.orgUserId))
-      : this.db.select({ total: sql<number>`cast(count(*) as int)` }).from(spaceMembers);
-    const [{ total } = { total: 0 }] = await counted.where(where);
-    return {
-      rows: rows.map((row) => toSpaceMember(row.member)),
-      total,
-      page: query.page,
-      pageSize: query.pageSize,
-    };
+  ): Promise<Page<SpaceMemberWithProfile>> {
+    return spaceMemberPersonPage(this.db, orgId, spaceId, query);
   }
 
   async spaceMemberCounts(

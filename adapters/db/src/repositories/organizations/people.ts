@@ -5,12 +5,25 @@ import type {
   OrgUser,
   OrgUsersQuery,
   Page,
-  TeamQuery,
-  TeamRow,
-  TeamScope,
+  TeamPageQuery,
+  TeamRecord,
 } from "@headless-lms/core/organizations";
 import type { ContentType } from "@headless-lms/core/types";
+import type { DbExecutor } from "../../client.js";
 import { invites, orgUsers } from "../../schema/organizations.js";
+import { contentTitleOf } from "../content-title.js";
+import {
+  listPage,
+  orgUserRef,
+  personColumns,
+  personJoin,
+  personOrder,
+  personSearch,
+  profileFrom,
+  type PersonRow,
+} from "../person.js";
+
+const ou = orgUserRef("ou");
 
 function textArray(values: string[]): SQL {
   return sql`${sql.param(values)}::text[]`;
@@ -21,7 +34,7 @@ export async function findOrgUsers(
   orgId: string,
   filter: OrgUsersQuery,
 ): Promise<OrgUser[]> {
-  if (filter.ids?.length === 0 || filter.userIds?.length === 0) {
+  if (filter.userIds?.length === 0) {
     return [];
   }
   return db
@@ -30,8 +43,6 @@ export async function findOrgUsers(
     .where(
       and(
         eq(orgUsers.orgId, orgId),
-        filter.status ? eq(orgUsers.status, filter.status) : undefined,
-        filter.ids ? sql`${orgUsers.id} = any(${textArray(filter.ids)})` : undefined,
         filter.userIds ? sql`${orgUsers.userId} = any(${textArray(filter.userIds)})` : undefined,
       ),
     )
@@ -59,182 +70,108 @@ export async function findInvitesByEmails(
     );
 }
 
-type TeamRecord = {
+type TeamRow = PersonRow & {
   id: string;
-  user_id: string;
   status: OrgUser["status"];
   created_at: Date | string;
   org_role_key: string | null;
-  items: { contentId: string; contentType: string; roleKey: string }[];
+  invite_role_key: string | null;
+  invited_at: Date | string | null;
+  items: { contentId: string; contentType: string; roleKey: string; title: string | null }[];
 };
 
-function teamSource(orgId: string, scope: TeamScope): SQL {
-  const invitedIds = scope.invited.map((row) => row.orgUserId);
-  const invitedRoles = scope.invited.map((row) => row.roleKey);
-  const invitedAt = scope.invited.map((row) => row.invitedAt.toISOString());
-  return sql`
-    invited (org_user_id, role_key, invited_at) as (
-      select ids.org_user_id, ids.role_key, ids.invited_at::timestamptz
-      from unnest(${textArray(invitedIds)}, ${textArray(invitedRoles)}, ${textArray(invitedAt)})
-        as ids(org_user_id, role_key, invited_at)
-    ),
-    held as (
-      select ra.org_user_id,
-        max(ra.role_key) filter (where ra.content_id is null) as org_role_key,
-        coalesce(array_agg(ra.role_key) filter (where ra.content_id is not null), '{}') as item_role_keys
-      from role_assignments ra
-      where ra.org_id = ${orgId}
-      group by ra.org_user_id
-    ),
-    team as (
-      select org_user_id as id from held
-      union
-      select org_user_id from invited where role_key <> ${scope.memberRoleKey}
-    )`;
-}
-
-function teamFilters(scope: TeamScope): SQL {
-  const orgRole = sql`coalesce(i.role_key, held.org_role_key, ${scope.memberRoleKey})`;
-  const filters: SQL[] = [];
-  if (scope.statuses) {
-    filters.push(sql`and ou.status = any(${textArray(scope.statuses)})`);
-  }
-  if (scope.roleKeys) {
-    const keys = textArray(scope.roleKeys);
-    filters.push(sql`and (${orgRole} = any(${keys}) or held.item_role_keys && ${keys})`);
-  }
-  return sql.join(filters, sql` `);
-}
-
-function teamFrom(orgId: string, people: string[] | undefined): SQL {
-  return sql`
-    from team t
-    join org_users ou on ou.org_id = ${orgId} and ou.id = t.id
-    left join held on held.org_user_id = ou.id
-    left join invited i on i.org_user_id = ou.id and ou.status = 'invited'
-    ${
-      people
-        ? sql`join unnest(${textArray(people)}) with ordinality as named(org_user_id, position)
-            on named.org_user_id = ou.id`
-        : sql``
-    }`;
-}
-
-export async function findTeamOrgUsers(
-  db: NodePgDatabase,
+export async function teamPage(
+  db: DbExecutor,
   orgId: string,
-  scope: TeamScope,
-): Promise<OrgUser[]> {
-  const result = await db.execute<{
-    id: string;
-    user_id: string;
-    status: OrgUser["status"];
-    created_at: Date | string;
-    updated_at: Date | string;
-  }>(sql`
-    with ${teamSource(orgId, scope)}
-    select ou.org_id, ou.id, ou.user_id, ou.status, ou.created_at, ou.updated_at
-    ${teamFrom(orgId, undefined)}
-    where true ${teamFilters(scope)}
-    order by ou.id
-  `);
-  return result.rows.map((row) => ({
-    orgId,
-    id: row.id,
-    userId: row.user_id,
-    status: row.status,
-    createdAt: new Date(row.created_at),
-    updatedAt: new Date(row.updated_at),
-  }));
-}
-
-export async function findTeam(
-  db: NodePgDatabase,
-  orgId: string,
-  query: TeamQuery,
-): Promise<Page<TeamRow>> {
-  const way = query.sort.direction === "desc" ? sql`desc` : sql`asc`;
+  query: TeamPageQuery,
+): Promise<Page<TeamRecord>> {
+  const { field, direction } = query.sort;
+  const way = direction === "desc" ? sql`desc` : sql`asc`;
+  const id = sql`listed.id`;
   const roleKeys = query.roleNames.map((role) => role.key);
   const roleNames = query.roleNames.map((role) => role.name);
-  const orgRole = sql`coalesce(i.role_key, held.org_role_key, ${query.memberRoleKey})`;
-  const roleName = sql`coalesce((
-    select rn.name from unnest(${textArray(roleKeys)}, ${textArray(roleNames)}) as rn(key, name)
-    where rn.key = ${orgRole}
-  ), ${orgRole})`;
   const order = (() => {
-    switch (query.sort.field) {
+    switch (field) {
       case "role":
-        return sql`lower(${roleName}) ${way}, ou.id ${way}`;
+        return sql`lower(coalesce((
+          select rn.name from unnest(${textArray(roleKeys)}, ${textArray(roleNames)}) as rn(key, name)
+          where rn.key = listed.org_role
+        ), listed.org_role)) ${way}, ${id} ${way}`;
       case "status":
-        return sql`ou.status ${way}, ${query.people ? sql`named.position, ` : sql``}ou.id ${way}`;
+        return sql`listed.status ${way}, ${id} ${way}`;
       case "joinedAt":
-        return sql`case when ou.status = 'active' then ou.created_at end ${way} nulls last, ou.id ${way}`;
+        return sql`case when listed.status = 'active' then listed.created_at end ${way} nulls last, ${id} ${way}`;
       case "invitedAt":
-        return sql`i.invited_at ${way} nulls last, ou.id ${way}`;
+        return sql`listed.invited_at ${way} nulls last, ${id} ${way}`;
+      case "email":
+        return personOrder("email", direction, id);
       default:
-        return query.people ? sql`named.position` : sql`ou.id ${way}`;
+        return personOrder("name", direction, id);
     }
   })();
-  const from = teamFrom(orgId, query.people);
-  const where = sql`where true ${teamFilters(query)}`;
-  const [page, counted] = await Promise.all([
-    db.execute<TeamRecord>(sql`
-      with ${teamSource(orgId, query)}
-      select ou.id, ou.user_id, ou.status, ou.created_at, held.org_role_key,
-        coalesce((
-          select json_agg(json_build_object(
-              'contentId', ra.content_id,
-              'contentType', ra.content_type,
-              'roleKey', ra.role_key) order by ra.created_at, ra.content_id)
-          from role_assignments ra
-          where ra.org_id = ${orgId} and ra.org_user_id = ou.id and ra.content_id is not null
-        ), '[]'::json) as items
-      ${from}
-      ${where}
-      order by ${order}
-      limit ${query.pageSize}
-      offset ${(query.page - 1) * query.pageSize}
-    `),
-    db.execute<{ total: string | number }>(sql`
-      with ${teamSource(orgId, query)}
-      select count(*) as total
-      ${from}
-      ${where}
-    `),
-  ]);
+  const inviteRole = sql`case when ou.status = 'invited' and person_invite.status = 'pending'
+    then person_invite.role end`;
+  const orgRole = sql`coalesce(${inviteRole}, held.org_role_key, ${query.memberRoleKey})`;
+  const filters: SQL[] = [
+    sql`ou.org_id = ${orgId}`,
+    sql`(held.org_user_id is not null or (ou.status = 'invited'
+      and person_invite.status = 'pending' and person_invite.role <> ${query.memberRoleKey}))`,
+  ];
+  if (query.statuses) {
+    filters.push(sql`ou.status = any(${textArray(query.statuses)})`);
+  }
+  if (query.roleKeys) {
+    const keys = textArray(query.roleKeys);
+    filters.push(sql`(${orgRole} = any(${keys}) or held.item_role_keys && ${keys})`);
+  }
+  const page = await listPage<TeamRow>(db, {
+    listed: sql`
+      select ou.id, ou.status, ou.created_at, held.org_role_key,
+        ${inviteRole} as invite_role_key, ${orgRole} as org_role,
+        case when person_invite.status = 'pending' then person_invite.created_at end as invited_at,
+        ${personColumns(ou)}
+      from org_users ou
+      ${personJoin(orgId, ou)}
+      left join (
+        select ra.org_user_id,
+          max(ra.role_key) filter (where ra.content_id is null) as org_role_key,
+          coalesce(array_agg(ra.role_key) filter (where ra.content_id is not null), '{}') as item_role_keys
+        from role_assignments ra
+        where ra.org_id = ${orgId}
+        group by ra.org_user_id
+      ) held on held.org_user_id = ou.id
+      where ${sql.join(filters, sql` and `)}`,
+    where: personSearch(query.search, "admin"),
+    order,
+    page: query.page,
+    pageSize: query.pageSize,
+    extra: sql`coalesce((
+      select json_agg(json_build_object(
+          'contentId', ra.content_id,
+          'contentType', ra.content_type,
+          'roleKey', ra.role_key,
+          'title', ${contentTitleOf(sql`ra.org_id`, sql`ra.content_id`)}
+        ) order by ra.created_at, ra.content_id)
+      from role_assignments ra
+      where ra.org_id = ${orgId} and ra.org_user_id = paged.id and ra.content_id is not null
+    ), '[]'::json) as items`,
+  });
   return {
     rows: page.rows.map((row) => ({
-      id: row.id,
-      userId: row.user_id,
-      status: row.status,
+      profile: profileFrom(row.id, row),
       joinedAt: new Date(row.created_at),
       orgRoleKey: row.org_role_key,
+      inviteRoleKey: row.invite_role_key,
+      invitedAt: row.invited_at ? new Date(row.invited_at) : null,
       items: row.items.map((item) => ({
         contentId: item.contentId,
         contentType: item.contentType as ContentType,
         roleKey: item.roleKey,
+        title: item.title,
       })),
     })),
-    total: Number(counted.rows[0]?.total ?? 0),
+    total: page.total,
     page: query.page,
     pageSize: query.pageSize,
   };
-}
-
-export async function findPendingTeamInvites(
-  db: NodePgDatabase,
-  orgId: string,
-  memberRoleKey: string,
-): Promise<Invite[]> {
-  return db
-    .select()
-    .from(invites)
-    .where(
-      and(
-        eq(invites.orgId, orgId),
-        eq(invites.status, "pending"),
-        sql`${invites.roleKey} <> ${memberRoleKey}`,
-      ),
-    )
-    .orderBy(asc(invites.id));
 }

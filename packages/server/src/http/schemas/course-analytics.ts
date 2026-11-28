@@ -1,9 +1,9 @@
 // Per-course analytics resource schemas.
+import type { CourseSummary as DomainCourseSummary } from '@headless-lms/core/reporting/admin';
 import {
   COURSE_LEARNER_SORTS,
   type CourseLearner as DomainCourseLearner,
-  type CourseSummary as DomainCourseSummary,
-} from '@headless-lms/core/reporting/admin';
+} from '@headless-lms/core/entitlements';
 import { z } from 'zod';
 import { ListQuery, OrgUserProfileSchema, paginated, sortSchema, type Matches } from './shared.js';
 

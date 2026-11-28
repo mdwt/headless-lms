@@ -81,27 +81,10 @@ export type UserDetails = User &
     image: string | null;
   };
 
-export type UserSort =
-  | 'firstName'
-  | '-firstName'
-  | 'lastName'
-  | '-lastName'
-  | 'email'
-  | '-email'
-  | 'displayName'
-  | '-displayName';
-
-export interface UserIdsQuery {
-  ids: string[];
-  search?: string | undefined;
-  sort?: UserSort | undefined;
-}
-
 // Inbound port (use cases the service exposes).
 export interface IdentityService extends UserProvisioner, UserResolver, UserEditor {
   getUsersByIds(ids: string[]): Promise<UserDetails[]>;
   getUsersByEmails(emails: string[]): Promise<User[]>;
-  listUserIds(query: UserIdsQuery): Promise<string[]>;
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
   profileOf(actor: MemberActor): Promise<UserProfileView>;
   displayName(userId: string | null): Promise<string>;
@@ -118,7 +101,6 @@ export interface IdentityRepository {
   findUsersByIds(ids: string[]): Promise<UserDetails[]>;
   findUsersByEmails(emails: string[]): Promise<User[]>;
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
-  findUserIds(query: UserIdsQuery): Promise<string[]>;
   findProfile(userId: string): Promise<UserProfile | null>;
   upsertProfile(userId: string, patch: ProfilePatch): Promise<UserProfile>;
   findSettings(

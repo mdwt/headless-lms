@@ -39,7 +39,6 @@ function fakeRepo(over?: Partial<IdentityRepository>): IdentityRepository {
     findUsersByIds: vi.fn().mockResolvedValue([]),
     findUsersByEmails: vi.fn().mockResolvedValue([]),
     assetsInUse: vi.fn().mockResolvedValue([]),
-    findUserIds: vi.fn().mockResolvedValue([]),
     findProfile: vi.fn().mockResolvedValue(null),
     upsertProfile: vi.fn().mockImplementation((userId, patch) =>
       Promise.resolve({
@@ -389,22 +388,5 @@ describe('people by id', () => {
     expect(repo.findUsersByEmails).toHaveBeenCalledWith(['ada@example.com', 'bo@example.com']);
     await expect(service.getUsersByEmails([])).resolves.toEqual([]);
     expect(repo.findUsersByEmails).toHaveBeenCalledTimes(1);
-  });
-
-  it('searches and sorts the given people, trimming the search and dropping a blank one', async () => {
-    const { service, repo } = build();
-    vi.mocked(repo.findUserIds).mockResolvedValue(['usr_b', 'usr_a']);
-    await expect(
-      service.listUserIds({ ids: ['usr_a', 'usr_b', 'usr_a'], search: '  ada ', sort: 'lastName' }),
-    ).resolves.toEqual(['usr_b', 'usr_a']);
-    expect(repo.findUserIds).toHaveBeenCalledWith({
-      ids: ['usr_a', 'usr_b'],
-      search: 'ada',
-      sort: 'lastName',
-    });
-    await service.listUserIds({ ids: ['usr_a'], search: '   ' });
-    expect(repo.findUserIds).toHaveBeenLastCalledWith({ ids: ['usr_a'] });
-    await expect(service.listUserIds({ ids: [] })).resolves.toEqual([]);
-    expect(repo.findUserIds).toHaveBeenCalledTimes(2);
   });
 });

@@ -3,7 +3,6 @@ import type { CourseView, DownloadView } from '../../content/index.js';
 // reporting/member — read model. Reuses the content domain's Course/Module
 // entities (identical wire shape); adds the enrollment reference the service
 // resolves against the content service.
-import type { SortKey } from '../../types/schemas/shared.js';
 import type {
   DigestSchedule,
   JsonValue,
@@ -31,30 +30,6 @@ export type {
   OutlineModule,
 } from '../../content/index.js';
 
-/** Per-course progress for the student surface. Derived on read against the
- *  current published structure — never stored. */
-export interface DirectoryRow {
-  orgUserId: string;
-  displayName: string | null;
-  headline: string | null;
-  bio: string | null;
-  imageAssetId: string | null;
-}
-
-export interface DirectoryQuery {
-  page: number;
-  pageSize: number;
-  search?: string | undefined;
-  sort?: 'name' | '-name' | undefined;
-}
-
-export interface DirectoryEntry extends DirectoryRow {
-  imageUrl: string | null;
-  team: boolean;
-  roleName: string | null;
-  opensEverySpace: boolean;
-}
-
 export interface MemberViewer {
   orgUserId: string;
   orgRole: { key: string; name: string };
@@ -70,7 +45,7 @@ export interface CommunityViewer {
   canCreateEvents: boolean;
 }
 
-export type { EventAttendeeRow, EventReader } from '../events/index.js';
+export type { EventReader } from '../events/index.js';
 
 export interface CommunityHomeLink {
   id: string;
@@ -224,14 +199,4 @@ export interface CommunityNotificationSettingsView {
 
 export interface OrgNotificationSettingsView {
   categories: NotificationSettingsCategoryView[];
-}
-
-export const MEMBER_EVENT_ATTENDEE_SORTS = ['grantedAt', 'name'] as const;
-export type MemberEventAttendeeSort = SortKey<(typeof MEMBER_EVENT_ATTENDEE_SORTS)[number]>;
-
-export interface MemberEventAttendeesQuery {
-  page: number;
-  pageSize: number;
-  search?: string | undefined;
-  sort?: MemberEventAttendeeSort | undefined;
 }

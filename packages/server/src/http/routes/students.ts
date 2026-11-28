@@ -27,7 +27,8 @@ export async function studentsRoutes(app: FastifyInstance, container: Container)
       querystring: StudentsQuery,
       response: { 200: StudentsPage, ...refusals(400, 403, 404) },
     },
-    handler: async (req) => students.listStudents(req.query, await resolveActor(container, req)),
+    handler: async (req) =>
+      container.organizations.listStudents(req.query, await resolveActor(container, req)),
   });
 
   r.route({
@@ -43,7 +44,7 @@ export async function studentsRoutes(app: FastifyInstance, container: Container)
       response: { 200: Student, ...refusals(403, 404) },
     },
     handler: async (req) => {
-      return students.getStudent(req.params.id, await resolveActor(container, req));
+      return container.organizations.getStudent(req.params.id, await resolveActor(container, req));
     },
   });
 

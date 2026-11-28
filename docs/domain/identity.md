@@ -19,7 +19,7 @@ The photo is an asset, and an asset belongs to an org. The profile therefore nam
 
 ## People for other contexts
 
-Identity answers a set of people by id: each with their name, email, display name, headline, bio, photo and avatar. It also searches a given set of people by name or email and orders them by first name, last name, email or the name they show. Identity does not decide who may see a person. Other contexts get people through organizations, which applies the rule for its org users and calls these.
+Identity answers a set of people by id: each with their name, email, display name, headline, bio, photo and avatar. Identity does not decide who may see a person. A list of people reads the user table in its own query to search, sort and show them, by the rule in organizations' "People in an organization". Only identity writes the user table.
 
 ## Notification settings and devices
 

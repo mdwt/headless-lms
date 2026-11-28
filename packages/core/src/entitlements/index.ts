@@ -1,10 +1,17 @@
 // entitlements context — public surface. Re-export only what other contexts may use.
 export { EntitlementsServiceImpl } from './service.js';
+export type { EntitlementsServiceParams } from './service.js';
 export { entitlementEvents } from './events.js';
 export { opensSpace, seesSpace } from './rules.js';
 export { GRANTS_EXPIRE_JOB, entitlementsJobs, entitlementsRecurringJobs } from './jobs.js';
+export {
+  COURSE_LEARNER_SORTS,
+  EVENT_ATTENDEE_SORTS,
+  MEMBER_EVENT_ATTENDEE_SORTS,
+} from './model.js';
 export type {
   AccessFacts,
+  AttendeesPageQuery,
   CommunityAccessReader,
   EndingGrant,
   EndingGrantKey,
@@ -12,12 +19,12 @@ export type {
   EntitlementsService,
   EntitlementsRepository,
   GrantKey,
+  GrantListRow,
   GrantsQuery,
   GrantTarget,
   InsertSpaceMemberInput,
   OpenableSpace,
   InsertGrantInput,
-  PeopleReader,
   PermissionHolders,
   RevokeGrantInput,
   SpaceAccessRule,
@@ -28,15 +35,27 @@ export type {
   SpaceMemberRow,
   MemberSpaceMemberRow,
   SpaceMemberCounts,
+  SpaceMemberWithProfile,
+  SpaceOpenerRoles,
   SpaceSummary,
   ContentReader,
 } from './ports.js';
 export type {
+  AdminEventAttendee,
+  CourseLearner,
+  CourseLearnerSort,
+  CourseLearnersQuery,
   Entitlement,
   EntitlementStatus,
   EntitlementsQuery,
+  EventAttendeePerson,
+  EventAttendeeSort,
+  EventAttendeesQuery,
   GrantEntitlementInput,
   GrantSource,
+  LearnerGrantStatus,
+  MemberEventAttendeeSort,
+  MemberEventAttendeesQuery,
   Page,
   MemberSpaceMemberSort,
   SpaceMember,

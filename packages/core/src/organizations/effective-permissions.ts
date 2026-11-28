@@ -175,3 +175,29 @@ export function systemPermissions(): ResolvedPermissions {
     false,
   );
 }
+
+export interface RoleKeys {
+  org: string[];
+  item: string[];
+}
+
+export function roleKeysGranting(
+  roles: ReadonlyMap<string, OrgRole>,
+  permission: Permission,
+  type: ContentType,
+): RoleKeys {
+  const org: string[] = [];
+  const item: string[] = [];
+  for (const role of roles.values()) {
+    if (role.levels.includes('org') && withImplied(role.permissions).has(permission)) {
+      org.push(role.key);
+    }
+    if (role.levels.includes(type)) {
+      const own = role.permissions.filter((held) => permissionAbout(held) === type);
+      if (withImplied(own).has(permission) && permissionAbout(permission) === type) {
+        item.push(role.key);
+      }
+    }
+  }
+  return { org, item };
+}

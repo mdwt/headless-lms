@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MemberReportServiceImpl } from './service.js';
 import type { MemberReportRepository } from './ports.js';
-import type { EventAttendeeRow } from './model.js';
 import type { ContentServicePort, EventFile, EventView } from '../../content/index.js';
 import { createFileUrls } from '../../assets/index.js';
 import { actorWith, type OrgUserProfile } from '../../organizations/index.js';
@@ -83,7 +82,9 @@ const JAMES: OrgUserProfile = {
   imageAssetId: 'ast_james',
 };
 
-const ATTENDEES: EventAttendeeRow[] = [
+type AttendeeRow = { orgUserId: string; source: string; grantedAt: Date };
+
+const ATTENDEES: AttendeeRow[] = [
   {
     orgUserId: 'ou_james',
     source: 'self',
@@ -100,9 +101,8 @@ type World = {
   event?: EventView | null;
   attending?: string[];
   direct?: string[];
-  attendees?: EventAttendeeRow[];
+  attendees?: AttendeeRow[];
   ids?: string[];
-  ordered?: string[];
   communityApp?: boolean;
 };
 
@@ -110,7 +110,6 @@ function build(world: World = {}) {
   const event = world.event === undefined ? EVENT : world.event;
   const attendees = world.attendees ?? ATTENDEES;
   const repo: MemberReportRepository = {
-    directory: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
     courses: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
     summary: async () => ({
       courses: { notStarted: 0, inProgress: 0, completed: 0 },
@@ -118,11 +117,6 @@ function build(world: World = {}) {
     }),
     downloads: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
     spaceMemberCounts: async () => ({}),
-    eventAttendees: vi.fn(async (_o: string, _e: string, page) => ({
-      rows: attendees.slice(0, page.pageSize),
-      total: attendees.length,
-      ...page,
-    })),
     eventFaces: vi.fn(async (_o: string, ids: string[], limit: number) =>
       Object.fromEntries(
         ids.map((id) => [id, { total: attendees.length, rows: attendees.slice(0, limit) }]),
@@ -171,11 +165,8 @@ function build(world: World = {}) {
     } as never,
     people: {
       systemActor: () => SYSTEM,
-      holders: async () => [],
-      permissionsOfMany: async () => new Map(),
       getOrgUserProfilesByIds: async (_orgId: string, ids: string[]) =>
         ids.flatMap((id) => (id === 'ou_james' ? [JAMES] : [])),
-      listOrgUserIds: vi.fn(async () => world.ordered ?? []),
     },
     notifications: {} as never,
     titles: {} as never,
@@ -420,7 +411,6 @@ describe('the member event list', () => {
     expect(repo.eventFaces).toHaveBeenCalledTimes(1);
     expect(content.eventFilesFor).not.toHaveBeenCalled();
     expect(content.findEvent).not.toHaveBeenCalled();
-    expect(repo.eventAttendees).not.toHaveBeenCalled();
   });
 });
 
@@ -539,49 +529,5 @@ describe('the file list in the member app', () => {
       NotFoundError,
     );
     expect(repo.eventFiles).not.toHaveBeenCalled();
-  });
-});
-
-describe('the attendee list in the member app', () => {
-  it('needs events:read on the event and lists the attendees with their source', async () => {
-    const { svc } = build();
-    const page = await svc.eventAttendees('evn_1', { page: 1, pageSize: 20 }, tom);
-    expect(page.rows.map((row) => [row.orgUserId, row.source])).toEqual([
-      ['ou_james', 'self'],
-      ['ou_lucy', 'bundle'],
-    ]);
-    await expect(svc.eventAttendees('evn_1', { page: 1, pageSize: 20 }, james)).rejects.toThrow(
-      ForbiddenError,
-    );
-  });
-
-  it('searches by the name shown and sorts by name through the people order', async () => {
-    const { svc, repo } = build({ ordered: ['ou_james', 'ou_lucy'] });
-    await svc.eventAttendees('evn_1', { page: 1, pageSize: 20, search: ' JAM ' }, tom);
-    expect(repo.eventAttendees).toHaveBeenLastCalledWith('org_1', 'evn_1', {
-      page: 1,
-      pageSize: 20,
-      people: ['ou_james'],
-    });
-    await svc.eventAttendees('evn_1', { page: 1, pageSize: 20, sort: '-name' }, tom);
-    expect(repo.eventAttendees).toHaveBeenLastCalledWith('org_1', 'evn_1', {
-      page: 1,
-      pageSize: 20,
-      sort: '-name',
-      people: ['ou_james', 'ou_lucy'],
-    });
-    await svc.eventAttendees('evn_1', { page: 1, pageSize: 20, sort: '-grantedAt' }, tom);
-    expect(repo.eventAttendees).toHaveBeenLastCalledWith('org_1', 'evn_1', {
-      page: 1,
-      pageSize: 20,
-      sort: '-grantedAt',
-    });
-  });
-
-  it('answers 404 for an event that does not exist', async () => {
-    const { svc } = build({ event: null });
-    await expect(svc.eventAttendees('evn_1', { page: 1, pageSize: 20 }, sarah)).rejects.toThrow(
-      NotFoundError,
-    );
   });
 });

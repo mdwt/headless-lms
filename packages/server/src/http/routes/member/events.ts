@@ -112,7 +112,7 @@ export async function memberEventsRoutes(
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return member.eventAttendees(req.params.eventId, req.query, actor);
+      return container.entitlements.listMemberEventAttendees(req.params.eventId, req.query, actor);
     },
   });
 

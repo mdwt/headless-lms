@@ -3,9 +3,10 @@ import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { genId } from "@headless-lms/core/shared/id";
 import { runMigrations } from "../migrate.js";
-import type { AdminReportServiceImpl, StudentSort } from "@headless-lms/core/reporting/admin";
+import type { OrganizationServiceImpl, StudentSort } from "@headless-lms/core/organizations";
 import type { Actor } from "@headless-lms/core/shared/actor";
 import { DrizzleAdminRepository } from "./admin.js";
+import { DrizzleOrganizationsRepository } from "./organizations.js";
 import { adminReportsOn } from "./testing.js";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -13,6 +14,7 @@ const url = process.env.TEST_DATABASE_URL;
 describe.skipIf(!url)("students list on Postgres", () => {
   let pool: pg.Pool;
   let admin: DrizzleAdminRepository;
+  let orgs: DrizzleOrganizationsRepository;
   const org = genId("organization");
   const people = {
     sarah: genId("orgUser"),
@@ -82,7 +84,13 @@ describe.skipIf(!url)("students list on Postgres", () => {
   }
 
   async function list(sort?: StudentSort) {
-    const page = await admin.listStudents(org, { page: 1, pageSize: 20, ...(sort && { sort }) });
+    const page = await orgs.studentPage(org, {
+      page: 1,
+      pageSize: 20,
+      ...(sort && { sort }),
+      students: true,
+      memberRoleKey: "member",
+    });
     return page!.rows;
   }
 
@@ -90,6 +98,7 @@ describe.skipIf(!url)("students list on Postgres", () => {
     await runMigrations(url!);
     pool = new pg.Pool({ connectionString: url });
     admin = new DrizzleAdminRepository(drizzle(pool));
+    orgs = new DrizzleOrganizationsRepository(drizzle(pool));
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
     await pool.query(
@@ -157,10 +166,16 @@ describe.skipIf(!url)("students list on Postgres", () => {
   it("matches the average on the student's own analytics", async () => {
     for (const id of Object.values(people)) {
       const [student, analytics] = await Promise.all([
-        admin.getStudent(org, id),
+        orgs.studentPage(org, {
+          page: 1,
+          pageSize: 1,
+          students: false,
+          memberRoleKey: "member",
+          id,
+        }),
         admin.studentAnalytics(org, id),
       ]);
-      expect(student?.avgProgress).toBe(analytics?.avgProgress);
+      expect(student?.rows[0]?.avgProgress).toBe(analytics?.avgProgress);
     }
   });
 
@@ -193,7 +208,7 @@ describe.skipIf(!url)("students list on Postgres", () => {
 
 describe.skipIf(!url)("students named through organizations on Postgres", () => {
   let pool: pg.Pool;
-  let admin: AdminReportServiceImpl;
+  let admin: OrganizationServiceImpl;
   let system: Actor;
   const org = genId("organization");
   const elsewhere = genId("organization");
@@ -250,7 +265,7 @@ describe.skipIf(!url)("students named through organizations on Postgres", () => 
     await runMigrations(url!);
     pool = new pg.Pool({ connectionString: url });
     const reports = adminReportsOn(drizzle(pool));
-    admin = reports.admin;
+    admin = reports.organizations;
     system = reports.organizations.systemActor(org);
     owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
@@ -351,7 +366,7 @@ describe.skipIf(!url)("students named through organizations on Postgres", () => 
       expect(names((await list({ search: "Moore" })).rows)).toEqual(["Isla"]);
       const other = adminReportsOn(drizzle(pool));
       await expect(
-        other.admin.getStudent(people.isla, other.organizations.systemActor(elsewhere)),
+        other.organizations.getStudent(people.isla, other.organizations.systemActor(elsewhere)),
       ).rejects.toThrow("Student");
     } finally {
       await pool.query("update org_users set status = 'invited' where org_id = $1 and id = $2", [
@@ -364,7 +379,7 @@ describe.skipIf(!url)("students named through organizations on Postgres", () => 
 
 describe.skipIf(!url)("students with many invited and one team invite on Postgres", () => {
   let pool: pg.Pool;
-  let admin: AdminReportServiceImpl;
+  let admin: OrganizationServiceImpl;
   let system: Actor;
   const statements: { text: string; values: unknown[] }[] = [];
   const org = genId("organization");
@@ -423,7 +438,7 @@ describe.skipIf(!url)("students with many invited and one team invite on Postgre
       },
     });
     const reports = adminReportsOn(drizzle(recorded));
-    admin = reports.admin;
+    admin = reports.organizations;
     system = reports.organizations.systemActor(org);
   });
 
@@ -431,25 +446,15 @@ describe.skipIf(!url)("students with many invited and one team invite on Postgre
     await pool?.end();
   });
 
-  it("reads identity only for the team invite's email and leaves that person out", async () => {
+  it("reads the page in one statement, leaving out the person invited to the team", async () => {
     statements.length = 0;
     const page = await admin.listStudents({ page: 1, pageSize: 20, sort: "-avgProgress" }, system);
 
     expect(page.total).toBe(300);
+    expect(page.rows).toHaveLength(20);
     expect(page.rows.map((row) => row.id)).not.toContain(tutor);
-    const identityReads = statements.filter((statement) => /from "users"/.test(statement.text));
-    const valuesRead = JSON.stringify(identityReads.map((statement) => statement.values));
-    expect(valuesRead).toContain(tutorEmail);
-    expect(invitedStudents.filter((email) => valuesRead.includes(email))).toEqual([]);
-    const largest = Math.max(
-      ...identityReads.map(
-        (statement) =>
-          statement.values.flatMap((value) => (Array.isArray(value) ? value : [value])).length,
-      ),
-    );
-    expect(largest).toBeLessThanOrEqual(20);
-    expect(
-      identityReads.filter((statement) => /lower\("users"\."email"\)/.test(statement.text)),
-    ).toHaveLength(1);
+    expect(statements).toHaveLength(1);
+    const values = JSON.stringify(statements[0]!.values);
+    expect(invitedStudents.filter((email) => values.includes(email))).toEqual([]);
   });
 });

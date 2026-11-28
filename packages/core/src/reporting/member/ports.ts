@@ -7,13 +7,8 @@ import type {
   CommunityHomeSpace,
   CourseProgressView,
   CourseView,
-  DirectoryEntry,
-  DirectoryQuery,
   DownloadFile,
   DownloadView,
-  EventAttendee,
-  EventAttendeeRow,
-  MemberEventAttendeesQuery,
   EventReader,
   MemberEvent,
   MemberEventSummary,
@@ -58,17 +53,7 @@ export interface MemberReportService {
   getEvent(eventId: string, actor: Actor): Promise<MemberEvent>;
   listEvents(query: MemberEventsQuery, actor: Actor): Promise<Page<MemberEventSummary>>;
   eventCalendar(eventId: string, actor: Actor): Promise<string>;
-  eventAttendees(
-    eventId: string,
-    query: MemberEventAttendeesQuery,
-    actor: Actor,
-  ): Promise<Page<EventAttendee>>;
   eventFiles(eventId: string, query: LinkedFilesQuery, actor: Actor): Promise<Page<EventFile>>;
-  directory(
-    communityId: string,
-    query: DirectoryQuery,
-    actor: Actor,
-  ): Promise<Page<DirectoryEntry>>;
   communityHome(communityId: string, actor: Actor): Promise<CommunityHome>;
   communitySpace(communityId: string, spaceId: string, actor: Actor): Promise<CommunityHomeSpace>;
   notifications(
@@ -102,22 +87,11 @@ export interface MemberReportRepository {
     orgUserId: string,
     query: MemberDownloadsQuery,
   ): Promise<Page<MemberDownloadRow>>;
-  directory(
-    orgId: string,
-    communityId: string,
-    query: DirectoryQuery & { people: string[] },
-    readerIds: string[],
-  ): Promise<Page<string>>;
   spaceMemberCounts(
     orgId: string,
     communityId: string,
     excluding: string[],
   ): Promise<Record<string, number>>;
-  eventAttendees(
-    orgId: string,
-    eventId: string,
-    query: MemberEventAttendeesQuery & { people?: string[] },
-  ): Promise<Page<EventAttendeeRow>>;
   eventFiles(
     orgId: string,
     eventId: string,

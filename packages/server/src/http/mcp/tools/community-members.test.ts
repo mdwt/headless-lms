@@ -8,7 +8,7 @@ const cases: ToolCase[] = [
   {
     tool: 'list_community_members',
     args: { communityId: 'cmy_1', search: 'sam' },
-    service: 'reporting.admin.communityMembers',
+    service: 'organizations.listCommunityMembers',
     expected: ['cmy_1', { page: 1, pageSize: 20, search: 'sam' }, OWNER],
   },
   {

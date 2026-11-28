@@ -23,7 +23,7 @@ export const peopleTools: Tool[] = [
     openWorld: false,
     input: StudentsQuery,
     call: (input, { container, caller }) =>
-      container.reporting.admin.listStudents(input, caller.actor),
+      container.organizations.listStudents(input, caller.actor),
   }),
   defineTool({
     name: 'invite_student',
@@ -127,7 +127,7 @@ export const peopleTools: Tool[] = [
     openWorld: false,
     input: CourseLearnersQuery.extend(CourseIdPathParam.shape),
     call: ({ courseId, ...query }, { container, caller }) =>
-      container.reporting.admin.courseLearners(courseId, query, caller.actor),
+      container.entitlements.listCourseLearners(courseId, query, caller.actor),
   }),
   defineTool({
     name: 'get_course_enrollment_trend',

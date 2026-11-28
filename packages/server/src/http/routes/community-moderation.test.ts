@@ -59,17 +59,17 @@ const container = {
     getOrgUser: async () => orgUser,
     actorFor: async () => actor,
     resolveCaller: async () => resolvedCaller(ORG, { id: 'usr_1' }, orgUser, actor),
+    listCommunityMembers: record('listCommunityMembers', (communityId) => {
+      if (communityId === 'cmy_x') {
+        throw new NotFoundError('Community', 'cmy_x');
+      }
+      return membersPage;
+    }),
   },
   identity: { getUserByExternalId: async () => ({ id: 'usr_1' }) },
   requestContext: { set: () => {} },
   reporting: {
     admin: {
-      communityMembers: record('communityMembers', (communityId) => {
-        if (communityId === 'cmy_x') {
-          throw new NotFoundError('Community', 'cmy_x');
-        }
-        return membersPage;
-      }),
       communitySummary: record('communitySummary', () => ({
         spaces: 4,
         members: 12,
@@ -174,7 +174,7 @@ describe('community moderation routes', () => {
     });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual(membersPage);
-    expect(last('communityMembers')).toEqual([
+    expect(last('listCommunityMembers')).toEqual([
       'cmy_1',
       { page: 2, pageSize: 5, search: 'sarah' },
       EMMA,

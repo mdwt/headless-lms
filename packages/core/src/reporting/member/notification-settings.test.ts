@@ -55,7 +55,6 @@ function build(options: {
   const asked: unknown[][] = [];
   const svc = new MemberReportServiceImpl({
     repo: {
-      directory: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
       courses: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
       summary: async () => ({
         courses: { notStarted: 0, inProgress: 0, completed: 0 },
@@ -63,7 +62,6 @@ function build(options: {
       }),
       downloads: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
       spaceMemberCounts: async () => ({}),
-      eventAttendees: async () => ({ rows: [], total: 0, page: 1, pageSize: 10 }),
       eventFiles: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
       eventFaces: async () => ({}),
       directEventGrants: async () => [],
@@ -89,10 +87,7 @@ function build(options: {
     },
     people: {
       systemActor: (orgId) => actorWith({ id: 'system', orgId, owner: true }),
-      holders: async () => [],
-      permissionsOfMany: async () => new Map(),
       getOrgUserProfilesByIds: async () => [],
-      listOrgUserIds: async () => [],
     },
     notifications: {
       list: async () => ({ items: [], total: 0 }),

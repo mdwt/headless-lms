@@ -9,7 +9,7 @@ import { DrizzleDiscussionRepository } from "./discussion.js";
 import { DrizzleContentRepository } from "./content.js";
 import { DrizzleAdminRepository } from "./admin.js";
 import { DrizzleOrganizationsRepository } from "./organizations.js";
-import type { StudentSort } from "@headless-lms/core/reporting/admin";
+import type { StudentSort } from "@headless-lms/core/organizations";
 import { adminReportsOn } from "./testing.js";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -363,23 +363,26 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
           [org, genId("roleAssignment"), people.oliver, contentId, type],
         );
       }
-      const student = await new DrizzleAdminRepository(drizzle(pool)).getStudent(
-        org,
-        people.oliver,
-      );
-      expect(student?.items.map((item) => [item.contentType, item.title])).toEqual([
+      const orgs = new DrizzleOrganizationsRepository(drizzle(pool));
+      const student = await orgs.studentPage(org, {
+        page: 1,
+        pageSize: 1,
+        students: false,
+        memberRoleKey: "member",
+        id: people.oliver,
+      });
+      expect(student?.rows[0]?.assignments.map((item) => [item.contentType, item.title])).toEqual([
         ["course", "Wheel Throwing"],
         ["community", "Potters Circle"],
       ]);
-      const team = await new DrizzleOrganizationsRepository(drizzle(pool)).findTeam(org, {
+      const team = await orgs.teamPage(org, {
         memberRoleKey: "member",
-        invited: [],
         page: 1,
         pageSize: 100,
         sort: { field: "status", direction: "asc" },
         roleNames: [],
       });
-      const oliver = team.rows.find((row) => row.id === people.oliver);
+      const oliver = team.rows.find((row) => row.profile.id === people.oliver);
       expect(
         oliver?.items.map((item) => [item.contentType, item.contentId, item.roleKey]).sort(),
       ).toEqual([
@@ -411,7 +414,7 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
       await grant(people.oliver, { contentId: glazing, bundleId: null });
       await grant(people.sophie, { contentId: null, bundleId: pass });
       const reports = adminReportsOn(drizzle(pool));
-      const page = await reports.admin.courseLearners(
+      const page = await reports.grants.listCourseLearners(
         glazing,
         { page: 1, pageSize: 20, sort: "name" },
         reports.organizations.systemActor(org),
@@ -452,7 +455,10 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
           row.lastActivityAt ? Date.parse(row.lastActivityAt) : -Infinity,
       };
       for (const [sort, of] of Object.entries(value) as [StudentSort, (row: never) => number][]) {
-        const page = await reports.admin.listStudents({ page: 1, pageSize: 20, sort }, system);
+        const page = await reports.organizations.listStudents(
+          { page: 1, pageSize: 20, sort },
+          system,
+        );
         const shown = page.rows.map((row) => of(row as never));
         expect(shown, sort).toEqual([...shown].sort((a, b) => b - a));
         expect(new Set(shown).size, sort).toBeGreaterThan(1);
@@ -471,10 +477,13 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
         "-avgProgress",
         "entitlementCount",
       ] as const) {
-        const all = await reports.admin.listStudents({ page: 1, pageSize: 20, sort }, system);
+        const all = await reports.organizations.listStudents(
+          { page: 1, pageSize: 20, sort },
+          system,
+        );
         const single = [];
         for (let page = 1; page <= all.total; page++) {
-          const one = await reports.admin.listStudents({ page, pageSize: 1, sort }, system);
+          const one = await reports.organizations.listStudents({ page, pageSize: 1, sort }, system);
           single.push(...one.rows);
         }
         expect(single, sort).toEqual(all.rows);
@@ -584,12 +593,18 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
     });
 
     it("know a space only in its own community", async () => {
-      const repo = new DrizzleAdminRepository(drizzle(pool));
-      await expect(repo.spaceInCommunity(org, community, spaces.general)).resolves.toBe(true);
-      await expect(repo.spaceInCommunity(org, genId("community"), spaces.general)).resolves.toBe(
-        false,
-      );
-      await expect(repo.spaceInCommunity(org, community, genId("space"))).resolves.toBe(false);
+      const repo = new DrizzleOrganizationsRepository(drizzle(pool));
+      const none = { org: [], item: [] };
+      const members = (communityId: string, notInSpace: string) =>
+        repo.communityMemberPage(org, communityId, {
+          page: 1,
+          pageSize: 20,
+          notInSpace,
+          openers: { readers: none, moderators: none },
+        });
+      await expect(members(community, spaces.general)).resolves.toMatchObject({ page: 1 });
+      await expect(members(genId("community"), spaces.general)).resolves.toBeNull();
+      await expect(members(community, genId("space"))).resolves.toBe("space");
     });
   });
 
@@ -617,27 +632,33 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
           [org, genId("roleAssignment"), holder, contentId, type],
         );
       }
-      const onCommunity = await roles.holdersOn(org, community, {
+      const none = { org: [], item: [] };
+      const onCommunity = await roles.holderPage(org, community, {
         page: 1,
         pageSize: 100,
         sort: { field: "role", direction: "asc" },
         roleNames: [],
+        readers: none,
       });
-      expect(onCommunity.rows.find((row) => row.orgUserId === holder)).toMatchObject({
+      expect(onCommunity.contentType).toBe("community");
+      expect(onCommunity.rows.find((row) => row.profile.id === holder)).toMatchObject({
         roleKey: "moderator",
         contentId: community,
         contentType: "community",
+        hasCommunityAccess: false,
+        profile: { firstName: "Grace" },
       });
-      const onDownload = await roles.holdersOn(org, download, {
+      const onDownload = await roles.holderPage(org, download, {
         page: 1,
         pageSize: 100,
         sort: { field: "role", direction: "asc" },
         roleNames: [],
+        readers: none,
       });
       expect(onDownload.total).toBe(1);
-      expect(onDownload.rows.map((row) => [row.orgUserId, row.contentType])).toEqual([
-        [holder, "download"],
-      ]);
+      expect(
+        onDownload.rows.map((row) => [row.profile.id, row.contentType, row.hasCommunityAccess]),
+      ).toEqual([[holder, "download", null]]);
     });
   });
 
@@ -681,7 +702,7 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
       });
 
       const seen = async () => {
-        const members = await reports.admin.communityMembers(
+        const members = await reports.organizations.listCommunityMembers(
           community,
           { page: 1, pageSize: 100, search: "moore" },
           system,

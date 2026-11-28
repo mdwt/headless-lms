@@ -16,11 +16,17 @@ import type {
   OrgUsersQuery,
   Page,
   PersonRolesQuery,
-  RoleHoldersPageQuery,
   StoredOrgRole,
-  TeamQuery,
-  TeamRow,
-  TeamScope,
+  CommunityMemberPageQuery,
+  CommunityMemberRecord,
+  DirectoryPageQuery,
+  DirectoryRecord,
+  HolderPageQuery,
+  HolderRecord,
+  StudentPageQuery,
+  StudentRecord,
+  TeamPageQuery,
+  TeamRecord,
   UpdateOrganizationInput,
   UpdateOrgUserInput,
 } from "@headless-lms/core/organizations";
@@ -40,13 +46,8 @@ import { ConflictError, InvalidInputError } from "@headless-lms/core/shared/erro
 import { isUniqueViolation, pgErrorFields, translateDbErrors } from "./pg-errors.js";
 import * as roles from "./organizations/roles.js";
 import * as settings from "./organizations/settings.js";
-import {
-  findInvitesByEmails,
-  findOrgUsers,
-  findPendingTeamInvites,
-  findTeam,
-  findTeamOrgUsers,
-} from "./organizations/people.js";
+import { findInvitesByEmails, findOrgUsers, teamPage } from "./organizations/people.js";
+import { communityMemberPage, directoryPage, studentPage } from "./organizations/lists.js";
 
 const APP_TAKEN: Record<string, { code: string; message: string }> = {
   apps_domain_uq: { code: "domain_taken", message: "That domain is already in use" },
@@ -325,16 +326,31 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
     return findOrgUsers(this.db, orgId, filter);
   }
 
-  findTeam(orgId: string, query: TeamQuery): Promise<Page<TeamRow>> {
-    return findTeam(this.db, orgId, query);
+  teamPage(orgId: string, query: TeamPageQuery): Promise<Page<TeamRecord>> {
+    return teamPage(this.db, orgId, query);
   }
 
-  findTeamOrgUsers(orgId: string, scope: TeamScope): Promise<OrgUser[]> {
-    return findTeamOrgUsers(this.db, orgId, scope);
+  studentPage(
+    orgId: string,
+    query: StudentPageQuery,
+  ): Promise<(Page<StudentRecord> & { storedRoles: StoredOrgRole[] }) | null> {
+    return studentPage(this.db, orgId, query);
   }
 
-  findPendingTeamInvites(orgId: string, memberRoleKey: string): Promise<Invite[]> {
-    return findPendingTeamInvites(this.db, orgId, memberRoleKey);
+  communityMemberPage(
+    orgId: string,
+    communityId: string,
+    query: CommunityMemberPageQuery,
+  ): Promise<Page<CommunityMemberRecord> | null | "space"> {
+    return communityMemberPage(this.db, orgId, communityId, query);
+  }
+
+  directoryPage(
+    orgId: string,
+    communityId: string,
+    query: DirectoryPageQuery,
+  ): Promise<Page<DirectoryRecord> | null> {
+    return directoryPage(this.db, orgId, communityId, query);
   }
 
   async createOrgUser(input: CreateOrgUserInput): Promise<OrgUser> {
@@ -517,16 +533,12 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
     return roles.assignmentsOfMany(this.db, orgId, orgUserIds);
   }
 
-  holdersOn(
+  holderPage(
     orgId: string,
     contentId: string,
-    query: RoleHoldersPageQuery,
-  ): Promise<Page<RoleAssignment>> {
-    return roles.holdersOn(this.db, orgId, contentId, query);
-  }
-
-  holderOrgUsersOn(orgId: string, contentId: string): Promise<OrgUser[]> {
-    return roles.holderOrgUsersOn(this.db, orgId, contentId);
+    query: HolderPageQuery,
+  ): Promise<Page<HolderRecord> & { contentType: ContentType | null }> {
+    return roles.holderPage(this.db, orgId, contentId, query);
   }
 
   holdersOf(orgId: string, roleKeys: string[], contentId?: string): Promise<string[]> {

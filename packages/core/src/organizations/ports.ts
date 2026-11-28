@@ -17,11 +17,24 @@ import type {
   InviteDetails,
   Member,
   MembersQuery,
-  OrgUserIdsQuery,
+  CommunityMember,
+  CommunityMemberPageQuery,
+  CommunityMemberRecord,
+  CommunityMembersQuery,
+  DirectoryEntry,
+  DirectoryPageQuery,
+  DirectoryQuery,
+  DirectoryRecord,
+  HolderPageQuery,
+  HolderRecord,
   Page,
-  RoleHolderSortField,
   RoleHoldersQuery,
-  TeamSortField,
+  Student,
+  StudentPageQuery,
+  StudentRecord,
+  StudentsQuery,
+  TeamPageQuery,
+  TeamRecord,
   RoleView,
   UpdateRoleInput,
   ViewerPermissions,
@@ -36,11 +49,10 @@ import type {
   ConnectedApp,
   ContentType,
   CreatedApiKey,
-  OrgUserStatus,
   Permission,
   RoleAssignment,
 } from '../types/index.js';
-import type { AssignmentRow } from './effective-permissions.js';
+import type { AssignmentRow, RoleKeys } from './effective-permissions.js';
 import type { StoredOrgRole } from './org-roles.js';
 import type { PermissionListEntry } from './permissions.js';
 import type {
@@ -134,7 +146,6 @@ export interface OrganizationService {
   getOrgUsersByUserIds(orgId: string, userIds: string[]): Promise<OrgUser[]>;
   getOrgUsersByEmails(orgId: string, emails: string[]): Promise<OrgUser[]>;
   getOrgUserProfilesByIds(orgId: string, ids: string[]): Promise<OrgUserProfile[]>;
-  listOrgUserIds(orgId: string, query: OrgUserIdsQuery): Promise<string[]>;
   orgIds(): Promise<string[]>;
 
   appOfPerson(email: string, domains: readonly string[]): Promise<App | null>;
@@ -158,6 +169,11 @@ export interface OrganizationService {
     orgUserIds: string[],
   ): Promise<Map<string, EffectivePermissions>>;
   holders(orgId: string, permission: Permission, on?: string): Promise<string[]>;
+  roleKeysGranting<P extends Permission>(
+    orgId: string,
+    type: ContentType,
+    permissions: readonly P[],
+  ): Promise<Record<P, RoleKeys>>;
   permissionList(): PermissionListEntry[];
   viewerPermissions(actor: Actor): ViewerPermissions;
   auditRoleKeys(): Promise<number>;
@@ -170,6 +186,18 @@ export interface OrganizationService {
   deleteRole(key: string, actor: Actor): Promise<void>;
 
   listTeam(query: MembersQuery, actor: Actor): Promise<Page<Member>>;
+  listStudents(query: StudentsQuery, actor: Actor): Promise<Page<Student>>;
+  getStudent(id: string, actor: Actor): Promise<Student>;
+  listCommunityMembers(
+    communityId: string,
+    query: CommunityMembersQuery,
+    actor: Actor,
+  ): Promise<Page<CommunityMember>>;
+  listCommunityDirectory(
+    communityId: string,
+    query: DirectoryQuery,
+    actor: Actor,
+  ): Promise<Page<DirectoryEntry>>;
   listAssignments(
     orgUserId: string,
     query: PersonRolesQuery,
@@ -241,41 +269,7 @@ export interface ResolvedCaller {
 }
 
 export interface OrgUsersQuery {
-  status?: OrgUserStatus | undefined;
-  ids?: string[] | undefined;
   userIds?: string[] | undefined;
-}
-
-export interface TeamRow {
-  id: string;
-  userId: string;
-  status: OrgUser['status'];
-  joinedAt: Date;
-  orgRoleKey: string | null;
-  items: { contentId: string; contentType: ContentType; roleKey: string }[];
-}
-
-export interface RoleHoldersPageQuery {
-  page: number;
-  pageSize: number;
-  sort: { field: RoleHolderSortField; direction: 'asc' | 'desc' };
-  people?: string[] | undefined;
-  roleNames: { key: string; name: string }[];
-}
-
-export interface TeamScope {
-  memberRoleKey: string;
-  invited: { orgUserId: string; roleKey: string; invitedAt: Date }[];
-  roleKeys?: string[] | undefined;
-  statuses?: OrgUserStatus[] | undefined;
-}
-
-export interface TeamQuery extends TeamScope {
-  page: number;
-  pageSize: number;
-  sort: { field: TeamSortField; direction: 'asc' | 'desc' };
-  people?: string[] | undefined;
-  roleNames: { key: string; name: string }[];
 }
 
 export interface OrganizationsWriteScope {
@@ -344,9 +338,21 @@ export interface OrganizationsRepository {
   findOrgUserById(orgId: string, id: string): Promise<OrgUser | null>;
   findOrgUsersByIds(orgId: string, ids: string[]): Promise<OrgUser[]>;
   findOrgUsers(orgId: string, filter: OrgUsersQuery): Promise<OrgUser[]>;
-  findTeam(orgId: string, query: TeamQuery): Promise<Page<TeamRow>>;
-  findTeamOrgUsers(orgId: string, scope: TeamScope): Promise<OrgUser[]>;
-  findPendingTeamInvites(orgId: string, memberRoleKey: string): Promise<Invite[]>;
+  teamPage(orgId: string, query: TeamPageQuery): Promise<Page<TeamRecord>>;
+  studentPage(
+    orgId: string,
+    query: StudentPageQuery,
+  ): Promise<(Page<StudentRecord> & { storedRoles: StoredOrgRole[] }) | null>;
+  communityMemberPage(
+    orgId: string,
+    communityId: string,
+    query: CommunityMemberPageQuery,
+  ): Promise<Page<CommunityMemberRecord> | null | 'space'>;
+  directoryPage(
+    orgId: string,
+    communityId: string,
+    query: DirectoryPageQuery,
+  ): Promise<Page<DirectoryRecord> | null>;
   createOrgUser(input: CreateOrgUserInput): Promise<OrgUser>;
   updateOrgUser(orgId: string, id: string, patch: UpdateOrgUserInput): Promise<OrgUser | null>;
   deleteOrgUser(orgId: string, id: string): Promise<OrgUser | null>;
@@ -362,12 +368,11 @@ export interface OrganizationsRepository {
     query: PersonRolesQuery & { defaultOrgRole: string },
   ): Promise<Page<AssignmentRow>>;
   assignmentsOfMany(orgId: string, orgUserIds: string[]): Promise<Map<string, AssignmentRow[]>>;
-  holdersOn(
+  holderPage(
     orgId: string,
     contentId: string,
-    query: RoleHoldersPageQuery,
-  ): Promise<Page<RoleAssignment>>;
-  holderOrgUsersOn(orgId: string, contentId: string): Promise<OrgUser[]>;
+    query: HolderPageQuery,
+  ): Promise<Page<HolderRecord> & { contentType: ContentType | null }>;
   holdersOf(orgId: string, roleKeys: string[], contentId?: string): Promise<string[]>;
   setOrgRole(
     orgId: string,
@@ -399,14 +404,10 @@ export interface OrganizationsRepository {
 
 export interface GrantReader {
   holdsAnyGrant(orgId: string, orgUserId: string): Promise<boolean>;
-  communityMembersAmong(
-    orgId: string,
-    communityId: string,
-    orgUserIds: string[],
-  ): Promise<string[]>;
+  isCommunityMember(communityId: string, actor: Actor): Promise<boolean>;
 }
 
-export type ContentItemReader = Pick<ContentServicePort, 'listContentTitles' | 'contentTypeOf'>;
+export type ContentItemReader = Pick<ContentServicePort, 'contentTypeOf'>;
 
 export type AuthOrganization = Pick<Organization, 'id' | 'name' | 'slug' | 'createdAt'>;
 

@@ -85,7 +85,11 @@ export async function memberCommunityRoutes(
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return container.reporting.member.directory(req.params.communityId, req.query, actor);
+      return container.organizations.listCommunityDirectory(
+        req.params.communityId,
+        req.query,
+        actor,
+      );
     },
   });
 

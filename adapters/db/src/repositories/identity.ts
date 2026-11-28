@@ -10,7 +10,6 @@ import type {
   ProfilePatch,
   SettingKey,
   UserDetails,
-  UserIdsQuery,
 } from "@headless-lms/core/identity";
 import type {
   CreateUserInput,
@@ -26,7 +25,7 @@ import type {
 import { userProfiles, users } from "../schema/identity.js";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import { translateDbErrors } from "./pg-errors.js";
-import { assetsInUse, findUserIds, findUsersByIds } from "./identity/users.js";
+import { assetsInUse, findUsersByIds } from "./identity/users.js";
 import { applySettings, findSettings, findSwitchedOn } from "./identity/settings.js";
 import {
   deleteDevices,
@@ -112,10 +111,6 @@ export class DrizzleIdentityRepository implements IdentityRepository {
 
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]> {
     return assetsInUse(this.db, orgId, assetIds);
-  }
-
-  findUserIds(query: UserIdsQuery): Promise<string[]> {
-    return findUserIds(this.db, query);
   }
 
   async findProfile(userId: string): Promise<UserProfile | null> {

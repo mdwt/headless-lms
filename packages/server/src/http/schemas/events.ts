@@ -18,9 +18,9 @@ import {
 } from '@headless-lms/core/schemas';
 import {
   EVENT_ATTENDEE_SORTS,
+  MEMBER_EVENT_ATTENDEE_SORTS,
   type AdminEventAttendee as DomainAdminEventAttendee,
-} from '@headless-lms/core/reporting/admin';
-import { MEMBER_EVENT_ATTENDEE_SORTS } from '@headless-lms/core/reporting/member';
+} from '@headless-lms/core/entitlements';
 import {
   anyOf,
   DateTimeInput,

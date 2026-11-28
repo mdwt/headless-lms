@@ -7,16 +7,12 @@ import type {
   Page,
 } from "@headless-lms/core/types";
 import { eventSettingsDefaults, parseSort } from "@headless-lms/core/schemas";
-import type {
-  EventAttendeeRow,
-  EventFaces,
-  EventReader,
-} from "@headless-lms/core/reporting/events";
+import type { EventFaces, EventReader } from "@headless-lms/core/reporting/events";
 import { oneOf } from "./grant-covers.js";
 import { contains } from "./contains.js";
 import { SETTINGS_NAMESPACE } from "./content.js";
 
-function attendance(orgId: string, eventIds: string[]): SQL {
+export function attendance(orgId: string, eventIds: string[]): SQL {
   return sql`
     select ca.content_id, ca.org_user_id,
       max(case when e.content_id is not null then e.source end) as direct_source,
@@ -29,80 +25,11 @@ function attendance(orgId: string, eventIds: string[]): SQL {
   `;
 }
 
-const SOURCE = sql`case
+export const ATTENDEE_SOURCE = sql`case
   when a.direct_source in ('self', 'automation') then a.direct_source
   when a.direct_source is not null then 'manual'
   else 'bundle'
 end`;
-
-export interface AttendeeOrder {
-  sort?: "grantedAt" | "-grantedAt" | "name" | "-name" | "email" | "-email";
-  people?: string[];
-}
-
-export async function eventAttendeePage(
-  db: NodePgDatabase,
-  orgId: string,
-  eventId: string,
-  page: { page: number; pageSize: number },
-  order: AttendeeOrder = {},
-): Promise<Page<EventAttendeeRow>> {
-  const { field, direction } = parseSort(order.sort ?? "grantedAt");
-  const way = direction === "desc" ? sql`desc` : sql`asc`;
-  const named = order.people
-    ? sql`join unnest(${sql.param(order.people)}::text[]) with ordinality as named(org_user_id, position)
-        on named.org_user_id = a.org_user_id`
-    : sql``;
-  const orderBy =
-    field === "grantedAt" || !order.people
-      ? sql`coalesce(a.direct_at, a.any_at) ${way}, a.org_user_id ${way}`
-      : sql`named.position`;
-  const from = sql`
-    from a
-    join org_users ou on ou.org_id = ${orgId} and ou.id = a.org_user_id
-    ${named}
-  `;
-  const result = await db.execute(sql`
-    with a as (${attendance(orgId, [eventId])})
-    select a.org_user_id,
-      ${SOURCE} as source,
-      coalesce(a.direct_at, a.any_at) as granted_at,
-      count(*) over () as total
-    ${from}
-    order by ${orderBy}
-    limit ${page.pageSize}
-    offset ${(page.page - 1) * page.pageSize}
-  `);
-  const rows = result.rows as {
-    org_user_id: string;
-    source: EventAttendeeSource;
-    granted_at: Date | string;
-    total: string | number;
-  }[];
-  const total =
-    rows.length > 0 || page.page === 1
-      ? Number(rows[0]?.total ?? 0)
-      : Number(
-          (
-            (
-              await db.execute(sql`
-                with a as (${attendance(orgId, [eventId])})
-                select count(*) as total ${from}
-              `)
-            ).rows[0] as { total: string | number } | undefined
-          )?.total ?? 0,
-        );
-  return {
-    rows: rows.map((row) => ({
-      orgUserId: row.org_user_id,
-      source: row.source,
-      grantedAt: new Date(row.granted_at),
-    })),
-    total,
-    page: page.page,
-    pageSize: page.pageSize,
-  };
-}
 
 export async function eventAnalyticsFigures(
   db: NodePgDatabase,
@@ -113,7 +40,7 @@ export async function eventAnalyticsFigures(
   const [sources, revoked, overTime] = await Promise.all([
     db.execute(sql`
       with a as (${attendance(orgId, [eventId])})
-      select ${SOURCE} as source, count(*) as count from a group by 1
+      select ${ATTENDEE_SOURCE} as source, count(*) as count from a group by 1
     `),
     db.execute(sql`
       select count(*) as count from entitlements e

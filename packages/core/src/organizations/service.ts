@@ -39,10 +39,16 @@ import {
   type RolesQuery,
   type CreateRoleInput,
   type InviteDetails,
+  type CommunityMember,
+  type CommunityMembersQuery,
+  type DirectoryEntry,
+  type DirectoryQuery,
   type Member,
   type MembersQuery,
-  type OrgUserIdsQuery,
   type Page,
+  type Student,
+  type StudentRecord,
+  type StudentsQuery,
   type RoleView,
   type UpdateRoleInput,
   type ViewerPermissions,
@@ -61,14 +67,8 @@ import type { Mailer } from '../shared/mailer.js';
 import { generateInviteToken, hashInviteToken } from '../shared/invite-token.js';
 import { ForbiddenError, NotFoundError } from '../shared/errors.js';
 import type { Actor, EffectivePermissions } from '../shared/actor.js';
-import type {
-  AuthHeaders,
-  IdentityService,
-  SessionAdmin,
-  UserDetails,
-  UserSort,
-} from '../identity/index.js';
-import type { AssetFiles } from '../assets/index.js';
+import type { AuthHeaders, IdentityService, SessionAdmin, UserDetails } from '../identity/index.js';
+import type { AssetFiles, FileUrls } from '../assets/index.js';
 import { genId, prefixId } from '../shared/id.js';
 import { levelSchema } from '../types/schemas/organizations.js';
 import { parseSort } from '../types/schemas/shared.js';
@@ -102,7 +102,9 @@ import {
 import {
   ResolvedPermissions,
   resolvePermissions,
+  roleKeysGranting,
   systemPermissions,
+  type RoleKeys,
 } from './effective-permissions.js';
 import {
   ALL_PERMISSIONS,
@@ -120,9 +122,28 @@ type NewOrganizationEvent = NewDomainEvent<OrganizationEvent>;
 
 type OrgUserRef = Pick<OrgUser, 'id' | 'userId' | 'status'>;
 
-function personSort(field: 'name' | 'email', direction: 'asc' | 'desc'): UserSort {
-  const key = field === 'name' ? 'firstName' : 'email';
-  return direction === 'desc' ? `-${key}` : key;
+function teamRoleOn(
+  held: EffectivePermissions,
+  communityId: string,
+): { team: boolean; roleName: string | null } {
+  const item = held.roleOn(communityId);
+  const org = held.roleOn();
+  return {
+    team: item.team || org.team,
+    roleName: item.team ? item.name : org.team ? org.name : null,
+  };
+}
+
+function shownNameOf(profile: OrgUserProfile): string | null {
+  const named = profile.displayName?.trim();
+  if (named) {
+    return named;
+  }
+  const composed = [profile.firstName, profile.lastName]
+    .filter((part) => part !== null)
+    .join(' ')
+    .trim();
+  return composed || null;
 }
 
 export interface InviteUrls {
@@ -135,6 +156,7 @@ export type OrganizationServiceParams = {
   people: IdentityService;
   content: () => ContentItemReader;
   images: Pick<AssetFiles, 'syncPublicImages'>;
+  fileUrls: Pick<FileUrls, 'publicImage'>;
   uow: OrganizationsUnitOfWork;
   orgAdmin: () => OrgAdmin;
   sessions: () => SessionAdmin;
@@ -245,6 +267,7 @@ export class OrganizationServiceImpl implements OrganizationService {
   private readonly people: IdentityService;
   private readonly content: () => ContentItemReader;
   private readonly images: Pick<AssetFiles, 'syncPublicImages'>;
+  private readonly fileUrls: Pick<FileUrls, 'publicImage'>;
   private readonly uow: OrganizationsUnitOfWork;
   private readonly orgAdmin: () => OrgAdmin;
   private readonly sessions: () => SessionAdmin;
@@ -263,6 +286,7 @@ export class OrganizationServiceImpl implements OrganizationService {
     this.people = params.people;
     this.content = params.content;
     this.images = params.images;
+    this.fileUrls = params.fileUrls;
     this.uow = params.uow;
     this.orgAdmin = params.orgAdmin;
     this.sessions = params.sessions;
@@ -456,15 +480,6 @@ export class OrganizationServiceImpl implements OrganizationService {
     );
   }
 
-  async listOrgUserIds(orgId: string, query: OrgUserIdsQuery): Promise<string[]> {
-    const ids = query.ids ? [...new Set(query.ids)] : undefined;
-    if (ids?.length === 0) {
-      return [];
-    }
-    const orgUsers = await this.repo.findOrgUsers(orgId, { status: query.status, ids });
-    return this.orderOrgUserIds(orgId, orgUsers, query);
-  }
-
   async getOrgUsersByIds(orgId: string, ids: string[]): Promise<OrgUser[]> {
     const unique = [...new Set(ids)];
     return unique.length > 0 ? this.repo.findOrgUsersByIds(orgId, unique) : [];
@@ -642,6 +657,17 @@ export class OrganizationServiceImpl implements OrganizationService {
     }
     const permissions = await this.permissionsOfMany(orgId, candidates);
     return candidates.filter((id) => permissions.get(id)?.has(permission, on) ?? false);
+  }
+
+  async roleKeysGranting<P extends Permission>(
+    orgId: string,
+    type: ContentType,
+    permissions: readonly P[],
+  ): Promise<Record<P, RoleKeys>> {
+    const roles = this.roleMap(await this.repo.storedRoles(orgId));
+    return Object.fromEntries(
+      permissions.map((permission) => [permission, roleKeysGranting(roles, permission, type)]),
+    ) as Record<P, RoleKeys>;
   }
 
   permissionList(): PermissionListEntry[] {
@@ -918,81 +944,25 @@ export class OrganizationServiceImpl implements OrganizationService {
   async listTeam(query: MembersQuery, actor: Actor): Promise<Page<Member>> {
     actor.permissions.require('people:read');
     const orgId = actor.orgId;
-    const sort = parseSort(query.sort ?? 'name');
-    const [stored, pending] = await Promise.all([
-      this.repo.storedRoles(orgId),
-      this.repo.findPendingTeamInvites(orgId, MEMBER_ROLE_KEY),
-    ]);
-    const roleOfEmail = new Map(pending.map((invite) => [invite.email.toLowerCase(), invite]));
-    const invitees = (await this.getOrgUsersByEmails(orgId, [...roleOfEmail.keys()])).filter(
-      (orgUser) => orgUser.status === 'invited',
-    );
-    const emails = new Map(
-      (await this.people.getUsersByIds(invitees.map((orgUser) => orgUser.userId))).map((user) => [
-        user.id,
-        user.email.toLowerCase(),
-      ]),
-    );
-    const scope = {
-      memberRoleKey: MEMBER_ROLE_KEY,
-      invited: invitees.flatMap((orgUser) => {
-        const invite = roleOfEmail.get(emails.get(orgUser.userId) ?? '');
-        return invite
-          ? [{ orgUserId: orgUser.id, roleKey: invite.roleKey, invitedAt: invite.createdAt }]
-          : [];
-      }),
-      roleKeys: query.roleKey,
-      statuses: query.status,
-    };
-    const search = query.search?.trim() || undefined;
-    const byPerson = sort.field === 'name' || sort.field === 'email';
-    const people =
-      search || byPerson
-        ? await this.orderOrgUserIds(orgId, await this.repo.findTeamOrgUsers(orgId, scope), {
-            search,
-            sort: byPerson ? personSort(sort.field as 'name' | 'email', sort.direction) : undefined,
-          })
-        : undefined;
-    const roles = this.roleMap(stored);
+    const roles = this.roleMap(await this.repo.storedRoles(orgId));
     const nameOf = (key: string): string => roles.get(key)?.name ?? key;
-    const page = await this.repo.findTeam(orgId, {
-      ...scope,
+    const page = await this.repo.teamPage(orgId, {
       page: query.page,
       pageSize: query.pageSize,
-      sort,
-      people,
+      search: query.search,
+      sort: parseSort(query.sort ?? 'name'),
+      roleKeys: query.roleKey,
+      statuses: query.status,
+      memberRoleKey: MEMBER_ROLE_KEY,
       roleNames: [...roles.values()].map((role) => ({ key: role.key, name: role.name })),
     });
-    const pageRows = page.rows;
-    const invitedOnPage = pageRows.filter((row) => row.status === 'invited');
-    const invites = await this.invitesOf(orgId, invitedOnPage);
-    const profiles = await this.profilesOf(orgId, pageRows, invites);
-    const activeEmails = profiles.flatMap((person) =>
-      person.status === 'active' && person.email ? [person.email] : [],
-    );
-    const activeInvites = new Map(
-      (activeEmails.length > 0 ? await this.repo.findInvitesByEmails(orgId, activeEmails) : [])
-        .filter((invite) => invite.status === 'pending')
-        .map((invite) => [invite.email.toLowerCase(), invite]),
-    );
-    const titles = await this.titlesOf(
-      orgId,
-      pageRows.flatMap((row) => row.items.map((item) => item.contentId)),
-    );
-    const personOf = new Map(profiles.map((person) => [person.id, person]));
     return {
       ...page,
-      rows: pageRows.map((row) => {
-        const person = personOf.get(row.id)!;
-        const invite = row.status === 'invited' ? invites.get(row.id) : undefined;
-        const pending =
-          invite ?? (person.email ? activeInvites.get(person.email.toLowerCase()) : undefined);
-        const orgRoleKey =
-          (invite?.status === 'pending' ? invite.roleKey : undefined) ??
-          row.orgRoleKey ??
-          MEMBER_ROLE_KEY;
+      rows: page.rows.map((row) => {
+        const person = row.profile;
+        const orgRoleKey = row.inviteRoleKey ?? row.orgRoleKey ?? MEMBER_ROLE_KEY;
         return {
-          id: row.id,
+          id: person.id,
           firstName: person.firstName,
           lastName: person.lastName,
           email: person.email,
@@ -1006,14 +976,162 @@ export class OrganizationServiceImpl implements OrganizationService {
           items: row.items.map((item) => ({
             ...item,
             title: readsContent(actor.permissions, item.contentType, item.contentId)
-              ? (titles.get(item.contentId) ?? null)
+              ? item.title
               : null,
             roleName: nameOf(item.roleKey),
           })),
-          status: row.status,
-          joinedAt: row.status === 'active' ? row.joinedAt.toISOString() : null,
-          invitedAt: pending?.status === 'pending' ? pending.createdAt.toISOString() : null,
+          status: person.status,
+          joinedAt: person.status === 'active' ? row.joinedAt.toISOString() : null,
+          invitedAt: row.invitedAt ? row.invitedAt.toISOString() : null,
         };
+      }),
+    };
+  }
+
+  async listStudents(query: StudentsQuery, actor: Actor): Promise<Page<Student>> {
+    actor.permissions.require('people:read');
+    if (query.withoutAccessTo) {
+      actor.permissions.require('access:read');
+    }
+    const page = await this.repo.studentPage(actor.orgId, {
+      ...query,
+      students: true,
+      memberRoleKey: MEMBER_ROLE_KEY,
+    });
+    if (!page) {
+      throw new NotFoundError('Content', query.withoutAccessTo ?? '');
+    }
+    const { storedRoles, ...rest } = page;
+    const roles = this.roleMap(storedRoles);
+    return { ...rest, rows: page.rows.map((row) => this.studentOf(row, roles, actor)) };
+  }
+
+  async getStudent(id: string, actor: Actor): Promise<Student> {
+    actor.permissions.require('people:read');
+    const page = await this.repo.studentPage(actor.orgId, {
+      page: 1,
+      pageSize: 1,
+      students: false,
+      memberRoleKey: MEMBER_ROLE_KEY,
+      id,
+    });
+    const row = page?.rows[0];
+    if (!page || !row) {
+      throw new NotFoundError('Student', id);
+    }
+    return this.studentOf(row, this.roleMap(page.storedRoles), actor);
+  }
+
+  async listCommunityMembers(
+    communityId: string,
+    query: CommunityMembersQuery,
+    actor: Actor,
+  ): Promise<Page<CommunityMember>> {
+    actor.permissions.require('access:read');
+    const orgId = actor.orgId;
+    const stored = await this.repo.storedRoles(orgId);
+    const roles = this.roleMap(stored);
+    const page = await this.repo.communityMemberPage(orgId, communityId, {
+      ...query,
+      openers: {
+        readers: roleKeysGranting(roles, 'communities:read', 'community'),
+        moderators: roleKeysGranting(roles, 'communities:moderate', 'community'),
+      },
+    });
+    if (page === 'space') {
+      throw new NotFoundError('Space', query.notInSpace ?? '');
+    }
+    if (!page) {
+      throw new NotFoundError('Community', communityId);
+    }
+    return {
+      ...page,
+      rows: page.rows.map((row) => ({
+        id: row.profile.id,
+        firstName: row.profile.firstName,
+        lastName: row.profile.lastName,
+        email: row.profile.email,
+        image: row.profile.image,
+        ...teamRoleOn(resolvePermissions({ assignments: row.assignments, roles }), communityId),
+        opensEverySpace: row.opensEverySpace,
+      })),
+    };
+  }
+
+  async listCommunityDirectory(
+    communityId: string,
+    query: DirectoryQuery,
+    actor: Actor,
+  ): Promise<Page<DirectoryEntry>> {
+    const grants = this.grants?.();
+    if (!grants || !(await grants.isCommunityMember(communityId, actor))) {
+      throw new NotFoundError('Community', communityId);
+    }
+    const orgId = actor.orgId;
+    const roles = this.roleMap(await this.repo.storedRoles(orgId));
+    const page = await this.repo.directoryPage(orgId, communityId, {
+      ...query,
+      readers: roleKeysGranting(roles, 'communities:read', 'community'),
+    });
+    if (!page) {
+      throw new NotFoundError('Community', communityId);
+    }
+    return {
+      ...page,
+      rows: page.rows.map(({ profile, assignments }) => {
+        const held = resolvePermissions({ assignments, roles });
+        const imageAssetId = profile.imageAssetOrgId === orgId ? profile.imageAssetId : null;
+        return {
+          orgUserId: profile.id,
+          displayName: shownNameOf(profile),
+          headline: profile.headline,
+          bio: profile.bio,
+          imageAssetId,
+          imageUrl: imageAssetId
+            ? this.fileUrls.publicImage(orgId, profile.id, imageAssetId)
+            : null,
+          ...teamRoleOn(held, communityId),
+          opensEverySpace:
+            held.has('communities:read', communityId) ||
+            held.has('communities:moderate', communityId),
+        };
+      }),
+    };
+  }
+
+  private studentOf(
+    row: StudentRecord,
+    roles: ReadonlyMap<string, OrgRole>,
+    actor: Actor,
+  ): Student {
+    const held = resolvePermissions({ assignments: row.assignments, roles });
+    return {
+      id: row.id,
+      firstName: row.firstName,
+      lastName: row.lastName,
+      email: row.email,
+      image: row.image,
+      entitlementCount: row.entitlementCount,
+      avgProgress: row.avgProgress,
+      status: row.status,
+      joinedAt: row.joinedAt,
+      lastActivityAt: row.lastActivityAt,
+      items: row.assignments.flatMap((item) => {
+        if (item.contentId === null || item.contentType === null) {
+          return [];
+        }
+        const role = held.roleOn(item.contentId);
+        return [
+          {
+            contentId: item.contentId,
+            contentType: item.contentType,
+            title: readsContent(actor.permissions, item.contentType, item.contentId)
+              ? item.title
+              : null,
+            roleKey: role.key,
+            roleName: role.name,
+          },
+        ];
       }),
     };
   }
@@ -1049,49 +1167,24 @@ export class OrganizationServiceImpl implements OrganizationService {
   ): Promise<Page<RoleHolder>> {
     actor.permissions.require('people:read');
     const orgId = actor.orgId;
-    const sort = parseSort(query.sort ?? 'name');
-    const search = query.search?.trim() || undefined;
-    const byPerson = sort.field === 'name' || sort.field === 'email';
-    const [stored, contentType, people] = await Promise.all([
-      this.repo.storedRoles(orgId),
-      this.content().contentTypeOf(orgId, contentId),
-      search || byPerson
-        ? this.repo.holderOrgUsersOn(orgId, contentId).then((holders) =>
-            this.orderOrgUserIds(orgId, holders, {
-              search,
-              sort: byPerson
-                ? personSort(sort.field as 'name' | 'email', sort.direction)
-                : undefined,
-            }),
-          )
-        : Promise.resolve(undefined),
-    ]);
-    const roles = this.roleMap(stored);
-    const page = await this.repo.holdersOn(orgId, contentId, {
+    const roles = this.roleMap(await this.repo.storedRoles(orgId));
+    const { contentType, ...page } = await this.repo.holderPage(orgId, contentId, {
       page: query.page,
       pageSize: query.pageSize,
-      sort,
-      people,
+      search: query.search,
+      sort: parseSort(query.sort ?? 'name'),
       roleNames: [...roles.values()].map((role) => ({ key: role.key, name: role.name })),
+      readers: roleKeysGranting(roles, 'communities:read', 'community'),
     });
-    const ids = page.rows.map((row) => row.orgUserId);
-    const [profiles, members] = await Promise.all([
-      this.getOrgUserProfilesByIds(orgId, ids),
-      contentType === 'community' && this.grants && ids.length > 0
-        ? this.grants().communityMembersAmong(orgId, contentId, ids)
-        : Promise.resolve([]),
-    ]);
-    const profileOf = new Map(profiles.map((person) => [person.id, person]));
-    const member = new Set(members);
     return {
       ...page,
       rows: page.rows.map((row) => ({
-        person: personOf(row.orgUserId, profileOf.get(row.orgUserId)),
+        person: personOf(row.profile.id, row.profile),
         roleKey: row.roleKey,
         roleName: roles.get(row.roleKey)?.name ?? row.roleKey,
         contentId: row.contentId,
         contentType: row.contentType,
-        hasCommunityAccess: contentType === 'community' ? member.has(row.orgUserId) : null,
+        hasCommunityAccess: contentType === 'community' ? row.hasCommunityAccess === true : null,
       })),
     };
   }
@@ -2193,7 +2286,6 @@ export class OrganizationServiceImpl implements OrganizationService {
   private async profilesOf(
     orgId: string,
     orgUsers: readonly OrgUserRef[],
-    invites?: ReadonlyMap<string, Invite>,
   ): Promise<OrgUserProfile[]> {
     if (orgUsers.length === 0) {
       return [];
@@ -2205,8 +2297,7 @@ export class OrganizationServiceImpl implements OrganizationService {
       ]),
     );
     const invited = orgUsers.filter((orgUser) => orgUser.status === 'invited');
-    const inviteOf =
-      invites ?? (invited.length > 0 ? await this.invitesOf(orgId, invited, users) : new Map());
+    const inviteOf = invited.length > 0 ? await this.invitesOf(orgId, invited, users) : new Map();
     return orgUsers.map((orgUser) => {
       const user = orgUser.status === 'active' ? users.get(orgUser.userId) : undefined;
       return {
@@ -2227,63 +2318,6 @@ export class OrganizationServiceImpl implements OrganizationService {
         imageAssetId: user?.imageAssetId ?? null,
       };
     });
-  }
-
-  private async orderOrgUserIds(
-    orgId: string,
-    orgUsers: readonly OrgUserRef[],
-    query: { search?: string | undefined; sort?: UserSort | undefined },
-    invites?: ReadonlyMap<string, Invite>,
-  ): Promise<string[]> {
-    const search = query.search?.trim();
-    if (!search && !query.sort) {
-      return orgUsers.map((orgUser) => orgUser.id);
-    }
-    const active = orgUsers.filter((orgUser) => orgUser.status === 'active');
-    const invited = orgUsers.filter((orgUser) => orgUser.status === 'invited');
-    const orgUserOf = new Map(active.map((orgUser) => [orgUser.userId, orgUser.id]));
-    const [named, inviteOf] = await Promise.all([
-      active.length > 0
-        ? this.people.listUserIds({
-            ids: active.map((orgUser) => orgUser.userId),
-            search,
-            sort: query.sort,
-          })
-        : Promise.resolve([]),
-      invites ?? this.invitesOf(orgId, invited),
-    ]);
-    const needle = search?.toLowerCase();
-    const rest = invited
-      .map((orgUser) => ({ id: orgUser.id, email: inviteOf.get(orgUser.id)?.email ?? null }))
-      .filter((row) => !needle || (row.email?.toLowerCase().includes(needle) ?? false));
-    if (query.sort) {
-      const direction = query.sort.startsWith('-') ? -1 : 1;
-      rest.sort((a, b) =>
-        a.email === b.email
-          ? a.id.localeCompare(b.id)
-          : a.email === null
-            ? 1
-            : b.email === null
-              ? -1
-              : direction * a.email.localeCompare(b.email),
-      );
-    }
-    return [
-      ...named.flatMap((userId) => {
-        const id = orgUserOf.get(userId);
-        return id ? [id] : [];
-      }),
-      ...rest.map((row) => row.id),
-    ];
-  }
-
-  private async titlesOf(orgId: string, contentIds: string[]): Promise<Map<string, string>> {
-    const ids = [...new Set(contentIds)];
-    if (ids.length === 0) {
-      return new Map();
-    }
-    const rows = await this.content().listContentTitles(orgId, { ids });
-    return new Map(rows.map((row) => [row.id, row.title]));
   }
 
   private async assignmentViews(orgId: string, orgUserId: string): Promise<AssignmentView[]> {

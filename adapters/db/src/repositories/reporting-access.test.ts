@@ -4,7 +4,7 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { holdsCommunity } from "./reporting-access.js";
 import { DrizzleAdminRepository } from "./admin.js";
-import { DrizzleMemberRepository } from "./member.js";
+import { DrizzleOrganizationsRepository } from "./organizations.js";
 
 const dialect = new PgDialect();
 
@@ -41,16 +41,16 @@ describe("community membership predicate", () => {
     expect(text).toContain("ci.type = $1");
   });
 
-  it("drives the directory: a holder of communities:read, or a grant to the published community", async () => {
+  it("drives the directory in one statement: a holder of a role giving communities:read, or a grant to the published community", async () => {
     const { db, queries } = capturingDb();
-    await new DrizzleMemberRepository(db).directory(
-      "org-1",
-      "cmy_1",
-      { page: 1, pageSize: 20, people: ["ou_reader"] },
-      ["ou_reader"],
-    );
+    await new DrizzleOrganizationsRepository(db).directoryPage("org-1", "cmy_1", {
+      page: 1,
+      pageSize: 20,
+      readers: { org: ["owner"], item: ["host"] },
+    });
+    expect(queries).toHaveLength(1);
     expect(queries[0]!.text).toContain("pc.status = 'published'");
     expect(queries[0]!.text).not.toContain('"org_users"."role"');
-    expect(queries[0]!.values).toEqual(expect.arrayContaining(["ou_reader"]));
+    expect(queries[0]!.values).toEqual(expect.arrayContaining([["owner"], ["host"]]));
   });
 });

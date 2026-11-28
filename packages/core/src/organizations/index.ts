@@ -11,15 +11,12 @@ export type {
 export { organizationEvents } from './events.js';
 export { actorWith } from './testing.js';
 export { personOf } from './person.js';
-export { readsContent } from './content-read.js';
+export { readScopeOf, readsContent } from './content-read.js';
+export type { ReadScope } from './content-read.js';
 export type { ActorShape } from './testing.js';
 
 export type {
   OrganizationService,
-  TeamRow,
-  TeamQuery,
-  TeamScope,
-  RoleHoldersPageQuery,
   OrgUsersQuery,
   ContentItemReader,
   OrgAdmin,
@@ -62,11 +59,13 @@ export type { Person } from '../types/index.js';
 export {
   API_KEY_ROLE_SORTS,
   API_KEY_SORTS,
+  COMMUNITY_MEMBER_SORTS,
   CONNECTED_APP_SORTS,
   InviteError,
   OrganizationRuleError,
   ROLE_HOLDER_SORTS,
   ROLE_SORTS,
+  STUDENT_SORTS,
   TEAM_SORTS,
 } from './members.js';
 export type {
@@ -93,7 +92,25 @@ export type {
   Member,
   MemberStatus,
   MembersQuery,
-  OrgUserIdsQuery,
+  CommunityMember,
+  CommunityMemberPageQuery,
+  CommunityMemberRecord,
+  CommunityMemberSort,
+  CommunityMembersQuery,
+  DirectoryEntry,
+  DirectoryPageQuery,
+  DirectoryQuery,
+  DirectoryRecord,
+  DirectoryRow,
+  HolderPageQuery,
+  HolderRecord,
+  Student,
+  StudentPageQuery,
+  StudentRecord,
+  StudentSort,
+  StudentsQuery,
+  TeamPageQuery,
+  TeamRecord,
   TeamSort,
   TeamSortField,
   Page,
@@ -161,4 +178,4 @@ export {
   resolvePermissions,
   systemPermissions,
 } from './effective-permissions.js';
-export type { AssignmentRow, ResolveInput } from './effective-permissions.js';
+export type { AssignmentRow, ResolveInput, RoleKeys } from './effective-permissions.js';

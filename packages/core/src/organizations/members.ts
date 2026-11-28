@@ -6,8 +6,8 @@ import type {
   Permission,
   Person,
 } from '../types/index.js';
-import type { UserSort } from '../identity/index.js';
 import type { SortKey } from '../types/schemas/shared.js';
+import type { AssignmentRow, RoleKeys } from './effective-permissions.js';
 
 export type MemberStatus = 'active' | 'invited';
 
@@ -17,13 +17,6 @@ export interface ItemRole {
   title: string | null;
   roleKey: string;
   roleName: string;
-}
-
-export interface OrgUserIdsQuery {
-  search?: string | undefined;
-  sort?: UserSort | undefined;
-  status?: OrgUserStatus | undefined;
-  ids?: string[] | undefined;
 }
 
 export interface Member extends Pick<
@@ -49,6 +42,156 @@ export interface MembersQuery {
   sort?: TeamSort | undefined;
   roleKey?: string[] | undefined;
   status?: MemberStatus[] | undefined;
+}
+
+export interface TeamPageQuery {
+  page: number;
+  pageSize: number;
+  search?: string | undefined;
+  sort: { field: TeamSortField; direction: 'asc' | 'desc' };
+  roleKeys?: string[] | undefined;
+  statuses?: MemberStatus[] | undefined;
+  memberRoleKey: string;
+  roleNames: { key: string; name: string }[];
+}
+
+export interface TeamRecord {
+  profile: OrgUserProfile;
+  joinedAt: Date;
+  orgRoleKey: string | null;
+  inviteRoleKey: string | null;
+  invitedAt: Date | null;
+  items: { contentId: string; contentType: ContentType; roleKey: string; title: string | null }[];
+}
+
+export interface HolderPageQuery {
+  page: number;
+  pageSize: number;
+  search?: string | undefined;
+  sort: { field: RoleHolderSortField; direction: 'asc' | 'desc' };
+  roleNames: { key: string; name: string }[];
+  readers: RoleKeys;
+}
+
+export interface HolderRecord {
+  profile: OrgUserProfile;
+  roleKey: string;
+  contentId: string;
+  contentType: ContentType;
+  hasCommunityAccess: boolean | null;
+}
+
+export interface Student extends Pick<
+  OrgUserProfile,
+  'id' | 'firstName' | 'lastName' | 'email' | 'image'
+> {
+  /** As typed on the invite form. `name` is the composed rendering name and
+   *  drifts once the person edits their own profile; these are what the admin
+   *  edits. Null for anyone who arrived by self-signup. */
+  firstName: string | null;
+  lastName: string | null;
+  email: string | null;
+  entitlementCount: number;
+  avgProgress: number;
+  /** `invited` until they accept — the admin added them, they have not arrived. */
+  status: OrgUserStatus;
+  joinedAt: string;
+  lastActivityAt: string | null;
+  /** The roles they hold on content items. */
+  items: ItemRole[];
+}
+
+export const STUDENT_SORTS = [
+  'name',
+  'email',
+  'joinedAt',
+  'lastActivityAt',
+  'avgProgress',
+  'entitlementCount',
+] as const;
+export type StudentSort = SortKey<(typeof STUDENT_SORTS)[number]>;
+
+export interface StudentsQuery {
+  page: number;
+  pageSize: number;
+  search?: string | undefined;
+  sort?: StudentSort | undefined;
+  withoutAccessTo?: string | undefined;
+}
+
+export interface StudentPageQuery extends StudentsQuery {
+  students: boolean;
+  memberRoleKey: string;
+  id?: string | undefined;
+}
+
+export interface StudentRecord extends OrgUserProfile {
+  joinedAt: string;
+  entitlementCount: number;
+  avgProgress: number;
+  lastActivityAt: string | null;
+  assignments: (AssignmentRow & { title: string | null })[];
+}
+
+export interface CommunityMember extends Pick<
+  OrgUserProfile,
+  'id' | 'firstName' | 'lastName' | 'email' | 'image'
+> {
+  team: boolean;
+  roleName: string | null;
+  opensEverySpace: boolean;
+}
+
+export const COMMUNITY_MEMBER_SORTS = ['name', 'email'] as const;
+export type CommunityMemberSort = SortKey<(typeof COMMUNITY_MEMBER_SORTS)[number]>;
+
+export interface CommunityMembersQuery {
+  page: number;
+  pageSize: number;
+  search?: string | undefined;
+  sort?: CommunityMemberSort | undefined;
+  notInSpace?: string | undefined;
+}
+
+export interface CommunityMemberPageQuery extends CommunityMembersQuery {
+  openers: { readers: RoleKeys; moderators: RoleKeys };
+}
+
+export interface CommunityMemberRecord {
+  profile: OrgUserProfile;
+  assignments: AssignmentRow[];
+  opensEverySpace: boolean;
+}
+
+export interface DirectoryRow {
+  orgUserId: string;
+  displayName: string | null;
+  headline: string | null;
+  bio: string | null;
+  imageAssetId: string | null;
+}
+
+export interface DirectoryQuery {
+  page: number;
+  pageSize: number;
+  search?: string | undefined;
+  sort?: 'name' | '-name' | undefined;
+}
+
+export interface DirectoryEntry extends DirectoryRow {
+  imageUrl: string | null;
+  team: boolean;
+  roleName: string | null;
+  opensEverySpace: boolean;
+}
+
+export interface DirectoryPageQuery extends DirectoryQuery {
+  readers: RoleKeys;
+}
+
+export interface DirectoryRecord {
+  profile: OrgUserProfile;
+  assignments: AssignmentRow[];
 }
 
 export interface Page<T> {

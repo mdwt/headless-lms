@@ -1,6 +1,6 @@
 // Students resource schemas.
 import { z } from 'zod';
-import { STUDENT_SORTS } from '@headless-lms/core/reporting/admin';
+import { STUDENT_SORTS } from '@headless-lms/core/organizations';
 import { ListQuery, paginated, OrgUserProfileSchema, sortSchema } from './shared.js';
 import { ItemRole } from './members.js';
 

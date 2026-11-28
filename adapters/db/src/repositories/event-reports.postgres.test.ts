@@ -6,6 +6,8 @@ import { runMigrations } from "../migrate.js";
 import { DrizzleContentRepository } from "./content.js";
 import { DrizzleAdminRepository } from "./admin.js";
 import { DrizzleMemberRepository } from "./member.js";
+import { DrizzleEntitlementsRepository } from "./entitlements.js";
+import type { AttendeesPageQuery } from "@headless-lms/core/entitlements";
 
 const url = process.env.TEST_DATABASE_URL;
 const DAY = 86_400_000;
@@ -16,6 +18,15 @@ describe.skipIf(!url)("event reports on Postgres", () => {
   let content: DrizzleContentRepository;
   let member: DrizzleMemberRepository;
   let admin: DrizzleAdminRepository;
+  let grants: DrizzleEntitlementsRepository;
+  const attendees = (query: Partial<AttendeesPageQuery>, eventId = upcoming) =>
+    grants.eventAttendees(org, eventId, {
+      page: 1,
+      pageSize: 20,
+      searchBy: "admin",
+      sort: { field: "grantedAt", direction: "asc" },
+      ...query,
+    });
   const org = genId("organization");
   const people = {
     james: genId("orgUser"),
@@ -83,6 +94,7 @@ describe.skipIf(!url)("event reports on Postgres", () => {
     content = new DrizzleContentRepository(db);
     member = new DrizzleMemberRepository(db);
     admin = new DrizzleAdminRepository(db);
+    grants = new DrizzleEntitlementsRepository(db);
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
     await pool.query(
@@ -133,7 +145,7 @@ describe.skipIf(!url)("event reports on Postgres", () => {
   });
 
   it("lists each attendee once by grant date, a direct grant before the bundle", async () => {
-    const page = await member.eventAttendees(org, upcoming, { page: 1, pageSize: 20 });
+    const page = (await attendees({}))!;
     expect(page.total).toBe(5);
     expect(
       page.rows.map((row) => [row.orgUserId, row.source, row.grantedAt.toISOString()]),
@@ -144,34 +156,43 @@ describe.skipIf(!url)("event reports on Postgres", () => {
       [people.tom, "automation", "2026-05-02T10:00:00.000Z"],
       [people.olivia, "manual", "2026-05-03T09:00:00.000Z"],
     ]);
-    const second = await admin.eventAttendees(org, upcoming, { page: 2, pageSize: 2 });
+    const second = (await attendees({ page: 2, pageSize: 2 }))!;
     expect(second.rows.map((row) => row.orgUserId)).toEqual([people.emma, people.tom]);
     expect(second.total).toBe(5);
-    const beyond = await admin.eventAttendees(org, upcoming, { page: 9, pageSize: 2 });
+    const beyond = await attendees({ page: 9, pageSize: 2 });
     expect(beyond).toMatchObject({ rows: [], total: 5 });
+    await expect(attendees({}, genId("event"))).resolves.toBeNull();
   });
 
-  it("orders the admin attendee list newest first and by a given people order, filtering to it", async () => {
-    const newest = await admin.eventAttendees(org, upcoming, {
-      page: 1,
+  it("orders the admin attendee list newest first and by name, people with no name last, and searches names and emails", async () => {
+    const newest = (await attendees({
       pageSize: 2,
-      sort: "-grantedAt",
-    });
+      sort: { field: "grantedAt", direction: "desc" },
+    }))!;
     expect(newest.rows.map((row) => row.orgUserId)).toEqual([people.olivia, people.tom]);
-    const named = await admin.eventAttendees(org, upcoming, {
-      page: 1,
-      pageSize: 20,
-      sort: "name",
-      people: [people.tom, people.lucy, people.ben],
-    });
-    expect(named.rows.map((row) => row.orgUserId)).toEqual([people.tom, people.lucy]);
-    expect(named.total).toBe(2);
-    const searched = await admin.eventAttendees(org, upcoming, {
-      page: 9,
-      pageSize: 1,
-      people: [people.emma, people.james],
-    });
-    expect(searched).toMatchObject({ rows: [], total: 2 });
+    const named = (await attendees({ sort: { field: "name", direction: "asc" } }))!;
+    expect(named.rows.map((row) => row.orgUserId)).toEqual([
+      people.emma,
+      people.james,
+      people.olivia,
+      people.tom,
+      people.lucy,
+    ]);
+    const reversed = (await attendees({ sort: { field: "name", direction: "desc" } }))!;
+    expect(reversed.rows.map((row) => row.orgUserId)).toEqual([
+      people.tom,
+      people.olivia,
+      people.james,
+      people.emma,
+      people.lucy,
+    ]);
+    const searched = (await attendees({ search: "TOM" }))!;
+    expect(searched.rows.map((row) => row.orgUserId)).toEqual([people.tom]);
+    expect(searched.rows[0]?.profile).toMatchObject({ firstName: "Tom", status: "active" });
+    const byEmail = (await attendees({ search: "@TEST" }))!;
+    expect(byEmail.total).toBe(5);
+    const beyond = await attendees({ page: 9, pageSize: 1, search: "@test" });
+    expect(beyond).toMatchObject({ rows: [], total: 5 });
   });
 
   it("reads the first attendees and the count of several events in one query", async () => {
@@ -268,21 +289,24 @@ describe.skipIf(!url)("event reports on Postgres", () => {
     expect(none).toMatchObject({ rows: [], total: 0 });
   });
 
-  it("orders the member attendee list by a given people order and newest first", async () => {
-    const named = await member.eventAttendees(org, upcoming, {
-      page: 1,
-      pageSize: 20,
-      sort: "-name",
-      people: [people.tom, people.olivia, people.ben],
+  it("orders the member attendee list by the name shown and searches only that name", async () => {
+    const named = (await attendees({
+      searchBy: "shownName",
+      sort: { field: "shownName", direction: "desc" },
+    }))!;
+    expect(named.rows.map((row) => row.orgUserId)).toEqual([
+      people.tom,
+      people.olivia,
+      people.james,
+      people.emma,
+      people.lucy,
+    ]);
+    await expect(attendees({ search: "@test", searchBy: "shownName" })).resolves.toMatchObject({
+      total: 0,
     });
-    expect(named).toMatchObject({ total: 2 });
-    expect(named.rows.map((row) => row.orgUserId)).toEqual([people.tom, people.olivia]);
-    const newest = await member.eventAttendees(org, upcoming, {
-      page: 1,
-      pageSize: 2,
-      sort: "-grantedAt",
+    await expect(attendees({ search: "oliv", searchBy: "shownName" })).resolves.toMatchObject({
+      total: 1,
     });
-    expect(newest.rows.map((row) => row.orgUserId)).toEqual([people.olivia, people.tom]);
   });
 
   it("counts the published events that have not ended in the org overview", async () => {
