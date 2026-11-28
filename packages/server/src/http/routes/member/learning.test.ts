@@ -144,6 +144,7 @@ const container = {
       getCourseOutline: record('getCourseOutline', () => outline),
       summary: record('summary', () => ({
         courses: { notStarted: 3, inProgress: 2, completed: 1 },
+        lessons: { completed: 14 },
       })),
       getCourseActivity: record('getCourseActivity', () => ({
         ...lesson,
@@ -216,10 +217,13 @@ describe('member learning routes', () => {
     },
   );
 
-  it('reads your course counts by progress from the summary', async () => {
+  it('reads your course counts by progress and your completed lessons from the summary', async () => {
     const res = await app.inject({ method: 'GET', url: '/api/member/summary' });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ courses: { notStarted: 3, inProgress: 2, completed: 1 } });
+    expect(res.json()).toEqual({
+      courses: { notStarted: 3, inProgress: 2, completed: 1 },
+      lessons: { completed: 14 },
+    });
     expect(last('summary')).toEqual([SARAH]);
   });
 

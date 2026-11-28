@@ -152,8 +152,13 @@ export interface MemberCourseCounts {
   completed: number;
 }
 
+export interface MemberLessonCounts {
+  completed: number;
+}
+
 export interface MemberSummary {
   courses: MemberCourseCounts;
+  lessons: MemberLessonCounts;
 }
 
 export type MemberDownloadView = DownloadView & { fileCount: number };

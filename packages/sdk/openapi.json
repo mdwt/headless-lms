@@ -61899,7 +61899,7 @@
         "tags": [
           "Content"
         ],
-        "description": "For a member of the organization. How many of the published courses you hold are not started, in progress and completed, by the same rules as the `progress` filter on your course list.",
+        "description": "For a member of the organization. How many of the published courses you hold are not started, in progress and completed, by the same rules as the `progress` filter on your course list, and how many of their published lessons you completed.",
         "responses": {
           "200": {
             "description": "Default Response",
@@ -61937,10 +61937,27 @@
                       ],
                       "additionalProperties": false,
                       "description": "The published courses you hold, directly or through a bundle, by your progress on each"
+                    },
+                    "lessons": {
+                      "type": "object",
+                      "properties": {
+                        "completed": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "The published lessons you completed in those courses, the sum of `completedActivities` over your course list"
+                        }
+                      },
+                      "required": [
+                        "completed"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The published lessons of those same courses, counted by your progress"
                     }
                   },
                   "required": [
-                    "courses"
+                    "courses",
+                    "lessons"
                   ],
                   "additionalProperties": false
                 }

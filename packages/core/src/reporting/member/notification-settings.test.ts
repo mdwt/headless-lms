@@ -57,7 +57,10 @@ function build(options: {
     repo: {
       directory: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
       courses: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
-      courseCounts: async () => ({ notStarted: 0, inProgress: 0, completed: 0 }),
+      summary: async () => ({
+        courses: { notStarted: 0, inProgress: 0, completed: 0 },
+        lessons: { completed: 0 },
+      }),
       downloads: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
       spaceMemberCounts: async () => ({}),
       eventAttendees: async () => ({ rows: [], total: 0, page: 1, pageSize: 10 }),

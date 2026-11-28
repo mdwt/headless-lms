@@ -3606,7 +3606,7 @@ export class Content {
   /**
    * Get your learning summary
    *
-   * For a member of the organization. How many of the published courses you hold are not started, in progress and completed, by the same rules as the `progress` filter on your course list.
+   * For a member of the organization. How many of the published courses you hold are not started, in progress and completed, by the same rules as the `progress` filter on your course list, and how many of their published lessons you completed.
    */
   public static getMemberSummary<ThrowOnError extends boolean = false>(
     options?: Options<never, ThrowOnError>,

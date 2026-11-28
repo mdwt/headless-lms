@@ -5,11 +5,11 @@ import type {
   DirectoryQuery,
   EventAttendeeRow,
   EventReader,
-  MemberCourseCounts,
   MemberCourseRow,
   MemberDownloadRow,
   MemberEventAttendeesQuery,
   MemberReportRepository,
+  MemberSummary,
 } from "@headless-lms/core/reporting/member";
 import type {
   EventAsset,
@@ -203,21 +203,26 @@ export class DrizzleMemberRepository implements MemberReportRepository {
     };
   }
 
-  async courseCounts(orgId: string, orgUserId: string): Promise<MemberCourseCounts> {
+  async summary(orgId: string, orgUserId: string): Promise<MemberSummary> {
     const result = await this.db.execute(sql`
       with l as (${heldCourses(orgId, orgUserId)})
       select
         count(*) filter (where ${PROGRESS_STATES.not_started})::int as not_started,
         count(*) filter (where ${PROGRESS_STATES.in_progress})::int as in_progress,
-        count(*) filter (where ${PROGRESS_STATES.completed})::int as completed
+        count(*) filter (where ${PROGRESS_STATES.completed})::int as completed,
+        coalesce(sum(l.completed_activities), 0)::int as completed_lessons
       from l
     `);
     const row = result.rows[0] as
-      { not_started: number; in_progress: number; completed: number } | undefined;
+      | { not_started: number; in_progress: number; completed: number; completed_lessons: number }
+      | undefined;
     return {
-      notStarted: Number(row?.not_started ?? 0),
-      inProgress: Number(row?.in_progress ?? 0),
-      completed: Number(row?.completed ?? 0),
+      courses: {
+        notStarted: Number(row?.not_started ?? 0),
+        inProgress: Number(row?.in_progress ?? 0),
+        completed: Number(row?.completed ?? 0),
+      },
+      lessons: { completed: Number(row?.completed_lessons ?? 0) },
     };
   }
 

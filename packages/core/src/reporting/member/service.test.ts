@@ -140,7 +140,10 @@ function fakeRepo(): MemberReportRepository {
   return {
     directory: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
     courses: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
-    courseCounts: async () => ({ notStarted: 0, inProgress: 0, completed: 0 }),
+    summary: async () => ({
+      courses: { notStarted: 0, inProgress: 0, completed: 0 },
+      lessons: { completed: 0 },
+    }),
     downloads: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
     spaceMemberCounts: async () => ({}),
     eventAttendees: async () => ({ rows: [], total: 0, page: 1, pageSize: 10 }),
@@ -319,7 +322,10 @@ function fakeEntitlementReader(over: Partial<MemberReportRepository> = {}): Memb
   return {
     directory: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
     courses: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
-    courseCounts: async () => ({ notStarted: 0, inProgress: 0, completed: 0 }),
+    summary: async () => ({
+      courses: { notStarted: 0, inProgress: 0, completed: 0 },
+      lessons: { completed: 0 },
+    }),
     downloads: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
     spaceMemberCounts: async () => ({}),
     eventAttendees: async () => ({ rows: [], total: 0, page: 1, pageSize: 10 }),
@@ -480,13 +486,16 @@ describe('MemberReportServiceImpl', () => {
 });
 
 describe('MemberReportServiceImpl.summary', () => {
-  it("counts the caller's courses by their progress on each", async () => {
+  it("counts the caller's courses by their progress on each and the lessons they completed", async () => {
     const asked: unknown[][] = [];
     const svc = new MemberReportServiceImpl({
       repo: fakeEntitlementReader({
-        courseCounts: async (...args) => {
+        summary: async (...args) => {
           asked.push(args);
-          return { notStarted: 3, inProgress: 2, completed: 1 };
+          return {
+            courses: { notStarted: 3, inProgress: 2, completed: 1 },
+            lessons: { completed: 14 },
+          };
         },
       }),
       content: fakeContentService(),
@@ -495,6 +504,7 @@ describe('MemberReportServiceImpl.summary', () => {
     });
     expect(await svc.summary(stu)).toEqual({
       courses: { notStarted: 3, inProgress: 2, completed: 1 },
+      lessons: { completed: 14 },
     });
     expect(asked).toEqual([['o1', stu.id]]);
   });

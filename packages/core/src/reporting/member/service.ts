@@ -442,8 +442,8 @@ export class MemberReportServiceImpl implements MemberReportService {
     };
   }
 
-  async summary(actor: Actor): Promise<MemberSummary> {
-    return { courses: await this.repo.courseCounts(actor.orgId, actor.id) };
+  summary(actor: Actor): Promise<MemberSummary> {
+    return this.repo.summary(actor.orgId, actor.id);
   }
 
   private async requireCourse(courseId: string, actor: Actor): Promise<CourseView> {

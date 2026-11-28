@@ -7,6 +7,7 @@ export type {
   CourseProgressView,
   CourseActivityCounts,
   MemberCourseCounts,
+  MemberLessonCounts,
   MemberCourseRow,
   MemberSummary,
   MemberCourseView,

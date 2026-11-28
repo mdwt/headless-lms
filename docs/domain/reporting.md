@@ -21,7 +21,7 @@ Domains own per-entity facts: progress knows one student's progress through one 
 The person in the member product. A student in a course, a member in a community, and a moderator all call this service. One org user. The course screen and the community screen call it for different methods. The screen does not choose a second reporting service, and the person's roles do not either. Entitlements decide what that person can see, and the read permission of a content type opens it without a grant.
 
 - **Courses** — the published courses they hold, directly or through a bundle, each with its published lessons and how many of them the person completed and started; searched by title and category, filtered by their progress (not started, in progress, completed), sorted by title, category, progress, last activity or date, and paged in the database.
-- **Summary** — how many of those courses are not started, in progress and completed, by the same rules as the progress filter, in one query. The course list carries no counts; a screen's figures come from here.
+- **Summary** — how many of those courses are not started, in progress and completed, by the same rules as the progress filter, and how many of their published lessons the person completed, in one query. The course list carries no counts; a screen's figures come from here.
 - **Course outline and one lesson** — a course's modules in order with its published lessons and only the settings asked for, and one published lesson with its whole settings and the links of its own files.
 - Their progress in a course.
 - **Downloads** — the published downloads they hold, each with the number of files ready to download, searched, sorted and paged in the database; and one download with its files.

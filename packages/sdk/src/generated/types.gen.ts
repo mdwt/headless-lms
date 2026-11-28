@@ -20056,6 +20056,15 @@ export type GetMemberSummaryResponses = {
        */
       completed: number;
     };
+    /**
+     * The published lessons of those same courses, counted by your progress
+     */
+    lessons: {
+      /**
+       * The published lessons you completed in those courses, the sum of `completedActivities` over your course list
+       */
+      completed: number;
+    };
   };
 };
 

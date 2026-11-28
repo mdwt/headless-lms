@@ -53,6 +53,13 @@ export const MemberSummary = z.object({
     .describe(
       'The published courses you hold, directly or through a bundle, by your progress on each',
     ),
+  lessons: z
+    .object({
+      completed: courseCount.describe(
+        'The published lessons you completed in those courses, the sum of `completedActivities` over your course list',
+      ),
+    })
+    .describe('The published lessons of those same courses, counted by your progress'),
 });
 export type MemberSummary = z.infer<typeof MemberSummary>;
 

@@ -50,7 +50,7 @@ export async function memberCoursesRoutes(
       tags: ['Content'],
       summary: 'Get your learning summary',
       description:
-        'For a member of the organization. How many of the published courses you hold are not started, in progress and completed, by the same rules as the `progress` filter on your course list.',
+        'For a member of the organization. How many of the published courses you hold are not started, in progress and completed, by the same rules as the `progress` filter on your course list, and how many of their published lessons you completed.',
       response: { 200: MemberSummary, ...refusals(403) },
     },
     handler: async (req) => {

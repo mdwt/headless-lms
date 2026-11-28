@@ -15,6 +15,7 @@ describe.skipIf(!url)("member course and download lists on Postgres", () => {
   const other = genId("organization");
   const james = genId("orgUser");
   const emma = genId("orgUser");
+  const olivia = genId("orgUser");
   const courses = {
     pottery: genId("course"),
     glazing: genId("course"),
@@ -165,7 +166,7 @@ describe.skipIf(!url)("member course and download lists on Postgres", () => {
         [id, owner],
       );
     }
-    for (const orgUserId of [james, emma]) {
+    for (const orgUserId of [james, emma, olivia]) {
       const user = genId("user");
       await pool.query("insert into users (id, email) values ($1, $2)", [user, `${user}@test`]);
       await pool.query("insert into org_users (org_id, id, user_id) values ($1, $2, $3)", [
@@ -227,6 +228,8 @@ describe.skipIf(!url)("member course and download lists on Postgres", () => {
     await grant(james, { contentId: courses.old }, "revoked");
     await grant(james, { contentId: courses.lapsed }, "expired");
     await grant(emma, { contentId: courses.pottery });
+    await grant(olivia, { bundleId: bundle });
+    await grant(olivia, { contentId: courses.glazing });
 
     await progress(james, lessons.centring, true);
     await progress(james, lessons.pulling, true);
@@ -237,6 +240,11 @@ describe.skipIf(!url)("member course and download lists on Postgres", () => {
     await courseRecord(james, courses.glazing, "2026-05-05T09:00:00Z");
     await progress(emma, lessons.notes, true);
     await courseRecord(emma, courses.pottery, "2026-05-01T09:00:00Z");
+    for (const lessonId of [lessons.centring, lessons.pulling, lessons.notes, lessons.draft]) {
+      await progress(olivia, lessonId, true);
+    }
+    await progress(olivia, lessons.trimming, false);
+    await progress(olivia, lessons.loading, true);
   });
 
   afterAll(async () => {
@@ -314,10 +322,9 @@ describe.skipIf(!url)("member course and download lists on Postgres", () => {
   });
 
   it("counts a person's courses by their progress in one query, matching the filters", async () => {
-    expect(await member.courseCounts(org, james)).toEqual({
-      notStarted: 2,
-      inProgress: 1,
-      completed: 1,
+    expect(await member.summary(org, james)).toEqual({
+      courses: { notStarted: 2, inProgress: 1, completed: 1 },
+      lessons: { completed: 3 },
     });
     for (const [state, key] of [
       ["not_started", "notStarted"],
@@ -325,18 +332,39 @@ describe.skipIf(!url)("member course and download lists on Postgres", () => {
       ["completed", "completed"],
     ] as const) {
       expect((await coursesOf(james, { progress: state })).total).toBe(
-        (await member.courseCounts(org, james))[key],
+        (await member.summary(org, james)).courses[key],
       );
     }
-    expect(await member.courseCounts(org, emma)).toEqual({
-      notStarted: 0,
-      inProgress: 1,
-      completed: 0,
+    expect(await member.summary(org, emma)).toEqual({
+      courses: { notStarted: 0, inProgress: 1, completed: 0 },
+      lessons: { completed: 1 },
     });
-    expect(await member.courseCounts(other, james)).toEqual({
-      notStarted: 0,
-      inProgress: 0,
-      completed: 0,
+    expect(await member.summary(other, james)).toEqual({
+      courses: { notStarted: 0, inProgress: 0, completed: 0 },
+      lessons: { completed: 0 },
+    });
+  });
+
+  it("counts the published lessons a person completed as the sum over every page of their course list", async () => {
+    const first = await coursesOf(olivia, { pageSize: 1 });
+    const rows = [...first.rows];
+    for (let page = 2; page <= first.total; page += 1) {
+      rows.push(...(await coursesOf(olivia, { page, pageSize: 1 })).rows);
+    }
+    expect(rows.map((row) => [row.id, row.completedActivities]).sort()).toEqual(
+      [
+        [courses.glazing, 0],
+        [courses.kiln, 1],
+        [courses.pottery, 3],
+      ].sort(),
+    );
+    const summary = await member.summary(org, olivia);
+    expect(summary.lessons.completed).toBe(
+      rows.reduce((sum, row) => sum + row.completedActivities, 0),
+    );
+    expect(summary).toEqual({
+      courses: { notStarted: 1, inProgress: 2, completed: 0 },
+      lessons: { completed: 4 },
     });
   });
 

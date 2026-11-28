@@ -18,7 +18,6 @@ import type {
   MemberEvent,
   MemberEventSummary,
   MemberEventsQuery,
-  MemberCourseCounts,
   MemberCourseRow,
   MemberCoursesQuery,
   MemberSummary,
@@ -97,7 +96,7 @@ export interface MemberReportRepository {
     orgUserId: string,
     query: MemberCoursesQuery,
   ): Promise<Page<MemberCourseRow>>;
-  courseCounts(orgId: string, orgUserId: string): Promise<MemberCourseCounts>;
+  summary(orgId: string, orgUserId: string): Promise<MemberSummary>;
   downloads(
     orgId: string,
     orgUserId: string,
