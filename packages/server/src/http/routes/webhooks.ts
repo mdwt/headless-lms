@@ -8,6 +8,8 @@ import {
   UpdateWebhookBody,
   Webhook,
   WebhookSecret,
+  WebhooksPage,
+  WebhooksQuery,
   refusals,
 } from '../schemas/index.js';
 import type { Container } from '../../app/container.js';
@@ -29,12 +31,13 @@ export async function webhooksRoutes(app: FastifyInstance, container: Container)
       operationId: 'listWebhooks',
       tags,
       summary: "List the organization's webhooks",
-      description: `Requires \`automations:read\`. Signing secrets are not included.`,
-      response: { 200: z.array(Webhook), ...refusals(403) },
+      description: `Requires \`automations:read\`. Searched by URL and description. Signing secrets are not included.`,
+      querystring: WebhooksQuery,
+      response: { 200: WebhooksPage, ...refusals(400, 403) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return automations.listWebhooks(actor);
+      return automations.listWebhooks(req.query, actor);
     },
   });
 

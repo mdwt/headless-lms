@@ -4,21 +4,19 @@ import { communityModerationTools } from './community-moderation.js';
 
 const cases: ToolCase[] = [
   {
-    tool: 'get_space_moderation_queue',
-    args: { communityId: 'cmy_1', spaceId: 'spc_1' },
-    service: 'posts.moderationQueue',
-    expected: ['cmy_1', 'spc_1', OWNER],
+    tool: 'list_moderation_items',
+    args: { communityId: 'cmy_1', spaceId: 'spc_1', kind: 'flagged_comment' },
+    service: 'moderation.listItems',
+    expected: [
+      'cmy_1',
+      { page: 1, pageSize: 20, spaceId: 'spc_1', kind: 'flagged_comment' },
+      OWNER,
+    ],
   },
   {
-    tool: 'get_community_moderation_queue',
+    tool: 'get_community_summary',
     args: { communityId: 'cmy_1' },
-    service: 'posts.communityModerationQueue',
-    expected: ['cmy_1', OWNER],
-  },
-  {
-    tool: 'get_message_moderation_queue',
-    args: { communityId: 'cmy_1' },
-    service: 'chats.messageQueue',
+    service: 'moderation.communitySummary',
     expected: ['cmy_1', OWNER],
   },
   {
@@ -89,9 +87,8 @@ const cases: ToolCase[] = [
 describe('community moderation tools', () => {
   it('name their operation and hints', () => {
     expect(toolSpecs(communityModerationTools)).toEqual([
-      ['get_space_moderation_queue', 'read', true, false],
-      ['get_community_moderation_queue', 'read', true, false],
-      ['get_message_moderation_queue', 'read', true, false],
+      ['list_moderation_items', 'read', true, false],
+      ['get_community_summary', 'read', true, false],
       ['approve_post', 'write', true, false],
       ['dismiss_post_flags', 'write', true, false],
       ['remove_post', 'destructive', true, false],

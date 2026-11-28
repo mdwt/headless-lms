@@ -62,7 +62,7 @@ function build(grants: string[]) {
       (id === 'dwn_1' ? { id, title: 'Verb tables', status: 'published' } : null) as never,
     findEvent: async (id: string) => (events[id] ?? null) as never,
     findBundle: async (id: string) => (id === 'bun_1' ? { id, name: 'Everything' } : null) as never,
-    listBundleItems: async () => [{ contentId: 'crs_1' }, { contentId: 'dwn_1' }] as never,
+    findBundleItems: async () => [{ contentId: 'crs_1' }, { contentId: 'dwn_1' }] as never,
     findCommunity: async (id: string) =>
       (id === 'cmy_1' ? { id, title: 'Spring cohort' } : null) as never,
     getSpace: async (id: string) =>

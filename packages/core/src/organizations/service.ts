@@ -22,7 +22,6 @@ import type {
   ResolvedCaller,
   SessionOrganization,
   StoredApiKey,
-  TeamRow,
   TransferOwnershipInput,
 } from './ports.js';
 import type { Invite, Organization, OrgUser, OrgUserProfile } from './model.js';
@@ -32,6 +31,7 @@ import {
   OrganizationRuleError,
   type AssignmentView,
   type RoleHolder,
+  type RoleHoldersQuery,
   type CreateRoleInput,
   type InviteDetails,
   type Member,
@@ -66,6 +66,9 @@ import type {
 import type { AssetFiles } from '../assets/index.js';
 import { genId, prefixId } from '../shared/id.js';
 import { levelSchema } from '../types/schemas/organizations.js';
+import { parseSort } from '../types/schemas/shared.js';
+import { readsContent } from './content-read.js';
+import { personOf } from './person.js';
 import type {
   ApiKeySummary,
   App,
@@ -111,6 +114,11 @@ const SYSTEM_ID = 'system';
 type NewOrganizationEvent = NewDomainEvent<OrganizationEvent>;
 
 type OrgUserRef = Pick<OrgUser, 'id' | 'userId' | 'status'>;
+
+function personSort(field: 'name' | 'email', direction: 'asc' | 'desc'): UserSort {
+  const key = field === 'name' ? 'firstName' : 'email';
+  return direction === 'desc' ? `-${key}` : key;
+}
 
 export interface InviteUrls {
   adminAppUrl: string;
@@ -855,58 +863,54 @@ export class OrganizationServiceImpl implements OrganizationService {
   async listTeam(query: MembersQuery, actor: Actor): Promise<Page<Member>> {
     actor.permissions.require('people:read');
     const orgId = actor.orgId;
-    const [stored, invitedOrgUsers] = await Promise.all([
+    const sort = parseSort(query.sort ?? 'name');
+    const [stored, pending] = await Promise.all([
       this.repo.storedRoles(orgId),
-      this.repo.findOrgUsers(orgId, { status: 'invited' }),
+      this.repo.findPendingTeamInvites(orgId, MEMBER_ROLE_KEY),
     ]);
-    const invites = await this.invitesOf(orgId, invitedOrgUsers);
-    const pendingRoles = new Map<string, string>();
-    for (const [orgUserId, invite] of invites) {
-      if (invite.status === 'pending') {
-        pendingRoles.set(orgUserId, invite.roleKey);
-      }
-    }
-    const rows = await this.repo.findTeam(orgId, {
+    const roleOfEmail = new Map(pending.map((invite) => [invite.email.toLowerCase(), invite]));
+    const invitees = (await this.getOrgUsersByEmails(orgId, [...roleOfEmail.keys()])).filter(
+      (orgUser) => orgUser.status === 'invited',
+    );
+    const emails = new Map(
+      (await this.people.getUsersByIds(invitees.map((orgUser) => orgUser.userId))).map((user) => [
+        user.id,
+        user.email.toLowerCase(),
+      ]),
+    );
+    const scope = {
       memberRoleKey: MEMBER_ROLE_KEY,
-      invited: [...pendingRoles].map(([orgUserId, roleKey]) => ({ orgUserId, roleKey })),
+      invited: invitees.flatMap((orgUser) => {
+        const invite = roleOfEmail.get(emails.get(orgUser.userId) ?? '');
+        return invite ? [{ orgUserId: orgUser.id, roleKey: invite.roleKey }] : [];
+      }),
       roleKey: query.roleKey,
       status: query.status,
-    });
+    };
+    const search = query.search?.trim() || undefined;
+    const byPerson = sort.field === 'name' || sort.field === 'email';
+    const people =
+      search || byPerson
+        ? await this.orderOrgUserIds(orgId, await this.repo.findTeamOrgUsers(orgId, scope), {
+            search,
+            sort: byPerson ? personSort(sort.field as 'name' | 'email', sort.direction) : undefined,
+          })
+        : undefined;
     const roles = this.roleMap(stored);
     const nameOf = (key: string): string => roles.get(key)?.name ?? key;
-    const orgRoleOf = (row: TeamRow): string =>
-      (row.status === 'invited' ? pendingRoles.get(row.id) : undefined) ??
-      row.orgRoleKey ??
-      MEMBER_ROLE_KEY;
-    const descending = query.sort?.startsWith('-') ?? false;
-    const field = query.sort?.replace(/^-/, '');
-    const nameSort: UserSort =
-      field === 'email' || field === 'lastName'
-        ? (query.sort as UserSort)
-        : field === 'firstName' && descending
-          ? '-firstName'
-          : 'firstName';
-    let ids = await this.orderOrgUserIds(
-      orgId,
-      rows,
-      { search: query.search, sort: nameSort },
-      invites,
-    );
-    const byId = new Map(rows.map((row) => [row.id, row]));
-    if (field === 'role') {
-      const roleName = (id: string): string => nameOf(orgRoleOf(byId.get(id)!));
-      ids = [...ids].sort((a, b) => (descending ? -1 : 1) * roleName(a).localeCompare(roleName(b)));
-    }
-    const start = (query.page - 1) * query.pageSize;
-    const pageRows = ids.slice(start, start + query.pageSize).map((id) => byId.get(id)!);
-    const [people, titles] = await Promise.all([
-      this.profilesOf(orgId, pageRows, invites),
-      this.titlesOf(
-        orgId,
-        pageRows.flatMap((row) => row.items.map((item) => item.contentId)),
-      ),
-    ]);
-    const activeEmails = people.flatMap((person) =>
+    const page = await this.repo.findTeam(orgId, {
+      ...scope,
+      page: query.page,
+      pageSize: query.pageSize,
+      sort,
+      people,
+      roleNames: [...roles.values()].map((role) => ({ key: role.key, name: role.name })),
+    });
+    const pageRows = page.rows;
+    const invitedOnPage = pageRows.filter((row) => row.status === 'invited');
+    const invites = await this.invitesOf(orgId, invitedOnPage);
+    const profiles = await this.profilesOf(orgId, pageRows, invites);
+    const activeEmails = profiles.flatMap((person) =>
       person.status === 'active' && person.email ? [person.email] : [],
     );
     const activeInvites = new Map(
@@ -914,17 +918,22 @@ export class OrganizationServiceImpl implements OrganizationService {
         .filter((invite) => invite.status === 'pending')
         .map((invite) => [invite.email.toLowerCase(), invite]),
     );
-    const personOf = new Map(people.map((person) => [person.id, person]));
+    const titles = await this.titlesOf(
+      orgId,
+      pageRows.flatMap((row) => row.items.map((item) => item.contentId)),
+    );
+    const personOf = new Map(profiles.map((person) => [person.id, person]));
     return {
+      ...page,
       rows: pageRows.map((row) => {
         const person = personOf.get(row.id)!;
+        const invite = row.status === 'invited' ? invites.get(row.id) : undefined;
         const pending =
-          row.status === 'invited'
-            ? invites.get(row.id)
-            : person.email
-              ? activeInvites.get(person.email.toLowerCase())
-              : undefined;
-        const orgRoleKey = orgRoleOf(row);
+          invite ?? (person.email ? activeInvites.get(person.email.toLowerCase()) : undefined);
+        const orgRoleKey =
+          (invite?.status === 'pending' ? invite.roleKey : undefined) ??
+          row.orgRoleKey ??
+          MEMBER_ROLE_KEY;
         return {
           id: row.id,
           firstName: person.firstName,
@@ -935,7 +944,9 @@ export class OrganizationServiceImpl implements OrganizationService {
           isOwner: row.orgRoleKey === OWNER_ROLE_KEY,
           items: row.items.map((item) => ({
             ...item,
-            title: titles.get(item.contentId) ?? '',
+            title: readsContent(actor.permissions, item.contentType, item.contentId)
+              ? (titles.get(item.contentId) ?? null)
+              : null,
             roleName: nameOf(item.roleKey),
           })),
           status: row.status,
@@ -943,9 +954,6 @@ export class OrganizationServiceImpl implements OrganizationService {
           invitedAt: pending?.status === 'pending' ? pending.createdAt.toISOString() : null,
         };
       }),
-      total: ids.length,
-      page: query.page,
-      pageSize: query.pageSize,
     };
   }
 
@@ -954,39 +962,58 @@ export class OrganizationServiceImpl implements OrganizationService {
     return this.assignmentViews(actor.orgId, orgUserId);
   }
 
-  async listAssignmentsOn(contentId: string, actor: Actor): Promise<RoleHolder[]> {
+  async listAssignmentsOn(
+    contentId: string,
+    query: RoleHoldersQuery,
+    actor: Actor,
+  ): Promise<Page<RoleHolder>> {
     actor.permissions.require('people:read');
     const orgId = actor.orgId;
-    const [rows, stored] = await Promise.all([
-      this.repo.holdersOn(orgId, contentId),
+    const sort = parseSort(query.sort ?? 'name');
+    const search = query.search?.trim() || undefined;
+    const byPerson = sort.field === 'name' || sort.field === 'email';
+    const [stored, contentType, people] = await Promise.all([
       this.repo.storedRoles(orgId),
+      this.content().contentTypeOf(orgId, contentId),
+      search || byPerson
+        ? this.repo.holderOrgUsersOn(orgId, contentId).then((holders) =>
+            this.orderOrgUserIds(orgId, holders, {
+              search,
+              sort: byPerson
+                ? personSort(sort.field as 'name' | 'email', sort.direction)
+                : undefined,
+            }),
+          )
+        : Promise.resolve(undefined),
     ]);
-    const ids = rows.map((row) => row.orgUserId);
-    const onCommunity = rows.some((row) => row.contentType === 'community');
-    const [people, members] = await Promise.all([
+    const roles = this.roleMap(stored);
+    const page = await this.repo.holdersOn(orgId, contentId, {
+      page: query.page,
+      pageSize: query.pageSize,
+      sort,
+      people,
+      roleNames: [...roles.values()].map((role) => ({ key: role.key, name: role.name })),
+    });
+    const ids = page.rows.map((row) => row.orgUserId);
+    const [profiles, members] = await Promise.all([
       this.getOrgUserProfilesByIds(orgId, ids),
-      onCommunity && this.grants
+      contentType === 'community' && this.grants && ids.length > 0
         ? this.grants().communityMembersAmong(orgId, contentId, ids)
         : Promise.resolve([]),
     ]);
-    const personOf = new Map(people.map((person) => [person.id, person]));
+    const profileOf = new Map(profiles.map((person) => [person.id, person]));
     const member = new Set(members);
-    const roles = this.roleMap(stored);
-    return rows.map((row) => {
-      const person = personOf.get(row.orgUserId);
-      return {
-        orgUserId: row.orgUserId,
+    return {
+      ...page,
+      rows: page.rows.map((row) => ({
+        person: personOf(row.orgUserId, profileOf.get(row.orgUserId)),
         roleKey: row.roleKey,
         roleName: roles.get(row.roleKey)?.name ?? row.roleKey,
         contentId: row.contentId,
         contentType: row.contentType,
-        firstName: person?.firstName ?? null,
-        lastName: person?.lastName ?? null,
-        email: person?.email ?? null,
-        image: person?.image ?? null,
-        communityMember: row.contentType === 'community' ? member.has(row.orgUserId) : null,
-      };
-    });
+        hasCommunityAccess: contentType === 'community' ? member.has(row.orgUserId) : null,
+      })),
+    };
   }
 
   async setOrgRole(orgUserId: string, roleKey: string, actor: Actor): Promise<AssignmentView[]> {
@@ -2169,11 +2196,8 @@ export class OrganizationServiceImpl implements OrganizationService {
     if (ids.length === 0) {
       return new Map();
     }
-    const page = await this.content().listContent(
-      { page: 1, pageSize: ids.length, ids },
-      this.systemActor(orgId),
-    );
-    return new Map(page.rows.map((row) => [row.id, row.title]));
+    const rows = await this.content().listContentTitles(orgId, { ids });
+    return new Map(rows.map((row) => [row.id, row.title]));
   }
 
   private async assignmentViews(orgId: string, orgUserId: string): Promise<AssignmentView[]> {

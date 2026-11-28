@@ -50,7 +50,6 @@ function makeRepo(): ContentRepository {
     findSettings: vi.fn().mockResolvedValue(null),
     patchSettings: vi.fn(),
     listContentTitles: vi.fn(),
-    listContent: vi.fn(),
     listCourses: vi.fn(),
     findCourseById: vi.fn(),
     createCourse: vi.fn(),
@@ -59,6 +58,7 @@ function makeRepo(): ContentRepository {
     deleteCourse: vi.fn(),
     listCourseModules: vi.fn(),
     listActivitiesForCourse: vi.fn(),
+    listActivityPage: vi.fn(),
     listActivities: vi.fn(),
     listActivityAssetsForCourse: vi.fn().mockResolvedValue([]),
     findActivity: vi.fn(),
@@ -86,6 +86,7 @@ function makeRepo(): ContentRepository {
     updateBundle: vi.fn(),
     deleteBundle: vi.fn(),
     listBundleItems: vi.fn(),
+    listBundleItemPage: vi.fn(),
     findBundleItems: vi.fn().mockResolvedValue([]),
     listCommunitiesWithBundles: vi.fn().mockResolvedValue([]),
     addBundleItem: vi.fn(),
@@ -1362,6 +1363,38 @@ describe('spaces', () => {
     );
   });
 
+  it("names a linked item only to someone who can read it", async () => {
+    const repo = makeRepo();
+    const link = (contentId: string, type: 'course' | 'download', title: string) => ({
+      orgId: 'org1',
+      id: `lnk_${contentId}`,
+      spaceId: 'spc_1',
+      contentId,
+      seq: 0,
+      type,
+      title,
+      createdAt: SPACE_AT,
+      updatedAt: SPACE_AT,
+    });
+    vi.mocked(repo.findSpace).mockResolvedValue(
+      makeSpace({
+        links: [link('crs_1', 'course', 'Wheel basics'), link('dwn_1', 'download', 'Glaze chart')],
+      }),
+    );
+    const { svc } = build(repo);
+    const reader = actorWith({
+      orgId: 'org1',
+      content: { cmy_1: ['communities:read'], crs_1: ['courses:read'] },
+    });
+    const space = await svc.getCommunitySpace('cmy_1', 'spc_1', reader);
+    expect(space.links.map((row) => [row.contentId, row.type, row.title])).toEqual([
+      ['crs_1', 'course', 'Wheel basics'],
+      ['dwn_1', 'download', null],
+    ]);
+    const owned = await svc.getCommunitySpace('cmy_1', 'spc_1', ownerIn('org1'));
+    expect(owned.links.map((row) => row.title)).toEqual(['Wheel basics', 'Glaze chart']);
+  });
+
   it('writes the topics inside the unit of work under the space lock', async () => {
     const repo = makeRepo();
     const space = makeSpace();
@@ -1854,25 +1887,72 @@ describe('file URLs', () => {
     const view = await svc.getActivityView('c1', 'act1', ownerIn('org1'));
 
     expect(view.assetUrls).toEqual({ ast_video: signed('ast_video') });
-    expect(repo.listActivityAssetsForCourse).toHaveBeenCalledWith('org1', 'c1', 'act1');
+    expect(repo.listActivityAssetsForCourse).toHaveBeenCalledWith('org1', 'c1', ['act1']);
     await expect(svc.getActivityView('c2', 'act1', ownerIn('org1'))).rejects.toBeInstanceOf(
       NotFoundError,
     );
   });
 
-  it('lists the outline with only the settings keys asked for, without signing any file', async () => {
+  it('gives the outline as modules in order, each with its activities, without signing any file', async () => {
     const repo = makeRepo();
-    vi.mocked(repo.listActivitiesForCourse).mockResolvedValue([makeActivity({ id: 'act1' })]);
+    vi.mocked(repo.listCourseModules).mockResolvedValue([
+      makeModule({ id: 'm1', seq: 0 }),
+      makeModule({ id: 'm2', seq: 1 }),
+      makeModule({ id: 'm3', seq: 2 }),
+    ]);
+    vi.mocked(repo.listActivitiesForCourse).mockResolvedValue([
+      makeActivity({ id: 'act1', moduleId: 'm1' }),
+      makeActivity({ id: 'act2', moduleId: 'm2', settings: null }),
+      makeActivity({ id: 'act3', moduleId: 'm1', seq: 1 }),
+    ]);
     const { svc } = build(repo);
 
-    const outline = await svc.listCourseActivityOutline('c1', ['title'], ownerIn('org1'));
+    const outline = await svc.getCourseOutline('c1', ['title'], ownerIn('org1'));
 
-    expect(outline.map((activity) => activity.id)).toEqual(['act1']);
+    expect(
+      outline.map((module) => [module.id, module.activities.map((activity) => activity.id)]),
+    ).toEqual([
+      ['m1', ['act1', 'act3']],
+      ['m2', ['act2']],
+      ['m3', []],
+    ]);
+    expect(outline[1]?.activities[0]?.settings).toBeNull();
     expect(repo.listActivitiesForCourse).toHaveBeenCalledWith('org1', 'c1', ['title']);
     expect(repo.listActivityAssetsForCourse).not.toHaveBeenCalled();
     await expect(
-      svc.listCourseActivityOutline('c1', ['title'], actorWith({ orgId: 'org1' })),
-    ).rejects.toThrow();
+      svc.getCourseOutline('c1', ['title'], actorWith({ orgId: 'org1' })),
+    ).rejects.toThrow(ForbiddenError);
+  });
+
+  it('pages the activities and signs the files of that page only', async () => {
+    const repo = makeRepo();
+    vi.mocked(repo.listActivityPage).mockResolvedValue({
+      rows: [makeActivity({ id: 'act2', seq: 1 })],
+      total: 3,
+      page: 2,
+      pageSize: 1,
+    });
+    vi.mocked(repo.listActivityAssetsForCourse).mockResolvedValue([
+      {
+        orgId: 'org1',
+        id: 'aca3',
+        activityId: 'act2',
+        assetId: 'ast_pdf',
+        seq: 0,
+        createdAt: AT,
+        updatedAt: AT,
+      },
+    ]);
+    const { svc } = build(repo);
+
+    const page = await svc.listActivityViews('c1', { page: 2, pageSize: 1 }, ownerIn('org1'));
+
+    expect(page).toMatchObject({ total: 3, page: 2, pageSize: 1 });
+    expect(page.rows.map((view) => [view.id, view.assetUrls])).toEqual([
+      ['act2', { ast_pdf: signed('ast_pdf') }],
+    ]);
+    expect(repo.listActivityPage).toHaveBeenCalledWith('org1', 'c1', { page: 2, pageSize: 1 });
+    expect(repo.listActivityAssetsForCourse).toHaveBeenCalledWith('org1', 'c1', ['act2']);
   });
 
   it('gives download files a signed link under their name and drops a file that is not ready', async () => {
@@ -1957,7 +2037,6 @@ describe('permissions', () => {
     const { svc, append } = build(repo);
     const nobody = actorWith({ orgId: 'org1' });
     const methods = [
-      'listContent',
       'listCourses',
       'getCourse',
       'findCourse',
@@ -1968,6 +2047,8 @@ describe('permissions', () => {
       'listCourseModules',
       'listCourseActivities',
       'listCourseActivityViews',
+      'listActivityViews',
+      'getCourseOutline',
       'listCourseActivityAssets',
       'getActivity',
       'getModule',
@@ -2043,40 +2124,6 @@ describe('permissions', () => {
       await expect(method.call(svc, ...args, nobody), name).rejects.toThrow(ForbiddenError);
     }
     expect(append).not.toHaveBeenCalled();
-  });
-
-  it('lists content of every type an actor may read, each limited to what they hold', async () => {
-    const repo = makeRepo();
-    vi.mocked(repo.listContent).mockResolvedValue({ rows: [], total: 0, page: 1, pageSize: 20 });
-    const { svc } = build(repo);
-    const moderator = actorWith({
-      id: 'ou_maya',
-      orgId: 'org1',
-      content: { cmy_1: ['communities:moderate'], crs_1: ['courses:read'] },
-    });
-
-    await svc.listContent({ page: 1, pageSize: 20 }, ownerIn('org1'));
-    await svc.listContent({ page: 1, pageSize: 20 }, moderator);
-    await svc.listContent({ page: 1, pageSize: 20, type: ['course', 'course'] }, JAMES);
-
-    expect(vi.mocked(repo.listContent).mock.calls.map((call) => call[2])).toEqual([
-      [{ type: 'course' }, { type: 'download' }, { type: 'community' }, { type: 'event' }],
-      [
-        { type: 'course', ids: ['crs_1'] },
-        { type: 'community', ids: ['cmy_1'] },
-      ],
-      [{ type: 'course', ids: ['crs_1'] }],
-    ]);
-  });
-
-  it('refuses a content list naming a type the actor may not read', async () => {
-    const repo = makeRepo();
-    const { svc } = build(repo);
-
-    await expect(
-      svc.listContent({ page: 1, pageSize: 20, type: ['course', 'download'] }, JAMES),
-    ).rejects.toThrow(ForbiddenError);
-    expect(repo.listContent).not.toHaveBeenCalled();
   });
 
   it('lets an Instructor on one course list only that course', async () => {

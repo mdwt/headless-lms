@@ -226,6 +226,7 @@ export const activities = pgTable(
       foreignColumns: [modules.orgId, modules.id, modules.courseId],
     }).onDelete("cascade"),
     seqUq: unique().on(t.orgId, t.moduleId, t.seq),
+    courseIdx: index("activities_course_idx").on(t.orgId, t.courseId),
   }),
 );
 

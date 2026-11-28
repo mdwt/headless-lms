@@ -8,7 +8,6 @@
     "getMemberDirectChat",
     "getMemberChat",
     "sendChatTyping",
-    "getMemberMessageQueue",
     "startDirectChat",
     "startGroupChat",
     "addChatParticipant",

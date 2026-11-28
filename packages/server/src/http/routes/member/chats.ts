@@ -19,7 +19,6 @@ import {
   FlagReason,
   PageQuery,
   MarkRead,
-  MessageQueue,
   MessageFlag,
   MessageIdParam,
   MessagesPage,
@@ -153,24 +152,6 @@ export async function memberChatRoutes(app: FastifyInstance, container: Containe
       const actor = await resolveActor(container, req);
       await chats.typing(req.params.chatId, actor);
       return reply.code(204).send();
-    },
-  });
-
-  r.route({
-    method: 'GET',
-    url: '/api/member/communities/:communityId/message-queue',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'getMemberMessageQueue',
-      tags,
-      summary: 'Open message flags in a community you moderate',
-      description: `Requires \`communities:moderate\`. Needed on the community, as a member of it. The messages in its chats with open flags, with the flags and the chat each is in. Holds at most the 100 oldest open flags; working the queue brings in the next ones.`,
-      params: CommunityParam,
-      response: { 200: MessageQueue, ...refusals(403, 404) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return chats.messageQueue(req.params.communityId, actor);
     },
   });
 

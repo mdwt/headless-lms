@@ -1,5 +1,5 @@
 // progress — Drizzle repository (implements the core outbound port).
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
   ProgressRecord,
@@ -24,6 +24,8 @@ function toRecord(row: Row): ProgressRecord {
     startedAt: row.startedAt,
     position: row.position ?? null,
     completedAt: row.completedAt,
+    completedActivities: row.completedActivities,
+    lastActivityAt: row.lastActivityAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -47,6 +49,8 @@ export class DrizzleProgressRepository implements ProgressRepository {
         startedAt: new Date(record.startedAt),
         position: record.position ?? null,
         completedAt: record.completedAt ? new Date(record.completedAt) : null,
+        completedActivities: record.completedActivities,
+        lastActivityAt: record.lastActivityAt ? new Date(record.lastActivityAt) : null,
         updatedAt: new Date(record.updatedAt),
       })
       .onConflictDoNothing()
@@ -99,7 +103,9 @@ export class DrizzleProgressRepository implements ProgressRepository {
   async update(
     orgId: string,
     id: string,
-    patch: Partial<Pick<ProgressRecord, "position" | "completedAt">>,
+    patch: Partial<
+      Pick<ProgressRecord, "position" | "completedAt" | "completedActivities" | "lastActivityAt">
+    >,
   ): Promise<ProgressRecord | null> {
     const [row] = await this.db
       .update(progressRecords)
@@ -108,10 +114,58 @@ export class DrizzleProgressRepository implements ProgressRepository {
         ...("completedAt" in patch
           ? { completedAt: patch.completedAt ? new Date(patch.completedAt) : null }
           : {}),
+        ...("completedActivities" in patch
+          ? { completedActivities: patch.completedActivities ?? null }
+          : {}),
+        ...("lastActivityAt" in patch
+          ? { lastActivityAt: patch.lastActivityAt ? new Date(patch.lastActivityAt) : null }
+          : {}),
       })
       .where(and(eq(progressRecords.orgId, orgId), eq(progressRecords.id, id)))
       .returning();
     return row ? toRecord(row) : null;
+  }
+
+  async recountCompletedActivities(
+    orgId: string,
+    courseId: string,
+    activityIds: string[],
+    completersOf?: string,
+  ): Promise<number> {
+    const completers = completersOf
+      ? sql`and exists (
+          select 1 from progress_records x
+          where x.org_id = cr.org_id
+            and x.org_user_id = cr.org_user_id
+            and x.target_type = 'activity'
+            and x.target_id = ${completersOf}
+            and x.completed_at is not null
+        )`
+      : sql``;
+    const result = await this.db.execute(sql`
+      with counted as materialized (
+        select cr.id, cr.completed_activities as stored, (
+          select count(*) from progress_records pr
+          where pr.org_id = cr.org_id
+            and pr.org_user_id = cr.org_user_id
+            and pr.target_type = 'activity'
+            and pr.completed_at is not null
+            and pr.target_id = any(${sql.param(activityIds)}::text[])
+        )::int as done
+        from progress_records cr
+        where cr.org_id = ${orgId}
+          and cr.target_type = 'course'
+          and cr.target_id = ${courseId}
+          ${completers}
+      )
+      update progress_records course_record
+      set completed_activities = counted.done
+      from counted
+      where course_record.org_id = ${orgId}
+        and course_record.id = counted.id
+        and counted.stored is distinct from counted.done
+    `);
+    return result.rowCount ?? 0;
   }
 }
 translateDbErrors(DrizzleProgressRepository);

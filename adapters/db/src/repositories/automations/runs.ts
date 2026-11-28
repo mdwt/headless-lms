@@ -7,6 +7,7 @@ import type {
 } from "@headless-lms/core/automations";
 import type { DbExecutor } from "../../client.js";
 import { automationRuns } from "../../schema/automations.js";
+import { parseSort } from "@headless-lms/core/schemas";
 
 const runSelection = {
   id: automationRuns.id,
@@ -156,15 +157,13 @@ export async function listRuns(
   }
   const where = and(...conditions);
 
-  let orderBy: SQL;
-  if (query.sort) {
-    const isDesc = query.sort.startsWith("-");
-    const field = (isDesc ? query.sort.slice(1) : query.sort) as keyof typeof sortColumns;
-    const col = sortColumns[field] ?? automationRuns.startedAt;
-    orderBy = isDesc ? desc(col) : asc(col);
-  } else {
-    orderBy = desc(automationRuns.startedAt);
-  }
+  const { field, direction } = parseSort(query.sort ?? "-startedAt");
+  const order = direction === "desc" ? desc : asc;
+  const column = sortColumns[field];
+  const orderBy = [
+    sql`${column} ${direction === "desc" ? sql`desc` : sql`asc`} nulls last`,
+    order(automationRuns.id),
+  ];
 
   const offset = (query.page - 1) * query.pageSize;
 
@@ -172,7 +171,7 @@ export async function listRuns(
     .select(runSelection)
     .from(automationRuns)
     .where(where)
-    .orderBy(orderBy)
+    .orderBy(...orderBy)
     .limit(query.pageSize)
     .offset(offset);
 

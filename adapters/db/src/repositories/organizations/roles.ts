@@ -5,6 +5,9 @@ import {
   type ActorFacts,
   type AssignmentRow,
   type CallerFacts,
+  type OrgUser,
+  type Page,
+  type RoleHoldersPageQuery,
   type StoredOrgRole,
 } from "@headless-lms/core/organizations";
 import type { ContentType, Level, Permission, RoleAssignment } from "@headless-lms/core/types";
@@ -238,13 +241,73 @@ export async function holdersOn(
   db: NodePgDatabase,
   orgId: string,
   contentId: string,
-): Promise<RoleAssignment[]> {
-  const rows = await db
-    .select()
+  query: RoleHoldersPageQuery,
+): Promise<Page<RoleAssignment>> {
+  const where = and(eq(roleAssignments.orgId, orgId), eq(roleAssignments.contentId, contentId));
+  const descending = query.sort.direction === "desc";
+  const way = descending ? sql`desc` : sql`asc`;
+  const tiebreak = sql`${roleAssignments.orgUserId} ${way}`;
+  const keys = query.roleNames.map((role) => role.key);
+  const names = query.roleNames.map((role) => role.name);
+  const roleName = sql`lower(coalesce((
+    select rn.name from unnest(${sql.param(keys)}::text[], ${sql.param(names)}::text[]) as rn(key, name)
+    where rn.key = ${roleAssignments.roleKey}
+  ), ${roleAssignments.roleKey}))`;
+  const named = query.people
+    ? sql`unnest(${sql.param(query.people)}::text[]) with ordinality as named(org_user_id, position)`
+    : undefined;
+  const order =
+    query.sort.field === "role"
+      ? [sql`${roleName} ${way}`, ...(named ? [sql`named.position`] : []), tiebreak]
+      : named
+        ? [sql`named.position`, tiebreak]
+        : [tiebreak];
+  const rows = () => {
+    const base = db.select({ assignment: roleAssignments }).from(roleAssignments).$dynamic();
+    return named
+      ? base.innerJoin(named, sql`named.org_user_id = ${roleAssignments.orgUserId}`)
+      : base;
+  };
+  const counted = () => {
+    const base = db
+      .select({ total: sql<number>`cast(count(*) as int)` })
+      .from(roleAssignments)
+      .$dynamic();
+    return named
+      ? base.innerJoin(named, sql`named.org_user_id = ${roleAssignments.orgUserId}`)
+      : base;
+  };
+  const [page, [totals]] = await Promise.all([
+    rows()
+      .where(where)
+      .orderBy(...order)
+      .limit(query.pageSize)
+      .offset((query.page - 1) * query.pageSize),
+    counted().where(where),
+  ]);
+  return {
+    rows: page.map((row) => toAssignment(row.assignment)),
+    total: Number(totals?.total ?? 0),
+    page: query.page,
+    pageSize: query.pageSize,
+  };
+}
+
+export async function holderOrgUsersOn(
+  db: NodePgDatabase,
+  orgId: string,
+  contentId: string,
+): Promise<OrgUser[]> {
+  return db
+    .select({ orgUser: orgUsers })
     .from(roleAssignments)
+    .innerJoin(
+      orgUsers,
+      and(eq(orgUsers.orgId, roleAssignments.orgId), eq(orgUsers.id, roleAssignments.orgUserId)),
+    )
     .where(and(eq(roleAssignments.orgId, orgId), eq(roleAssignments.contentId, contentId)))
-    .orderBy(roleAssignments.createdAt, roleAssignments.orgUserId);
-  return rows.map(toAssignment);
+    .orderBy(orgUsers.id)
+    .then((rows) => rows.map((row) => row.orgUser));
 }
 
 export async function holdersOf(

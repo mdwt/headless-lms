@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   assetKindSchema,
+  assetSortSchema,
   assetSourceSchema,
   assetStatusSchema,
   assetViewSchema,
@@ -41,6 +42,7 @@ export const Asset = assetViewSchema
 export type Asset = z.infer<typeof Asset>;
 
 export const AssetsQuery = ListQuery.extend({
+  sort: assetSortSchema.optional().describe('Default `-createdAt`'),
   kind: AssetKind.optional(),
   source: AssetSource.optional().describe('Defaults to `library`.'),
   contentId: z.string().optional().describe('Only the files uploaded for this content item.'),

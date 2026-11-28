@@ -23,6 +23,7 @@ import type {
   CommentWithin,
   CommunityAccess,
   ContentAccessReader,
+  CommentCounts,
   CommentsPage,
   DiscussionRepository,
   DiscussionService,
@@ -999,8 +1000,10 @@ export class DiscussionServiceImpl implements DiscussionService {
           courseId,
           body: comment.body,
           status: comment.status,
-          author: authorView(orgId, author, urls, teamBadge(permissions.get(author.id), courseId)),
-          authorEmail: author.email,
+          author: {
+            ...authorView(orgId, author, urls, teamBadge(permissions.get(author.id), courseId)),
+            email: author.email,
+          },
           removedBy: comment.removedBy,
           reports: (byComment.get(comment.id) ?? []).map((r) => {
             const reporter = authors[r.orgUserId];
@@ -1008,12 +1011,13 @@ export class DiscussionServiceImpl implements DiscussionService {
               throw new NotFoundError('Member', r.orgUserId);
             }
             return {
-              reporter: authorView(
-                orgId,
-                reporter,
-                urls,
-                teamBadge(permissions.get(reporter.id), courseId),
-              ),
+              person: {
+                id: reporter.id,
+                firstName: reporter.firstName,
+                lastName: reporter.lastName,
+                email: reporter.email,
+                image: reporter.image,
+              },
               reason: r.reason,
               createdAt: r.createdAt,
             };
@@ -1023,6 +1027,27 @@ export class DiscussionServiceImpl implements DiscussionService {
         };
       }),
     };
+  }
+
+  async commentCounts(courseId: string, actor: Actor): Promise<CommentCounts> {
+    const orgId = actor.orgId;
+    if (!actor.permissions.has('courses:moderate', courseId)) {
+      this.logger.warn('comment counts refused — not a moderator', {
+        orgId,
+        courseId,
+        actorId: actor.id,
+      });
+      throw new ForbiddenError('You need courses:moderate');
+    }
+    const activities = await this.content.listActivityOutline(
+      { courseIds: [courseId] },
+      [],
+      this.system(orgId),
+    );
+    return this.repo.commentCounts(
+      orgId,
+      activities.map((activity) => activity.id),
+    );
   }
 
   getComment(orgId: string, commentId: string): Promise<Comment | null> {

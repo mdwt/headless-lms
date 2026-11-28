@@ -1,7 +1,13 @@
 import type { Actor } from '../../shared/actor.js';
-import { NotFoundError } from '../../shared/errors.js';
-import { MEMBER_ROLE_KEY, type OrgUserProfile } from '../../organizations/index.js';
+import { ForbiddenError, NotFoundError } from '../../shared/errors.js';
+import {
+  MEMBER_ROLE_KEY,
+  personOf,
+  readsContent,
+  type OrgUserProfile,
+} from '../../organizations/index.js';
 import type { UserSort } from '../../identity/index.js';
+import { parseSort } from '../../types/schemas/shared.js';
 import type { EventsService } from '../../content/index.js';
 import type { FileUrls } from '../../assets/index.js';
 import type {
@@ -10,15 +16,16 @@ import type {
   CommunityMembersQuery,
   CourseAnalytics,
   CourseEnrollmentPoint,
-  CourseLearnersPage,
+  CourseLearner,
   CourseLearnersQuery,
+  CourseSummary,
+  DownloadSummary,
   EnrollmentPoint,
+  AdminEventAttendee,
   EventAnalytics,
-  EventAttendee,
+  EventAttendeesQuery,
   OverviewStats,
   Page,
-  SpaceRosterPage,
-  SpaceRosterQuery,
   Student,
   StudentAnalytics,
   StudentRow,
@@ -27,17 +34,19 @@ import type {
 import type {
   AdminReportRepository,
   AdminReportService,
+  CommentCountsReader,
   PeopleReader,
   PermissionsReader,
   SpaceOpenersReader,
 } from './ports.js';
-import { attendeeView, peopleById } from '../events/index.js';
+import { peopleById } from '../events/index.js';
 
 export type AdminReportServiceParams = {
   repo: AdminReportRepository;
   permissions: PermissionsReader;
   people: PeopleReader;
   spaces: SpaceOpenersReader;
+  comments: CommentCountsReader;
   events: Pick<EventsService, 'findEvent'>;
   fileUrls: Pick<FileUrls, 'publicImage'>;
 };
@@ -47,6 +56,7 @@ export class AdminReportServiceImpl implements AdminReportService {
   private readonly permissions: PermissionsReader;
   private readonly people: PeopleReader;
   private readonly spaces: SpaceOpenersReader;
+  private readonly comments: CommentCountsReader;
   private readonly events: Pick<EventsService, 'findEvent'>;
   private readonly fileUrls: Pick<FileUrls, 'publicImage'>;
 
@@ -55,6 +65,7 @@ export class AdminReportServiceImpl implements AdminReportService {
     this.permissions = params.permissions;
     this.people = params.people;
     this.spaces = params.spaces;
+    this.comments = params.comments;
     this.events = params.events;
     this.fileUrls = params.fileUrls;
   }
@@ -91,15 +102,10 @@ export class AdminReportServiceImpl implements AdminReportService {
     courseId: string,
     query: CourseLearnersQuery,
     actor: Actor,
-  ): Promise<CourseLearnersPage> {
+  ): Promise<Page<CourseLearner>> {
     actor.permissions.require('progress:read', courseId);
-    const descending = query.sort?.startsWith('-') ?? false;
-    const byName = (query.sort?.replace(/^-/, '') ?? 'name') === 'name';
-    const people = await this.matching(
-      actor.orgId,
-      query.search,
-      byName ? nameSort(descending) : undefined,
-    );
+    const sort = parseSort(query.sort ?? 'name');
+    const people = await this.matching(actor.orgId, query.search, personSort(sort));
     const page = found(
       await this.repo.courseLearners(actor.orgId, courseId, people ? { ...query, people } : query),
       'Course',
@@ -116,25 +122,56 @@ export class AdminReportServiceImpl implements AdminReportService {
     };
   }
 
+  async courseSummary(courseId: string, actor: Actor): Promise<CourseSummary> {
+    const learners = actor.permissions.has('progress:read', courseId);
+    const moderates = actor.permissions.has('courses:moderate', courseId);
+    if (!learners && !moderates) {
+      throw new ForbiddenError('You need progress:read or courses:moderate on this course');
+    }
+    const [counts, comments] = await Promise.all([
+      this.repo.courseLearnerCounts(actor.orgId, courseId),
+      moderates ? this.comments.commentCounts(courseId, actor) : null,
+    ]);
+    const held = found(counts, 'Course', courseId);
+    return { learners: learners ? held : null, comments };
+  }
+
+  async downloadSummary(downloadId: string, actor: Actor): Promise<DownloadSummary> {
+    actor.permissions.require('access:read');
+    const people = found(
+      await this.repo.downloadAccessCount(actor.orgId, downloadId),
+      'Download',
+      downloadId,
+    );
+    return { people };
+  }
+
   async listStudents(query: StudentsQuery, actor: Actor): Promise<Page<Student>> {
     actor.permissions.require('people:read');
+    if (query.withoutAccessTo) {
+      actor.permissions.require('access:read');
+    }
     const orgId = actor.orgId;
     const [people, invitedTeam] = await Promise.all([
-      this.matching(orgId, query.search, studentNameSort(query.sort)),
+      this.matching(orgId, query.search, personSort(parseSort(query.sort ?? 'name'))),
       this.invitedTeam(orgId),
     ]);
-    const page = await this.repo.listStudents(orgId, {
-      ...query,
-      ...(people && { people }),
-      invitedTeam,
-    });
-    return { ...page, rows: await this.withItemRoles(orgId, page.rows) };
+    const page = found(
+      await this.repo.listStudents(orgId, {
+        ...query,
+        ...(people && { people }),
+        invitedTeam,
+      }),
+      'Content',
+      query.withoutAccessTo ?? '',
+    );
+    return { ...page, rows: await this.withItemRoles(actor, page.rows) };
   }
 
   async getStudent(id: string, actor: Actor): Promise<Student> {
     actor.permissions.require('people:read');
     const row = found(await this.repo.getStudent(actor.orgId, id), 'Student', id);
-    const [student] = await this.withItemRoles(actor.orgId, [row]);
+    const [student] = await this.withItemRoles(actor, [row]);
     return found(student, 'Student', id);
   }
 
@@ -152,38 +189,6 @@ export class AdminReportServiceImpl implements AdminReportService {
     );
   }
 
-  async spaceRoster(
-    communityId: string,
-    spaceId: string,
-    query: SpaceRosterQuery,
-    actor: Actor,
-  ): Promise<SpaceRosterPage> {
-    actor.permissions.require('communities:moderate', communityId);
-    const orgId = actor.orgId;
-    const [excluding, people] = await Promise.all([
-      this.spaces.everySpaceOpeners(orgId, communityId),
-      this.matching(orgId, query.search, undefined),
-    ]);
-    const page = found(
-      await this.repo.spaceRoster(orgId, communityId, spaceId, {
-        ...query,
-        excluding,
-        ...(people && { people }),
-      }),
-      'Space',
-      spaceId,
-    );
-    const persons = await peopleById(
-      this.people,
-      orgId,
-      page.rows.map((row) => row.id),
-    );
-    return {
-      ...page,
-      rows: page.rows.map((row) => ({ ...row, ...profileOf(persons.get(row.id)) })),
-    };
-  }
-
   async communityMembers(
     communityId: string,
     query: CommunityMembersQuery,
@@ -191,9 +196,18 @@ export class AdminReportServiceImpl implements AdminReportService {
   ): Promise<Page<CommunityMember>> {
     actor.permissions.require('access:read');
     const orgId = actor.orgId;
+    if (
+      query.notInSpace &&
+      !(await this.repo.spaceInCommunity(orgId, communityId, query.notInSpace))
+    ) {
+      throw new NotFoundError('Space', query.notInSpace);
+    }
     const [excluding, people] = await Promise.all([
       query.notInSpace ? this.spaces.everySpaceOpeners(orgId, communityId) : undefined,
-      this.people.listOrgUserIds(orgId, { search: query.search?.trim(), sort: 'firstName' }),
+      this.people.listOrgUserIds(orgId, {
+        search: query.search?.trim(),
+        sort: personSort(parseSort(query.sort ?? 'name')),
+      }),
     ]);
     const page = found(
       await this.repo.communityMembers(
@@ -231,12 +245,21 @@ export class AdminReportServiceImpl implements AdminReportService {
 
   async eventAttendees(
     eventId: string,
-    query: { page: number; pageSize: number },
+    query: EventAttendeesQuery,
     actor: Actor,
-  ): Promise<Page<EventAttendee>> {
+  ): Promise<Page<AdminEventAttendee>> {
     actor.permissions.require('events:read', eventId);
     found(await this.events.findEvent(eventId, actor), 'Event', eventId);
-    const page = await this.repo.eventAttendees(actor.orgId, eventId, query);
+    const people = await this.matching(
+      actor.orgId,
+      query.search,
+      personSort(parseSort(query.sort ?? 'grantedAt')),
+    );
+    const page = await this.repo.eventAttendees(
+      actor.orgId,
+      eventId,
+      people ? { ...query, people } : query,
+    );
     const persons = await peopleById(
       this.people,
       actor.orgId,
@@ -244,9 +267,11 @@ export class AdminReportServiceImpl implements AdminReportService {
     );
     return {
       ...page,
-      rows: page.rows.map((row) =>
-        attendeeView(actor.orgId, row, persons.get(row.orgUserId), this.fileUrls),
-      ),
+      rows: page.rows.map((row) => ({
+        person: personOf(row.orgUserId, persons.get(row.orgUserId)),
+        source: row.source,
+        grantedAt: row.grantedAt,
+      })),
     };
   }
 
@@ -275,7 +300,8 @@ export class AdminReportServiceImpl implements AdminReportService {
     return orgUsers.flatMap((orgUser) => (orgUser.status === 'invited' ? [orgUser.id] : []));
   }
 
-  private async withItemRoles(orgId: string, rows: StudentRow[]): Promise<Student[]> {
+  private async withItemRoles(actor: Actor, rows: StudentRow[]): Promise<Student[]> {
+    const orgId = actor.orgId;
     const ids = rows.filter((row) => row.items.length > 0).map((row) => row.id);
     const [held, persons] = await Promise.all([
       ids.length > 0 ? this.permissions.permissionsOfMany(orgId, ids) : new Map(),
@@ -290,7 +316,10 @@ export class AdminReportServiceImpl implements AdminReportService {
       ...profileOf(persons.get(row.id)),
       items: row.items.flatMap((item) => {
         const role = held.get(row.id)?.roleOn(item.contentId);
-        return role ? [{ ...item, roleKey: role.key, roleName: role.name }] : [];
+        const title = readsContent(actor.permissions, item.contentType, item.contentId)
+          ? item.title
+          : null;
+        return role ? [{ ...item, title, roleKey: role.key, roleName: role.name }] : [];
       }),
     }));
   }
@@ -307,24 +336,15 @@ function profileOf(
   };
 }
 
-function nameSort(descending: boolean): UserSort {
-  return descending ? '-firstName' : 'firstName';
-}
-
-function studentNameSort(sort: string | undefined): UserSort | undefined {
-  const descending = sort?.startsWith('-') ?? false;
-  const field = sort?.replace(/^-/, '');
-  switch (field) {
-    case 'entitlementCount':
-    case 'avgProgress':
-    case 'joinedAt':
-    case 'lastActiveAt':
-      return undefined;
+function personSort(sort: { field: string; direction: 'asc' | 'desc' }): UserSort | undefined {
+  const descending = sort.direction === 'desc';
+  switch (sort.field) {
+    case 'name':
+      return descending ? '-firstName' : 'firstName';
     case 'email':
-    case 'lastName':
-      return sort as UserSort;
+      return descending ? '-email' : 'email';
     default:
-      return nameSort(descending);
+      return undefined;
   }
 }
 

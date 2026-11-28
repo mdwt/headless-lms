@@ -6,7 +6,7 @@
     "listOwnPosts",
     "listBookmarkedPosts",
     "getSpaceFeed",
-    "getSpaceQueue",
+    "listMemberModerationItems",
     "createPost",
     "getPost",
     "updatePost",

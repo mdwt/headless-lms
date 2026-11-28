@@ -53,6 +53,14 @@ describe.skipIf(!url)("course learners on Postgres", () => {
     );
   }
 
+  async function courseRecord(orgUserId: string, completed: number, lastActivityAt: string) {
+    await pool.query(
+      `insert into progress_records (org_id, id, org_user_id, target_type, target_id, completed_activities, last_activity_at, updated_at)
+       values ($1, $2, $3, 'course', $4, $5, $6, $6)`,
+      [org, genId("progress"), orgUserId, course, completed, lastActivityAt],
+    );
+  }
+
   beforeAll(async () => {
     await runMigrations(url!);
     pool = new pg.Pool({ connectionString: url });
@@ -111,6 +119,9 @@ describe.skipIf(!url)("course learners on Postgres", () => {
     await progress(people.sarah, lessons[1]!, "2026-05-21T09:00:00Z", true);
     await progress(people.james, lessons[0]!, "2026-05-25T09:00:00Z", false);
     await progress(people.tom, lessons[0]!, "2026-05-08T09:00:00Z", true);
+    await courseRecord(people.sarah, 2, "2026-05-21T09:00:00Z");
+    await courseRecord(people.james, 0, "2026-05-25T09:00:00Z");
+    await courseRecord(people.tom, 1, "2026-05-08T09:00:00Z");
   });
 
   afterAll(async () => {
@@ -119,10 +130,13 @@ describe.skipIf(!url)("course learners on Postgres", () => {
 
   const names = (rows: { firstName: string | null }[]) => rows.map((row) => row.firstName);
 
-  it("counts learners by grant status and totals the whole course", async () => {
+  it("totals the whole course and counts learners by grant status on the summary", async () => {
     const page = await admin.courseLearners(course, { page: 1, pageSize: 20 }, system);
-    expect(page?.counts).toEqual({ active: 3, expired: 1, revoked: 1 });
+    expect(page).not.toHaveProperty("counts");
     expect(page?.total).toBe(5);
+    const summary = await admin.courseSummary(course, system);
+    expect(summary.learners).toEqual({ active: 3, expired: 1, revoked: 1 });
+    expect(summary.comments).toEqual({ pending: 0, published: 0, removed: 0, reported: 0 });
     expect(names(page!.rows)).toEqual(["Emma", "James", "Lucy", "Sarah", "Tom"]);
   });
 
@@ -138,17 +152,40 @@ describe.skipIf(!url)("course learners on Postgres", () => {
     );
     expect(names(page!.rows)).toEqual(["Emma", "James", "Sarah"]);
     expect(page?.total).toBe(3);
-    expect(page?.counts).toEqual({ active: 3, expired: 1, revoked: 1 });
   });
 
-  it("counts only the learners the search matches", async () => {
+  it("totals only the learners the search matches", async () => {
     const page = await admin.courseLearners(
       course,
       { page: 1, pageSize: 20, search: "lucy" },
       system,
     );
-    expect(page?.counts).toEqual({ active: 0, expired: 0, revoked: 1 });
     expect(page?.total).toBe(1);
+    const revoked = await admin.courseLearners(
+      course,
+      { page: 1, pageSize: 1, search: "lucy", status: "revoked" },
+      system,
+    );
+    expect(revoked?.total).toBe(1);
+  });
+
+  it("refuses the summary of a course that does not exist", async () => {
+    await expect(admin.courseSummary(genId("course"), system)).rejects.toThrow("not found");
+  });
+
+  it("sorts by name both ways, ties on id, and by email", async () => {
+    const descending = await admin.courseLearners(
+      course,
+      { page: 1, pageSize: 20, sort: "-name" },
+      system,
+    );
+    expect(names(descending!.rows)).toEqual(["Tom", "Sarah", "Lucy", "James", "Emma"]);
+    const byEmail = await admin.courseLearners(
+      course,
+      { page: 1, pageSize: 2, sort: "email" },
+      system,
+    );
+    expect(names(byEmail!.rows)).toEqual(["Emma", "James"]);
   });
 
   it("sorts by last activity, most recent first, learners without activity last", async () => {
@@ -194,6 +231,41 @@ describe.skipIf(!url)("course learners on Postgres", () => {
       system,
     );
     expect(names(page.rows)).toEqual(["Lucy", "Tom"]);
+  });
+
+  it("refuses grant candidates for a product that does not exist", async () => {
+    await expect(
+      admin.listStudents({ page: 1, pageSize: 20, withoutAccessTo: genId("course") }, system),
+    ).rejects.toThrow("Content not found");
+  });
+
+  it("reads progress and last activity from the learner's course record", async () => {
+    const page = await admin.courseLearners(course, { page: 1, pageSize: 20 }, system);
+    const of = (id: string) => page!.rows.find((row) => row.id === id);
+    expect(of(people.sarah)).toMatchObject({
+      completedActivities: 2,
+      totalActivities: 2,
+      progress: 100,
+      lastActivityAt: "2026-05-21T09:00:00.000Z",
+    });
+    expect(of(people.emma)).toMatchObject({
+      completedActivities: 0,
+      progress: 0,
+      lastActivityAt: null,
+    });
+    const leastFirst = await admin.courseLearners(
+      course,
+      { page: 1, pageSize: 20, sort: "progress" },
+      system,
+    );
+    expect(names(leastFirst!.rows).slice(-2)).toEqual(["Tom", "Sarah"]);
+    const oldest = await admin.courseLearners(
+      course,
+      { page: 1, pageSize: 20, sort: "lastActivityAt" },
+      system,
+    );
+    expect(names(oldest!.rows).slice(0, 3)).toEqual(["Tom", "Sarah", "James"]);
+    expect(oldest!.rows.slice(3).every((row) => row.lastActivityAt === null)).toBe(true);
   });
 
   it("gives a revoked grant's revoke date and none for the others", async () => {

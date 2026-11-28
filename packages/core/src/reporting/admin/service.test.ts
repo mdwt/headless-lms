@@ -3,7 +3,12 @@ import { actorWith, MEMBER_ROLE_KEY, type OrgUserProfile } from '../../organizat
 import type { OrgUserIdsQuery } from '../../organizations/index.js';
 import type { EffectivePermissions } from '../../shared/actor.js';
 import { ForbiddenError, NotFoundError } from '../../shared/errors.js';
-import type { AdminReportRepository, PermissionsReader, SpaceOpenersReader } from './ports.js';
+import type {
+  AdminReportRepository,
+  CommentCountsReader,
+  PermissionsReader,
+  SpaceOpenersReader,
+} from './ports.js';
 import { AdminReportServiceImpl } from './service.js';
 import { createFileUrls } from '../../assets/index.js';
 
@@ -15,7 +20,7 @@ const STUDENT = {
   entitlementCount: 1,
   avgProgress: 0,
   joinedAt: '2026-01-01T00:00:00.000Z',
-  lastActiveAt: null,
+  lastActivityAt: null,
   items: [{ contentId: 'crs_1', contentType: 'course' as const, title: 'Wheel Throwing' }],
 };
 
@@ -31,12 +36,10 @@ function fakeRepo(): AdminReportRepository {
     enrollments: vi.fn(async () => []),
     courseAnalytics: vi.fn(async () => null),
     courseEnrollments: vi.fn(async () => null),
-    courseLearners: vi.fn(async () => ({
-      rows: [],
-      total: 0,
-      counts: { active: 0, expired: 0, revoked: 0 },
-      ...PAGE,
-    })),
+    courseLearners: vi.fn(async () => ({ rows: [], total: 0, ...PAGE })),
+    courseLearnerCounts: vi.fn(async () => ({ active: 3, expired: 1, revoked: 0 })),
+    downloadAccessCount: vi.fn(async () => 4),
+    spaceInCommunity: vi.fn(async () => true),
     listStudents: vi.fn(async () => ({ rows: [STUDENT], total: 1, ...PAGE })),
     getStudent: vi.fn(async () => STUDENT),
     studentAnalytics: vi.fn(async () => null),
@@ -46,12 +49,6 @@ function fakeRepo(): AdminReportRepository {
       rows: ['ou_emma', 'ou_oliver'],
       total: 2,
       ...PAGE,
-    })),
-    spaceRoster: vi.fn(async () => ({
-      rows: [],
-      total: 0,
-      ...PAGE,
-      counts: { requested: 0, invited: 0, active: 0, revoked: 0 },
     })),
     eventAttendees: vi.fn(async () => ({
       rows: [
@@ -178,6 +175,10 @@ const spaces: SpaceOpenersReader = {
   everySpaceOpeners: vi.fn(async () => ['ou_emma']),
 };
 
+const comments: CommentCountsReader = {
+  commentCounts: vi.fn(async () => ({ pending: 2, published: 5, removed: 1, reported: 1 })),
+};
+
 function build() {
   const repo = fakeRepo();
   const lookups = orgPeople();
@@ -189,6 +190,7 @@ function build() {
       permissions: people,
       people: lookups,
       spaces,
+      comments,
       events,
       fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
     }),
@@ -205,12 +207,13 @@ describe('AdminReportService', () => {
       ['courseAnalytics', () => svc.courseAnalytics('crs_1', nobody)],
       ['courseEnrollments', () => svc.courseEnrollments('crs_1', 30, nobody)],
       ['courseLearners', () => svc.courseLearners('crs_1', PAGE, nobody)],
+      ['courseSummary', () => svc.courseSummary('crs_1', nobody)],
+      ['downloadSummary', () => svc.downloadSummary('dwn_1', nobody)],
       ['listStudents', () => svc.listStudents(PAGE, nobody)],
       ['getStudent', () => svc.getStudent('ou_james', nobody)],
       ['studentAnalytics', () => svc.studentAnalytics('ou_james', nobody)],
       ['communityAnalytics', () => svc.communityAnalytics('cmy_1', nobody)],
       ['communityMembers', () => svc.communityMembers('cmy_1', PAGE, nobody)],
-      ['spaceRoster', () => svc.spaceRoster('cmy_1', 'spc_1', PAGE, nobody)],
       ['eventAttendees', () => svc.eventAttendees('evn_1', PAGE, nobody)],
       ['eventAnalytics', () => svc.eventAnalytics('evn_1', nobody)],
     ];
@@ -220,6 +223,7 @@ describe('AdminReportService', () => {
     for (const read of [...Object.values(repo), ...Object.values(lookups)]) {
       expect(read).not.toHaveBeenCalled();
     }
+    expect(comments.commentCounts).not.toHaveBeenCalled();
   });
 
   it('opens course analytics with progress:read on that course only', async () => {
@@ -256,7 +260,7 @@ describe('AdminReportService', () => {
       {
         contentId: 'crs_1',
         contentType: 'course',
-        title: 'Wheel Throwing',
+        title: null,
         roleKey: 'instructor',
         roleName: 'Tutor',
       },
@@ -265,6 +269,9 @@ describe('AdminReportService', () => {
       id: 'ou_james',
       firstName: 'James',
     });
+    const reader = actorWith({ orgId: 'org_1', org: ['people:read', 'courses:read'] });
+    const titled = await svc.getStudent('ou_james', reader);
+    expect(titled.items[0]?.title).toBe('Wheel Throwing');
   });
 
   it('shows an invited student only the email on the invite', async () => {
@@ -299,6 +306,7 @@ describe('AdminReportService', () => {
       permissions: people,
       people: lookups,
       spaces,
+      comments,
       events,
       fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
     });
@@ -359,16 +367,38 @@ describe('AdminReportService', () => {
       people: ['ou_lucy', 'ou_tutor'],
       invitedTeam: ['ou_tutor'],
     });
-    await svc.listStudents({ ...PAGE, sort: 'lastActiveAt' }, admin);
+    await svc.listStudents({ ...PAGE, sort: 'lastActivityAt' }, admin);
     expect(vi.mocked(repo.listStudents).mock.lastCall?.[1]).not.toHaveProperty('people');
-    await svc.listStudents({ ...PAGE, sort: '-lastName' }, admin);
+    await svc.listStudents({ ...PAGE, sort: '-email' }, admin);
     expect(lookups.listOrgUserIds).toHaveBeenCalledWith('org_1', {
       search: undefined,
-      sort: '-lastName',
+      sort: '-email',
+    });
+    await svc.listStudents({ ...PAGE, sort: '-name' }, admin);
+    expect(lookups.listOrgUserIds).toHaveBeenLastCalledWith('org_1', {
+      search: undefined,
+      sort: '-firstName',
     });
   });
 
-  it('lists a community roster with access:read, each member team or not on that community', async () => {
+  it('lists grant candidates only with access:read, and 404s for a product that does not exist', async () => {
+    const { svc, repo } = build();
+    const people = actorWith({ orgId: 'org_1', org: ['people:read'] });
+    const granter = actorWith({ orgId: 'org_1', org: ['people:read', 'access:read'] });
+    await expect(svc.listStudents({ ...PAGE, withoutAccessTo: 'crs_1' }, people)).rejects.toThrow(
+      ForbiddenError,
+    );
+    expect(repo.listStudents).not.toHaveBeenCalled();
+    await expect(
+      svc.listStudents({ ...PAGE, withoutAccessTo: 'crs_1' }, granter),
+    ).resolves.toMatchObject({ total: 1 });
+    vi.mocked(repo.listStudents).mockResolvedValue(null);
+    await expect(svc.listStudents({ ...PAGE, withoutAccessTo: 'crs_9' }, granter)).rejects.toThrow(
+      NotFoundError,
+    );
+  });
+
+  it('lists the people who hold a community with access:read, each member team or not on that community', async () => {
     const { svc } = build();
     const page = await svc.communityMembers('cmy_1', PAGE, actorWith({ org: ['access:read'] }));
     expect(page?.rows.map(({ id, team, roleName }) => ({ id, team, roleName }))).toEqual([
@@ -405,23 +435,57 @@ describe('AdminReportService', () => {
     });
   });
 
-  it("lists a space's roster to a moderator of its community, leaving out who opens every space", async () => {
+  it('404s for members to place in a space that is not in the community', async () => {
     const { svc, repo } = build();
-    const moderator = actorWith({ orgId: 'org_1', content: { cmy_1: ['communities:moderate'] } });
-    const query = { ...PAGE, search: 'em', status: 'requested' as const };
-    await expect(svc.spaceRoster('cmy_1', 'spc_1', query, moderator)).resolves.toMatchObject({
-      total: 0,
+    vi.mocked(repo.spaceInCommunity).mockResolvedValue(false);
+    const reader = actorWith({ orgId: 'org_1', org: ['access:read'] });
+    await expect(
+      svc.communityMembers('cmy_1', { ...PAGE, notInSpace: 'spc_other' }, reader),
+    ).rejects.toThrow(NotFoundError);
+    expect(repo.spaceInCommunity).toHaveBeenCalledWith('org_1', 'cmy_1', 'spc_other');
+    expect(repo.communityMembers).not.toHaveBeenCalled();
+  });
+
+  it('sorts community members by name or email through organizations', async () => {
+    const { svc, lookups } = build();
+    const reader = actorWith({ orgId: 'org_1', org: ['access:read'] });
+    await svc.communityMembers('cmy_1', { ...PAGE, sort: '-email' }, reader);
+    expect(lookups.listOrgUserIds).toHaveBeenLastCalledWith('org_1', {
+      search: undefined,
+      sort: '-email',
     });
-    expect(repo.spaceRoster).toHaveBeenCalledWith('org_1', 'cmy_1', 'spc_1', {
-      ...query,
-      excluding: ['ou_emma'],
-      people: ['ou_emma'],
+  });
+
+  it("counts a course's learners per grant status and its comments per status, each part only for a caller who can read it", async () => {
+    const { svc, repo } = build();
+    const both = actorWith({
+      orgId: 'org_1',
+      content: { crs_1: ['progress:read', 'courses:moderate'] },
     });
-    await expect(svc.spaceRoster('cmy_2', 'spc_1', PAGE, moderator)).rejects.toThrow(
-      ForbiddenError,
-    );
-    vi.mocked(repo.spaceRoster).mockResolvedValue(null);
-    await expect(svc.spaceRoster('cmy_1', 'spc_x', PAGE, moderator)).rejects.toThrow(NotFoundError);
+    await expect(svc.courseSummary('crs_1', both)).resolves.toEqual({
+      learners: { active: 3, expired: 1, revoked: 0 },
+      comments: { pending: 2, published: 5, removed: 1, reported: 1 },
+    });
+    expect(repo.courseLearnerCounts).toHaveBeenCalledWith('org_1', 'crs_1');
+    expect(comments.commentCounts).toHaveBeenCalledWith('crs_1', both);
+    const tutor = actorWith({ orgId: 'org_1', content: { crs_1: ['progress:read'] } });
+    await expect(svc.courseSummary('crs_1', tutor)).resolves.toMatchObject({ comments: null });
+    const moderator = actorWith({ orgId: 'org_1', content: { crs_1: ['courses:moderate'] } });
+    await expect(svc.courseSummary('crs_1', moderator)).resolves.toMatchObject({
+      learners: null,
+    });
+    await expect(svc.courseSummary('crs_2', both)).rejects.toThrow(ForbiddenError);
+    vi.mocked(repo.courseLearnerCounts).mockResolvedValue(null);
+    await expect(svc.courseSummary('crs_1', both)).rejects.toThrow(NotFoundError);
+  });
+
+  it('counts the people with access to a download with access:read', async () => {
+    const { svc, repo } = build();
+    const reader = actorWith({ orgId: 'org_1', org: ['access:read'] });
+    await expect(svc.downloadSummary('dwn_1', reader)).resolves.toEqual({ people: 4 });
+    expect(repo.downloadAccessCount).toHaveBeenCalledWith('org_1', 'dwn_1');
+    vi.mocked(repo.downloadAccessCount).mockResolvedValue(null);
+    await expect(svc.downloadSummary('dwn_9', reader)).rejects.toThrow(NotFoundError);
   });
 
   it("lists a course's learners with progress:read on that course and refuses another course", async () => {
@@ -453,27 +517,47 @@ describe('AdminReportService', () => {
     });
   });
 
-  it("lists an event's attendees with events:read on it, with their source, date and avatar", async () => {
-    const { svc, repo } = build();
+  it("lists an event's attendees with events:read on it, each person with their email, source and date", async () => {
+    const { svc, repo, lookups } = build();
     const tom = actorWith({ orgId: 'org_1', content: { evn_1: ['events:read'] } });
     const page = await svc.eventAttendees('evn_1', PAGE, tom);
     expect(repo.eventAttendees).toHaveBeenCalledWith('org_1', 'evn_1', PAGE);
+    expect(lookups.listOrgUserIds).not.toHaveBeenCalled();
     expect(page.rows).toEqual([
       {
-        orgUserId: 'ou_james',
-        name: 'James',
-        avatarUrl: 'https://cdn.test/public/org_1/ou_james/ast_1',
+        person: {
+          id: 'ou_james',
+          firstName: 'James',
+          lastName: null,
+          email: 'james@example.com',
+          image: null,
+        },
         source: 'self',
         grantedAt: new Date('2026-05-01T09:00:00Z'),
       },
       {
-        orgUserId: 'ou_lucy',
-        name: 'A member',
-        avatarUrl: null,
+        person: {
+          id: 'ou_lucy',
+          firstName: null,
+          lastName: null,
+          email: 'lucy@invite.test',
+          image: null,
+        },
         source: 'bundle',
         grantedAt: new Date('2026-05-02T09:00:00Z'),
       },
     ]);
+    await svc.eventAttendees('evn_1', { ...PAGE, search: 'jam', sort: 'name' }, tom);
+    expect(lookups.listOrgUserIds).toHaveBeenCalledWith('org_1', {
+      search: 'jam',
+      sort: 'firstName',
+    });
+    expect(repo.eventAttendees).toHaveBeenLastCalledWith('org_1', 'evn_1', {
+      ...PAGE,
+      search: 'jam',
+      sort: 'name',
+      people: ['ou_james'],
+    });
     await expect(svc.eventAttendees('evn_2', PAGE, tom)).rejects.toThrow(ForbiddenError);
   });
 

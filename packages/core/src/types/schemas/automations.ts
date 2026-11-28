@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { isPublicHostname } from '../../shared/network.js';
-import { domainEventSchema, idSchema, jsonRecordSchema } from './shared.js';
+import { domainEventSchema, idSchema, jsonRecordSchema, sortSchema } from './shared.js';
 
 export const MAX_AUTOMATION_TRIGGERS = 20;
 export const MAX_AUTOMATION_ACTIONS = 20;
@@ -59,19 +59,42 @@ export const updateAutomationInputSchema = createAutomationInputSchema.partial()
 });
 export type UpdateAutomationInput = z.infer<typeof updateAutomationInputSchema>;
 
+export const automationSortSchema = sortSchema(['name', 'createdAt', 'updatedAt']);
+export type AutomationSort = z.infer<typeof automationSortSchema>;
+
 export const automationsQuerySchema = z
   .object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    search: z.string().optional(),
+    sort: automationSortSchema.optional(),
     kind: automationKindSchema.optional(),
   })
   .strict();
 export type AutomationsQuery = z.infer<typeof automationsQuerySchema>;
+
+export const webhookSortSchema = sortSchema(['url', 'createdAt', 'updatedAt']);
+export type WebhookSort = z.infer<typeof webhookSortSchema>;
+
+export const webhooksQuerySchema = z
+  .object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    search: z.string().optional(),
+    sort: webhookSortSchema.optional(),
+  })
+  .strict();
+export type WebhooksQuery = z.infer<typeof webhooksQuerySchema>;
+
+export const automationRunSortSchema = sortSchema(['startedAt', 'finishedAt', 'status']);
+export type AutomationRunSort = z.infer<typeof automationRunSortSchema>;
 
 export const automationRunsQuerySchema = z
   .object({
     page: z.number().int().min(1),
     pageSize: z.number().int().min(1),
     status: z.enum(['running', 'completed', 'failed']).optional(),
-    sort: z.string().optional(),
+    sort: automationRunSortSchema.optional(),
   })
   .strict();
 export type AutomationRunsQuery = z.infer<typeof automationRunsQuerySchema>;

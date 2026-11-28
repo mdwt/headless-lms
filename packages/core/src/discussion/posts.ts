@@ -16,8 +16,6 @@ import type {
   MemberUploadReader,
 } from '../assets/index.js';
 import type {
-  FlaggedComment,
-  FlaggedCommentView,
   Post,
   PostFlag,
   PostFlagResolution,
@@ -37,20 +35,18 @@ import type {
   AuthorProfileReader,
   CommunityAccess,
   CreatePostInput,
+  BookmarksQuery,
   FeedQuery,
-  PageQuery,
+  OwnPostsQuery,
   PostPatch,
   PostReactions,
   DiscussionRepository,
   PostService,
   DiscussionUnitOfWork,
-  CommunityModerationQueue,
-  SpaceModerationQueue,
   SpaceReader,
   UpdatePostInput,
   PublishedPost,
 } from './ports.js';
-import { MODERATION_QUEUE_LIMIT } from './ports.js';
 import type { Page, ReactionEmoji } from './types.js';
 
 export type PostServiceParams = {
@@ -692,7 +688,7 @@ export class PostServiceImpl implements PostService {
 
   async memberFeed(
     communityId: string,
-    query: Pick<FeedQuery, 'page' | 'pageSize'>,
+    query: Omit<FeedQuery, 'topicId'>,
     actor: Actor,
   ): Promise<Page<PostView>> {
     const orgId = actor.orgId;
@@ -714,7 +710,7 @@ export class PostServiceImpl implements PostService {
     return this.access.openSpaceIds(communityId, actor);
   }
 
-  async listOwn(communityId: string, query: PageQuery, actor: Actor): Promise<Page<PostView>> {
+  async listOwn(communityId: string, query: OwnPostsQuery, actor: Actor): Promise<Page<PostView>> {
     const orgId = actor.orgId;
     const spaceIds = await this.openSpaceIdsIn(actor, communityId);
     const page = await this.repo.listPostsByAuthor(orgId, actor.id, spaceIds, query);
@@ -724,7 +720,7 @@ export class PostServiceImpl implements PostService {
 
   async listBookmarked(
     communityId: string,
-    query: PageQuery,
+    query: BookmarksQuery,
     actor: Actor,
   ): Promise<Page<PostView>> {
     const orgId = actor.orgId;
@@ -743,136 +739,22 @@ export class PostServiceImpl implements PostService {
     return this.viewOf(actor, post);
   }
 
-  async moderationQueue(
+  async moderationPosts(
     communityId: string,
-    spaceId: string,
+    postIds: string[],
     actor: Actor,
-  ): Promise<SpaceModerationQueue> {
-    const orgId = actor.orgId;
-    const space = await this.requireOpen(actor, spaceId, communityId);
-    if (!actor.permissions.has('communities:moderate', space.communityId)) {
-      this.logger.warn('space queue refused — not a moderator', {
-        orgId,
-        communityId,
-        spaceId,
-        actorId: actor.id,
-      });
+  ): Promise<PostView[]> {
+    if (!this.moderates(actor.permissions, communityId)) {
       throw new ForbiddenError('You need communities:moderate');
     }
-    const queue = await this.queueOf(actor, space.communityId, [spaceId]);
-    this.logger.debug('space queue read', {
-      orgId,
-      spaceId,
-      pending: queue.pending.length,
-      flags: queue.flags.length,
-      commentFlags: queue.commentFlags.length,
-    });
-    return queue;
-  }
-
-  async communityModerationQueue(
-    communityId: string,
-    actor: Actor,
-    limit: number = MODERATION_QUEUE_LIMIT,
-  ): Promise<CommunityModerationQueue> {
-    const orgId = actor.orgId;
-    if (!actor.permissions.has('communities:moderate', communityId)) {
-      this.logger.warn('community queue refused — not a moderator', {
-        orgId,
-        communityId,
-        actorId: actor.id,
-      });
-      throw new ForbiddenError('You need communities:moderate');
-    }
-    const spaceIds = await this.openSpaceIdsIn(actor, communityId);
-    if (spaceIds.length === 0) {
-      return { pending: [], flags: [], flaggedPosts: [], commentFlags: [], counts: [] };
-    }
-    const [queue, pending, flaggedPosts, flaggedComments] = await Promise.all([
-      this.queueOf(
-        actor,
-        communityId,
-        spaceIds,
-        Math.min(Math.max(1, limit), MODERATION_QUEUE_LIMIT),
-      ),
-      this.repo.pendingPostCounts(orgId, spaceIds),
-      this.repo.flaggedPostCounts(orgId, spaceIds),
-      this.repo.flaggedCommentCounts(orgId, spaceIds),
-    ]);
-    this.logger.debug('community queue read', {
-      orgId,
-      communityId,
-      spaces: spaceIds.length,
-      pending: queue.pending.length,
-      flags: queue.flags.length,
-      commentFlags: queue.commentFlags.length,
-    });
-    return {
-      ...queue,
-      counts: spaceIds.map((spaceId) => ({
-        spaceId,
-        pending: pending[spaceId] ?? 0,
-        flaggedPosts: flaggedPosts[spaceId] ?? 0,
-        flaggedComments: flaggedComments[spaceId] ?? 0,
-      })),
-    };
-  }
-
-  private async queueOf(
-    actor: Actor,
-    communityId: string,
-    spaceIds: string[],
-    limit: number = MODERATION_QUEUE_LIMIT,
-  ): Promise<SpaceModerationQueue> {
-    const orgId = actor.orgId;
-    const [pending, flags, openCommentFlags] = await Promise.all([
-      this.repo.listPendingPosts(orgId, spaceIds, limit),
-      this.repo.listOpenPostFlags(orgId, spaceIds, limit),
-      this.repo.listOpenCommentFlagsForSpaces(orgId, spaceIds, limit),
-    ]);
-    const flaggedPostIds = [...new Set(flags.map((flag) => flag.postId))];
-    const flagged =
-      flaggedPostIds.length > 0 ? await this.repo.findPosts(orgId, flaggedPostIds) : [];
-    const [pendingViews, flaggedViews, commentFlags] = await Promise.all([
-      this.viewsOf(actor, pending),
-      this.viewsOf(actor, flagged),
-      this.flaggedCommentViews(actor, communityId, openCommentFlags),
-    ]);
-    return { pending: pendingViews, flags, flaggedPosts: flaggedViews, commentFlags };
-  }
-
-  private async flaggedCommentViews(
-    actor: Actor,
-    communityId: string,
-    flags: FlaggedComment[],
-  ): Promise<FlaggedCommentView[]> {
-    if (flags.length === 0) {
+    if (postIds.length === 0) {
       return [];
     }
-    const orgId = actor.orgId;
-    const authorIds = [...new Set(flags.map((flag) => flag.comment.orgUserId))];
-    const [records, permissions] = await Promise.all([
-      authorsById(this.profiles, orgId, authorIds),
-      this.authors.permissionsOfMany(orgId, authorIds),
-    ]);
-    return flags.map((flag) => {
-      const record = records[flag.comment.orgUserId];
-      if (!record) {
-        throw new NotFoundError('Member', flag.comment.orgUserId);
-      }
-      return {
-        ...flag,
-        comment: {
-          ...flag.comment,
-          author: authorView(
-            orgId,
-            record,
-            this.fileUrls,
-            teamBadge(permissions.get(flag.comment.orgUserId), communityId),
-          ),
-        },
-      };
-    });
+    const posts = await this.repo.findPosts(actor.orgId, [...new Set(postIds)]);
+    return this.viewsOf(
+      actor,
+      posts.filter((post) => post.communityId === communityId),
+    );
   }
 
   visible(postId: string, actor: Actor): Promise<{ post: Post; space: SpaceDetail }> {

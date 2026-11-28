@@ -1,6 +1,7 @@
 // Students resource schemas.
 import { z } from 'zod';
-import { ListQuery, paginated, OrgUserProfileSchema } from './shared.js';
+import { STUDENT_SORTS } from '@headless-lms/core/reporting/admin';
+import { ListQuery, paginated, OrgUserProfileSchema, sortSchema } from './shared.js';
 import { ItemRole } from './members.js';
 
 export const OrgUserStatus = z.enum(['invited', 'active']);
@@ -13,7 +14,7 @@ export const Student = OrgUserProfileSchema.extend({
   /** `invited` means an admin added them and they have not accepted yet. */
   status: OrgUserStatus,
   joinedAt: z.string(),
-  lastActiveAt: z.string().nullable(),
+  lastActivityAt: z.string().nullable(),
   items: z.array(ItemRole).describe('The roles they hold on content items.'),
 });
 export type Student = z.infer<typeof Student>;
@@ -41,10 +42,17 @@ export const StudentAnalytics = z.object({
 export type StudentAnalytics = z.infer<typeof StudentAnalytics>;
 
 export const StudentsQuery = ListQuery.extend({
+  sort: sortSchema(STUDENT_SORTS)
+    .optional()
+    .describe(
+      'Sort field, `-` for descending. Defaults to `name`. People without a name, and without activity on `lastActivityAt`, sort last.',
+    ),
   withoutAccessTo: z
     .string()
     .optional()
-    .describe('Only students without active access to this content, for a grant picker.'),
+    .describe(
+      'Only students without active access to this product, directly or through a bundle, for a grant picker. Needs `access:read`; 404 when the product does not exist.',
+    ),
 });
 export type StudentsQuery = z.infer<typeof StudentsQuery>;
 

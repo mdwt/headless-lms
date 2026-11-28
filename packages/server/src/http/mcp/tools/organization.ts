@@ -13,6 +13,8 @@ import {
   OrgUserIdParam,
   Organization,
   ResendInvite,
+  RoleHoldersPage,
+  RoleHoldersQuery,
   RoleKeyParam,
   SetRole,
   UpdateOrganization,
@@ -114,7 +116,7 @@ export const organizationTools: Tool[] = [
     name: 'list_team',
     title: 'List team',
     description:
-      'Everyone with an org role other than Member or a role on a content item, invited people included.',
+      'Everyone with an org role other than Member or a role on a content item, invited people included, searched by name or email and sorted by name, email, role, status or join date.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
@@ -138,15 +140,15 @@ export const organizationTools: Tool[] = [
   defineTool({
     name: 'list_roles_on_content',
     title: 'List roles on content',
-    description: 'The people with a role on one course, download, community or event.',
+    description:
+      'The people with a role on one course, download, community or event, each with the role and the person, paged, searched by name or email and sorted by name, email or role.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
-    input: ContentIdParam,
-    output: z.object({ roles: AssignmentList }),
-    call: async ({ contentId }, { container, caller }) => ({
-      roles: await container.organizations.listAssignmentsOn(contentId, caller.actor),
-    }),
+    input: RoleHoldersQuery.extend(ContentIdParam.shape),
+    output: RoleHoldersPage,
+    call: ({ contentId, ...query }, { container, caller }) =>
+      container.organizations.listAssignmentsOn(contentId, query, caller.actor),
   }),
   defineTool({
     name: 'set_org_role',

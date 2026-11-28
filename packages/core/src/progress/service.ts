@@ -118,37 +118,58 @@ export class ProgressServiceImpl implements ProgressService {
     }
     const modules = await this.content.listCourseModules(courseId, system);
     const courseActivities = await this.content.listCourseActivities(courseId, system);
+    const publishedIds = courseActivities
+      .filter((a) => isActivityPublished(a.settings))
+      .map((a) => a.id);
     return this.uow.run(async (scope) => {
       // Serializes concurrent reports for this student+course (locks are tx-scoped;
       // both racers lock in the same order, the loser waits and then sees committed state).
-      const lockIds = [
-        ...courseActivities.filter((a) => isActivityPublished(a.settings)).map((a) => a.id),
-        ...modules.map((m) => m.id),
-        courseId,
-      ];
-      await scope.progress.findByTargets(orgId, input.orgUserId, lockIds, { forUpdate: true });
+      const lockIds = [...publishedIds, ...modules.map((m) => m.id), courseId];
+      const locked = await scope.progress.findByTargets(orgId, input.orgUserId, lockIds, {
+        forUpdate: true,
+      });
       const events: NewProgressEvent[] = [];
-      let record = await this.ensureActivityRecord(orgId, input, scope, events);
+      const held = locked.find((r) => r.targetType === 'course' && r.targetId === courseId);
+      const courseRecord =
+        held ?? (await this.openCourseRecord(orgId, input.orgUserId, courseId, scope));
+      const ensured = await this.ensureActivityRecord(orgId, input, scope, events);
+      let record = ensured.record;
+      let touched = ensured.created;
       const state = mergeReports(record.position, input.reports);
       if (state.changed) {
         record = (await scope.progress.update(orgId, record.id, { position: state.map })) ?? record;
+        touched = true;
       }
-      if (!record.completedAt && completionSatisfied(activity.settings, state.claimed)) {
+      const completes =
+        !record.completedAt && completionSatisfied(activity.settings, state.claimed);
+      if (completes) {
         record =
           (await scope.progress.update(orgId, record.id, {
             completedAt: new Date(),
           })) ?? record;
         events.push(progressEvents.progressCompleted.make({ orgId, data: record }));
-        await this.completeContainers(
-          orgId,
-          input,
-          courseId,
-          modules,
-          courseActivities,
-          scope,
-          events,
-        );
-        this.logger.info('progress completed', { orgId, recordId: record.id });
+        touched = true;
+      }
+      const recount = completes || !held || held.completedActivities === null;
+      if (touched || recount) {
+        const done = recount ? await this.completedIn(orgId, input, publishedIds, scope) : null;
+        await scope.progress.update(orgId, courseRecord.id, {
+          lastActivityAt: new Date(),
+          ...(done ? { completedActivities: done.size } : {}),
+        });
+        if (completes && done) {
+          await this.completeContainers(
+            orgId,
+            input,
+            courseId,
+            modules,
+            courseActivities,
+            done,
+            scope,
+            events,
+          );
+          this.logger.info('progress completed', { orgId, recordId: record.id });
+        }
       }
       if (events.length > 0) {
         await scope.outbox.append(events);
@@ -157,12 +178,57 @@ export class ProgressServiceImpl implements ProgressService {
     });
   }
 
+  private async completedIn(
+    orgId: string,
+    input: Reporter,
+    activityIds: string[],
+    scope: ProgressWriteScope,
+  ): Promise<Set<string>> {
+    const records = await scope.progress.findByTargets(orgId, input.orgUserId, activityIds);
+    return new Set(
+      records.filter((r) => r.targetType === 'activity' && r.completedAt).map((r) => r.targetId),
+    );
+  }
+
+  private async openCourseRecord(
+    orgId: string,
+    orgUserId: string,
+    courseId: string,
+    scope: ProgressWriteScope,
+  ): Promise<ProgressRecord> {
+    const now = new Date();
+    const inserted = await scope.progress.insert(orgId, {
+      id: genId('progress'),
+      orgId,
+      orgUserId,
+      targetType: 'course',
+      targetId: courseId,
+      startedAt: now,
+      position: null,
+      completedAt: null,
+      completedActivities: 0,
+      lastActivityAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+    if (inserted) {
+      return inserted;
+    }
+    const [winner] = (
+      await scope.progress.findByTargets(orgId, orgUserId, [courseId], { forUpdate: true })
+    ).filter((r) => r.targetType === 'course');
+    if (!winner) {
+      throw new Error('course progress record vanished after insert conflict');
+    }
+    return winner;
+  }
+
   private async ensureActivityRecord(
     orgId: string,
     input: Reporter,
     scope: ProgressWriteScope,
     events: NewProgressEvent[],
-  ): Promise<ProgressRecord> {
+  ): Promise<{ record: ProgressRecord; created: boolean }> {
     const target: ProgressTarget = {
       orgUserId: input.orgUserId,
       targetType: 'activity',
@@ -170,7 +236,7 @@ export class ProgressServiceImpl implements ProgressService {
     };
     const existing = await scope.progress.findByTarget(orgId, target);
     if (existing) {
-      return existing;
+      return { record: existing, created: false };
     }
     const now = new Date();
     const record = await scope.progress.insert(orgId, {
@@ -182,6 +248,8 @@ export class ProgressServiceImpl implements ProgressService {
       startedAt: now,
       position: null,
       completedAt: null,
+      completedActivities: null,
+      lastActivityAt: null,
       createdAt: now,
       updatedAt: now,
     });
@@ -192,11 +260,11 @@ export class ProgressServiceImpl implements ProgressService {
       if (!winner) {
         throw new Error('progress record vanished after insert conflict');
       }
-      return winner;
+      return { record: winner, created: false };
     }
     events.push(progressEvents.progressStarted.make({ orgId, data: record }));
     this.logger.info('progress started', { orgId, recordId: record.id });
-    return record;
+    return { record, created: true };
   }
 
   /** After an activity completes: newly-complete containers get their records
@@ -207,6 +275,7 @@ export class ProgressServiceImpl implements ProgressService {
     courseId: string,
     modules: Module[],
     courseActivities: Activity[],
+    done: Set<string>,
     scope: ProgressWriteScope,
     events: NewProgressEvent[],
   ): Promise<void> {
@@ -216,10 +285,6 @@ export class ProgressServiceImpl implements ProgressService {
       activityIds: published.filter((a) => a.moduleId === m.id).map((a) => a.id),
     }));
     const allIds = byModule.flatMap((m) => m.activityIds);
-    const records = await scope.progress.findByTargets(orgId, input.orgUserId, allIds);
-    const done = new Set(
-      records.filter((r) => r.targetType === 'activity' && r.completedAt).map((r) => r.targetId),
-    );
     const containing = byModule.find((m) => m.activityIds.includes(input.activityId));
     if (containing && containing.activityIds.every((id) => done.has(id))) {
       await this.ensureContainerComplete(orgId, input, 'module', containing.id, scope, events);
@@ -253,6 +318,8 @@ export class ProgressServiceImpl implements ProgressService {
         startedAt: now,
         position: null,
         completedAt: now,
+        completedActivities: null,
+        lastActivityAt: null,
         createdAt: now,
         updatedAt: now,
       });
@@ -282,5 +349,24 @@ export class ProgressServiceImpl implements ProgressService {
 
   listByTargets(orgId: string, orgUserId: string, targetIds: string[]): Promise<ProgressRecord[]> {
     return this.repo.findByTargets(orgId, orgUserId, targetIds);
+  }
+
+  async recountCourse(orgId: string, courseId: string, completersOf?: string): Promise<void> {
+    const system = this.system.systemActor(orgId);
+    const course = await this.content.findCourse(courseId, system);
+    if (!course) {
+      return;
+    }
+    const activities = await this.content.listCourseActivities(courseId, system);
+    const publishedIds = activities.filter((a) => isActivityPublished(a.settings)).map((a) => a.id);
+    const recounted = await this.repo.recountCompletedActivities(
+      orgId,
+      courseId,
+      publishedIds,
+      completersOf,
+    );
+    if (recounted > 0) {
+      this.logger.info('course progress recounted', { orgId, courseId, recounted });
+    }
   }
 }

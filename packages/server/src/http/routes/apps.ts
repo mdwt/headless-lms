@@ -5,7 +5,8 @@ import type { Container } from '../../app/container.js';
 import {
   App,
   AppIdParam,
-  AppList,
+  AppsPage,
+  AppsQuery,
   AppLookup,
   CreateApp,
   UpdateApp,
@@ -48,9 +49,13 @@ export async function appsRoutes(app: FastifyInstance, container: Container): Pr
       tags,
       summary: "The organization's apps",
       description: `Requires \`organizations:read\`. An app is a frontend the organization runs on a domain; it serves courses, the community, or both. Links in emails, invites and calendar files use the domain of the app that serves what the link is about.`,
-      response: { 200: AppList, ...refusals(403) },
+      querystring: AppsQuery,
+      response: { 200: AppsPage, ...refusals(400, 403) },
     },
-    handler: async (req) => (await apps.list(await resolveActor(container, req))).map(appView),
+    handler: async (req) => {
+      const page = await apps.list(req.query, await resolveActor(container, req));
+      return { ...page, rows: page.rows.map(appView) };
+    },
   });
 
   r.route({

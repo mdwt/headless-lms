@@ -69,7 +69,7 @@ const container = {
     },
   },
   apps: {
-    list: record('listApps', [STORED]),
+    list: record('listApps', { rows: [STORED], total: 1, page: 1, pageSize: 20 }),
     create: record('createApp', STORED),
     update: record('updateApp', STORED),
     delete: record('deleteApp', undefined),
@@ -130,10 +130,18 @@ describe('the organization', () => {
 
 describe('app routes', () => {
   it('lists the apps without their organization id', async () => {
-    const res = await app.inject({ method: 'GET', url: APPS });
+    const res = await app.inject({ method: 'GET', url: `${APPS}?search=club&sort=-domain` });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual([CLUB]);
-    expect(calls).toEqual([['listApps']]);
+    expect(res.json()).toEqual({ rows: [CLUB], total: 1, page: 1, pageSize: 20 });
+    expect(calls).toEqual([
+      ['listApps', { page: 1, pageSize: 20, search: 'club', sort: '-domain' }],
+    ]);
+  });
+
+  it('refuses a sort key outside the apps list', async () => {
+    const res = await app.inject({ method: 'GET', url: `${APPS}?sort=createdAt` });
+    expect(res.statusCode).toBe(400);
+    expect(calls).toEqual([]);
   });
 
   it('creates an app, passing its domain on as an origin', async () => {

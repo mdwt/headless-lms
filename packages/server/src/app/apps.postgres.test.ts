@@ -202,7 +202,7 @@ describe.skipIf(!url)('apps and domains, end to end on Postgres', () => {
   it('starts an organization with no app, and generates its slug when none is sent', async () => {
     const res = await call('GET', '/api/apps', { as: sarah, origin: ADMIN });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual([]);
+    expect(res.json()).toEqual({ rows: [], total: 0, page: 1, pageSize: 20 });
 
     const oliver = new Person('Oliver');
     expect((await signUp(oliver, ADMIN)).statusCode).toBe(200);

@@ -11,6 +11,7 @@ import type {
   Page,
 } from "@headless-lms/core/types";
 import { assets } from "../schema/assets.js";
+import { parseSort } from "@headless-lms/core/schemas";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import type { DbExecutor } from "../client.js";
 import { ConflictError } from "@headless-lms/core/shared/errors";
@@ -92,22 +93,15 @@ export class DrizzleAssetsRepository implements AssetsRepository {
     }
     const where = and(...filters);
 
-    const orderBy = (() => {
-      if (!query.sort) {
-        return desc(assets.createdAt);
-      }
-      const descending = query.sort.startsWith("-");
-      const field = descending ? query.sort.slice(1) : query.sort;
-      const col = SORT_COLUMNS[field as keyof typeof SORT_COLUMNS] ?? assets.createdAt;
-      return descending ? desc(col) : asc(col);
-    })();
+    const { field, direction } = parseSort(query.sort ?? "-createdAt");
+    const order = direction === "desc" ? desc : asc;
 
     const offset = (query.page - 1) * query.pageSize;
     const rows = await this.db
       .select()
       .from(assets)
       .where(where)
-      .orderBy(orderBy)
+      .orderBy(order(SORT_COLUMNS[field]), order(assets.id))
       .limit(query.pageSize)
       .offset(offset);
 

@@ -115,7 +115,7 @@ function service(storedRoles: StoredOrgRole[] = []) {
     people: {} as IdentityService,
     content: () => ({
       contentTypeOf: async (_orgId, id) => content.get(id) ?? null,
-      listContent: async () => ({ rows: [], total: 0, page: 1, pageSize: 1 }),
+      listContentTitles: async () => [],
     }),
     images: { syncPublicImages: async () => {} },
     uow,

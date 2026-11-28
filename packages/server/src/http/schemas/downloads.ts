@@ -6,6 +6,7 @@ import { z } from 'zod';
 import {
   addDownloadAssetInputSchema,
   downloadFileSchema,
+  downloadSortSchema,
   downloadStatusSchema,
   downloadViewSchema,
   reorderDownloadAssetsInputSchema,
@@ -39,6 +40,7 @@ export const UpdateDownload = z.object({
 export type UpdateDownload = z.infer<typeof UpdateDownload>;
 
 export const DownloadsQuery = ListQuery.extend({
+  sort: downloadSortSchema.optional().describe('Default `-createdAt`'),
   status: DownloadStatus.optional(),
   category: z.string().trim().max(100).optional(),
 });
@@ -67,3 +69,11 @@ export const DownloadAssetParams = z.object({
   assetId: z.string(),
 });
 export type DownloadAssetParams = z.infer<typeof DownloadAssetParams>;
+
+export const DownloadSummary = z.object({
+  people: z
+    .number()
+    .int()
+    .describe('People with active access to the download, directly or through a bundle.'),
+});
+export type DownloadSummary = z.infer<typeof DownloadSummary>;

@@ -3,7 +3,8 @@
 // connect/reconnect, stored encrypted server-side, and never appear in any
 // response — responses carry configuration and state only.
 import { z } from 'zod';
-import { connectionSchema, jsonRecordSchema } from '@headless-lms/core/schemas';
+import { connectionSchema, connectionSortSchema, jsonRecordSchema } from '@headless-lms/core/schemas';
+import { ListQuery, paginated } from './shared.js';
 
 /** An action an integration can be invoked with; schemas are JSON Schema. */
 export const IntegrationActionInfo = z.object({
@@ -31,8 +32,13 @@ export type AvailableIntegrationsList = z.infer<typeof AvailableIntegrationsList
 export const Connection = connectionSchema.omit({ credentialRef: true });
 export type Connection = z.infer<typeof Connection>;
 
-export const ConnectionsList = z.array(Connection);
-export type ConnectionsList = z.infer<typeof ConnectionsList>;
+export const ConnectionsQuery = ListQuery.extend({
+  sort: connectionSortSchema.optional().describe('Default `integrationId`'),
+});
+export type ConnectionsQuery = z.infer<typeof ConnectionsQuery>;
+
+export const ConnectionsPage = paginated(Connection);
+export type ConnectionsPage = z.infer<typeof ConnectionsPage>;
 
 export const ConnectionIdParam = z.object({ id: z.string() });
 export type ConnectionIdParam = z.infer<typeof ConnectionIdParam>;

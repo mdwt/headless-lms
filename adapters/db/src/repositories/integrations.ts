@@ -1,7 +1,14 @@
 // integrations — Drizzle repository (implements the core outbound port).
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, count, desc, eq, type SQL } from "drizzle-orm";
 import type { DbExecutor } from "../client.js";
-import type { Connection, ConnectionsRepository } from "@headless-lms/core/integrations";
+import type {
+  Connection,
+  ConnectionsQuery,
+  ConnectionsRepository,
+  Page,
+} from "@headless-lms/core/integrations";
+import { parseSort } from "@headless-lms/core/schemas";
+import { contains } from "./contains.js";
 import { connections } from "../schema/integrations.js";
 import type { Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";
@@ -69,13 +76,35 @@ export class DrizzleConnectionsRepository implements ConnectionsRepository {
     return row ? toConnection(row) : null;
   }
 
-  async list(orgId: string): Promise<Connection[]> {
-    const rows = await this.db
-      .select()
-      .from(connections)
-      .where(eq(connections.orgId, orgId))
-      .orderBy(asc(connections.integrationId));
-    return rows.map(toConnection);
+  async list(orgId: string, query: ConnectionsQuery): Promise<Page<Connection>> {
+    const conditions: SQL[] = [eq(connections.orgId, orgId)];
+    const search = query.search?.trim();
+    if (search) {
+      conditions.push(contains(connections.integrationId, search));
+    }
+    const where = and(...conditions);
+    const { field, direction } = parseSort(query.sort ?? "integrationId");
+    const order = direction === "desc" ? desc : asc;
+    const column = {
+      integrationId: connections.integrationId,
+      createdAt: connections.createdAt,
+    }[field];
+    const [rows, [totalRow]] = await Promise.all([
+      this.db
+        .select()
+        .from(connections)
+        .where(where)
+        .orderBy(order(column), order(connections.id))
+        .limit(query.pageSize)
+        .offset((query.page - 1) * query.pageSize),
+      this.db.select({ value: count() }).from(connections).where(where),
+    ]);
+    return {
+      rows: rows.map(toConnection),
+      total: totalRow?.value ?? 0,
+      page: query.page,
+      pageSize: query.pageSize,
+    };
   }
 
   async update(

@@ -14,6 +14,9 @@ import type {
   MembersQuery,
   OrgUserIdsQuery,
   Page,
+  RoleHolderSortField,
+  RoleHoldersQuery,
+  TeamSortField,
   RoleView,
   UpdateRoleInput,
   ViewerPermissions,
@@ -23,6 +26,7 @@ import type { Actor, EffectivePermissions } from '../shared/actor.js';
 import type {
   ApiKeySummary,
   App,
+  AppsQuery,
   UpdateAppInput,
   ConnectedApp,
   ContentType,
@@ -162,7 +166,11 @@ export interface OrganizationService {
 
   listTeam(query: MembersQuery, actor: Actor): Promise<Page<Member>>;
   listAssignments(orgUserId: string, actor: Actor): Promise<AssignmentView[]>;
-  listAssignmentsOn(contentId: string, actor: Actor): Promise<RoleHolder[]>;
+  listAssignmentsOn(
+    contentId: string,
+    query: RoleHoldersQuery,
+    actor: Actor,
+  ): Promise<Page<RoleHolder>>;
   setOrgRole(orgUserId: string, roleKey: string, actor: Actor): Promise<AssignmentView[]>;
   assignRole(
     orgUserId: string,
@@ -238,11 +246,27 @@ export interface TeamRow {
   items: { contentId: string; contentType: ContentType; roleKey: string }[];
 }
 
-export interface TeamQuery {
+export interface RoleHoldersPageQuery {
+  page: number;
+  pageSize: number;
+  sort: { field: RoleHolderSortField; direction: 'asc' | 'desc' };
+  people?: string[] | undefined;
+  roleNames: { key: string; name: string }[];
+}
+
+export interface TeamScope {
   memberRoleKey: string;
   invited: { orgUserId: string; roleKey: string }[];
   roleKey?: string | undefined;
   status?: OrgUserStatus | undefined;
+}
+
+export interface TeamQuery extends TeamScope {
+  page: number;
+  pageSize: number;
+  sort: { field: TeamSortField; direction: 'asc' | 'desc' };
+  people?: string[] | undefined;
+  roleNames: { key: string; name: string }[];
 }
 
 export interface OrganizationsWriteScope {
@@ -304,13 +328,16 @@ export interface OrganizationsRepository {
   findOrgUsersByUser(userId: string): Promise<OrgUser[]>;
   createApp(app: App): Promise<App>;
   listApps(orgId: string): Promise<App[]>;
+  listAppPage(orgId: string, query: AppsQuery): Promise<Page<App>>;
   findAppByDomain(domain: string): Promise<App | null>;
   updateApp(orgId: string, id: string, patch: UpdateAppInput): Promise<App | null>;
   deleteApp(orgId: string, id: string): Promise<App | null>;
   findOrgUserById(orgId: string, id: string): Promise<OrgUser | null>;
   findOrgUsersByIds(orgId: string, ids: string[]): Promise<OrgUser[]>;
   findOrgUsers(orgId: string, filter: OrgUsersQuery): Promise<OrgUser[]>;
-  findTeam(orgId: string, query: TeamQuery): Promise<TeamRow[]>;
+  findTeam(orgId: string, query: TeamQuery): Promise<Page<TeamRow>>;
+  findTeamOrgUsers(orgId: string, scope: TeamScope): Promise<OrgUser[]>;
+  findPendingTeamInvites(orgId: string, memberRoleKey: string): Promise<Invite[]>;
   createOrgUser(input: CreateOrgUserInput): Promise<OrgUser>;
   updateOrgUser(orgId: string, id: string, patch: UpdateOrgUserInput): Promise<OrgUser | null>;
   deleteOrgUser(orgId: string, id: string): Promise<OrgUser | null>;
@@ -321,7 +348,12 @@ export interface OrganizationsRepository {
   deleteStoredRole(orgId: string, key: string): Promise<boolean>;
   assignmentsOf(orgId: string, orgUserId: string): Promise<RoleAssignment[]>;
   assignmentsOfMany(orgId: string, orgUserIds: string[]): Promise<Map<string, AssignmentRow[]>>;
-  holdersOn(orgId: string, contentId: string): Promise<RoleAssignment[]>;
+  holdersOn(
+    orgId: string,
+    contentId: string,
+    query: RoleHoldersPageQuery,
+  ): Promise<Page<RoleAssignment>>;
+  holderOrgUsersOn(orgId: string, contentId: string): Promise<OrgUser[]>;
   holdersOf(orgId: string, roleKeys: string[], contentId?: string): Promise<string[]>;
   setOrgRole(
     orgId: string,
@@ -360,7 +392,7 @@ export interface GrantReader {
   ): Promise<string[]>;
 }
 
-export type ContentItemReader = Pick<ContentServicePort, 'listContent' | 'contentTypeOf'>;
+export type ContentItemReader = Pick<ContentServicePort, 'listContentTitles' | 'contentTypeOf'>;
 
 export type AuthOrganization = Pick<Organization, 'id' | 'name' | 'slug' | 'createdAt'>;
 

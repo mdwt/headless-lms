@@ -16,61 +16,6 @@ function capture(rows: unknown[][] = []) {
   };
 }
 
-const at = "2026-01-01T00:00:00.000Z";
-
-describe("DrizzleDiscussionRepository.listOpenFlagsForSpaces", () => {
-  it("serves each open flag on the spaces with the flagged comment and its space", async () => {
-    const { repo, statements } = capture([
-      [
-        "org1",
-        "crp_1",
-        "cmt_1",
-        "ou_reporter",
-        "spam",
-        null,
-        null,
-        null,
-        at,
-        at,
-        "cmt_1",
-        "pst_1",
-        "spc_1",
-        "Buy now",
-        "ou_author",
-        "published",
-      ],
-    ]);
-    const flags = await repo.listOpenCommentFlagsForSpaces("org1", ["spc_1"], 100);
-    expect(flags).toEqual([
-      {
-        id: "crp_1",
-        orgId: "org1",
-        commentId: "cmt_1",
-        orgUserId: "ou_reporter",
-        reason: "spam",
-        resolvedAt: null,
-        resolution: null,
-        resolvedBy: null,
-        createdAt: new Date(at),
-        updatedAt: new Date(at),
-        comment: {
-          id: "cmt_1",
-          postId: "pst_1",
-          spaceId: "spc_1",
-          body: "Buy now",
-          orgUserId: "ou_author",
-          status: "published",
-        },
-      },
-    ]);
-    expect(statements).toHaveLength(1);
-    expect(statements[0]?.text).toMatch(
-      /^select "comment_flags"\."org_id", "comment_flags"\."id", .*"comments"\."id", "posts"\."id", "posts"\."space_id", "comments"\."body", "comments"\."org_user_id", "comments"\."status" from "comment_flags" inner join "comments" on .* inner join "posts" on .* where \("comment_flags"\."org_id" = \$\d+ and "comment_flags"\."id" in \([^]*row_number\(\) over \(partition by p\.space_id order by f\.created_at, f\.id\)[^]*p\.space_id in \(\$\d+\) and f\.resolved_at is null[^]*ranked\.rank <= \$\d+[^]*\)\) order by "comment_flags"\."created_at" asc, "comment_flags"\."id" asc$/,
-    );
-    expect(statements[0]?.params).toEqual(["org1", "org1", "spc_1", 100]);
-  });
-});
-
 describe("DrizzleDiscussionRepository.publishedCommentCounts", () => {
   it("counts published comments per post for the whole page in one query", async () => {
     const { repo, statements } = capture([
@@ -170,7 +115,7 @@ describe("DrizzleDiscussionRepository.listComments", () => {
   it("sorts by the activity titles passed in", async () => {
     const { repo, statements } = capture();
     await repo.listComments("org1", { ...query, sort: "-activityTitle" }, { act_1: "Welcome" });
-    expect(statements[0]?.text).toContain('order by scope.title desc, "comments"."id" asc');
+    expect(statements[0]?.text).toContain('order by scope.title desc, "comments"."id" desc');
   });
 
   it("reads nothing when no activity is in scope", async () => {
@@ -180,7 +125,6 @@ describe("DrizzleDiscussionRepository.listComments", () => {
       total: 0,
       page: 1,
       pageSize: 20,
-      counts: { pending: 0, published: 0, removed: 0, reported: 0 },
     });
     expect(statements).toEqual([]);
   });

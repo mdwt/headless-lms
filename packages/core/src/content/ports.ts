@@ -4,7 +4,7 @@ import type {
   ActivityView,
   Bundle,
   BundleItem,
-  BundleListItem,
+  BundleItemView,
   Community,
   CommunityStatus,
   CommunityView,
@@ -26,6 +26,7 @@ import type {
   EventStatus,
   EventView,
   Module,
+  OutlineModule,
   SaveActivityInput,
   Space,
   SpaceDetail,
@@ -45,8 +46,6 @@ import type {
   ListBundlesQuery,
   ListCommunitiesQuery,
   ListCoursesQuery,
-  ListContentQuery,
-  ContentListItem,
   ListDownloadsQuery,
   Page,
   PatchCommunitySettingsInput,
@@ -184,7 +183,6 @@ export interface CommunitiesService extends CommunityReader {
 
 export interface CourseManagementService {
   listCourses(query: ListCoursesQuery, actor: Actor): Promise<Page<CourseView>>;
-  listContent(query: ListContentQuery, actor: Actor): Promise<Page<ContentListItem>>;
   getCourse(id: string, actor: Actor): Promise<CourseView>;
   findCourse(id: string, actor: Actor): Promise<CourseView | null>;
   createCourse(input: CreateCourseInput, actor: Actor): Promise<CourseView>;
@@ -202,12 +200,17 @@ export interface CourseManagementService {
   listCourseModules(courseId: string, actor: Actor): Promise<Module[]>;
   listCourseActivities(courseId: string, actor: Actor): Promise<Activity[]>;
   listCourseActivityViews(courseId: string, actor: Actor): Promise<ActivityView[]>;
+  listActivityViews(
+    courseId: string,
+    query: { page: number; pageSize: number },
+    actor: Actor,
+  ): Promise<Page<ActivityView>>;
   getActivityView(courseId: string, activityId: string, actor: Actor): Promise<ActivityView>;
-  listCourseActivityOutline(
+  getCourseOutline(
     courseId: string,
     settingsKeys: string[],
     actor: Actor,
-  ): Promise<Activity[]>;
+  ): Promise<OutlineModule[]>;
   listActivityOutline(
     filter: { courseIds?: string[]; ids?: string[] },
     settingsKeys: string[],
@@ -304,7 +307,7 @@ export interface EventsService {
 export type EventPatch = Omit<UpdateEventInput, 'status' | 'settings'> & { status?: EventStatus };
 
 export interface BundlesService {
-  listBundles(query: ListBundlesQuery, actor: Actor): Promise<Page<BundleListItem>>;
+  listBundles(query: ListBundlesQuery, actor: Actor): Promise<Page<Bundle>>;
   getBundle(id: string, actor: Actor): Promise<Bundle>;
   findBundle(id: string, actor: Actor): Promise<Bundle | null>;
   /** Bundle and its initial items are created together, or not at all.
@@ -315,7 +318,11 @@ export interface BundlesService {
   /** @throws NotFoundError when no bundle with this id exists in the org. */
   deleteBundle(id: string, actor: Actor): Promise<void>;
 
-  listBundleItems(bundleId: string, actor: Actor): Promise<BundleItem[]>;
+  listBundleItems(
+    bundleId: string,
+    query: { page: number; pageSize: number },
+    actor: Actor,
+  ): Promise<Page<BundleItemView>>;
   /** @throws NotFoundError when the bundle — or the content — does not exist in the org. */
   addBundleItem(bundleId: string, contentId: string, actor: Actor): Promise<BundleItem[]>;
   /** @throws NotFoundError when no bundle with this id exists in the org. */
@@ -336,11 +343,6 @@ export interface ContentRepository {
     patch: Record<string, unknown>,
   ): Promise<Record<string, unknown>>;
   listCourses(orgId: string, query: ListCoursesQuery, ids?: string[]): Promise<Page<Course>>;
-  listContent(
-    orgId: string,
-    query: ListContentQuery,
-    scopes: { type: ContentType; ids?: string[] }[],
-  ): Promise<Page<ContentListItem>>;
   findCourseById(orgId: string, id: string): Promise<Course | null>;
   createCourse(orgId: string, input: CreateCourseInput, slug: string): Promise<Course>;
   updateCourse(orgId: string, id: string, patch: UpdateCourseInput): Promise<Course | null>;
@@ -357,6 +359,11 @@ export interface ContentRepository {
     courseId: string,
     settingsKeys?: string[],
   ): Promise<Activity[]>;
+  listActivityPage(
+    orgId: string,
+    courseId: string,
+    query: { page: number; pageSize: number },
+  ): Promise<Page<Activity>>;
   listActivities(
     orgId: string,
     filter: { courseIds?: string[]; ids?: string[] },
@@ -365,7 +372,7 @@ export interface ContentRepository {
   listActivityAssetsForCourse(
     orgId: string,
     courseId: string,
-    activityId?: string,
+    activityIds?: string[],
   ): Promise<ActivityAsset[]>;
   findActivity(orgId: string, activityId: string): Promise<Activity | null>;
   findModule(orgId: string, moduleId: string): Promise<Module | null>;
@@ -443,13 +450,18 @@ export interface ContentRepository {
   ): Promise<EventAsset[]>;
   reorderEventAssets(orgId: string, eventId: string, assetIds: string[]): Promise<EventAsset[]>;
 
-  listBundles(orgId: string, query: ListBundlesQuery): Promise<Page<BundleListItem>>;
+  listBundles(orgId: string, query: ListBundlesQuery): Promise<Page<Bundle>>;
   findBundleById(orgId: string, id: string): Promise<Bundle | null>;
   createBundle(orgId: string, input: CreateBundleInput): Promise<Bundle>;
   updateBundle(orgId: string, id: string, patch: UpdateBundleInput): Promise<Bundle | null>;
   deleteBundle(orgId: string, id: string): Promise<boolean>;
 
   listBundleItems(orgId: string, bundleId: string): Promise<BundleItem[]>;
+  listBundleItemPage(
+    orgId: string,
+    bundleId: string,
+    query: { page: number; pageSize: number },
+  ): Promise<Page<BundleItemView>>;
   findBundleItems(
     orgId: string,
     query: { bundleIds?: string[]; contentIds?: string[] },

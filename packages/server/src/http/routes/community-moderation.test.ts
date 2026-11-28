@@ -74,10 +74,24 @@ const container = {
   },
   entitlements: {
     listSpaceMembers: record('listSpaceMembers', () => ({
-      rows: [spaceMember],
+      rows: [
+        {
+          ...spaceMember,
+          person: {
+            id: 'ou_sarah',
+            firstName: 'Sarah',
+            lastName: 'Jones',
+            email: 'sarah@example.com',
+            image: null,
+          },
+        },
+      ],
       total: 1,
       page: 2,
       pageSize: 10,
+    })),
+    spaceSummary: record('spaceSummary', () => ({
+      members: { requested: 2, invited: 1, active: 7, revoked: 0 },
     })),
     addSpaceMember: record('addSpaceMember', () => spaceMember),
     invite: record('invite', () => spaceMember),
@@ -85,20 +99,16 @@ const container = {
     decline: record('decline', () => spaceMember),
     remove: record('removeSpaceMember', () => spaceMember),
   },
+  moderation: {
+    listItems: record('listItems', () => ({ rows: [], total: 0, page: 1, pageSize: 20 })),
+    communitySummary: record('communitySummary', () => ({
+      moderation: {
+        spaces: [{ spaceId: 'spc_1', pendingPosts: 3, flaggedPosts: 1, flaggedComments: 0 }],
+        flaggedMessages: 2,
+      },
+    })),
+  },
   posts: {
-    moderationQueue: record('moderationQueue', () => ({
-      pending: [],
-      flags: [],
-      flaggedPosts: [],
-      commentFlags: [],
-    })),
-    communityModerationQueue: record('communityModerationQueue', () => ({
-      pending: [],
-      flags: [],
-      flaggedPosts: [],
-      commentFlags: [],
-      counts: [{ spaceId: 'spc_1', pending: 3, flaggedPosts: 1, flaggedComments: 0 }],
-    })),
     resolveFlags: record('resolvePostFlags', () => undefined),
   },
   discussion: { resolveReports: record('resolveReports', () => undefined) },
@@ -172,7 +182,7 @@ describe('community moderation routes', () => {
   it('refuses a sort it does not apply', async () => {
     const res = await app.inject({
       method: 'GET',
-      url: '/api/communities/cmy_1/members?sort=email',
+      url: '/api/communities/cmy_1/members?sort=firstName',
     });
     expect(res.statusCode).toBe(400);
   });
@@ -180,11 +190,37 @@ describe('community moderation routes', () => {
   it('manages space membership as the caller', async () => {
     const list = await app.inject({
       method: 'GET',
-      url: '/api/communities/cmy_1/spaces/spc_1/members?page=2&pageSize=10',
+      url: '/api/communities/cmy_1/spaces/spc_1/members?page=2&pageSize=10&status=requested&search=sar&sort=-name',
     });
     expect(list.statusCode).toBe(200);
-    expect(list.json()).toMatchObject({ total: 1, page: 2, pageSize: 10 });
-    expect(last('listSpaceMembers')).toEqual(['cmy_1', 'spc_1', { page: 2, pageSize: 10 }, EMMA]);
+    expect(list.json()).toMatchObject({
+      total: 1,
+      page: 2,
+      pageSize: 10,
+      rows: [{ id: 'spm_1', person: { id: 'ou_sarah', email: 'sarah@example.com' } }],
+    });
+    expect(last('listSpaceMembers')).toEqual([
+      'cmy_1',
+      'spc_1',
+      { page: 2, pageSize: 10, status: 'requested', search: 'sar', sort: '-name' },
+      EMMA,
+    ]);
+    for (const query of ['sort=firstName', 'status=pending', 'limit=5']) {
+      const refused = await app.inject({
+        method: 'GET',
+        url: `/api/communities/cmy_1/spaces/spc_1/members?${query}`,
+      });
+      expect(refused.statusCode, query).toBe(400);
+    }
+    const summary = await app.inject({
+      method: 'GET',
+      url: '/api/communities/cmy_1/spaces/spc_1/summary',
+    });
+    expect(summary.statusCode).toBe(200);
+    expect(summary.json()).toEqual({
+      members: { requested: 2, invited: 1, active: 7, revoked: 0 },
+    });
+    expect(last('spaceSummary')).toEqual(['cmy_1', 'spc_1', EMMA]);
     for (const [path, method] of [
       ['members', 'addSpaceMember'],
       ['invites', 'invite'],
@@ -211,13 +247,7 @@ describe('community moderation routes', () => {
     }
   });
 
-  it('passes the community of the path to the queue and every flag resolution', async () => {
-    const queue = await app.inject({
-      method: 'GET',
-      url: '/api/communities/cmy_1/spaces/spc_1/queue',
-    });
-    expect(queue.statusCode).toBe(200);
-    expect(last('moderationQueue')).toEqual(['cmy_1', 'spc_1', EMMA]);
+  it('passes the community of the path to every flag resolution', async () => {
     const post = await app.inject({
       method: 'POST',
       url: '/api/communities/cmy_1/posts/pst_1/flags/resolve',
@@ -239,26 +269,49 @@ describe('community moderation routes', () => {
     expect(last('resolveMessageFlags')).toEqual(['msg_1', 'dismissed', 'cmy_1', EMMA]);
   });
 
-  it("serves the whole community's queue with each space's counts", async () => {
-    const res = await app.inject({ method: 'GET', url: '/api/communities/cmy_1/queue' });
-    expect(res.statusCode).toBe(200);
-    expect(res.json().counts).toEqual([
-      { spaceId: 'spc_1', pending: 3, flaggedPosts: 1, flaggedComments: 0 },
-    ]);
-    expect(last('communityModerationQueue')).toEqual(['cmy_1', EMMA, 100]);
-    const limited = await app.inject({
+  it('pages the moderation items of a community, filtered and sorted', async () => {
+    const res = await app.inject({
       method: 'GET',
-      url: '/api/communities/cmy_1/queue?limit=20',
+      url: '/api/communities/cmy_1/moderation-items?spaceId=spc_1&kind=pending_post&search=sale&sort=-createdAt',
     });
-    expect(limited.statusCode).toBe(200);
-    expect(last('communityModerationQueue')).toEqual(['cmy_1', EMMA, 20]);
-    for (const limit of ['0', '101']) {
+    expect(res.statusCode).toBe(200);
+    expect(last('listItems')).toEqual([
+      'cmy_1',
+      {
+        page: 1,
+        pageSize: 20,
+        spaceId: 'spc_1',
+        kind: 'pending_post',
+        search: 'sale',
+        sort: '-createdAt',
+      },
+      EMMA,
+    ]);
+    for (const query of ['sort=updatedAt', 'kind=pending', 'limit=20']) {
       const refused = await app.inject({
         method: 'GET',
-        url: `/api/communities/cmy_1/queue?limit=${limit}`,
+        url: `/api/communities/cmy_1/moderation-items?${query}`,
       });
-      expect(refused.statusCode, limit).toBe(400);
+      expect(refused.statusCode, query).toBe(400);
     }
+    for (const url of [
+      '/api/communities/cmy_1/queue',
+      '/api/communities/cmy_1/spaces/spc_1/queue',
+    ]) {
+      expect((await app.inject({ method: 'GET', url })).statusCode, url).toBe(404);
+    }
+  });
+
+  it("summarizes the community's moderation items per space and kind", async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/communities/cmy_1/summary' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      moderation: {
+        spaces: [{ spaceId: 'spc_1', pendingPosts: 3, flaggedPosts: 1, flaggedComments: 0 }],
+        flaggedMessages: 2,
+      },
+    });
+    expect(last('communitySummary')).toEqual(['cmy_1', EMMA]);
   });
 
   it('refuses a person who is not an active member of the organization', async () => {

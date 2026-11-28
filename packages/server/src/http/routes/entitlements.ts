@@ -27,9 +27,9 @@ export async function entitlementsRoutes(
       operationId: 'listEntitlements',
       tags: ['Entitlements'],
       summary: 'List entitlements',
-      description: `Requires one of \`access:read\`, \`progress:read\`. \`access:read\` lists every grant; \`progress:read\` on a course lists that course's grants when \`contentId\` names it. Holder names and email need \`people:read\`, or \`progress:read\` on the course; an invited holder shows only the email of the organization's invite.`,
+      description: `Requires one of \`access:read\`, \`progress:read\`. \`access:read\` lists every grant; \`progress:read\` on a course lists that course's grants when \`contentId\` names it. Each grant carries its holder as \`person\` and what it opens as \`target\`. Holder names and email need \`people:read\`, or \`progress:read\` on the course; an invited holder shows only the email of the organization's invite. The target's title is null when the caller cannot read that product or bundle. Searched by holder name or email and target title. 400 for an unknown sort.`,
       querystring: EntitlementsQuery,
-      response: { 200: EntitlementsPage, ...refusals(403) },
+      response: { 200: EntitlementsPage, ...refusals(400, 403) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);

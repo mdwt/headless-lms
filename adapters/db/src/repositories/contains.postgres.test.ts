@@ -48,7 +48,7 @@ describe.skipIf(!url)("content search on Postgres", () => {
   it("matches '%' and '_' in a content search literally", async () => {
     const listed = async (search: string) =>
       (
-        await content.listContent(org, { page: 1, pageSize: 20, search }, [{ type: "course" }])
+        await content.listCourses(org, { page: 1, pageSize: 20, search, sort: "createdAt" })
       ).rows.map((row) => row.id);
     const titled = async (search: string) =>
       (await content.listContentTitles(org, { search })).map((row) => row.id);

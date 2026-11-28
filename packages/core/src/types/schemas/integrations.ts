@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { idSchema, jsonRecordSchema } from './shared.js';
+import { idSchema, jsonRecordSchema, sortSchema } from './shared.js';
 
 export const validationSchema = z.union([
   z.object({ ok: z.literal(true) }).strict(),
@@ -21,6 +21,19 @@ export const connectionSchema = z
   .strict();
 export type Connection = z.output<typeof connectionSchema>;
 export type ConnectionInput = z.input<typeof connectionSchema>;
+
+export const connectionSortSchema = sortSchema(['integrationId', 'createdAt']);
+export type ConnectionSort = z.infer<typeof connectionSortSchema>;
+
+export const connectionsQuerySchema = z
+  .object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    search: z.string().optional(),
+    sort: connectionSortSchema.optional(),
+  })
+  .strict();
+export type ConnectionsQuery = z.infer<typeof connectionsQuerySchema>;
 
 export const connectInputSchema = z
   .object({

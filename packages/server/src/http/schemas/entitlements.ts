@@ -6,6 +6,7 @@ import {
   contentTypeSchema,
   entitlementListItemSchema,
   entitlementSchema,
+  entitlementSortSchema,
   idSchema,
 } from '@headless-lms/core/schemas';
 import { DateTimeInput, ListQuery, paginated } from './shared.js';
@@ -29,6 +30,11 @@ export const Entitlement = entitlementSchema;
 export type Entitlement = z.infer<typeof Entitlement>;
 
 export const EntitlementsQuery = ListQuery.extend({
+  sort: entitlementSortSchema
+    .optional()
+    .describe(
+      'Sort field, `-` for descending. Defaults to `-grantedAt`. `name` and `email` sort the holder, people without a name last; `title` sorts what the grant opens, products the caller cannot read last.',
+    ),
   status: EntitlementStatus.optional(),
   source: z.string().optional(),
   /** Scope to a single student (used by the student detail view). */

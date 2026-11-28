@@ -14,6 +14,8 @@ export const progressRecordSchema = z
     startedAt: z.coerce.date(),
     position: jsonValueSchema.nullable(),
     completedAt: z.coerce.date().nullable(),
+    completedActivities: z.number().int().nonnegative().nullable().default(null),
+    lastActivityAt: z.coerce.date().nullable().default(null),
     createdAt: z.coerce.date(),
     updatedAt: z.coerce.date(),
   })

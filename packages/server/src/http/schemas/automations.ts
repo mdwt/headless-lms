@@ -9,10 +9,11 @@ import {
   automationActionSchema,
   automationKindSchema,
   automationRunSchema,
+  automationRunSortSchema,
   automationRunStatusSchema,
   automationSchema,
+  automationSortSchema,
   automationTriggerSchema,
-  automationsQuerySchema,
   availableActionSchema,
   availableTriggersSchema,
   createAutomationInputSchema,
@@ -22,8 +23,9 @@ import {
   updateWebhookInputSchema,
   webhookSchema,
   webhookSecretSchema,
+  webhookSortSchema,
 } from '@headless-lms/core/schemas';
-import { ListQuery, paginated } from './shared.js';
+import { ListQuery, PageQuery, paginated } from './shared.js';
 
 /** One step of an automation: which action, and its input per that action's inputSchema. */
 export const AutomationAction = automationActionSchema;
@@ -39,8 +41,14 @@ export type AutomationKind = z.infer<typeof AutomationKind>;
 export const Automation = automationSchema;
 export type Automation = z.infer<typeof Automation>;
 
-export const AutomationsQuery = automationsQuerySchema;
+export const AutomationsQuery = ListQuery.extend({
+  sort: automationSortSchema.optional().describe('Default `-createdAt`'),
+  kind: AutomationKind.optional(),
+});
 export type AutomationsQuery = z.infer<typeof AutomationsQuery>;
+
+export const AutomationsPage = paginated(Automation);
+export type AutomationsPage = z.infer<typeof AutomationsPage>;
 
 export const CreateAutomationBody = createAutomationInputSchema;
 export type CreateAutomationBody = z.infer<typeof CreateAutomationBody>;
@@ -72,7 +80,8 @@ export type AutomationActionResult = z.infer<typeof AutomationActionResult>;
 export const AutomationRun = automationRunSchema;
 export type AutomationRun = z.infer<typeof AutomationRun>;
 
-export const AutomationRunsQuery = ListQuery.extend({
+export const AutomationRunsQuery = PageQuery.extend({
+  sort: automationRunSortSchema.optional().describe('Default `-startedAt`'),
   status: AutomationRunStatus.optional(),
 });
 export type AutomationRunsQuery = z.infer<typeof AutomationRunsQuery>;
@@ -82,6 +91,14 @@ export type AutomationRunsPage = z.infer<typeof AutomationRunsPage>;
 
 export const Webhook = webhookSchema;
 export type Webhook = z.infer<typeof Webhook>;
+
+export const WebhooksQuery = ListQuery.extend({
+  sort: webhookSortSchema.optional().describe('Default `-createdAt`'),
+});
+export type WebhooksQuery = z.infer<typeof WebhooksQuery>;
+
+export const WebhooksPage = paginated(Webhook);
+export type WebhooksPage = z.infer<typeof WebhooksPage>;
 
 export const CreatedWebhook = createdWebhookSchema;
 export type CreatedWebhook = z.infer<typeof CreatedWebhook>;

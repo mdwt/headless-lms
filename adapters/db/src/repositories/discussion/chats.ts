@@ -848,14 +848,35 @@ export async function findMessageFlag(
   return row ? toFlag(row) : null;
 }
 
-export async function listOpenMessageFlags(
+export async function listOpenMessageFlagsOn(
+  db: DbExecutor,
+  orgId: string,
+  messageIds: string[],
+): Promise<MessageFlag[]> {
+  if (messageIds.length === 0) {
+    return [];
+  }
+  const rows = await db
+    .select()
+    .from(messageFlags)
+    .where(
+      and(
+        eq(messageFlags.orgId, orgId),
+        inArray(messageFlags.messageId, messageIds),
+        isNull(messageFlags.resolvedAt),
+      ),
+    )
+    .orderBy(asc(messageFlags.createdAt), asc(messageFlags.id));
+  return rows.map(toFlag);
+}
+
+export async function flaggedMessageCount(
   db: DbExecutor,
   orgId: string,
   communityId: string,
-  limit?: number,
-): Promise<MessageFlag[]> {
-  const query = db
-    .select()
+): Promise<number> {
+  const [row] = await db
+    .select({ total: sql<number>`cast(count(distinct ${messageFlags.messageId}) as int)` })
     .from(messageFlags)
     .where(
       and(
@@ -863,10 +884,8 @@ export async function listOpenMessageFlags(
         eq(messageFlags.communityId, communityId),
         isNull(messageFlags.resolvedAt),
       ),
-    )
-    .orderBy(asc(messageFlags.createdAt), asc(messageFlags.id));
-  const rows = limit === undefined ? await query : await query.limit(limit);
-  return rows.map(toFlag);
+    );
+  return row?.total ?? 0;
 }
 
 export async function messagesByIds(

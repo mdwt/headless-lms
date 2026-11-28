@@ -22,6 +22,13 @@ export type {
   RevokeGrantInput,
   SpaceAccessRule,
   SpaceMembersQuery,
+  SpaceMemberListQuery,
+  MemberSpaceMemberListQuery,
+  SpaceMemberPerson,
+  SpaceMemberRow,
+  MemberSpaceMemberRow,
+  SpaceMemberCounts,
+  SpaceSummary,
   ContentReader,
 } from './ports.js';
 export type {
@@ -31,7 +38,9 @@ export type {
   GrantEntitlementInput,
   GrantSource,
   Page,
+  MemberSpaceMemberSort,
   SpaceMember,
+  SpaceMemberSort,
   SpaceMemberSource,
   SpaceMemberStatus,
 } from './model.js';

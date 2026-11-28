@@ -6,7 +6,7 @@ import type {
   MemberEventsQuery,
   Page,
 } from "@headless-lms/core/types";
-import { eventSettingsDefaults } from "@headless-lms/core/schemas";
+import { eventSettingsDefaults, parseSort } from "@headless-lms/core/schemas";
 import type {
   EventAttendeeRow,
   EventFaces,
@@ -34,21 +34,41 @@ const SOURCE = sql`case
   else 'bundle'
 end`;
 
+export interface AttendeeOrder {
+  sort?: "grantedAt" | "-grantedAt" | "name" | "-name" | "email" | "-email";
+  people?: string[];
+}
+
 export async function eventAttendeePage(
   db: NodePgDatabase,
   orgId: string,
   eventId: string,
   page: { page: number; pageSize: number },
+  order: AttendeeOrder = {},
 ): Promise<Page<EventAttendeeRow>> {
+  const { field, direction } = parseSort(order.sort ?? "grantedAt");
+  const way = direction === "desc" ? sql`desc` : sql`asc`;
+  const named = order.people
+    ? sql`join unnest(${sql.param(order.people)}::text[]) with ordinality as named(org_user_id, position)
+        on named.org_user_id = a.org_user_id`
+    : sql``;
+  const orderBy =
+    field === "grantedAt" || !order.people
+      ? sql`coalesce(a.direct_at, a.any_at) ${way}, a.org_user_id ${way}`
+      : sql`named.position`;
+  const from = sql`
+    from a
+    join org_users ou on ou.org_id = ${orgId} and ou.id = a.org_user_id
+    ${named}
+  `;
   const result = await db.execute(sql`
     with a as (${attendance(orgId, [eventId])})
     select a.org_user_id,
       ${SOURCE} as source,
       coalesce(a.direct_at, a.any_at) as granted_at,
       count(*) over () as total
-    from a
-    join org_users ou on ou.org_id = ${orgId} and ou.id = a.org_user_id
-    order by coalesce(a.direct_at, a.any_at), a.org_user_id
+    ${from}
+    order by ${orderBy}
     limit ${page.pageSize}
     offset ${(page.page - 1) * page.pageSize}
   `);
@@ -61,7 +81,16 @@ export async function eventAttendeePage(
   const total =
     rows.length > 0 || page.page === 1
       ? Number(rows[0]?.total ?? 0)
-      : await eventAttendeeCount(db, orgId, eventId);
+      : Number(
+          (
+            (
+              await db.execute(sql`
+                with a as (${attendance(orgId, [eventId])})
+                select count(*) as total ${from}
+              `)
+            ).rows[0] as { total: string | number } | undefined
+          )?.total ?? 0,
+        );
   return {
     rows: rows.map((row) => ({
       orgUserId: row.org_user_id,
@@ -72,19 +101,6 @@ export async function eventAttendeePage(
     page: page.page,
     pageSize: page.pageSize,
   };
-}
-
-async function eventAttendeeCount(
-  db: NodePgDatabase,
-  orgId: string,
-  eventId: string,
-): Promise<number> {
-  const result = await db.execute(sql`
-    select count(distinct ca.org_user_id) as total
-    from content_access ca
-    where ca.org_id = ${orgId} and ca.content_id = ${eventId}
-  `);
-  return Number((result.rows[0] as { total: string | number } | undefined)?.total ?? 0);
 }
 
 export async function eventAnalyticsFigures(

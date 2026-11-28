@@ -1,5 +1,6 @@
 // reporting/admin — Drizzle repository.
-import { and, asc, desc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { parseSort } from "@headless-lms/core/schemas";
 import { union } from "drizzle-orm/pg-core";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
@@ -11,25 +12,28 @@ import type {
   CourseEnrollmentPoint,
   CourseLearnerRow,
   CourseLearnerSort,
-  CourseLearnersPage,
   CourseLearnersQuery,
   EnrollmentPoint,
   EventAnalytics,
   EventAttendeeRow,
+  EventAttendeesQuery,
   LearnerGrantStatus,
   OverviewStats,
   Page,
-  SpacePlacementStatus,
-  SpaceRosterPage,
-  SpaceRosterQuery,
-  SpaceRosterRow,
   StudentAnalytics,
   StudentCourseProgress,
   StudentItem,
   StudentRow as StudentRecord,
   StudentsQuery,
 } from "@headless-lms/core/reporting/admin";
-import { activities, communities, courses, spaces } from "../schema/content.js";
+import {
+  activities,
+  communities,
+  contentItems,
+  courses,
+  downloads,
+  spaces,
+} from "../schema/content.js";
 import {
   commentFlags,
   comments,
@@ -79,6 +83,8 @@ function isStudent(invitedTeam: readonly string[]): SQL {
 }
 
 const namedOrgUser = namedPerson(orgUsers.id);
+
+type LearnerSortField = CourseLearnerSort extends `-${infer F}` ? F : never;
 
 // The mean, over the courses the student can open, of the share of each
 // course's published activities they completed: the same figure as
@@ -145,7 +151,7 @@ function toStudent(row: StudentRow, items: StudentItem[]): StudentRecord {
     entitlementCount: Number(row.entitlementCount),
     avgProgress: Number(row.avgProgress),
     joinedAt: row.createdAt.toISOString(),
-    lastActiveAt: row.lastActiveAt ? new Date(row.lastActiveAt).toISOString() : null,
+    lastActivityAt: row.lastActiveAt ? new Date(row.lastActiveAt).toISOString() : null,
   };
 }
 
@@ -256,7 +262,6 @@ export class DrizzleAdminRepository implements AdminReportRepository {
         group by pr.org_user_id
       )
       select
-        count(*)::int as enrolled,
         count(p.org_user_id)::int as started,
         count(*) filter (where p.course_done)::int as completed,
         coalesce(
@@ -267,7 +272,6 @@ export class DrizzleAdminRepository implements AdminReportRepository {
       left join per_learner p on p.org_user_id = c.org_user_id
     `);
     const summary = summaryResult.rows[0] as {
-      enrolled: number;
       started: number;
       completed: number;
       avg_progress: number;
@@ -322,7 +326,6 @@ export class DrizzleAdminRepository implements AdminReportRepository {
     }));
 
     return {
-      enrolled: Number(summary?.enrolled ?? 0),
       started: Number(summary?.started ?? 0),
       completed: Number(summary?.completed ?? 0),
       avgProgress: Number(summary?.avg_progress ?? 0),
@@ -364,104 +367,43 @@ export class DrizzleAdminRepository implements AdminReportRepository {
     orgId: string,
     courseId: string,
     query: CourseLearnersQuery & { people?: string[] },
-  ): Promise<CourseLearnersPage<CourseLearnerRow> | null> {
+  ): Promise<Page<CourseLearnerRow> | null> {
     if (!(await this.courseExists(orgId, courseId))) {
       return null;
     }
-    const expired = grantExpired(entitlements.expiresAt);
-    const grantStatus = sql<LearnerGrantStatus>`case
-      when ${entitlements.status} = 'revoked' then 'revoked'
-      when ${expired} then 'expired'
-      else 'active'
-    end`;
-    const grantRank = sql`case
-      when ${entitlements.status} = 'revoked' then 2
-      when ${expired} then 1
-      else 0
-    end`;
-    const learnerGrant = this.db.$with("learner_grant").as(
-      this.db
-        .selectDistinctOn([entitlements.orgUserId], {
-          orgUserId: entitlements.orgUserId,
-          status: grantStatus.as("grant_status"),
-          source: entitlements.source,
-          grantedAt: entitlements.grantedAt,
-          expiresAt: entitlements.expiresAt,
-          revokedAt: entitlements.revokedAt,
-        })
-        .from(entitlements)
-        .where(and(eq(entitlements.orgId, orgId), grantOpensItem(orgId, courseId, "course")))
-        .orderBy(
-          entitlements.orgUserId,
-          grantRank,
-          sql`${entitlements.expiresAt} desc nulls first`,
-          desc(entitlements.grantedAt),
-        ),
-    );
+    const learnerGrant = this.learnerGrants(orgId, courseId);
     const publishedActivities = sql`(
       select a.id from activities a
       where a.org_id = ${orgId}
         and a.course_id = ${courseId}
         and coalesce((a.settings ->> 'published')::boolean, true)
     )`;
-    const completedActivities = sql<number>`(
-      select count(*) from progress_records pr
-      where pr.org_id = ${orgId}
-        and pr.org_user_id = org_users.id
-        and pr.target_type = 'activity'
-        and pr.completed_at is not null
-        and pr.target_id in ${publishedActivities}
-    )`;
-    const lastActivityAt = sql<Date | string | null>`(
-      select max(pr.updated_at) from progress_records pr
-      where pr.org_id = ${orgId}
-        and pr.org_user_id = org_users.id
-        and (
-          (pr.target_type = 'activity' and pr.target_id in ${publishedActivities})
-          or (pr.target_type = 'course' and pr.target_id = ${courseId})
-        )
-    )`;
-    const completedAt = sql<Date | string | null>`(
-      select pr.completed_at from progress_records pr
-      where pr.org_id = ${orgId}
-        and pr.org_user_id = org_users.id
-        and pr.target_type = 'course'
-        and pr.target_id = ${courseId}
-    )`;
-
     const people = query.people;
     const matched = eq(orgUsers.orgId, orgId);
     const where = query.status ? and(matched, eq(learnerGrant.status, query.status)) : matched;
     const learner = and(eq(orgUsers.orgId, orgId), eq(orgUsers.id, learnerGrant.orgUserId));
-    const courseProgress = this.db
+    const courseRecord = this.db
       .select({
         orgUserId: progressRecords.orgUserId,
-        completed:
-          sql<number>`count(*) filter (where ${progressRecords.targetType} = 'activity' and ${progressRecords.completedAt} is not null)`.as(
-            "completed",
-          ),
-        lastActivityAt: sql<Date>`max(${progressRecords.updatedAt})`.as("last_activity_at"),
+        completedActivities: progressRecords.completedActivities,
+        lastActivityAt: progressRecords.lastActivityAt,
+        completedAt: progressRecords.completedAt,
       })
       .from(progressRecords)
       .where(
         and(
           eq(progressRecords.orgId, orgId),
-          or(
-            and(
-              eq(progressRecords.targetType, "activity"),
-              sql`${progressRecords.targetId} in ${publishedActivities}`,
-            ),
-            and(eq(progressRecords.targetType, "course"), eq(progressRecords.targetId, courseId)),
-          ),
+          eq(progressRecords.targetType, "course"),
+          eq(progressRecords.targetId, courseId),
         ),
       )
-      .groupBy(progressRecords.orgUserId)
-      .as("course_progress");
-    const sortsByProgress = /^-?(progress|lastActivityAt)$/.test(query.sort ?? "");
-    const order = this.learnerOrder(query.sort, {
+      .as("course_record");
+    const sort = parseSort(query.sort ?? "name");
+    const sortsByProgress = sort.field === "progress" || sort.field === "lastActivityAt";
+    const order = this.learnerOrder(sort, {
       grantedAt: sql`${learnerGrant.grantedAt}`,
-      completedActivities: sql`coalesce(${courseProgress.completed}, 0)`,
-      lastActivityAt: sql`${courseProgress.lastActivityAt}`,
+      completedActivities: sql`coalesce(${courseRecord.completedActivities}, 0)`,
+      lastActivityAt: sql`${courseRecord.lastActivityAt}`,
       name: people ? namedPosition : sql`org_users.id`,
     });
     const learners = () => {
@@ -475,24 +417,23 @@ export class DrizzleAdminRepository implements AdminReportRepository {
     };
     const counted = this.db
       .with(learnerGrant)
-      .select({ status: learnerGrant.status, total: sql<number>`count(*)` })
+      .select({ total: sql<number>`count(*)` })
       .from(learnerGrant)
       .innerJoin(orgUsers, learner)
       .$dynamic();
+    const tiebreak = sort.direction === "desc" ? desc(orgUsers.id) : asc(orgUsers.id);
 
-    const [statusCounts, [activityCount], pageIds] = await Promise.all([
-      (people ? counted.innerJoin(namedPeople(people), namedOrgUser) : counted)
-        .where(matched)
-        .groupBy(learnerGrant.status),
+    const [[totals], [activityCount], pageIds] = await Promise.all([
+      (people ? counted.innerJoin(namedPeople(people), namedOrgUser) : counted).where(where),
       this.db
         .select({ total: sql<number>`count(*)` })
         .from(sql`${publishedActivities} as published_activities`),
       (sortsByProgress
-        ? learners().leftJoin(courseProgress, eq(courseProgress.orgUserId, orgUsers.id))
+        ? learners().leftJoin(courseRecord, eq(courseRecord.orgUserId, orgUsers.id))
         : learners()
       )
         .where(where)
-        .orderBy(...order, asc(orgUsers.id))
+        .orderBy(...order, tiebreak)
         .limit(query.pageSize)
         .offset((query.page - 1) * query.pageSize),
     ]);
@@ -511,20 +452,17 @@ export class DrizzleAdminRepository implements AdminReportRepository {
                 grantedAt: learnerGrant.grantedAt,
                 expiresAt: learnerGrant.expiresAt,
                 revokedAt: learnerGrant.revokedAt,
-                completedActivities,
-                lastActivityAt,
-                completedAt,
+                completedActivities: sql<number>`coalesce(${courseRecord.completedActivities}, 0)`,
+                lastActivityAt: courseRecord.lastActivityAt,
+                completedAt: courseRecord.completedAt,
               })
               .from(learnerGrant)
               .innerJoin(orgUsers, learner)
+              .leftJoin(courseRecord, eq(courseRecord.orgUserId, orgUsers.id))
               .where(inArray(orgUsers.id, ids)),
           );
 
     const totalActivities = Number(activityCount?.total ?? 0);
-    const counts: Record<LearnerGrantStatus, number> = { active: 0, expired: 0, revoked: 0 };
-    for (const row of statusCounts) {
-      counts[row.status] = Number(row.total);
-    }
     return {
       rows: rows.map((row) => {
         const done = Number(row.completedActivities);
@@ -542,20 +480,87 @@ export class DrizzleAdminRepository implements AdminReportRepository {
           completedAt: row.completedAt ? new Date(row.completedAt).toISOString() : null,
         };
       }),
-      total: query.status ? counts[query.status] : counts.active + counts.expired + counts.revoked,
-      counts,
+      total: Number(totals?.total ?? 0),
       page: query.page,
       pageSize: query.pageSize,
     };
   }
 
+  async courseLearnerCounts(
+    orgId: string,
+    courseId: string,
+  ): Promise<Record<LearnerGrantStatus, number> | null> {
+    if (!(await this.courseExists(orgId, courseId))) {
+      return null;
+    }
+    const learnerGrant = this.learnerGrants(orgId, courseId);
+    const grouped = await this.db
+      .with(learnerGrant)
+      .select({ status: learnerGrant.status, total: sql<number>`count(*)` })
+      .from(learnerGrant)
+      .groupBy(learnerGrant.status);
+    const counts: Record<LearnerGrantStatus, number> = { active: 0, expired: 0, revoked: 0 };
+    for (const row of grouped) {
+      counts[row.status] = Number(row.total);
+    }
+    return counts;
+  }
+
+  async downloadAccessCount(orgId: string, downloadId: string): Promise<number | null> {
+    const [download] = await this.db
+      .select({ id: downloads.id })
+      .from(downloads)
+      .where(and(eq(downloads.orgId, orgId), eq(downloads.id, downloadId)))
+      .limit(1);
+    if (!download) {
+      return null;
+    }
+    const [row] = await this.db
+      .select({ total: sql<number>`count(distinct ${contentAccess.orgUserId})` })
+      .from(contentAccess)
+      .where(and(eq(contentAccess.orgId, orgId), eq(contentAccess.contentId, downloadId)));
+    return Number(row?.total ?? 0);
+  }
+
+  private learnerGrants(orgId: string, courseId: string) {
+    const expired = grantExpired(entitlements.expiresAt);
+    const grantStatus = sql<LearnerGrantStatus>`case
+      when ${entitlements.status} = 'revoked' then 'revoked'
+      when ${expired} then 'expired'
+      else 'active'
+    end`;
+    const grantRank = sql`case
+      when ${entitlements.status} = 'revoked' then 2
+      when ${expired} then 1
+      else 0
+    end`;
+    return this.db.$with("learner_grant").as(
+      this.db
+        .selectDistinctOn([entitlements.orgUserId], {
+          orgUserId: entitlements.orgUserId,
+          status: grantStatus.as("grant_status"),
+          source: entitlements.source,
+          grantedAt: entitlements.grantedAt,
+          expiresAt: entitlements.expiresAt,
+          revokedAt: entitlements.revokedAt,
+        })
+        .from(entitlements)
+        .where(and(eq(entitlements.orgId, orgId), grantOpensItem(orgId, courseId, "course")))
+        .orderBy(
+          entitlements.orgUserId,
+          grantRank,
+          sql`${entitlements.expiresAt} desc nulls first`,
+          desc(entitlements.grantedAt),
+        ),
+    );
+  }
+
   private learnerOrder(
-    sort: CourseLearnerSort | undefined,
+    sort: ReturnType<typeof parseSort<LearnerSortField>>,
     columns: { grantedAt: SQL; completedActivities: SQL; lastActivityAt: SQL; name: SQL },
   ): SQL[] {
-    const descending = sort?.startsWith("-") ?? false;
-    const direction = descending ? sql`desc` : sql`asc`;
-    switch (sort?.replace(/^-/, "")) {
+    const direction = sort.direction === "desc" ? sql`desc` : sql`asc`;
+    switch (sort.field) {
       case "grantedAt":
         return [sql`${columns.grantedAt} ${direction}`];
       case "lastActivityAt":
@@ -570,9 +575,17 @@ export class DrizzleAdminRepository implements AdminReportRepository {
   async listStudents(
     orgId: string,
     query: StudentsQuery & { people?: string[]; invitedTeam?: string[] },
-  ): Promise<Page<StudentRecord>> {
+  ): Promise<Page<StudentRecord> | null> {
     const filters: SQL[] = [eq(orgUsers.orgId, orgId), isStudent(query.invitedTeam ?? [])];
     if (query.withoutAccessTo) {
+      const [product] = await this.db
+        .select({ id: contentItems.id })
+        .from(contentItems)
+        .where(and(eq(contentItems.orgId, orgId), eq(contentItems.id, query.withoutAccessTo)))
+        .limit(1);
+      if (!product) {
+        return null;
+      }
       filters.push(
         sql`not exists (
           select 1 from ${contentAccess}
@@ -768,9 +781,9 @@ export class DrizzleAdminRepository implements AdminReportRepository {
     where: SQL | undefined,
     query: StudentsQuery & { people?: string[] },
   ): Promise<{ id: string }[]> {
-    const descending = query.sort?.startsWith("-") ?? false;
-    const field = query.sort?.replace(/^-/, "");
-    const direction = descending ? sql`desc` : sql`asc`;
+    const { field, direction: way } = parseSort(query.sort ?? "name");
+    const direction = way === "desc" ? sql`desc` : sql`asc`;
+    const tiebreak = way === "desc" ? desc(orgUsers.id) : asc(orgUsers.id);
     const page = { limit: query.pageSize, offset: (query.page - 1) * query.pageSize };
     const people = query.people;
     const base = () => {
@@ -847,11 +860,11 @@ export class DrizzleAdminRepository implements AdminReportRepository {
       return base()
         .leftJoin(studentProgress, eq(studentProgress.orgUserId, orgUsers.id))
         .where(where)
-        .orderBy(sql`coalesce(${studentProgress.avgProgress}, 0) ${direction}`, asc(orgUsers.id))
+        .orderBy(sql`coalesce(${studentProgress.avgProgress}, 0) ${direction}`, tiebreak)
         .limit(page.limit)
         .offset(page.offset);
     }
-    if (field === "lastActiveAt") {
+    if (field === "lastActivityAt") {
       const lastActive = this.db
         .select({
           orgUserId: progressRecords.orgUserId,
@@ -864,7 +877,7 @@ export class DrizzleAdminRepository implements AdminReportRepository {
       return base()
         .leftJoin(lastActive, eq(lastActive.orgUserId, orgUsers.id))
         .where(where)
-        .orderBy(sql`${lastActive.lastActiveAt} ${direction} nulls last`, asc(orgUsers.id))
+        .orderBy(sql`${lastActive.lastActiveAt} ${direction} nulls last`, tiebreak)
         .limit(page.limit)
         .offset(page.offset);
     }
@@ -881,7 +894,7 @@ export class DrizzleAdminRepository implements AdminReportRepository {
       return base()
         .leftJoin(held, eq(held.orgUserId, orgUsers.id))
         .where(where)
-        .orderBy(sql`coalesce(${held.total}, 0) ${direction}`, asc(orgUsers.id))
+        .orderBy(sql`coalesce(${held.total}, 0) ${direction}`, tiebreak)
         .limit(page.limit)
         .offset(page.offset);
     }
@@ -891,11 +904,7 @@ export class DrizzleAdminRepository implements AdminReportRepository {
         : people
           ? namedPosition
           : sql`org_users.id`;
-    return base()
-      .where(where)
-      .orderBy(order, asc(orgUsers.id))
-      .limit(page.limit)
-      .offset(page.offset);
+    return base().where(where).orderBy(order, tiebreak).limit(page.limit).offset(page.offset);
   }
 
   async communityAnalytics(orgId: string, communityId: string): Promise<CommunityAnalytics | null> {
@@ -1087,6 +1096,17 @@ export class DrizzleAdminRepository implements AdminReportRepository {
     };
   }
 
+  async spaceInCommunity(orgId: string, communityId: string, spaceId: string): Promise<boolean> {
+    const [space] = await this.db
+      .select({ id: spaces.id })
+      .from(spaces)
+      .where(
+        and(eq(spaces.orgId, orgId), eq(spaces.id, spaceId), eq(spaces.communityId, communityId)),
+      )
+      .limit(1);
+    return space !== undefined;
+  }
+
   async communityMembers(
     orgId: string,
     communityId: string,
@@ -1145,88 +1165,12 @@ export class DrizzleAdminRepository implements AdminReportRepository {
     };
   }
 
-  async spaceRoster(
-    orgId: string,
-    communityId: string,
-    spaceId: string,
-    query: SpaceRosterQuery & { excluding: string[]; people?: string[] },
-  ): Promise<SpaceRosterPage<SpaceRosterRow> | null> {
-    const [space] = await this.db
-      .select({ id: spaces.id })
-      .from(spaces)
-      .where(
-        and(eq(spaces.orgId, orgId), eq(spaces.id, spaceId), eq(spaces.communityId, communityId)),
-      )
-      .limit(1);
-    if (!space) {
-      return null;
-    }
-    const filters: SQL[] = [eq(spaceMembers.orgId, orgId), eq(spaceMembers.spaceId, spaceId)];
-    if (query.excluding.length > 0) {
-      filters.push(sql`not (${spaceMembers.orgUserId} = any(${idsParam(query.excluding)}))`);
-    }
-    if (query.people) {
-      filters.push(sql`${spaceMembers.orgUserId} = any(${idsParam(query.people)})`);
-    }
-    const scope = and(...filters);
-    const where = query.status ? and(scope, eq(spaceMembers.status, query.status)) : scope;
-    const person = and(
-      eq(orgUsers.orgId, spaceMembers.orgId),
-      eq(orgUsers.id, spaceMembers.orgUserId),
-    );
-    const [grouped, rows] = await Promise.all([
-      this.db
-        .select({ status: spaceMembers.status, total: sql<number>`cast(count(*) as int)` })
-        .from(spaceMembers)
-        .innerJoin(orgUsers, person)
-        .where(scope)
-        .groupBy(spaceMembers.status),
-      this.db
-        .select({
-          id: orgUsers.id,
-          placementId: spaceMembers.id,
-          status: spaceMembers.status,
-          source: spaceMembers.source,
-          createdAt: spaceMembers.createdAt,
-          updatedAt: spaceMembers.updatedAt,
-        })
-        .from(spaceMembers)
-        .innerJoin(orgUsers, person)
-        .where(where)
-        .orderBy(asc(spaceMembers.createdAt), asc(spaceMembers.id))
-        .limit(query.pageSize)
-        .offset((query.page - 1) * query.pageSize),
-    ]);
-    const counts: Record<SpacePlacementStatus, number> = {
-      requested: 0,
-      invited: 0,
-      active: 0,
-      revoked: 0,
-    };
-    for (const group of grouped) {
-      counts[group.status] = group.total;
-    }
-    return {
-      rows: rows.map((row) => ({
-        ...row,
-        createdAt: new Date(row.createdAt).toISOString(),
-        updatedAt: new Date(row.updatedAt).toISOString(),
-      })),
-      total: query.status
-        ? counts[query.status]
-        : Object.values(counts).reduce((sum, count) => sum + count, 0),
-      page: query.page,
-      pageSize: query.pageSize,
-      counts,
-    };
-  }
-
   eventAttendees(
     orgId: string,
     eventId: string,
-    page: { page: number; pageSize: number },
+    query: EventAttendeesQuery & { people?: string[] },
   ): Promise<Page<EventAttendeeRow>> {
-    return eventAttendeePage(this.db, orgId, eventId, page);
+    return eventAttendeePage(this.db, orgId, eventId, query, query);
   }
 
   eventAnalytics(

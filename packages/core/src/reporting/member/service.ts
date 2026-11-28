@@ -682,7 +682,10 @@ export class MemberReportServiceImpl implements MemberReportService {
     const search = query.search?.trim().toLowerCase();
     const [readers, ordered] = await Promise.all([
       this.people.holders(orgId, 'communities:read', communityId),
-      this.people.listOrgUserIds(orgId, { search, sort: 'displayName' }),
+      this.people.listOrgUserIds(orgId, {
+        search,
+        sort: query.sort === '-name' ? '-displayName' : 'displayName',
+      }),
     ]);
     const searched = search ? await peopleById(this.people, orgId, ordered) : undefined;
     const people = searched

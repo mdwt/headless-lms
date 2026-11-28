@@ -18,6 +18,7 @@ export interface ProgressService {
   get(orgId: string, target: ProgressTarget): Promise<ProgressRecord | null>;
   /** Records for a set of target ids — the read the reporting layer composes. */
   listByTargets(orgId: string, orgUserId: string, targetIds: string[]): Promise<ProgressRecord[]>;
+  recountCourse(orgId: string, courseId: string, completersOf?: string): Promise<void>;
 }
 
 // Outbound port (persistence contract the repository fulfils).
@@ -37,8 +38,16 @@ export interface ProgressRepository {
   update(
     orgId: string,
     id: string,
-    patch: Partial<Pick<ProgressRecord, 'position' | 'completedAt'>>,
+    patch: Partial<
+      Pick<ProgressRecord, 'position' | 'completedAt' | 'completedActivities' | 'lastActivityAt'>
+    >,
   ): Promise<ProgressRecord | null>;
+  recountCompletedActivities(
+    orgId: string,
+    courseId: string,
+    activityIds: string[],
+    completersOf?: string,
+  ): Promise<number>;
 }
 
 /** Access is resolved by entitlements — a report is only taken from a student

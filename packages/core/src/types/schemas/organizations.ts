@@ -148,6 +148,8 @@ export const orgUserProfileSchema = z
   .strict();
 export type OrgUserProfile = z.infer<typeof orgUserProfileSchema>;
 
+export { personSchema, type Person } from './person.js';
+
 export const inviteSchema = z
   .object({
     id: idSchema,

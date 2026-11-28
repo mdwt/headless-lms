@@ -9,6 +9,7 @@ import { DrizzleDiscussionRepository } from "./discussion.js";
 import { DrizzleContentRepository } from "./content.js";
 import { DrizzleAdminRepository } from "./admin.js";
 import { DrizzleOrganizationsRepository } from "./organizations.js";
+import type { StudentSort } from "@headless-lms/core/reporting/admin";
 import { adminReportsOn } from "./testing.js";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -217,64 +218,61 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
       return Object.fromEntries(
         found.map((activity) => [
           activity.id,
-          String((activity.settings as { title?: string }).title ?? ""),
+          String((activity.settings as { title?: string } | null)?.title ?? ""),
         ]),
       );
     }
 
-    it("count every status and the reported comments in scope, whatever status and reported are", async () => {
-      const page = await discussion.listComments(
-        org,
-        {
-          page: 1,
-          pageSize: 20,
-          courseId: course,
-          status: "removed",
-        },
-        await lessonTitles([course]),
-      );
-      expect(page.total).toBe(1);
-      expect(page.counts).toEqual({ pending: 1, published: 2, removed: 1, reported: 1 });
-      const reported = await discussion.listComments(
-        org,
-        {
-          page: 1,
-          pageSize: 20,
-          courseId: course,
-          reported: true,
-        },
-        await lessonTitles([course]),
-      );
-      expect(reported.total).toBe(1);
-      expect(reported.counts).toEqual(page.counts);
+    it("count every status and the reported comments on the given lessons", async () => {
+      const titles = await lessonTitles([course]);
+      await expect(discussion.commentCounts(org, Object.keys(titles))).resolves.toEqual({
+        pending: 1,
+        published: 2,
+        removed: 1,
+        reported: 1,
+      });
+      await expect(discussion.commentCounts(org, [lessons[1]!])).resolves.toEqual({
+        pending: 0,
+        published: 0,
+        removed: 1,
+        reported: 0,
+      });
+      await expect(discussion.commentCounts(org, [])).resolves.toEqual({
+        pending: 0,
+        published: 0,
+        removed: 0,
+        reported: 0,
+      });
     });
 
-    it("count only what the search and the lesson match", async () => {
+    it("list rows and the total of the filter, nothing else", async () => {
+      const titles = await lessonTitles([course]);
+      const removed = await discussion.listComments(
+        org,
+        { page: 1, pageSize: 20, courseId: course, status: "removed" },
+        titles,
+      );
+      expect(Object.keys(removed).sort()).toEqual(["page", "pageSize", "rows", "total"]);
+      expect(removed.total).toBe(1);
+      const reported = await discussion.listComments(
+        org,
+        { page: 1, pageSize: 1, courseId: course, reported: true },
+        titles,
+      );
+      expect(reported.total).toBe(1);
       const searched = await discussion.listComments(
         org,
-        {
-          page: 1,
-          pageSize: 20,
-          courseId: course,
-          search: "clay",
-        },
-        await lessonTitles([course]),
+        { page: 1, pageSize: 20, courseId: course, search: "clay", sort: "createdAt" },
+        titles,
       );
-      expect(searched.counts).toEqual({ pending: 1, published: 1, removed: 0, reported: 1 });
-      const lesson = await discussion.listComments(
-        org,
-        {
-          page: 1,
-          pageSize: 20,
-          activityId: lessons[1]!,
-        },
-        await lessonTitles(),
-      );
-      expect(lesson.counts).toEqual({ pending: 0, published: 0, removed: 1, reported: 0 });
+      expect(searched.rows.map((row) => row.body)).toEqual([
+        "How wet should the clay be?",
+        "Buy cheap clay here",
+      ]);
     });
   });
 
-  describe("community moderation queue", () => {
+  describe("community moderation counts", () => {
     beforeAll(async () => {
       await post(spaces.general, "pending");
       await post(spaces.advanced, "pending");
@@ -298,30 +296,6 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
       );
     });
 
-    it("reads every space's queue at once, each flagged comment naming its space", async () => {
-      const ids = Object.values(spaces);
-      const [pending, flags, commentFlags] = await Promise.all([
-        discussion.listPendingPosts(org, ids, 100),
-        discussion.listOpenPostFlags(org, ids, 100),
-        discussion.listOpenCommentFlagsForSpaces(org, ids, 100),
-      ]);
-      expect(pending.map((row) => row.spaceId).sort()).toEqual(
-        [spaces.general, spaces.advanced, spaces.advanced].sort(),
-      );
-      expect(flags).toHaveLength(2);
-      expect(commentFlags.map((flag) => flag.comment.spaceId)).toEqual([spaces.general]);
-      const onePerSpace = await discussion.listPendingPosts(org, ids, 1);
-      expect(onePerSpace.map((row) => row.spaceId).sort()).toEqual(
-        [spaces.general, spaces.advanced].sort(),
-      );
-      const [flagsPerSpace, commentFlagsPerSpace] = await Promise.all([
-        discussion.listOpenPostFlags(org, ids, 1),
-        discussion.listOpenCommentFlagsForSpaces(org, ids, 1),
-      ]);
-      expect(flagsPerSpace).toHaveLength(1);
-      expect(commentFlagsPerSpace).toHaveLength(1);
-    });
-
     it("counts each space's pending posts, flagged posts once each, and flagged comments", async () => {
       const ids = Object.values(spaces);
       const [pending, flaggedPosts, flaggedComments] = await Promise.all([
@@ -335,61 +309,8 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
     });
   });
 
-  describe("content across types", () => {
-    it("lists every type by title, searched", async () => {
-      const all = await content.listContent(org, { page: 1, pageSize: 20 }, [
-        { type: "course" },
-        { type: "download" },
-        { type: "community" },
-        { type: "event" },
-      ]);
-      expect(all.total).toBe(4);
-      expect(all.rows).toEqual([
-        { id: download, type: "download", title: "Glaze Recipes", status: "draft" },
-        { id: event, type: "event", title: "Open Studio Night", status: "canceled" },
-        { id: community, type: "community", title: "Potters Circle", status: "draft" },
-        { id: course, type: "course", title: "Wheel Throwing", status: "published" },
-      ]);
-      const searched = await content.listContent(
-        org,
-        { page: 1, pageSize: 20, search: "studio", sort: "-title" },
-        [{ type: "course" }, { type: "event" }],
-      );
-      expect(searched.rows.map((row) => row.id)).toEqual([event]);
-    });
-
-    it("names a known set of items in one read", async () => {
-      const named = await content.listContent(
-        org,
-        { page: 1, pageSize: 20, ids: [event, course, genId("course")] },
-        [{ type: "course" }, { type: "download" }, { type: "community" }, { type: "event" }],
-      );
-      expect(named.rows.map((row) => [row.id, row.type, row.title])).toEqual([
-        [event, "event", "Open Studio Night"],
-        [course, "course", "Wheel Throwing"],
-      ]);
-      expect(named.total).toBe(2);
-    });
-
-    it("keeps each type to the ids it is limited to and pages the rest", async () => {
-      const limited = await content.listContent(org, { page: 1, pageSize: 1 }, [
-        { type: "course", ids: [course] },
-        { type: "community", ids: [genId("community")] },
-      ]);
-      expect(limited.total).toBe(1);
-      expect(limited.rows.map((row) => row.id)).toEqual([course]);
-      const second = await content.listContent(org, { page: 2, pageSize: 2 }, [
-        { type: "course" },
-        { type: "download" },
-        { type: "community" },
-      ]);
-      expect(second.total).toBe(3);
-      expect(second.rows.map((row) => row.title)).toEqual(["Wheel Throwing"]);
-    });
-  });
-
   describe("rows that point at content", () => {
-    it("give each bundle its items with their type and title", async () => {
+    it("give a bundle's items their type and title, a page at a time", async () => {
       const other = genId("bundle");
       await pool.query("insert into bundles (org_id, id, name) values ($1, $2, 'Empty Pass')", [
         org,
@@ -398,16 +319,23 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
       await content.addBundleItem(org, bundle, course);
       await content.addBundleItem(org, bundle, download);
       const page = await content.listBundles(org, { page: 1, pageSize: 20, sort: "name" });
-      expect(page.rows.map((row) => [row.name, row.items])).toEqual([
-        ["Empty Pass", []],
-        [
-          "Studio Pass",
-          [
-            { contentId: course, type: "course", title: "Wheel Throwing" },
-            { contentId: download, type: "download", title: "Glaze Recipes" },
-          ],
-        ],
+      expect(page.rows.map((row) => row.name)).toEqual(["Empty Pass", "Studio Pass"]);
+      expect(page.rows[0]).not.toHaveProperty("items");
+      const first = await content.listBundleItemPage(org, bundle, { page: 1, pageSize: 1 });
+      const second = await content.listBundleItemPage(org, bundle, { page: 2, pageSize: 1 });
+      expect(first.total).toBe(2);
+      expect(
+        [...first.rows, ...second.rows].map(({ contentId, type, title }) => ({
+          contentId,
+          type,
+          title,
+        })),
+      ).toEqual([
+        { contentId: course, type: "course", title: "Wheel Throwing" },
+        { contentId: download, type: "download", title: "Glaze Recipes" },
       ]);
+      const empty = await content.listBundleItemPage(org, other, { page: 1, pageSize: 20 });
+      expect(empty).toEqual({ rows: [], total: 0, page: 1, pageSize: 20 });
     });
 
     it("give each item role its title on students and on the team", async () => {
@@ -445,8 +373,12 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
       const team = await new DrizzleOrganizationsRepository(drizzle(pool)).findTeam(org, {
         memberRoleKey: "member",
         invited: [],
+        page: 1,
+        pageSize: 100,
+        sort: { field: "status", direction: "asc" },
+        roleNames: [],
       });
-      const oliver = team.find((row) => row.id === people.oliver);
+      const oliver = team.rows.find((row) => row.id === people.oliver);
       expect(
         oliver?.items.map((item) => [item.contentType, item.contentId, item.roleKey]).sort(),
       ).toEqual([
@@ -484,7 +416,11 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
         reports.organizations.systemActor(org),
       );
       expect(page?.rows.map((row) => row.firstName)).toEqual(["Oliver", "Sophie"]);
-      expect(page?.counts).toEqual({ active: 2, expired: 0, revoked: 0 });
+      const summary = await reports.admin.courseSummary(
+        glazing,
+        reports.organizations.systemActor(org),
+      );
+      expect(summary.learners).toEqual({ active: 2, expired: 0, revoked: 0 });
     });
   });
 
@@ -511,10 +447,10 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
       const value = {
         "-avgProgress": (row: { avgProgress: number }) => row.avgProgress,
         "-entitlementCount": (row: { entitlementCount: number }) => row.entitlementCount,
-        "-lastActiveAt": (row: { lastActiveAt: string | null }) =>
-          row.lastActiveAt ? Date.parse(row.lastActiveAt) : -Infinity,
+        "-lastActivityAt": (row: { lastActivityAt: string | null }) =>
+          row.lastActivityAt ? Date.parse(row.lastActivityAt) : -Infinity,
       };
-      for (const [sort, of] of Object.entries(value)) {
+      for (const [sort, of] of Object.entries(value) as [StudentSort, (row: never) => number][]) {
         const page = await reports.admin.listStudents({ page: 1, pageSize: 20, sort }, system);
         const shown = page.rows.map((row) => of(row as never));
         expect(shown, sort).toEqual([...shown].sort((a, b) => b - a));
@@ -525,7 +461,15 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
     it("page the same rows in the same order one at a time as all at once, whatever the sort", async () => {
       const reports = adminReportsOn(drizzle(pool));
       const system = reports.organizations.systemActor(org);
-      for (const sort of ["name", "-lastActiveAt", "-avgProgress", "entitlementCount"]) {
+      for (const sort of [
+        "name",
+        "-name",
+        "email",
+        "joinedAt",
+        "-lastActivityAt",
+        "-avgProgress",
+        "entitlementCount",
+      ] as const) {
         const all = await reports.admin.listStudents({ page: 1, pageSize: 20, sort }, system);
         const single = [];
         for (let page = 1; page <= all.total; page++) {
@@ -535,6 +479,46 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
         expect(single, sort).toEqual(all.rows);
         expect(all.rows.length, sort).toBe(all.total);
       }
+    });
+  });
+
+  describe("download summary and space checks", () => {
+    it("count the people with active access to a download, directly or through a bundle, once each", async () => {
+      const repo = new DrizzleAdminRepository(drizzle(pool));
+      const before = await repo.downloadAccessCount(org, download);
+      const pass = genId("bundle");
+      await pool.query("insert into bundles (org_id, id, name) values ($1, $2, 'Recipe Pass')", [
+        org,
+        pass,
+      ]);
+      await content.addBundleItem(org, pass, download);
+      const grant = (
+        orgUserId: string,
+        target: { contentId: string | null; bundleId: string | null },
+      ) =>
+        entitlementsRepo.insert(org, { orgUserId, ...target, expiresAt: null, source: "manual" });
+      await grant(people.oliver, { contentId: download, bundleId: null });
+      await grant(people.oliver, { contentId: null, bundleId: pass });
+      await grant(people.sophie, { contentId: null, bundleId: pass });
+      const held = await pool.query(
+        "select distinct org_user_id from content_access where org_id = $1 and content_id = $2",
+        [org, download],
+      );
+      expect(held.rows.map((row) => row.org_user_id)).toEqual(
+        expect.arrayContaining([people.oliver, people.sophie]),
+      );
+      await expect(repo.downloadAccessCount(org, download)).resolves.toBe(held.rowCount);
+      expect(held.rowCount).toBeGreaterThanOrEqual(before ?? 0);
+      await expect(repo.downloadAccessCount(org, genId("download"))).resolves.toBeNull();
+    });
+
+    it("know a space only in its own community", async () => {
+      const repo = new DrizzleAdminRepository(drizzle(pool));
+      await expect(repo.spaceInCommunity(org, community, spaces.general)).resolves.toBe(true);
+      await expect(repo.spaceInCommunity(org, genId("community"), spaces.general)).resolves.toBe(
+        false,
+      );
+      await expect(repo.spaceInCommunity(org, community, genId("space"))).resolves.toBe(false);
     });
   });
 
@@ -562,14 +546,25 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
           [org, genId("roleAssignment"), holder, contentId, type],
         );
       }
-      const onCommunity = await roles.holdersOn(org, community);
-      expect(onCommunity.find((row) => row.orgUserId === holder)).toMatchObject({
+      const onCommunity = await roles.holdersOn(org, community, {
+        page: 1,
+        pageSize: 100,
+        sort: { field: "role", direction: "asc" },
+        roleNames: [],
+      });
+      expect(onCommunity.rows.find((row) => row.orgUserId === holder)).toMatchObject({
         roleKey: "moderator",
         contentId: community,
         contentType: "community",
       });
-      const onDownload = await roles.holdersOn(org, download);
-      expect(onDownload.map((row) => [row.orgUserId, row.contentType])).toEqual([
+      const onDownload = await roles.holdersOn(org, download, {
+        page: 1,
+        pageSize: 100,
+        sort: { field: "role", direction: "asc" },
+        roleNames: [],
+      });
+      expect(onDownload.total).toBe(1);
+      expect(onDownload.rows.map((row) => [row.orgUserId, row.contentType])).toEqual([
         [holder, "download"],
       ]);
     });
@@ -583,7 +578,6 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
       const otherOrg = genId("organization");
       const userId = genId("user");
       const invited = genId("orgUser");
-      const space = genId("space");
       await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
       await pool.query(
         "insert into organizations (id, name, slug, owner_id) values ($1, 'Clay Club', $1, $2)",
@@ -603,15 +597,6 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
         [org, invited, userId],
       );
       await pool.query(
-        "insert into spaces (org_id, id, community_id, name, seq) values ($1, $2, $3, 'Invites', 9)",
-        [org, space, community],
-      );
-      await pool.query(
-        `insert into space_members (org_id, id, community_id, space_id, org_user_id, status, source)
-         values ($1, $2, $3, $4, $5, 'invited', 'invite')`,
-        [org, genId("spaceMember"), community, space, invited],
-      );
-      await pool.query(
         `insert into role_assignments (org_id, id, org_user_id, role_key, content_id, content_type, assigned_by)
          values ($1, $2, $3, 'moderator', $4, 'community', 'system')`,
         [org, genId("roleAssignment"), invited, community],
@@ -625,21 +610,19 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
       });
 
       const seen = async () => {
-        const [roster, members] = await Promise.all([
-          reports.admin.spaceRoster(community, space, { page: 1, pageSize: 20 }, system),
-          reports.admin.communityMembers(
-            community,
-            { page: 1, pageSize: 100, search: "moore" },
-            system,
-          ),
-        ]);
+        const members = await reports.admin.communityMembers(
+          community,
+          { page: 1, pageSize: 100, search: "moore" },
+          system,
+        );
+        const [profile] = await reports.organizations.getOrgUserProfilesByIds(org, [invited]);
         return {
-          roster: [roster?.rows[0]?.firstName ?? null, roster?.rows[0]?.image ?? null],
+          profile: [profile?.firstName ?? null, profile?.image ?? null],
           member: members?.rows.find((row) => row.id === invited)?.firstName ?? null,
         };
       };
       expect(await seen()).toEqual({
-        roster: [null, null],
+        profile: [null, null],
         member: null,
       });
       await pool.query("update org_users set status = 'active' where org_id = $1 and id = $2", [
@@ -647,7 +630,7 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
         invited,
       ]);
       expect(await seen()).toEqual({
-        roster: ["Isla", null],
+        profile: ["Isla", null],
         member: "Isla",
       });
     });

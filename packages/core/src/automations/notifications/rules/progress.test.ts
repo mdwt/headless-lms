@@ -40,6 +40,8 @@ function completed(targetType: ProgressRecord['targetType'], targetId: string): 
       startedAt: AT,
       position: null,
       completedAt: AT,
+      completedActivities: null,
+      lastActivityAt: null,
       createdAt: AT,
       updatedAt: AT,
     },
@@ -68,6 +70,16 @@ describe('progress.record.completed', () => {
 
   it.each(['activity', 'module'] as const)('tells nobody about a completed %s', async (type) => {
     expect(await rule(completed(type, 'tgt_1'), fakeReads())).toEqual([]);
+  });
+
+  it('reads a course completion stored before records carried lessons completed', async () => {
+    const event = completed('course', 'crs_1');
+    const {
+      completedActivities: _c,
+      lastActivityAt: _l,
+      ...stored
+    } = event.data as Record<string, unknown>;
+    expect(await rule({ ...event, data: stored }, fakeReads())).toHaveLength(1);
   });
 
   it('tells nobody about a course that no longer exists', async () => {

@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { appNameSchema, appSlugSchema, domainSchema } from '@headless-lms/core/schemas';
+import { appNameSchema, appSlugSchema, appSortSchema, domainSchema } from '@headless-lms/core/schemas';
+import { ListQuery, paginated } from './shared.js';
 import type { App as StoredApp } from '@headless-lms/core/types';
 
 const APP_NAME = "The app's name; `GET /api/app` returns it to the frontend on its domain";
@@ -30,8 +31,13 @@ export function appView(app: StoredApp): App {
   };
 }
 
-export const AppList = z.array(App);
-export type AppList = z.infer<typeof AppList>;
+export const AppsQuery = ListQuery.extend({
+  sort: appSortSchema.optional().describe('Default `name`'),
+});
+export type AppsQuery = z.infer<typeof AppsQuery>;
+
+export const AppsPage = paginated(App);
+export type AppsPage = z.infer<typeof AppsPage>;
 
 export const CreateApp = z.object({
   name: appNameSchema.describe(APP_NAME),

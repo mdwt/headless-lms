@@ -151,6 +151,29 @@ describe.skipIf(!url)("event reports on Postgres", () => {
     expect(beyond).toMatchObject({ rows: [], total: 5 });
   });
 
+  it("orders the admin attendee list newest first and by a given people order, filtering to it", async () => {
+    const newest = await admin.eventAttendees(org, upcoming, {
+      page: 1,
+      pageSize: 2,
+      sort: "-grantedAt",
+    });
+    expect(newest.rows.map((row) => row.orgUserId)).toEqual([people.olivia, people.tom]);
+    const named = await admin.eventAttendees(org, upcoming, {
+      page: 1,
+      pageSize: 20,
+      sort: "name",
+      people: [people.tom, people.lucy, people.ben],
+    });
+    expect(named.rows.map((row) => row.orgUserId)).toEqual([people.tom, people.lucy]);
+    expect(named.total).toBe(2);
+    const searched = await admin.eventAttendees(org, upcoming, {
+      page: 9,
+      pageSize: 1,
+      people: [people.emma, people.james],
+    });
+    expect(searched).toMatchObject({ rows: [], total: 2 });
+  });
+
   it("reads the first attendees and the count of several events in one query", async () => {
     const faces = await member.eventFaces(org, [upcoming, hidden, draft], 2);
     expect(faces[upcoming]).toEqual({

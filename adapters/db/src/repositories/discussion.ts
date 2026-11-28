@@ -11,7 +11,9 @@ import type {
   DiscussionRepository,
   FeedQuery,
   MessageReactions,
-  PageQuery,
+  ModerationItemRef,
+  ModerationItemsScope,
+  OwnPostsQuery,
   PostGuard,
   PostPatch,
   PostReactions,
@@ -25,7 +27,6 @@ import type {
   Comment,
   CommentReport,
   DigestRun,
-  FlaggedComment,
   ListCommentsQuery,
   Logger,
   MentionItemType,
@@ -48,6 +49,7 @@ import * as chatQueries from "./discussion/chats.js";
 import * as subscriptionQueries from "./discussion/subscriptions.js";
 import * as mentionQueries from "./discussion/mentions.js";
 import * as digestRunQueries from "./discussion/digest-runs.js";
+import * as moderationQueries from "./discussion/moderation.js";
 
 export class DrizzleDiscussionRepository implements DiscussionRepository {
   constructor(
@@ -111,12 +113,19 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     return commentQueries.insertCommentReport(this.db, orgId, report);
   }
 
-  listOpenCommentFlagsForSpaces(
+  findComments(orgId: string, ids: string[]): Promise<Comment[]> {
+    return commentQueries.findComments(this.db, orgId, ids);
+  }
+
+  commentCounts(orgId: string, activityIds: string[]): Promise<CommentCounts> {
+    return commentQueries.commentCounts(this.db, orgId, activityIds);
+  }
+
+  listModerationItems(
     orgId: string,
-    spaceIds: string[],
-    limit: number,
-  ): Promise<FlaggedComment[]> {
-    return commentQueries.listOpenCommentFlagsForSpaces(this.db, orgId, spaceIds, limit);
+    query: ModerationItemsScope,
+  ): Promise<Page<ModerationItemRef>> {
+    return moderationQueries.listModerationItems(this.db, orgId, query);
   }
 
   flaggedCommentCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>> {
@@ -147,7 +156,7 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     orgId: string,
     query: ListCommentsQuery,
     activityTitles: Record<string, string>,
-  ): Promise<Page<Comment> & { counts: CommentCounts }> {
+  ): Promise<Page<Comment>> {
     return commentQueries.listComments(this.db, orgId, query, activityTitles);
   }
 
@@ -193,7 +202,7 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     orgId: string,
     orgUserId: string,
     spaceIds: string[],
-    query: PageQuery,
+    query: OwnPostsQuery,
   ): Promise<Page<Post>> {
     return postQueries.listPostsByAuthor(this.db, orgId, orgUserId, spaceIds, query);
   }
@@ -207,9 +216,6 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     return postQueries.listBookmarkedPosts(this.db, orgId, orgUserId, spaceIds, query);
   }
 
-  listPendingPosts(orgId: string, spaceIds: string[], limit: number): Promise<Post[]> {
-    return postQueries.listPendingPosts(this.db, orgId, spaceIds, limit);
-  }
 
   pendingPostCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>> {
     return postQueries.pendingPostCounts(this.db, orgId, spaceIds);
@@ -260,8 +266,8 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     return postQueries.findPostFlag(this.db, orgId, postId, orgUserId);
   }
 
-  listOpenPostFlags(orgId: string, spaceIds: string[], limit: number): Promise<PostFlag[]> {
-    return postQueries.listOpenPostFlags(this.db, orgId, spaceIds, limit);
+  listOpenPostFlagsOn(orgId: string, postIds: string[]): Promise<PostFlag[]> {
+    return postQueries.listOpenPostFlagsOn(this.db, orgId, postIds);
   }
 
   flaggedPostCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>> {
@@ -487,8 +493,12 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     return chatQueries.findMessageFlag(this.db, orgId, messageId, orgUserId);
   }
 
-  listOpenMessageFlags(orgId: string, communityId: string, limit?: number): Promise<MessageFlag[]> {
-    return chatQueries.listOpenMessageFlags(this.db, orgId, communityId, limit);
+  listOpenMessageFlagsOn(orgId: string, messageIds: string[]): Promise<MessageFlag[]> {
+    return chatQueries.listOpenMessageFlagsOn(this.db, orgId, messageIds);
+  }
+
+  flaggedMessageCount(orgId: string, communityId: string): Promise<number> {
+    return chatQueries.flaggedMessageCount(this.db, orgId, communityId);
   }
 
   messagesByIds(orgId: string, ids: string[]): Promise<Message[]> {

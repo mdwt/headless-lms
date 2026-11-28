@@ -4,8 +4,9 @@
 import { z } from 'zod';
 import {
   bundleItemSchema,
-  bundleListItemSchema,
+  bundleItemViewSchema,
   bundleSchema,
+  bundleSortSchema,
   idSchema,
 } from '@headless-lms/core/schemas';
 import { ListQuery, paginated } from './shared.js';
@@ -15,6 +16,10 @@ export type Bundle = z.infer<typeof Bundle>;
 
 export const BundleItem = bundleItemSchema;
 export type BundleItem = z.infer<typeof BundleItem>;
+
+export const BundleItemView = bundleItemViewSchema;
+export const BundleItemsPage = paginated(BundleItemView);
+export type BundleItemsPage = z.infer<typeof BundleItemsPage>;
 
 export const CreateBundle = z.object({
   name: z.string().trim().min(1).max(200),
@@ -27,11 +32,12 @@ export const UpdateBundle = z.object({
 });
 export type UpdateBundle = z.infer<typeof UpdateBundle>;
 
-export const BundlesQuery = ListQuery;
+export const BundlesQuery = ListQuery.extend({
+  sort: bundleSortSchema.optional().describe('Default `-createdAt`'),
+});
 export type BundlesQuery = z.infer<typeof BundlesQuery>;
 
-export const BundleListItem = bundleListItemSchema;
-export const BundlesPage = paginated(BundleListItem);
+export const BundlesPage = paginated(Bundle);
 export type BundlesPage = z.infer<typeof BundlesPage>;
 
 export const AddBundleItem = z.object({

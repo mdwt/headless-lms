@@ -10,8 +10,6 @@ import type {
   ChatUser,
   CourseSettings,
   DigestRun,
-  FlaggedComment,
-  FlaggedCommentView,
   JsonValue,
   LiveMessage,
   MentionItemType,
@@ -19,6 +17,12 @@ import type {
   MessageFlag,
   MessageFlagResolution,
   MessageView,
+  BookmarkSort,
+  FeedSort,
+  OwnPostSort,
+  ModerationItemKind,
+  ModerationSort,
+  Person,
   Post,
   PostFlag,
   PostFlagResolution,
@@ -63,9 +67,7 @@ export interface CommentCounts {
   reported: number;
 }
 
-export interface CommentsPage extends Page<CommentListItem> {
-  counts: CommentCounts;
-}
+export type CommentsPage = Page<CommentListItem>;
 
 export type { Actor } from '../shared/actor.js';
 export type PostCommentInput = {
@@ -118,6 +120,10 @@ export interface DiscussionService {
   /** The lesson comments of the courses the actor moderates, filtered. Rows
    *  carry the author's email and a removed comment's body. */
   listComments(query: ListCommentsQuery, actor: Actor): Promise<CommentsPage>;
+
+  /** Comments on the course's lessons per status, and those with an open
+   *  report. Needs `courses:moderate` on the course. */
+  commentCounts(courseId: string, actor: Actor): Promise<CommentCounts>;
 
   setReaction(
     commentId: string,
@@ -230,12 +236,10 @@ export interface DiscussionRepository {
     orgId: string,
     query: ListCommentsQuery,
     activityTitles: Record<string, string>,
-  ): Promise<Page<Comment> & { counts: CommentCounts }>;
-  listOpenCommentFlagsForSpaces(
-    orgId: string,
-    spaceIds: string[],
-    limit: number,
-  ): Promise<FlaggedComment[]>;
+  ): Promise<Page<Comment>>;
+  commentCounts(orgId: string, activityIds: string[]): Promise<CommentCounts>;
+  findComments(orgId: string, ids: string[]): Promise<Comment[]>;
+  listModerationItems(orgId: string, query: ModerationItemsScope): Promise<Page<ModerationItemRef>>;
   flaggedCommentCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>>;
   publishedCommentCounts(orgId: string, postIds: string[]): Promise<Record<string, number>>;
   insertPost(orgId: string, post: Post): Promise<Post>;
@@ -254,7 +258,7 @@ export interface DiscussionRepository {
     orgId: string,
     orgUserId: string,
     spaceIds: string[],
-    query: PageQuery,
+    query: OwnPostsQuery,
   ): Promise<Page<Post>>;
   listBookmarkedPosts(
     orgId: string,
@@ -262,7 +266,6 @@ export interface DiscussionRepository {
     spaceIds: string[],
     query: BookmarkQuery,
   ): Promise<Page<Post>>;
-  listPendingPosts(orgId: string, spaceIds: string[], limit: number): Promise<Post[]>;
   pendingPostCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>>;
   postReactionsOf(
     orgId: string,
@@ -282,7 +285,7 @@ export interface DiscussionRepository {
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
   insertPostFlag(orgId: string, flag: PostFlag): Promise<PostFlag | null>;
   findPostFlag(orgId: string, postId: string, orgUserId: string): Promise<PostFlag | null>;
-  listOpenPostFlags(orgId: string, spaceIds: string[], limit: number): Promise<PostFlag[]>;
+  listOpenPostFlagsOn(orgId: string, postIds: string[]): Promise<PostFlag[]>;
   flaggedPostCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>>;
   resolvePostFlags(
     orgId: string,
@@ -402,7 +405,8 @@ export interface DiscussionRepository {
   anyBlockedAmong(orgId: string, communityId: string, orgUserIds: string[]): Promise<boolean>;
   insertMessageFlag(orgId: string, flag: MessageFlag): Promise<MessageFlag | null>;
   findMessageFlag(orgId: string, messageId: string, orgUserId: string): Promise<MessageFlag | null>;
-  listOpenMessageFlags(orgId: string, communityId: string, limit?: number): Promise<MessageFlag[]>;
+  listOpenMessageFlagsOn(orgId: string, messageIds: string[]): Promise<MessageFlag[]>;
+  flaggedMessageCount(orgId: string, communityId: string): Promise<number>;
   messagesByIds(orgId: string, ids: string[]): Promise<Message[]>;
   chatSummaries(orgId: string, chatIds: string[]): Promise<ChatSummary[]>;
   resolveMessageFlags(
@@ -519,7 +523,23 @@ export type PostPatch = Partial<
 export interface FeedQuery {
   page: number;
   pageSize: number;
-  topicId?: string;
+  topicId?: string | undefined;
+  search?: string | undefined;
+  sort?: FeedSort | undefined;
+}
+
+export interface OwnPostsQuery {
+  page: number;
+  pageSize: number;
+  search?: string | undefined;
+  sort?: OwnPostSort | undefined;
+}
+
+export interface BookmarksQuery {
+  page: number;
+  pageSize: number;
+  search?: string | undefined;
+  sort?: BookmarkSort | undefined;
 }
 
 export interface PostReactions {
@@ -534,28 +554,114 @@ export interface PostThreadsQuery extends PageQuery {
   seesHeld: boolean;
 }
 
-export interface BookmarkQuery extends PageQuery {
+export interface BookmarkQuery extends BookmarksQuery {
   visibleStatuses: PostStatus[];
 }
 
-export const MODERATION_QUEUE_LIMIT = 100;
-
-export interface SpaceModerationQueue {
-  pending: PostView[];
-  flags: PostFlag[];
-  flaggedPosts: PostView[];
-  commentFlags: FlaggedCommentView[];
+export interface ModerationItemsQuery {
+  page: number;
+  pageSize: number;
+  search?: string | undefined;
+  sort?: ModerationSort | undefined;
+  spaceId?: string | undefined;
+  kind?: ModerationItemKind | undefined;
 }
 
-export interface SpaceQueueCounts {
+/** What the moderation list reads: the community's flagged messages, and the
+ *  posts and comments in `spaceIds`. */
+export interface ModerationItemsScope {
+  page: number;
+  pageSize: number;
+  communityId: string;
+  spaceIds: string[];
+  messages: boolean;
+  kind?: ModerationItemKind | undefined;
+  search?: string | undefined;
+  direction: 'asc' | 'desc';
+}
+
+export interface ModerationItemRef {
+  kind: ModerationItemKind;
+  id: string;
+  spaceId: string | null;
+  createdAt: Date;
+}
+
+export interface ModerationFlag<P = Person> {
+  id: string;
+  reason: string;
+  createdAt: Date;
+  person: P;
+}
+
+export interface ModerationComment {
+  id: string;
+  postId: string;
+  body: string;
+  status: Comment['status'];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+interface ModerationItemBase<P> {
+  createdAt: Date;
+  person: P;
+  flags: ModerationFlag<P>[];
+}
+
+export type ModerationItem<P = Person> =
+  | (ModerationItemBase<P> & {
+      kind: 'pending_post' | 'flagged_post';
+      spaceId: string;
+      post: PostView;
+    })
+  | (ModerationItemBase<P> & {
+      kind: 'flagged_comment';
+      spaceId: string;
+      comment: ModerationComment;
+    })
+  | (ModerationItemBase<P> & {
+      kind: 'flagged_message';
+      spaceId: null;
+      message: MessageView;
+      chat: Chat;
+    });
+
+export interface SpaceModerationCounts {
   spaceId: string;
-  pending: number;
+  pendingPosts: number;
   flaggedPosts: number;
   flaggedComments: number;
 }
 
-export interface CommunityModerationQueue extends SpaceModerationQueue {
-  counts: SpaceQueueCounts[];
+export interface CommunitySummary {
+  moderation: {
+    spaces: SpaceModerationCounts[];
+    flaggedMessages: number;
+  };
+}
+
+export interface ModerationService {
+  /** The community's moderation items, oldest first by default: posts
+   *  awaiting review and posts, comments and messages with open flags. */
+  listItems(
+    communityId: string,
+    query: ModerationItemsQuery,
+    actor: Actor,
+  ): Promise<Page<ModerationItem>>;
+  /** The same list as a member reads it: people without their email. */
+  listMemberItems(
+    communityId: string,
+    query: ModerationItemsQuery,
+    actor: Actor,
+  ): Promise<Page<ModerationItem<CommentAuthor>>>;
+  communitySummary(communityId: string, actor: Actor): Promise<CommunitySummary>;
+}
+
+export interface FlaggedMessage {
+  message: MessageView;
+  chat: Chat;
+  flags: MessageFlag[];
 }
 
 export interface PublishedPost {
@@ -607,25 +713,21 @@ export interface PostService {
   ): Promise<Page<PostView>>;
   memberFeed(
     communityId: string,
-    query: Pick<FeedQuery, 'page' | 'pageSize'>,
+    query: Omit<FeedQuery, 'topicId'>,
     actor: Actor,
   ): Promise<Page<PostView>>;
-  listOwn(communityId: string, query: PageQuery, actor: Actor): Promise<Page<PostView>>;
-  listBookmarked(communityId: string, query: PageQuery, actor: Actor): Promise<Page<PostView>>;
+  listOwn(communityId: string, query: OwnPostsQuery, actor: Actor): Promise<Page<PostView>>;
+  listBookmarked(
+    communityId: string,
+    query: BookmarksQuery,
+    actor: Actor,
+  ): Promise<Page<PostView>>;
   /** Signed URL of the post's cover, for whoever can read the post. */
   getPost(postId: string, actor: Actor): Promise<PostView>;
   visible(postId: string, actor: Actor): Promise<{ post: Post; space: SpaceDetail }>;
   find(orgId: string, postId: string): Promise<Post | null>;
-  moderationQueue(
-    communityId: string,
-    spaceId: string,
-    actor: Actor,
-  ): Promise<SpaceModerationQueue>;
-  communityModerationQueue(
-    communityId: string,
-    actor: Actor,
-    limit?: number,
-  ): Promise<CommunityModerationQueue>;
+  /** The posts of the community among `postIds`, as its moderator sees them. */
+  moderationPosts(communityId: string, postIds: string[], actor: Actor): Promise<PostView[]>;
 }
 
 export interface PostGuard {
@@ -734,17 +836,6 @@ export interface ChatSummary {
   participantIds: string[];
 }
 
-export interface MessageQueueEntry {
-  message: MessageView;
-  flags: MessageFlag[];
-  chat: Chat;
-  participantIds: string[];
-}
-
-export interface MessageQueue {
-  entries: MessageQueueEntry[];
-}
-
 export interface ChatService extends ChatLiveReads {
   startDirect(input: StartDirectInput, actor: Actor): Promise<Chat>;
   startGroup(input: StartGroupInput, actor: Actor): Promise<Chat>;
@@ -795,7 +886,13 @@ export interface ChatService extends ChatLiveReads {
     query: Pick<FeedQuery, 'page' | 'pageSize'>,
     actor: Actor,
   ): Promise<Page<MessageView>>;
-  messageQueue(communityId: string, actor: Actor): Promise<MessageQueue>;
+  /** The messages of the community among `messageIds` that carry open flags,
+   *  each with its chat and flags, as its moderator sees them. */
+  flaggedMessages(
+    communityId: string,
+    messageIds: string[],
+    actor: Actor,
+  ): Promise<FlaggedMessage[]>;
 }
 
 export type SubscriptionInput =

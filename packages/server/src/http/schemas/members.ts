@@ -5,7 +5,12 @@ import {
   permissionSchema,
   roleKeySchema,
 } from '@headless-lms/core/schemas';
-import { ListQuery, paginated, OrgUserProfileSchema } from './shared.js';
+import {
+  ROLE_HOLDER_SORTS,
+  TEAM_SORTS,
+  type RoleHolder as DomainRoleHolder,
+} from '@headless-lms/core/organizations';
+import { ListQuery, paginated, OrgUserProfileSchema, sortSchema, type Matches } from './shared.js';
 
 export const MemberStatus = z.enum(['active', 'invited']);
 export type MemberStatus = z.infer<typeof MemberStatus>;
@@ -15,7 +20,7 @@ export const RoleRef = z.object({ key: z.string(), name: z.string() });
 export const ItemRole = z.object({
   contentId: z.string(),
   contentType: contentTypeSchema,
-  title: z.string(),
+  title: z.string().nullable().describe('Null when the caller cannot read the item.'),
   roleKey: z.string(),
   roleName: z.string(),
 });
@@ -31,6 +36,11 @@ export const Member = OrgUserProfileSchema.extend({
 export type Member = z.infer<typeof Member>;
 
 export const MembersQuery = ListQuery.extend({
+  sort: sortSchema(TEAM_SORTS)
+    .optional()
+    .describe(
+      'Sort field, `-` for descending. Defaults to `name`. People without a name sort last; on `joinedAt`, invited people sort last.',
+    ),
   roleKey: z.string().optional(),
   status: MemberStatus.optional(),
 });
@@ -53,17 +63,25 @@ export const Assignment = z.object({
 });
 export const AssignmentList = z.array(Assignment);
 
-export const RoleHolder = Assignment.extend({
-  firstName: z.string().nullable(),
-  lastName: z.string().nullable(),
-  email: z.string().nullable(),
-  image: z.string().nullable(),
-  communityMember: z
+export const RoleHolder = Assignment.omit({ orgUserId: true }).extend({
+  person: OrgUserProfileSchema,
+  hasCommunityAccess: z
     .boolean()
     .nullable()
-    .describe('On a community, whether the holder can open it; null on other content.'),
+    .describe(
+      'On a community, whether the holder has access to it, directly or through a bundle; null on other content.',
+    ),
 });
-export const RoleHolderList = z.array(RoleHolder);
+type _RoleHolderMatches = Matches<DomainRoleHolder, z.infer<typeof RoleHolder>> &
+  Matches<z.infer<typeof RoleHolder>, DomainRoleHolder>;
+export const RoleHoldersPage = paginated(RoleHolder);
+export const RoleHoldersQuery = ListQuery.extend({
+  sort: sortSchema(ROLE_HOLDER_SORTS)
+    .optional()
+    .describe(
+      'Sort field, `-` for descending. Defaults to `name`. People without a name sort last.',
+    ),
+});
 
 export const SetRole = z.object({ roleKey: roleKeySchema });
 

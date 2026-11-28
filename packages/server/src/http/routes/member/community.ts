@@ -10,13 +10,13 @@ import {
   CommunitySpaceParam,
   DirectoryPage,
   DirectoryQuery,
+  MemberSpaceMembersPage,
+  MemberSpaceMembersQuery,
   OrgUserBody,
-  PageQuery,
   SetMute,
   SpaceIdParam,
   SpaceMember,
   SpaceMemberParam,
-  SpaceMembersPage,
   refusals,
 } from '../../schemas/index.js';
 
@@ -98,14 +98,14 @@ export async function memberCommunityRoutes(
       tags,
       summary: 'List the members of a space',
       description:
-        'For anyone who can open the space. Members see the active members; holders of `communities:moderate` on the community also see open requests and invitations. Who opens every space holds no place, and is left out.',
+        'For anyone who can open the space. Each place with the person who holds it, searched by name and filtered by status. Members see the active places; holders of `communities:moderate` on the community also see requests, invitations and revoked places. Who opens every space holds no place, and is left out.',
       params: CommunitySpaceParam,
-      querystring: PageQuery,
-      response: { 200: SpaceMembersPage, ...refusals(403, 404) },
+      querystring: MemberSpaceMembersQuery,
+      response: { 200: MemberSpaceMembersPage, ...refusals(403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return container.entitlements.listSpaceMembers(
+      return container.entitlements.listMemberSpaceMembers(
         req.params.communityId,
         req.params.spaceId,
         req.query,

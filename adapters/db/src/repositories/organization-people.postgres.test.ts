@@ -3,7 +3,7 @@ import pg from "pg";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { genId } from "@headless-lms/core/shared/id";
 import { IdentityServiceImpl } from "@headless-lms/core/identity";
-import { OrgApps, OrganizationServiceImpl } from "@headless-lms/core/organizations";
+import { OrgApps, OrganizationServiceImpl, actorWith } from "@headless-lms/core/organizations";
 import { createFileUrls } from "@headless-lms/core/assets";
 import type { Mailer } from "@headless-lms/core/shared/mailer";
 import { runMigrations } from "../migrate.js";
@@ -50,13 +50,7 @@ describe.skipIf(!url)("people through organizations on Postgres", () => {
       people: identity,
       content: () => ({
         contentTypeOf: (orgId, contentId) => content.contentTypeOf(orgId, contentId),
-        listContent: (query, actor) =>
-          content.listContent(actor.orgId, query, [
-            { type: "course" },
-            { type: "download" },
-            { type: "community" },
-            { type: "event" },
-          ]),
+        listContentTitles: (orgId, query) => content.listContentTitles(orgId, query),
       }),
       images: { syncPublicImages: async () => {} },
       uow: new DrizzleUnitOfWork(db, (tx) => ({
@@ -313,7 +307,7 @@ describe.skipIf(!url)("people through organizations on Postgres", () => {
     await expect(ids({ search: "olivia" })).resolves.toEqual([owner!.orgUserId]);
     await expect(ids({ search: "isla" })).resolves.toEqual([isla!.orgUserId]);
     await expect(ids({ search: "moore" })).resolves.toEqual([]);
-    await expect(ids({ sort: "-firstName" })).resolves.toEqual([
+    await expect(ids({ sort: "-name" })).resolves.toEqual([
       owner!.orgUserId,
       adam!.orgUserId,
       isla!.orgUserId,
@@ -323,29 +317,63 @@ describe.skipIf(!url)("people through organizations on Postgres", () => {
       adam!.orgUserId,
       owner!.orgUserId,
     ]);
+    await expect(ids({ sort: "-role" })).resolves.toEqual([
+      owner!.orgUserId,
+      adam!.orgUserId,
+      isla!.orgUserId,
+    ]);
+    await expect(ids({ sort: "status" })).resolves.toEqual([
+      ...(await ids({ status: "active" })).sort(),
+      isla!.orgUserId,
+    ]);
+    await expect(ids({ sort: "joinedAt" })).resolves.toHaveLength(3);
+    expect((await ids({ sort: "-joinedAt" })).at(-1)).toBe(isla!.orgUserId);
     const second = await team({ page: 2, pageSize: 2, sort: "email" });
     expect(second.rows.map((row) => row.id)).toEqual([isla!.orgUserId]);
     expect(second.total).toBe(3);
   });
 
+  it("leave an item's title out of a team row when the caller cannot read the item", async () => {
+    const reader = actorWith({ orgId: orgs.a, org: ["people:read"] });
+    const page = await organizations.listTeam({ page: 1, pageSize: 20 }, reader);
+    expect(page.rows.find((row) => row.items.length > 0)?.items[0]).toMatchObject({
+      contentId: course,
+      title: null,
+    });
+  });
+
   it("name role holders through the same rule", async () => {
     const holders = await organizations.listAssignmentsOn(
       course,
+      { page: 1, pageSize: 20 },
       organizations.systemActor(orgs.a),
     );
-    expect(holders).toEqual([
-      {
-        orgUserId: people.adam!.orgUserId,
-        roleKey: "instructor",
-        roleName: "Instructor",
-        contentId: course,
-        contentType: "course",
-        firstName: "Adam",
-        lastName: "Zeta",
-        email: emailOf("adam"),
-        image: null,
-        communityMember: null,
-      },
-    ]);
+    expect(holders).toEqual({
+      rows: [
+        {
+          person: {
+            id: people.adam!.orgUserId,
+            firstName: "Adam",
+            lastName: "Zeta",
+            email: emailOf("adam"),
+            image: null,
+          },
+          roleKey: "instructor",
+          roleName: "Instructor",
+          contentId: course,
+          contentType: "course",
+          hasCommunityAccess: null,
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    });
+    const searched = await organizations.listAssignmentsOn(
+      course,
+      { page: 1, pageSize: 20, search: "nobody-here" },
+      organizations.systemActor(orgs.a),
+    );
+    expect(searched.total).toBe(0);
   });
 });

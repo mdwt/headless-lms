@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, gt, inArray, sql, type SQL } from "drizzle-orm";
+import { parseSort } from "@headless-lms/core/schemas";
 import type { DbExecutor } from "../client.js";
 import type {
   AccessFacts,
@@ -30,6 +31,7 @@ import {
 } from "../schema/entitlements.js";
 import { grantExpired, grantIsActive, grantUnexpired, oneOf } from "./grant-covers.js";
 import { noopLogger } from "@headless-lms/core/shared/logger";
+import { idsParam, namedPeople, namedPerson, namedPosition } from "./people-order.js";
 import { pgErrorFields, translateDbErrors } from "./pg-errors.js";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 
@@ -185,6 +187,8 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
     }
     const where = and(...conditions);
     const offset = (query.page - 1) * query.pageSize;
+    const { field, direction } = parseSort(query.sort ?? "-grantedAt");
+    const tiebreak = direction === "desc" ? desc(entitlements.id) : asc(entitlements.id);
 
     const rows = query.order
       ? await this.db
@@ -197,14 +201,14 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
             sql`listed.id = ${"orgUserIds" in query.order ? entitlements.orgUserId : target}`,
           )
           .where(where)
-          .orderBy(sql`listed.position nulls last`, asc(entitlements.id))
+          .orderBy(sql`listed.position nulls last`, tiebreak)
           .limit(query.pageSize)
           .offset(offset)
       : await this.db
           .select(selection)
           .from(entitlements)
           .where(where)
-          .orderBy(this.sortOf(query.sort), asc(entitlements.id))
+          .orderBy(this.sortOf(field, direction), tiebreak)
           .limit(query.pageSize)
           .offset(offset);
 
@@ -221,14 +225,9 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
     };
   }
 
-  private sortOf(sort: string | undefined): SQL {
-    if (!sort) {
-      return desc(entitlements.grantedAt);
-    }
-    const isDesc = sort.startsWith("-");
-    const field = (isDesc ? sort.slice(1) : sort) as keyof typeof sortColumns;
-    const column = sortColumns[field] ?? entitlements.grantedAt;
-    return isDesc ? desc(column) : asc(column);
+  private sortOf(field: string, direction: "asc" | "desc"): SQL {
+    const column = sortColumns[field as keyof typeof sortColumns] ?? entitlements.grantedAt;
+    return direction === "desc" ? desc(column) : asc(column);
   }
 
   /** A grant targets exactly one of a bundle or a content item (db check
@@ -441,19 +440,72 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
       query.excluding?.length
         ? sql`not ${oneOf(sql`${spaceMembers.orgUserId}`, query.excluding)}`
         : undefined,
+      query.people && query.sort?.field !== "people"
+        ? sql`${spaceMembers.orgUserId} = any(${idsParam(query.people)})`
+        : undefined,
     );
-    const rows = await this.db
-      .select()
-      .from(spaceMembers)
+    const sort = query.sort ?? { field: "createdAt", direction: "asc" };
+    const order = sort.direction === "desc" ? desc : asc;
+    const byPeople = sort.field === "people" && query.people !== undefined;
+    const orderBy = byPeople
+      ? [asc(namedPosition), order(spaceMembers.id)]
+      : sort.field === "status"
+        ? [order(spaceMembers.status), order(spaceMembers.createdAt), order(spaceMembers.id)]
+        : [order(spaceMembers.createdAt), order(spaceMembers.id)];
+    const from = byPeople
+      ? this.db
+          .select({ member: spaceMembers })
+          .from(spaceMembers)
+          .innerJoin(namedPeople(query.people ?? []), namedPerson(spaceMembers.orgUserId))
+      : this.db.select({ member: spaceMembers }).from(spaceMembers);
+    const rows = await from
       .where(where)
-      .orderBy(asc(spaceMembers.createdAt), asc(spaceMembers.id))
+      .orderBy(...orderBy)
       .limit(query.pageSize)
       .offset((query.page - 1) * query.pageSize);
-    const [{ total } = { total: 0 }] = await this.db
-      .select({ total: sql<number>`cast(count(*) as int)` })
+    const counted = byPeople
+      ? this.db
+          .select({ total: sql<number>`cast(count(*) as int)` })
+          .from(spaceMembers)
+          .innerJoin(namedPeople(query.people ?? []), namedPerson(spaceMembers.orgUserId))
+      : this.db.select({ total: sql<number>`cast(count(*) as int)` }).from(spaceMembers);
+    const [{ total } = { total: 0 }] = await counted.where(where);
+    return {
+      rows: rows.map((row) => toSpaceMember(row.member)),
+      total,
+      page: query.page,
+      pageSize: query.pageSize,
+    };
+  }
+
+  async spaceMemberCounts(
+    orgId: string,
+    spaceId: string,
+    excluding: string[],
+  ): Promise<Record<SpaceMemberStatus, number>> {
+    const rows = await this.db
+      .select({ status: spaceMembers.status, total: sql<number>`cast(count(*) as int)` })
       .from(spaceMembers)
-      .where(where);
-    return { rows: rows.map(toSpaceMember), total, page: query.page, pageSize: query.pageSize };
+      .where(
+        and(
+          eq(spaceMembers.orgId, orgId),
+          eq(spaceMembers.spaceId, spaceId),
+          excluding.length > 0
+            ? sql`not ${oneOf(sql`${spaceMembers.orgUserId}`, excluding)}`
+            : undefined,
+        ),
+      )
+      .groupBy(spaceMembers.status);
+    const counts: Record<SpaceMemberStatus, number> = {
+      requested: 0,
+      invited: 0,
+      active: 0,
+      revoked: 0,
+    };
+    for (const row of rows) {
+      counts[row.status] = row.total;
+    }
+    return counts;
   }
 
   async insertSpaceMember(orgId: string, input: InsertSpaceMemberInput): Promise<SpaceMember> {

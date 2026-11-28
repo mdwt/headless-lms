@@ -139,7 +139,7 @@ export const PERMISSIONS = {
   'access:read': {
     group: 'access',
     label: 'See access',
-    description: "See grants, including a community's roster of grant holders.",
+    description: "See grants, including the people who hold a community.",
     about: 'org',
   },
   'access:write': {
@@ -273,7 +273,7 @@ export const PERMISSIONS = {
     group: 'communities',
     label: 'Moderate communities',
     description:
-      "See the review queue, pending and removed posts, held comments and their titles; open every space; approve, remove, restore, pin and lock posts and comments; turn comments and reactions on and off; delete any message, see deleted messages, read reported attachments, lock chats, see the message queue; see every space member and locked spaces' rosters; invite, add, approve, decline and remove space members; resolve reports; be notified of reviews, reports and join requests. The holder's own posts publish without review.",
+      "See the review queue, pending and removed posts, held comments and their titles; open every space; approve, remove, restore, pin and lock posts and comments; turn comments and reactions on and off; delete any message, see deleted messages, read reported attachments, lock chats, see the moderation items; see every space's members, requests and invitations, locked spaces included; invite, add, approve, decline and remove space members; resolve reports; be notified of reviews, reports and join requests. The holder's own posts publish without review.",
     about: 'community',
   },
   'events:read': {

@@ -81,6 +81,12 @@ const cases: ToolCase[] = [
     expected: ['crs_1', OWNER],
   },
   {
+    tool: 'get_course_summary',
+    args: { courseId: 'crs_1' },
+    service: 'reporting.admin.courseSummary',
+    expected: ['crs_1', OWNER],
+  },
+  {
     tool: 'list_course_learners',
     args: { courseId: 'crs_1', search: 'ja' },
     service: 'reporting.admin.courseLearners',
@@ -112,6 +118,7 @@ describe('student, access and analytics tools', () => {
       ['get_dashboard', 'read', true, false],
       ['get_enrollment_trend', 'read', true, false],
       ['get_course_analytics', 'read', true, false],
+      ['get_course_summary', 'read', true, false],
       ['list_course_learners', 'read', true, false],
       ['get_course_enrollment_trend', 'read', true, false],
       ['get_student_analytics', 'read', true, false],

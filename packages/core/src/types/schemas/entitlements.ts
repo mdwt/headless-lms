@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { contentTypeSchema, eventAttendeeSourceSchema } from './content.js';
-import { idSchema } from './shared.js';
+import { personSchema } from './person.js';
+import { idSchema, sortSchema } from './shared.js';
 
 export const entitlementStatusSchema = z.enum(['active', 'revoked']);
 export type EntitlementStatus = z.infer<typeof entitlementStatusSchema>;
@@ -27,27 +28,42 @@ export type EntitlementInput = z.input<typeof entitlementSchema>;
 export const entitlementTargetSchema = z
   .object({
     type: z.enum([...contentTypeSchema.options, 'bundle']),
-    title: z.string(),
+    id: idSchema,
+    title: z
+      .string()
+      .nullable()
+      .describe('Null when the caller cannot read the product or bundle.'),
   })
   .strict();
 export type EntitlementTarget = z.output<typeof entitlementTargetSchema>;
 
 export const entitlementListItemSchema = entitlementSchema
   .extend({
-    firstName: z.string().nullable(),
-    lastName: z.string().nullable(),
-    email: z.string().nullable(),
+    person: personSchema.describe(
+      'The holder. Name and email are null without `people:read`, or `progress:read` on the course.',
+    ),
     target: entitlementTargetSchema,
   })
   .strict();
 export type EntitlementListItem = z.output<typeof entitlementListItemSchema>;
+
+export const entitlementSortSchema = sortSchema([
+  'grantedAt',
+  'expiresAt',
+  'status',
+  'source',
+  'name',
+  'email',
+  'title',
+]);
+export type EntitlementSort = z.infer<typeof entitlementSortSchema>;
 
 export const entitlementsQuerySchema = z
   .object({
     page: z.number().int().min(1),
     pageSize: z.number().int().min(1),
     search: z.string().optional(),
-    sort: z.string().optional(),
+    sort: entitlementSortSchema.optional(),
     status: z.enum(['active', 'expired', 'revoked']).optional(),
     source: z.string().optional(),
     orgUserId: idSchema.optional(),
@@ -101,3 +117,9 @@ export const spaceMemberSchema = z
   })
   .strict();
 export type SpaceMember = z.output<typeof spaceMemberSchema>;
+
+export const spaceMemberSortSchema = sortSchema(['name', 'email', 'createdAt', 'status']);
+export type SpaceMemberSort = z.infer<typeof spaceMemberSortSchema>;
+
+export const memberSpaceMemberSortSchema = sortSchema(['name', 'createdAt', 'status']);
+export type MemberSpaceMemberSort = z.infer<typeof memberSpaceMemberSortSchema>;

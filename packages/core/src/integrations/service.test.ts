@@ -66,7 +66,7 @@ function fakeRepo(over?: Partial<ConnectionsRepository>): ConnectionsRepository 
     insert: vi.fn().mockImplementation((_org, c) => Promise.resolve(c)),
     findById: vi.fn().mockResolvedValue(SAMPLE),
     findByIntegration: vi.fn().mockResolvedValue(null),
-    list: vi.fn().mockResolvedValue([SAMPLE]),
+    list: vi.fn().mockResolvedValue({ rows: [SAMPLE], total: 1, page: 1, pageSize: 20 }),
     update: vi.fn().mockResolvedValue(SAMPLE),
     delete: vi.fn().mockResolvedValue(true),
     ...over,
@@ -392,7 +392,7 @@ describe('IntegrationsService permissions', () => {
     await expect(svc.reconnect('con_1', { apiKey: 'x' }, nobody)).rejects.toThrow(ForbiddenError);
     await expect(svc.configure('con_1', { active: false }, nobody)).rejects.toThrow(ForbiddenError);
     await expect(svc.disconnect('con_1', nobody)).rejects.toThrow(ForbiddenError);
-    await expect(svc.list(nobody)).rejects.toThrow(ForbiddenError);
+    await expect(svc.list({ page: 1, pageSize: 20 }, nobody)).rejects.toThrow(ForbiddenError);
     await expect(svc.get('con_1', nobody)).rejects.toThrow(ForbiddenError);
     await expect(svc.invoke('con_1', 'x', {}, nobody)).rejects.toThrow(ForbiddenError);
     expect(repo.findById).not.toHaveBeenCalled();
@@ -408,9 +408,17 @@ describe('IntegrationsService permissions', () => {
     await expect(
       svc.connect({ integrationId: 'stripe', secrets: { apiKey: 'x' } }, james),
     ).rejects.toThrow(ForbiddenError);
-    await expect(svc.list(james)).rejects.toThrow(ForbiddenError);
+    await expect(svc.list({ page: 1, pageSize: 20 }, james)).rejects.toThrow(ForbiddenError);
     await expect(svc.invoke('con_1', 'x', {}, james)).rejects.toThrow(ForbiddenError);
     expect(repo.findById).not.toHaveBeenCalled();
+  });
+
+  it('lists a page of connections with the query it was asked', async () => {
+    const { svc, repo } = build();
+    const reader = actorWith({ orgId: 'org-1', org: ['integrations:read'] });
+    const query = { page: 2, pageSize: 5, search: 'str', sort: '-createdAt' as const };
+    expect((await svc.list(query, reader)).rows).toEqual([SAMPLE]);
+    expect(repo.list).toHaveBeenCalledWith('org-1', query);
   });
 
   it('needs integrations:delete to disconnect, write alone is refused', async () => {

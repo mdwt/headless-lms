@@ -97,7 +97,7 @@ export const peopleTools: Tool[] = [
     name: 'get_course_analytics',
     title: 'Get course analytics',
     description:
-      'Enrolled, started and completed counts, average progress and per-activity engagement for one course.',
+      'Started and completed counts, average progress and per-activity engagement for one course. The learners per grant status are on get_course_summary.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
@@ -106,10 +106,22 @@ export const peopleTools: Tool[] = [
       container.reporting.admin.courseAnalytics(courseId, caller.actor),
   }),
   defineTool({
+    name: 'get_course_summary',
+    title: 'Get course summary',
+    description:
+      "One course's learners per grant status (active, expired, revoked; needs progress:read) and comments per status (pending, published, removed, reported; needs courses:moderate). A part the caller cannot read is null.",
+    kind: 'read',
+    idempotent: true,
+    openWorld: false,
+    input: CourseIdPathParam,
+    call: ({ courseId }, { container, caller }) =>
+      container.reporting.admin.courseSummary(courseId, caller.actor),
+  }),
+  defineTool({
     name: 'list_course_learners',
     title: 'List course learners',
     description:
-      "Page through a course's learners: everyone with a grant that opens it, directly or through a bundle, active or not, with that grant and their progress. Search by name or email.",
+      "Page through a course's learners: everyone with a grant that opens it, directly or through a bundle, active or not, with that grant and their progress. Search by name or email; filter by grant status; sort by name, email, grantedAt, lastActivityAt or progress.",
     kind: 'read',
     idempotent: true,
     openWorld: false,

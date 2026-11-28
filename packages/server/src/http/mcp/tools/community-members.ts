@@ -3,8 +3,8 @@ import {
   CommunityMembersQuery,
   CommunitySpaceParam,
   OrgUserBody,
-  PageQuery,
   SpaceMemberParam,
+  SpaceMembersQuery,
 } from '../../schemas/index.js';
 import { defineTool, type Tool } from '../tool.js';
 
@@ -25,13 +25,13 @@ export const communityMemberTools: Tool[] = [
     name: 'list_space_members',
     title: 'List space members',
     description:
-      'Page through the members of a space you can open. Community moderators also see its open requests to join and open invitations. People who open every space through their role are not listed.',
+      'Page through the places in a space you can open, each with the person holding it. Search by name, filter by status and sort. Community moderators also see requests to join, invitations and revoked places, and each email. People who open every space through their role are not listed.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
-    input: PageQuery.extend(CommunitySpaceParam.shape),
-    call: ({ communityId, spaceId, ...page }, { container, caller }) =>
-      container.entitlements.listSpaceMembers(communityId, spaceId, page, caller.actor),
+    input: SpaceMembersQuery.extend(CommunitySpaceParam.shape),
+    call: ({ communityId, spaceId, ...query }, { container, caller }) =>
+      container.entitlements.listSpaceMembers(communityId, spaceId, query, caller.actor),
   }),
   defineTool({
     name: 'add_space_member',

@@ -5,7 +5,8 @@ import {
   AcceptInvite,
   AcceptInviteResult,
   AssignmentList,
-  RoleHolderList,
+  RoleHoldersPage,
+  RoleHoldersQuery,
   ContentIdParam,
   CreateInvite,
   CreateOrganization,
@@ -236,9 +237,9 @@ export async function organizationsRoutes(
       operationId: 'listTeam',
       tags: peopleTags,
       summary: "The organization's team",
-      description: `Requires \`people:read\`. Everyone with an org role other than Member or a role on a content item, invited people included. An invited person shows only the email on the organization's invite; their name and avatar are null until they accept. Search matches names and emails, and an invited person only by that email. Invited people sort after everyone else.`,
+      description: `Requires \`people:read\`. Everyone with an org role other than Member or a role on a content item, invited people included, paged in the database. An invited person shows only the email on the organization's invite; their name and avatar are null until they accept. Search matches names and emails, and an invited person only by that email. Sorted by name (the default), email, org role name, status or join date; invited people sort after everyone named. An item's title is null when the caller cannot read the item. 400 for an unknown sort.`,
       querystring: MembersQuery,
-      response: { 200: MembersPage, ...refusals(403) },
+      response: { 200: MembersPage, ...refusals(400, 403) },
     },
     handler: async (req) => organizations.listTeam(req.query, await resolveActor(container, req)),
   });
@@ -331,12 +332,17 @@ export async function organizationsRoutes(
       tags: peopleTags,
       summary: 'The people with a role on a content item',
       description:
-        "Requires `people:read`. Each holder comes with their name, email and avatar, and on a community with whether they can open it. An invited holder shows only the email on the organization's invite.",
+        "Requires `people:read`. Each holder comes with the role and, as `person`, their name, email and avatar, and on a community with whether they have access to it. An invited holder shows only the email on the organization's invite. Paged, searched by name or email and sorted by name, email or role name. 400 for an unknown sort.",
       params: ContentIdParam,
-      response: { 200: RoleHolderList, ...refusals(403) },
+      querystring: RoleHoldersQuery,
+      response: { 200: RoleHoldersPage, ...refusals(400, 403) },
     },
     handler: async (req) =>
-      organizations.listAssignmentsOn(req.params.contentId, await resolveActor(container, req)),
+      organizations.listAssignmentsOn(
+        req.params.contentId,
+        req.query,
+        await resolveActor(container, req),
+      ),
   });
 
   r.route({

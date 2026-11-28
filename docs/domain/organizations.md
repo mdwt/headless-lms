@@ -141,7 +141,7 @@ Organizations answers two lookups for every context that shows people, and no co
 - **Profiles by id** — for a set of org users, each with their status and the profile the rule allows.
 - **Org user ids** — the org users matching a search, in name order, optionally only those with a status or among given ids. A search matches an active person's names and email, and an invited person only on their invite's email. Invited people come after everyone named.
 
-The team list, role holders, grants, students, course learners, community members, a space's roster, the member directory and post and comment authors all name people this way. The team list pages, filters by role and status, searches and sorts in the database.
+The team list, role holders, grants, students, course learners, community members, a space's members, the member directory and post and comment authors all name people this way. The team list and the role holders on an item page, filter, search and sort in the database. A role holder on a community says whether they have access to it. The title of an item on a person's roles shows only to a caller who can read the item.
 
 ## Membership
 

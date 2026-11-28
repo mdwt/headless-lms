@@ -344,6 +344,7 @@ describe("grants to an event", () => {
       pageSize: 20,
       search: { orgUserIds: ["ou_1"], targetIds: ["evn_1"] },
       targetIds: ["evn_1", "evn_2"],
+      sort: "title",
       order: { targetIds: ["evn_2", "evn_1"] },
     });
     expect(queries).toHaveLength(2);

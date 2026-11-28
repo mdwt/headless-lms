@@ -14,7 +14,7 @@ import { communityMail, type CommunityMailDeps } from './community-mail.js';
 export type NotificationReadsDeps = CommunityMailDeps & {
   content: Pick<
     ContentService,
-    'getActivity' | 'getModule' | 'findCourse' | 'findEvent' | 'listBundleItems'
+    'getActivity' | 'getModule' | 'findCourse' | 'findEvent' | 'findBundleItems'
   >;
   entitlements: Pick<EntitlementsService, 'communityMemberIds' | 'grantedOrgUserIds' | 'hasAccess'>;
   organizations: Pick<OrganizationService, 'getOrgUsersByIds' | 'systemActor'>;
@@ -51,7 +51,7 @@ export function notificationReads(deps: NotificationReadsDeps): NotificationRead
     eventAttendees: (orgId, eventId) => deps.entitlements.grantedOrgUserIds(orgId, eventId),
     async contentLostBy(orgId, grant) {
       const opened = grant.bundleId
-        ? (await deps.content.listBundleItems(grant.bundleId, system(orgId))).map(
+        ? (await deps.content.findBundleItems(orgId, { bundleIds: [grant.bundleId] })).map(
             (item) => item.contentId,
           )
         : grant.contentId

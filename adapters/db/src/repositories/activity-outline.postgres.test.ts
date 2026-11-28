@@ -69,14 +69,38 @@ describe.skipIf(!url)("activity outline on Postgres", () => {
     await pool?.end();
   });
 
+  it("orders activities by module position, then position, whatever the module ids", async () => {
+    const first = genId("module");
+    await pool.query(
+      "insert into modules (org_id, id, course_id, title, seq) values ($1, $2, $3, 'Before', 0)",
+      [org, first, course],
+    );
+    const early = genId("activity");
+    await pool.query(
+      "insert into activities (org_id, id, module_id, course_id, seq, settings) values ($1, $2, $3, $4, 1, $5)",
+      [org, early, first, course, JSON.stringify({ title: "Flour" })],
+    );
+    try {
+      const outline = await content.listActivitiesForCourse(org, course, ["title"]);
+      expect(outline.map((activity) => activity.id)).toEqual([early, ...lessons]);
+      const page = await content.listActivityPage(org, course, { page: 2, pageSize: 2 });
+      expect(page.total).toBe(6);
+      expect(page.rows.map((activity) => activity.id)).toEqual([lessons[1], lessons[2]]);
+      expect(page.rows[0]?.settings).toMatchObject({ content: { blocks: [] } });
+    } finally {
+      await pool.query("delete from activities where org_id = $1 and id = $2", [org, early]);
+      await pool.query("delete from modules where org_id = $1 and id = $2", [org, first]);
+    }
+  });
+
   it("keeps only the settings keys asked for, in course order", async () => {
     const outline = await content.listActivitiesForCourse(org, course, ["title", "published"]);
     expect(outline.map((activity) => [activity.id, activity.settings])).toEqual([
       [lessons[0], { title: "Feeding", published: true }],
       [lessons[1], { title: "Shaping" }],
-      [lessons[2], {}],
-      [lessons[3], {}],
-      [lessons[4], {}],
+      [lessons[2], null],
+      [lessons[3], null],
+      [lessons[4], null],
     ]);
   });
 

@@ -10,6 +10,7 @@ export type {
   AutomationRunsQuery,
   AutomationRunStatus,
   AutomationsQuery,
+  WebhooksQuery,
   AutomationTrigger,
   AvailableAction,
   AvailableActions,

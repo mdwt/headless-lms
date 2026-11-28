@@ -8,6 +8,7 @@ export type {
   InviteInput,
   OrgUserProfile,
   OrgUserStatus,
+  Person,
   NewOrganizationInput,
   AddOrgUserInput,
   CreateOrgUserInput,

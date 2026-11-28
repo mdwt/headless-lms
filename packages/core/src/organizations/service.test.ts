@@ -10,6 +10,7 @@ import type {
   PlatformAccount,
   StoredApiKey,
   TeamRow,
+  TeamScope,
 } from './ports.js';
 import type { Invite, Organization, OrgUser } from './model.js';
 import type { StoredOrgRole } from './org-roles.js';
@@ -95,9 +96,51 @@ function store(
     contentType: a.contentType,
   });
 
+  const teamRows = (orgId: string, query: TeamScope): TeamRow[] => {
+    const invitedRole = new Map(query.invited.map((row) => [row.orgUserId, row.roleKey]));
+    const rows: TeamRow[] = [];
+    for (const u of [...orgUsers.values()].sort((a, b) => a.id.localeCompare(b.id))) {
+      if (u.orgId !== orgId) {
+        continue;
+      }
+      const own = assignments.filter((a) => a.orgUserId === u.id);
+      const pending = u.status === 'invited' ? invitedRole.get(u.id) : undefined;
+      const team = own.length > 0 || (pending !== undefined && pending !== query.memberRoleKey);
+      const orgRoleKey = own.find((a) => a.contentId === null)?.roleKey ?? null;
+      const effective = pending ?? orgRoleKey ?? query.memberRoleKey;
+      if (
+        !team ||
+        (query.status && u.status !== query.status) ||
+        (query.roleKey &&
+          effective !== query.roleKey &&
+          !own.some((a) => a.contentId !== null && a.roleKey === query.roleKey))
+      ) {
+        continue;
+      }
+      rows.push({
+        id: u.id,
+        userId: u.userId,
+        status: u.status,
+        joinedAt: u.createdAt,
+        orgRoleKey,
+        items: own
+          .filter((a) => a.contentId !== null && a.contentType !== null)
+          .map((a) => ({
+            contentId: a.contentId!,
+            contentType: a.contentType!,
+            roleKey: a.roleKey,
+          })),
+      });
+    }
+    return rows;
+  };
+
   const repo: OrganizationsRepository = {
     createApp: async (app) => save(app),
     listApps: async (orgId) => [...apps.values()].filter((app) => app.orgId === orgId),
+    listAppPage: async () => {
+      throw new Error('not used');
+    },
     findAppByDomain: async (domain) =>
       [...apps.values()].find((app) => app.domain === domain) ?? null,
     updateApp: async (orgId, id, patch) => {
@@ -290,43 +333,48 @@ function store(
             (filter.userIds === undefined || filter.userIds.includes(u.userId)),
         )
         .sort((a, b) => a.id.localeCompare(b.id)),
+    findTeamOrgUsers: async (orgId, scope) =>
+      teamRows(orgId, scope).map((row) => orgUsers.get(row.id)!),
+    findPendingTeamInvites: async (orgId, memberRoleKey) =>
+      [...invites.values()].filter(
+        (invite) =>
+          invite.orgId === orgId && invite.status === 'pending' && invite.roleKey !== memberRoleKey,
+      ),
     findTeam: async (orgId, query) => {
+      const position = new Map((query.people ?? []).map((id, index) => [id, index]));
+      const names = new Map(query.roleNames.map((role) => [role.key, role.name]));
       const invitedRole = new Map(query.invited.map((row) => [row.orgUserId, row.roleKey]));
-      const rows: TeamRow[] = [];
-      for (const u of [...orgUsers.values()].sort((a, b) => a.id.localeCompare(b.id))) {
-        if (u.orgId !== orgId) {
-          continue;
-        }
-        const own = assignments.filter((a) => a.orgUserId === u.id);
-        const pending = u.status === 'invited' ? invitedRole.get(u.id) : undefined;
-        const team = own.length > 0 || (pending !== undefined && pending !== query.memberRoleKey);
-        const orgRoleKey = own.find((a) => a.contentId === null)?.roleKey ?? null;
-        const effective = pending ?? orgRoleKey ?? query.memberRoleKey;
-        if (
-          !team ||
-          (query.status && u.status !== query.status) ||
-          (query.roleKey &&
-            effective !== query.roleKey &&
-            !own.some((a) => a.contentId !== null && a.roleKey === query.roleKey))
-        ) {
-          continue;
-        }
-        rows.push({
-          id: u.id,
-          userId: u.userId,
-          status: u.status,
-          joinedAt: u.createdAt,
-          orgRoleKey,
-          items: own
-            .filter((a) => a.contentId !== null && a.contentType !== null)
-            .map((a) => ({
-              contentId: a.contentId!,
-              contentType: a.contentType!,
-              roleKey: a.roleKey,
-            })),
+      const way = query.sort.direction === 'desc' ? -1 : 1;
+      const roleOf = (row: TeamRow) =>
+        (
+          names.get(
+            (row.status === 'invited' ? invitedRole.get(row.id) : undefined) ??
+              row.orgRoleKey ??
+              query.memberRoleKey,
+          ) ?? ''
+        ).toLowerCase();
+      const rows = teamRows(orgId, query)
+        .filter((row) => !query.people || position.has(row.id))
+        .sort((a, b) => {
+          const byId = way * a.id.localeCompare(b.id);
+          switch (query.sort.field) {
+            case 'role':
+              return way * roleOf(a).localeCompare(roleOf(b)) || byId;
+            case 'status':
+              return way * a.status.localeCompare(b.status) || byId;
+            case 'joinedAt':
+              return way * (a.joinedAt.getTime() - b.joinedAt.getTime()) || byId;
+            default:
+              return query.people ? position.get(a.id)! - position.get(b.id)! : byId;
+          }
         });
-      }
-      return rows;
+      const start = (query.page - 1) * query.pageSize;
+      return {
+        rows: rows.slice(start, start + query.pageSize),
+        total: rows.length,
+        page: query.page,
+        pageSize: query.pageSize,
+      };
     },
     callerFacts: async (authOrgId, userId) => {
       const org = [...orgs.values()].find((o) => o.externalId === authOrgId);
@@ -387,7 +435,26 @@ function store(
       }
       return out;
     },
-    holdersOn: async (_orgId, contentId) => assignments.filter((a) => a.contentId === contentId),
+    holdersOn: async (_orgId, contentId, query) => {
+      const position = new Map((query.people ?? []).map((id, index) => [id, index]));
+      const rows = assignments
+        .filter((a) => a.contentId === contentId)
+        .filter((a) => !query.people || position.has(a.orgUserId))
+        .sort((a, b) =>
+          query.people
+            ? position.get(a.orgUserId)! - position.get(b.orgUserId)!
+            : a.orgUserId.localeCompare(b.orgUserId),
+        );
+      const start = (query.page - 1) * query.pageSize;
+      return {
+        rows: rows.slice(start, start + query.pageSize),
+        total: rows.length,
+        page: query.page,
+        pageSize: query.pageSize,
+      };
+    },
+    holderOrgUsersOn: async (_orgId, contentId) =>
+      assignments.filter((a) => a.contentId === contentId).map((a) => orgUsers.get(a.orgUserId)!),
     holdersOf: async (_orgId, keys, contentId) => [
       ...new Set(
         assignments
@@ -666,15 +733,11 @@ function store(
     people: guardedPeople,
     content: () => ({
       contentTypeOf: async (_orgId, id) => content.get(id) ?? null,
-      listContent: async (query) => {
-        const rows = (query.ids ?? [...content.keys()]).flatMap((id) => {
+      listContentTitles: async (_orgId, query) =>
+        (query.ids ?? [...content.keys()]).flatMap((id) => {
           const type = content.get(id);
-          return type
-            ? [{ id, type, title: titles.get(id) ?? id, status: 'published' as const }]
-            : [];
-        });
-        return { rows, total: rows.length, page: query.page, pageSize: query.pageSize };
-      },
+          return type ? [{ id, type, title: titles.get(id) ?? id }] : [];
+        }),
     }),
     images,
     uow,
@@ -1768,7 +1831,8 @@ describe('deny by default', () => {
       deleteRole: () => w.service.deleteRole('instructor', nobody),
       listTeam: () => w.service.listTeam({ page: 1, pageSize: 20 }, nobody),
       listAssignments: () => w.service.listAssignments(s.james.orgUser.id, nobody),
-      listAssignmentsOn: () => w.service.listAssignmentsOn('crs_1', nobody),
+      listAssignmentsOn: () =>
+        w.service.listAssignmentsOn('crs_1', { page: 1, pageSize: 20 }, nobody),
       setOrgRole: () => w.service.setOrgRole(s.james.orgUser.id, 'member', nobody),
       assignRole: () => w.service.assignRole(s.james.orgUser.id, 'crs_1', 'instructor', nobody),
       unassignRole: () => w.service.unassignRole(s.james.orgUser.id, 'crs_1', nobody),
@@ -2357,7 +2421,7 @@ describe('people through organizations', () => {
     expect(last.rows[1]).toMatchObject({ firstName: null, joinedAt: null });
     expect(last.rows[1]?.invitedAt).not.toBeNull();
     const instructors = await w.service.listTeam(
-      { page: 1, pageSize: 20, roleKey: 'instructor', sort: '-firstName' },
+      { page: 1, pageSize: 20, roleKey: 'instructor', sort: '-name' },
       owner,
     );
     expect(instructors.rows.map((row) => row.id)).toEqual([s.james.orgUser.id, ivy.orgUser.id]);
@@ -2374,11 +2438,22 @@ describe('people through organizations', () => {
     await w.roles.setItemRole(ORG, s.emma.orgUser.id, 'cmy_1', 'community', 'moderator', 'system');
     await w.roles.setItemRole(ORG, s.james.orgUser.id, 'cmy_1', 'community', 'moderator', 'system');
     w.holdsGrant.add(s.emma.orgUser.id);
-    const holders = await w.service.listAssignmentsOn('cmy_1', await w.actor(s.sarah.orgUser.id));
-    expect(holders.map((row) => [row.firstName, row.email, row.communityMember])).toEqual([
+    const owner = await w.actor(s.sarah.orgUser.id);
+    const holders = await w.service.listAssignmentsOn('cmy_1', { page: 1, pageSize: 20 }, owner);
+    expect(holders.total).toBe(2);
+    expect(
+      holders.rows.map((row) => [row.person.firstName, row.person.email, row.hasCommunityAccess]),
+    ).toEqual([
       ['Emma', 'emma@example.com', true],
       ['James', 'james@example.com', false],
     ]);
+    const reversed = await w.service.listAssignmentsOn(
+      'cmy_1',
+      { page: 1, pageSize: 1, sort: '-name' },
+      owner,
+    );
+    expect(reversed.rows.map((row) => row.person.firstName)).toEqual(['James']);
+    expect(reversed.total).toBe(2);
   });
 
   it('resolve the caller from the person identity names, then the org facts', async () => {

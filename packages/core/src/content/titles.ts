@@ -22,7 +22,7 @@ type TitleReads = Pick<
   | 'findCommunity'
   | 'findBundle'
 > &
-  Pick<ContentService, 'listBundleItems'>;
+  Pick<ContentService, 'findBundleItems'>;
 
 export class ContentItemTitles implements ItemTitles {
   constructor(
@@ -129,7 +129,7 @@ export class ContentItemTitles implements ItemTitles {
   }
 
   private async holdsBundle(actor: Actor, system: Actor, bundleId: string): Promise<boolean> {
-    const items = await this.deps.content.listBundleItems(bundleId, system);
+    const items = await this.deps.content.findBundleItems(system.orgId, { bundleIds: [bundleId] });
     const held = await Promise.all(
       items.map((item) => this.deps.access.hasAccess(actor.orgId, actor.id, item.contentId)),
     );

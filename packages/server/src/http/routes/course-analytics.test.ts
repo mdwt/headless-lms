@@ -56,14 +56,15 @@ const { firstName: _first, lastName: _last, email: _email, image: _image, ...REC
 const PAGE = {
   rows: [LEARNER],
   total: 1,
-  counts: { active: 1, expired: 0, revoked: 0 },
   page: 1,
   pageSize: 20,
 };
 
 const courseLearners = vi.fn<AdminReportRepository['courseLearners']>();
+const courseLearnerCounts = vi.fn<AdminReportRepository['courseLearnerCounts']>();
+const commentCounts = vi.fn(async () => ({ pending: 1, published: 2, removed: 0, reported: 1 }));
 const admin = new AdminReportServiceImpl({
-  repo: { courseLearners } as unknown as AdminReportRepository,
+  repo: { courseLearners, courseLearnerCounts } as unknown as AdminReportRepository,
   permissions: { permissionsOfMany: async () => new Map() },
   people: {
     getOrgUserProfilesByIds: async () => [SARAH],
@@ -71,6 +72,7 @@ const admin = new AdminReportServiceImpl({
     getOrgUsersByEmails: async () => [],
   },
   spaces: { everySpaceOpeners: async () => [] },
+  comments: { commentCounts },
   events: { findEvent: async () => null },
   fileUrls: {
     publicImage: (orgId, ownerId, assetId) => `https://cdn.test/${orgId}/${ownerId}/${assetId}`,
@@ -122,6 +124,9 @@ beforeEach(() => {
   actor = JAMES;
   courseLearners.mockReset();
   courseLearners.mockResolvedValue({ ...PAGE, rows: [RECORD] });
+  courseLearnerCounts.mockReset();
+  courseLearnerCounts.mockResolvedValue({ active: 3, expired: 1, revoked: 2 });
+  commentCounts.mockClear();
 });
 
 describe('course learners route', () => {
@@ -155,9 +160,21 @@ describe('course learners route', () => {
   });
 
   it('refuses a sort it does not know', async () => {
-    const res = await app.inject({ method: 'GET', url: '/api/courses/crs_1/learners?sort=email' });
-    expect(res.statusCode).toBe(400);
+    for (const sort of ['firstName', 'lastActiveAt', '-unknown']) {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/courses/crs_1/learners?sort=${sort}`,
+      });
+      expect(res.statusCode, sort).toBe(400);
+    }
+    const strict = await app.inject({ method: 'GET', url: '/api/courses/crs_1/learners?limit=5' });
+    expect(strict.statusCode).toBe(400);
     expect(courseLearners).not.toHaveBeenCalled();
+  });
+
+  it('carries no counts on the page', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/courses/crs_1/learners' });
+    expect(res.json()).not.toHaveProperty('counts');
   });
 
   it('refuses another course', async () => {
@@ -177,5 +194,42 @@ describe('course learners route', () => {
     courseLearners.mockResolvedValue(null);
     const res = await app.inject({ method: 'GET', url: '/api/courses/crs_1/learners' });
     expect(res.statusCode).toBe(404);
+  });
+});
+
+describe('course summary route', () => {
+  it('counts learners per grant status for a progress:read holder, without comments', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/courses/crs_1/summary' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      learners: { active: 3, expired: 1, revoked: 2 },
+      comments: null,
+    });
+    expect(commentCounts).not.toHaveBeenCalled();
+  });
+
+  it('adds comments per status for a courses:moderate holder', async () => {
+    actor = actorWith({
+      id: 'ou_james',
+      orgId: ORG.id,
+      content: { crs_1: ['progress:read', 'courses:moderate'] },
+    });
+    const res = await app.inject({ method: 'GET', url: '/api/courses/crs_1/summary' });
+    expect(res.json()).toEqual({
+      learners: { active: 3, expired: 1, revoked: 2 },
+      comments: { pending: 1, published: 2, removed: 0, reported: 1 },
+    });
+  });
+
+  it('refuses a caller who can read neither part, and 404s for a course that does not exist', async () => {
+    actor = actorWith({ id: 'ou_emma', orgId: ORG.id, content: { crs_1: ['courses:write'] } });
+    expect(
+      (await app.inject({ method: 'GET', url: '/api/courses/crs_1/summary' })).statusCode,
+    ).toBe(403);
+    actor = JAMES;
+    courseLearnerCounts.mockResolvedValue(null);
+    expect(
+      (await app.inject({ method: 'GET', url: '/api/courses/crs_1/summary' })).statusCode,
+    ).toBe(404);
   });
 });

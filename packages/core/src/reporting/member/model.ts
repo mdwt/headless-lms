@@ -40,7 +40,8 @@ export interface DirectoryRow {
 export interface DirectoryQuery {
   page: number;
   pageSize: number;
-  search?: string;
+  search?: string | undefined;
+  sort?: 'name' | '-name' | undefined;
 }
 
 export interface DirectoryEntry extends DirectoryRow {

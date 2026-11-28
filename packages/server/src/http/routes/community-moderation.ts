@@ -15,7 +15,6 @@ import {
   CommunityPostParam,
   CommunitySpaceParam,
   OrgUserBody,
-  PageQuery,
   PostView,
   ResolveCommentFlags,
   ResolveMessageFlags,
@@ -23,11 +22,11 @@ import {
   SpaceMember,
   SpaceMemberParam,
   SpaceMembersPage,
-  SpaceRosterPage,
-  SpaceRosterQuery,
-  SpaceQueue,
-  CommunityQueue,
-  CommunityQueueQuery,
+  SpaceMembersQuery,
+  SpaceSummary,
+  CommunitySummary,
+  ModerationItemsPage,
+  ModerationItemsQuery,
   refusals,
 } from '../schemas/index.js';
 
@@ -45,10 +44,10 @@ export async function communityModerationRoutes(
       operationId: 'listCommunityMembers',
       tags,
       summary: 'List the people who hold a community',
-      description: `Requires \`access:read\`. Everyone with active access to the community, granted directly or through a bundle, paged and searched by name or email.`,
+      description: `Requires \`access:read\`. Everyone with active access to the community, granted directly or through a bundle, paged, searched by name or email and sorted by name or email. 400 for an unknown sort; 404 when the community, or the \`notInSpace\` space in it, does not exist.`,
       params: CommunityIdParam,
       querystring: CommunityMembersQuery,
-      response: { 200: CommunityMembersPage, ...refusals(403, 404) },
+      response: { 200: CommunityMembersPage, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
@@ -63,9 +62,9 @@ export async function communityModerationRoutes(
       operationId: 'listCommunitySpaceMembers',
       tags,
       summary: 'List the members, requests and invitations of a space',
-      description: `For a person who can open the space. Its members; a holder of \`communities:moderate\` on the community also sees its open requests to join and open invitations. People who open every space of the community through their role are not listed. 404 when you cannot open the space.`,
+      description: `For a person who can open the space. Each place with the person who holds it, searched by name and filtered by status. A holder of \`communities:moderate\` on the community also sees requests to join, invitations and revoked places, and each person's email, and can search by email. People who open every space of the community through their role are not listed. 404 when you cannot open the space.`,
       params: CommunitySpaceParam,
-      querystring: PageQuery,
+      querystring: SpaceMembersQuery,
       response: { 200: SpaceMembersPage, ...refusals(403, 404) },
     },
     handler: async (req) => {
@@ -81,24 +80,18 @@ export async function communityModerationRoutes(
 
   r.route({
     method: 'GET',
-    url: '/api/communities/:communityId/spaces/:spaceId/roster',
+    url: '/api/communities/:communityId/spaces/:spaceId/summary',
     schema: {
-      operationId: 'listCommunitySpaceRoster',
+      operationId: 'getCommunitySpaceSummary',
       tags,
-      summary: "List a space's members, requests and invitations with their people",
-      description: `Requires \`communities:moderate\` on the community. Every place in the space with the person's name, email and photo, paged in the order they were created, searched by name or email and filtered by status. People who open every space of the community through their role are not listed. 404 when the community has no such space.`,
+      summary: 'Summarize a space',
+      description: `Requires \`communities:moderate\` on the community. How many places the space has in each status: requested, invited, active and revoked. People who open every space of the community through their role are not counted. 404 when the community has no such space.`,
       params: CommunitySpaceParam,
-      querystring: SpaceRosterQuery,
-      response: { 200: SpaceRosterPage, ...refusals(403, 404) },
+      response: { 200: SpaceSummary, ...refusals(403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return container.reporting.admin.spaceRoster(
-        req.params.communityId,
-        req.params.spaceId,
-        req.query,
-        actor,
-      );
+      return container.entitlements.spaceSummary(req.params.communityId, req.params.spaceId, actor);
     },
   });
 
@@ -218,40 +211,36 @@ export async function communityModerationRoutes(
 
   r.route({
     method: 'GET',
-    url: '/api/communities/:communityId/spaces/:spaceId/queue',
+    url: '/api/communities/:communityId/moderation-items',
     schema: {
-      operationId: 'getCommunitySpaceQueue',
+      operationId: 'listCommunityModerationItems',
       tags,
-      summary: 'The moderation queue of a space',
-      description: `Requires \`communities:moderate\`. Posts awaiting review, the open flags on posts with the posts they are on, and the open flags on comments in the space. Each list holds at most the 100 oldest entries: pending posts by creation, flags by when they were raised; working the queue brings in the next ones.`,
-      params: CommunitySpaceParam,
-      response: { 200: SpaceQueue, ...refusals(403, 404) },
+      summary: 'List what awaits moderation in a community',
+      description: `Requires \`communities:moderate\` on the community, as a member of it. One paged list of posts awaiting review and of posts, comments and messages with open flags, each with its author and its flags, oldest first. Filter by space and kind; search their text. 404 when you cannot open the space.`,
+      params: CommunityIdParam,
+      querystring: ModerationItemsQuery,
+      response: { 200: ModerationItemsPage, ...refusals(403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return container.posts.moderationQueue(req.params.communityId, req.params.spaceId, actor);
+      return container.moderation.listItems(req.params.communityId, req.query, actor);
     },
   });
 
   r.route({
     method: 'GET',
-    url: '/api/communities/:communityId/queue',
+    url: '/api/communities/:communityId/summary',
     schema: {
-      operationId: 'getCommunityQueue',
+      operationId: 'getCommunitySummary',
       tags,
-      summary: 'The moderation queue of a community',
-      description: `Requires \`communities:moderate\`. The queue of every space in the community at once: posts awaiting review, the open flags on posts with the posts they are on, and the open flags on comments, each flagged comment naming its space. Each list holds at most \`limit\` of each space's oldest entries (100 by default); \`counts\` gives each space's full numbers.`,
+      summary: 'Summarize what awaits moderation in a community',
+      description: `Requires \`communities:moderate\` on the community, as a member of it. For each space you can open, how many posts await review and how many posts and comments carry open flags, and how many messages carry open flags.`,
       params: CommunityIdParam,
-      querystring: CommunityQueueQuery,
-      response: { 200: CommunityQueue, ...refusals(403, 404) },
+      response: { 200: CommunitySummary, ...refusals(403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return container.posts.communityModerationQueue(
-        req.params.communityId,
-        actor,
-        req.query.limit,
-      );
+      return container.moderation.communitySummary(req.params.communityId, actor);
     },
   });
 

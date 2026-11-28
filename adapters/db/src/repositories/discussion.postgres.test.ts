@@ -217,7 +217,6 @@ describe.skipIf(!url)("DrizzleDiscussionRepository as one repository on Postgres
       const page = await repo.listComments(org, { page: 1, pageSize: 20 }, titles);
       expect(page.rows.map((row) => row.body)).toEqual(["Centering tips", "Wet clay?"]);
       expect(page.total).toBe(2);
-      expect(page.counts).toEqual({ pending: 1, published: 1, removed: 0, reported: 0 });
     });
 
     it("sorts by the titles it is given", async () => {

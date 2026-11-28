@@ -20,7 +20,7 @@ function deps(over: Partial<NotificationReadsDeps> = {}): NotificationReadsDeps 
       findDownload: reject,
       findEvent: reject,
       findBundle: reject,
-      listBundleItems: reject,
+      findBundleItems: reject,
     },
     entitlements: {
       openSpacesFor: reject,
@@ -214,7 +214,7 @@ describe('notificationReads', () => {
   });
 
   it('names the content a deleted grant opened that its person holds through no other grant', async () => {
-    const listBundleItems = vi.fn(async () => [
+    const findBundleItems = vi.fn(async () => [
       { orgId: 'org_1', bundleId: 'bnd_1', contentId: 'crs_1', createdAt: T, updatedAt: T },
       { orgId: 'org_1', bundleId: 'bnd_1', contentId: 'cmy_1', createdAt: T, updatedAt: T },
     ]);
@@ -223,7 +223,7 @@ describe('notificationReads', () => {
     );
     const reads = notificationReads(
       deps({
-        content: { ...base.content, listBundleItems },
+        content: { ...base.content, findBundleItems },
         entitlements: { ...base.entitlements, hasAccess },
       }),
     );

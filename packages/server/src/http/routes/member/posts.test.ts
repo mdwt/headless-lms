@@ -91,15 +91,11 @@ const container = {
     restore: record('restoreComment', COMMENT_VIEW),
     approve: record('approveComment', COMMENT),
   },
-  chats: { messageQueue: record('messageQueue', { entries: [] }) },
+  moderation: {
+    listMemberItems: record('listMemberItems', { rows: [], total: 0, page: 2, pageSize: 5 }),
+  },
   posts: {
     spaceFeed: record('spaceFeed', { rows: [], total: 0, page: 1, pageSize: 5 }),
-    moderationQueue: record('moderationQueue', {
-      pending: [],
-      flags: [],
-      flaggedPosts: [],
-      commentFlags: [],
-    }),
     listOwn: record('listOwn', { rows: [], total: 0, page: 2, pageSize: 5 }),
     listBookmarked: record('listBookmarked', { rows: [], total: 0, page: 1, pageSize: 20 }),
     setReaction: record('setPostReaction', { reactions: {} }),
@@ -149,14 +145,25 @@ describe('member post and comment routes', () => {
     expect(last('resolveReports')).toEqual(['cmt_1', 'any', ACTOR]);
   });
 
-  it('reads the message queue of a community from the member app', async () => {
+  it('pages the moderation items of a community from the member app', async () => {
     const res = await app.inject({
       method: 'GET',
-      url: '/api/member/communities/cmy_1/message-queue',
+      url: '/api/member/communities/cmy_1/moderation-items?page=2&pageSize=5&kind=flagged_message&sort=-createdAt',
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ entries: [] });
-    expect(last('messageQueue')).toEqual(['cmy_1', ACTOR]);
+    expect(res.json()).toEqual({ rows: [], total: 0, page: 2, pageSize: 5 });
+    expect(last('listMemberItems')).toEqual([
+      'cmy_1',
+      { page: 2, pageSize: 5, kind: 'flagged_message', sort: '-createdAt' },
+      ACTOR,
+    ]);
+    for (const query of ['sort=title', 'kind=post', 'limit=5']) {
+      const refused = await app.inject({
+        method: 'GET',
+        url: `/api/member/communities/cmy_1/moderation-items?${query}`,
+      });
+      expect(refused.statusCode, query).toBe(400);
+    }
   });
 
   it('restores and approves a comment from the member app', async () => {
@@ -174,7 +181,7 @@ describe('member post and comment routes', () => {
     expect(last('approveComment')).toEqual(['cmt_1', ACTOR]);
   });
 
-  it('passes the community of the path to the space feed and the queue', async () => {
+  it('passes the community of the path to the space feed', async () => {
     const feed = await app.inject({
       method: 'GET',
       url: '/api/member/communities/cmy_1/spaces/spc_1/feed?page=2&pageSize=5&topicId=tpc_1',
@@ -187,12 +194,6 @@ describe('member post and comment routes', () => {
       { page: 2, pageSize: 5, topicId: 'tpc_1' },
       ACTOR,
     ]);
-    const queue = await app.inject({
-      method: 'GET',
-      url: '/api/member/communities/cmy_1/spaces/spc_1/queue',
-    });
-    expect(queue.statusCode).toBe(200);
-    expect(last('moderationQueue')).toEqual(['cmy_1', 'spc_1', ACTOR]);
   });
 
   it('pages your own posts and your bookmarks for a community', async () => {

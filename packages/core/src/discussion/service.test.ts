@@ -267,9 +267,6 @@ export function fakeRepo() {
         .filter((r) => r.orgId === orgId && !r.resolvedAt && commentIds.includes(r.commentId))
         .map((r) => ({ ...r }));
     },
-    async listOpenCommentFlagsForSpaces() {
-      return [];
-    },
     async flaggedCommentCounts() {
       return {};
     },
@@ -310,19 +307,25 @@ export function fakeRepo() {
           (!query.status || c.status === query.status) &&
           (query.reported === undefined || open.has(c.id) === query.reported),
       );
-      const counted = (status: string) => matched.filter((c) => c.status === status).length;
       const from = (query.page - 1) * query.pageSize;
       return {
         rows: faceted.slice(from, from + query.pageSize),
         total: faceted.length,
         page: query.page,
         pageSize: query.pageSize,
-        counts: {
-          pending: counted('pending'),
-          published: counted('published'),
-          removed: counted('removed'),
-          reported: matched.filter((c) => open.has(c.id)).length,
-        },
+      };
+    },
+    async commentCounts(orgId, activityIds) {
+      const open = new Set(reports.filter((r) => !r.resolvedAt).map((r) => r.commentId));
+      const scoped = comments.filter(
+        (c) => c.orgId === orgId && c.activityId !== null && activityIds.includes(c.activityId),
+      );
+      const counted = (status: string) => scoped.filter((c) => c.status === status).length;
+      return {
+        pending: counted('pending'),
+        published: counted('published'),
+        removed: counted('removed'),
+        reported: scoped.filter((c) => open.has(c.id)).length,
       };
     },
   } satisfies Partial<DiscussionRepository>;
@@ -1145,8 +1148,11 @@ describe('listComments', () => {
   it('carries the author email, which a reader is never given', async () => {
     const { service } = await seeded();
     const page = await service.listComments(q({ activityId: 'a1' }), moderator);
-    expect(page.rows[0]?.authorEmail).toBe(`${learner.id}@example.test`);
-    expect(page.rows[0]?.author.id).toBe(learner.id);
+    expect(page.rows[0]?.author).toMatchObject({
+      id: learner.id,
+      email: `${learner.id}@example.test`,
+    });
+    expect(page.rows[0]).not.toHaveProperty('authorEmail');
   });
 
   it('serves a removed comment with its body, which a reader is never given', async () => {
@@ -1158,16 +1164,22 @@ describe('listComments', () => {
     expect(page.rows[0]?.removedBy).toBe(staff.id);
   });
 
-  it('attaches open reports with the reporter named', async () => {
+  it('attaches open reports with the person who reported, email included', async () => {
     const { service, a } = await seeded();
     await service.reportComment(a.id, 'spam', other);
     const page = await service.listComments(q({ activityId: 'a1' }), moderator);
     expect(page.rows[0]?.reports).toHaveLength(1);
-    expect(page.rows[0]?.reports[0]?.reporter.id).toBe(other.id);
+    expect(page.rows[0]?.reports[0]?.person).toEqual({
+      id: other.id,
+      firstName: other.id,
+      lastName: null,
+      email: `${other.id}@example.test`,
+      image: null,
+    });
     expect(page.rows[0]?.reports[0]?.reason).toBe('spam');
   });
 
-  it('signs the author and reporter photos', async () => {
+  it("signs the author's photo", async () => {
     const { service, a, authors } = await seeded();
     authors.set(learner.id, photo(learner.id, 'ast_learner'));
     authors.set(other.id, photo(other.id, 'ast_other'));
@@ -1177,10 +1189,32 @@ describe('listComments', () => {
       imageAssetId: 'ast_learner',
       imageUrl: fileUrls.publicImage('o1', learner.id, 'ast_learner'),
     });
-    expect(page.rows[0]?.reports[0]?.reporter).toMatchObject({
-      imageAssetId: 'ast_other',
-      imageUrl: fileUrls.publicImage('o1', other.id, 'ast_other'),
+    expect(page.rows[0]?.reports[0]?.person.id).toBe(other.id);
+  });
+
+  it("counts a course's lesson comments per status for its moderator", async () => {
+    const { service, a } = await seeded();
+    await service.reportComment(a.id, 'spam', other);
+    await expect(service.commentCounts('c1', staff)).resolves.toEqual({
+      pending: 0,
+      published: expect.any(Number),
+      removed: 0,
+      reported: 1,
     });
+    const page = await service.listComments(q({ courseId: 'c1' }), staff);
+    await expect(service.commentCounts('c1', staff)).resolves.toMatchObject({
+      published: page.total,
+    });
+    await service.remove(a.id, 'any', staff);
+    await expect(service.commentCounts('c1', moderator)).resolves.toMatchObject({ removed: 1 });
+    await expect(service.commentCounts('c1', elsewhere)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(service.commentCounts('c1', learner)).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it('serves pages with rows and total only', async () => {
+    const { service } = await seeded();
+    const page = await service.listComments(q(), moderator);
+    expect(Object.keys(page).sort()).toEqual(['page', 'pageSize', 'rows', 'total']);
   });
 
   it('leaves reports empty on a comment nobody has flagged', async () => {
@@ -1268,10 +1302,16 @@ describe('listComments', () => {
     const page = await service.listComments(q(), moderator);
     const byAuthor = new Map(page.rows.map((row) => [row.author.id, row]));
     expect(byAuthor.get(learner.id)).toMatchObject({
-      authorEmail: 'sarah.invite@example.test',
-      author: { firstName: null, lastName: null, displayName: null, image: null, imageUrl: null },
+      author: {
+        firstName: null,
+        lastName: null,
+        displayName: null,
+        image: null,
+        imageUrl: null,
+        email: 'sarah.invite@example.test',
+      },
     });
-    expect(byAuthor.get(other.id)?.authorEmail).toBeNull();
+    expect(byAuthor.get(other.id)?.author.email).toBeNull();
   });
 
   it('lists only the lessons of the courses a moderator holds, as content places them', async () => {

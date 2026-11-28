@@ -45,17 +45,6 @@ export const ChatListQuery = PageQuery.extend({
 export const ChatUnreadSummary = chatUnreadSummarySchema;
 export const ChatLiveEvent = chatLiveEventSchema;
 
-export const MessageQueueEntry = z.object({
-  message: MessageView,
-  flags: z.array(MessageFlag),
-  chat: Chat,
-  participantIds: z.array(z.string()),
-});
-
-export const MessageQueue = z.object({
-  entries: z.array(MessageQueueEntry),
-});
-
 const MessageBody = z.string().trim().min(1).max(10_000);
 const Attachments = z
   .array(idSchema)

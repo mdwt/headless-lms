@@ -1,0 +1,90 @@
+import { z } from 'zod';
+import {
+  commentAuthorSchema,
+  commentStatusSchema,
+  idSchema,
+  moderationItemKindSchema,
+  moderationSortSchema,
+  personSchema,
+} from '@headless-lms/core/schemas';
+import { Chat, MessageView } from './chats.js';
+import { PostView } from './posts.js';
+import { ListQuery, paginated } from './shared.js';
+
+export const ModerationItemsQuery = ListQuery.extend({
+  sort: moderationSortSchema
+    .optional()
+    .describe('Default `createdAt`, oldest first: when the item came into the queue.'),
+  spaceId: idSchema
+    .optional()
+    .describe('Only the posts and comments of this space. Messages belong to no space.'),
+  kind: moderationItemKindSchema.optional().describe('Only items of this kind.'),
+});
+
+const ModerationComment = z.object({
+  id: z.string(),
+  postId: z.string(),
+  body: z.string(),
+  status: commentStatusSchema,
+  createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
+});
+
+function moderationItem<P extends z.ZodTypeAny>(person: P) {
+  const base = {
+    createdAt: z.coerce
+      .date()
+      .describe(
+        'When the item came into the queue: when a pending post was made, or when its oldest open flag was raised.',
+      ),
+    person: person.describe('Who wrote the post, comment or message.'),
+    flags: z
+      .array(
+        z.object({
+          id: z.string(),
+          reason: z.string(),
+          createdAt: z.coerce.date(),
+          person: person.describe('Who raised the flag.'),
+        }),
+      )
+      .describe('The open flags, oldest first. Empty for a pending post.'),
+  };
+  return z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('pending_post'), spaceId: z.string(), post: PostView, ...base }),
+    z.object({ kind: z.literal('flagged_post'), spaceId: z.string(), post: PostView, ...base }),
+    z.object({
+      kind: z.literal('flagged_comment'),
+      spaceId: z.string(),
+      comment: ModerationComment,
+      ...base,
+    }),
+    z.object({
+      kind: z.literal('flagged_message'),
+      spaceId: z.null(),
+      message: MessageView,
+      chat: Chat,
+      ...base,
+    }),
+  ]);
+}
+
+export const ModerationItem = moderationItem(personSchema);
+export const ModerationItemsPage = paginated(ModerationItem);
+export const MemberModerationItem = moderationItem(commentAuthorSchema);
+export const MemberModerationItemsPage = paginated(MemberModerationItem);
+
+export const CommunitySummary = z.object({
+  moderation: z.object({
+    spaces: z
+      .array(
+        z.object({
+          spaceId: z.string(),
+          pendingPosts: z.number().int(),
+          flaggedPosts: z.number().int(),
+          flaggedComments: z.number().int(),
+        }),
+      )
+      .describe('For each space you can open: posts awaiting review, and posts and comments with open flags.'),
+    flaggedMessages: z.number().int().describe('Messages with open flags in the community.'),
+  }),
+});

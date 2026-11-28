@@ -1,6 +1,8 @@
 // discussion context — public surface. Re-export only what other layers may use.
 export { DiscussionServiceImpl, DEFAULT_SETTINGS } from './service.js';
 export { PostServiceImpl } from './posts.js';
+export { ModerationServiceImpl } from './moderation.js';
+export type { ModerationServiceParams } from './moderation.js';
 export { DigestServiceImpl, latestDueAt } from './digests.js';
 export { ChatServiceImpl } from './chats.js';
 export { CHAT_CHANNEL, ChatHub, ChatLiveForwarder } from './live.js';
@@ -53,11 +55,20 @@ export type {
   PageQuery,
   PostThreadsQuery,
   BookmarkQuery,
+  BookmarksQuery,
+  OwnPostsQuery,
   PostReactions,
   MessageReactions,
-  CommunityModerationQueue,
-  SpaceModerationQueue,
-  SpaceQueueCounts,
+  CommunitySummary,
+  FlaggedMessage,
+  ModerationComment,
+  ModerationFlag,
+  ModerationItem,
+  ModerationItemRef,
+  ModerationItemsQuery,
+  ModerationItemsScope,
+  ModerationService,
+  SpaceModerationCounts,
   PostService,
   PublishedPost,
   StartDirectInput,
@@ -72,7 +83,6 @@ export type {
   ChatUnread,
   LiveChat,
   ReactionChange,
-  MessageQueue,
   ChatService,
   DigestScheduleReader,
   DigestService,

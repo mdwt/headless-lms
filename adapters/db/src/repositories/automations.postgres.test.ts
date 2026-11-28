@@ -188,6 +188,66 @@ describe.skipIf(!url)("DrizzleAutomationsRepository on Postgres", () => {
     });
   });
 
+  it("breaks ties between runs on id and puts unfinished runs last", async () => {
+    const automation = await repo.insert(org, workflow(["message.sent"]));
+    const startedAt = new Date("2026-11-02T00:00:00.000Z");
+    for (const finishedAt of [null, new Date("2026-11-02T00:01:00.000Z"), null]) {
+      await repo.insertRun(org, run(automation.id, { startedAt, finishedAt }));
+    }
+    const ids = (sort: "startedAt" | "-startedAt" | "finishedAt" | "-finishedAt") =>
+      repo.listRuns(org, automation.id, { page: 1, pageSize: 10, sort }).then((page) => page.rows);
+    const ascending = await ids("startedAt");
+    expect(ascending.map((row) => row.id)).toEqual(ascending.map((row) => row.id).sort());
+    const descending = await ids("-startedAt");
+    expect(descending.map((row) => row.id)).toEqual(ascending.map((row) => row.id).reverse());
+    for (const sort of ["finishedAt", "-finishedAt"] as const) {
+      expect((await ids(sort)).map((row) => row.finishedAt === null)).toEqual([false, true, true]);
+    }
+  });
+
+  it("pages, searches and sorts an organization's automations", async () => {
+    const club = genId("organization");
+    await pool.query(
+      "insert into organizations (id, external_id, name, slug, owner_id) values ($1, $2, 'Paged Club', $1, $3)",
+      [club, `ba_${club}`, sarah.user],
+    );
+    const welcome = await repo.insert(club, { ...workflow(["message.sent"]), name: "Welcome" });
+    const digest = await repo.insert(club, {
+      ...workflow(["message.sent"]),
+      name: "Digest",
+      description: "Weekly summary",
+    });
+    const hook = await repo.insert(club, {
+      ...workflow(["message.sent"]),
+      kind: "webhook",
+      name: "https://crm.example.com/hooks",
+      description: undefined,
+    });
+    const names = async (query: Parameters<typeof repo.listByOrg>[1]) =>
+      (await repo.listByOrg(club, query)).rows.map((row) => row.id);
+    expect(await repo.listByOrg(club, { page: 1, pageSize: 2, sort: "name" })).toMatchObject({
+      total: 3,
+      page: 1,
+      pageSize: 2,
+    });
+    expect(await names({ page: 1, pageSize: 10, kind: "workflow", sort: "name" })).toEqual([
+      digest.id,
+      welcome.id,
+    ]);
+    expect(await names({ page: 2, pageSize: 1, kind: "workflow", sort: "-name" })).toEqual([
+      digest.id,
+    ]);
+    expect(await names({ page: 1, pageSize: 10, sort: "createdAt" })).toEqual([
+      welcome.id,
+      digest.id,
+      hook.id,
+    ]);
+    expect(await names({ page: 1, pageSize: 10, kind: "webhook" })).toEqual([hook.id]);
+    expect(await names({ page: 1, pageSize: 10, search: "weekly" })).toEqual([digest.id]);
+    expect(await names({ page: 1, pageSize: 10, search: "CRM.example" })).toEqual([hook.id]);
+    expect((await repo.listByOrg(other, { page: 1, pageSize: 10 })).total).toBe(0);
+  });
+
   it("answers the recent recipients of completed runs for one chat", async () => {
     const automation = await repo.insert(org, workflow(["message.sent"]));
     const since = new Date(Date.now() - 60_000);

@@ -72,15 +72,18 @@ export type PageQuery = z.infer<typeof PageQuery>;
 /**
  * Common list query for page-based collections. `z.coerce` because query-string
  * values arrive as strings; defaults make the params optional for callers.
+ * Each list adds its own `sort` from `sortSchema` and its own filters with `.extend`.
  */
-export const ListQuery = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20),
-  search: z.string().trim().max(200).optional(),
-  /** Sort field, optionally prefixed with `-` for descending (e.g. `-updatedAt`). */
-  sort: z.string().optional(),
-});
+export const ListQuery = z
+  .object({
+    page: z.coerce.number().int().min(1).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(20),
+    search: z.string().trim().max(200).optional(),
+  })
+  .strict();
 export type ListQuery = z.infer<typeof ListQuery>;
+
+export { sortSchema, parseSort, type SortKey, type SortField } from '@headless-lms/core/schemas';
 
 /** Wrap a row schema into the standard paginated envelope. */
 export function paginated<T extends z.ZodTypeAny>(row: T) {

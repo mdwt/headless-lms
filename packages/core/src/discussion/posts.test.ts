@@ -24,12 +24,11 @@ import type {
   AuthorPermissionReader,
   CommunityAccess,
   CreatePostInput,
-  FeedQuery,
   PostReactions,
   DiscussionRepository,
   DiscussionUnitOfWork,
 } from './ports.js';
-import type { FlaggedComment, Post, PostFlag, Subscription } from '../types/index.js';
+import type { Post, PostFlag, Subscription } from '../types/index.js';
 import { discussionRepository, profileReader } from './testing.js';
 import type { OrgUserProfile } from '../organizations/index.js';
 
@@ -189,7 +188,7 @@ function draftInput(over: Partial<CreatePostInput> = {}): CreatePostInput {
   };
 }
 
-const feed: FeedQuery = { page: 1, pageSize: 20 };
+const feed = { page: 1, pageSize: 20 };
 
 function topic(id: string) {
   return { orgId: ORG, id, spaceId: 'spc_1', name: id, seq: 0, createdAt: AT, updatedAt: AT };
@@ -244,7 +243,6 @@ function harness(options?: {
   const closed = new Set<string>();
   const bookmarks: { postId: string; orgUserId: string }[] = [];
   const flags: PostFlag[] = [];
-  const commentFlagRows: { spaceId: string; flag: FlaggedComment }[] = [];
   const commentRows: { postId: string; status: 'pending' | 'published' | 'removed' }[] = [];
   const reactions: { postId: string; orgUserId: string; emoji: string }[] = [];
   let current = options?.spaces ?? [space()];
@@ -359,15 +357,6 @@ function harness(options?: {
         pageSize: query.pageSize,
       };
     },
-    async listPendingPosts(orgId, spaceIds, limit) {
-      return rows
-        .filter(
-          (row) =>
-            row.orgId === orgId && spaceIds.includes(row.spaceId) && row.status === 'pending',
-        )
-        .slice(0, limit)
-        .map((row) => ({ ...row }));
-    },
     async pendingPostCounts(orgId, spaceIds) {
       const counts: Record<string, number> = {};
       for (const row of rows) {
@@ -432,15 +421,9 @@ function harness(options?: {
       const flag = flags.find((row) => row.postId === postId && row.orgUserId === orgUserId);
       return flag ? { ...flag } : null;
     },
-    async listOpenPostFlags(orgId, spaceIds, limit) {
-      const postIds = new Set(
-        rows
-          .filter((row) => row.orgId === orgId && spaceIds.includes(row.spaceId))
-          .map((row) => row.id),
-      );
+    async listOpenPostFlagsOn(orgId, postIds) {
       return flags
-        .filter((flag) => flag.orgId === orgId && postIds.has(flag.postId) && !flag.resolvedAt)
-        .slice(0, limit)
+        .filter((flag) => flag.orgId === orgId && postIds.includes(flag.postId) && !flag.resolvedAt)
         .map((flag) => ({ ...flag }));
     },
     async flaggedPostCounts(orgId, spaceIds) {
@@ -497,30 +480,6 @@ function harness(options?: {
   };
 
   const comments = {
-    async listOpenCommentFlagsForSpaces(orgId, spaceIds, limit) {
-      return commentFlagRows
-        .filter(
-          (row) =>
-            row.flag.orgId === orgId &&
-            spaceIds.includes(row.spaceId) &&
-            row.flag.resolvedAt === null,
-        )
-        .slice(0, limit)
-        .map((row) => ({ ...row.flag, comment: { ...row.flag.comment } }));
-    },
-    async flaggedCommentCounts(orgId, spaceIds) {
-      const bySpace = new Map<string, Set<string>>();
-      for (const row of commentFlagRows) {
-        if (
-          row.flag.orgId === orgId &&
-          spaceIds.includes(row.spaceId) &&
-          row.flag.resolvedAt === null
-        ) {
-          bySpace.set(row.spaceId, (bySpace.get(row.spaceId) ?? new Set()).add(row.flag.commentId));
-        }
-      }
-      return Object.fromEntries([...bySpace].map(([spaceId, ids]) => [spaceId, ids.size]));
-    },
     async publishedCommentCounts(_orgId, postIds) {
       const counts: Record<string, number> = {};
       for (const row of commentRows) {
@@ -647,7 +606,6 @@ function harness(options?: {
     syncPublicImages,
     rows,
     flags,
-    commentFlagRows,
     commentRows,
     calls,
     subscriptions,
@@ -978,186 +936,6 @@ describe('posts', () => {
     expect(counts.viewerReaction).toBe('👍');
   });
 
-  it('shows pending posts and open flags to a moderator and refuses a member', async () => {
-    const { svc, setSpaces } = harness();
-    setSpaces([space({ settings: { comments: true, reactions: true, requireReview: true } })]);
-    const created = await svc.create(draftInput(), member);
-    await svc.flag(created.id, 'check', moderator);
-    await expect(svc.moderationQueue('cmy_1', 'spc_1', member)).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
-    const queue = await svc.moderationQueue('cmy_1', 'spc_1', moderator);
-    expect(queue.pending.map((post) => post.id)).toEqual([created.id]);
-    expect(queue.flags).toHaveLength(1);
-    expect(queue.flaggedPosts.map((post) => post.id)).toEqual([created.id]);
-    expect(queue.commentFlags).toEqual([]);
-  });
-
-  it("reads the whole community's queue at once, with each space's counts, and refuses a member", async () => {
-    const { svc, setSpaces, commentFlagRows } = harness();
-    const review = { comments: true, reactions: true, requireReview: true };
-    setSpaces([
-      space({ settings: review }),
-      space({ id: 'spc_2', name: 'Critique', settings: review }),
-      space({ id: 'spc_3', name: 'Quiet', settings: review }),
-    ]);
-    const first = await svc.create(draftInput(), member);
-    const second = await svc.create(draftInput({ spaceId: 'spc_2' }), member);
-    await svc.create(draftInput({ spaceId: 'spc_2' }), member);
-    await svc.flag(second.id, 'check', moderator);
-    commentFlagRows.push({
-      spaceId: 'spc_2',
-      flag: {
-        id: 'crp_1',
-        orgId: ORG,
-        commentId: 'cmt_1',
-        orgUserId: other.id,
-        reason: 'spam',
-        resolvedAt: null,
-        resolution: null,
-        resolvedBy: null,
-        createdAt: AT,
-        updatedAt: AT,
-        comment: {
-          id: 'cmt_1',
-          postId: second.id,
-          spaceId: 'spc_2',
-          body: 'Buy now',
-          orgUserId: member.id,
-          status: 'published',
-        },
-      },
-    });
-
-    await expect(svc.communityModerationQueue('cmy_1', member)).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
-    const queue = await svc.communityModerationQueue('cmy_1', moderator);
-    expect(queue.pending.map((post) => post.id)).toContain(first.id);
-    expect(queue.pending).toHaveLength(3);
-    expect(queue.flags).toHaveLength(1);
-    expect(queue.flaggedPosts.map((post) => post.id)).toEqual([second.id]);
-    expect(queue.commentFlags.map((flag) => flag.comment.spaceId)).toEqual(['spc_2']);
-    expect(queue.counts).toEqual([
-      { spaceId: 'spc_1', pending: 1, flaggedPosts: 0, flaggedComments: 0 },
-      { spaceId: 'spc_2', pending: 2, flaggedPosts: 1, flaggedComments: 1 },
-      { spaceId: 'spc_3', pending: 0, flaggedPosts: 0, flaggedComments: 0 },
-    ]);
-  });
-
-  it('caps each queue list at the oldest hundred', async () => {
-    const { svc, commentFlagRows } = harness();
-    const flag: FlaggedComment = {
-      id: 'crp_0',
-      orgId: ORG,
-      commentId: 'cmt_1',
-      orgUserId: other.id,
-      reason: 'spam',
-      resolvedAt: null,
-      resolution: null,
-      resolvedBy: null,
-      createdAt: AT,
-      updatedAt: AT,
-      comment: {
-        id: 'cmt_1',
-        postId: 'pst_1',
-        spaceId: 'spc_1',
-        body: 'x',
-        orgUserId: member.id,
-        status: 'published',
-      },
-    };
-    for (let i = 0; i < 105; i++) {
-      commentFlagRows.push({ spaceId: 'spc_1', flag: { ...flag, id: `crp_${i}` } });
-    }
-    const queue = await svc.moderationQueue('cmy_1', 'spc_1', moderator);
-    expect(queue.commentFlags).toHaveLength(100);
-    expect(queue.commentFlags[0]?.id).toBe('crp_0');
-  });
-
-  it('includes open comment flags on that space and leaves resolved and other spaces out', async () => {
-    const { svc, commentFlagRows } = harness();
-    const open: FlaggedComment = {
-      id: 'crp_open',
-      orgId: ORG,
-      commentId: 'cmt_1',
-      orgUserId: other.id,
-      reason: 'spam',
-      resolvedAt: null,
-      resolution: null,
-      resolvedBy: null,
-      createdAt: AT,
-      updatedAt: AT,
-      comment: {
-        id: 'cmt_1',
-        postId: 'pst_1',
-        spaceId: 'spc_1',
-        body: 'Buy now',
-        orgUserId: member.id,
-        status: 'published',
-      },
-    };
-    commentFlagRows.push(
-      { spaceId: 'spc_1', flag: open },
-      {
-        spaceId: 'spc_1',
-        flag: {
-          ...open,
-          id: 'crp_resolved',
-          resolvedAt: AT,
-          resolution: 'dismissed',
-          resolvedBy: moderator.id,
-        },
-      },
-      { spaceId: 'spc_2', flag: { ...open, id: 'crp_other', commentId: 'cmt_2' } },
-    );
-    const queue = await svc.moderationQueue('cmy_1', 'spc_1', moderator);
-    expect(queue.commentFlags.map((flag) => flag.id)).toEqual(['crp_open']);
-    expect(queue.commentFlags[0]?.comment).toMatchObject({
-      id: 'cmt_1',
-      postId: 'pst_1',
-      body: 'Buy now',
-      orgUserId: member.id,
-      status: 'published',
-    });
-  });
-
-  it("carries each flagged comment's author, named as other author views name them", async () => {
-    const { svc, commentFlagRows } = harness({
-      profiles: { [member.id]: { displayName: 'Sarah', firstName: 'Sarah', lastName: 'Jones' } },
-    });
-    commentFlagRows.push({
-      spaceId: 'spc_1',
-      flag: {
-        id: 'crp_1',
-        orgId: ORG,
-        commentId: 'cmt_1',
-        orgUserId: other.id,
-        reason: 'spam',
-        resolvedAt: null,
-        resolution: null,
-        resolvedBy: null,
-        createdAt: AT,
-        updatedAt: AT,
-        comment: {
-          id: 'cmt_1',
-          postId: 'pst_1',
-          spaceId: 'spc_1',
-          body: 'Buy now',
-          orgUserId: member.id,
-          status: 'published',
-        },
-      },
-    });
-    const queue = await svc.moderationQueue('cmy_1', 'spc_1', moderator);
-    expect(queue.commentFlags[0]?.comment.author).toMatchObject({
-      id: member.id,
-      displayName: 'Sarah',
-      firstName: 'Sarah',
-      lastName: 'Jones',
-    });
-  });
-
   it('refuses a cover the author did not upload', async () => {
     const { svc } = harness({ images: { ownsImage: async () => false } });
     await expect(
@@ -1202,16 +980,13 @@ describe('posts', () => {
     });
   });
 
-  it('refuses a space of another community on create, feed and queue', async () => {
+  it('refuses a space of another community on create and feed', async () => {
     const { svc, calls } = harness();
     await expect(
       svc.create(draftInput({ communityId: 'cmy_other' }), member),
     ).rejects.toBeInstanceOf(NotFoundError);
     expect(calls).toHaveLength(0);
     await expect(svc.spaceFeed('cmy_other', 'spc_1', feed, member)).rejects.toBeInstanceOf(
-      NotFoundError,
-    );
-    await expect(svc.moderationQueue('cmy_other', 'spc_1', moderator)).rejects.toBeInstanceOf(
       NotFoundError,
     );
   });
@@ -1445,8 +1220,8 @@ describe('posts', () => {
     setSpaces([space({ settings: { comments: true, reactions: true, requireReview: true } })]);
     const submitted = await svc.submit(draft.id, member);
     expect(submitted).toMatchObject({ status: 'pending', ...signed });
-    const queue = await svc.moderationQueue('cmy_1', 'spc_1', moderator);
-    expect(queue.pending[0]).toMatchObject(signed);
+    const [pending] = await svc.moderationPosts('cmy_1', [draft.id], moderator);
+    expect(pending).toMatchObject(signed);
     expect(await svc.approve(draft.id, null, moderator)).toMatchObject(signed);
   });
 
@@ -2096,15 +1871,19 @@ describe('post moderation on permissions', () => {
     });
   });
 
-  it('opens the moderation queue only with communities:moderate on the community', async () => {
-    const { svc } = harness();
-    await expect(svc.moderationQueue('cmy_1', 'spc_1', moderator)).resolves.toMatchObject({
-      pending: [],
-    });
-    await expect(svc.moderationQueue('cmy_1', 'spc_1', elsewhere)).rejects.toBeInstanceOf(
+  it('serves the posts of a community to its moderator, pending ones included', async () => {
+    const { svc, setSpaces } = harness();
+    setSpaces([space({ settings: { comments: true, reactions: true, requireReview: true } })]);
+    const pending = await svc.create(draftInput(), member);
+    await expect(svc.moderationPosts('cmy_1', [pending.id], moderator)).resolves.toMatchObject([
+      { id: pending.id, status: 'pending', author: { id: member.id } },
+    ]);
+    await expect(svc.moderationPosts('cmy_other', [pending.id], staff)).resolves.toEqual([]);
+    await expect(svc.moderationPosts('cmy_1', [], moderator)).resolves.toEqual([]);
+    await expect(svc.moderationPosts('cmy_1', [pending.id], elsewhere)).rejects.toBeInstanceOf(
       ForbiddenError,
     );
-    await expect(svc.moderationQueue('cmy_1', 'spc_1', member)).rejects.toBeInstanceOf(
+    await expect(svc.moderationPosts('cmy_1', [pending.id], member)).rejects.toBeInstanceOf(
       ForbiddenError,
     );
   });

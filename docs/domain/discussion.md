@@ -42,7 +42,15 @@ the author made.
 - **Moderate** — approve a comment awaiting review, remove a published one,
   restore a removed one, resolve a report.
 - **Work a queue** — list what awaits a moderator across a course or the org:
-  comments pending review, and comments carrying unresolved reports.
+  comments pending review, and comments carrying unresolved reports. A course's
+  comments can also be counted per status, and those with open reports, for
+  its moderators.
+- **Moderate a community** — one paged list of what awaits a community's
+  moderator: posts pending review, and posts, comments and messages carrying
+  open flags. Each item names its author and its flags with the people who
+  raised them, and the list filters by space and kind and searches their
+  text. The community's summary counts these per space and kind, and the
+  flagged messages.
 - **Resolve settings** — read a course's discussion settings and an activity's
   comments state from content and resolve what the activity accepts and serves.
   Setting them is a content capability.

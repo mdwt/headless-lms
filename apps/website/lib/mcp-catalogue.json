@@ -271,7 +271,7 @@
       "resource": "access",
       "action": "read",
       "label": "See access",
-      "description": "See grants, including a community's roster of grant holders.",
+      "description": "See grants, including the people who hold a community.",
       "about": "org",
       "implies": [],
       "roles": [
@@ -565,7 +565,7 @@
       "resource": "communities",
       "action": "moderate",
       "label": "Moderate communities",
-      "description": "See the review queue, pending and removed posts, held comments and their titles; open every space; approve, remove, restore, pin and lock posts and comments; turn comments and reactions on and off; delete any message, see deleted messages, read reported attachments, lock chats, see the message queue; see every space member and locked spaces' rosters; invite, add, approve, decline and remove space members; resolve reports; be notified of reviews, reports and join requests. The holder's own posts publish without review.",
+      "description": "See the review queue, pending and removed posts, held comments and their titles; open every space; approve, remove, restore, pin and lock posts and comments; turn comments and reactions on and off; delete any message, see deleted messages, read reported attachments, lock chats, see the moderation items; see every space's members, requests and invitations, locked spaces included; invite, add, approve, decline and remove space members; resolve reports; be notified of reviews, reports and join requests. The holder's own posts publish without review.",
       "about": "community",
       "implies": [],
       "roles": [
@@ -698,9 +698,9 @@
         },
         {
           "name": "sort",
-          "type": "string",
+          "type": "\"title\" | \"-title\" | \"slug\" | \"-slug\" | \"status\" | \"-status\" | \"category\" | \"-category\" | \"createdAt\" | \"-createdAt\" | \"updatedAt\" | \"-updatedAt\"",
           "required": false,
-          "description": null
+          "description": "Default `-createdAt`"
         },
         {
           "name": "status",
@@ -982,9 +982,9 @@
         },
         {
           "name": "sort",
-          "type": "string",
+          "type": "\"title\" | \"-title\" | \"slug\" | \"-slug\" | \"status\" | \"-status\" | \"category\" | \"-category\" | \"createdAt\" | \"-createdAt\" | \"updatedAt\" | \"-updatedAt\"",
           "required": false,
-          "description": null
+          "description": "Default `-createdAt`"
         },
         {
           "name": "status",
@@ -1243,9 +1243,9 @@
         },
         {
           "name": "sort",
-          "type": "string",
+          "type": "\"name\" | \"-name\" | \"createdAt\" | \"-createdAt\" | \"updatedAt\" | \"-updatedAt\"",
           "required": false,
-          "description": null
+          "description": "Default `-createdAt`"
         }
       ]
     },
@@ -1262,6 +1262,18 @@
           "name": "bundleId",
           "type": "string",
           "required": true,
+          "description": null
+        },
+        {
+          "name": "page",
+          "type": "integer",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "pageSize",
+          "type": "integer",
+          "required": false,
           "description": null
         }
       ]
@@ -1404,9 +1416,9 @@
         },
         {
           "name": "sort",
-          "type": "string",
+          "type": "\"filename\" | \"-filename\" | \"size\" | \"-size\" | \"createdAt\" | \"-createdAt\"",
           "required": false,
-          "description": null
+          "description": "Default `-createdAt`"
         },
         {
           "name": "kind",
@@ -1456,12 +1468,6 @@
           "description": null
         },
         {
-          "name": "sort",
-          "type": "\"startsAt\" | \"-startsAt\" | \"title\" | \"-title\"",
-          "required": false,
-          "description": "Default `startsAt`"
-        },
-        {
           "name": "status",
           "type": "\"draft\" | \"published\" | \"canceled\"",
           "required": false,
@@ -1478,6 +1484,12 @@
           "type": "date-time",
           "required": false,
           "description": "Events that start before this time"
+        },
+        {
+          "name": "sort",
+          "type": "\"startsAt\" | \"-startsAt\" | \"title\" | \"-title\"",
+          "required": false,
+          "description": "Default `startsAt`"
         }
       ]
     },
@@ -1665,7 +1677,7 @@
     {
       "name": "list_event_attendees",
       "title": "List event attendees",
-      "description": "The people attending an event, directly or through a bundle, by grant date, each with how they got their place: self, manual, automation or bundle.",
+      "description": "The people attending an event, directly or through a bundle, each with their name and email and how they got their place: self, manual, automation or bundle. Searched by name or email, sorted by grant date (default), name or email.",
       "group": "Events",
       "kind": "read",
       "idempotent": true,
@@ -1688,6 +1700,18 @@
           "type": "integer",
           "required": false,
           "description": null
+        },
+        {
+          "name": "search",
+          "type": "string",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "sort",
+          "type": "\"grantedAt\" | \"-grantedAt\" | \"name\" | \"-name\" | \"email\" | \"-email\"",
+          "required": false,
+          "description": "Sort field, `-` for descending. Defaults to `grantedAt`. People without a name sort last."
         }
       ]
     },
@@ -1904,15 +1928,15 @@
         },
         {
           "name": "sort",
-          "type": "string",
+          "type": "\"name\" | \"-name\" | \"email\" | \"-email\" | \"joinedAt\" | \"-joinedAt\" | \"lastActivityAt\" | \"-lastActivityAt\" | \"avgProgress\" | \"-avgProgress\" | \"entitlementCount\" | \"-entitlementCount\"",
           "required": false,
-          "description": null
+          "description": "Sort field, `-` for descending. Defaults to `name`. People without a name, and without activity on `lastActivityAt`, sort last."
         },
         {
           "name": "withoutAccessTo",
           "type": "string",
           "required": false,
-          "description": "Only students without active access to this content, for a grant picker."
+          "description": "Only students without active access to this product, directly or through a bundle, for a grant picker. Needs `access:read`; 404 when the product does not exist."
         }
       ]
     },
@@ -1986,9 +2010,9 @@
         },
         {
           "name": "sort",
-          "type": "string",
+          "type": "\"grantedAt\" | \"-grantedAt\" | \"expiresAt\" | \"-expiresAt\" | \"status\" | \"-status\" | \"source\" | \"-source\" | \"name\" | \"-name\" | \"email\" | \"-email\" | \"title\" | \"-title\"",
           "required": false,
-          "description": null
+          "description": "Sort field, `-` for descending. Defaults to `-grantedAt`. `name` and `email` sort the holder, people without a name last; `title` sorts what the grant opens, products the caller cannot read last."
         },
         {
           "name": "status",
@@ -2116,7 +2140,24 @@
     {
       "name": "get_course_analytics",
       "title": "Get course analytics",
-      "description": "Enrolled, started and completed counts, average progress and per-activity engagement for one course.",
+      "description": "Started and completed counts, average progress and per-activity engagement for one course. The learners per grant status are on get_course_summary.",
+      "group": "Students, access and analytics",
+      "kind": "read",
+      "idempotent": true,
+      "openWorld": false,
+      "fields": [
+        {
+          "name": "courseId",
+          "type": "string",
+          "required": true,
+          "description": null
+        }
+      ]
+    },
+    {
+      "name": "get_course_summary",
+      "title": "Get course summary",
+      "description": "One course's learners per grant status (active, expired, revoked; needs progress:read) and comments per status (pending, published, removed, reported; needs courses:moderate). A part the caller cannot read is null.",
       "group": "Students, access and analytics",
       "kind": "read",
       "idempotent": true,
@@ -2133,7 +2174,7 @@
     {
       "name": "list_course_learners",
       "title": "List course learners",
-      "description": "Page through a course's learners: everyone with a grant that opens it, directly or through a bundle, active or not, with that grant and their progress. Search by name or email.",
+      "description": "Page through a course's learners: everyone with a grant that opens it, directly or through a bundle, active or not, with that grant and their progress. Search by name or email; filter by grant status; sort by name, email, grantedAt, lastActivityAt or progress.",
       "group": "Students, access and analytics",
       "kind": "read",
       "idempotent": true,
@@ -2171,9 +2212,9 @@
         },
         {
           "name": "sort",
-          "type": "\"name\" | \"-name\" | \"grantedAt\" | \"-grantedAt\" | \"lastActivityAt\" | \"-lastActivityAt\" | \"progress\" | \"-progress\"",
+          "type": "\"name\" | \"-name\" | \"email\" | \"-email\" | \"grantedAt\" | \"-grantedAt\" | \"lastActivityAt\" | \"-lastActivityAt\" | \"progress\" | \"-progress\"",
           "required": false,
-          "description": "Sort field, `-` for descending. Defaults to name. Learners without activity sort last."
+          "description": "Sort field, `-` for descending. Defaults to `name`. Learners without a name, and without activity on `lastActivityAt`, sort last."
         }
       ]
     },
@@ -2398,7 +2439,7 @@
     {
       "name": "list_team",
       "title": "List team",
-      "description": "Everyone with an org role other than Member or a role on a content item, invited people included.",
+      "description": "Everyone with an org role other than Member or a role on a content item, invited people included, searched by name or email and sorted by name, email, role, status or join date.",
       "group": "Organization, roles and team",
       "kind": "read",
       "idempotent": true,
@@ -2424,9 +2465,9 @@
         },
         {
           "name": "sort",
-          "type": "string",
+          "type": "\"name\" | \"-name\" | \"email\" | \"-email\" | \"role\" | \"-role\" | \"status\" | \"-status\" | \"joinedAt\" | \"-joinedAt\"",
           "required": false,
-          "description": null
+          "description": "Sort field, `-` for descending. Defaults to `name`. People without a name sort last; on `joinedAt`, invited people sort last."
         },
         {
           "name": "roleKey",
@@ -2462,7 +2503,7 @@
     {
       "name": "list_roles_on_content",
       "title": "List roles on content",
-      "description": "The people with a role on one course, download, community or event.",
+      "description": "The people with a role on one course, download, community or event, each with the role and the person, paged, searched by name or email and sorted by name, email or role.",
       "group": "Organization, roles and team",
       "kind": "read",
       "idempotent": true,
@@ -2473,6 +2514,30 @@
           "type": "string",
           "required": true,
           "description": null
+        },
+        {
+          "name": "page",
+          "type": "integer",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "pageSize",
+          "type": "integer",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "search",
+          "type": "string",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "sort",
+          "type": "\"name\" | \"-name\" | \"email\" | \"-email\" | \"role\" | \"-role\"",
+          "required": false,
+          "description": "Sort field, `-` for descending. Defaults to `name`. People without a name sort last."
         }
       ]
     },
@@ -2663,7 +2728,32 @@
       "kind": "read",
       "idempotent": true,
       "openWorld": false,
-      "fields": []
+      "fields": [
+        {
+          "name": "page",
+          "type": "integer",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "pageSize",
+          "type": "integer",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "search",
+          "type": "string",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "sort",
+          "type": "\"name\" | \"-name\" | \"domain\" | \"-domain\"",
+          "required": false,
+          "description": "Default `name`"
+        }
+      ]
     },
     {
       "name": "create_app",
@@ -2800,6 +2890,30 @@
       "openWorld": false,
       "fields": [
         {
+          "name": "page",
+          "type": "integer",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "pageSize",
+          "type": "integer",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "search",
+          "type": "string",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "sort",
+          "type": "\"name\" | \"-name\" | \"createdAt\" | \"-createdAt\" | \"updatedAt\" | \"-updatedAt\"",
+          "required": false,
+          "description": "Default `-createdAt`"
+        },
+        {
           "name": "kind",
           "type": "\"workflow\" | \"webhook\"",
           "required": false,
@@ -2835,16 +2949,10 @@
           "description": null
         },
         {
-          "name": "search",
-          "type": "string",
-          "required": false,
-          "description": null
-        },
-        {
           "name": "sort",
-          "type": "string",
+          "type": "\"startedAt\" | \"-startedAt\" | \"finishedAt\" | \"-finishedAt\" | \"status\" | \"-status\"",
           "required": false,
-          "description": null
+          "description": "Default `-startedAt`"
         },
         {
           "name": "status",
@@ -3075,9 +3183,9 @@
         },
         {
           "name": "sort",
-          "type": "string",
+          "type": "\"createdAt\" | \"-createdAt\" | \"updatedAt\" | \"-updatedAt\" | \"status\" | \"-status\" | \"activityTitle\" | \"-activityTitle\"",
           "required": false,
-          "description": null
+          "description": "Default `-createdAt`, newest first."
         },
         {
           "name": "status",
@@ -3214,9 +3322,9 @@
         },
         {
           "name": "sort",
-          "type": "string",
+          "type": "\"title\" | \"-title\" | \"slug\" | \"-slug\" | \"status\" | \"-status\" | \"createdAt\" | \"-createdAt\" | \"updatedAt\" | \"-updatedAt\"",
           "required": false,
-          "description": null
+          "description": "Default `-createdAt`"
         },
         {
           "name": "status",
@@ -3714,17 +3822,23 @@
           "description": null
         },
         {
+          "name": "sort",
+          "type": "\"name\" | \"-name\" | \"email\" | \"-email\"",
+          "required": false,
+          "description": "Sort field, `-` for descending. Defaults to `name`. People without a name sort last."
+        },
+        {
           "name": "notInSpace",
           "type": "string",
           "required": false,
-          "description": "Only members who can still be placed in this space: no open place in it, and not opening every space."
+          "description": "Only members who can still be placed in this space of the community: no open place in it, and not opening every space. 404 when the community has no such space."
         }
       ]
     },
     {
       "name": "list_space_members",
       "title": "List space members",
-      "description": "Page through the members of a space you can open. Community moderators also see its open requests to join and open invitations. People who open every space through their role are not listed.",
+      "description": "Page through the places in a space you can open, each with the person holding it. Search by name, filter by status and sort. Community moderators also see requests to join, invitations and revoked places, and each email. People who open every space through their role are not listed.",
       "group": "Community members",
       "kind": "read",
       "idempotent": true,
@@ -3753,6 +3867,24 @@
           "type": "integer",
           "required": false,
           "description": null
+        },
+        {
+          "name": "search",
+          "type": "string",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "sort",
+          "type": "\"name\" | \"-name\" | \"email\" | \"-email\" | \"createdAt\" | \"-createdAt\" | \"status\" | \"-status\"",
+          "required": false,
+          "description": "Default `createdAt`, the order places were made. `email` needs `communities:moderate`."
+        },
+        {
+          "name": "status",
+          "type": "\"requested\" | \"invited\" | \"active\" | \"revoked\"",
+          "required": false,
+          "description": "Only places with this status. Without `communities:moderate` only `active` places are listed."
         }
       ]
     },
@@ -3902,9 +4034,9 @@
       ]
     },
     {
-      "name": "get_space_moderation_queue",
-      "title": "Get space moderation queue",
-      "description": "The posts awaiting review in a space and the open flags on its posts and comments. Each list holds at most the 100 oldest; working the queue brings in the next ones.",
+      "name": "list_moderation_items",
+      "title": "List moderation items",
+      "description": "Page through what awaits moderation in a community, oldest first: posts awaiting review and posts, comments and messages with open flags, each with its author and flags. Filter by space or kind (pending_post, flagged_post, flagged_comment, flagged_message) and search their text. get_community_summary gives the counts.",
       "group": "Community moderation",
       "kind": "read",
       "idempotent": true,
@@ -3917,34 +4049,47 @@
           "description": null
         },
         {
+          "name": "page",
+          "type": "integer",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "pageSize",
+          "type": "integer",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "search",
+          "type": "string",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "sort",
+          "type": "\"createdAt\" | \"-createdAt\"",
+          "required": false,
+          "description": "Default `createdAt`, oldest first: when the item came into the queue."
+        },
+        {
           "name": "spaceId",
           "type": "string",
-          "required": true,
-          "description": null
-        }
-      ]
-    },
-    {
-      "name": "get_community_moderation_queue",
-      "title": "Get community moderation queue",
-      "description": "The moderation queue of every space in a community at once, with how many posts await review and how many posts and comments carry open flags in each space. Each list holds at most each space's 100 oldest entries.",
-      "group": "Community moderation",
-      "kind": "read",
-      "idempotent": true,
-      "openWorld": false,
-      "fields": [
+          "required": false,
+          "description": "Only the posts and comments of this space. Messages belong to no space."
+        },
         {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
+          "name": "kind",
+          "type": "\"pending_post\" | \"flagged_post\" | \"flagged_comment\" | \"flagged_message\"",
+          "required": false,
+          "description": "Only items of this kind."
         }
       ]
     },
     {
-      "name": "get_message_moderation_queue",
-      "title": "Get message moderation queue",
-      "description": "The messages in a community's chats with open flags, with the flags and the chat each is in. Holds at most the 100 oldest open flags.",
+      "name": "get_community_summary",
+      "title": "Get community summary",
+      "description": "How many posts await review and how many posts and comments carry open flags in each space of a community, and how many messages carry open flags.",
       "group": "Community moderation",
       "kind": "read",
       "idempotent": true,

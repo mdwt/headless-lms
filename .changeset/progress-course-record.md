@@ -1,0 +1,13 @@
+---
+"@headless-lms/core": minor
+"@headless-lms/adapter-db": minor
+"@headless-lms/server": minor
+---
+
+A learner's course record now exists from the first lesson they touch, so lists can sort many learners by progress or last activity without adding up every lesson record.
+
+- **Course record**: progress opens the learner's course record the first time they touch any lesson of the course, instead of only when they complete it. It holds their last activity (`lastActivityAt`, their latest write on any lesson of the course) and the number of the course's published lessons they completed (`completedActivities`), kept in the same transaction as the lesson record. The course is still complete only once every published lesson is. The percentage is still worked out on read against the course's current lessons.
+- **Lesson changes**: when a lesson is updated or deleted, or a module is deleted, progress recounts the lessons completed of the learners it affects, so an unpublished or deleted lesson stops counting and a lesson published again counts again. A recount changes neither last activity nor completion.
+- **Events**: progress record events carry `completedActivities` and `lastActivityAt` (`null` on lesson and module records); webhook payloads are unchanged. Events stored before the upgrade, without them, still parse. Upgrade the API and its workers together, since workers on an earlier version reject the new fields. Opening the course record raises no event of its own.
+- **Migration**: adds `progress_records.completed_activities` and `progress_records.last_activity_at`, then backfills the course record of every learner who has lesson progress from their progress rows. A learner with no course record gets one; an existing course record keeps its id and completion. Lessons completed counts their completed lessons that are published now, last activity is the latest change to any of their lesson records in the course (or to the course record, if later), and the start is their first lesson start. Progress on lessons that no longer exist is not counted. The figures are worked out before any table is locked; the columns and course records are then written under a 10 second lock timeout, so a blocked table lock fails the migration instead of queueing traffic behind it. On 300,000 progress rows (5,000 learners in one course, 19,000 course records in all) the whole migration takes about half a second.
+- **Indexes**: `activities (org_id, course_id)` for course-scoped lesson reads, and `entitlements (org_id, content_id, status, expires_at)` for counting a course's grants by status.

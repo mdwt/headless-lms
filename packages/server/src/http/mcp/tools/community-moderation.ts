@@ -4,7 +4,7 @@ import {
   CommunityIdParam,
   CommunityMessageParam,
   CommunityPostParam,
-  CommunitySpaceParam,
+  ModerationItemsQuery,
   ResolveMessageFlags,
   ResolvePostFlags,
 } from '../../schemas/index.js';
@@ -12,40 +12,28 @@ import { defineTool, type Tool } from '../tool.js';
 
 export const communityModerationTools: Tool[] = [
   defineTool({
-    name: 'get_space_moderation_queue',
-    title: 'Get space moderation queue',
+    name: 'list_moderation_items',
+    title: 'List moderation items',
     description:
-      'The posts awaiting review in a space and the open flags on its posts and comments. Each list holds at most the 100 oldest; working the queue brings in the next ones.',
+      'Page through what awaits moderation in a community, oldest first: posts awaiting review and posts, comments and messages with open flags, each with its author and flags. Filter by space or kind (pending_post, flagged_post, flagged_comment, flagged_message) and search their text. get_community_summary gives the counts.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
-    input: CommunitySpaceParam,
-    call: ({ communityId, spaceId }, { container, caller }) =>
-      container.posts.moderationQueue(communityId, spaceId, caller.actor),
+    input: ModerationItemsQuery.extend(CommunityIdParam.shape),
+    call: ({ communityId, ...query }, { container, caller }) =>
+      container.moderation.listItems(communityId, query, caller.actor),
   }),
   defineTool({
-    name: 'get_community_moderation_queue',
-    title: 'Get community moderation queue',
+    name: 'get_community_summary',
+    title: 'Get community summary',
     description:
-      "The moderation queue of every space in a community at once, with how many posts await review and how many posts and comments carry open flags in each space. Each list holds at most each space's 100 oldest entries.",
+      'How many posts await review and how many posts and comments carry open flags in each space of a community, and how many messages carry open flags.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
     input: CommunityIdParam,
     call: ({ communityId }, { container, caller }) =>
-      container.posts.communityModerationQueue(communityId, caller.actor),
-  }),
-  defineTool({
-    name: 'get_message_moderation_queue',
-    title: 'Get message moderation queue',
-    description:
-      "The messages in a community's chats with open flags, with the flags and the chat each is in. Holds at most the 100 oldest open flags.",
-    kind: 'read',
-    idempotent: true,
-    openWorld: false,
-    input: CommunityIdParam,
-    call: ({ communityId }, { container, caller }) =>
-      container.chats.messageQueue(communityId, caller.actor),
+      container.moderation.communitySummary(communityId, caller.actor),
   }),
   defineTool({
     name: 'approve_post',

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { assetUrlsSchema } from './assets.js';
 import { activityCommentsRuleSchema, commentSettingsSchema } from './discussion.js';
-import { idSchema, jsonValueSchema } from './shared.js';
+import { idSchema, jsonValueSchema, sortSchema } from './shared.js';
 
 export const contentTypeSchema = z.enum(['course', 'download', 'community', 'event']);
 export type ContentType = z.infer<typeof contentTypeSchema>;
@@ -51,27 +51,23 @@ export const bundleItemSchema = z
 export type BundleItem = z.output<typeof bundleItemSchema>;
 export type BundleItemInput = z.input<typeof bundleItemSchema>;
 
-export const bundleListItemSchema = bundleSchema
+export const bundleItemViewSchema = bundleItemSchema
   .extend({
-    items: z.array(
-      z
-        .object({
-          contentId: idSchema,
-          type: contentTypeSchema,
-          title: z.string(),
-        })
-        .strict(),
-    ),
+    type: contentTypeSchema,
+    title: z.string(),
   })
   .strict();
-export type BundleListItem = z.output<typeof bundleListItemSchema>;
+export type BundleItemView = z.output<typeof bundleItemViewSchema>;
+
+export const bundleSortSchema = sortSchema(['name', 'createdAt', 'updatedAt']);
+export type BundleSort = z.infer<typeof bundleSortSchema>;
 
 export const listBundlesQuerySchema = z
   .object({
     page: z.number().int().min(1),
     pageSize: z.number().int().min(1),
     search: z.string().optional(),
-    sort: z.string().optional(),
+    sort: bundleSortSchema.optional(),
   })
   .strict();
 export type ListBundlesQuery = z.infer<typeof listBundlesQuerySchema>;
@@ -159,6 +155,13 @@ export const moduleSchema = z
 export type Module = z.output<typeof moduleSchema>;
 export type ModuleInput = z.input<typeof moduleSchema>;
 
+export const outlineModuleSchema = moduleSchema
+  .extend({
+    activities: z.array(activitySchema),
+  })
+  .strict();
+export type OutlineModule = z.output<typeof outlineModuleSchema>;
+
 export const activityAssetSchema = z
   .object({
     orgId: idSchema,
@@ -181,39 +184,27 @@ export const saveActivityInputSchema = z
   .strict();
 export type SaveActivityInput = z.infer<typeof saveActivityInputSchema>;
 
+export const courseSortSchema = sortSchema([
+  'title',
+  'slug',
+  'status',
+  'category',
+  'createdAt',
+  'updatedAt',
+]);
+export type CourseSort = z.infer<typeof courseSortSchema>;
+
 export const listCoursesQuerySchema = z
   .object({
     page: z.number().int().min(1),
     pageSize: z.number().int().min(1),
     search: z.string().optional(),
-    sort: z.string().optional(),
+    sort: courseSortSchema.optional(),
     status: courseStatusSchema.optional(),
     category: z.string().optional(),
   })
   .strict();
 export type ListCoursesQuery = z.infer<typeof listCoursesQuerySchema>;
-
-export const listContentQuerySchema = z
-  .object({
-    page: z.number().int().min(1),
-    pageSize: z.number().int().min(1),
-    search: z.string().optional(),
-    sort: z.enum(['title', '-title']).optional(),
-    type: z.array(contentTypeSchema).optional(),
-    ids: z.array(idSchema).optional(),
-  })
-  .strict();
-export type ListContentQuery = z.infer<typeof listContentQuerySchema>;
-
-export const contentListItemSchema = z
-  .object({
-    id: idSchema,
-    type: contentTypeSchema,
-    title: z.string(),
-    status: z.enum(['draft', 'published', 'canceled']),
-  })
-  .strict();
-export type ContentListItem = z.output<typeof contentListItemSchema>;
 
 export const createCourseInputSchema = z
   .object({
@@ -286,12 +277,22 @@ export const downloadFileSchema = downloadAssetSchema
   .strict();
 export type DownloadFile = z.output<typeof downloadFileSchema>;
 
+export const downloadSortSchema = sortSchema([
+  'title',
+  'slug',
+  'status',
+  'category',
+  'createdAt',
+  'updatedAt',
+]);
+export type DownloadSort = z.infer<typeof downloadSortSchema>;
+
 export const listDownloadsQuerySchema = z
   .object({
     page: z.number().int().min(1),
     pageSize: z.number().int().min(1),
     search: z.string().optional(),
-    sort: z.string().optional(),
+    sort: downloadSortSchema.optional(),
     status: downloadStatusSchema.optional(),
     category: z.string().optional(),
   })
@@ -495,7 +496,7 @@ export type SpaceLink = z.output<typeof spaceLinkSchema>;
 export const spaceLinkViewSchema = spaceLinkSchema
   .extend({
     type: contentTypeSchema,
-    title: z.string(),
+    title: z.string().nullable().describe('Null when you cannot read what the link points at.'),
   })
   .strict();
 export type SpaceLinkView = z.output<typeof spaceLinkViewSchema>;
@@ -515,12 +516,21 @@ export const spaceViewSchema = spaceDetailSchema
   .strict();
 export type SpaceView = z.output<typeof spaceViewSchema>;
 
+export const communitySortSchema = sortSchema([
+  'title',
+  'slug',
+  'status',
+  'createdAt',
+  'updatedAt',
+]);
+export type CommunitySort = z.infer<typeof communitySortSchema>;
+
 export const listCommunitiesQuerySchema = z
   .object({
     page: z.number().int().min(1),
     pageSize: z.number().int().min(1),
     search: z.string().optional(),
-    sort: z.string().optional(),
+    sort: communitySortSchema.optional(),
     status: communityStatusSchema.optional(),
   })
   .strict();
@@ -750,7 +760,7 @@ export const eventFileSchema = eventAssetSchema
   .strict();
 export type EventFile = z.output<typeof eventFileSchema>;
 
-export const eventSortSchema = z.enum(['startsAt', '-startsAt', 'title', '-title']);
+export const eventSortSchema = sortSchema(['startsAt', 'title']);
 export type EventSort = z.infer<typeof eventSortSchema>;
 
 export const listEventsQuerySchema = z

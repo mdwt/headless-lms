@@ -7,7 +7,9 @@ import type {
   GrantEntitlementInput,
   GrantSource,
   Page,
+  MemberSpaceMemberSort,
   SpaceMember,
+  SpaceMemberSort,
   SpaceMemberSource,
   SpaceMemberStatus,
 } from './model.js';
@@ -15,7 +17,7 @@ import type { OutboxAppender, UnitOfWork } from '../shared/ports.js';
 import type { CommunityWithBundles, ContentServicePort, Event, Space } from '../content/index.js';
 import type { OrganizationService } from '../organizations/index.js';
 import type { Actor } from '../shared/actor.js';
-import type { Permission } from '../types/index.js';
+import type { Permission, Person } from '../types/index.js';
 
 export interface GrantTarget {
   contentId: string | null;
@@ -106,6 +108,36 @@ export interface SpaceMembersQuery {
   pageSize: number;
   statuses?: SpaceMemberStatus[];
   excluding?: string[];
+  people?: string[];
+  sort?: { field: 'people' | 'createdAt' | 'status'; direction: 'asc' | 'desc' };
+}
+
+export interface SpaceMemberListQuery {
+  page: number;
+  pageSize: number;
+  search?: string | undefined;
+  sort?: SpaceMemberSort | undefined;
+  status?: SpaceMemberStatus | undefined;
+}
+
+export type MemberSpaceMemberListQuery = Omit<SpaceMemberListQuery, 'sort'> & {
+  sort?: MemberSpaceMemberSort | undefined;
+};
+
+export type SpaceMemberPerson = Person;
+
+export interface SpaceMemberRow extends SpaceMember {
+  person: SpaceMemberPerson;
+}
+
+export interface MemberSpaceMemberRow extends SpaceMember {
+  person: Omit<SpaceMemberPerson, 'email'>;
+}
+
+export type SpaceMemberCounts = Record<SpaceMemberStatus, number>;
+
+export interface SpaceSummary {
+  members: SpaceMemberCounts;
 }
 
 export type InsertGrantInput = Omit<GrantEntitlementInput, 'contentType'> & {
@@ -171,9 +203,16 @@ export interface EntitlementsService extends CommunityAccessReader {
   listSpaceMembers(
     communityId: string,
     spaceId: string,
-    query: { page: number; pageSize: number },
+    query: SpaceMemberListQuery,
     actor: Actor,
-  ): Promise<Page<SpaceMember>>;
+  ): Promise<Page<SpaceMemberRow>>;
+  listMemberSpaceMembers(
+    communityId: string,
+    spaceId: string,
+    query: MemberSpaceMemberListQuery,
+    actor: Actor,
+  ): Promise<Page<MemberSpaceMemberRow>>;
+  spaceSummary(communityId: string, spaceId: string, actor: Actor): Promise<SpaceSummary>;
   expireDueGrants(now: Date): Promise<void>;
   communitiesOpenedBy(orgId: string, grant: GrantTarget): Promise<string[]>;
   communityModeratorIds(orgId: string, communityId: string): Promise<string[]>;
@@ -212,6 +251,7 @@ export interface EntitlementsRepository {
     spaceId: string,
     query: SpaceMembersQuery,
   ): Promise<Page<SpaceMember>>;
+  spaceMemberCounts(orgId: string, spaceId: string, excluding: string[]): Promise<SpaceMemberCounts>;
   insertSpaceMember(orgId: string, input: InsertSpaceMemberInput): Promise<SpaceMember>;
   updateSpaceMemberStatus(
     orgId: string,

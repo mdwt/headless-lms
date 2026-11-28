@@ -25,8 +25,8 @@ const cases: ToolCase[] = [
     tool: 'list_automations',
     args: { kind: 'workflow' },
     service: 'automations.list',
-    expected: [{ kind: 'workflow' }, OWNER],
-    returns: [],
+    expected: [{ page: 1, pageSize: 20, kind: 'workflow' }, OWNER],
+    returns: { rows: [], total: 0, page: 1, pageSize: 20 },
   },
   {
     tool: 'list_automation_runs',

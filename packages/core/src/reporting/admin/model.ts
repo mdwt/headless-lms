@@ -1,5 +1,12 @@
 // reporting/admin — read models for the admin app. Framework-free.
-import type { ContentType, OrgUserProfile, OrgUserStatus } from '../../types/index.js';
+import type {
+  ContentType,
+  EventAttendeeSource,
+  OrgUserProfile,
+  OrgUserStatus,
+  Person,
+} from '../../types/index.js';
+import type { SortKey } from '../../types/schemas/shared.js';
 import type { ItemRole } from '../../organizations/index.js';
 
 export type { EventAnalytics, EventAttendee } from '../../types/index.js';
@@ -50,7 +57,6 @@ export interface CourseActivityEngagement {
 }
 
 export interface CourseAnalytics {
-  enrolled: number;
   started: number;
   completed: number;
   /** Mean of each cohort member's completed-activities percentage (0–100). */
@@ -78,7 +84,7 @@ export interface Student extends Pick<
   /** `invited` until they accept — the admin added them, they have not arrived. */
   status: OrgUserStatus;
   joinedAt: string;
-  lastActiveAt: string | null;
+  lastActivityAt: string | null;
   /** The roles they hold on content items. */
   items: ItemRole[];
 }
@@ -145,15 +151,14 @@ export interface CourseLearner extends Pick<
   completedAt: string | null;
 }
 
-export type CourseLearnerSort =
-  | 'name'
-  | '-name'
-  | 'grantedAt'
-  | '-grantedAt'
-  | 'lastActivityAt'
-  | '-lastActivityAt'
-  | 'progress'
-  | '-progress';
+export const COURSE_LEARNER_SORTS = [
+  'name',
+  'email',
+  'grantedAt',
+  'lastActivityAt',
+  'progress',
+] as const;
+export type CourseLearnerSort = SortKey<(typeof COURSE_LEARNER_SORTS)[number]>;
 
 export interface CourseLearnersQuery {
   page: number;
@@ -165,49 +170,65 @@ export interface CourseLearnersQuery {
 
 export type CourseLearnerRow = Omit<CourseLearner, 'firstName' | 'lastName' | 'email' | 'image'>;
 
-export interface CourseLearnersPage<T = CourseLearner> extends Page<T> {
-  counts: Record<LearnerGrantStatus, number>;
+export interface CourseSummary {
+  learners: Record<LearnerGrantStatus, number> | null;
+  comments: CommentCounts | null;
 }
+
+export interface DownloadSummary {
+  people: number;
+}
+
+export interface CommentCounts {
+  pending: number;
+  published: number;
+  removed: number;
+  reported: number;
+}
+
+export const COMMUNITY_MEMBER_SORTS = ['name', 'email'] as const;
+export type CommunityMemberSort = SortKey<(typeof COMMUNITY_MEMBER_SORTS)[number]>;
 
 export interface CommunityMembersQuery {
   page: number;
   pageSize: number;
   search?: string | undefined;
+  sort?: CommunityMemberSort | undefined;
   notInSpace?: string | undefined;
 }
 
-export type SpacePlacementStatus = 'requested' | 'invited' | 'active' | 'revoked';
-
-export interface SpaceRosterQuery {
-  page: number;
-  pageSize: number;
-  search?: string | undefined;
-  status?: SpacePlacementStatus | undefined;
-}
-
-export interface SpaceRosterEntry extends Pick<
-  OrgUserProfile,
-  'id' | 'firstName' | 'lastName' | 'email' | 'image'
-> {
-  placementId: string;
-  status: SpacePlacementStatus;
-  source: 'request' | 'invite' | 'manual';
-  createdAt: string;
-  updatedAt: string;
-}
-
-export type SpaceRosterRow = Omit<SpaceRosterEntry, 'firstName' | 'lastName' | 'email' | 'image'>;
-
-export interface SpaceRosterPage<T = SpaceRosterEntry> extends Page<T> {
-  counts: Record<SpacePlacementStatus, number>;
-}
+export const STUDENT_SORTS = [
+  'name',
+  'email',
+  'joinedAt',
+  'lastActivityAt',
+  'avgProgress',
+  'entitlementCount',
+] as const;
+export type StudentSort = SortKey<(typeof STUDENT_SORTS)[number]>;
 
 export interface StudentsQuery {
   page: number;
   pageSize: number;
   search?: string | undefined;
-  sort?: string | undefined;
+  sort?: StudentSort | undefined;
   withoutAccessTo?: string | undefined;
+}
+
+export const EVENT_ATTENDEE_SORTS = ['grantedAt', 'name', 'email'] as const;
+export type EventAttendeeSort = SortKey<(typeof EVENT_ATTENDEE_SORTS)[number]>;
+
+export interface EventAttendeesQuery {
+  page: number;
+  pageSize: number;
+  search?: string | undefined;
+  sort?: EventAttendeeSort | undefined;
+}
+
+export interface AdminEventAttendee {
+  person: Person;
+  source: EventAttendeeSource;
+  grantedAt: Date;
 }
 
 export interface Page<T> {

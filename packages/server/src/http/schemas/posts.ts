@@ -1,22 +1,35 @@
 import { z } from 'zod';
 import {
+  bookmarkSortSchema,
   boundedJsonSchema,
-  flaggedCommentViewSchema,
+  feedSortSchema,
+  ownPostSortSchema,
   idSchema,
   postFlagResolutionSchema,
   postFlagSchema,
   postViewSchema,
 } from '@headless-lms/core/schemas';
 import { CommentView } from './discussion.js';
-import { DateTimeInput, PageQuery, paginated } from './shared.js';
+import { DateTimeInput, ListQuery, paginated } from './shared.js';
 
 export const PostView = postViewSchema;
 export const PostFlag = postFlagSchema;
 export const PostFeedPage = paginated(PostView);
 export const PostIdParam = z.object({ postId: z.string() });
-export const FeedQuery = PageQuery.extend({
+export const MemberFeedQuery = ListQuery.extend({
+  sort: feedSortSchema
+    .optional()
+    .describe('Default `-publishedAt`, newest first. Pinned posts always come first.'),
+});
+export const FeedQuery = MemberFeedQuery.extend({
   topicId: z.string().optional().describe('Only posts under this topic'),
-}).strict();
+});
+export const OwnPostsQuery = ListQuery.extend({
+  sort: ownPostSortSchema.optional().describe('Default `-createdAt`, newest first.'),
+});
+export const BookmarksQuery = ListQuery.extend({
+  sort: bookmarkSortSchema.optional().describe('Default `-bookmarkedAt`, newest bookmark first.'),
+});
 
 const PostTitle = z.string().trim().min(1).max(200);
 const PostBody = z
@@ -77,37 +90,5 @@ export const ResolvePostFlags = z
       ),
   })
   .strict();
-
-export const SpaceQueue = z.object({
-  pending: z.array(PostView),
-  flags: z.array(PostFlag),
-  flaggedPosts: z.array(PostView).describe('The posts the open flags are on, once each.'),
-  commentFlags: z.array(flaggedCommentViewSchema),
-});
-
-export const CommunityQueueQuery = z.object({
-  limit: z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(100)
-    .default(100)
-    .describe('The most entries each space returns in each list, oldest first.'),
-});
-
-export const CommunityQueue = SpaceQueue.extend({
-  counts: z
-    .array(
-      z.object({
-        spaceId: z.string(),
-        pending: z.number().int(),
-        flaggedPosts: z.number().int(),
-        flaggedComments: z.number().int(),
-      }),
-    )
-    .describe(
-      'For each space the moderator can open, how many posts await review and how many posts and comments carry open flags, counting past the listed entries.',
-    ),
-});
 
 export const PostCommentsPage = paginated(CommentView);

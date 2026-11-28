@@ -78,6 +78,7 @@ export type {
   CreateAutomationInput,
   UpdateAutomationInput,
   AutomationsQuery,
+  WebhooksQuery,
   AutomationRunsQuery,
   AvailableAction,
   AvailableActions,

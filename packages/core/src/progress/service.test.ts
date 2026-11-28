@@ -43,6 +43,7 @@ function fakeRepo() {
       Object.assign(record, patch);
       return record;
     },
+    recountCompletedActivities: vi.fn(async () => 0),
   };
   return { repo, records };
 }
@@ -135,7 +136,7 @@ function makeService(
     system: { systemActor: () => SYSTEM },
     uow,
   });
-  return { svc, records, appended };
+  return { svc, records, appended, repo };
 }
 
 const input = (activityId: string, reports: ProgressReportItem[]) => ({
@@ -157,8 +158,8 @@ describe('ProgressService.report', () => {
     const first = await svc.report(input('a1', []), learner);
     const second = await svc.report(input('a1', []), learner);
     expect(first.id).toBe(second.id);
-    expect(records).toHaveLength(1);
-    expect(records[0]?.startedAt).toEqual(new Date('2026-07-23T10:00:00.000Z'));
+    expect(records.filter((r) => r.targetType === 'activity')).toHaveLength(1);
+    expect(first.startedAt).toEqual(new Date('2026-07-23T10:00:00.000Z'));
     expect(appended).toHaveLength(1);
     expect(appended[0]).toMatchObject({ type: 'progress.record.started', orgId: 'org-1' });
     expect(appended[0]).not.toHaveProperty('courseId');
@@ -252,7 +253,7 @@ describe('ProgressService.report', () => {
     expect(
       records.find((r) => r.targetType === 'module' && r.targetId === 'm1')?.completedAt,
     ).toEqual(new Date('2026-07-23T10:00:00.000Z'));
-    expect(records.find((r) => r.targetType === 'course')).toBeUndefined();
+    expect(records.find((r) => r.targetType === 'course')?.completedAt).toBeNull();
     await svc.report(input('a3', [{ completed: true }]), learner);
     expect(
       records.find((r) => r.targetType === 'module' && r.targetId === 'm2')?.completedAt,
@@ -328,6 +329,140 @@ describe('ProgressService.report', () => {
     const record = await svc.report(input('a1', [{ completed: true }]), learner);
     expect(record.completedAt).toEqual(new Date('2026-07-23T10:00:00.000Z'));
     expect(appended.filter((e) => e.type === 'progress.record.completed')).toHaveLength(1);
+  });
+});
+
+describe('ProgressService course record', () => {
+  const courseRecord = (records: ProgressRecord[]) =>
+    records.filter((r) => r.targetType === 'course' && r.targetId === 'c1');
+
+  it('is created on the first lesson the learner touches', async () => {
+    const { svc, records, appended } = makeService(structure());
+    await svc.report(input('a1', []), learner);
+    const [course, ...others] = courseRecord(records);
+    expect(others).toHaveLength(0);
+    expect(course).toMatchObject({
+      orgUserId: 's1',
+      startedAt: new Date('2026-07-23T10:00:00.000Z'),
+      completedAt: null,
+      completedActivities: 0,
+      lastActivityAt: new Date('2026-07-23T10:00:00.000Z'),
+    });
+    expect(appended.map((e) => e.data.targetType)).toEqual(['activity']);
+  });
+
+  it('moves last activity on every write and leaves it on a report that writes nothing', async () => {
+    const { svc, records } = makeService(structure());
+    await svc.report(input('a1', []), learner);
+    vi.setSystemTime(new Date('2026-07-23T10:05:00Z'));
+    await svc.report(input('a1', [{ asset: 'ast_v1', seconds: 30 }]), learner);
+    expect(courseRecord(records)[0]?.lastActivityAt).toEqual(new Date('2026-07-23T10:05:00Z'));
+    vi.setSystemTime(new Date('2026-07-23T10:09:00Z'));
+    await svc.report(input('a1', []), learner);
+    expect(courseRecord(records)[0]?.lastActivityAt).toEqual(new Date('2026-07-23T10:05:00Z'));
+    vi.setSystemTime(new Date('2026-07-23T10:00:00Z'));
+  });
+
+  it('counts the published lessons completed and completes on the last one', async () => {
+    const s = structure();
+    (s.activities[1]! as { settings: unknown }).settings = { published: false };
+    s.activities.push(activity('a4', 'm2', 1));
+    const { svc, records } = makeService(s);
+    await svc.report(input('a1', [{ completed: true }]), learner);
+    expect(courseRecord(records)[0]?.completedActivities).toBe(1);
+    await svc.report(input('a1', [{ completed: true }]), learner);
+    expect(courseRecord(records)[0]?.completedActivities).toBe(1);
+    await svc.report(input('a3', [{ completed: true }]), learner);
+    expect(courseRecord(records)[0]).toMatchObject({ completedActivities: 2, completedAt: null });
+    await svc.report(input('a4', [{ completed: true }]), learner);
+    const [course, ...others] = courseRecord(records);
+    expect(others).toHaveLength(0);
+    expect(course).toMatchObject({
+      completedActivities: 3,
+      completedAt: new Date('2026-07-23T10:00:00.000Z'),
+    });
+  });
+
+  it('carries the count on the course completion event', async () => {
+    const { svc, appended } = makeService(structure());
+    await svc.report(input('a1', [{ completed: true }]), learner);
+    await svc.report(input('a2', [{ completed: true }]), learner);
+    await svc.report(input('a3', [{ completed: true }]), learner);
+    const course = appended.find(
+      (e) => e.type === 'progress.record.completed' && e.data.targetType === 'course',
+    );
+    expect(course?.data).toMatchObject({ targetId: 'c1', completedActivities: 3 });
+  });
+
+  it('opens a missing course record for a learner who already has lesson records', async () => {
+    const { svc, records } = makeService(structure());
+    await svc.report(input('a1', [{ completed: true }]), learner);
+    records.splice(records.indexOf(courseRecord(records)[0]!), 1);
+    await svc.report(input('a2', []), learner);
+    expect(courseRecord(records)[0]?.completedActivities).toBe(1);
+  });
+
+  it('fills the count of a course record written without one', async () => {
+    const { svc, records } = makeService(structure());
+    await svc.report(input('a1', [{ completed: true }]), learner);
+    Object.assign(courseRecord(records)[0]!, { completedActivities: null });
+    await svc.report(input('a1', []), learner);
+    expect(courseRecord(records)[0]?.completedActivities).toBe(1);
+  });
+
+  it('uses the record of a concurrent first touch that won the insert', async () => {
+    const { svc, records, repo } = makeService(structure());
+    const insert = repo.insert.bind(repo);
+    repo.insert = async (orgId, record) => {
+      if (record.targetType !== 'course') {
+        return insert(orgId, record);
+      }
+      records.push({ ...record, id: 'prg_winner' });
+      return null;
+    };
+    await svc.report(input('a1', [{ completed: true }]), learner);
+    expect(courseRecord(records)).toEqual([
+      expect.objectContaining({ id: 'prg_winner', completedActivities: 1 }),
+    ]);
+  });
+});
+
+describe('ProgressService.recountCourse', () => {
+  it('recounts against the published lessons of the course', async () => {
+    const s = structure();
+    (s.activities[1]! as { settings: unknown }).settings = { published: false };
+    const { repo } = fakeRepo();
+    const { uow } = fakeUow(repo);
+    const svc = new ProgressServiceImpl({
+      repo,
+      content: fakeContent(s.modules, s.activities),
+      access: { hasAccess: async () => true },
+      system: { systemActor: () => SYSTEM },
+      uow,
+    });
+    await svc.recountCourse('org-1', 'c1', 'a2');
+    expect(repo.recountCompletedActivities).toHaveBeenCalledWith('org-1', 'c1', ['a1', 'a3'], 'a2');
+    await svc.recountCourse('org-1', 'c1');
+    expect(repo.recountCompletedActivities).toHaveBeenLastCalledWith(
+      'org-1',
+      'c1',
+      ['a1', 'a3'],
+      undefined,
+    );
+  });
+
+  it('does nothing for a course that is gone', async () => {
+    const { repo } = fakeRepo();
+    const { uow } = fakeUow(repo);
+    const svc = new ProgressServiceImpl({
+      repo,
+      content: fakeContent([], []),
+      access: { hasAccess: async () => true },
+      system: { systemActor: () => SYSTEM },
+      uow,
+    });
+    await svc.recountCourse('org-1', 'gone');
+    expect(repo.recountCompletedActivities).not.toHaveBeenCalled();
   });
 });
 

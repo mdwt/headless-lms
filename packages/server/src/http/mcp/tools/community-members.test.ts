@@ -13,9 +13,14 @@ const cases: ToolCase[] = [
   },
   {
     tool: 'list_space_members',
-    args: { communityId: 'cmy_1', spaceId: 'spc_1', page: 2 },
+    args: { communityId: 'cmy_1', spaceId: 'spc_1', page: 2, status: 'requested', sort: '-name' },
     service: 'entitlements.listSpaceMembers',
-    expected: ['cmy_1', 'spc_1', { page: 2, pageSize: 20 }, OWNER],
+    expected: [
+      'cmy_1',
+      'spc_1',
+      { page: 2, pageSize: 20, status: 'requested', sort: '-name' },
+      OWNER,
+    ],
   },
   {
     tool: 'add_space_member',

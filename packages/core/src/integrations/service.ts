@@ -19,6 +19,8 @@ import {
   type ConfigureInput,
   type ConnectInput,
   type Connection,
+  type ConnectionsQuery,
+  type Page,
 } from './model.js';
 import type {
   ConnectionsRepository,
@@ -213,9 +215,9 @@ export class IntegrationsServiceImpl implements IntegrationsService {
     }
   }
 
-  async list(actor: Actor): Promise<Connection[]> {
+  async list(query: ConnectionsQuery, actor: Actor): Promise<Page<Connection>> {
     actor.permissions.require('integrations:read');
-    return this.repo.list(actor.orgId);
+    return this.repo.list(actor.orgId, query);
   }
 
   async get(id: string, actor: Actor): Promise<Connection> {

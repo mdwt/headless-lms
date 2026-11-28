@@ -7,8 +7,6 @@ import {
   Course,
   CourseIdParam,
   CourseSettings,
-  ContentPage,
-  ContentQuery,
   CoursesPage,
   CoursesQuery,
   CreateCourse,
@@ -26,24 +24,6 @@ export async function coursesRoutes(app: FastifyInstance, container: Container):
 
   r.route({
     method: 'GET',
-    url: '/api/content',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'listContent',
-      tags: ['Content'],
-      summary: 'List content of every type',
-      description: `Courses, downloads, communities and events in one list, searched by title and sorted by title. Each type is listed only to an actor who may read it: \`courses:read\`, \`downloads:read\`, \`communities:read\` or \`communities:moderate\`, \`events:read\`. Naming a type in \`type\` that the actor may not read is a 403, as is an actor who may read none.`,
-      querystring: ContentQuery,
-      response: { 200: ContentPage, ...refusals(403) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return courses.listContent(req.query, actor);
-    },
-  });
-
-  r.route({
-    method: 'GET',
     url: '/api/courses',
     preHandler: app.requireOrgSession,
     schema: {
@@ -52,7 +32,7 @@ export async function coursesRoutes(app: FastifyInstance, container: Container):
       summary: 'List courses',
       description: `Requires \`courses:read\`. Every course in the organization, drafts included, filtered by status and category and searched by title.`,
       querystring: CoursesQuery,
-      response: { 200: CoursesPage, ...refusals(403) },
+      response: { 200: CoursesPage, ...refusals(400, 403) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);

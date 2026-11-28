@@ -40,19 +40,22 @@ The person in the admin app, whatever their role. Each report needs a permission
 
 - **Org overview** (`analytics:read`) — across the whole org: total enrolments and trend, active learners, completions, and the number of upcoming events.
 - **Enrollment series** (`analytics:read`) — enrolments over a window of days.
-- **Course completion** (`progress:read`) — for a course, the enrolled count, average completion, and how many have finished, are in progress, or have stalled. Read across entitlements, progress, and the course structure. ("142 enrolled, 61% average completion, 38 finished, 17 stalled.")
+- **Course completion** (`progress:read`) — for a course, average completion and how many have started and finished. Read across entitlements, progress, and the course structure. ("61% average completion, 104 started, 38 finished.")
+- **Course learners** (`progress:read`) — everyone with a grant that opens a course, directly or through a bundle, active or not, each with that grant and their progress, read from the learner's course record that progress keeps. Searched, filtered by grant status, and sorted by name, email, grant date, last activity or lessons completed.
+- **Course summary** — for a course, the learners per grant status (active, expired, revoked) with `progress:read` on it, and its comments per status (pending, published, removed, reported) with `courses:moderate` on it, counted by discussion. A part the caller cannot read is left out.
+- **Download summary** (`access:read`) — how many people have active access to a download, directly or through a bundle.
 - **Course engagement** (`progress:read`) — for a course, where students drop off: which lessons or assessments are completed by most and abandoned by most.
 - **Learner record** (`people:read`) — for one learner, every course they're enrolled in, how far through each, and what they've completed. Read across their entitlements, their progress, and the course structure.
 - **Learner activity** (`people:read`) — for one learner, what they've started but not finished, and when they were last active.
-- **Roster** (`people:read`) — the people whose org role is Member: each learner with their enrolment count and overall progress, filtered and paged.
-- **Community members** (`access:read`) — the people who hold a community, directly or through a bundle, searched and paged.
+- **Students** (`people:read`) — the people whose org role is Member: each learner with their enrolment count and overall progress, filtered, sorted and paged. Asked for the students without access to a product, for a grant picker, it needs `access:read` and the product must exist.
+- **Community members** (`access:read`) — the people who hold a community, directly or through a bundle, searched, sorted by name or email, and paged. Asked for the members who can still be placed in a space, the space must be in that community.
 - **Community analytics** (`communities:read`) — member count, active members, posts per space, comments per post, messages sent, flags raised and resolved, grants lapsed and renewed.
-- **Event attendees** (`events:read`) — the people attending an event, directly or through a bundle, each with how they got their place and when, by date.
+- **Event attendees** (`events:read`) — the people attending an event, directly or through a bundle, each with their name and email, how they got their place and when, searched and sorted by date, name or email.
 - **Event analytics** (`events:read`) — for an event, the attendees now and how many came by each source (registered, added, automation, bundle), the capacity, the direct grants now revoked, and the current direct grants by grant date up to the start. ("9 attendees: 7 registered, 1 added, 1 through a bundle; 1 revoked.")
 
 ## Build state
 
-`reporting/member` and `reporting/admin` are built. The member service answers courses, modules, activities, course progress, downloads, the community directory, the community home and events with their calendar file and attendees, each with the signed links of the files it shows, and the notification list, the unread counts and the notification settings. The admin service answers the org overview, the enrollment series, course analytics, the roster, a learner's record, community members, community analytics, and event attendees and analytics.
+`reporting/member` and `reporting/admin` are built. The member service answers courses, modules, activities, course progress, downloads, the community directory, the community home and events with their calendar file and attendees, each with the signed links of the files it shows, and the notification list, the unread counts and the notification settings. The admin service answers the org overview, the enrollment series, course analytics, course learners and the course summary, the download summary, the students, a learner's record, community members, community analytics, and event attendees and analytics.
 
 ## Boundaries
 

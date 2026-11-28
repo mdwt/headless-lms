@@ -1,4 +1,4 @@
-import type { App, CreateAppInput, UpdateAppInput } from '../types/index.js';
+import type { App, AppsQuery, CreateAppInput, Page, UpdateAppInput } from '../types/index.js';
 import type { Actor } from '../shared/actor.js';
 import { ConflictError, InvalidInputError, NotFoundError } from '../shared/errors.js';
 import { genId } from '../shared/id.js';
@@ -10,7 +10,13 @@ import type { AppAt, AppLookup, OrganizationsRepository } from './ports.js';
 export type OrgAppsParams = {
   repo: Pick<
     OrganizationsRepository,
-    'findById' | 'createApp' | 'listApps' | 'findAppByDomain' | 'updateApp' | 'deleteApp'
+    | 'findById'
+    | 'createApp'
+    | 'listApps'
+    | 'listAppPage'
+    | 'findAppByDomain'
+    | 'updateApp'
+    | 'deleteApp'
   >;
   reservedDomains: readonly string[];
   logger?: Logger;
@@ -42,9 +48,9 @@ export class OrgApps {
     this.logger = params.logger ?? noopLogger;
   }
 
-  async list(actor: Actor): Promise<App[]> {
+  async list(query: AppsQuery, actor: Actor): Promise<Page<App>> {
     actor.permissions.require('organizations:read');
-    return this.repo.listApps(actor.orgId);
+    return this.repo.listAppPage(actor.orgId, query);
   }
 
   async create(input: CreateAppInput, actor: Actor): Promise<App> {

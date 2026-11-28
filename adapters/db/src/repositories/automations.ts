@@ -4,13 +4,14 @@
 // column of their own in the domain type (mirrors the `Entitlement` shape) —
 // `AutomationRun` is the one exception, since it's the run's own `orgId`
 // field the service reads back off `handle`'s event.
-import { and, arrayContains, desc, eq, sql, type SQL } from "drizzle-orm";
+import { and, arrayContains, asc, count, desc, eq, or, sql, type SQL } from "drizzle-orm";
 import type { DbExecutor } from "../client.js";
 import type {
   Automation,
   AutomationKind,
   AutomationRun,
   AutomationRunsQuery,
+  AutomationsQuery,
   AutomationsRepository,
   ListedNotification,
   NewAutomation,
@@ -31,6 +32,8 @@ import type {
 import { automations } from "../schema/automations.js";
 import type { Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";
+import { parseSort } from "@headless-lms/core/schemas";
+import { contains } from "./contains.js";
 import { translateDbErrors } from "./pg-errors.js";
 import * as notificationQueries from "./automations/notifications.js";
 import * as runQueries from "./automations/runs.js";
@@ -161,17 +164,42 @@ export class DrizzleAutomationsRepository implements AutomationsRepository {
     return row ? toAutomation(row) : null;
   }
 
-  async listByOrg(orgId: string, kind?: AutomationKind): Promise<Automation[]> {
+  async listByOrg(orgId: string, query: AutomationsQuery): Promise<Page<Automation>> {
     const conditions: SQL[] = [eq(automations.orgId, orgId)];
-    if (kind) {
-      conditions.push(eq(automations.kind, kind));
+    if (query.kind) {
+      conditions.push(eq(automations.kind, query.kind));
     }
-    const rows = await this.db
-      .select(automationSelection)
-      .from(automations)
-      .where(and(...conditions))
-      .orderBy(desc(automations.createdAt));
-    return rows.map(toAutomation);
+    const search = query.search?.trim();
+    if (search) {
+      const match = or(contains(automations.name, search), contains(automations.description, search));
+      if (match) {
+        conditions.push(match);
+      }
+    }
+    const where = and(...conditions);
+    const { field, direction } = parseSort(query.sort ?? "-createdAt");
+    const order = direction === "desc" ? desc : asc;
+    const column = {
+      name: automations.name,
+      createdAt: automations.createdAt,
+      updatedAt: automations.updatedAt,
+    }[field];
+    const [rows, [totalRow]] = await Promise.all([
+      this.db
+        .select(automationSelection)
+        .from(automations)
+        .where(where)
+        .orderBy(order(column), order(automations.id))
+        .limit(query.pageSize)
+        .offset((query.page - 1) * query.pageSize),
+      this.db.select({ value: count() }).from(automations).where(where),
+    ]);
+    return {
+      rows: rows.map(toAutomation),
+      total: totalRow?.value ?? 0,
+      page: query.page,
+      pageSize: query.pageSize,
+    };
   }
 
   async listByTrigger(orgId: string, trigger: string): Promise<Automation[]> {

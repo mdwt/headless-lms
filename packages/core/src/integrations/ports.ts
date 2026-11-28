@@ -3,7 +3,13 @@
 // integration packages and the platform share one definition; the context
 // re-exports it as part of its public surface.
 import type { Integration } from '../types/index.js';
-import type { ConfigureInput, ConnectInput, Connection } from './model.js';
+import type {
+  ConfigureInput,
+  ConnectInput,
+  Connection,
+  ConnectionsQuery,
+  Page,
+} from './model.js';
 import type { CredentialStore, OutboxAppender, UnitOfWork } from '../shared/ports.js';
 import type { Actor } from '../shared/actor.js';
 
@@ -40,7 +46,7 @@ export interface IntegrationsService {
   configure(id: string, input: ConfigureInput, actor: Actor): Promise<Connection>;
   /** Remove a connection and destroy its credential. */
   disconnect(id: string, actor: Actor): Promise<void>;
-  list(actor: Actor): Promise<Connection[]>;
+  list(query: ConnectionsQuery, actor: Actor): Promise<Page<Connection>>;
   get(id: string, actor: Actor): Promise<Connection>;
   /** The connection consumers (billing, automations) resolve an integration by id. */
   getByIntegration(orgId: string, integrationId: string): Promise<Connection | null>;
@@ -59,7 +65,7 @@ export interface ConnectionsRepository {
   insert(orgId: string, connection: Connection): Promise<Connection>;
   findById(orgId: string, id: string): Promise<Connection | null>;
   findByIntegration(orgId: string, integrationId: string): Promise<Connection | null>;
-  list(orgId: string): Promise<Connection[]>;
+  list(orgId: string, query: ConnectionsQuery): Promise<Page<Connection>>;
   update(
     orgId: string,
     id: string,

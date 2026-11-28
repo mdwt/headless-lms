@@ -39,6 +39,10 @@ import { automationEvents } from './events.js';
 import { emptyCommunityMail } from './community-mail.js';
 import { actorWith, organizationEvents } from '../organizations/index.js';
 
+function pageOf<T>(rows: T[]) {
+  return { rows, total: rows.length, page: 1, pageSize: 20 };
+}
+
 const ADMIN = actorWith({
   orgId: 'org-1',
   org: [
@@ -151,7 +155,7 @@ function fakeRepo(over?: Partial<AutomationsRepository>): AutomationsRepository 
     update: vi.fn().mockResolvedValue(AUTOMATION),
     delete: vi.fn().mockResolvedValue(AUTOMATION),
     findById: vi.fn().mockResolvedValue(AUTOMATION),
-    listByOrg: vi.fn().mockResolvedValue([AUTOMATION]),
+    listByOrg: vi.fn().mockResolvedValue(pageOf([AUTOMATION])),
     listByTrigger: vi.fn().mockResolvedValue([AUTOMATION]),
     listSchedules: vi.fn().mockResolvedValue([]),
     insertRun: vi.fn().mockResolvedValue(RUN),
@@ -910,8 +914,8 @@ describe('AutomationsService CRUD', () => {
 
   it('lists and gets automations via the read repository, without a uow', async () => {
     const { svc, repo, append } = build();
-    expect(await svc.list(undefined, ADMIN)).toEqual([AUTOMATION]);
-    expect(repo.listByOrg).toHaveBeenCalledWith('org-1', undefined);
+    expect((await svc.list({ page: 1, pageSize: 20 }, ADMIN)).rows).toEqual([AUTOMATION]);
+    expect(repo.listByOrg).toHaveBeenCalledWith('org-1', { page: 1, pageSize: 20 });
     expect(await svc.get('atm_1', ADMIN)).toEqual(AUTOMATION);
     expect(repo.findById).toHaveBeenCalledWith('org-1', 'atm_1');
     expect(append).not.toHaveBeenCalled();
@@ -926,11 +930,11 @@ describe('AutomationsService CRUD', () => {
 
   it('keeps a webhook signing secret reference out of listed and fetched automations', async () => {
     const repo = fakeRepo({
-      listByOrg: vi.fn().mockResolvedValue([AUTOMATION, WEBHOOK_AUTOMATION]),
+      listByOrg: vi.fn().mockResolvedValue(pageOf([AUTOMATION, WEBHOOK_AUTOMATION])),
       findById: vi.fn().mockResolvedValue(WEBHOOK_AUTOMATION),
     });
     const { svc } = build(repo);
-    const listed = await svc.list(undefined, ADMIN);
+    const listed = (await svc.list({ page: 1, pageSize: 20 }, ADMIN)).rows;
     expect(listed[0]).toEqual(AUTOMATION);
     expect(listed[1]!.actions).toEqual([
       { type: 'deliverWebhook', input: { url: 'https://crm.example.com/hooks' } },
@@ -1131,8 +1135,13 @@ describe('AutomationsService workflow guards', () => {
 
   it('filters the list by kind', async () => {
     const { svc, repo } = build();
-    await svc.list({ kind: 'workflow' }, ADMIN);
-    expect(repo.listByOrg).toHaveBeenCalledWith('org-1', 'workflow');
+    await svc.list({ page: 1, pageSize: 20, kind: 'workflow', search: 'welcome' }, ADMIN);
+    expect(repo.listByOrg).toHaveBeenCalledWith('org-1', {
+      page: 1,
+      pageSize: 20,
+      kind: 'workflow',
+      search: 'welcome',
+    });
   });
 });
 
@@ -1257,7 +1266,7 @@ describe('AutomationsService webhooks', () => {
       update: vi.fn().mockResolvedValue(WEBHOOK_AUTOMATION),
       delete: vi.fn().mockResolvedValue(WEBHOOK_AUTOMATION),
       findById: vi.fn().mockResolvedValue(WEBHOOK_AUTOMATION),
-      listByOrg: vi.fn().mockResolvedValue([WEBHOOK_AUTOMATION]),
+      listByOrg: vi.fn().mockResolvedValue(pageOf([WEBHOOK_AUTOMATION])),
       ...over,
     });
 
@@ -1320,8 +1329,15 @@ describe('AutomationsService webhooks', () => {
 
   it('lists and gets webhooks as their own shape', async () => {
     const { svc, repo } = buildWebhooks();
-    expect(await svc.listWebhooks(ADMIN)).toEqual([WEBHOOK]);
-    expect(repo.listByOrg).toHaveBeenCalledWith('org-1', 'webhook');
+    expect((await svc.listWebhooks({ page: 1, pageSize: 20, sort: '-url' }, ADMIN)).rows).toEqual([
+      WEBHOOK,
+    ]);
+    expect(repo.listByOrg).toHaveBeenCalledWith('org-1', {
+      page: 1,
+      pageSize: 20,
+      kind: 'webhook',
+      sort: '-name',
+    });
     expect(await svc.getWebhook('atm_wh', ADMIN)).toEqual(WEBHOOK);
   });
 
@@ -1726,14 +1742,14 @@ describe('AutomationsService permissions', () => {
     expect(() => svc.availableActions(nobody)).toThrow(ForbiddenError);
     expect(() => svc.availableTriggers(nobody)).toThrow(ForbiddenError);
     const calls: (() => Promise<unknown>)[] = [
-      () => svc.list(undefined, nobody),
+      () => svc.list({ page: 1, pageSize: 20 }, nobody),
       () => svc.get('atm_1', nobody),
       () => svc.create({ name: 'x', triggers: ['entitlement.created'], actions: [] }, nobody),
       () => svc.update('atm_1', { enabled: false }, nobody),
       () => svc.delete('atm_1', nobody),
       () => svc.listRuns('atm_1', { page: 1, pageSize: 20 }, nobody),
       () => svc.rerun('atm_1', 'run_1', nobody),
-      () => svc.listWebhooks(nobody),
+      () => svc.listWebhooks({ page: 1, pageSize: 20 }, nobody),
       () => svc.getWebhook('atm_1', nobody),
       () => svc.createWebhook({ url: 'https://x.test', events: ['entitlement.created'] }, nobody),
       () => svc.updateWebhook('atm_1', { enabled: false }, nobody),
@@ -1786,7 +1802,7 @@ describe('AutomationsService permissions', () => {
       orgId: 'org-1',
       content: { crs_1: ['courses:read', 'courses:write', 'courses:moderate', 'progress:read'] },
     });
-    await expect(svc.list(undefined, james)).rejects.toThrow(ForbiddenError);
+    await expect(svc.list({ page: 1, pageSize: 20 }, james)).rejects.toThrow(ForbiddenError);
     await expect(
       svc.create({ name: 'x', triggers: ['entitlement.created'], actions: [] }, james),
     ).rejects.toThrow(ForbiddenError);

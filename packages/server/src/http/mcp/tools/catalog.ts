@@ -11,6 +11,7 @@ import {
   DownloadAssetParams,
   DownloadIdParam,
   DownloadsQuery,
+  PageQuery,
   RenameDownloadAsset,
   ReorderDownloadAssets,
   UpdateBundle,
@@ -138,9 +139,9 @@ export const catalogTools: Tool[] = [
     kind: 'read',
     idempotent: true,
     openWorld: false,
-    input: BundleIdParam,
-    call: ({ bundleId }, { container, caller }) =>
-      container.content.listBundleItems(bundleId, caller.actor),
+    input: BundleIdParam.extend(PageQuery.shape),
+    call: ({ bundleId, ...page }, { container, caller }) =>
+      container.content.listBundleItems(bundleId, page, caller.actor),
   }),
   defineTool({
     name: 'create_bundle',

@@ -46,8 +46,7 @@ import type {
   ChatUnread,
   DiscussionUnitOfWork,
   LiveChat,
-  MessageQueue,
-  MessageQueueEntry,
+  FlaggedMessage,
   MessageReactions,
   SendMessageInput,
   StartDirectInput,
@@ -55,7 +54,6 @@ import type {
   CommunityAccess,
   SpaceReader,
 } from './ports.js';
-import { MODERATION_QUEUE_LIMIT } from './ports.js';
 
 const TYPING_FOR_MS = 5000;
 const TYPING_REPEAT_MS = 2000;
@@ -851,36 +849,38 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     };
   }
 
-  async messageQueue(communityId: string, actor: Actor): Promise<MessageQueue> {
+  async flaggedMessages(
+    communityId: string,
+    messageIds: string[],
+    actor: Actor,
+  ): Promise<FlaggedMessage[]> {
     const orgId = actor.orgId;
-    this.requireModerator(actor, communityId, 'message queue');
+    this.requireModerator(actor, communityId, 'flagged messages');
     await this.requireActor(actor, communityId);
     await this.requireSettings(orgId, communityId);
-    const flags = await this.repo.listOpenMessageFlags(orgId, communityId, MODERATION_QUEUE_LIMIT);
-    const messages = await this.repo.messagesByIds(orgId, [
-      ...new Set(flags.map((flag) => flag.messageId)),
+    const ids = [...new Set(messageIds)];
+    if (ids.length === 0) {
+      return [];
+    }
+    const [found, flags] = await Promise.all([
+      this.repo.messagesByIds(orgId, ids),
+      this.repo.listOpenMessageFlagsOn(orgId, ids),
     ]);
+    const flagged = new Set(flags.map((flag) => flag.messageId));
+    const messages = found.filter(
+      (message) => message.communityId === communityId && flagged.has(message.id),
+    );
     const summaries = await this.repo.chatSummaries(orgId, [
       ...new Set(messages.map((message) => message.chatId)),
     ]);
-    const byChat = new Map(summaries.map((summary) => [summary.chat.id, summary]));
+    const byChat = new Map(summaries.map((summary) => [summary.chat.id, summary.chat]));
     const views = await this.withSenders(orgId, actor, messages);
-    const entries: MessageQueueEntry[] = views.flatMap((message) => {
-      const summary = byChat.get(message.chatId);
-      if (!summary) {
-        return [];
-      }
-      return [
-        {
-          message,
-          flags: flags.filter((flag) => flag.messageId === message.id),
-          chat: summary.chat,
-          participantIds: summary.participantIds,
-        },
-      ];
+    return views.flatMap((message) => {
+      const chat = byChat.get(message.chatId);
+      return chat
+        ? [{ message, chat, flags: flags.filter((flag) => flag.messageId === message.id) }]
+        : [];
     });
-    this.logger.debug('message queue read', { orgId, communityId, count: entries.length });
-    return { entries };
   }
 
   async chatSummary(

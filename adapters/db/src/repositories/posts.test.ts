@@ -195,23 +195,6 @@ describe("DrizzleDiscussionRepository.updateIf", () => {
   });
 });
 
-describe("DrizzleDiscussionRepository queue lists", () => {
-  it("caps pending posts and open flags at the limit in each space, oldest first", async () => {
-    const { repo, statements } = capture();
-    await repo.listPendingPosts("org1", ["spc_1", "spc_2"], 20);
-    await repo.listOpenPostFlags("org1", ["spc_1", "spc_2"], 20);
-    expect(statements.map((s) => s.text)).toEqual([
-      expect.stringMatching(
-        /row_number\(\) over \(partition by p\.space_id order by p\.created_at, p\.id\)[^]*ranked\.rank <= \$\d+[^]*order by "posts"\."created_at" asc, "posts"\."id" asc$/,
-      ),
-      expect.stringMatching(
-        /row_number\(\) over \(partition by p\.space_id order by f\.created_at, f\.id\)[^]*ranked\.rank <= \$\d+[^]*order by "post_flags"\."created_at" asc, "post_flags"\."id" asc$/,
-      ),
-    ]);
-    expect(statements[0]?.params).toEqual(["org1", "org1", "spc_1", "spc_2", 20]);
-  });
-});
-
 describe("DrizzleDiscussionRepository.publishedBetween", () => {
   it("lists the community's posts published after from and up to to, with their comment counts", async () => {
     const statements: { text: string; params: unknown[] }[] = [];

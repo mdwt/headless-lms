@@ -37,11 +37,10 @@ const cases: ToolCase[] = [
   },
   {
     tool: 'list_roles_on_content',
-    args: { contentId: 'crs_1' },
+    args: { contentId: 'crs_1', search: 'em', sort: '-role' },
     service: 'organizations.listAssignmentsOn',
-    expected: ['crs_1', OWNER],
-    returns: [],
-    shown: { roles: [] },
+    expected: ['crs_1', { page: 1, pageSize: 20, search: 'em', sort: '-role' }, OWNER],
+    returns: { rows: [], total: 0, page: 1, pageSize: 20 },
   },
   {
     tool: 'set_org_role',

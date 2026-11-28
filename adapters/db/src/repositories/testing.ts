@@ -39,13 +39,7 @@ export function organizationsOn(db: NodePgDatabase): OrganizationServiceImpl {
     people: identity,
     content: () => ({
       contentTypeOf: (orgId, contentId) => content.contentTypeOf(orgId, contentId),
-      listContent: (query, actor) =>
-        content.listContent(actor.orgId, query, [
-          { type: "course" },
-          { type: "download" },
-          { type: "community" },
-          { type: "event" },
-        ]),
+      listContentTitles: (orgId, query) => content.listContentTitles(orgId, query),
     }),
     images: { syncPublicImages: async () => {} },
     uow: new DrizzleUnitOfWork(db, (tx) => ({
@@ -68,6 +62,9 @@ export function adminReportsOn(
     permissions: organizations,
     people: organizations,
     spaces,
+    comments: {
+      commentCounts: async () => ({ pending: 0, published: 0, removed: 0, reported: 0 }),
+    },
     events: { findEvent: async () => null },
     fileUrls,
   });

@@ -4,15 +4,17 @@ import type {
   OrgUserProfile,
   OrgUserStatus,
   Permission,
+  Person,
 } from '../types/index.js';
 import type { UserSort } from '../identity/index.js';
+import type { SortKey } from '../types/schemas/shared.js';
 
 export type MemberStatus = 'active' | 'invited';
 
 export interface ItemRole {
   contentId: string;
   contentType: ContentType;
-  title: string;
+  title: string | null;
   roleKey: string;
   roleName: string;
 }
@@ -36,11 +38,15 @@ export interface Member extends Pick<
   invitedAt: string | null;
 }
 
+export const TEAM_SORTS = ['name', 'email', 'role', 'status', 'joinedAt'] as const;
+export type TeamSortField = (typeof TEAM_SORTS)[number];
+export type TeamSort = SortKey<TeamSortField>;
+
 export interface MembersQuery {
   page: number;
   pageSize: number;
   search?: string | undefined;
-  sort?: string | undefined;
+  sort?: TeamSort | undefined;
   roleKey?: string | undefined;
   status?: MemberStatus | undefined;
 }
@@ -92,12 +98,20 @@ export interface AssignmentView {
   contentType: ContentType | null;
 }
 
-export interface RoleHolder extends AssignmentView {
-  firstName: string | null;
-  lastName: string | null;
-  email: string | null;
-  image: string | null;
-  communityMember: boolean | null;
+export interface RoleHolder extends Omit<AssignmentView, 'orgUserId'> {
+  person: Person;
+  hasCommunityAccess: boolean | null;
+}
+
+export const ROLE_HOLDER_SORTS = ['name', 'email', 'role'] as const;
+export type RoleHolderSortField = (typeof ROLE_HOLDER_SORTS)[number];
+export type RoleHolderSort = SortKey<RoleHolderSortField>;
+
+export interface RoleHoldersQuery {
+  page: number;
+  pageSize: number;
+  search?: string | undefined;
+  sort?: RoleHolderSort | undefined;
 }
 
 export interface ViewerPermissions {

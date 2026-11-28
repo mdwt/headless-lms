@@ -4,7 +4,7 @@ import type {
   ActivityView,
   Bundle,
   BundleItem,
-  BundleListItem,
+  BundleItemView,
   Community,
   CommunityStatus,
   CommunityView,
@@ -21,6 +21,7 @@ import type {
   EventLead,
   EventView,
   Module,
+  OutlineModule,
   SaveActivityInput,
   Space,
   SpaceDetail,
@@ -52,8 +53,6 @@ import type {
   ListBundlesQuery,
   ListCommunitiesQuery,
   ListCoursesQuery,
-  ListContentQuery,
-  ContentListItem,
   ListDownloadsQuery,
   ListEventsQuery,
   Page,
@@ -79,6 +78,7 @@ import {
   NotFoundError,
 } from '../shared/errors.js';
 import { noopLogger } from '../shared/logger.js';
+import { readsContent } from '../organizations/index.js';
 import { spaceSettingsDefaults } from '../types/schemas/content.js';
 import type { EventMetadata, Permission } from '../types/index.js';
 
@@ -111,7 +111,6 @@ function actorMetadata(actor: Actor): { actorId: string } {
 
 const TOPIC_IN_USE = 'A topic used by a post cannot be removed';
 const COMMUNITY_READERS: readonly Permission[] = ['communities:read', 'communities:moderate'];
-const contentTypes: ContentType[] = ['course', 'download', 'community', 'event'];
 
 function eventChange(actor: Actor, previous: Event, next: Event): EventMetadata {
   return {
@@ -263,14 +262,19 @@ export class ContentService
     return this.files.syncPublicImages(orgId, id, []);
   }
 
-  private async spaceView(space: SpaceDetail, published: boolean): Promise<SpaceView> {
-    const [view] = await this.spaceViews([space], published);
+  private async spaceView(
+    space: SpaceDetail,
+    published: boolean,
+    actor: Actor,
+  ): Promise<SpaceView> {
+    const [view] = await this.spaceViews([space], published, actor);
     return view!;
   }
 
   private async spaceViews(
     spaces: readonly SpaceDetail[],
     published: boolean,
+    actor: Actor,
   ): Promise<SpaceView[]> {
     const gated = published ? [] : spaces.flatMap((space) => spaceImageIds(space));
     const links =
@@ -289,6 +293,10 @@ export class ContentService
             : (links[assetId] ?? null);
       return {
         ...space,
+        links: space.links.map((link) => ({
+          ...link,
+          title: readsContent(actor.permissions, link.type, link.contentId) ? link.title : null,
+        })),
         coverUrl: url(space.coverAssetId),
         backgroundUrl: url(space.backgroundAssetId),
         iconUrl: url(space.iconAssetId),
@@ -300,8 +308,12 @@ export class ContentService
     return (await this.repo.findCommunityById(orgId, communityId))?.status === 'published';
   }
 
-  private async oneSpaceView(space: SpaceDetail): Promise<SpaceView> {
-    return this.spaceView(space, await this.communityPublished(space.orgId, space.communityId));
+  private async oneSpaceView(space: SpaceDetail, actor: Actor): Promise<SpaceView> {
+    return this.spaceView(
+      space,
+      await this.communityPublished(space.orgId, space.communityId),
+      actor,
+    );
   }
 
   private syncSpaceImages(space: Space, published: boolean): Promise<void> {
@@ -458,40 +470,6 @@ export class ContentService
     return this.repo.listCommunitiesWithBundles(orgIds, query);
   }
 
-  async listContent(query: ListContentQuery, actor: Actor): Promise<Page<ContentListItem>> {
-    const readers: Record<ContentType, readonly Permission[]> = {
-      course: ['courses:read'],
-      download: ['downloads:read'],
-      community: COMMUNITY_READERS,
-      event: ['events:read'],
-    };
-    const asked = query.type?.length ? [...new Set(query.type)] : undefined;
-    const scopes: { type: ContentType; ids?: string[] }[] = [];
-    for (const type of asked ?? contentTypes) {
-      const wheres = readers[type].map((permission) => actor.permissions.where(permission));
-      if (wheres.some((where) => where.org)) {
-        scopes.push({ type });
-        continue;
-      }
-      const ids = [...new Set(wheres.flatMap((where) => where.content))];
-      if (ids.length > 0) {
-        scopes.push({ type, ids });
-      } else if (asked) {
-        this.logger.warn('content list refused', {
-          orgId: actor.orgId,
-          actorId: actor.id,
-          permission: readers[type].join(' or '),
-        });
-        throw new ForbiddenError(`You cannot see ${type}s`);
-      }
-    }
-    if (scopes.length === 0) {
-      this.logger.warn('content list refused', { orgId: actor.orgId, actorId: actor.id });
-      throw new ForbiddenError('You cannot see any content');
-    }
-    return this.repo.listContent(actor.orgId, query, scopes);
-  }
-
   async listCourses(query: ListCoursesQuery, actor: Actor): Promise<Page<CourseView>> {
     const ids = this.visibleIds(actor, ['courses:read'], 'courses');
     return this.pageWithThumbnails(await this.repo.listCourses(actor.orgId, query, ids));
@@ -620,8 +598,29 @@ export class ContentService
       this.repo.listActivitiesForCourse(actor.orgId, courseId),
       this.repo.listActivityAssetsForCourse(actor.orgId, courseId),
     ]);
-    const urls = await this.files.fileLinks(
+    return this.withFileLinks(actor.orgId, activities, links);
+  }
+  async listActivityViews(
+    courseId: string,
+    query: { page: number; pageSize: number },
+    actor: Actor,
+  ): Promise<Page<ActivityView>> {
+    this.require(actor, 'courses:read', courseId);
+    const page = await this.repo.listActivityPage(actor.orgId, courseId, query);
+    const links = await this.repo.listActivityAssetsForCourse(
       actor.orgId,
+      courseId,
+      page.rows.map((activity) => activity.id),
+    );
+    return { ...page, rows: await this.withFileLinks(actor.orgId, page.rows, links) };
+  }
+  private async withFileLinks(
+    orgId: string,
+    activities: Activity[],
+    links: ActivityAsset[],
+  ): Promise<ActivityView[]> {
+    const urls = await this.files.fileLinks(
+      orgId,
       links.map((link) => ({ assetId: link.assetId })),
     );
     return activities.map((activity) => ({
@@ -640,28 +639,24 @@ export class ContentService
     if (!activity || activity.courseId !== courseId) {
       throw new NotFoundError('Activity', activityId);
     }
-    const links = await this.repo.listActivityAssetsForCourse(actor.orgId, courseId, activityId);
-    const urls = await this.files.fileLinks(
-      actor.orgId,
-      links.map((link) => ({ assetId: link.assetId })),
-    );
-    return {
-      ...activity,
-      assetUrls: Object.fromEntries(
-        links.flatMap((link) => {
-          const url = urls[link.assetId];
-          return url ? [[link.assetId, url]] : [];
-        }),
-      ),
-    };
+    const links = await this.repo.listActivityAssetsForCourse(actor.orgId, courseId, [activityId]);
+    const [view] = await this.withFileLinks(actor.orgId, [activity], links);
+    return view!;
   }
-  async listCourseActivityOutline(
+  async getCourseOutline(
     courseId: string,
     settingsKeys: string[],
     actor: Actor,
-  ): Promise<Activity[]> {
+  ): Promise<OutlineModule[]> {
     this.require(actor, 'courses:read', courseId);
-    return this.repo.listActivitiesForCourse(actor.orgId, courseId, settingsKeys);
+    const [modules, activities] = await Promise.all([
+      this.repo.listCourseModules(actor.orgId, courseId),
+      this.repo.listActivitiesForCourse(actor.orgId, courseId, settingsKeys),
+    ]);
+    return modules.map((module) => ({
+      ...module,
+      activities: activities.filter((activity) => activity.moduleId === module.id),
+    }));
   }
   async listActivityOutline(
     filter: { courseIds?: string[]; ids?: string[] },
@@ -1475,7 +1470,7 @@ export class ContentService
 
   // --- bundles --------------------------------------------------------------
 
-  async listBundles(query: ListBundlesQuery, actor: Actor): Promise<Page<BundleListItem>> {
+  async listBundles(query: ListBundlesQuery, actor: Actor): Promise<Page<Bundle>> {
     this.require(actor, 'bundles:read');
     return this.repo.listBundles(actor.orgId, query);
   }
@@ -1566,9 +1561,13 @@ export class ContentService
     this.logger.info('bundle deleted', { orgId, bundleId: id, actorId: actor.id });
   }
 
-  async listBundleItems(bundleId: string, actor: Actor): Promise<BundleItem[]> {
+  async listBundleItems(
+    bundleId: string,
+    query: { page: number; pageSize: number },
+    actor: Actor,
+  ): Promise<Page<BundleItemView>> {
     this.require(actor, 'bundles:read');
-    return this.repo.listBundleItems(actor.orgId, bundleId);
+    return this.repo.listBundleItemPage(actor.orgId, bundleId, query);
   }
 
   async addBundleItem(bundleId: string, contentId: string, actor: Actor): Promise<BundleItem[]> {
@@ -1682,7 +1681,7 @@ export class ContentService
       return null;
     }
     this.require(actor, 'communities:read', space.communityId);
-    return this.oneSpaceView(space);
+    return this.oneSpaceView(space, actor);
   }
 
   async getCommunitySpace(communityId: string, spaceId: string, actor: Actor): Promise<SpaceView> {
@@ -1691,7 +1690,7 @@ export class ContentService
     if (space?.communityId !== communityId) {
       throw new NotFoundError('Space', spaceId);
     }
-    return this.oneSpaceView(space);
+    return this.oneSpaceView(space, actor);
   }
 
   async listSpaces(communityId: string, actor: Actor): Promise<SpaceView[]> {
@@ -1701,7 +1700,7 @@ export class ContentService
       throw new NotFoundError('Community', communityId);
     }
     const spaces = await this.repo.listSpaces(actor.orgId, communityId);
-    return this.spaceViews(spaces, community.status === 'published');
+    return this.spaceViews(spaces, community.status === 'published', actor);
   }
 
   async getDmSettings(communityId: string, actor: Actor): Promise<DmSettings | null> {
@@ -1892,7 +1891,7 @@ export class ContentService
       spaceId: space.id,
       actorId: actor.id,
     });
-    return this.oneSpaceView(space);
+    return this.oneSpaceView(space, actor);
   }
 
   async updateSpace(
@@ -1946,7 +1945,7 @@ export class ContentService
     this.logger.info('space updated', { orgId, communityId, spaceId, actorId: actor.id });
     const published = await this.communityPublished(orgId, communityId);
     await this.syncSpaceImages(space, published);
-    return this.spaceView(space, published);
+    return this.spaceView(space, published, actor);
   }
 
   async deleteSpace(communityId: string, spaceId: string, actor: Actor): Promise<void> {
@@ -2017,7 +2016,7 @@ export class ContentService
     });
     this.logger.info('spaces reordered', { orgId, communityId, actorId: actor.id });
     const published = await this.communityPublished(orgId, communityId);
-    return this.spaceViews(spaces, published);
+    return this.spaceViews(spaces, published, actor);
   }
 
   async setSpaceTopics(
@@ -2069,7 +2068,7 @@ export class ContentService
       return updated;
     });
     this.logger.info('space topics set', { orgId, communityId, spaceId, actorId: actor.id });
-    return this.oneSpaceView(space);
+    return this.oneSpaceView(space, actor);
   }
 
   async addSpaceLink(
@@ -2111,7 +2110,7 @@ export class ContentService
       contentId,
       actorId: actor.id,
     });
-    return this.oneSpaceView(space);
+    return this.oneSpaceView(space, actor);
   }
 
   async removeSpaceLink(
@@ -2150,7 +2149,7 @@ export class ContentService
       linkId,
       actorId: actor.id,
     });
-    return this.oneSpaceView(space);
+    return this.oneSpaceView(space, actor);
   }
 
   async reorderSpaceLinks(
@@ -2196,6 +2195,6 @@ export class ContentService
       spaceId,
       actorId: actor.id,
     });
-    return this.oneSpaceView(space);
+    return this.oneSpaceView(space, actor);
   }
 }

@@ -6,7 +6,7 @@ import {
   EventAttendeeParams,
   EventIdParam,
   EventsQuery,
-  PageQuery,
+  EventAttendeesQuery,
   RenameEventAsset,
   ReorderEventAssets,
   UpdateEvent,
@@ -85,13 +85,13 @@ export const eventTools: Tool[] = [
     name: 'list_event_attendees',
     title: 'List event attendees',
     description:
-      'The people attending an event, directly or through a bundle, by grant date, each with how they got their place: self, manual, automation or bundle.',
+      'The people attending an event, directly or through a bundle, each with their name and email and how they got their place: self, manual, automation or bundle. Searched by name or email, sorted by grant date (default), name or email.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
-    input: PageQuery.extend(EventIdParam.shape),
-    call: ({ eventId, ...page }, { container, caller }) =>
-      container.reporting.admin.eventAttendees(eventId, page, caller.actor),
+    input: EventAttendeesQuery.extend(EventIdParam.shape),
+    call: ({ eventId, ...query }, { container, caller }) =>
+      container.reporting.admin.eventAttendees(eventId, query, caller.actor),
   }),
   defineTool({
     name: 'get_event_analytics',

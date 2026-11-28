@@ -78,6 +78,10 @@ function store(opts: Partial<OrgAppsParams> = {}) {
     findById: async (orgId) => (ORGS.find((org) => org.id === orgId) as never) ?? null,
     createApp: async (app) => save(app),
     listApps: async (orgId) => [...apps.values()].filter((app) => app.orgId === orgId),
+    listAppPage: async (orgId, query) => {
+      const rows = [...apps.values()].filter((app) => app.orgId === orgId);
+      return { rows, total: rows.length, page: query.page, pageSize: query.pageSize };
+    },
     findAppByDomain: async (domain) =>
       [...apps.values()].find((app) => app.domain === domain) ?? null,
     updateApp: async (orgId, id, patch) => {
@@ -117,8 +121,15 @@ beforeEach(async () => {
 
 describe('managing apps', () => {
   it("lists the organization's apps to a holder of organizations:read", async () => {
-    expect(await w.service.list(reader)).toEqual([LEARN, CLUB]);
-    await expect(w.service.list(member)).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await w.service.list({ page: 1, pageSize: 20 }, reader)).toEqual({
+      rows: [LEARN, CLUB],
+      total: 2,
+      page: 1,
+      pageSize: 20,
+    });
+    await expect(w.service.list({ page: 1, pageSize: 20 }, member)).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
   });
 
   it('creates, changes and deletes an app, each needing organizations:write', async () => {

@@ -16,7 +16,19 @@ import {
   reorderEventAssetsInputSchema,
   timeZoneSchema,
 } from '@headless-lms/core/schemas';
-import { DateTimeInput, ListQuery, PageQuery, paginated } from './shared.js';
+import {
+  EVENT_ATTENDEE_SORTS,
+  type AdminEventAttendee as DomainAdminEventAttendee,
+} from '@headless-lms/core/reporting/admin';
+import {
+  DateTimeInput,
+  ListQuery,
+  OrgUserProfileSchema,
+  PageQuery,
+  paginated,
+  sortSchema,
+  type Matches,
+} from './shared.js';
 
 export const EventStatus = eventStatusSchema;
 export type EventStatus = z.infer<typeof EventStatus>;
@@ -125,6 +137,30 @@ export type EventAttendee = z.infer<typeof EventAttendee>;
 
 export const EventAttendeesPage = paginated(EventAttendee);
 export type EventAttendeesPage = z.infer<typeof EventAttendeesPage>;
+
+export const AdminEventAttendee = z.object({
+  person: OrgUserProfileSchema,
+  source: eventAttendeeSchema.shape.source,
+  grantedAt: z.coerce.date(),
+});
+export type AdminEventAttendee = z.infer<typeof AdminEventAttendee>;
+type _AdminEventAttendeeMatches = Matches<
+  DomainAdminEventAttendee,
+  z.output<typeof AdminEventAttendee>
+> &
+  Matches<z.output<typeof AdminEventAttendee>, DomainAdminEventAttendee>;
+
+export const AdminEventAttendeesPage = paginated(AdminEventAttendee);
+export type AdminEventAttendeesPage = z.infer<typeof AdminEventAttendeesPage>;
+
+export const EventAttendeesQuery = ListQuery.extend({
+  sort: sortSchema(EVENT_ATTENDEE_SORTS)
+    .optional()
+    .describe(
+      'Sort field, `-` for descending. Defaults to `grantedAt`. People without a name sort last.',
+    ),
+});
+export type EventAttendeesQuery = z.infer<typeof EventAttendeesQuery>;
 
 export const EventAnalytics = eventAnalyticsSchema;
 export type EventAnalytics = z.infer<typeof EventAnalytics>;

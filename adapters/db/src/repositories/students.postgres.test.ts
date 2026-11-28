@@ -3,7 +3,7 @@ import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { genId } from "@headless-lms/core/shared/id";
 import { runMigrations } from "../migrate.js";
-import type { AdminReportServiceImpl } from "@headless-lms/core/reporting/admin";
+import type { AdminReportServiceImpl, StudentSort } from "@headless-lms/core/reporting/admin";
 import type { Actor } from "@headless-lms/core/shared/actor";
 import { DrizzleAdminRepository } from "./admin.js";
 import { adminReportsOn } from "./testing.js";
@@ -81,9 +81,9 @@ describe.skipIf(!url)("students list on Postgres", () => {
     );
   }
 
-  async function list(sort?: string) {
+  async function list(sort?: StudentSort) {
     const page = await admin.listStudents(org, { page: 1, pageSize: 20, ...(sort && { sort }) });
-    return page.rows;
+    return page!.rows;
   }
 
   beforeAll(async () => {
@@ -177,7 +177,7 @@ describe.skipIf(!url)("students list on Postgres", () => {
 
   it("puts students who were never active after the active ones, in either direction", async () => {
     const never = [people.emma, people.tom].sort();
-    const newest = await list("-lastActiveAt");
+    const newest = await list("-lastActivityAt");
     expect(newest.slice(0, 2).map((row) => row.id)).toEqual([people.sarah, people.james]);
     expect(
       newest
@@ -185,9 +185,9 @@ describe.skipIf(!url)("students list on Postgres", () => {
         .map((row) => row.id)
         .sort(),
     ).toEqual(never);
-    const oldest = await list("lastActiveAt");
+    const oldest = await list("lastActivityAt");
     expect(oldest.slice(0, 2).map((row) => row.id)).toEqual([people.james, people.sarah]);
-    expect(oldest.slice(2).map((row) => row.lastActiveAt)).toEqual([null, null]);
+    expect(oldest.slice(2).map((row) => row.lastActivityAt)).toEqual([null, null]);
   });
 });
 
@@ -237,7 +237,12 @@ describe.skipIf(!url)("students named through organizations on Postgres", () => 
   const names = (rows: { firstName: string | null; email: string | null }[]) =>
     rows.map((row) => row.firstName ?? row.email);
 
-  async function list(query: { search?: string; sort?: string; page?: number; pageSize?: number }) {
+  async function list(query: {
+    search?: string;
+    sort?: StudentSort;
+    page?: number;
+    pageSize?: number;
+  }) {
     return admin.listStudents({ page: 1, pageSize: 20, ...query }, system);
   }
 
@@ -310,7 +315,7 @@ describe.skipIf(!url)("students named through organizations on Postgres", () => 
   });
 
   it("pages the same rows in the same order one at a time as all at once, by either name", async () => {
-    for (const sort of ["firstName", "-firstName", "lastName", "-lastName", "email"]) {
+    for (const sort of ["name", "-name", "email", "-email"] as const) {
       const all = await list({ sort });
       const single = [];
       for (let page = 1; page <= all.total; page++) {
@@ -321,16 +326,15 @@ describe.skipIf(!url)("students named through organizations on Postgres", () => 
         sort,
       ).toEqual(all.rows.map((row) => row.id));
     }
-    expect(names((await list({ sort: "-firstName" })).rows).slice(0, 3)).toEqual([
+    expect(names((await list({ sort: "-name" })).rows).slice(0, 3)).toEqual([
       "Sarah",
       "James",
       "Emma",
     ]);
-    expect(names((await list({ sort: "-lastName" })).rows).slice(0, 3)).toEqual([
-      "Emma",
-      "James",
-      "Sarah",
-    ]);
+    const descending = names((await list({ sort: "-name" })).rows);
+    expect(descending.slice(3).sort()).toEqual(
+      [emailOf("isla").toUpperCase(), emailOf("ruby")].sort(),
+    );
   });
 
   it("shows the live profile once the invited person accepts, and only to that organization", async () => {

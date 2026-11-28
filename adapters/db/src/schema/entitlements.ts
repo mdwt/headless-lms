@@ -70,6 +70,12 @@ export const entitlements = pgTable(
       sql`num_nonnulls(${t.bundleId}, ${t.contentId}) = 1`,
     ),
     contentIdx: index("entitlements_content_idx").on(t.orgId, t.contentId),
+    contentStatusIdx: index("entitlements_content_status_idx").on(
+      t.orgId,
+      t.contentId,
+      t.status,
+      t.expiresAt,
+    ),
     bundleIdx: index("entitlements_bundle_idx").on(t.orgId, t.bundleId),
   }),
 );

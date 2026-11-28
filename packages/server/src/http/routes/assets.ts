@@ -64,7 +64,7 @@ export async function assetsRoutes(app: FastifyInstance, container: Container): 
       summary: "Browse the organization's media library",
       description: `Requires one of \`media:read\`, \`courses:write\`, \`downloads:write\`, \`communities:write\`. \`media:read\` lists the whole library, \`source: member\` members' uploads; the write permission of a content item lists the files uploaded for it, named by \`contentId\`.`,
       querystring: AssetsQuery,
-      response: { 200: AssetsPage, ...refusals(403) },
+      response: { 200: AssetsPage, ...refusals(400, 403) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);

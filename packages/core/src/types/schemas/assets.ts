@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { idSchema } from './shared.js';
+import { idSchema, sortSchema } from './shared.js';
 
 export const assetKindSchema = z.enum(['image', 'video', 'audio', 'document']);
 export type AssetKind = z.infer<typeof assetKindSchema>;
@@ -58,12 +58,15 @@ export const uploadTicketSchema = z
   .strict();
 export type UploadTicket = z.infer<typeof uploadTicketSchema>;
 
+export const assetSortSchema = sortSchema(['filename', 'size', 'createdAt']);
+export type AssetSort = z.infer<typeof assetSortSchema>;
+
 export const assetsQuerySchema = z
   .object({
     page: z.number().int().min(1),
     pageSize: z.number().int().min(1),
     search: z.string().optional(),
-    sort: z.string().optional(),
+    sort: assetSortSchema.optional(),
     kind: assetKindSchema.optional(),
     source: assetSourceSchema.optional(),
     contentId: idSchema.optional(),

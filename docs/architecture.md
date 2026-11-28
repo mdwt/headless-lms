@@ -89,7 +89,7 @@ read checks the caller's permissions itself; there is no service per role.
   answers what they can open and where they are: their courses, progress and downloads, the community directory and
   home, events, and notifications.
 - **Admin** is the person in the admin app, whatever their role. It answers the org overview, course analytics, the
-  roster, community members and analytics, and event attendees and analytics.
+  students, community members and analytics, and event attendees and analytics.
 
 For example, Sarah opens her community's home. Member reporting reads the spaces from content, her access from
 entitlements and the latest posts from discussion, and returns one view.

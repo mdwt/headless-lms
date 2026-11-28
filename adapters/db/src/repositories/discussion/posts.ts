@@ -1,9 +1,11 @@
-import { and, asc, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lte, or, sql, type SQL } from "drizzle-orm";
+import { parseSort } from "@headless-lms/core/schemas";
+import { contains } from "../contains.js";
 import type { DbExecutor } from "../../client.js";
 import type {
   BookmarkQuery,
   FeedQuery,
-  PageQuery,
+  OwnPostsQuery,
   PostGuard,
   PostReactions,
   PostPatch,
@@ -203,12 +205,15 @@ export async function listPublishedPosts(
     inArray(posts.spaceId, spaceIds),
     eq(posts.status, "published"),
     query.topicId ? eq(posts.topicId, query.topicId) : undefined,
+    searched(query.search),
   );
+  const { direction } = parseSort(query.sort ?? "-publishedAt");
+  const order = direction === "desc" ? desc : asc;
   const rows = await db
     .select()
     .from(posts)
     .where(where)
-    .orderBy(desc(posts.pinned), desc(posts.publishedAt), desc(posts.id))
+    .orderBy(desc(posts.pinned), order(posts.publishedAt), order(posts.id))
     .limit(query.pageSize)
     .offset((query.page - 1) * query.pageSize);
   const [{ total } = { total: 0 }] = await db
@@ -223,7 +228,7 @@ export async function listPostsByAuthor(
   orgId: string,
   orgUserId: string,
   spaceIds: string[],
-  query: PageQuery,
+  query: OwnPostsQuery,
 ): Promise<Page<Post>> {
   if (spaceIds.length === 0) {
     return { rows: [], total: 0, page: query.page, pageSize: query.pageSize };
@@ -232,12 +237,15 @@ export async function listPostsByAuthor(
     eq(posts.orgId, orgId),
     eq(posts.orgUserId, orgUserId),
     inArray(posts.spaceId, spaceIds),
+    searched(query.search),
   );
+  const { field, direction } = parseSort(query.sort ?? "-createdAt");
+  const order = direction === "desc" ? desc : asc;
   const rows = await db
     .select()
     .from(posts)
     .where(where)
-    .orderBy(desc(posts.createdAt), desc(posts.id))
+    .orderBy(order(field === "updatedAt" ? posts.updatedAt : posts.createdAt), order(posts.id))
     .limit(query.pageSize)
     .offset((query.page - 1) * query.pageSize);
   const [{ total } = { total: 0 }] = await db
@@ -262,13 +270,16 @@ export async function listBookmarkedPosts(
     eq(postBookmarks.orgUserId, orgUserId),
     inArray(posts.spaceId, spaceIds),
     or(eq(posts.orgUserId, orgUserId), inArray(posts.status, query.visibleStatuses)),
+    searched(query.search),
   );
+  const { direction } = parseSort(query.sort ?? "-bookmarkedAt");
+  const order = direction === "desc" ? desc : asc;
   const rows = await db
     .select({ post: posts })
     .from(postBookmarks)
     .innerJoin(posts, and(eq(posts.orgId, postBookmarks.orgId), eq(posts.id, postBookmarks.postId)))
     .where(where)
-    .orderBy(desc(postBookmarks.createdAt), desc(posts.id))
+    .orderBy(order(postBookmarks.createdAt), order(posts.id))
     .limit(query.pageSize)
     .offset((query.page - 1) * query.pageSize);
   const [{ total } = { total: 0 }] = await db
@@ -282,35 +293,6 @@ export async function listBookmarkedPosts(
     page: query.page,
     pageSize: query.pageSize,
   };
-}
-
-export async function listPendingPosts(
-  db: DbExecutor,
-  orgId: string,
-  spaceIds: string[],
-  limit: number,
-): Promise<Post[]> {
-  if (spaceIds.length === 0) {
-    return [];
-  }
-  const rows = await db
-    .select()
-    .from(posts)
-    .where(
-      and(
-        eq(posts.orgId, orgId),
-        sql`${posts.id} in (
-          select ranked.id from (
-            select p.id, row_number() over (partition by p.space_id order by p.created_at, p.id) as rank
-            from posts p
-            where p.org_id = ${orgId} and ${inArray(sql`p.space_id`, spaceIds)} and p.status = 'pending'
-          ) ranked
-          where ranked.rank <= ${limit}
-        )`,
-      ),
-    )
-    .orderBy(asc(posts.createdAt), asc(posts.id));
-  return rows.map(toPost);
 }
 
 export async function pendingPostCounts(
@@ -483,35 +465,26 @@ export async function findPostFlag(
   return row ? toFlag(row) : null;
 }
 
-export async function listOpenPostFlags(
+export async function listOpenPostFlagsOn(
   db: DbExecutor,
   orgId: string,
-  spaceIds: string[],
-  limit: number,
+  postIds: string[],
 ): Promise<PostFlag[]> {
-  if (spaceIds.length === 0) {
+  if (postIds.length === 0) {
     return [];
   }
   const rows = await db
-    .select({ flag: postFlags })
+    .select()
     .from(postFlags)
-    .innerJoin(posts, and(eq(posts.orgId, postFlags.orgId), eq(posts.id, postFlags.postId)))
     .where(
       and(
         eq(postFlags.orgId, orgId),
-        sql`${postFlags.id} in (
-          select ranked.id from (
-            select f.id, row_number() over (partition by p.space_id order by f.created_at, f.id) as rank
-            from post_flags f
-            join posts p on p.org_id = f.org_id and p.id = f.post_id
-            where f.org_id = ${orgId} and ${inArray(sql`p.space_id`, spaceIds)} and f.resolved_at is null
-          ) ranked
-          where ranked.rank <= ${limit}
-        )`,
+        inArray(postFlags.postId, postIds),
+        isNull(postFlags.resolvedAt),
       ),
     )
     .orderBy(asc(postFlags.createdAt), asc(postFlags.id));
-  return rows.map((row) => toFlag(row.flag));
+  return rows.map(toFlag);
 }
 
 export async function flaggedPostCounts(
@@ -607,4 +580,9 @@ export async function assetsInUse(
   return [
     ...new Set([...covers, ...attachments].flatMap((row) => (row.assetId ? [row.assetId] : []))),
   ];
+}
+
+function searched(search: string | undefined): SQL | undefined {
+  const term = search?.trim();
+  return term ? or(contains(posts.title, term), contains(posts.body, term)) : undefined;
 }

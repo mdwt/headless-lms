@@ -10,9 +10,11 @@ import {
   BundleIdParam,
   BundleItem,
   BundleItemParams,
+  BundleItemsPage,
   BundlesPage,
   BundlesQuery,
   CreateBundle,
+  PageQuery,
   UpdateBundle,
   refusals,
 } from '../schemas/index.js';
@@ -34,7 +36,7 @@ export async function bundlesRoutes(app: FastifyInstance, container: Container):
       summary: 'List bundles',
       description: 'Requires `bundles:read`.',
       querystring: BundlesQuery,
-      response: { 200: BundlesPage, ...refusals(403) },
+      response: { 200: BundlesPage, ...refusals(400, 403) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
@@ -125,13 +127,14 @@ export async function bundlesRoutes(app: FastifyInstance, container: Container):
       operationId: 'listBundleItems',
       tags: ['Content'],
       summary: "List a bundle's content",
-      description: 'Requires `bundles:read`.',
+      description: 'Requires `bundles:read`. In the order the content was added.',
       params: BundleIdParam,
-      response: { 200: z.array(BundleItem), ...refusals(403) },
+      querystring: PageQuery,
+      response: { 200: BundleItemsPage, ...refusals(400, 403) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return content.listBundleItems(req.params.bundleId, actor);
+      return content.listBundleItems(req.params.bundleId, req.query, actor);
     },
   });
 

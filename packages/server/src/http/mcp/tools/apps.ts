@@ -1,6 +1,13 @@
-import { z } from 'zod';
-import { App, AppIdParam, AppList, CreateApp, UpdateApp, appView } from '../../schemas/index.js';
-import { defineTool, noInput, type Tool } from '../tool.js';
+import {
+  App,
+  AppIdParam,
+  AppsPage,
+  AppsQuery,
+  CreateApp,
+  UpdateApp,
+  appView,
+} from '../../schemas/index.js';
+import { defineTool, type Tool } from '../tool.js';
 
 export const appTools: Tool[] = [
   defineTool({
@@ -11,11 +18,12 @@ export const appTools: Tool[] = [
     kind: 'read',
     idempotent: true,
     openWorld: false,
-    input: noInput,
-    output: z.object({ apps: AppList }),
-    call: async (_input, { container, caller }) => ({
-      apps: (await container.apps.list(caller.actor)).map(appView),
-    }),
+    input: AppsQuery,
+    output: AppsPage,
+    call: async (input, { container, caller }) => {
+      const page = await container.apps.list(input, caller.actor);
+      return { ...page, rows: page.rows.map(appView) };
+    },
   }),
   defineTool({
     name: 'create_app',

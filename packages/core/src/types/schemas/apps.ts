@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { idSchema } from './shared.js';
+import { idSchema, sortSchema } from './shared.js';
 
 const HOST_NAME = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/;
 const HOST_IPV6 = /^\[[0-9a-f:.]+\]$/;
@@ -36,6 +36,19 @@ export const appSchema = z
   })
   .strict();
 export type App = z.infer<typeof appSchema>;
+
+export const appSortSchema = sortSchema(['name', 'domain']);
+export type AppSort = z.infer<typeof appSortSchema>;
+
+export const appsQuerySchema = z
+  .object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    search: z.string().optional(),
+    sort: appSortSchema.optional(),
+  })
+  .strict();
+export type AppsQuery = z.infer<typeof appsQuerySchema>;
 
 export const appNameSchema = z.string().trim().min(1).max(100);
 export const appSlugSchema = z

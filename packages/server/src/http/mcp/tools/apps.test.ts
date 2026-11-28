@@ -17,9 +17,9 @@ const cases: ToolCase[] = [
     tool: 'list_apps',
     args: {},
     service: 'apps.list',
-    expected: [OWNER],
-    returns: [STORED],
-    shown: { apps: [CLUB] },
+    expected: [{ page: 1, pageSize: 20 }, OWNER],
+    returns: { rows: [STORED], total: 1, page: 1, pageSize: 20 },
+    shown: { rows: [CLUB], total: 1, page: 1, pageSize: 20 },
   },
   {
     tool: 'create_app',

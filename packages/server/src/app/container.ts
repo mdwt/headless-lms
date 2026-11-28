@@ -48,7 +48,7 @@ import {
   entitlementsJobs,
   entitlementsRecurringJobs,
 } from '@headless-lms/core/entitlements';
-import { ProgressServiceImpl } from '@headless-lms/core/progress';
+import { ProgressServiceImpl, attachProgressListeners } from '@headless-lms/core/progress';
 import {
   type ChatHub,
   type ChatHubOptions,
@@ -59,6 +59,7 @@ import {
   DiscussionServiceImpl,
   type AuthorPermissionReader,
   PostServiceImpl,
+  ModerationServiceImpl,
   SubscriptionServiceImpl,
   discussionJobs,
   discussionRecurringJobs,
@@ -251,6 +252,7 @@ export interface Container {
   discussion: DiscussionServiceImpl;
   posts: PostServiceImpl;
   chats: ChatServiceImpl;
+  moderation: ModerationServiceImpl;
   subscriptions: SubscriptionServiceImpl;
   assets: AssetsServiceImpl;
   integrations: IntegrationsServiceImpl;
@@ -591,6 +593,16 @@ export async function buildContainer(
     ...(options?.live && { live: options.live }),
     logger: discussionLogger,
   });
+  const moderation = new ModerationServiceImpl({
+    repo: discussionReads,
+    access: entitlements,
+    posts,
+    chats,
+    authors,
+    profiles: organizations,
+    fileUrls,
+    logger: discussionLogger,
+  });
   const discussion = new DiscussionServiceImpl({
     repo: discussionReads,
     access: entitlements,
@@ -644,6 +656,7 @@ export async function buildContainer(
       permissions: organizations,
       people: organizations,
       spaces: entitlements,
+      comments: discussion,
       events: content,
       fileUrls,
     }),
@@ -808,6 +821,7 @@ export async function buildContainer(
   if (pubsub) {
     new ChatLiveForwarder({ pubsub, logger: discussionLogger }).attach(eventBus);
   }
+  attachProgressListeners(eventBus, progress);
   eventBus.subscribeAll((event) => automations.handle(event));
   eventBus.subscribeAll((event) => notificationProcessor.process(event));
   const outboxConfig = resolveOutboxConfig(config.outbox);
@@ -965,6 +979,7 @@ export async function buildContainer(
     discussion,
     posts,
     chats,
+    moderation,
     subscriptions,
     assets,
     integrations,

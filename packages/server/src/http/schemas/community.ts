@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  communitySortSchema,
   communityStatusSchema,
   communityViewSchema,
   createCommunityInputSchema,
@@ -11,24 +12,35 @@ import {
   patchCommunitySettingsInputSchema,
   setSpaceTopicsInputSchema,
   spaceViewSchema,
+  memberSpaceMemberSortSchema,
   spaceMemberSchema,
+  spaceMemberSortSchema,
+  spaceMemberStatusSchema,
   subscriptionViewSchema,
   updateCommunityInputSchema,
   updateSpaceInputSchema,
 } from '@headless-lms/core/schemas';
-import type {
-  CommunityAnalytics as DomainCommunityAnalytics,
-  CommunityMember as DomainCommunityMember,
+import {
+  COMMUNITY_MEMBER_SORTS,
+  type CommunityAnalytics as DomainCommunityAnalytics,
+  type CommunityMember as DomainCommunityMember,
 } from '@headless-lms/core/reporting/admin';
 import type {
   CommunityHome as DomainCommunityHome,
   CommunityHomeSpace as DomainCommunityHomeSpace,
   DirectoryEntry as DomainDirectoryEntry,
 } from '@headless-lms/core/reporting/member';
-import { ListQuery, OrgUserProfileSchema, PageQuery, paginated, type Matches } from './shared.js';
+import {
+  ListQuery,
+  OrgUserProfileSchema,
+  paginated,
+  sortSchema,
+  type Matches,
+} from './shared.js';
 
 export const Community = communityViewSchema;
 export const CommunitiesQuery = ListQuery.extend({
+  sort: communitySortSchema.optional().describe('Default `-createdAt`'),
   status: communityStatusSchema.optional(),
 });
 export const CommunitiesPage = paginated(Community);
@@ -39,7 +51,48 @@ export const PatchCommunitySettings = patchCommunitySettingsInputSchema;
 export const DmSettings = dmSettingsSchema;
 export const SpaceDetail = spaceViewSchema;
 export const SpaceMember = spaceMemberSchema;
-export const SpaceMembersPage = paginated(SpaceMember);
+export const SpaceMembersQuery = ListQuery.extend({
+  sort: spaceMemberSortSchema
+    .optional()
+    .describe(
+      'Default `createdAt`, the order places were made. `email` needs `communities:moderate`.',
+    ),
+  status: spaceMemberStatusSchema
+    .optional()
+    .describe(
+      'Only places with this status. Without `communities:moderate` only `active` places are listed.',
+    ),
+});
+export const SpaceMemberRow = SpaceMember.extend({
+  person: OrgUserProfileSchema.describe(
+    'The person holding the place. `email` is null unless you hold `communities:moderate` on the community.',
+  ),
+});
+export const SpaceMembersPage = paginated(SpaceMemberRow);
+export const MemberSpaceMembersQuery = ListQuery.extend({
+  sort: memberSpaceMemberSortSchema
+    .optional()
+    .describe('Default `createdAt`, the order places were made.'),
+  status: spaceMemberStatusSchema
+    .optional()
+    .describe(
+      'Only places with this status. Without `communities:moderate` only `active` places are listed.',
+    ),
+});
+export const MemberSpaceMemberRow = SpaceMember.extend({
+  person: OrgUserProfileSchema.omit({ email: true }),
+});
+export const MemberSpaceMembersPage = paginated(MemberSpaceMemberRow);
+export const SpaceSummary = z.object({
+  members: z
+    .object({
+      requested: z.number().int(),
+      invited: z.number().int(),
+      active: z.number().int(),
+      revoked: z.number().int(),
+    })
+    .describe('Places per status. People who open every space of the community are not counted.'),
+});
 export const CreateSpace = createSpaceInputSchema;
 export const UpdateSpace = updateSpaceInputSchema;
 export const SetSpaceTopics = setSpaceTopicsInputSchema;
@@ -78,41 +131,20 @@ export const CommunityMember = OrgUserProfileSchema.extend({
 });
 type _CommunityMemberMatches = Matches<DomainCommunityMember, z.infer<typeof CommunityMember>> &
   Matches<z.infer<typeof CommunityMember>, DomainCommunityMember>;
-export const CommunityMembersQuery = PageQuery.extend({
-  search: z.string().trim().optional(),
+export const CommunityMembersQuery = ListQuery.extend({
+  sort: sortSchema(COMMUNITY_MEMBER_SORTS)
+    .optional()
+    .describe(
+      'Sort field, `-` for descending. Defaults to `name`. People without a name sort last.',
+    ),
   notInSpace: z
     .string()
     .optional()
     .describe(
-      'Only members who can still be placed in this space: no open place in it, and not opening every space.',
+      'Only members who can still be placed in this space of the community: no open place in it, and not opening every space. 404 when the community has no such space.',
     ),
 });
 export const CommunityMembersPage = paginated(CommunityMember);
-
-const SpacePlacementStatus = z.enum(['requested', 'invited', 'active', 'revoked']);
-export const SpaceRosterQuery = PageQuery.extend({
-  search: z.string().trim().optional(),
-  status: SpacePlacementStatus.optional().describe('Only placements with this status.'),
-});
-export const SpaceRosterEntry = OrgUserProfileSchema.extend({
-  placementId: z.string().describe("The id of the person's place in the space."),
-  status: SpacePlacementStatus,
-  source: z.enum(['request', 'invite', 'manual']),
-  createdAt: z.string(),
-  updatedAt: z
-    .string()
-    .describe('When the place last changed, such as when a request was approved.'),
-});
-export const SpaceRosterPage = paginated(SpaceRosterEntry).extend({
-  counts: z
-    .object({
-      requested: z.number().int(),
-      invited: z.number().int(),
-      active: z.number().int(),
-      revoked: z.number().int(),
-    })
-    .describe('Places per status among those the search matches, whatever `status` is.'),
-});
 
 export const DirectoryEntry = z.object({
   orgUserId: z.string(),
@@ -135,8 +167,9 @@ type _DirectoryMatches = Matches<
   z.infer<typeof DirectoryEntry>
 > &
   Matches<z.infer<typeof DirectoryEntry>, Omit<DomainDirectoryEntry, 'userId'>>;
-export const DirectoryQuery = PageQuery.extend({
-  search: z.string().trim().max(100).optional().describe('Matches part of a display name'),
+export const DirectoryQuery = ListQuery.extend({
+  search: z.string().trim().max(200).optional().describe('Matches part of a display name'),
+  sort: sortSchema(['name']).optional().describe('Default `name`; people with no name come last.'),
 });
 export const DirectoryPage = paginated(DirectoryEntry);
 

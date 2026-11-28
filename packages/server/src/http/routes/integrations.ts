@@ -12,7 +12,8 @@ import {
   Connection,
   ConnectionActionParams,
   ConnectionIdParam,
-  ConnectionsList,
+  ConnectionsPage,
+  ConnectionsQuery,
   InvokeActionRequest,
   ReconnectRequest,
   refusals,
@@ -57,12 +58,14 @@ export async function integrationsRoutes(
       operationId: 'listConnections',
       tags,
       summary: "List the organization's integration connections",
-      description: `Requires \`integrations:read\`. Secrets are never returned.`,
-      response: { 200: ConnectionsList, ...refusals(403) },
+      description: `Requires \`integrations:read\`. Searched by integration id. Secrets are never returned.`,
+      querystring: ConnectionsQuery,
+      response: { 200: ConnectionsPage, ...refusals(400, 403) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return (await integrations.list(actor)).map(toApi);
+      const page = await integrations.list(req.query, actor);
+      return { ...page, rows: page.rows.map(toApi) };
     },
   });
 

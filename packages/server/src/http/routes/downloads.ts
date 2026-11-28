@@ -9,6 +9,7 @@ import {
   DownloadFile,
   DownloadAssetParams,
   DownloadIdParam,
+  DownloadSummary,
   DownloadsPage,
   DownloadsQuery,
   CreateDownload,
@@ -35,7 +36,7 @@ export async function downloadsRoutes(app: FastifyInstance, container: Container
       summary: 'List downloads',
       description: `Requires \`downloads:read\`. Every download, drafts included, filtered by status and category and searched by title.`,
       querystring: DownloadsQuery,
-      response: { 200: DownloadsPage, ...refusals(403) },
+      response: { 200: DownloadsPage, ...refusals(400, 403) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
@@ -58,6 +59,25 @@ export async function downloadsRoutes(app: FastifyInstance, container: Container
     handler: async (req) => {
       const actor = await resolveActor(container, req);
       return content.getDownload(req.params.downloadId, actor);
+    },
+  });
+
+  r.route({
+    method: 'GET',
+    url: '/api/downloads/:downloadId/summary',
+    preHandler: app.requireOrgSession,
+    schema: {
+      operationId: 'getDownloadSummary',
+      tags: ['Reporting'],
+      summary: 'How many people have access to a download',
+      description:
+        'Requires `access:read`. The people with active access to the download, directly or through a bundle.',
+      params: DownloadIdParam,
+      response: { 200: DownloadSummary, ...refusals(403, 404) },
+    },
+    handler: async (req) => {
+      const actor = await resolveActor(container, req);
+      return container.reporting.admin.downloadSummary(req.params.downloadId, actor);
     },
   });
 

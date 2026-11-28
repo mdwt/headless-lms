@@ -66,6 +66,28 @@ describe.skipIf(!url)("apps on Postgres", () => {
     expect(await repo.findAppByDomain(`https://club.${tag}`)).toBeNull();
   });
 
+  it("pages an organization's apps, searched and sorted, ties on id", async () => {
+    expect(await repo.listAppPage(acme, { page: 1, pageSize: 1 })).toEqual({
+      rows: [club],
+      total: 2,
+      page: 1,
+      pageSize: 1,
+    });
+    expect((await repo.listAppPage(acme, { page: 2, pageSize: 1 })).rows).toEqual([learn]);
+    expect((await repo.listAppPage(acme, { page: 1, pageSize: 20, sort: "-name" })).rows).toEqual([
+      learn,
+      club,
+    ]);
+    expect(
+      (await repo.listAppPage(acme, { page: 1, pageSize: 20, search: "LEARN", sort: "domain" }))
+        .rows,
+    ).toEqual([learn]);
+    expect(await repo.listAppPage(globex, { page: 1, pageSize: 20 })).toMatchObject({
+      rows: [],
+      total: 0,
+    });
+  });
+
   it("holds a domain to one app across every organization", async () => {
     const taken = repo.createApp(app(globex, "school", { domain: domain("learn") }));
     await expect(taken).rejects.toBeInstanceOf(ConflictError);

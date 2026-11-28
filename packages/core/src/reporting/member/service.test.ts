@@ -84,6 +84,7 @@ function fakeProgress(records: ProgressRecord[]): ProgressService {
       null,
     listByTargets: async (_orgId, _orgUserId, targetIds) =>
       records.filter((r) => r.targetType === 'activity' && targetIds.includes(r.targetId)),
+    recountCourse: async () => {},
   };
 }
 
@@ -97,6 +98,8 @@ function progressRecord(
     startedAt: new Date('2026-07-23T09:00:00Z'),
     position: null,
     completedAt: null,
+    completedActivities: null,
+    lastActivityAt: null,
     createdAt: new Date('2026-07-23T09:00:00Z'),
     updatedAt: new Date('2026-07-23T09:00:00Z'),
     ...partial,
@@ -602,6 +605,36 @@ describe('file URLs', () => {
     const page = await svc.directory('cmy_1', { page: 1, pageSize: 20, search: 'EMMA' }, stu);
     expect(directory.mock.lastCall?.[2]).toEqual({ page: 1, pageSize: 20, people: ['ou_emma'] });
     expect(page.rows.map((row) => row.displayName)).toEqual(['Emma']);
+  });
+
+  it('orders the directory by the names people show, both ways', async () => {
+    const listOrgUserIds = vi.fn(async () => ['ou_b', 'ou_a']);
+    const directory = vi.fn(async (_o: string, _c: string, query: { people: string[] }) => ({
+      rows: query.people,
+      total: query.people.length,
+      page: 1,
+      pageSize: 20,
+    }));
+    const svc = new MemberReportServiceImpl({
+      repo: fakeEntitlementReader({ directory }),
+      content: fakeContentService({ findCommunity: async () => ({ id: 'cmy_1' }) as never }),
+      progress: fakeProgress([]),
+      fileUrls,
+      people: { ...people, listOrgUserIds },
+      access: { ...deps.access, isCommunityMember: async () => true },
+      ...readers,
+    });
+    await svc.directory('cmy_1', { page: 1, pageSize: 20, sort: '-name' }, stu);
+    expect(listOrgUserIds).toHaveBeenLastCalledWith('o1', {
+      search: undefined,
+      sort: '-displayName',
+    });
+    expect(directory.mock.lastCall?.[2]).toMatchObject({ people: ['ou_b', 'ou_a'] });
+    await svc.directory('cmy_1', { page: 1, pageSize: 20 }, stu);
+    expect(listOrgUserIds).toHaveBeenLastCalledWith('o1', {
+      search: undefined,
+      sort: 'displayName',
+    });
   });
 
   it('names what each notification refers to and leaves out what the viewer cannot see', async () => {

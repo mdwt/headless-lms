@@ -141,6 +141,9 @@ function fakeRepo(
     findSpaceMember,
     lockSpaceMember: findSpaceMember,
     listSpaceMembers: vi.fn().mockResolvedValue({ rows: [], total: 0, page: 1, pageSize: 20 }),
+    spaceMemberCounts: vi
+      .fn()
+      .mockResolvedValue({ requested: 0, invited: 0, active: 0, revoked: 0 }),
     insertSpaceMember: vi.fn(async (_orgId, input) => ({ ...MEMBER, ...input })),
     updateSpaceMemberStatus: vi.fn(async (_orgId, id, status) => ({ ...MEMBER, id, status })),
     deleteSpaceMember: vi.fn().mockResolvedValue(undefined),
@@ -254,7 +257,7 @@ describe('EntitlementsService', () => {
     const { svc, repo, append } = build();
     const page = await svc.list({ page: 1, pageSize: 20 }, admin);
     expect(page.rows).toHaveLength(1);
-    expect(repo.list).toHaveBeenCalledWith('org-1', { page: 1, pageSize: 20 });
+    expect(repo.list).toHaveBeenCalledWith('org-1', { page: 1, pageSize: 20, sort: '-grantedAt' });
     expect(append).not.toHaveBeenCalled();
   });
 
@@ -684,15 +687,151 @@ describe('space members', () => {
       ...page,
       excluding: ['ou_owner', 'ou_mod'],
       statuses: ['active'],
+      sort: { field: 'createdAt', direction: 'asc' },
     });
     await expect(svc.listSpaceMembers('cmy_1', 'spc_1', page, moderator)).resolves.toMatchObject({
-      rows,
+      rows: rows.map((row) => expect.objectContaining({ id: row.id })),
       total: 4,
     });
     await expect(svc.listSpaceMembers('cmy_1', 'spc_1', page, owner)).resolves.toMatchObject({
-      rows,
       total: 4,
     });
+  });
+
+  it('carries the person on each place, with the email only for a moderator', async () => {
+    const repo = fakeRepo({
+      listSpaceMembers: vi
+        .fn()
+        .mockResolvedValue({ rows: [MEMBER], total: 1, page: 1, pageSize: 20 }),
+    });
+    const content = fakeContent({
+      getSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'all_members' }),
+    });
+    const { svc } = build(repo, content);
+    const page = { page: 1, pageSize: 20 };
+    const person = {
+      id: MEMBER.orgUserId,
+      firstName: `First ${MEMBER.orgUserId}`,
+      lastName: `Last ${MEMBER.orgUserId}`,
+      image: null,
+    };
+    const moderated = await svc.listSpaceMembers('cmy_1', 'spc_1', page, moderator);
+    expect(moderated.rows[0]?.person).toEqual({
+      ...person,
+      email: `${MEMBER.orgUserId}@example.com`,
+    });
+    const seen = await svc.listSpaceMembers('cmy_1', 'spc_1', page, student);
+    expect(seen.rows[0]?.person).toEqual({ ...person, email: null });
+    const member = await svc.listMemberSpaceMembers('cmy_1', 'spc_1', page, moderator);
+    expect(member.rows[0]?.person).toEqual(person);
+  });
+
+  it('searches and sorts by name through organizations, and by email only for a moderator', async () => {
+    const listSpaceMembers = vi
+      .fn()
+      .mockResolvedValue({ rows: [], total: 0, page: 1, pageSize: 20 });
+    const repo = fakeRepo({ listSpaceMembers });
+    const content = fakeContent({
+      getSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'all_members' }),
+    });
+    const people = fakePeople({ listOrgUserIds: vi.fn().mockResolvedValue(['ou_b', 'ou_a']) });
+    const { svc } = build(repo, content, fakePermissions(), people);
+    const page = { page: 1, pageSize: 20 };
+    await svc.listSpaceMembers(
+      'cmy_1',
+      'spc_1',
+      { ...page, search: 'emma', sort: '-name' },
+      moderator,
+    );
+    expect(people.listOrgUserIds).toHaveBeenLastCalledWith('org-1', {
+      search: 'emma',
+      sort: '-firstName',
+    });
+    expect(listSpaceMembers).toHaveBeenLastCalledWith('org-1', 'spc_1', {
+      ...page,
+      excluding: ['ou_owner', 'ou_mod'],
+      people: ['ou_b', 'ou_a'],
+      sort: { field: 'people', direction: 'desc' },
+    });
+    await svc.listSpaceMembers('cmy_1', 'spc_1', { ...page, sort: '-status' }, moderator);
+    expect(listSpaceMembers).toHaveBeenLastCalledWith('org-1', 'spc_1', {
+      ...page,
+      excluding: ['ou_owner', 'ou_mod'],
+      sort: { field: 'status', direction: 'desc' },
+    });
+    await expect(
+      svc.listSpaceMembers('cmy_1', 'spc_1', { ...page, sort: 'email' }, student),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it('matches a search on the name alone for someone who cannot see emails', async () => {
+    const listSpaceMembers = vi
+      .fn()
+      .mockResolvedValue({ rows: [], total: 0, page: 1, pageSize: 20 });
+    const content = fakeContent({
+      getSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'all_members' }),
+    });
+    const people = fakePeople({ listOrgUserIds: vi.fn().mockResolvedValue(['ou_a', 'ou_b']) });
+    vi.mocked(people.getOrgUserProfilesByIds).mockImplementation(async (_orgId, ids) =>
+      ids.map((id) => ({
+        id,
+        status: 'active' as const,
+        firstName: id === 'ou_a' ? 'Emma' : 'Oliver',
+        lastName: null,
+        email: id === 'ou_a' ? 'emma@example.com' : 'emma.fan@example.com',
+        image: null,
+        displayName: null,
+        headline: null,
+        bio: null,
+        imageAssetOrgId: null,
+        imageAssetId: null,
+      })),
+    );
+    const { svc } = build(fakeRepo({ listSpaceMembers }), content, fakePermissions(), people);
+    await svc.listSpaceMembers(
+      'cmy_1',
+      'spc_1',
+      { page: 1, pageSize: 20, search: 'emma' },
+      student,
+    );
+    expect(listSpaceMembers).toHaveBeenLastCalledWith(
+      'org-1',
+      'spc_1',
+      expect.objectContaining({ people: ['ou_a'] }),
+    );
+  });
+
+  it('lists no requests or invitations to someone who does not moderate the community', async () => {
+    const listSpaceMembers = vi.fn();
+    const content = fakeContent({
+      getSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'all_members' }),
+    });
+    const { svc } = build(fakeRepo({ listSpaceMembers }), content);
+    await expect(
+      svc.listSpaceMembers(
+        'cmy_1',
+        'spc_1',
+        { page: 1, pageSize: 20, status: 'requested' },
+        student,
+      ),
+    ).resolves.toEqual({ rows: [], total: 0, page: 1, pageSize: 20 });
+    expect(listSpaceMembers).not.toHaveBeenCalled();
+  });
+
+  it('summarizes the places of a space per status for a moderator of its community', async () => {
+    const counts = { requested: 2, invited: 1, active: 7, revoked: 3 };
+    const spaceMemberCounts = vi.fn().mockResolvedValue(counts);
+    const { svc } = build(fakeRepo({ spaceMemberCounts }));
+    await expect(svc.spaceSummary('cmy_1', 'spc_1', moderator)).resolves.toEqual({
+      members: counts,
+    });
+    expect(spaceMemberCounts).toHaveBeenCalledWith('org-1', 'spc_1', ['ou_owner', 'ou_mod']);
+    await expect(svc.spaceSummary('cmy_1', 'spc_1', student)).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    await expect(svc.spaceSummary('cmy_other', 'spc_1', owner)).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
   });
 
   it('rejects a space that belongs to another community', async () => {
@@ -1464,7 +1603,7 @@ describe('permission checks', () => {
     });
     const peopleReader = actorWith({ orgId: 'org-1', org: ['access:read', 'people:read'] });
     const named = async (q: typeof query & { contentId?: string }, actor: Actor) =>
-      (await svc.list(q, actor)).rows[0]?.firstName ?? null;
+      (await svc.list(q, actor)).rows[0]?.person.firstName ?? null;
     expect([
       await named(query, reader),
       await named({ ...query, contentId: 'crs_1' }, reader),
@@ -1484,16 +1623,27 @@ describe('permission checks', () => {
     const { svc, people, content } = build(
       fakeRepo({ list: vi.fn().mockResolvedValue({ rows, total: 3, page: 1, pageSize: 20 }) }),
     );
-    const reader = actorWith({ orgId: 'org-1', org: ['access:read', 'people:read'] });
+    const reader = actorWith({
+      orgId: 'org-1',
+      org: ['access:read', 'people:read', 'courses:read', 'bundles:read'],
+    });
     const page = await svc.list({ page: 1, pageSize: 20 }, reader);
-    expect(page.rows.map((row) => [row.id, row.firstName, row.target])).toEqual([
-      ['e1', 'First s1', { type: 'course', title: 'Title c1' }],
-      ['e2', 'First s1', { type: 'bundle', title: 'Title b1' }],
-      ['e3', 'First s2', { type: 'course', title: 'Title c1' }],
+    expect(page.rows.map((row) => [row.id, row.person.firstName, row.target])).toEqual([
+      ['e1', 'First s1', { type: 'course', id: 'c1', title: 'Title c1' }],
+      ['e2', 'First s1', { type: 'bundle', id: 'b1', title: 'Title b1' }],
+      ['e3', 'First s2', { type: 'course', id: 'c1', title: 'Title c1' }],
+    ]);
+    const blind = actorWith({ orgId: 'org-1', org: ['access:read'] });
+    expect(
+      (await svc.list({ page: 1, pageSize: 20 }, blind)).rows.map((row) => row.target),
+    ).toEqual([
+      { type: 'course', id: 'c1', title: null },
+      { type: 'bundle', id: 'b1', title: null },
+      { type: 'course', id: 'c1', title: null },
     ]);
     expect(people.getOrgUserProfilesByIds).toHaveBeenCalledTimes(1);
     expect(people.getOrgUserProfilesByIds).toHaveBeenCalledWith('org-1', ['s1', 's1', 's2']);
-    expect(content.listContentTitles).toHaveBeenCalledTimes(1);
+    expect(content.listContentTitles).toHaveBeenCalledTimes(2);
     expect(content.listContentTitles).toHaveBeenCalledWith('org-1', { ids: ['c1', 'b1'] });
   });
 
@@ -1522,7 +1672,13 @@ describe('permission checks', () => {
     );
     const reader = actorWith({ orgId: 'org-1', org: ['access:read', 'people:read'] });
     const [row] = (await svc.list({ page: 1, pageSize: 20 }, reader)).rows;
-    expect(row).toMatchObject({ firstName: null, lastName: null, email: 'invite@example.com' });
+    expect(row?.person).toEqual({
+      id: 's1',
+      firstName: null,
+      lastName: null,
+      email: 'invite@example.com',
+      image: null,
+    });
   });
 
   it('searches holders through organizations and titles through content, holders only for an actor who may see people', async () => {
@@ -1533,7 +1689,7 @@ describe('permission checks', () => {
       ),
     });
     const { svc, repo } = build(fakeRepo(), content, fakePermissions(), people);
-    const reader = actorWith({ orgId: 'org-1', org: ['access:read'] });
+    const reader = actorWith({ orgId: 'org-1', org: ['access:read', 'courses:read'] });
     const peopleReader = actorWith({ orgId: 'org-1', org: ['access:read', 'people:read'] });
     await svc.list({ page: 1, pageSize: 20, search: ' emma ' }, peopleReader);
     await svc.list({ page: 1, pageSize: 20, search: 'emma' }, reader);
@@ -1541,8 +1697,18 @@ describe('permission checks', () => {
     expect(people.listOrgUserIds).toHaveBeenCalledWith('org-1', { search: 'emma' });
     expect(content.listContentTitles).toHaveBeenCalledWith('org-1', { search: 'emma' });
     expect(vi.mocked(repo.list).mock.calls.map((call) => call[1])).toEqual([
-      { page: 1, pageSize: 20, search: { orgUserIds: ['s1'], targetIds: ['c9'] } },
-      { page: 1, pageSize: 20, search: { orgUserIds: [], targetIds: ['c9'] } },
+      {
+        page: 1,
+        pageSize: 20,
+        sort: '-grantedAt',
+        search: { orgUserIds: ['s1'], targetIds: [] },
+      },
+      {
+        page: 1,
+        pageSize: 20,
+        sort: '-grantedAt',
+        search: { orgUserIds: [], targetIds: ['c9'] },
+      },
     ]);
   });
 
@@ -1558,6 +1724,7 @@ describe('permission checks', () => {
     expect(repo.list).toHaveBeenCalledWith('org-1', {
       page: 1,
       pageSize: 20,
+      sort: '-grantedAt',
       targetIds: ['evn_1'],
     });
   });
@@ -1576,18 +1743,25 @@ describe('permission checks', () => {
     });
     const { svc, repo } = build(fakeRepo(), content, fakePermissions(), people);
     const peopleReader = actorWith({ orgId: 'org-1', org: ['access:read', 'people:read'] });
-    const reader = actorWith({ orgId: 'org-1', org: ['access:read'] });
-    await svc.list({ page: 1, pageSize: 20, sort: '-lastName' }, peopleReader);
-    await svc.list({ page: 1, pageSize: 20, sort: 'contentTitle' }, reader);
-    await svc.list({ page: 1, pageSize: 20, sort: '-contentTitle' }, reader);
+    const reader = actorWith({
+      orgId: 'org-1',
+      org: ['access:read', 'bundles:read', 'courses:read'],
+    });
+    const courseReader = actorWith({ orgId: 'org-1', org: ['access:read', 'courses:read'] });
+    await svc.list({ page: 1, pageSize: 20, sort: '-name' }, peopleReader);
+    await svc.list({ page: 1, pageSize: 20, sort: 'title' }, reader);
+    await svc.list({ page: 1, pageSize: 20, sort: '-title' }, reader);
+    await svc.list({ page: 1, pageSize: 20, sort: 'title' }, courseReader);
     await svc.list({ page: 1, pageSize: 20, sort: '-email' }, reader);
     await svc.list({ page: 1, pageSize: 20, sort: 'expiresAt' }, reader);
-    expect(people.listOrgUserIds).toHaveBeenCalledWith('org-1', { sort: '-lastName' });
+    expect(people.listOrgUserIds).toHaveBeenCalledTimes(1);
+    expect(people.listOrgUserIds).toHaveBeenCalledWith('org-1', { sort: '-firstName' });
     expect(vi.mocked(repo.list).mock.calls.map((call) => call[1])).toEqual([
-      { page: 1, pageSize: 20, order: { orgUserIds: ['s2', 's1'] } },
-      { page: 1, pageSize: 20, order: { targetIds: ['b1', 'c1'] } },
-      { page: 1, pageSize: 20, order: { targetIds: ['c1', 'b1'] } },
-      { page: 1, pageSize: 20, sort: '-grantedAt' },
+      { page: 1, pageSize: 20, sort: '-name', order: { orgUserIds: ['s2', 's1'] } },
+      { page: 1, pageSize: 20, sort: 'title', order: { targetIds: ['b1', 'c1'] } },
+      { page: 1, pageSize: 20, sort: '-title', order: { targetIds: ['c1', 'b1'] } },
+      { page: 1, pageSize: 20, sort: 'title', order: { targetIds: ['c1'] } },
+      { page: 1, pageSize: 20, sort: '-email', order: { orgUserIds: [] } },
       { page: 1, pageSize: 20, sort: 'expiresAt' },
     ]);
   });
@@ -1603,7 +1777,11 @@ describe('permission checks', () => {
       ForbiddenError,
     );
     await expect(svc.list(query, james)).rejects.toBeInstanceOf(ForbiddenError);
-    expect(repo.list).toHaveBeenCalledWith('org-1', { ...query, contentId: 'crs_1' });
+    expect(repo.list).toHaveBeenCalledWith('org-1', {
+      ...query,
+      sort: '-grantedAt',
+      contentId: 'crs_1',
+    });
   });
 
   it('refuses progress:read on the org for an item that is not a course', async () => {
@@ -1752,17 +1930,15 @@ describe('holders passed to the repository', () => {
 
   it('passes the content and the bundles that hold it when listing who holds it', async () => {
     const content = fakeContent({
-      findBundleItems: vi
-        .fn()
-        .mockResolvedValue([
-          {
-            orgId: 'org-1',
-            bundleId: 'bnd_1',
-            contentId: 'crs_1',
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          },
-        ]),
+      findBundleItems: vi.fn().mockResolvedValue([
+        {
+          orgId: 'org-1',
+          bundleId: 'bnd_1',
+          contentId: 'crs_1',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ]),
     });
     const { svc, repo } = build(fakeRepo(), content);
     await svc.grantedOrgUserIds('org-1', 'crs_1');
@@ -1965,17 +2141,15 @@ describe('grants to an event', () => {
           listGrantTargets: vi.fn().mockResolvedValue([{ contentId: null, bundleId: 'bnd_1' }]),
         }),
         fakeContent({
-          findBundleItems: vi
-            .fn()
-            .mockResolvedValue([
-              {
-                orgId: 'org-1',
-                bundleId: 'bnd_1',
-                contentId: 'evn_1',
-                createdAt: new Date(),
-                updatedAt: new Date(),
-              },
-            ]),
+          findBundleItems: vi.fn().mockResolvedValue([
+            {
+              orgId: 'org-1',
+              bundleId: 'bnd_1',
+              contentId: 'evn_1',
+              createdAt: new Date(),
+              updatedAt: new Date(),
+            },
+          ]),
         }),
       );
       await expect(bundled.svc.grant(register, james)).rejects.toMatchObject({

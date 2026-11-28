@@ -8,7 +8,10 @@ import {
   CommunityParam,
   CommunitySpaceParam,
   CreatePost,
+  BookmarksQuery,
   FeedQuery,
+  MemberFeedQuery,
+  OwnPostsQuery,
   FlagReason,
   PageQuery,
   PostCommentsPage,
@@ -23,7 +26,8 @@ import {
   SetPostReactions,
   SetPostSubscription,
   SetReaction,
-  SpaceQueue,
+  MemberModerationItemsPage,
+  ModerationItemsQuery,
   UpdatePost,
   refusals,
 } from '../../schemas/index.js';
@@ -42,9 +46,9 @@ export async function memberPostRoutes(app: FastifyInstance, container: Containe
       tags,
       summary: 'Published posts across the spaces you can open',
       description:
-        'For a member of the community. Pinned posts first, then newest first. 404 when you are not a member.',
+        'For a member of the community. Pinned posts first, then newest first; search their titles and text. 404 when you are not a member.',
       params: CommunityParam,
-      querystring: PageQuery,
+      querystring: MemberFeedQuery,
       response: { 200: PostFeedPage, ...refusals(403, 404) },
     },
     handler: async (req) => {
@@ -62,9 +66,9 @@ export async function memberPostRoutes(app: FastifyInstance, container: Containe
       tags,
       summary: 'Your own posts in a community, newest first',
       description:
-        'For a member of the community. Your posts in any status, drafts included, in the spaces you can open. 404 when you are not a member.',
+        'For a member of the community. Your posts in any status, drafts included, in the spaces you can open; search their titles and text. 404 when you are not a member.',
       params: CommunityParam,
-      querystring: PageQuery,
+      querystring: OwnPostsQuery,
       response: { 200: PostFeedPage, ...refusals(403, 404) },
     },
     handler: async (req) => {
@@ -82,9 +86,9 @@ export async function memberPostRoutes(app: FastifyInstance, container: Containe
       tags,
       summary: 'The posts you bookmarked in a community, newest bookmark first',
       description:
-        'For a member of the community. Only posts you can still read. 404 when you are not a member.',
+        'For a member of the community. Only posts you can still read; search their titles and text. 404 when you are not a member.',
       params: CommunityParam,
-      querystring: PageQuery,
+      querystring: BookmarksQuery,
       response: { 200: PostFeedPage, ...refusals(403, 404) },
     },
     handler: async (req) => {
@@ -115,20 +119,21 @@ export async function memberPostRoutes(app: FastifyInstance, container: Containe
 
   r.route({
     method: 'GET',
-    url: '/api/member/communities/:communityId/spaces/:spaceId/queue',
+    url: '/api/member/communities/:communityId/moderation-items',
     preHandler: app.requireOrgSession,
     schema: {
-      operationId: 'getSpaceQueue',
+      operationId: 'listMemberModerationItems',
       tags,
-      summary: 'The moderation queue of a space you moderate',
+      summary: 'List what awaits moderation in a community you moderate',
       description:
-        'For a moderator who can open the space. Posts awaiting review, and the open flags on posts and on comments in the space. Each list holds at most the 100 oldest entries: pending posts by creation, flags by when they were raised; working the queue brings in the next ones.',
-      params: CommunitySpaceParam,
-      response: { 200: SpaceQueue, ...refusals(403, 404) },
+        'For a moderator who is a member of the community. One paged list of posts awaiting review and of posts, comments and messages with open flags, each with its author and its flags, oldest first. Filter by space and kind; search their text. People carry no email.',
+      params: CommunityParam,
+      querystring: ModerationItemsQuery,
+      response: { 200: MemberModerationItemsPage, ...refusals(403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return posts.moderationQueue(req.params.communityId, req.params.spaceId, actor);
+      return container.moderation.listMemberItems(req.params.communityId, req.query, actor);
     },
   });
 

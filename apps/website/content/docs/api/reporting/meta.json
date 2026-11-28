@@ -2,11 +2,13 @@
   "title": "Reporting",
   "description": "Reporting and analytics",
   "pages": [
+    "getDownloadSummary",
     "getStudentAnalytics",
     "getOverview",
     "getEnrollmentSeries",
     "getCourseAnalytics",
     "getCourseEnrollmentSeries",
-    "listCourseLearners"
+    "listCourseLearners",
+    "getCourseSummary"
   ]
 }

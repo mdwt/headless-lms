@@ -60,13 +60,7 @@ describe.skipIf(!url)("grant list on Postgres", () => {
       people: identity,
       content: () => ({
         contentTypeOf: (orgId, contentId) => content.contentTypeOf(orgId, contentId),
-        listContent: (query, actor) =>
-          content.listContent(actor.orgId, query, [
-            { type: "course" },
-            { type: "download" },
-            { type: "community" },
-            { type: "event" },
-          ]),
+        listContentTitles: (orgId, query) => content.listContentTitles(orgId, query),
       }),
       images: { syncPublicImages: async () => {} },
       uow: new DrizzleUnitOfWork(db, (tx) => ({
@@ -229,37 +223,60 @@ describe.skipIf(!url)("grant list on Postgres", () => {
     await pool?.end();
   });
 
-  const shown = (rows: { orgUserId: string; target: { title: string } }[]) =>
+  const shown = (rows: { orgUserId: string; target: { title: string | null } }[]) =>
     rows.map((row) => [
       Object.keys(people).find((name) => people[name]!.orgUserId === row.orgUserId),
       row.target.title,
     ]);
 
   it("carry each holder and what the grant opens, bundles included", async () => {
-    const page = await list({ orgUserId: people.adam!.orgUserId, sort: "contentTitle" });
-    expect(page.rows.map((row) => [row.firstName, row.lastName, row.email, row.target])).toEqual([
-      ["Adam", "Zeta", emailOf("adam"), { type: "bundle", title: "Studio Pass" }],
-      ["Adam", "Zeta", emailOf("adam"), { type: "course", title: "Wheel Throwing" }],
+    const page = await list({ orgUserId: people.adam!.orgUserId, sort: "title" });
+    expect(
+      page.rows.map((row) => [
+        row.person.id,
+        row.person.firstName,
+        row.person.lastName,
+        row.person.email,
+        row.target,
+      ]),
+    ).toEqual([
+      [
+        people.adam!.orgUserId,
+        "Adam",
+        "Zeta",
+        emailOf("adam"),
+        { type: "bundle", id: page.rows[0]!.bundleId, title: "Studio Pass" },
+      ],
+      [
+        people.adam!.orgUserId,
+        "Adam",
+        "Zeta",
+        emailOf("adam"),
+        { type: "course", id: page.rows[1]!.contentId, title: "Wheel Throwing" },
+      ],
     ]);
+    expect(page.rows[0]).not.toHaveProperty("firstName");
   });
 
   it("show an invited holder by the invite email only, even with a profile in another org, and live once they accept", async () => {
-    const invited = await list({ orgUserId: people.isla!.orgUserId, sort: "contentTitle" });
-    expect(invited.rows.map((row) => [row.firstName, row.lastName, row.email])).toEqual([
+    const invited = await list({ orgUserId: people.isla!.orgUserId, sort: "title" });
+    expect(
+      invited.rows.map((row) => [row.person.firstName, row.person.lastName, row.person.email]),
+    ).toEqual([
       [null, null, emailOf("isla").toUpperCase()],
       [null, null, emailOf("isla").toUpperCase()],
     ]);
     await accept(orgs.a, people.isla!.orgUserId, emailOf("isla"));
     try {
       const accepted = await list({ orgUserId: people.isla!.orgUserId });
-      expect(accepted.rows[0]).toMatchObject({
+      expect(accepted.rows[0]?.person).toMatchObject({
         firstName: "Isla",
         lastName: "Moore",
         email: emailOf("isla"),
       });
       await identity.updateUser(people.isla!.userId, { firstName: "Isabel" });
       const changed = await list({ orgUserId: people.isla!.orgUserId });
-      expect(changed.rows[0]?.firstName).toBe("Isabel");
+      expect(changed.rows[0]?.person.firstName).toBe("Isabel");
     } finally {
       await identity.updateUser(people.isla!.userId, { firstName: "Isla" });
       await pool.query("update org_users set status = 'invited' where org_id = $1 and id = $2", [
@@ -276,25 +293,25 @@ describe.skipIf(!url)("grant list on Postgres", () => {
   it("search holders by name and email, an invited holder only by the invite email", async () => {
     expect((await list({ search: "moore" })).total).toBe(0);
     expect((await list({ search: "Isla M" })).total).toBe(0);
-    expect(shown((await list({ search: `isla.${run}`, sort: "contentTitle" })).rows)).toEqual([
+    expect(shown((await list({ search: `isla.${run}`, sort: "title" })).rows)).toEqual([
       ["isla", "Open Studio Night"],
       ["isla", "Wheel Throwing"],
     ]);
-    expect(shown((await list({ search: "zeta", sort: "contentTitle" })).rows)).toEqual([
+    expect(shown((await list({ search: "zeta", sort: "title" })).rows)).toEqual([
       ["adam", "Studio Pass"],
       ["adam", "Wheel Throwing"],
     ]);
   });
 
   it("search and sort by what the grant opens", async () => {
-    const wheel = await list({ search: "wheel", sort: "firstName" });
+    const wheel = await list({ search: "wheel", sort: "name" });
     expect(shown(wheel.rows)).toEqual([
       ["adam", "Wheel Throwing"],
       ["zoe", "Wheel Throwing"],
       ["isla", "Wheel Throwing"],
     ]);
     expect(wheel.total).toBe(3);
-    const titles = (await list({ sort: "contentTitle" })).rows.map((row) => row.target.title);
+    const titles = (await list({ sort: "title" })).rows.map((row) => row.target.title);
     expect(titles).toEqual([
       "Glaze Recipes",
       "Open Studio Night",
@@ -303,14 +320,14 @@ describe.skipIf(!url)("grant list on Postgres", () => {
       "Wheel Throwing",
       "Wheel Throwing",
     ]);
-    const reversed = (await list({ sort: "-contentTitle" })).rows.map((row) => row.target.title);
+    const reversed = (await list({ sort: "-title" })).rows.map((row) => row.target.title);
     expect(reversed).toEqual([...titles].reverse());
     expect(shown((await list({ type: "download" })).rows)).toEqual([["zoe", "Glaze Recipes"]]);
   });
 
   it("sort by holder name with invited holders last both ways", async () => {
-    const byName = await list({ sort: "firstName" });
-    expect(byName.rows.map((row) => row.firstName)).toEqual([
+    const byName = await list({ sort: "name" });
+    expect(byName.rows.map((row) => row.person.firstName)).toEqual([
       "Adam",
       "Adam",
       "Zoe",
@@ -318,12 +335,12 @@ describe.skipIf(!url)("grant list on Postgres", () => {
       null,
       null,
     ]);
-    const reversed = await list({ sort: "-lastName" });
-    expect(reversed.rows.map((row) => row.lastName)).toEqual([
-      "Zeta",
-      "Zeta",
-      "Apple",
-      "Apple",
+    const reversed = await list({ sort: "-name" });
+    expect(reversed.rows.map((row) => row.person.firstName)).toEqual([
+      "Zoe",
+      "Zoe",
+      "Adam",
+      "Adam",
       null,
       null,
     ]);
@@ -333,21 +350,45 @@ describe.skipIf(!url)("grant list on Postgres", () => {
     const reader = actorWith({ orgId: orgs.a, org: ["access:read"] });
     const page = await list({ sort: "-email" }, reader);
     expect(page.total).toBe(6);
-    expect(page.rows.every((row) => !row.firstName && !row.lastName && !row.email)).toBe(true);
+    expect(
+      page.rows.every((row) => !row.person.firstName && !row.person.lastName && !row.person.email),
+    ).toBe(true);
+    expect(page.rows.every((row) => row.target.title === null && row.target.id)).toBe(true);
     expect((await list({ search: "zeta" }, reader)).total).toBe(0);
-    expect((await list({ search: "wheel" }, reader)).total).toBe(3);
+    expect((await list({ search: "wheel" }, reader)).total).toBe(0);
+  });
+
+  it("show a target's title only to a caller who can read it, and sort the unreadable last", async () => {
+    const course = actorWith({ orgId: orgs.a, org: ["access:read", "courses:read"] });
+    const page = await list({ sort: "title" }, course);
+    expect(page.rows.map((row) => [row.target.type, row.target.title])).toEqual([
+      ["course", "Wheel Throwing"],
+      ["course", "Wheel Throwing"],
+      ["course", "Wheel Throwing"],
+      ...page.rows.slice(3).map((row) => [row.target.type, null]),
+    ]);
+    expect(page.rows.slice(3).every((row) => row.target.type !== "course")).toBe(true);
+    const reversed = await list({ sort: "-title" }, course);
+    expect(reversed.rows.slice(0, 3).map((row) => row.target.title)).toEqual([
+      "Wheel Throwing",
+      "Wheel Throwing",
+      "Wheel Throwing",
+    ]);
+    expect((await list({ search: "glaze" }, course)).total).toBe(0);
   });
 
   it("page the same rows in the same order one at a time as all at once, whatever the sort", async () => {
     for (const sort of [
       "grantedAt",
       "-grantedAt",
-      "firstName",
+      "name",
+      "-name",
       "-email",
-      "contentTitle",
-      "-contentTitle",
+      "title",
+      "-title",
       "status",
-    ]) {
+      "-status",
+    ] as const) {
       const all = await list({ sort });
       const single = [];
       for (let page = 1; page <= all.total; page++) {

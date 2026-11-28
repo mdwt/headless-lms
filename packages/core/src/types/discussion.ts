@@ -11,8 +11,6 @@ export type {
   CommentFlagResolution,
   CommentStatus,
   DigestRun,
-  FlaggedComment,
-  FlaggedCommentView,
   LiveMessage,
   Mention,
   MentionItemType,
@@ -44,6 +42,12 @@ export type {
   CommentReportSummary,
   CommentListItem,
   ListCommentsQuery,
+  CommentSort,
+  ModerationItemKind,
+  ModerationSort,
+  FeedSort,
+  OwnPostSort,
+  BookmarkSort,
 } from './schemas/discussion.js';
 import type { CommentStatus } from './schemas/discussion.js';
 

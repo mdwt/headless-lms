@@ -13,6 +13,7 @@ import type {
 import type {
   AutomationRunsQuery,
   AutomationsQuery,
+  WebhooksQuery,
   AvailableActions,
   AvailableTriggers,
   CreateAutomationInput,
@@ -162,7 +163,7 @@ export interface AutomationsService {
   availableActions(actor: Actor): AvailableActions;
   /** The domain event types an automation may react to. */
   availableTriggers(actor: Actor): AvailableTriggers;
-  list(query: AutomationsQuery | undefined, actor: Actor): Promise<Automation[]>;
+  list(query: AutomationsQuery, actor: Actor): Promise<Page<Automation>>;
   get(id: string, actor: Actor): Promise<Automation>;
   create(input: CreateAutomationInput, actor: Actor): Promise<Automation>;
   update(id: string, input: UpdateAutomationInput, actor: Actor): Promise<Automation>;
@@ -173,7 +174,7 @@ export interface AutomationsService {
     actor: Actor,
   ): Promise<Page<AutomationRun>>;
   rerun(automationId: string, runId: string, actor: Actor): Promise<AutomationRun>;
-  listWebhooks(actor: Actor): Promise<Webhook[]>;
+  listWebhooks(query: WebhooksQuery, actor: Actor): Promise<Page<Webhook>>;
   getWebhook(id: string, actor: Actor): Promise<Webhook>;
   createWebhook(input: CreateWebhookInput, actor: Actor): Promise<CreatedWebhook>;
   updateWebhook(id: string, input: UpdateWebhookInput, actor: Actor): Promise<Webhook>;
@@ -189,7 +190,7 @@ export interface AutomationsRepository {
   /** Returns the deleted row (the event snapshot), or null if it didn't exist. */
   delete(orgId: string, id: string): Promise<Automation | null>;
   findById(orgId: string, id: string): Promise<Automation | null>;
-  listByOrg(orgId: string, kind?: AutomationKind): Promise<Automation[]>;
+  listByOrg(orgId: string, query: AutomationsQuery): Promise<Page<Automation>>;
   /** All rows whose triggers include `trigger`, enabled and disabled alike — the service filters to `enabled`. */
   listByTrigger(orgId: string, trigger: string): Promise<Automation[]>;
   listSchedules(): Promise<ScheduledAutomation[]>;

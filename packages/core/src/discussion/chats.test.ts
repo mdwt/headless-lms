@@ -588,13 +588,21 @@ function harness(options?: {
       flags.push({ ...flag });
       return { ...flag };
     },
-    async listOpenMessageFlags(orgId, communityId, limit) {
+    async listOpenMessageFlagsOn(orgId, messageIds) {
       return flags
         .filter(
-          (flag) => flag.orgId === orgId && flag.communityId === communityId && !flag.resolvedAt,
+          (flag) => flag.orgId === orgId && messageIds.includes(flag.messageId) && !flag.resolvedAt,
         )
-        .slice(0, limit)
         .map((flag) => ({ ...flag }));
+    },
+    async flaggedMessageCount(orgId, communityId) {
+      return new Set(
+        flags
+          .filter(
+            (flag) => flag.orgId === orgId && flag.communityId === communityId && !flag.resolvedAt,
+          )
+          .map((flag) => flag.messageId),
+      ).size;
     },
     async messagesByIds(orgId, ids) {
       return messages
@@ -1248,7 +1256,7 @@ describe('chats', () => {
     expect((await svc.unlock(chat.id, COMMUNITY, staff)).lockedAt).toBeNull();
   });
 
-  it('lets staff lock a chat and work the message queue', async () => {
+  it('lets staff lock a chat and work its flagged messages', async () => {
     const { svc, calls, flags } = harness({ settings: { firstMessageIsRequest: false } });
     const chat = await svc.startDirect(
       {
@@ -1276,14 +1284,14 @@ describe('chats', () => {
     await expect(svc.messages(chat.id, page, member)).resolves.toMatchObject({
       total: 1,
     });
-    await expect(svc.messageQueue(COMMUNITY, member)).rejects.toThrow(
-      'You need communities:moderate',
-    );
-    await expect(svc.messageQueue(COMMUNITY, moderator)).rejects.toThrow(
-      'You need communities:moderate',
-    );
-    await expect(svc.messageQueue(COMMUNITY, staff)).resolves.toBeDefined();
     const messageId = String(dataOf(calls[0]![1]!).id);
+    await expect(svc.flaggedMessages(COMMUNITY, [messageId], member)).rejects.toThrow(
+      'You need communities:moderate',
+    );
+    await expect(svc.flaggedMessages(COMMUNITY, [messageId], moderator)).rejects.toThrow(
+      'You need communities:moderate',
+    );
+    await expect(svc.flaggedMessages(COMMUNITY, [messageId], staff)).resolves.toEqual([]);
     await svc.flagMessage(messageId, 'spam', other);
     expect(calls.at(-1)?.map((event) => event.type)).toEqual(['discussion.message.reported']);
     await svc.resolveMessageFlags(messageId, 'dismissed', null, staff);
@@ -1657,8 +1665,8 @@ describe('chats', () => {
       attachments: [{ assetId: 'asset_2', url: signedLink('asset_2') }],
     });
     await svc.flagMessage(kept.id, 'rude', third);
-    const queue = await svc.messageQueue(COMMUNITY, staff);
-    expect(queue.entries.map((entry) => entry.message.attachments)).toEqual([
+    const queue = await svc.flaggedMessages(COMMUNITY, [sent.id, kept.id], staff);
+    expect(queue.map((entry) => entry.message.attachments)).toEqual([
       [{ assetId: 'asset_2', url: signedLink('asset_2') }],
     ]);
     dropMember(other.id);
@@ -1847,7 +1855,7 @@ describe('chats', () => {
     expect(await listed(member)).toBeNull();
   });
 
-  it('serves each queued message with its flags, its chat and the people in it', async () => {
+  it('serves each flagged message with its flags and its chat', async () => {
     const { svc } = harness();
     const chat = await svc.startGroup(
       {
@@ -1856,7 +1864,7 @@ describe('chats', () => {
       },
       member,
     );
-    await svc.send(chat.id, messageInput('Before'), member);
+    const before = await svc.send(chat.id, messageInput('Before'), member);
     const sent = await svc.send(
       chat.id,
       {
@@ -1868,9 +1876,9 @@ describe('chats', () => {
     );
     await svc.flagMessage(sent.id, 'spam', other);
     await svc.flagMessage(sent.id, 'rude', third);
-    const queue = await svc.messageQueue(COMMUNITY, staff);
-    expect(queue.entries).toHaveLength(1);
-    expect(queue.entries[0]).toMatchObject({
+    const queue = await svc.flaggedMessages(COMMUNITY, [before.id, sent.id], staff);
+    expect(queue).toHaveLength(1);
+    expect(queue[0]).toMatchObject({
       message: {
         id: sent.id,
         body: 'Rude',
@@ -1878,9 +1886,8 @@ describe('chats', () => {
         attachments: [{ assetId: 'asset_1', url: signedLink('asset_1') }],
       },
       chat: { id: chat.id, kind: 'group' },
-      participantIds: [member.id, other.id, third.id].sort(),
     });
-    expect(queue.entries[0]?.flags.map((flag) => flag.reason)).toEqual(['spam', 'rude']);
+    expect(queue[0]?.flags.map((flag) => flag.reason)).toEqual(['spam', 'rude']);
   });
 
   it('serves messages newest first with reaction counts and the viewer reaction', async () => {
@@ -1993,7 +2000,7 @@ describe('chats', () => {
       (await svc.messages(chat.id, PAGE, actor)).rows.find((row) => row.id === sent.id)
         ?.attachments;
     const queued = async (actor: Actor) =>
-      (await svc.messageQueue(COMMUNITY, actor)).entries.find(
+      (await svc.flaggedMessages(COMMUNITY, [sent.id], actor)).find(
         (entry) => entry.message.id === sent.id,
       )?.message.attachments;
 
@@ -2004,7 +2011,7 @@ describe('chats', () => {
     expect(await queued(admin)).toBeUndefined();
 
     await svc.flagMessage(sent.id, 'spam', other);
-    await expect(svc.messageQueue(COMMUNITY, moderator)).rejects.toThrow();
+    await expect(svc.flaggedMessages(COMMUNITY, [sent.id], moderator)).rejects.toThrow();
     expect(await queued(admin)).toEqual(linked);
 
     await svc.deleteMessage(sent.id, member);
@@ -2266,7 +2273,7 @@ describe('chat moderation on communities:moderate', () => {
       member,
     );
     const queued = async () =>
-      (await h.svc.messageQueue(COMMUNITY, emma)).entries.find(
+      (await h.svc.flaggedMessages(COMMUNITY, [sent.id], emma)).find(
         (entry) => entry.message.id === sent.id,
       )?.message.attachments;
     await expect(h.svc.messages(chat.id, PAGE, emma)).rejects.toThrow();
@@ -2274,11 +2281,11 @@ describe('chat moderation on communities:moderate', () => {
     await h.svc.flagMessage(sent.id, 'spam', other);
     expect(await queued()).toEqual([{ assetId: 'asset_1', url: signedLink('asset_1') }]);
     for (const actor of [moderator, fourth]) {
-      await expect(h.svc.messageQueue(COMMUNITY, actor)).rejects.toThrow();
+      await expect(h.svc.flaggedMessages(COMMUNITY, [sent.id], actor)).rejects.toThrow();
     }
   });
 
-  it('lets only a moderator of the community lock, unlock, resolve flags and read the queue', async () => {
+  it('lets only a moderator of the community lock, unlock, resolve flags and read flagged messages', async () => {
     const { svc, chat, sent, flags } = await room();
     await svc.flagMessage(sent.id, 'spam', other);
     for (const actor of [other, moderator]) {
@@ -2287,21 +2294,23 @@ describe('chat moderation on communities:moderate', () => {
       await expect(
         svc.resolveMessageFlags(sent.id, 'dismissed', null, actor),
       ).rejects.toBeInstanceOf(ForbiddenError);
-      await expect(svc.messageQueue(COMMUNITY, actor)).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(svc.flaggedMessages(COMMUNITY, [sent.id], actor)).rejects.toBeInstanceOf(
+        ForbiddenError,
+      );
     }
-    expect((await svc.messageQueue(COMMUNITY, emma)).entries).toHaveLength(1);
+    expect(await svc.flaggedMessages(COMMUNITY, [sent.id], emma)).toHaveLength(1);
     await svc.resolveMessageFlags(sent.id, 'dismissed', COMMUNITY, emma);
     expect(flags[0]).toMatchObject({ resolution: 'dismissed', resolvedBy: emma.id });
     expect((await svc.lock(chat.id, COMMUNITY, emma)).lockedAt).toBeInstanceOf(Date);
     expect((await svc.unlock(chat.id, null, emma)).lockedAt).toBeNull();
   });
 
-  it('refuses a moderator of one community the queue and locks of another', async () => {
+  it('refuses a moderator of one community the flagged messages and locks of another', async () => {
     const { svc, chat } = await room('cmy_2');
     await expect(svc.lock(chat.id, null, emma)).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(svc.messageQueue('cmy_2', emma)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(svc.flaggedMessages('cmy_2', [], emma)).rejects.toBeInstanceOf(ForbiddenError);
     expect((await svc.lock(chat.id, null, moderator)).lockedAt).toBeInstanceOf(Date);
-    await expect(svc.messageQueue('cmy_2', moderator)).resolves.toBeDefined();
+    await expect(svc.flaggedMessages('cmy_2', [], moderator)).resolves.toEqual([]);
   });
 });
 

@@ -34,6 +34,7 @@ import {
 import type {
   AutomationRunsQuery,
   AutomationsQuery,
+  WebhooksQuery,
   AvailableActions,
   AvailableTriggers,
   CreateAutomationInput,
@@ -605,10 +606,10 @@ export class AutomationsServiceImpl implements AutomationsService, AutomationExe
     await this.reconcileSchedules(orgId);
   }
 
-  async list(query: AutomationsQuery | undefined, actor: Actor): Promise<Automation[]> {
+  async list(query: AutomationsQuery, actor: Actor): Promise<Page<Automation>> {
     actor.permissions.require('automations:read');
-    const automations = await this.repo.listByOrg(actor.orgId, query?.kind);
-    return automations.map(toAutomationView);
+    const page = await this.repo.listByOrg(actor.orgId, query);
+    return { ...page, rows: page.rows.map(toAutomationView) };
   }
 
   async get(id: string, actor: Actor): Promise<Automation> {
@@ -673,10 +674,15 @@ export class AutomationsServiceImpl implements AutomationsService, AutomationExe
     return toRunView(run);
   }
 
-  async listWebhooks(actor: Actor): Promise<Webhook[]> {
+  async listWebhooks(query: WebhooksQuery, actor: Actor): Promise<Page<Webhook>> {
     actor.permissions.require('automations:read');
-    const automations = await this.repo.listByOrg(actor.orgId, 'webhook');
-    return automations.map(toWebhook);
+    const { sort, ...rest } = query;
+    const page = await this.repo.listByOrg(actor.orgId, {
+      ...rest,
+      kind: 'webhook',
+      sort: sort === 'url' ? 'name' : sort === '-url' ? '-name' : sort,
+    });
+    return { ...page, rows: page.rows.map(toWebhook) };
   }
 
   async getWebhook(id: string, actor: Actor): Promise<Webhook> {

@@ -1,7 +1,11 @@
 // Per-course analytics resource schemas.
-import type { CourseLearner as DomainCourseLearner } from '@headless-lms/core/reporting/admin';
+import {
+  COURSE_LEARNER_SORTS,
+  type CourseLearner as DomainCourseLearner,
+  type CourseSummary as DomainCourseSummary,
+} from '@headless-lms/core/reporting/admin';
 import { z } from 'zod';
-import { OrgUserProfileSchema, PageQuery, paginated, type Matches } from './shared.js';
+import { ListQuery, OrgUserProfileSchema, paginated, sortSchema, type Matches } from './shared.js';
 
 export const CourseActivityEngagement = z.object({
   activityId: z.string(),
@@ -14,7 +18,6 @@ export const CourseActivityEngagement = z.object({
 export type CourseActivityEngagement = z.infer<typeof CourseActivityEngagement>;
 
 export const CourseAnalytics = z.object({
-  enrolled: z.number().int(),
   started: z.number().int(),
   completed: z.number().int(),
   avgProgress: z.number().int(),
@@ -39,27 +42,32 @@ export const CourseLearner = OrgUserProfileSchema.extend({
 type _CourseLearnerMatches = Matches<DomainCourseLearner, z.infer<typeof CourseLearner>> &
   Matches<z.infer<typeof CourseLearner>, DomainCourseLearner>;
 const LearnerGrantStatus = z.enum(['active', 'expired', 'revoked']);
-export const CourseLearnersQuery = PageQuery.extend({
-  search: z.string().trim().optional(),
+export const CourseLearnersQuery = ListQuery.extend({
   status: LearnerGrantStatus.optional().describe('Only learners whose grant has this status.'),
-  sort: z
-    .enum([
-      'name',
-      '-name',
-      'grantedAt',
-      '-grantedAt',
-      'lastActivityAt',
-      '-lastActivityAt',
-      'progress',
-      '-progress',
-    ])
+  sort: sortSchema(COURSE_LEARNER_SORTS)
     .optional()
     .describe(
-      'Sort field, `-` for descending. Defaults to name. Learners without activity sort last.',
+      'Sort field, `-` for descending. Defaults to `name`. Learners without a name, and without activity on `lastActivityAt`, sort last.',
     ),
 });
-export const CourseLearnersPage = paginated(CourseLearner).extend({
-  counts: z
+export const CourseLearnersPage = paginated(CourseLearner);
+
+export const CourseSummary = z.object({
+  learners: z
     .object({ active: z.number().int(), expired: z.number().int(), revoked: z.number().int() })
-    .describe('Learners per grant status among those the search matches, whatever `status` is.'),
+    .nullable()
+    .describe('Learners per grant status. Null without `progress:read` on the course.'),
+  comments: z
+    .object({
+      pending: z.number().int(),
+      published: z.number().int(),
+      removed: z.number().int(),
+      reported: z.number().int(),
+    })
+    .nullable()
+    .describe(
+      'Comments on the course per status; `reported` counts comments with an open report. Null without `courses:moderate` on the course.',
+    ),
 });
+type _CourseSummaryMatches = Matches<DomainCourseSummary, z.infer<typeof CourseSummary>> &
+  Matches<z.infer<typeof CourseSummary>, DomainCourseSummary>;

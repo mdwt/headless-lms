@@ -4,17 +4,18 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import {
+  ActivitiesPage,
   Activity,
   ActivityAssetList,
-  ActivityList,
-  ActivityOutline,
-  ActivityOutlineQuery,
   ActivityPathParam,
   CourseActivityPathParam,
   CourseIdPathParam,
+  CourseOutline,
+  CourseOutlineQuery,
   CreateModule,
   ModuleList,
   ModulePathParam,
+  PageQuery,
   ReorderInput,
   SaveActivity,
   UpdateModule,
@@ -31,37 +32,20 @@ export async function activitiesRoutes(app: FastifyInstance, container: Containe
 
   r.route({
     method: 'GET',
-    url: '/api/courses/:courseId/modules',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'listModules',
-      tags,
-      summary: "List a course's modules",
-      description: `Requires \`courses:read\`. Modules in order, each with its activities.`,
-      params: CourseIdPathParam,
-      response: { 200: ModuleList, ...refusals(403) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return content.listCourseModules(req.params.courseId, actor);
-    },
-  });
-
-  r.route({
-    method: 'GET',
     url: '/api/courses/:courseId/activities',
     preHandler: app.requireOrgSession,
     schema: {
       operationId: 'listActivities',
       tags,
       summary: "List a course's activities",
-      description: `Requires \`courses:read\`. Every activity, published or not.`,
+      description: `Requires \`courses:read\`. A page of the course's activities, published or not, in course order: by module position, then by position in the module. Each carries its whole settings and the file links of the files it shows. For titles and order only, read the course outline.`,
       params: CourseIdPathParam,
-      response: { 200: ActivityList, ...refusals(403) },
+      querystring: PageQuery,
+      response: { 200: ActivitiesPage, ...refusals(400, 403) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return content.listCourseActivityViews(req.params.courseId, actor);
+      return content.listActivityViews(req.params.courseId, req.query, actor);
     },
   });
 
@@ -70,7 +54,7 @@ export async function activitiesRoutes(app: FastifyInstance, container: Containe
     url: '/api/courses/:courseId/activities/:activityId',
     preHandler: app.requireOrgSession,
     schema: {
-      operationId: 'getActivity',
+      operationId: 'getCourseActivity',
       tags,
       summary: 'Get one activity of a course',
       description: `Requires \`courses:read\`. The activity with its whole settings and the file links of the files it shows. 404 when the course has no such activity.`,
@@ -85,20 +69,20 @@ export async function activitiesRoutes(app: FastifyInstance, container: Containe
 
   r.route({
     method: 'GET',
-    url: '/api/courses/:courseId/activity-outline',
+    url: '/api/courses/:courseId/outline',
     preHandler: app.requireOrgSession,
     schema: {
-      operationId: 'listActivityOutline',
+      operationId: 'getCourseOutline',
       tags,
-      summary: "List a course's activities with only some of their settings",
-      description: `Requires \`courses:read\`. Every activity, published or not, ordered by module and position, each with only the settings keys asked for and no file links. For outlines and counts that do not need each activity's whole settings.`,
+      summary: "Get a course's outline",
+      description: `Requires \`courses:read\`. The course's modules in order, each with its activities in order, published or not. Each activity carries only the settings keys asked for and no file links; settings that are not an object come back as null. For the curriculum and the lesson list; read one activity for its whole settings.`,
       params: CourseIdPathParam,
-      querystring: ActivityOutlineQuery,
-      response: { 200: ActivityOutline, ...refusals(403) },
+      querystring: CourseOutlineQuery,
+      response: { 200: CourseOutline, ...refusals(400, 403) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return content.listCourseActivityOutline(req.params.courseId, req.query.keys, actor);
+      return content.getCourseOutline(req.params.courseId, req.query.keys, actor);
     },
   });
 

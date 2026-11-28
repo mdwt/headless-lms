@@ -1,5 +1,5 @@
 // organizations — Drizzle repository (implements the core outbound port).
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type {
   ActorFacts,
@@ -14,13 +14,24 @@ import type {
   OrganizationsRepository,
   OrgUser,
   OrgUsersQuery,
+  Page,
+  RoleHoldersPageQuery,
   StoredOrgRole,
   TeamQuery,
   TeamRow,
+  TeamScope,
   UpdateOrganizationInput,
   UpdateOrgUserInput,
 } from "@headless-lms/core/organizations";
-import type { App, ContentType, RoleAssignment, UpdateAppInput } from "@headless-lms/core/types";
+import type {
+  App,
+  AppsQuery,
+  ContentType,
+  RoleAssignment,
+  UpdateAppInput,
+} from "@headless-lms/core/types";
+import { parseSort } from "@headless-lms/core/schemas";
+import { contains } from "./contains.js";
 import { apps, invites, organizations, orgUsers } from "../schema/organizations.js";
 import type { Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";
@@ -28,7 +39,13 @@ import { ConflictError, InvalidInputError } from "@headless-lms/core/shared/erro
 import { isUniqueViolation, pgErrorFields, translateDbErrors } from "./pg-errors.js";
 import * as roles from "./organizations/roles.js";
 import * as settings from "./organizations/settings.js";
-import { findInvitesByEmails, findOrgUsers, findTeam } from "./organizations/people.js";
+import {
+  findInvitesByEmails,
+  findOrgUsers,
+  findPendingTeamInvites,
+  findTeam,
+  findTeamOrgUsers,
+} from "./organizations/people.js";
 
 const APP_TAKEN: Record<string, { code: string; message: string }> = {
   apps_domain_uq: { code: "domain_taken", message: "That domain is already in use" },
@@ -307,8 +324,16 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
     return findOrgUsers(this.db, orgId, filter);
   }
 
-  findTeam(orgId: string, query: TeamQuery): Promise<TeamRow[]> {
+  findTeam(orgId: string, query: TeamQuery): Promise<Page<TeamRow>> {
     return findTeam(this.db, orgId, query);
+  }
+
+  findTeamOrgUsers(orgId: string, scope: TeamScope): Promise<OrgUser[]> {
+    return findTeamOrgUsers(this.db, orgId, scope);
+  }
+
+  findPendingTeamInvites(orgId: string, memberRoleKey: string): Promise<Invite[]> {
+    return findPendingTeamInvites(this.db, orgId, memberRoleKey);
   }
 
   async createOrgUser(input: CreateOrgUserInput): Promise<OrgUser> {
@@ -388,6 +413,32 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
       .orderBy(desc(apps.courses), asc(apps.id));
   }
 
+  async listAppPage(orgId: string, query: AppsQuery): Promise<Page<App>> {
+    const conditions: SQL[] = [eq(apps.orgId, orgId)];
+    const search = query.search?.trim();
+    if (search) {
+      const match = or(contains(apps.name, search), contains(apps.domain, search));
+      if (match) {
+        conditions.push(match);
+      }
+    }
+    const where = and(...conditions);
+    const { field, direction } = parseSort(query.sort ?? "name");
+    const order = direction === "desc" ? desc : asc;
+    const column = { name: apps.name, domain: apps.domain }[field];
+    const [rows, [totalRow]] = await Promise.all([
+      this.db
+        .select()
+        .from(apps)
+        .where(where)
+        .orderBy(order(column), order(apps.id))
+        .limit(query.pageSize)
+        .offset((query.page - 1) * query.pageSize),
+      this.db.select({ value: count() }).from(apps).where(where),
+    ]);
+    return { rows, total: totalRow?.value ?? 0, page: query.page, pageSize: query.pageSize };
+  }
+
   async findAppByDomain(domain: string): Promise<App | null> {
     const [row] = await this.db.select().from(apps).where(eq(apps.domain, domain)).limit(1);
     return row ?? null;
@@ -457,8 +508,16 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
     return roles.assignmentsOfMany(this.db, orgId, orgUserIds);
   }
 
-  holdersOn(orgId: string, contentId: string): Promise<RoleAssignment[]> {
-    return roles.holdersOn(this.db, orgId, contentId);
+  holdersOn(
+    orgId: string,
+    contentId: string,
+    query: RoleHoldersPageQuery,
+  ): Promise<Page<RoleAssignment>> {
+    return roles.holdersOn(this.db, orgId, contentId, query);
+  }
+
+  holderOrgUsersOn(orgId: string, contentId: string): Promise<OrgUser[]> {
+    return roles.holderOrgUsersOn(this.db, orgId, contentId);
   }
 
   holdersOf(orgId: string, roleKeys: string[], contentId?: string): Promise<string[]> {

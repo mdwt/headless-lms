@@ -4,11 +4,12 @@
 //
 // The author is the org user's profile minus its email — learners read each
 // other's comments and the list must not be a directory of the cohort's
-// addresses. The staff-facing comment list carries `authorEmail` separately.
+// addresses. The staff-facing comment list carries the email on its author.
 import type { CommentSettings as DomainCommentSettings } from '@headless-lms/core/types';
 import {
   commentAuthorSchema,
   commentListItemSchema,
+  commentSortSchema,
   commentReportSummarySchema,
   commentSchema,
   commentFlagResolutionSchema,
@@ -159,6 +160,7 @@ export const CommentListItem = commentListItemSchema;
 export type CommentListItem = z.infer<typeof CommentListItem>;
 
 export const CommentsQuery = ListQuery.extend({
+  sort: commentSortSchema.optional().describe('Default `-createdAt`, newest first.'),
   status: CommentStatus.optional(),
   /** true = only comments carrying an unresolved report, false = only those
    *  carrying none. `z.stringbool` because query values arrive as strings and
@@ -171,18 +173,7 @@ export const CommentsQuery = ListQuery.extend({
 });
 export type CommentsQuery = z.infer<typeof CommentsQuery>;
 
-export const CommentsPage = paginated(CommentListItem).extend({
-  counts: z
-    .object({
-      pending: z.number().int(),
-      published: z.number().int(),
-      removed: z.number().int(),
-      reported: z.number().int(),
-    })
-    .describe(
-      'Comments per status, and those with an open report, among those the scope and search match, whatever `status` and `reported` are.',
-    ),
-});
+export const CommentsPage = paginated(CommentListItem);
 export type CommentsPage = z.infer<typeof CommentsPage>;
 
 export const DiscussionActivityParam = z.object({ activityId: z.string() });

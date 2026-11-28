@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { assetKindSchema } from './assets.js';
-import { idSchema, emailSchema, jsonValueSchema } from './shared.js';
+import { idSchema, emailSchema, jsonValueSchema, sortSchema } from './shared.js';
+import { personSchema } from './person.js';
 
 export const commentStatusSchema = z.enum(['pending', 'published', 'removed']);
 export type CommentStatus = z.infer<typeof commentStatusSchema>;
@@ -137,7 +138,7 @@ export type CommentView = z.output<typeof commentViewSchema>;
 
 export const commentReportSummarySchema = z
   .object({
-    reporter: commentAuthorSchema,
+    person: personSchema,
     reason: z.string(),
     createdAt: z.coerce.date(),
   })
@@ -153,8 +154,7 @@ export const commentListItemSchema = z
     courseId: idSchema,
     body: z.string(),
     status: commentStatusSchema,
-    author: commentAuthorSchema,
-    authorEmail: emailSchema.nullable(),
+    author: commentAuthorSchema.extend({ email: emailSchema.nullable() }).strict(),
     removedBy: idSchema.nullable(),
     reports: z.array(commentReportSummarySchema),
     createdAt: z.coerce.date(),
@@ -163,12 +163,15 @@ export const commentListItemSchema = z
   .strict();
 export type CommentListItem = z.output<typeof commentListItemSchema>;
 
+export const commentSortSchema = sortSchema(['createdAt', 'updatedAt', 'status', 'activityTitle']);
+export type CommentSort = z.infer<typeof commentSortSchema>;
+
 export const listCommentsQuerySchema = z
   .object({
     page: z.number().int().min(1),
     pageSize: z.number().int().min(1),
     search: z.string().optional(),
-    sort: z.string().optional(),
+    sort: commentSortSchema.optional(),
     status: commentStatusSchema.optional(),
     reported: z.boolean().optional(),
     courseId: idSchema.optional(),
@@ -258,28 +261,25 @@ export const postViewSchema = postSchema
   .strict();
 export type PostView = z.output<typeof postViewSchema>;
 
-export const flaggedCommentSchema = commentReportSchema
-  .extend({
-    comment: z
-      .object({
-        id: idSchema,
-        postId: idSchema,
-        spaceId: idSchema,
-        body: z.string(),
-        orgUserId: idSchema,
-        status: commentStatusSchema,
-      })
-      .strict(),
-  })
-  .strict();
-export type FlaggedComment = z.output<typeof flaggedCommentSchema>;
+export const moderationItemKindSchema = z.enum([
+  'pending_post',
+  'flagged_post',
+  'flagged_comment',
+  'flagged_message',
+]);
+export type ModerationItemKind = z.infer<typeof moderationItemKindSchema>;
 
-export const flaggedCommentViewSchema = commentReportSchema
-  .extend({
-    comment: flaggedCommentSchema.shape.comment.extend({ author: commentAuthorSchema }).strict(),
-  })
-  .strict();
-export type FlaggedCommentView = z.output<typeof flaggedCommentViewSchema>;
+export const moderationSortSchema = sortSchema(['createdAt']);
+export type ModerationSort = z.infer<typeof moderationSortSchema>;
+
+export const feedSortSchema = sortSchema(['publishedAt']);
+export type FeedSort = z.infer<typeof feedSortSchema>;
+
+export const ownPostSortSchema = sortSchema(['createdAt', 'updatedAt']);
+export type OwnPostSort = z.infer<typeof ownPostSortSchema>;
+
+export const bookmarkSortSchema = sortSchema(['bookmarkedAt']);
+export type BookmarkSort = z.infer<typeof bookmarkSortSchema>;
 
 export const postReactionSchema = z
   .object({

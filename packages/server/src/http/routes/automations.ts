@@ -11,6 +11,7 @@ import {
   AutomationRunParams,
   AutomationRunsPage,
   AutomationRunsQuery,
+  AutomationsPage,
   AutomationsQuery,
   AvailableAction,
   AvailableTriggers,
@@ -34,9 +35,9 @@ export async function automationsRoutes(app: FastifyInstance, container: Contain
       operationId: 'listAutomations',
       tags,
       summary: 'List automations',
-      description: `Requires \`automations:read\`. Optionally only workflows or only webhooks.`,
+      description: `Requires \`automations:read\`. Optionally only workflows or only webhooks, searched by name and description.`,
       querystring: AutomationsQuery,
-      response: { 200: z.array(Automation), ...refusals(403) },
+      response: { 200: AutomationsPage, ...refusals(400, 403) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
@@ -165,7 +166,7 @@ export async function automationsRoutes(app: FastifyInstance, container: Contain
       description: `Requires \`automations:read\`. A deleted automation's runs remain reachable as an audit trail, so an unknown id answers an empty page rather than 404. A run's event carries the fields a webhook delivery of that event would.`,
       params: AutomationIdParam,
       querystring: AutomationRunsQuery,
-      response: { 200: AutomationRunsPage, ...refusals(403) },
+      response: { 200: AutomationRunsPage, ...refusals(400, 403) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);

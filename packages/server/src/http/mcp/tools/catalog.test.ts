@@ -73,10 +73,10 @@ const cases: ToolCase[] = [
   },
   {
     tool: 'list_bundle_items',
-    args: { bundleId: 'bdl_1' },
+    args: { bundleId: 'bdl_1', pageSize: 50 },
     service: 'content.listBundleItems',
-    expected: ['bdl_1', OWNER],
-    returns: [{ contentId: 'crs_1' }],
+    expected: ['bdl_1', { page: 1, pageSize: 50 }, OWNER],
+    returns: { rows: [{ contentId: 'crs_1' }], total: 1, page: 1, pageSize: 50 },
   },
   {
     tool: 'create_bundle',
