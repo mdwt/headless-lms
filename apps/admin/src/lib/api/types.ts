@@ -17,8 +17,6 @@ import type {
   GetCommunityMessageQueueResponse,
   GetCommunityNotificationCategoriesResponse,
   GetCommunityResponse,
-  GetCommunitySpaceQueueResponse,
-  GetPostResponse,
   GetDownloadResponse,
   GetEventAnalyticsResponse,
   GetEventResponse,
@@ -28,8 +26,10 @@ import type {
   GetStudentAnalyticsResponse,
   GetStudentResponse,
   GetWebhookResponse,
-  ListActivitiesResponse,
+  GrantEntitlementResponse,
+  GetActivityResponse,
   ListActivityAssetsResponse,
+  ListActivityOutlineResponse,
   ListAssetsResponse,
   ListAutomationActionsResponse,
   ListAutomationRunsResponse,
@@ -43,8 +43,9 @@ import type {
   ListBundlesResponse,
   ListConnectionsResponse,
   ListCommunityMembersResponse,
+  ListCourseLearnersData,
   ListCourseLearnersResponse,
-  ListCommunitySpaceMembersResponse,
+  ListCommunitySpaceRosterResponse,
   ListCommunitySpacesResponse,
   ListNotificationTypesResponse,
   ListCoursesResponse,
@@ -94,22 +95,21 @@ export type EventAnalytics = GetEventAnalyticsResponse;
 export type Bundle = GetBundleResponse;
 /** Bare bundle→content link row, exactly as the API stores it. */
 export type BundleItem = ListBundleItemsResponse[number];
-/** A bundle joined server-side with the ids of the content it contains. */
-export type BundleRow = Bundle & { contentIds: string[] };
+/** A bundle as the list serves it, with what it contains, plus those items' ids. */
+export type BundleRow = ListBundlesResponse["rows"][number] & { contentIds: string[] };
 
 export type Module = ListModulesResponse[number];
 
 /**
  * An activity as the API serves it: a row whose content-specific data lives in
- * the opaque `settings` blob, with `assetUrls` for the files it links. Asset
- * links are their own resource (`listActivityAssets`); `ActivityNode` carries
- * them joined client-side.
+ * the opaque `settings` blob, with `assetUrls` for the files it links.
  */
-export type Activity = ListActivitiesResponse[number];
+export type Activity = GetActivityResponse;
 export type ActivityAssetLink = ListActivityAssetsResponse[number];
-export type ActivityNode = Activity & { assetIds: string[] };
+/** An activity in the course outline: its settings carry only the keys the outline asks for. */
+export type ActivityNode = ListActivityOutlineResponse[number];
 
-/** The module→activity tree, composed client-side from the bare lists. */
+/** The module→activity tree, composed client-side from the modules and the outline. */
 export type ModuleTree = Module & { activities: ActivityNode[] };
 
 /**
@@ -157,7 +157,10 @@ export interface SaveActivityInput {
 
 export type Student = GetStudentResponse;
 
-/** Bare entitlement grant row, exactly as the API stores it. */
+/** An entitlement as the API stores and returns it from a grant or a revoke. */
+export type EntitlementRecord = GrantEntitlementResponse;
+
+/** An entitlement grant row as the API lists it: the grant, the student, and what it opens. */
 export type EntitlementGrant = ListEntitlementsResponse["rows"][number];
 /** active|expired|revoked — `expired` is derived client-side from `expiresAt`. */
 export type EntitlementStatus = EntitlementGrant["status"] | "expired";
@@ -165,17 +168,9 @@ export type EntitlementStatus = EntitlementGrant["status"] | "expired";
 /** The type of a single grantable, bundleable content item. */
 export type ContentType = "course" | "download" | "community" | "event";
 
-/**
- * A grant row joined client-side with the student's identity and the granted
- * target's title (each its own resource on the API), plus the derived status.
- * A grant targets either a content item or a bundle; `content` carries
- * whichever one it is.
- */
+/** A grant row with its derived status and the id of what it opens. */
 export type Entitlement = Omit<EntitlementGrant, "status"> & {
   status: EntitlementStatus;
-  firstName: string | null;
-  lastName: string | null;
-  email: string;
   content: { id: string; type: ContentType | "bundle"; title: string };
 };
 
@@ -192,6 +187,8 @@ export type CourseAnalytics = GetCourseAnalyticsResponse;
 export type CourseActivityEngagement = CourseAnalytics["activities"][number];
 export type CourseLearnersPage = ListCourseLearnersResponse;
 export type CourseLearner = CourseLearnersPage["rows"][number];
+export type CourseLearnerSort = NonNullable<ListCourseLearnersData["query"]>["sort"] & string;
+export type LearnerCounts = CourseLearnersPage["counts"];
 export type StudentAnalytics = GetStudentAnalyticsResponse;
 export type StudentCourseProgress = StudentAnalytics["courses"][number];
 
@@ -252,28 +249,39 @@ export type Space = ListCommunitySpacesResponse[number];
 export type SpaceAccessRule = Space["accessRule"];
 export type SpaceSettings = Space["settings"];
 export type SpaceTopic = Space["topics"][number];
-export type SpaceLinkRow = Space["links"][number] & { type: ContentType; title: string };
+export type SpaceLinkRow = Space["links"][number];
 
-export type SpaceMemberRow = ListCommunitySpaceMembersResponse["rows"][number];
-export type SpaceMemberStatus = SpaceMemberRow["status"];
-export type SpaceMember = SpaceMemberRow & { name: string; email: string };
+export type SpaceRosterPage = ListCommunitySpaceRosterResponse;
+export type SpaceRosterEntry = SpaceRosterPage["rows"][number];
+export type SpaceMemberStatus = SpaceRosterEntry["status"];
+export type SpaceRosterCounts = SpaceRosterPage["counts"];
 
-export type CommunityPost = GetPostResponse;
-export type SpaceQueue = GetCommunitySpaceQueueResponse;
 export type MessageQueueEntry = GetCommunityMessageQueueResponse["entries"][number];
 
-export interface SpaceModeration {
+export interface QueuePerson {
+  firstName: string | null;
+  lastName: string | null;
+  displayName: string | null;
+  imageUrl: string | null;
+  image: string | null;
+}
+
+export interface QueueEntry {
+  id: string;
   space: { id: string; name: string };
-  pending: SpaceQueue["pending"];
-  flaggedPosts: { post: CommunityPost; flags: SpaceQueue["flags"] }[];
-  flaggedComments: {
-    comment: SpaceQueue["commentFlags"][number]["comment"];
-    flags: SpaceQueue["commentFlags"];
-  }[];
+  author: QueuePerson;
+  title: string | null;
+  excerpt: string;
+  createdAt: string | null;
+  flags: string[];
 }
 
 export interface CommunityModeration {
-  spaces: SpaceModeration[];
+  pending: QueueEntry[];
+  flaggedPosts: QueueEntry[];
+  flaggedComments: QueueEntry[];
+  totals: { pending: number; flaggedPosts: number; flaggedComments: number };
+  limit: number;
   messages: MessageQueueEntry[];
 }
 

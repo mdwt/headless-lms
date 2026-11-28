@@ -16,11 +16,7 @@ export default async function SpaceSettingsTab({
 }) {
   const { communityId, spaceId } = await params;
   await requirePermission("communities:write", communityId);
-  const [space, content] = await Promise.all([
-    serverApi.getSpace(communityId, spaceId),
-    serverApi.linkableContent(),
-  ]);
-  const links = await serverApi.spaceLinks(space);
+  const space = await serverApi.getSpace(communityId, spaceId);
 
   return (
     <SettingsSurface>
@@ -29,12 +25,7 @@ export default async function SpaceSettingsTab({
       <SpaceAccessForm communityId={communityId} space={space} />
       <PostRules communityId={communityId} spaceId={space.id} settings={space.settings} />
       <TopicsEditor communityId={communityId} spaceId={space.id} topics={space.topics} />
-      <LinksEditor
-        communityId={communityId}
-        spaceId={space.id}
-        links={links}
-        content={content.filter((c) => c.id !== communityId)}
-      />
+      <LinksEditor communityId={communityId} spaceId={space.id} links={space.links} />
     </SettingsSurface>
   );
 }

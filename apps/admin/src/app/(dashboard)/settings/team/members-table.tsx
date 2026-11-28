@@ -39,13 +39,11 @@ function MembersTableInner({
   total,
   params,
   roles,
-  titles,
 }: {
   rows: Member[];
   total: number;
   params: ListParams;
   roles: OrgRole[];
-  titles: Record<string, string>;
 }) {
   const router = useRouter();
   const user = useCurrentUser();
@@ -143,23 +141,12 @@ function MembersTableInner({
         currentUserEmail: user.email,
         roles: orgRoles,
         teamRoleKeys: teamKeys,
-        titles,
         onRemove: setRemoveTarget,
         onChangeRole,
         onResend,
         onCancelInvite: setCancelTarget,
       }),
-    [
-      canSetRole,
-      canWrite,
-      canRemove,
-      user.email,
-      orgRoles,
-      teamKeys,
-      titles,
-      onChangeRole,
-      onResend,
-    ],
+    [canSetRole, canWrite, canRemove, user.email, orgRoles, teamKeys, onChangeRole, onResend],
   );
 
   return (
@@ -249,7 +236,6 @@ export function MembersTable(props: {
   total: number;
   params: ListParams;
   roles: OrgRole[];
-  titles: Record<string, string>;
 }) {
   // `useDataTable` reads `useSearchParams()`, which requires a Suspense boundary.
   return (

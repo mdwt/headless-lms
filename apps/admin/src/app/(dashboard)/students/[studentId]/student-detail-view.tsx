@@ -1,13 +1,15 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import Link from "next/link";
+import { Suspense, useState, useTransition } from "react";
+import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { Pagination } from "@/components/data-table/pagination";
 import { RowActions } from "@/components/data-table/row-actions";
+import { useDataTable } from "@/components/data-table/use-data-table";
 import { EntitlementStatusBadge } from "@/components/status-badge";
 import { NameAvatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -15,15 +17,24 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePermissions } from "@/lib/auth/permissions-context";
-import { formatDate, fullName, relativeTime, relativeTimeCompact } from "@/lib/format";
+import {
+  formatDate,
+  formatNumber,
+  fullName,
+  personLines,
+  relativeTime,
+  relativeTimeCompact,
+} from "@/lib/format";
 import type {
   Entitlement,
+  ListParams,
+  Paginated,
   Student,
   StudentAnalytics,
   StudentCourseProgress,
 } from "@/lib/api/types";
 
-import { GrantAccessDialog, type LiteContent } from "../_components/grant-access-dialog";
+import { GrantAccessDialog } from "../_components/grant-access-dialog";
 import { grantEntitlementAction, revokeEntitlementAction } from "../../entitlements/actions";
 import { removePersonAction, resendInviteAction } from "../../settings/team/actions";
 import { UNREACHABLE } from "@/lib/api/refusal";
@@ -37,12 +48,12 @@ import { UNREACHABLE } from "@/lib/api/refusal";
 export function StudentDetailView({
   student,
   entitlements,
-  content,
+  params,
   analytics,
 }: {
   student: Student;
-  entitlements: Entitlement[];
-  content: LiteContent[];
+  entitlements: Paginated<Entitlement>;
+  params: ListParams;
   analytics: StudentAnalytics;
 }) {
   const permissions = usePermissions();
@@ -146,8 +157,10 @@ export function StudentDetailView({
           <div className="flex items-baseline justify-between gap-4">
             <h2 className="text-lg font-semibold tracking-tight text-ink">Entitlements</h2>
             <div className="flex items-center gap-3">
-              {entitlements.length > 0 ? (
-                <span className="text-sm text-ink-3">{entitlements.length} total</span>
+              {entitlements.total > 0 ? (
+                <span className="text-sm text-ink-3 tabular-nums">
+                  {formatNumber(entitlements.total)} total
+                </span>
               ) : null}
               {canGrant ? (
                 <Button variant="primary" size="sm" onClick={() => setGrantOpen(true)}>
@@ -157,20 +170,25 @@ export function StudentDetailView({
             </div>
           </div>
 
-          {entitlements.length === 0 ? (
+          {entitlements.total === 0 ? (
             <EmptyEntitlements />
           ) : (
-            <ul className="divide-y divide-line">
-              {entitlements.map((e) => (
-                <EntitlementRow
-                  key={e.id}
-                  entitlement={e}
-                  canChange={canGrant}
-                  onRevoke={() => setRevokeTarget(e)}
-                  onReinstate={() => onReinstate(e)}
-                />
-              ))}
-            </ul>
+            <div className="flex flex-col gap-4">
+              <ul className="divide-y divide-line">
+                {entitlements.rows.map((e) => (
+                  <EntitlementRow
+                    key={e.id}
+                    entitlement={e}
+                    canChange={canGrant}
+                    onRevoke={() => setRevokeTarget(e)}
+                    onReinstate={() => onReinstate(e)}
+                  />
+                ))}
+              </ul>
+              <Suspense fallback={null}>
+                <AccessPager params={params} total={entitlements.total} />
+              </Suspense>
+            </div>
           )}
         </TabsContent>
 
@@ -179,12 +197,7 @@ export function StudentDetailView({
         </TabsContent>
       </Tabs>
 
-      <GrantAccessDialog
-        open={grantOpen}
-        onOpenChange={setGrantOpen}
-        studentId={student.id}
-        content={content}
-      />
+      <GrantAccessDialog open={grantOpen} onOpenChange={setGrantOpen} studentId={student.id} />
 
       <ConfirmDialog
         open={!!revokeTarget}
@@ -245,19 +258,21 @@ function StudentHeader({
     { label: "Last active", value: relativeTimeCompact(student.lastActiveAt) },
   ];
 
+  const person = personLines(student, "Student");
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-start justify-between gap-4">
         <div className="flex min-w-0 items-center gap-4">
-          <NameAvatar name={fullName(student)} image={student.image} className="size-12 text-sm" />
+          <NameAvatar name={person.name} image={student.image} className="size-12 text-sm" />
           <div className="flex min-w-0 flex-col gap-0.5">
             <div className="flex min-w-0 items-center gap-2.5">
               <h1 className="truncate text-xl font-semibold tracking-tight text-ink text-balance">
-                {fullName(student)}
+                {person.name}
               </h1>
               {pending && <Badge variant="warning">Invite pending</Badge>}
             </div>
-            <p className="truncate text-sm text-ink-3">{student.email}</p>
+            {person.email ? <p className="truncate text-sm text-ink-3">{person.email}</p> : null}
             <p className="text-xs text-ink-4">
               {pending ? "Added" : "Joined"} {formatDate(student.joinedAt)}
             </p>
@@ -319,7 +334,11 @@ function EntitlementRow({
         <p className="text-xs text-ink-3">
           Granted {formatDate(e.grantedAt)}
           {" · "}
-          {e.expiresAt ? `Expires ${relativeTime(e.expiresAt)}` : "No expiry"}
+          {e.revokedAt
+            ? `Revoked ${formatDate(e.revokedAt)}`
+            : e.expiresAt
+              ? `Expires ${relativeTime(e.expiresAt)}`
+              : "No expiry"}
         </p>
       </div>
       {canChange ? (
@@ -337,6 +356,19 @@ function EntitlementRow({
         </div>
       ) : null}
     </li>
+  );
+}
+
+function AccessPager({ params, total }: { params: ListParams; total: number }) {
+  const table = useDataTable({ pageSize: params.pageSize, initialSort: params.sort });
+  return (
+    <Pagination
+      page={params.page}
+      pageSize={params.pageSize}
+      total={total}
+      onPageChange={table.setPage}
+      onPageSizeChange={table.setPageSize}
+    />
   );
 }
 

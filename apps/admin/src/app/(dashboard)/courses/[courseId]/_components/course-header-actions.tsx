@@ -50,7 +50,7 @@ export function CourseHeaderActions({
       try {
         const copy = await duplicateCourseAction(courseId);
         toast.success("Course duplicated");
-        router.push(`/courses/${copy.id}`);
+        router.push(`/courses/${copy.id}/content`);
       } catch (e) {
         toast.error("Couldn't duplicate course", { description: (e as Error).message });
       }

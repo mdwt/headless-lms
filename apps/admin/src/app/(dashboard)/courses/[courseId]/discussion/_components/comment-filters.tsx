@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Flag } from "lucide-react";
 
 import type { CommentStatus } from "@/lib/api/types";

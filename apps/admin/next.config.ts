@@ -11,6 +11,15 @@ const nextConfig: NextConfig = {
   // Dev-only: each server-side fetch is logged, so an API call and the line it
   // produced sit together.
   logging: { fetches: { fullUrl: true } },
+  async redirects() {
+    return [
+      {
+        source: "/courses/:courseId",
+        destination: "/courses/:courseId/content",
+        permanent: false,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

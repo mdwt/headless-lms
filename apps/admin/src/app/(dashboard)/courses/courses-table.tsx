@@ -82,7 +82,7 @@ function CoursesTableInner({
   }, []);
 
   const goToBuilder = useCallback(
-    (course: Course) => router.push(`/courses/${course.id}`),
+    (course: Course) => router.push(`/courses/${course.id}/content`),
     [router],
   );
 

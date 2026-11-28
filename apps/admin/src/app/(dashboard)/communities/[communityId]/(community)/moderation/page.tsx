@@ -5,6 +5,7 @@ import { requirePermission } from "@/lib/auth/server-permissions";
 import { serverApi } from "@/lib/api/server";
 
 import { ModerationQueue } from "./_components/moderation-queue";
+import { QUEUE_STEP } from "./_lib/queue";
 
 export default async function CommunityModerationTab({
   params,
@@ -23,7 +24,7 @@ export default async function CommunityModerationTab({
     );
   }
   const spaces = await serverApi.communitySpaces(communityId);
-  const moderation = await serverApi.communityModeration(communityId, spaces);
+  const moderation = await serverApi.communityModeration(communityId, spaces, QUEUE_STEP);
 
   return <ModerationQueue communityId={communityId} moderation={moderation} />;
 }

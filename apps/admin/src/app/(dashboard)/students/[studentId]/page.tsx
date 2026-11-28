@@ -1,5 +1,6 @@
 import { serverApi } from "@/lib/api/server";
 import { requirePermission } from "@/lib/auth/server-permissions";
+import { parseListParams } from "@/lib/table/parse-list-params";
 
 import { StudentDetailView } from "./student-detail-view";
 
@@ -12,18 +13,24 @@ import { StudentDetailView } from "./student-detail-view";
  */
 export default async function StudentDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ studentId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { studentId } = await params;
+  const listParams = parseListParams(await searchParams, {
+    pageSize: 20,
+    initialSort: [{ id: "grantedAt", desc: true }],
+  });
   const { permissions } = await requirePermission("people:read");
   const canSeeAccess = permissions.has("access:read");
-  const canGrant = permissions.has("access:write");
 
-  const [student, entitlements, content, analytics] = await Promise.all([
+  const [student, entitlements, analytics] = await Promise.all([
     serverApi.getStudent(studentId),
-    canSeeAccess ? serverApi.studentEntitlements(studentId) : Promise.resolve([]),
-    canGrant ? serverApi.contentLite(permissions) : Promise.resolve([]),
+    canSeeAccess
+      ? serverApi.studentEntitlements(studentId, listParams)
+      : Promise.resolve({ rows: [], total: 0, page: 1, pageSize: listParams.pageSize }),
     serverApi.studentAnalytics(studentId),
   ]);
 
@@ -31,7 +38,7 @@ export default async function StudentDetailPage({
     <StudentDetailView
       student={student}
       entitlements={entitlements}
-      content={content}
+      params={listParams}
       analytics={analytics}
     />
   );

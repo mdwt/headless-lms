@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ArrowLeft } from "lucide-react";
 
 import editorModule from "@/editor.config";
@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import type { ActivitySettings } from "@/lib/api/types";
 import { formatContentType } from "@/lib/format";
 
-import { loadActivity, panelFromParam } from "../load-activity";
+import { loadLesson, panelFromParam } from "../load-activity";
 
 export default async function ActivityPreviewPage({
   params,
@@ -18,9 +18,9 @@ export default async function ActivityPreviewPage({
 }) {
   const [{ courseId, activityId }, { panel }] = await Promise.all([params, searchParams]);
 
-  const loaded = await loadActivity(courseId, activityId);
-  if (!loaded) return <ForbiddenView description="You don't have access to manage this course." />;
-  const { activity } = loaded;
+  const activity = await loadLesson(courseId, activityId);
+  if (!activity)
+    return <ForbiddenView description="You don't have access to manage this course." />;
 
   const settings = (activity.settings ?? {}) as ActivitySettings;
   const title = settings.title?.trim() || "Untitled activity";

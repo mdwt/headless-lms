@@ -10,20 +10,14 @@ export default async function BundlesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { permissions } = await requirePermission("bundles:read");
+  await requirePermission("bundles:read");
   const sp = await searchParams;
   const params = parseListParams(sp, {
     pageSize: 20,
     initialSort: [{ id: "updatedAt", desc: true }],
   });
 
-  const [{ rows, total }, content] = await Promise.all([
-    serverApi.listBundles(params),
-    permissions.has("bundles:write") ? serverApi.contentLite(permissions) : Promise.resolve([]),
-  ]);
+  const { rows, total } = await serverApi.listBundles(params);
 
-  // A bundle's contents are single items — bundles can't contain bundles.
-  const bundleable = content.filter((c) => c.type !== "bundle");
-
-  return <BundlesTable rows={rows} total={total} params={params} content={bundleable} />;
+  return <BundlesTable rows={rows} total={total} params={params} />;
 }

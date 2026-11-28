@@ -4,18 +4,16 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 
-import { GrantAccessDialog, type LiteStudent } from "./grant-access-dialog";
+import { GrantAccessDialog } from "./grant-access-dialog";
 
 /** Opens the content-scoped grant sheet — the Access tab's only interactive bit. */
 export function GrantAccessButton({
   contentId,
   contentNoun,
-  students,
   variant = "primary",
 }: {
   contentId: string;
   contentNoun: string;
-  students: LiteStudent[];
   variant?: "primary" | "secondary";
 }) {
   const [open, setOpen] = useState(false);
@@ -30,7 +28,6 @@ export function GrantAccessButton({
         onOpenChange={setOpen}
         contentId={contentId}
         contentNoun={contentNoun}
-        students={students}
       />
     </>
   );

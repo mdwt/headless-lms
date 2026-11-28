@@ -6,8 +6,6 @@
  */
 
 import type {
-  Activity,
-  ActivityAssetLink,
   ActivityNode,
   ActivitySettings,
   Course,
@@ -19,24 +17,9 @@ import type {
   ModuleTree,
 } from "./types";
 
-/** Compose the module→activity tree from the three bare lists. */
-export function buildModuleTree(
-  modules: Module[],
-  activities: Activity[],
-  links: ActivityAssetLink[],
-): ModuleTree[] {
-  const assetsByActivity = new Map<string, string[]>();
-  for (const link of links) {
-    const ids = assetsByActivity.get(link.activityId) ?? [];
-    ids.push(link.assetId);
-    assetsByActivity.set(link.activityId, ids);
-  }
-  const nodesByModule = new Map<string, ActivityNode[]>();
-  for (const activity of activities) {
-    const nodes = nodesByModule.get(activity.moduleId) ?? [];
-    nodes.push({ ...activity, assetIds: assetsByActivity.get(activity.id) ?? [] });
-    nodesByModule.set(activity.moduleId, nodes);
-  }
+/** Compose the module→activity tree from the modules and the course outline. */
+export function buildModuleTree(modules: Module[], activities: ActivityNode[]): ModuleTree[] {
+  const nodesByModule = Map.groupBy(activities, (activity) => activity.moduleId);
   return modules.map((m) => ({ ...m, activities: nodesByModule.get(m.id) ?? [] }));
 }
 
@@ -67,4 +50,19 @@ const CONTENT_TYPE_BY_PREFIX: Record<string, ContentType> = {
 export function contentTypeOf(contentId: string): ContentType | null {
   const prefix = contentId.slice(0, contentId.indexOf("_"));
   return CONTENT_TYPE_BY_PREFIX[prefix] ?? null;
+}
+
+export function grantTargetValue(target: { id: string; type: ContentType | "bundle" }): string {
+  return `${target.type}:${target.id}`;
+}
+
+export function grantTargetOf(value: string): {
+  contentId: string | null;
+  bundleId: string | null;
+} {
+  const split = value.indexOf(":");
+  const id = value.slice(split + 1);
+  return value.slice(0, split) === "bundle"
+    ? { contentId: null, bundleId: id }
+    : { contentId: id, bundleId: null };
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo } from "react";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { useForm } from "react-hook-form";
 import { ChevronDown, ChevronUp, MousePointerClick, Trash2 } from "lucide-react";
 

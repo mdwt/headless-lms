@@ -9,12 +9,7 @@ import { TransferOwnership } from "./transfer-ownership";
 export default async function GeneralSettingsPage() {
   const { session, permissions } = await requirePermission("organizations:read");
   const { name, slug } = session.organization;
-  const [team, roles] = permissions.isOwner
-    ? await Promise.all([serverApi.teamLite(), serverApi.listRoles()])
-    : [[], []];
-  const candidates = team.filter(
-    (m) => !m.isOwner && m.email.toLowerCase() !== session.user.email.toLowerCase(),
-  );
+  const roles = permissions.isOwner ? await serverApi.listRoles() : [];
   const orgRoles = givableOrgRoles(roles);
 
   return (
@@ -22,7 +17,7 @@ export default async function GeneralSettingsPage() {
       <GeneralView name={name} slug={slug} canEdit={permissions.has("organizations:write")} />
       {permissions.isOwner ? (
         <TransferOwnership
-          candidates={candidates}
+          ownerEmail={session.user.email}
           roles={orgRoles}
           defaultRoleKey={defaultOrgRole(roles)?.key ?? orgRoles[0]?.key ?? ""}
         />

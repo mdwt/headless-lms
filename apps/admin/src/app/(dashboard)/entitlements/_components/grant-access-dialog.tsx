@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useTransition } from "react";
+import { useEffect, useTransition } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -10,6 +10,8 @@ import { FormDialog } from "@/components/forms/form-dialog";
 import { Field } from "@/components/forms/field";
 import { Input } from "@/components/ui/input";
 import { Combobox } from "@/components/ui/combobox";
+import { useRemoteOptions } from "@/components/ui/use-remote-options";
+import { grantTargetOf, grantTargetValue } from "@/lib/api/compose";
 import {
   Select,
   SelectContent,
@@ -18,23 +20,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-import type { ContentType } from "@/lib/api/types";
-
-import { grantEntitlementAction } from "../actions";
+import {
+  grantEntitlementAction,
+  searchGrantTargetsAction,
+  searchStudentsAction,
+  type PickerTarget,
+} from "../actions";
 
 const FORM_ID = "grant-access-form";
 
-/** Static lookup option sources fetched by the Server Component and passed in. */
-export type LiteStudent = { id: string; name: string; email: string };
-export type LiteContent = {
-  id: string;
-  title: string;
-  type: ContentType | "bundle";
-  /** For bundles: titles of the content items it contains. */
-  itemTitles?: string[];
-};
-
-const GROUP_LABEL: Record<LiteContent["type"], string> = {
+const GROUP_LABEL: Record<PickerTarget["type"], string> = {
   course: "Courses",
   download: "Downloads",
   community: "Communities",
@@ -59,13 +54,9 @@ type FormValues = z.infer<typeof schema>;
 export function GrantAccessDialog({
   open,
   onOpenChange,
-  students,
-  content,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  students: LiteStudent[];
-  content: LiteContent[];
 }) {
   const [pending, startTransition] = useTransition();
 
@@ -87,27 +78,30 @@ export function GrantAccessDialog({
 
   const expiryMode = useWatch({ control, name: "expiryMode" });
 
-  const studentOptions = useMemo(
-    () => students.map((s) => ({ value: s.id, label: s.name, description: s.email })),
-    [students],
+  const students = useRemoteOptions(
+    async (search) =>
+      (await searchStudentsAction(search)).map((s) => ({
+        value: s.id,
+        label: s.name,
+        description: s.email,
+      })),
+    open,
   );
-  const contentOptions = useMemo(
-    () =>
-      content.map((c) => ({
-        value: c.id,
+  const targets = useRemoteOptions(
+    async (search) =>
+      (await searchGrantTargetsAction(search)).map((c) => ({
+        value: grantTargetValue(c),
         label: c.title,
         description: c.itemTitles?.length ? c.itemTitles.join(", ") : undefined,
         group: GROUP_LABEL[c.type],
       })),
-    [content],
+    open,
   );
 
   const onSubmit = handleSubmit((values) => {
-    const isBundle = content.find((c) => c.id === values.contentId)?.type === "bundle";
     const input = {
       orgUserId: values.studentId,
-      contentId: isBundle ? null : values.contentId,
-      bundleId: isBundle ? values.contentId : null,
+      ...grantTargetOf(values.contentId),
       expiresAt:
         values.expiryMode === "never" || !values.expiresAt
           ? null
@@ -144,7 +138,9 @@ export function GrantAccessDialog({
                 id="studentId"
                 value={field.value}
                 onValueChange={field.onChange}
-                options={studentOptions}
+                options={students.options}
+                onSearch={students.onSearch}
+                searching={students.searching}
                 placeholder="Select a student"
                 searchPlaceholder="Search by name or email…"
                 emptyText="No students match"
@@ -163,7 +159,9 @@ export function GrantAccessDialog({
                 id="contentId"
                 value={field.value}
                 onValueChange={field.onChange}
-                options={contentOptions}
+                options={targets.options}
+                onSearch={targets.onSearch}
+                searching={targets.searching}
                 placeholder="Select a course, download, community, event or bundle"
                 searchPlaceholder="Search courses, downloads, communities, events and bundles…"
                 emptyText="No content matches"

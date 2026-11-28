@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ChevronRight, MessagesSquare } from "lucide-react";
 
 import { EmptyState } from "@/components/data-table/states";

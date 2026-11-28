@@ -2,13 +2,17 @@ import { Users } from "lucide-react";
 
 import { requirePermission } from "@/lib/auth/server-permissions";
 import { serverApi } from "@/lib/api/server";
+import type { SpaceMemberStatus } from "@/lib/api/types";
 
 import { SpaceMembers } from "./_components/space-members";
+import { ROSTER_PAGE_SIZE, rosterPageOf, type RosterSearchParams } from "./_lib/roster-url";
 
 export default async function SpaceMembersTab({
   params,
+  searchParams,
 }: {
   params: Promise<{ communityId: string; spaceId: string }>;
+  searchParams: Promise<RosterSearchParams>;
 }) {
   const { communityId, spaceId } = await params;
   await requirePermission("communities:moderate", communityId);
@@ -29,18 +33,31 @@ export default async function SpaceMembersTab({
     );
   }
 
-  const [members, holders] = await Promise.all([
-    serverApi.spaceMembers(communityId, spaceId),
-    serverApi.spaceCandidates(communityId),
+  const search = await searchParams;
+  const waiting: SpaceMemberStatus = space.accessRule === "by_invite" ? "invited" : "requested";
+  const query = typeof search.q === "string" ? search.q : "";
+  const [pending, members] = await Promise.all([
+    serverApi.spaceRoster(communityId, spaceId, {
+      status: waiting,
+      page: rosterPageOf(search, waiting),
+      pageSize: ROSTER_PAGE_SIZE,
+    }),
+    serverApi.spaceRoster(communityId, spaceId, {
+      status: "active",
+      page: rosterPageOf(search, "active"),
+      pageSize: ROSTER_PAGE_SIZE,
+      search: query,
+    }),
   ]);
-  const placed = new Set(members.filter((m) => m.status !== "revoked").map((m) => m.orgUserId));
 
   return (
     <SpaceMembers
       communityId={communityId}
       space={space}
+      waiting={{ status: waiting, page: pending }}
       members={members}
-      candidates={holders.filter((h) => !placed.has(h.id))}
+      activeCount={pending.counts.active}
+      search={query}
     />
   );
 }

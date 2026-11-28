@@ -6,7 +6,7 @@ import { ColumnHeader } from "@/components/data-table/column-header";
 import { RowActions } from "@/components/data-table/row-actions";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { NameAvatar } from "@/components/ui/avatar";
-import { fullName, relativeTime } from "@/lib/format";
+import { personLines, relativeTime } from "@/lib/format";
 import { ItemRoleBadges } from "@/components/status-badge";
 import type { Student } from "@/lib/api/types";
 
@@ -18,13 +18,11 @@ import { ProgressCell } from "./progress-meter";
  * separately on the table (onRowClick).
  */
 export function studentColumns({
-  titles,
   onView,
   onSetRole,
   onResend,
   onRemove,
 }: {
-  titles: Record<string, string>;
   onView: (id: string) => void;
   onSetRole?: (student: Student) => void;
   onResend?: (student: Student) => void;
@@ -36,12 +34,15 @@ export function studentColumns({
       header: ({ column }) => <ColumnHeader column={column} title="Student" />,
       cell: ({ row }) => {
         const s = row.original;
+        const person = personLines(s, "Student");
         return (
           <div className="flex items-center gap-3">
-            <NameAvatar name={fullName(s)} image={s.image} />
+            <NameAvatar name={person.name} image={s.image} />
             <div className="flex min-w-0 flex-col">
-              <span className="truncate font-medium text-ink">{fullName(s)}</span>
-              <span className="truncate text-xs text-ink-3">{s.email}</span>
+              <span className="truncate font-medium text-ink">{person.name}</span>
+              {person.email ? (
+                <span className="truncate text-xs text-ink-3">{person.email}</span>
+              ) : null}
             </div>
           </div>
         );
@@ -51,7 +52,7 @@ export function studentColumns({
       id: "items",
       header: ({ column }) => <ColumnHeader column={column} title="Roles on items" />,
       enableSorting: false,
-      cell: ({ row }) => <ItemRoleBadges items={row.original.items} titles={titles} />,
+      cell: ({ row }) => <ItemRoleBadges items={row.original.items} />,
     },
     {
       accessorKey: "entitlementCount",

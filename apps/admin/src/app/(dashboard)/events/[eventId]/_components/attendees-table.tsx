@@ -16,7 +16,7 @@ import { relativeTime } from "@/lib/format";
 import type { EventAttendee, ListParams } from "@/lib/api/types";
 
 import { removeEventAttendeeAction } from "../../actions";
-import { AddAttendeeButton, type LitePerson } from "./add-attendee-dialog";
+import { AddAttendeeButton } from "./add-attendee-dialog";
 
 const SOURCE_LABEL: Record<EventAttendee["source"], string> = {
   self: "Registered",
@@ -85,7 +85,6 @@ function AttendeesTableInner({
   canRemove,
   canAdd,
   addBlockedReason,
-  candidates,
   notifies,
 }: {
   eventId: string;
@@ -95,7 +94,6 @@ function AttendeesTableInner({
   canRemove: boolean;
   canAdd: boolean;
   addBlockedReason: string | null;
-  candidates: LitePerson[];
   notifies: boolean;
 }) {
   const router = useRouter();
@@ -120,7 +118,7 @@ function AttendeesTableInner({
   }
 
   const add = canAdd ? (
-    <AddAttendeeButton eventId={eventId} people={candidates} blockedReason={addBlockedReason} />
+    <AddAttendeeButton eventId={eventId} blockedReason={addBlockedReason} />
   ) : undefined;
 
   return (
@@ -172,7 +170,6 @@ export function AttendeesTable(props: {
   canRemove: boolean;
   canAdd: boolean;
   addBlockedReason: string | null;
-  candidates: LitePerson[];
   notifies: boolean;
 }) {
   return (

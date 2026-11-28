@@ -3,10 +3,66 @@
 // Server actions for entitlement mutations (also used by the student detail view).
 
 import { revalidatePath } from "next/cache";
-import { Entitlements } from "@headless-lms/sdk";
+import { Content, Entitlements, People } from "@headless-lms/sdk";
 
 import { authHeaders } from "@/lib/api/server-call";
-import type { EntitlementGrant } from "@/lib/api/types";
+import { fullName } from "@/lib/format";
+import type { ContentType, EntitlementRecord } from "@/lib/api/types";
+
+const PICKER_SIZE = 20;
+
+export interface PickerStudent {
+  id: string;
+  name: string;
+  email: string;
+}
+
+export interface PickerTarget {
+  id: string;
+  title: string;
+  type: ContentType | "bundle";
+  itemTitles?: string[];
+}
+
+export async function searchStudentsAction(
+  search: string,
+  withoutAccessTo?: string,
+): Promise<PickerStudent[]> {
+  const page = await People.listStudents(
+    {
+      page: 1,
+      pageSize: PICKER_SIZE,
+      sort: "name",
+      search: search || undefined,
+      ...(withoutAccessTo ? { withoutAccessTo } : {}),
+    },
+    await authHeaders(),
+  );
+  return page.rows.map((s) => ({ id: s.id, name: fullName(s), email: s.email }));
+}
+
+export async function searchGrantTargetsAction(search: string): Promise<PickerTarget[]> {
+  const headers = await authHeaders();
+  const [content, bundles] = await Promise.all([
+    Content.listContent(
+      { page: 1, pageSize: PICKER_SIZE, sort: "title", search: search || undefined },
+      headers,
+    ),
+    Content.listBundles(
+      { page: 1, pageSize: PICKER_SIZE, sort: "name", search: search || undefined },
+      headers,
+    ),
+  ]);
+  return [
+    ...bundles.rows.map((b) => ({
+      id: b.id,
+      title: b.name,
+      type: "bundle" as const,
+      itemTitles: b.items.map((item) => item.title),
+    })),
+    ...content.rows.map((c) => ({ id: c.id, title: c.title, type: c.type })),
+  ];
+}
 
 /** A grant targets exactly one of: a single content item or a bundle. */
 export interface GrantEntitlementInput {
@@ -18,7 +74,7 @@ export interface GrantEntitlementInput {
 
 export async function grantEntitlementAction(
   input: GrantEntitlementInput,
-): Promise<EntitlementGrant> {
+): Promise<EntitlementRecord> {
   const entitlement = await Entitlements.grantEntitlement(input, await authHeaders());
   revalidatePath("/entitlements");
   revalidatePath(`/students/${input.orgUserId}`);
@@ -33,7 +89,7 @@ export interface RevokeEntitlementInput {
 
 export async function revokeEntitlementAction(
   input: RevokeEntitlementInput,
-): Promise<EntitlementGrant> {
+): Promise<EntitlementRecord> {
   const entitlement = await Entitlements.revokeEntitlement(input, await authHeaders());
   revalidatePath("/entitlements");
   revalidatePath(`/students/${input.orgUserId}`);

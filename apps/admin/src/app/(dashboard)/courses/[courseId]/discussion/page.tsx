@@ -6,26 +6,18 @@
 // the per-row action strip, and the bulk bar.
 import { serverApi } from "@/lib/api/server";
 import { requirePermission } from "@/lib/auth/server-permissions";
-import type { ListParams } from "@/lib/api/types";
 import { parseListParams } from "@/lib/table/parse-list-params";
 
 import { basePath, nest, type RawSearchParams } from "./_lib/list-url";
 import { CommentStats } from "./_components/comment-stats";
 import { CommentFilters } from "./_components/comment-filters";
-import { CommentSearch } from "./_components/comment-search";
+import { UrlSearch } from "@/components/data-table/url-search";
 import { CommentEmpty, CommentPager } from "./_components/comment-pager";
 import { CommentBody } from "./_components/comment-body";
 import { ModerationRow } from "./_components/moderation-row";
 import { RowActions } from "./_components/row-actions";
 import { SelectionBar, SelectionProvider } from "./_components/selection";
 import { fullName } from "@/lib/format";
-
-/** The queue's headline numbers. The list endpoint is the only count there is,
- *  so each one is a one-row page read for its `total` — cheap, and it keeps the
- *  tallies honest against whatever the filters are actually matching. */
-function countParams(base: ListParams, filters: Record<string, string[]>): ListParams {
-  return { ...base, page: 1, pageSize: 1, filters };
-}
 
 export default async function CourseCommentsTab({
   params,
@@ -42,25 +34,15 @@ export default async function CourseCommentsTab({
     initialSort: [{ id: "createdAt", desc: true }],
   });
 
-  const [page, all, pending, published, removed, reported] = await Promise.all([
-    serverApi.listComments(courseId, listParams),
-    serverApi.listComments(courseId, countParams(listParams, {})),
-    serverApi.listComments(courseId, countParams(listParams, { status: ["pending"] })),
-    serverApi.listComments(courseId, countParams(listParams, { status: ["published"] })),
-    serverApi.listComments(courseId, countParams(listParams, { status: ["removed"] })),
-    serverApi.listComments(courseId, countParams(listParams, { reported: ["true"] })),
-  ]);
+  const page = await serverApi.listComments(courseId, listParams);
 
   const path = basePath(courseId);
   const nodes = nest(page.rows);
   const selectableIds = nodes.map((n) => n.comment.id);
   const lastPage = Math.max(1, Math.ceil(page.total / listParams.pageSize));
   const counts = {
-    all: all.total,
-    pending: pending.total,
-    published: published.total,
-    removed: removed.total,
-    reported: reported.total,
+    ...page.counts,
+    all: page.counts.pending + page.counts.published + page.counts.removed,
   };
 
   return (
@@ -76,7 +58,7 @@ export default async function CourseCommentsTab({
           counts={counts}
         />
         <div className="flex flex-wrap items-center gap-2">
-          <CommentSearch path={path} search={search} value={listParams.search ?? ""} />
+          <UrlSearch placeholder="Search comments" label="Search comments" />
         </div>
       </div>
 
