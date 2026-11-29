@@ -7,7 +7,9 @@ There are two services, one per product. A person calls the service for the prod
 ## Scope
 
 - Owns **composed reads** across the contexts. Each product has one service, and that service holds every read that product asks for.
-- Reads the domains' data directly and computes each report on demand, except people: a report that names people gets them from organizations, never from identity's tables. Lists of people belong to the context that owns their rows, not to reporting.
+- Owns the **enriched reads**: a read that joins data from several contexts into one view, searched, sorted and paged across that data, such as a course's learners with their grant and progress. A resource lookup, one context's own records by id or as a list, stays in the context that owns them.
+- Reads the domains' data directly and computes each report on demand, people included: a read that names people joins the user table through `person.ts` in its own query.
+- Checks the permission for each kind of data a read returns, not one permission for the whole view.
 - Owns no records and no writes. It is purely a read side.
 
 ## Why it's a read domain
@@ -61,7 +63,7 @@ The person in the admin app, whatever their role. Each report needs a permission
 The contexts' boundaries hold because no context reaches into another. Reporting is the deliberate exception — it reads across all of them. It lives in `packages/core`, exported as `@headless-lms/core/reporting/*`, and the other contexts do not import it. Enforced by the boundary linter:
 
 - Reporting may read the domains' data for aggregation — the one place allowed to depend on multiple contexts at once.
-- People are the exception. Reporting reads no identity table and names people with organizations' profiles by id, so an invited person shows only the email on the organization's own invite.
+- Reporting reads identity's tables only through `person.ts`, and only to name, search and sort the people in its reads. An invited person shows only the email on the organization's own invite.
 - Reporting writes to nothing and owns nothing.
 - The other contexts may not depend on reporting.
 - The inbound layer and composition may depend on reporting.

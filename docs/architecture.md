@@ -69,20 +69,36 @@ Each context has one repository: one port in the core and one implementation in 
 writes only its own context's tables. When a context needs another context's data, its service asks that context's
 public service.
 
-A list of people is one query in the repository of the context that owns its rows. The query reads the user table
-(users and user_profiles) to search, sort and show the people its rows refer to. An active org user shows their
-profile. An invited org user has no profile and shows only the email the organization typed on its invite. Only
-identity's repository writes identity's tables.
+A read is either a resource lookup or an enriched read.
+
+- A **resource lookup** reads one context's own records, one by id or a list of them. It belongs to the context that
+  owns the records, and its repository reads only that context's tables.
+- An **enriched read** joins data from several contexts into one view, usually searched, sorted and paged across that
+  data. It belongs to reporting, even when its rows start from one context's records.
+
+For example, `GET /api/courses/:courseId/learners` returns, for each grant that opens a course, the person's name and
+email, the grant, and their progress in the course. Its one query reads `entitlements`, `content_items`,
+`bundle_items`, `content_access`, `org_users`, `users`, `user_profiles`, `ba_user`, `invites`, `courses`,
+`activities` and `progress_records`. That is an enriched read, so it is reporting's. Reading the grants themselves is
+a resource lookup, so it is entitlements'.
+
+An enriched read checks the permission for each kind of data it returns, not one permission for the whole view.
+Course learners returns people (`people:read`), grants (`access:read`), the course (`courses:read`) and progress
+(`progress:read`).
+
+A read that names people joins the user table (users and user_profiles) in its own query to search, sort and show
+them. An active org user shows their profile. An invited org user has no profile and shows only the email the
+organization typed on its invite. Only identity's repository writes identity's tables.
 
 The boundary lint covers the database adapter too. A repository imports only its own context's schema modules and
 never the schema index, and reporting's repositories import every schema module except identity's and Better Auth's.
 One shared module, `person.ts`, imports identity's, Better Auth's and organizations' schema modules to join people to
-a list, and only reads them. `pnpm lint` fails otherwise.
+a read, and only reads them. `pnpm lint` fails otherwise.
 
 ### Reporting
 
-Reporting is the read domain. It reads other contexts' tables directly, except people, which it gets from
-organizations like every other context. It owns no data and writes nothing. No other context depends on it.
+Reporting is the read domain. It holds the enriched reads and reads other contexts' tables directly, people through
+`person.ts`. It owns no data and writes nothing. No other context depends on it.
 
 There is one reporting service per product, and a person uses the one for the product they are signed into. Each
 read checks the caller's permissions itself; there is no service per role.
