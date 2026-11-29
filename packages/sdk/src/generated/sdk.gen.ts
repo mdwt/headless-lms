@@ -6690,7 +6690,7 @@ export class Reporting {
   /**
    * List a course's learners with their access and progress
    *
-   * Requires `progress:read` on the course. Everyone with a grant that opens the course, directly or through a bundle, active or not, each with that grant and their progress. Paged, searched by name or email, filtered by grant status and sorted by name, email, grant date, last activity or progress. The learners per grant status are on getCourseSummary. 400 for an unknown sort.
+   * Requires `people:read`, `access:read`, and `courses:read` and `progress:read` on the course. Everyone with a grant that opens the course, directly or through a bundle, active or not, each with that grant and their progress. Paged, searched by name or email, filtered by grant status and sorted by name, email, grant date, last activity or progress. The learners per grant status are on getCourseSummary. 400 for an unknown sort.
    */
   public static listCourseLearners<ThrowOnError extends boolean = false>(
     parameters: {

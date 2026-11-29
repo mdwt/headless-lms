@@ -4,11 +4,7 @@ export type { EntitlementsServiceParams } from './service.js';
 export { entitlementEvents } from './events.js';
 export { opensSpace, seesSpace } from './rules.js';
 export { GRANTS_EXPIRE_JOB, entitlementsJobs, entitlementsRecurringJobs } from './jobs.js';
-export {
-  COURSE_LEARNER_SORTS,
-  EVENT_ATTENDEE_SORTS,
-  MEMBER_EVENT_ATTENDEE_SORTS,
-} from './model.js';
+export { EVENT_ATTENDEE_SORTS, MEMBER_EVENT_ATTENDEE_SORTS } from './model.js';
 export type {
   AccessFacts,
   AttendeesPageQuery,
@@ -42,9 +38,6 @@ export type {
 } from './ports.js';
 export type {
   AdminEventAttendee,
-  CourseLearner,
-  CourseLearnerSort,
-  CourseLearnersQuery,
   Entitlement,
   EntitlementStatus,
   EntitlementsQuery,
@@ -53,7 +46,6 @@ export type {
   EventAttendeesQuery,
   GrantEntitlementInput,
   GrantSource,
-  LearnerGrantStatus,
   MemberEventAttendeeSort,
   MemberEventAttendeesQuery,
   Page,

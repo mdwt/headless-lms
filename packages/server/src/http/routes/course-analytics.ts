@@ -67,14 +67,14 @@ export async function courseAnalyticsRoutes(
       operationId: 'listCourseLearners',
       tags: ['Reporting'],
       summary: "List a course's learners with their access and progress",
-      description: `Requires \`progress:read\` on the course. Everyone with a grant that opens the course, directly or through a bundle, active or not, each with that grant and their progress. Paged, searched by name or email, filtered by grant status and sorted by name, email, grant date, last activity or progress. The learners per grant status are on getCourseSummary. 400 for an unknown sort.`,
+      description: `Requires \`people:read\`, \`access:read\`, and \`courses:read\` and \`progress:read\` on the course. Everyone with a grant that opens the course, directly or through a bundle, active or not, each with that grant and their progress. Paged, searched by name or email, filtered by grant status and sorted by name, email, grant date, last activity or progress. The learners per grant status are on getCourseSummary. 400 for an unknown sort.`,
       params: CourseIdPathParam,
       querystring: CourseLearnersQuery,
       response: { 200: CourseLearnersPage, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return container.entitlements.listCourseLearners(req.params.courseId, req.query, actor);
+      return container.reporting.admin.courseLearners(req.params.courseId, req.query, actor);
     },
   });
 

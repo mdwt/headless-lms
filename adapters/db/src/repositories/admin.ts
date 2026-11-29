@@ -8,6 +8,8 @@ import type {
   CourseActivityEngagement,
   CourseAnalytics,
   CourseEnrollmentPoint,
+  CourseLearner,
+  CourseLearnersQuery,
   DownloadFileTotals,
   EnrollmentPoint,
   EventAnalytics,
@@ -40,7 +42,7 @@ import { grantExpired } from "./grant-covers.js";
 import { activityPublished } from "./activity-published.js";
 import { grantOpensItem } from "./reporting-access.js";
 import { eventAnalyticsFigures, upcomingEventCount } from "./event-reports.js";
-import { learnerGrantRows } from "./entitlement-lists.js";
+import { courseLearnerPage, learnerGrantRows } from "./course-learners.js";
 
 export class DrizzleAdminRepository implements AdminReportRepository {
   constructor(
@@ -267,6 +269,14 @@ export class DrizzleAdminRepository implements AdminReportRepository {
       counts[row.status] = Number(row.total);
     }
     return counts;
+  }
+
+  courseLearners(
+    orgId: string,
+    courseId: string,
+    query: CourseLearnersQuery,
+  ): Promise<Page<CourseLearner> | null> {
+    return courseLearnerPage(this.db, orgId, courseId, query);
   }
 
   async downloadAccessCount(orgId: string, downloadId: string): Promise<number | null> {

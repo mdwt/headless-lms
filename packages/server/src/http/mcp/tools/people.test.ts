@@ -89,7 +89,7 @@ const cases: ToolCase[] = [
   {
     tool: 'list_course_learners',
     args: { courseId: 'crs_1', search: 'ja' },
-    service: 'entitlements.listCourseLearners',
+    service: 'reporting.admin.courseLearners',
     expected: ['crs_1', { page: 1, pageSize: 20, search: 'ja' }, OWNER],
   },
   {

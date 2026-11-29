@@ -11,17 +11,18 @@ import type { Actor } from '@headless-lms/core/shared/actor';
 import {
   AdminReportServiceImpl,
   type AdminReportRepository,
-} from '@headless-lms/core/reporting/admin';
-import {
-  EntitlementsServiceImpl,
   type CourseLearner,
-  type EntitlementsServiceParams,
-  type EntitlementsRepository,
-} from '@headless-lms/core/entitlements';
+} from '@headless-lms/core/reporting/admin';
 import { resolvedCaller } from '../test-caller.js';
 
 const ORG = { id: 'org_1', name: 'Acme', slug: 'acme', externalId: 'org_1' };
 const JAMES = actorWith({ id: 'ou_james', orgId: ORG.id, content: { crs_1: ['progress:read'] } });
+const SARAH = actorWith({
+  id: 'ou_sarah',
+  orgId: ORG.id,
+  org: ['people:read', 'access:read'],
+  content: { crs_1: ['courses:read', 'progress:read'] },
+});
 
 const LEARNER: CourseLearner = {
   id: 'ou_sarah',
@@ -48,22 +49,15 @@ const PAGE = {
   pageSize: 20,
 };
 
-const courseLearners = vi.fn<EntitlementsRepository['courseLearners']>();
+const courseLearners = vi.fn<AdminReportRepository['courseLearners']>();
 const courseLearnerCounts = vi.fn<AdminReportRepository['courseLearnerCounts']>();
 const commentCounts = vi.fn(async () => ({ pending: 1, published: 2, removed: 0, reported: 1 }));
 const admin = new AdminReportServiceImpl({
-  repo: { courseLearnerCounts } as unknown as AdminReportRepository,
+  repo: { courseLearnerCounts, courseLearners } as unknown as AdminReportRepository,
   comments: { commentCounts },
   moderation: { moderationCounts: async () => null },
   events: { findEvent: async () => null },
   files: { fileLinks: async () => ({}) },
-});
-const entitlements = new EntitlementsServiceImpl({
-  repo: { courseLearners } as unknown as EntitlementsRepository,
-  content: {} as EntitlementsServiceParams['content'],
-  permissions: {} as EntitlementsServiceParams['permissions'],
-  fileUrls: { publicImage: () => '' },
-  uow: {} as EntitlementsServiceParams['uow'],
 });
 let actor: Actor = JAMES;
 
@@ -89,7 +83,6 @@ const container = {
   identity: { getUserByExternalId: async () => ({ id: 'usr_1' }) },
   requestContext: { set: () => {} },
   reporting: { admin },
-  entitlements,
 } as unknown as Container;
 
 let app: FastifyInstance;
@@ -118,7 +111,11 @@ beforeEach(() => {
 });
 
 describe('course learners route', () => {
-  it('lists the learners of a course to a progress:read holder on it', async () => {
+  beforeEach(() => {
+    actor = SARAH;
+  });
+
+  it('lists the learners of a course to a caller who reads its people, grants, course and progress', async () => {
     const res = await app.inject({
       method: 'GET',
       url: '/api/courses/crs_1/learners?search=sarah',
@@ -170,10 +167,22 @@ describe('course learners route', () => {
     expect(courseLearners).not.toHaveBeenCalled();
   });
 
-  it('refuses anyone without progress:read', async () => {
-    actor = actorWith({ id: 'ou_emma', orgId: ORG.id, content: { crs_1: ['courses:write'] } });
-    const res = await app.inject({ method: 'GET', url: '/api/courses/crs_1/learners' });
-    expect(res.statusCode).toBe(403);
+  it('refuses a caller missing any of people:read, access:read, courses:read or progress:read', async () => {
+    // JAMES holds only progress:read; people:read implies progress:read, so no caller lacks only that.
+    const missing = (
+      org: ('people:read' | 'access:read')[],
+      course: ('courses:read' | 'progress:read')[],
+    ) => actorWith({ id: 'ou_emma', orgId: ORG.id, org, content: { crs_1: course } });
+    for (const caller of [
+      JAMES,
+      missing(['access:read'], ['courses:read', 'progress:read']),
+      missing(['people:read'], ['courses:read', 'progress:read']),
+      missing(['people:read', 'access:read'], ['progress:read']),
+    ]) {
+      actor = caller;
+      const res = await app.inject({ method: 'GET', url: '/api/courses/crs_1/learners' });
+      expect(res.statusCode).toBe(403);
+    }
     expect(courseLearners).not.toHaveBeenCalled();
   });
 

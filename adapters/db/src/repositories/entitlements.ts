@@ -3,8 +3,6 @@ import type { DbExecutor } from "../client.js";
 import type {
   AccessFacts,
   AttendeesPageQuery,
-  CourseLearner,
-  CourseLearnersQuery,
   EventAttendeePerson,
   GrantListRow,
   EndingGrant,
@@ -37,7 +35,6 @@ import {
 import { grantExpired, grantIsActive, grantUnexpired, oneOf } from "./grant-covers.js";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import {
-  courseLearnerPage,
   eventAttendeePersonPage,
   grantPersonPage,
   spaceMemberPersonPage,
@@ -153,14 +150,6 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
 
   list(orgId: string, query: GrantsQuery): Promise<Page<GrantListRow>> {
     return grantPersonPage(this.db, orgId, query);
-  }
-
-  courseLearners(
-    orgId: string,
-    courseId: string,
-    query: CourseLearnersQuery,
-  ): Promise<Page<CourseLearner> | null> {
-    return courseLearnerPage(this.db, orgId, courseId, query);
   }
 
   eventAttendees(

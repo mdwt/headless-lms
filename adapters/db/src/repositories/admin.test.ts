@@ -32,3 +32,26 @@ describe("DrizzleAdminRepository student analytics", () => {
     }
   });
 });
+
+describe("DrizzleAdminRepository course learners", () => {
+  it("reads the page of learners, with the people, their grants and progress, in one statement", async () => {
+    const { repo, statements } = capture();
+    await repo.courseLearners("org1", "crs_1", { page: 1, pageSize: 20, search: "ada" });
+    expect(statements).toHaveLength(1);
+    const { text, params } = statements[0]!;
+    expect(text).toMatch(/^\s*with learner_grant as \(/);
+    expect(text).toMatch(/from \(select count\(\*\)::int as total from listed\) counted/);
+    for (const table of [
+      "entitlements",
+      "org_users",
+      "users",
+      "user_profiles",
+      "ba_user",
+      "invites",
+      "progress_records",
+    ]) {
+      expect(text).toMatch(new RegExp(`\\b"?${table}"?\\b`));
+    }
+    expect(params).toContain("%ada%");
+  });
+});

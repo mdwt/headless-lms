@@ -4,7 +4,6 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { genId } from "@headless-lms/core/shared/id";
 import { runMigrations } from "../migrate.js";
 import type { AdminReportServiceImpl } from "@headless-lms/core/reporting/admin";
-import type { EntitlementsServiceImpl } from "@headless-lms/core/entitlements";
 import type { OrganizationServiceImpl } from "@headless-lms/core/organizations";
 import type { Actor } from "@headless-lms/core/shared/actor";
 import { adminReportsOn } from "./testing.js";
@@ -14,7 +13,6 @@ const url = process.env.TEST_DATABASE_URL;
 describe.skipIf(!url)("course learners on Postgres", () => {
   let pool: pg.Pool;
   let admin: AdminReportServiceImpl;
-  let grants: EntitlementsServiceImpl;
   let organizations: OrganizationServiceImpl;
   let system: Actor;
   const org = genId("organization");
@@ -70,7 +68,6 @@ describe.skipIf(!url)("course learners on Postgres", () => {
     pool = new pg.Pool({ connectionString: url });
     const reports = adminReportsOn(drizzle(pool));
     admin = reports.admin;
-    grants = reports.grants;
     organizations = reports.organizations;
     system = reports.organizations.systemActor(org);
     const owner = genId("user");
@@ -137,7 +134,7 @@ describe.skipIf(!url)("course learners on Postgres", () => {
   const names = (rows: { firstName: string | null }[]) => rows.map((row) => row.firstName);
 
   it("totals the whole course and counts learners by grant status on the summary", async () => {
-    const page = await grants.listCourseLearners(course, { page: 1, pageSize: 20 }, system);
+    const page = await admin.courseLearners(course, { page: 1, pageSize: 20 }, system);
     expect(page).not.toHaveProperty("counts");
     expect(page?.total).toBe(5);
     const summary = await admin.courseSummary(course, system);
@@ -147,7 +144,7 @@ describe.skipIf(!url)("course learners on Postgres", () => {
   });
 
   it("filters by grant status and totals that status, keeping every count", async () => {
-    const page = await grants.listCourseLearners(
+    const page = await admin.courseLearners(
       course,
       {
         page: 1,
@@ -161,13 +158,13 @@ describe.skipIf(!url)("course learners on Postgres", () => {
   });
 
   it("totals only the learners the search matches", async () => {
-    const page = await grants.listCourseLearners(
+    const page = await admin.courseLearners(
       course,
       { page: 1, pageSize: 20, search: "lucy" },
       system,
     );
     expect(page?.total).toBe(1);
-    const revoked = await grants.listCourseLearners(
+    const revoked = await admin.courseLearners(
       course,
       { page: 1, pageSize: 1, search: "lucy", status: "revoked" },
       system,
@@ -180,13 +177,13 @@ describe.skipIf(!url)("course learners on Postgres", () => {
   });
 
   it("sorts by name both ways, ties on id, and by email", async () => {
-    const descending = await grants.listCourseLearners(
+    const descending = await admin.courseLearners(
       course,
       { page: 1, pageSize: 20, sort: "-name" },
       system,
     );
     expect(names(descending!.rows)).toEqual(["Tom", "Sarah", "Lucy", "James", "Emma"]);
-    const byEmail = await grants.listCourseLearners(
+    const byEmail = await admin.courseLearners(
       course,
       { page: 1, pageSize: 2, sort: "email" },
       system,
@@ -195,7 +192,7 @@ describe.skipIf(!url)("course learners on Postgres", () => {
   });
 
   it("sorts by last activity, most recent first, learners without activity last", async () => {
-    const page = await grants.listCourseLearners(
+    const page = await admin.courseLearners(
       course,
       {
         page: 1,
@@ -209,7 +206,7 @@ describe.skipIf(!url)("course learners on Postgres", () => {
   });
 
   it("sorts by progress and by grant date", async () => {
-    const byProgress = await grants.listCourseLearners(
+    const byProgress = await admin.courseLearners(
       course,
       {
         page: 1,
@@ -219,7 +216,7 @@ describe.skipIf(!url)("course learners on Postgres", () => {
       system,
     );
     expect(names(byProgress!.rows)).toEqual(["Sarah", "Tom"]);
-    const newest = await grants.listCourseLearners(
+    const newest = await admin.courseLearners(
       course,
       {
         page: 1,
@@ -249,7 +246,7 @@ describe.skipIf(!url)("course learners on Postgres", () => {
   });
 
   it("reads progress and last activity from the learner's course record", async () => {
-    const page = await grants.listCourseLearners(course, { page: 1, pageSize: 20 }, system);
+    const page = await admin.courseLearners(course, { page: 1, pageSize: 20 }, system);
     const of = (id: string) => page!.rows.find((row) => row.id === id);
     expect(of(people.sarah)).toMatchObject({
       completedActivities: 2,
@@ -262,13 +259,13 @@ describe.skipIf(!url)("course learners on Postgres", () => {
       progress: 0,
       lastActivityAt: null,
     });
-    const leastFirst = await grants.listCourseLearners(
+    const leastFirst = await admin.courseLearners(
       course,
       { page: 1, pageSize: 20, sort: "progress" },
       system,
     );
     expect(names(leastFirst!.rows).slice(-2)).toEqual(["Tom", "Sarah"]);
-    const oldest = await grants.listCourseLearners(
+    const oldest = await admin.courseLearners(
       course,
       { page: 1, pageSize: 20, sort: "lastActivityAt" },
       system,
@@ -278,7 +275,7 @@ describe.skipIf(!url)("course learners on Postgres", () => {
   });
 
   it("gives a revoked grant's revoke date and none for the others", async () => {
-    const page = await grants.listCourseLearners(course, { page: 1, pageSize: 20 }, system);
+    const page = await admin.courseLearners(course, { page: 1, pageSize: 20 }, system);
     const lucy = page!.rows.find((row) => row.id === people.lucy);
     expect(lucy?.status).toBe("revoked");
     expect(lucy?.revokedAt).toBe("2026-05-06T12:00:00.000Z");

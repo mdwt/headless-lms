@@ -9,6 +9,8 @@ import type {
   CommunitySummary,
   CourseAnalytics,
   CourseEnrollmentPoint,
+  CourseLearner,
+  CourseLearnersQuery,
   CourseSummary,
   DownloadSummary,
   EnrollmentPoint,
@@ -87,6 +89,20 @@ export class AdminReportServiceImpl implements AdminReportService {
     ]);
     const held = found(counts, 'Course', courseId);
     return { learners: learners ? held : null, comments };
+  }
+
+  /** Each learner's name and email (people), grant (access), the course and their progress in it:
+   *  the read needs the permission for each. */
+  async courseLearners(
+    courseId: string,
+    query: CourseLearnersQuery,
+    actor: Actor,
+  ): Promise<Page<CourseLearner>> {
+    actor.permissions.require('people:read');
+    actor.permissions.require('access:read');
+    actor.permissions.require('courses:read', courseId);
+    actor.permissions.require('progress:read', courseId);
+    return found(await this.repo.courseLearners(actor.orgId, courseId, query), 'Course', courseId);
   }
 
   async downloadSummary(downloadId: string, actor: Actor): Promise<DownloadSummary> {

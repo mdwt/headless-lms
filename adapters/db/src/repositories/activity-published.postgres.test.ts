@@ -6,7 +6,6 @@ import { genId } from "@headless-lms/core/shared/id";
 import { runMigrations } from "../migrate.js";
 import { DrizzleAdminRepository } from "./admin.js";
 import { DrizzleMemberRepository } from "./member.js";
-import { DrizzleEntitlementsRepository } from "./entitlements.js";
 import { DrizzleOrganizationsRepository } from "./organizations.js";
 import { activityPublished } from "./activity-published.js";
 
@@ -23,7 +22,6 @@ const SETTINGS = {
 describe.skipIf(!url)("published lessons on Postgres", () => {
   let pool: pg.Pool;
   let admin: DrizzleAdminRepository;
-  let grants: DrizzleEntitlementsRepository;
   let orgs: DrizzleOrganizationsRepository;
   let member: DrizzleMemberRepository;
   const org = genId("organization");
@@ -38,7 +36,6 @@ describe.skipIf(!url)("published lessons on Postgres", () => {
     pool = new pg.Pool({ connectionString: url });
     const db = drizzle(pool);
     admin = new DrizzleAdminRepository(db);
-    grants = new DrizzleEntitlementsRepository(db);
     orgs = new DrizzleOrganizationsRepository(db);
     member = new DrizzleMemberRepository(db);
     const owner = genId("user");
@@ -115,7 +112,7 @@ describe.skipIf(!url)("published lessons on Postgres", () => {
   });
 
   it("count the same published lessons on every admin and member read, whatever the settings hold", async () => {
-    const learners = await grants.courseLearners(org, course, { page: 1, pageSize: 20 });
+    const learners = await admin.courseLearners(org, course, { page: 1, pageSize: 20 });
     expect(learners?.rows.map((row) => [row.totalActivities, row.progress])).toEqual([[4, 100]]);
     const analytics = await admin.courseAnalytics(org, course);
     expect(analytics?.activities.map((row) => row.activityId).sort()).toEqual(

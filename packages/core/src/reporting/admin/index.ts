@@ -1,6 +1,7 @@
 // reporting/admin — public surface.
 export { AdminReportServiceImpl } from './service.js';
 export type { AdminReportServiceParams } from './service.js';
+export { COURSE_LEARNER_SORTS } from './model.js';
 export type {
   AdminReportService,
   AdminReportRepository,
@@ -15,6 +16,9 @@ export type {
   CourseActivityEngagement,
   CourseAnalytics,
   CourseEnrollmentPoint,
+  CourseLearner,
+  CourseLearnerSort,
+  CourseLearnersQuery,
   CourseSummary,
   DownloadFileTotals,
   DownloadSummary,

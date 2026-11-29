@@ -221,8 +221,8 @@ export const PERMISSIONS = {
   },
   'progress:read': {
     group: 'courses',
-    label: 'See learners and progress',
-    description: "See the course's learners, their progress and the course's analytics.",
+    label: 'See progress and analytics',
+    description: "See the course's analytics and its learners' progress.",
     about: 'course',
   },
   'downloads:read': {

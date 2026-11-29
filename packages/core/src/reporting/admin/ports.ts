@@ -14,6 +14,8 @@ import type {
   CommunitySummary,
   CourseAnalytics,
   CourseEnrollmentPoint,
+  CourseLearner,
+  CourseLearnersQuery,
   CommentCounts,
   CourseSummary,
   DownloadFileTotals,
@@ -32,6 +34,11 @@ export interface AdminReportService {
   courseAnalytics(courseId: string, actor: Actor): Promise<CourseAnalytics>;
   courseEnrollments(courseId: string, days: number, actor: Actor): Promise<CourseEnrollmentPoint[]>;
   courseSummary(courseId: string, actor: Actor): Promise<CourseSummary>;
+  courseLearners(
+    courseId: string,
+    query: CourseLearnersQuery,
+    actor: Actor,
+  ): Promise<Page<CourseLearner>>;
   downloadSummary(downloadId: string, actor: Actor): Promise<DownloadSummary>;
   downloadFiles(
     downloadId: string,
@@ -66,6 +73,11 @@ export interface AdminReportRepository {
     orgId: string,
     courseId: string,
   ): Promise<Record<LearnerGrantStatus, number> | null>;
+  courseLearners(
+    orgId: string,
+    courseId: string,
+    query: CourseLearnersQuery,
+  ): Promise<Page<CourseLearner> | null>;
   downloadAccessCount(orgId: string, downloadId: string): Promise<number | null>;
   downloadFileTotals(orgId: string, downloadId: string): Promise<DownloadFileTotals | null>;
   downloadFiles(

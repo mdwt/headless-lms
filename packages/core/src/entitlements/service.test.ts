@@ -178,7 +178,6 @@ function fakeRepo(
       : [];
   return {
     list: vi.fn().mockResolvedValue({ rows: [LISTED], total: 1, page: 1, pageSize: 20 }),
-    courseLearners: vi.fn().mockResolvedValue({ rows: [], total: 0, page: 1, pageSize: 20 }),
     eventAttendees: vi.fn().mockResolvedValue({ rows: [], total: 0, page: 1, pageSize: 20 }),
     insert: vi.fn().mockResolvedValue(SAMPLE),
     lockGrant: vi.fn().mockResolvedValue(SAMPLE),
@@ -2519,22 +2518,6 @@ describe('grants to an event', () => {
 
 describe('people on grants', () => {
   const PAGE = { page: 1, pageSize: 20 };
-
-  it("lists a course's learners from the one list read with progress:read on that course, and 404s a missing course", async () => {
-    const { svc, repo } = build();
-    const tutor = actorWith({ orgId: 'org-1', content: { crs_1: ['progress:read'] } });
-    const query = { ...PAGE, search: 'ja', sort: '-name' as const };
-    await expect(svc.listCourseLearners('crs_1', query, tutor)).resolves.toMatchObject({
-      total: 0,
-    });
-    expect(repo.courseLearners).toHaveBeenCalledWith('org-1', 'crs_1', query);
-    await expect(svc.listCourseLearners('crs_2', PAGE, tutor)).rejects.toThrow(ForbiddenError);
-    const reader = actorWith({ orgId: 'org-1', content: { crs_1: ['courses:read'] } });
-    await expect(svc.listCourseLearners('crs_1', PAGE, reader)).rejects.toThrow(ForbiddenError);
-    expect(repo.courseLearners).toHaveBeenCalledTimes(1);
-    vi.mocked(repo.courseLearners).mockResolvedValue(null);
-    await expect(svc.listCourseLearners('crs_1', PAGE, tutor)).rejects.toThrow(NotFoundError);
-  });
 
   const attendees = {
     rows: [

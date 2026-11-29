@@ -8,8 +8,6 @@ import type { CommunityWithBundles, Event, Space } from '../content/index.js';
 import type {
   AdminEventAttendee,
   ContentType,
-  CourseLearner,
-  CourseLearnersQuery,
   Entitlement,
   EntitlementListItem,
   EntitlementsQuery,
@@ -141,19 +139,6 @@ export class EntitlementsServiceImpl implements EntitlementsService {
         },
       })),
     };
-  }
-
-  async listCourseLearners(
-    courseId: string,
-    query: CourseLearnersQuery,
-    actor: Actor,
-  ): Promise<Page<CourseLearner>> {
-    actor.permissions.require('progress:read', courseId);
-    const page = await this.repo.courseLearners(actor.orgId, courseId, query);
-    if (!page) {
-      throw new NotFoundError('Course', courseId);
-    }
-    return page;
   }
 
   async listEventAttendees(

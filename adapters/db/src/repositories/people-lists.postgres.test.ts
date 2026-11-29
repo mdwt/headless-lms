@@ -6,6 +6,7 @@ import type { OrgUserProfile } from "@headless-lms/core/types";
 import type { OrganizationServiceImpl } from "@headless-lms/core/organizations";
 import type { Actor } from "@headless-lms/core/shared/actor";
 import { runMigrations } from "../migrate.js";
+import { DrizzleAdminRepository } from "./admin.js";
 import { DrizzleEntitlementsRepository } from "./entitlements.js";
 import { DrizzleOrganizationsRepository } from "./organizations.js";
 import { organizationsOn } from "./testing.js";
@@ -16,6 +17,7 @@ const everything = { org: true, content: [] };
 
 describe.skipIf(!url)("people lists search, sort and page in one statement on Postgres", () => {
   let pool: pg.Pool;
+  let reports: DrizzleAdminRepository;
   let grants: DrizzleEntitlementsRepository;
   let orgs: DrizzleOrganizationsRepository;
   let organizations: OrganizationServiceImpl;
@@ -95,6 +97,7 @@ describe.skipIf(!url)("people lists search, sort and page in one statement on Po
       },
     });
     const db = drizzle(counted);
+    reports = new DrizzleAdminRepository(db);
     grants = new DrizzleEntitlementsRepository(db);
     orgs = new DrizzleOrganizationsRepository(db);
     organizations = organizationsOn(db);
@@ -164,7 +167,7 @@ describe.skipIf(!url)("people lists search, sort and page in one statement on Po
   const lists = {
     learners: async (search?: string, direction: "asc" | "desc" = "asc", page = PAGE) =>
       ids(
-        (await grants.courseLearners(org, course, {
+        (await reports.courseLearners(org, course, {
           ...page,
           search,
           sort: direction === "desc" ? "-name" : "name",
@@ -290,7 +293,7 @@ describe.skipIf(!url)("people lists search, sort and page in one statement on Po
   it("gives the total of every list, also on a page past the end", async () => {
     const past = { page: 99, pageSize: 2 };
     const totals = await Promise.all([
-      grants.courseLearners(org, course, { ...past, search: "ada" }),
+      reports.courseLearners(org, course, { ...past, search: "ada" }),
       grants.eventAttendees(org, event, {
         ...past,
         search: "ada",

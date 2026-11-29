@@ -358,7 +358,6 @@ describe("people lists", () => {
 
   it("reads each list in one statement", async () => {
     const { repo, queries } = capturingDb();
-    await repo.courseLearners("org-1", "crs_1", { page: 1, pageSize: 20, search: "ada" });
     await repo.eventAttendees("org-1", "evn_1", {
       page: 1,
       pageSize: 20,
@@ -375,7 +374,7 @@ describe("people lists", () => {
       searchBy: "names",
       sort: { field: "name", direction: "desc" },
     });
-    expect(queries).toHaveLength(3);
+    expect(queries).toHaveLength(2);
     for (const { text } of queries) {
       expect(text).toMatch(/^\s*with /);
       expect(text).toMatch(/from \(select count\(\*\)::int as total from listed\) counted/);

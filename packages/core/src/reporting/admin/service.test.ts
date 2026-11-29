@@ -45,6 +45,7 @@ function fakeRepo(): AdminReportRepository {
     courseAnalytics: vi.fn(async () => null),
     courseEnrollments: vi.fn(async () => null),
     courseLearnerCounts: vi.fn(async () => ({ active: 3, expired: 1, revoked: 0 })),
+    courseLearners: vi.fn(async () => ({ rows: [], total: 0, ...PAGE })),
     downloadAccessCount: vi.fn(async () => 4),
     downloadFileTotals: vi.fn(async () => ({ files: 2, size: 2048 })),
     downloadFiles: vi.fn(async () => ({ rows: [FILE_ROW], total: 1, ...PAGE })),
@@ -174,6 +175,38 @@ describe('AdminReportService', () => {
     await expect(svc.courseSummary('crs_2', both)).rejects.toThrow(ForbiddenError);
     vi.mocked(repo.courseLearnerCounts).mockResolvedValue(null);
     await expect(svc.courseSummary('crs_1', both)).rejects.toThrow(NotFoundError);
+  });
+
+  it("lists a course's learners only for a caller who reads the people, the grants, the course and its progress, and 404s a missing course", async () => {
+    const { svc, repo } = build();
+    const all = actorWith({
+      orgId: 'org_1',
+      org: ['people:read', 'access:read'],
+      content: { crs_1: ['courses:read', 'progress:read'] },
+    });
+    const query = { ...PAGE, search: 'ja', status: 'active' as const, sort: '-name' as const };
+    await expect(svc.courseLearners('crs_1', query, all)).resolves.toEqual({
+      rows: [],
+      total: 0,
+      ...PAGE,
+    });
+    expect(repo.courseLearners).toHaveBeenCalledWith('org_1', 'crs_1', query);
+    // people:read implies progress:read, so a caller with people:read always holds progress:read.
+    const without = (
+      org: ('people:read' | 'access:read')[],
+      course: ('courses:read' | 'progress:read')[],
+    ) => actorWith({ orgId: 'org_1', org, content: { crs_1: course } });
+    for (const caller of [
+      without(['access:read'], ['courses:read', 'progress:read']),
+      without(['people:read'], ['courses:read', 'progress:read']),
+      without(['people:read', 'access:read'], ['progress:read']),
+    ]) {
+      await expect(svc.courseLearners('crs_1', PAGE, caller)).rejects.toThrow(ForbiddenError);
+    }
+    await expect(svc.courseLearners('crs_2', PAGE, all)).rejects.toThrow(ForbiddenError);
+    expect(repo.courseLearners).toHaveBeenCalledTimes(1);
+    vi.mocked(repo.courseLearners).mockResolvedValue(null);
+    await expect(svc.courseLearners('crs_1', PAGE, all)).rejects.toThrow(NotFoundError);
   });
 
   it('counts the people with access to a download with access:read', async () => {

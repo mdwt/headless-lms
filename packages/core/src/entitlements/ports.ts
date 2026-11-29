@@ -2,8 +2,6 @@
 import type {
   AdminEventAttendee,
   ContentType,
-  CourseLearner,
-  CourseLearnersQuery,
   Entitlement,
   EntitlementListItem,
   EventAttendeePerson,
@@ -184,11 +182,6 @@ export interface InsertSpaceMemberInput {
 // Inbound port (use cases the service exposes).
 export interface EntitlementsService extends CommunityAccessReader {
   list(query: EntitlementsQuery, actor: Actor): Promise<Page<EntitlementListItem>>;
-  listCourseLearners(
-    courseId: string,
-    query: CourseLearnersQuery,
-    actor: Actor,
-  ): Promise<Page<CourseLearner>>;
   listEventAttendees(
     eventId: string,
     query: EventAttendeesQuery,
@@ -272,11 +265,6 @@ export interface EntitlementsService extends CommunityAccessReader {
 // Outbound port (persistence contract the repository fulfils).
 export interface EntitlementsRepository {
   list(orgId: string, query: GrantsQuery): Promise<Page<GrantListRow>>;
-  courseLearners(
-    orgId: string,
-    courseId: string,
-    query: CourseLearnersQuery,
-  ): Promise<Page<CourseLearner> | null>;
   eventAttendees(
     orgId: string,
     eventId: string,

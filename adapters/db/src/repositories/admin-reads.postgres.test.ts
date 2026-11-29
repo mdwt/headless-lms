@@ -414,7 +414,7 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
       await grant(people.oliver, { contentId: glazing, bundleId: null });
       await grant(people.sophie, { contentId: null, bundleId: pass });
       const reports = adminReportsOn(drizzle(pool));
-      const page = await reports.grants.listCourseLearners(
+      const page = await reports.admin.courseLearners(
         glazing,
         { page: 1, pageSize: 20, sort: "name" },
         reports.organizations.systemActor(org),

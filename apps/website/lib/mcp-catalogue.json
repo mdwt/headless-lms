@@ -457,8 +457,8 @@
       "permission": "progress:read",
       "resource": "progress",
       "action": "read",
-      "label": "See learners and progress",
-      "description": "See the course's learners, their progress and the course's analytics.",
+      "label": "See progress and analytics",
+      "description": "See the course's analytics and its learners' progress.",
       "about": "course",
       "implies": [],
       "roles": [
@@ -2245,7 +2245,7 @@
     {
       "name": "list_course_learners",
       "title": "List course learners",
-      "description": "Page through a course's learners: everyone with a grant that opens it, directly or through a bundle, active or not, with that grant and their progress. Search by name or email; filter by grant status; sort by name, email, grantedAt, lastActivityAt or progress.",
+      "description": "Page through a course's learners: everyone with a grant that opens it, directly or through a bundle, active or not, with that grant and their progress. Search by name or email; filter by grant status; sort by name, email, grantedAt, lastActivityAt or progress. Needs people:read, access:read, and courses:read and progress:read on the course.",
       "group": "Students, access and analytics",
       "kind": "read",
       "idempotent": true,

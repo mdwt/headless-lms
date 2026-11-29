@@ -117,7 +117,14 @@ const REPOSITORY_SCHEMA = [
   { files: ["credentials.ts"], schema: ["credentials"], owner: "the credentials store" },
   { files: ["outbox.ts"], schema: ["outbox"], owner: "the outbox" },
   {
-    files: ["admin.ts", "member.ts", "event-reports.ts", "reporting-access.ts", "linked-files.ts"],
+    files: [
+      "admin.ts",
+      "member.ts",
+      "event-reports.ts",
+      "reporting-access.ts",
+      "linked-files.ts",
+      "course-learners.ts",
+    ],
     schema: [
       "organizations",
       "roles",
@@ -134,7 +141,7 @@ const REPOSITORY_SCHEMA = [
       "reporting",
     ],
     message:
-      "reporting reads every context's tables except identity's and better-auth's; people come through organizations",
+      "reporting reads every context's tables except identity's and better-auth's, which it reads only through person.ts",
   },
 ];
 

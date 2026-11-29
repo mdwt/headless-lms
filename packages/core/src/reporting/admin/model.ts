@@ -1,8 +1,43 @@
 // reporting/admin — read models for the admin app. Framework-free.
-import type { LearnerGrantStatus } from '../../entitlements/index.js';
+import type { OrgUserProfile } from '../../types/index.js';
+import type { SortKey } from '../../types/schemas/shared.js';
 
 export type { EventAnalytics } from '../../types/index.js';
-export type { LearnerGrantStatus } from '../../entitlements/index.js';
+
+export type LearnerGrantStatus = 'active' | 'expired' | 'revoked';
+
+export interface CourseLearner extends Pick<
+  OrgUserProfile,
+  'id' | 'firstName' | 'lastName' | 'email' | 'image'
+> {
+  status: LearnerGrantStatus;
+  source: string;
+  grantedAt: string;
+  expiresAt: string | null;
+  revokedAt: string | null;
+  totalActivities: number;
+  completedActivities: number;
+  progress: number;
+  lastActivityAt: string | null;
+  completedAt: string | null;
+}
+
+export const COURSE_LEARNER_SORTS = [
+  'name',
+  'email',
+  'grantedAt',
+  'lastActivityAt',
+  'progress',
+] as const;
+export type CourseLearnerSort = SortKey<(typeof COURSE_LEARNER_SORTS)[number]>;
+
+export interface CourseLearnersQuery {
+  page: number;
+  pageSize: number;
+  search?: string | undefined;
+  status?: LearnerGrantStatus | undefined;
+  sort?: CourseLearnerSort | undefined;
+}
 
 export interface SpacePostCount {
   spaceId: string;

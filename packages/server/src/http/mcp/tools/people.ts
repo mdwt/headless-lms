@@ -121,13 +121,13 @@ export const peopleTools: Tool[] = [
     name: 'list_course_learners',
     title: 'List course learners',
     description:
-      "Page through a course's learners: everyone with a grant that opens it, directly or through a bundle, active or not, with that grant and their progress. Search by name or email; filter by grant status; sort by name, email, grantedAt, lastActivityAt or progress.",
+      "Page through a course's learners: everyone with a grant that opens it, directly or through a bundle, active or not, with that grant and their progress. Search by name or email; filter by grant status; sort by name, email, grantedAt, lastActivityAt or progress. Needs people:read, access:read, and courses:read and progress:read on the course.",
     kind: 'read',
     idempotent: true,
     openWorld: false,
     input: CourseLearnersQuery.extend(CourseIdPathParam.shape),
     call: ({ courseId, ...query }, { container, caller }) =>
-      container.entitlements.listCourseLearners(courseId, query, caller.actor),
+      container.reporting.admin.courseLearners(courseId, query, caller.actor),
   }),
   defineTool({
     name: 'get_course_enrollment_trend',

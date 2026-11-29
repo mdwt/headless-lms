@@ -19,7 +19,13 @@ export default async function CourseAccessTab({
 
   const listParams = parseListParams(await searchParams, { pageSize: 20, initialSort: [] });
 
-  if (permissions.has("progress:read", courseId)) {
+  const seesLearners =
+    permissions.has("people:read") &&
+    permissions.has("access:read") &&
+    permissions.has("courses:read", courseId) &&
+    permissions.has("progress:read", courseId);
+
+  if (seesLearners) {
     const [page, summary] = await Promise.all([
       serverApi.courseLearners(courseId, listParams),
       serverApi.courseSummary(courseId),
