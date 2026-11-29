@@ -72,7 +72,8 @@ public service.
 A read is either a resource lookup or an enriched read.
 
 - A **resource lookup** reads one context's own records, one by id or a list of them. It belongs to the context that
-  owns the records, and its repository reads only that context's tables.
+  owns the records, and its repository reads only that context's tables. It returns the resource and nothing else,
+  and a list filters, sorts and searches only on the resource's own fields.
 - An **enriched read** joins data from several contexts into one view, usually searched, sorted and paged across that
   data. It belongs to reporting, even when its rows start from one context's records.
 
@@ -86,8 +87,8 @@ An enriched read checks the permission for each kind of data it returns, not one
 Course learners returns people (`people:read`), grants (`access:read`), the course (`courses:read`) and progress
 (`progress:read`).
 
-A read that names people joins the user table (users and user_profiles) in its own query to search, sort and show
-them. An active org user shows their profile. An invited org user has no profile and shows only the email the
+A read that names people is an enriched read. It joins the user table (users and user_profiles) in its own query to
+search, sort and show them. An active org user shows their profile. An invited org user has no profile and shows only the email the
 organization typed on its invite. Only identity's repository writes identity's tables.
 
 The boundary lint covers the database adapter too. A repository imports only its own context's schema modules and
