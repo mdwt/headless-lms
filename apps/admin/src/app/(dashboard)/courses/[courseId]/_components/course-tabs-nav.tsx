@@ -19,11 +19,24 @@ import { cn } from "@/lib/utils";
 // Route-per-tab navigation for the course. Each tab is its own segment; the
 // active tab is derived from the pathname. Styled to match the shadcn Tabs
 // (underlined active tab) but backed by real navigation, so tabs are
-// deep-linkable and each server-renders its own data.
-const TABS: { segment: string; label: string; icon: LucideIcon; needs: Permission[] }[] = [
+// deep-linkable and each server-renders its own data. A tab shows for any of its
+// `needs`, or, with `all`, only for every one of them.
+const TABS: {
+  segment: string;
+  label: string;
+  icon: LucideIcon;
+  needs: Permission[];
+  all?: true;
+}[] = [
   { segment: "content", label: "Content", icon: Layers, needs: ["courses:read"] },
   { segment: "analytics", label: "Analytics", icon: BarChart3, needs: ["progress:read"] },
-  { segment: "access", label: "Access", icon: KeyRound, needs: ["access:read", "progress:read"] },
+  {
+    segment: "access",
+    label: "Access",
+    icon: KeyRound,
+    needs: ["people:read", "access:read", "courses:read", "progress:read"],
+    all: true,
+  },
   { segment: "discussion", label: "Comments", icon: MessagesSquare, needs: ["courses:moderate"] },
   { segment: "people", label: "People", icon: UserCog, needs: ["people:read"] },
   { segment: "settings", label: "Settings", icon: Settings2, needs: ["courses:write"] },
@@ -32,7 +45,11 @@ const TABS: { segment: string; label: string; icon: LucideIcon; needs: Permissio
 export function CourseTabsNav({ courseId }: { courseId: string }) {
   const pathname = usePathname();
   const permissions = usePermissions();
-  const tabs = TABS.filter((tab) => permissions.hasAny(tab.needs, courseId));
+  const tabs = TABS.filter((tab) =>
+    tab.all
+      ? tab.needs.every((permission) => permissions.has(permission, courseId))
+      : permissions.hasAny(tab.needs, courseId),
+  );
   const base = `/courses/${courseId}`;
 
   return (

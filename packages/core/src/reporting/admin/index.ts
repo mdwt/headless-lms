@@ -1,10 +1,12 @@
 // reporting/admin — public surface.
 export { AdminReportServiceImpl } from './service.js';
 export type { AdminReportServiceParams } from './service.js';
-export { COURSE_LEARNER_SORTS } from './model.js';
+export { COURSE_LEARNER_SORTS, ENTITLEMENT_OVERVIEW_SORTS } from './model.js';
 export type {
   AdminReportService,
   AdminReportRepository,
+  EntitlementOverviewRecord,
+  EntitlementOverviewRepoQuery,
   CommentCountsReader,
   ModerationCountsReader,
 } from './ports.js';
@@ -23,6 +25,10 @@ export type {
   DownloadFileTotals,
   DownloadSummary,
   EnrollmentPoint,
+  EntitlementOverviewQuery,
+  EntitlementOverviewRow,
+  EntitlementOverviewSort,
+  EntitlementTarget,
   EventAnalytics,
   LearnerGrantStatus,
   OverviewStats,

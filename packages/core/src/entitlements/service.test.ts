@@ -3,7 +3,6 @@ import { EntitlementsServiceImpl } from './service.js';
 import type {
   EntitlementsRepository,
   EntitlementsUnitOfWork,
-  GrantListRow,
   PermissionHolders,
   SpaceMembersQuery,
   ContentReader,
@@ -127,12 +126,6 @@ function profileOf(id: string, over: Partial<OrgUserProfile> = {}): OrgUserProfi
   };
 }
 
-const LISTED: GrantListRow = {
-  ...SAMPLE,
-  target: { type: 'course', id: 'c1', title: 'Title c1' },
-  profile: profileOf('s1'),
-};
-
 function fakePermissions(over?: Partial<PermissionHolders>): PermissionHolders {
   return {
     holders: vi.fn(async (_orgId: string, permission: Permission) => HOLDERS[permission] ?? []),
@@ -177,7 +170,7 @@ function fakeRepo(
       ? [{ contentId: 'cmy_1', bundleId: null }]
       : [];
   return {
-    list: vi.fn().mockResolvedValue({ rows: [LISTED], total: 1, page: 1, pageSize: 20 }),
+    list: vi.fn().mockResolvedValue({ rows: [SAMPLE], total: 1, page: 1, pageSize: 20 }),
     eventAttendees: vi.fn().mockResolvedValue({ rows: [], total: 0, page: 1, pageSize: 20 }),
     insert: vi.fn().mockResolvedValue(SAMPLE),
     lockGrant: vi.fn().mockResolvedValue(SAMPLE),
@@ -277,12 +270,7 @@ describe('EntitlementsService', () => {
     const { svc, repo, append } = build();
     const page = await svc.list({ page: 1, pageSize: 20 }, admin);
     expect(page.rows).toHaveLength(1);
-    expect(repo.list).toHaveBeenCalledWith('org-1', {
-      page: 1,
-      pageSize: 20,
-      people: false,
-      readable: expect.objectContaining({ bundle: false }),
-    });
+    expect(repo.list).toHaveBeenCalledWith('org-1', { page: 1, pageSize: 20 });
     expect(append).not.toHaveBeenCalled();
   });
 
@@ -1616,169 +1604,38 @@ describe('permission checks', () => {
     );
   });
 
-  it('names the people on grant rows only for an actor who may see them', async () => {
+  it('hands the query to the one list read as given and returns the grants as they are', async () => {
     const { svc, repo } = build();
-    const query = { page: 1, pageSize: 20 };
     const reader = actorWith({ orgId: 'org-1', org: ['access:read'] });
-    const instructor = actorWith({
-      orgId: 'org-1',
-      org: ['access:read'],
-      content: { crs_1: ['progress:read'] },
-    });
-    const peopleReader = actorWith({ orgId: 'org-1', org: ['access:read', 'people:read'] });
-    const named = async (q: typeof query & { contentId?: string }, actor: Actor) =>
-      (await svc.list(q, actor)).rows[0]?.person.firstName ?? null;
-    expect([
-      await named(query, reader),
-      await named({ ...query, contentId: 'crs_1' }, reader),
-      await named({ ...query, contentId: 'crs_1' }, instructor),
-      await named(query, instructor),
-      await named(query, peopleReader),
-    ]).toEqual([null, null, 'First s1', null, 'First s1']);
-    expect(vi.mocked(repo.list).mock.calls.map((call) => call[1].people)).toEqual([
-      false,
-      false,
-      true,
-      false,
-      true,
-    ]);
-  });
-
-  it('carries the person and the product from the one list read, the title only for a reader of the product', async () => {
-    const rows: GrantListRow[] = [
-      LISTED,
-      {
-        ...LISTED,
-        id: 'e2',
-        contentId: null,
-        bundleId: 'b1',
-        target: { type: 'bundle', id: 'b1', title: 'Title b1' },
-      },
-      { ...LISTED, id: 'e3', orgUserId: 's2', profile: profileOf('s2') },
-    ];
-    const { svc, content } = build(
-      fakeRepo({ list: vi.fn().mockResolvedValue({ rows, total: 3, page: 1, pageSize: 20 }) }),
-    );
-    const reader = actorWith({
-      orgId: 'org-1',
-      org: ['access:read', 'people:read', 'courses:read', 'bundles:read'],
-    });
-    const page = await svc.list({ page: 1, pageSize: 20 }, reader);
-    expect(page.rows.map((row) => [row.id, row.person.firstName, row.target])).toEqual([
-      ['e1', 'First s1', { type: 'course', id: 'c1', title: 'Title c1' }],
-      ['e2', 'First s1', { type: 'bundle', id: 'b1', title: 'Title b1' }],
-      ['e3', 'First s2', { type: 'course', id: 'c1', title: 'Title c1' }],
-    ]);
-    expect(page.rows[0]).not.toHaveProperty('profile');
-    const blind = actorWith({ orgId: 'org-1', org: ['access:read'] });
-    expect(
-      (await svc.list({ page: 1, pageSize: 20 }, blind)).rows.map((row) => row.target),
-    ).toEqual([
-      { type: 'course', id: 'c1', title: null },
-      { type: 'bundle', id: 'b1', title: null },
-      { type: 'course', id: 'c1', title: null },
-    ]);
-    expect(content.listContentTitles).not.toHaveBeenCalled();
-  });
-
-  it('shows an invited holder by the invite email only', async () => {
-    const invited = profileOf('s1', {
-      status: 'invited',
-      firstName: null,
-      lastName: null,
-      email: 'invite@example.com',
-    });
-    const { svc } = build(
-      fakeRepo({
-        list: vi.fn().mockResolvedValue({
-          rows: [{ ...LISTED, profile: invited }],
-          total: 1,
-          page: 1,
-          pageSize: 20,
-        }),
-      }),
-    );
-    const reader = actorWith({ orgId: 'org-1', org: ['access:read', 'people:read'] });
-    const [row] = (await svc.list({ page: 1, pageSize: 20 }, reader)).rows;
-    expect(row?.person).toEqual({
-      id: 's1',
-      firstName: null,
-      lastName: null,
-      email: 'invite@example.com',
-      image: null,
-    });
-  });
-
-  it('hands search, type and sort to the one list read with what the caller may see', async () => {
-    const { svc, repo, content } = build();
-    const reader = actorWith({
-      orgId: 'org-1',
-      org: ['access:read', 'bundles:read'],
-      content: { crs_1: ['courses:read'] },
-    });
-    const peopleReader = actorWith({ orgId: 'org-1', org: ['access:read', 'people:read'] });
-    await svc.list({ page: 1, pageSize: 20, search: ' emma ', sort: '-name' }, peopleReader);
-    await svc.list({ page: 1, pageSize: 20, search: 'emma', type: 'event', sort: 'title' }, reader);
-    expect(vi.mocked(repo.list).mock.calls.map((call) => call[1])).toEqual([
-      {
-        page: 1,
-        pageSize: 20,
-        search: ' emma ',
-        sort: '-name',
-        people: true,
-        readable: {
-          course: { org: false, content: [] },
-          download: { org: false, content: [] },
-          community: { org: false, content: [] },
-          event: { org: false, content: [] },
-          bundle: false,
-        },
-      },
-      {
-        page: 1,
-        pageSize: 20,
-        search: 'emma',
-        type: 'event',
-        sort: 'title',
-        people: false,
-        readable: {
-          course: { org: false, content: ['crs_1'] },
-          download: { org: false, content: [] },
-          community: { org: false, content: [] },
-          event: { org: false, content: [] },
-          bundle: true,
-        },
-      },
-    ]);
-    expect(content.listContentTitles).not.toHaveBeenCalled();
-  });
-
-  it("lists a course's learners with progress:read on that course only", async () => {
-    const { svc, repo } = build();
-    const james = actorWith({ orgId: 'org-1', content: { crs_1: ['progress:read'] } });
-    const query = { page: 1, pageSize: 20 };
-    await expect(svc.list({ ...query, contentId: 'crs_1' }, james)).resolves.toMatchObject({
+    const query = {
+      page: 2,
+      pageSize: 10,
+      sort: '-expiresAt' as const,
+      status: ['active' as const, 'expired' as const],
+      source: ['manual'],
+      orgUserId: 's1',
+      contentId: 'c1',
+      bundleId: 'b1',
+    };
+    await expect(svc.list(query, reader)).resolves.toEqual({
+      rows: [SAMPLE],
       total: 1,
+      page: 1,
+      pageSize: 20,
     });
-    await expect(svc.list({ ...query, contentId: 'crs_2' }, james)).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
-    await expect(svc.list(query, james)).rejects.toBeInstanceOf(ForbiddenError);
-    expect(repo.list).toHaveBeenCalledWith(
-      'org-1',
-      expect.objectContaining({ ...query, contentId: 'crs_1', people: true }),
-    );
+    expect(repo.list).toHaveBeenCalledWith('org-1', query);
   });
 
-  it('refuses progress:read on the org for an item that is not a course', async () => {
-    const { svc } = build(
-      fakeRepo(),
-      fakeContent({ contentTypeOf: vi.fn().mockResolvedValue('download') }),
-    );
-    const viewer = actorWith({ orgId: 'org-1', org: ['progress:read'] });
-    await expect(
-      svc.list({ page: 1, pageSize: 20, contentId: 'dl_1' }, viewer),
-    ).rejects.toBeInstanceOf(ForbiddenError);
+  it("refuses progress:read on a course, people:read and the course's own read without access:read", async () => {
+    const { svc, repo } = build();
+    const query = { page: 1, pageSize: 20, contentId: 'crs_1' };
+    for (const viewer of [
+      actorWith({ orgId: 'org-1', content: { crs_1: ['progress:read', 'courses:read'] } }),
+      actorWith({ orgId: 'org-1', org: ['people:read', 'progress:read'] }),
+    ]) {
+      await expect(svc.list(query, viewer)).rejects.toBeInstanceOf(ForbiddenError);
+    }
+    expect(repo.list).not.toHaveBeenCalled();
   });
 
   it('needs communities:moderate on that community, as its member, to manage space members', async () => {

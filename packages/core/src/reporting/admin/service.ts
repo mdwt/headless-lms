@@ -1,6 +1,7 @@
 import type { Actor } from '../../shared/actor.js';
 import { ForbiddenError, NotFoundError } from '../../shared/errors.js';
 import type { EventsService } from '../../content/index.js';
+import { personOf, readScopeOf, readsContent } from '../../organizations/index.js';
 import type { AssetFiles } from '../../assets/index.js';
 import type { DownloadFile, EventFile, LinkedFilesQuery } from '../../types/index.js';
 import { withFileLinks } from '../files.js';
@@ -14,6 +15,8 @@ import type {
   CourseSummary,
   DownloadSummary,
   EnrollmentPoint,
+  EntitlementOverviewQuery,
+  EntitlementOverviewRow,
   EventAnalytics,
   OverviewStats,
   Page,
@@ -103,6 +106,33 @@ export class AdminReportServiceImpl implements AdminReportService {
     actor.permissions.require('courses:read', courseId);
     actor.permissions.require('progress:read', courseId);
     return found(await this.repo.courseLearners(actor.orgId, courseId, query), 'Course', courseId);
+  }
+
+  /** The org's grants, each with its holder and what it opens. Grants need
+   *  `access:read` and holders `people:read`; a title shows only when the
+   *  caller can read that product or bundle. */
+  async entitlements(
+    query: EntitlementOverviewQuery,
+    actor: Actor,
+  ): Promise<Page<EntitlementOverviewRow>> {
+    actor.permissions.require('access:read');
+    actor.permissions.require('people:read');
+    const page = await this.repo.entitlements(actor.orgId, {
+      ...query,
+      readable: readScopeOf(actor.permissions),
+    });
+    return {
+      ...page,
+      rows: page.rows.map(({ target, profile, ...grant }) => ({
+        ...grant,
+        person: personOf(grant.orgUserId, profile),
+        target: {
+          type: target.type,
+          id: target.id,
+          title: readsContent(actor.permissions, target.type, target.id) ? target.title : null,
+        },
+      })),
+    };
   }
 
   async downloadSummary(downloadId: string, actor: Actor): Promise<DownloadSummary> {

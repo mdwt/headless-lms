@@ -266,7 +266,7 @@ const reads = {
     orgUserId: string,
     params: ListParams,
   ): Promise<Paginated<Entitlement>> {
-    const page = await Entitlements.listEntitlements(
+    const page = await Reporting.listEntitlementsOverview(
       { ...toQuery(params, ["status"], SORTS.entitlements), orgUserId },
       await authHeaders(),
     );
@@ -275,7 +275,7 @@ const reads = {
 
   // entitlements
   async listEntitlements(params: ListParams): Promise<Paginated<Entitlement>> {
-    const page = await Entitlements.listEntitlements(
+    const page = await Reporting.listEntitlementsOverview(
       toQuery(params, ["status", "source"], SORTS.entitlements),
       await authHeaders(),
     );
@@ -285,7 +285,7 @@ const reads = {
     contentId: string,
     params: ListParams,
   ): Promise<Paginated<Entitlement>> {
-    const page = await Entitlements.listEntitlements(
+    const page = await Reporting.listEntitlementsOverview(
       { ...toQuery(params, ["status"], SORTS.entitlements), contentId },
       await authHeaders(),
     );

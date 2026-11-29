@@ -82800,7 +82800,7 @@
         "tags": [
           "Entitlements"
         ],
-        "description": "Requires one of `access:read`, `progress:read`. `access:read` lists every grant, or the grants of the product `contentId` names; `progress:read` on a course lists that course's grants when `contentId` names it. Each grant carries its holder as `person` and what it opens as `target`. Holder names and email need `people:read`, or `progress:read` on the course; an invited holder shows only the email of the organization's invite. The target's title is null when the caller cannot read that product or bundle. Searched by holder name or email and target title. 400 for an unknown sort.",
+        "description": "Requires `access:read`. The grants as they are stored, filtered by holder, product, bundle, status and source. `contentId` matches the grants made directly to the product; a grant to a bundle names `bundleId`. Each holder's name and what each grant opens are on listEntitlementsOverview. 400 for an unknown sort.",
         "parameters": [
           {
             "schema": {
@@ -82827,15 +82827,6 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 200
-            },
-            "in": "query",
-            "name": "search",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string",
               "enum": [
                 "grantedAt",
                 "-grantedAt",
@@ -82844,19 +82835,13 @@
                 "status",
                 "-status",
                 "source",
-                "-source",
-                "name",
-                "-name",
-                "email",
-                "-email",
-                "title",
-                "-title"
+                "-source"
               ]
             },
             "in": "query",
             "name": "sort",
             "required": false,
-            "description": "Sort field, `-` for descending. Defaults to `-grantedAt`. `name` and `email` sort the holder, people without a name last; `title` sorts what the grant opens, products the caller cannot read last."
+            "description": "Sort field, `-` for descending. Defaults to `-grantedAt`."
           },
           {
             "schema": {
@@ -82920,7 +82905,8 @@
             },
             "in": "query",
             "name": "orgUserId",
-            "required": false
+            "required": false,
+            "description": "Only this person's grants."
           },
           {
             "schema": {
@@ -82928,21 +82914,17 @@
             },
             "in": "query",
             "name": "contentId",
-            "required": false
+            "required": false,
+            "description": "Only the grants made directly to this product. A grant to a bundle names `bundleId`."
           },
           {
             "schema": {
-              "type": "string",
-              "enum": [
-                "course",
-                "download",
-                "community",
-                "event"
-              ]
+              "type": "string"
             },
             "in": "query",
-            "name": "type",
-            "required": false
+            "name": "bundleId",
+            "required": false,
+            "description": "Only the grants to this bundle."
           }
         ],
         "responses": {
@@ -83011,72 +82993,6 @@
                           "updatedAt": {
                             "type": "string",
                             "format": "date-time"
-                          },
-                          "person": {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "string",
-                                "minLength": 1
-                              },
-                              "firstName": {
-                                "nullable": true,
-                                "type": "string"
-                              },
-                              "lastName": {
-                                "nullable": true,
-                                "type": "string"
-                              },
-                              "email": {
-                                "nullable": true,
-                                "type": "string",
-                                "format": "email",
-                                "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
-                              },
-                              "image": {
-                                "nullable": true,
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "firstName",
-                              "lastName",
-                              "email",
-                              "image"
-                            ],
-                            "additionalProperties": false,
-                            "description": "The holder. Name and email are null without `people:read`, or `progress:read` on the course."
-                          },
-                          "target": {
-                            "type": "object",
-                            "properties": {
-                              "type": {
-                                "type": "string",
-                                "enum": [
-                                  "course",
-                                  "download",
-                                  "community",
-                                  "event",
-                                  "bundle"
-                                ]
-                              },
-                              "id": {
-                                "type": "string",
-                                "minLength": 1
-                              },
-                              "title": {
-                                "nullable": true,
-                                "description": "Null when the caller cannot read the product or bundle.",
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "type",
-                              "id",
-                              "title"
-                            ],
-                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -83091,9 +83007,7 @@
                           "expiresAt",
                           "revokedAt",
                           "createdAt",
-                          "updatedAt",
-                          "person",
-                          "target"
+                          "updatedAt"
                         ],
                         "additionalProperties": false
                       }
@@ -88011,6 +87925,474 @@
                     ],
                     "additionalProperties": false
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/overview/entitlements": {
+      "get": {
+        "operationId": "listEntitlementsOverview",
+        "summary": "List the organization's grants with each holder and what each opens",
+        "tags": [
+          "Reporting"
+        ],
+        "description": "Requires `access:read` and `people:read`. Each grant carries its holder as `person` and what it opens as `target`; the target's title is null when the caller cannot read that product or bundle. An invited holder shows only the email of the organization's invite. Searched by holder name or email and target title, filtered by holder, product, bundle, status, source and type, and sorted by grant date, expiry, status, source, holder name or email and title. The grants themselves are on listEntitlements. 400 for an unknown sort.",
+        "parameters": [
+          {
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "page",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "in": "query",
+            "name": "pageSize",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "search",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "grantedAt",
+                "-grantedAt",
+                "expiresAt",
+                "-expiresAt",
+                "status",
+                "-status",
+                "source",
+                "-source",
+                "name",
+                "-name",
+                "email",
+                "-email",
+                "title",
+                "-title"
+              ]
+            },
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "description": "Sort field, `-` for descending. Defaults to `-grantedAt`. `name` and `email` sort the holder, people without a name last; `title` sorts what the grant opens, products the caller cannot read last."
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "expired",
+                    "revoked"
+                  ]
+                },
+                {
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "expired",
+                      "revoked"
+                    ]
+                  }
+                }
+              ]
+            },
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "description": "Repeat the parameter for several, e.g. `status=active&status=expired`"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                }
+              ]
+            },
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "description": "Repeat the parameter for several, e.g. `source=manual&source=import`"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "orgUserId",
+            "required": false,
+            "description": "Only this person's grants."
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "contentId",
+            "required": false,
+            "description": "Only the grants made directly to this product. A grant to a bundle names `bundleId`."
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "bundleId",
+            "required": false,
+            "description": "Only the grants to this bundle."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "course",
+                "download",
+                "community",
+                "event"
+              ]
+            },
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "description": "Only the grants made directly to this kind of product."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "orgId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "orgUserId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "bundleId": {
+                            "nullable": true,
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "contentId": {
+                            "nullable": true,
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "active",
+                              "revoked"
+                            ]
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "grantedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "expiresAt": {
+                            "nullable": true,
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "revokedAt": {
+                            "nullable": true,
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "person": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "firstName": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "lastName": {
+                                "nullable": true,
+                                "type": "string"
+                              },
+                              "email": {
+                                "nullable": true,
+                                "type": "string",
+                                "format": "email",
+                                "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
+                              },
+                              "image": {
+                                "nullable": true,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "firstName",
+                              "lastName",
+                              "email",
+                              "image"
+                            ],
+                            "additionalProperties": false,
+                            "description": "The holder. An invited holder shows only the email of the organization's invite."
+                          },
+                          "target": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": [
+                                  "course",
+                                  "download",
+                                  "community",
+                                  "event",
+                                  "bundle"
+                                ]
+                              },
+                              "id": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "title": {
+                                "nullable": true,
+                                "description": "Null when the caller cannot read the product or bundle.",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "id",
+                              "title"
+                            ],
+                            "additionalProperties": false,
+                            "description": "What the grant opens."
+                          }
+                        },
+                        "required": [
+                          "orgId",
+                          "id",
+                          "orgUserId",
+                          "bundleId",
+                          "contentId",
+                          "status",
+                          "source",
+                          "grantedAt",
+                          "expiresAt",
+                          "revokedAt",
+                          "createdAt",
+                          "updatedAt",
+                          "person",
+                          "target"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }

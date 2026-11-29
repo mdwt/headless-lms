@@ -15,8 +15,6 @@ export type {
   EntitlementsService,
   EntitlementsRepository,
   GrantKey,
-  GrantListRow,
-  GrantsQuery,
   GrantTarget,
   InsertSpaceMemberInput,
   OpenableSpace,

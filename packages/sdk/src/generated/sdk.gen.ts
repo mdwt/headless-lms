@@ -359,6 +359,8 @@ import type {
   ListDownloadsErrors,
   ListDownloadsResponses,
   ListEntitlementsErrors,
+  ListEntitlementsOverviewErrors,
+  ListEntitlementsOverviewResponses,
   ListEntitlementsResponses,
   ListEventAssetsErrors,
   ListEventAssetsResponses,
@@ -6622,6 +6624,77 @@ export class Reporting {
   }
 
   /**
+   * List the organization's grants with each holder and what each opens
+   *
+   * Requires `access:read` and `people:read`. Each grant carries its holder as `person` and what it opens as `target`; the target's title is null when the caller cannot read that product or bundle. An invited holder shows only the email of the organization's invite. Searched by holder name or email and target title, filtered by holder, product, bundle, status, source and type, and sorted by grant date, expiry, status, source, holder name or email and title. The grants themselves are on listEntitlements. 400 for an unknown sort.
+   */
+  public static listEntitlementsOverview<ThrowOnError extends boolean = false>(
+    parameters?: {
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      sort?:
+        | "grantedAt"
+        | "-grantedAt"
+        | "expiresAt"
+        | "-expiresAt"
+        | "status"
+        | "-status"
+        | "source"
+        | "-source"
+        | "name"
+        | "-name"
+        | "email"
+        | "-email"
+        | "title"
+        | "-title";
+      status?: "active" | "expired" | "revoked" | Array<"active" | "expired" | "revoked">;
+      source?: string | Array<string>;
+      orgUserId?: string;
+      contentId?: string;
+      bundleId?: string;
+      type?: "course" | "download" | "community" | "event";
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<
+    ListEntitlementsOverviewResponses,
+    ListEntitlementsOverviewErrors,
+    ThrowOnError,
+    "data"
+  > {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "sort" },
+            { in: "query", key: "status" },
+            { in: "query", key: "source" },
+            { in: "query", key: "orgUserId" },
+            { in: "query", key: "contentId" },
+            { in: "query", key: "bundleId" },
+            { in: "query", key: "type" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).get<
+      ListEntitlementsOverviewResponses,
+      ListEntitlementsOverviewErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/overview/entitlements",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
    * Completion and engagement stats for a course
    *
    * Requires `progress:read` on the course. How many learners started and completed it, their average progress and each activity. The learners per grant status are on getCourseSummary.
@@ -11146,13 +11219,12 @@ export class Entitlements {
   /**
    * List entitlements
    *
-   * Requires one of `access:read`, `progress:read`. `access:read` lists every grant, or the grants of the product `contentId` names; `progress:read` on a course lists that course's grants when `contentId` names it. Each grant carries its holder as `person` and what it opens as `target`. Holder names and email need `people:read`, or `progress:read` on the course; an invited holder shows only the email of the organization's invite. The target's title is null when the caller cannot read that product or bundle. Searched by holder name or email and target title. 400 for an unknown sort.
+   * Requires `access:read`. The grants as they are stored, filtered by holder, product, bundle, status and source. `contentId` matches the grants made directly to the product; a grant to a bundle names `bundleId`. Each holder's name and what each grant opens are on listEntitlementsOverview. 400 for an unknown sort.
    */
   public static listEntitlements<ThrowOnError extends boolean = false>(
     parameters?: {
       page?: number;
       pageSize?: number;
-      search?: string;
       sort?:
         | "grantedAt"
         | "-grantedAt"
@@ -11161,18 +11233,12 @@ export class Entitlements {
         | "status"
         | "-status"
         | "source"
-        | "-source"
-        | "name"
-        | "-name"
-        | "email"
-        | "-email"
-        | "title"
-        | "-title";
+        | "-source";
       status?: "active" | "expired" | "revoked" | Array<"active" | "expired" | "revoked">;
       source?: string | Array<string>;
       orgUserId?: string;
       contentId?: string;
-      type?: "course" | "download" | "community" | "event";
+      bundleId?: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListEntitlementsResponses, ListEntitlementsErrors, ThrowOnError, "data"> {
@@ -11183,13 +11249,12 @@ export class Entitlements {
           args: [
             { in: "query", key: "page" },
             { in: "query", key: "pageSize" },
-            { in: "query", key: "search" },
             { in: "query", key: "sort" },
             { in: "query", key: "status" },
             { in: "query", key: "source" },
             { in: "query", key: "orgUserId" },
             { in: "query", key: "contentId" },
-            { in: "query", key: "type" },
+            { in: "query", key: "bundleId" },
           ],
         },
       ],

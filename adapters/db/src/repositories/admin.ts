@@ -12,6 +12,8 @@ import type {
   CourseLearnersQuery,
   DownloadFileTotals,
   EnrollmentPoint,
+  EntitlementOverviewRecord,
+  EntitlementOverviewRepoQuery,
   EventAnalytics,
   LearnerGrantStatus,
   OverviewStats,
@@ -43,6 +45,7 @@ import { activityPublished } from "./activity-published.js";
 import { grantOpensItem } from "./reporting-access.js";
 import { eventAnalyticsFigures, upcomingEventCount } from "./event-reports.js";
 import { courseLearnerPage, learnerGrantRows } from "./course-learners.js";
+import { entitlementOverview } from "./entitlement-overview.js";
 
 export class DrizzleAdminRepository implements AdminReportRepository {
   constructor(
@@ -277,6 +280,13 @@ export class DrizzleAdminRepository implements AdminReportRepository {
     query: CourseLearnersQuery,
   ): Promise<Page<CourseLearner> | null> {
     return courseLearnerPage(this.db, orgId, courseId, query);
+  }
+
+  entitlements(
+    orgId: string,
+    query: EntitlementOverviewRepoQuery,
+  ): Promise<Page<EntitlementOverviewRecord>> {
+    return entitlementOverview(this.db, orgId, query);
   }
 
   async downloadAccessCount(orgId: string, downloadId: string): Promise<number | null> {

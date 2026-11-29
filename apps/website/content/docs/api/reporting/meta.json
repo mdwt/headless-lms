@@ -6,6 +6,7 @@
     "getStudentAnalytics",
     "getOverview",
     "getEnrollmentSeries",
+    "listEntitlementsOverview",
     "getCourseAnalytics",
     "getCourseEnrollmentSeries",
     "listCourseLearners",

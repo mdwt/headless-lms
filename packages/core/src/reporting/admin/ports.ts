@@ -1,14 +1,20 @@
 // reporting/admin — ports.
 import type { Actor } from '../../shared/actor.js';
 import type { ReadyFile } from '../../assets/index.js';
+import type { ReadScope } from '../../organizations/index.js';
 import type {
   DownloadAsset,
   DownloadFile,
+  Entitlement,
   EventAsset,
   EventFile,
   LinkedFilesQuery,
+  OrgUserProfile,
 } from '../../types/index.js';
 import type {
+  EntitlementOverviewQuery,
+  EntitlementOverviewRow,
+  EntitlementTarget,
   CommunityAnalytics,
   CommunityModerationCounts,
   CommunitySummary,
@@ -39,6 +45,10 @@ export interface AdminReportService {
     query: CourseLearnersQuery,
     actor: Actor,
   ): Promise<Page<CourseLearner>>;
+  entitlements(
+    query: EntitlementOverviewQuery,
+    actor: Actor,
+  ): Promise<Page<EntitlementOverviewRow>>;
   downloadSummary(downloadId: string, actor: Actor): Promise<DownloadSummary>;
   downloadFiles(
     downloadId: string,
@@ -60,6 +70,13 @@ export interface ModerationCountsReader {
   moderationCounts(communityId: string, actor: Actor): Promise<CommunityModerationCounts | null>;
 }
 
+export type EntitlementOverviewRepoQuery = EntitlementOverviewQuery & { readable: ReadScope };
+
+export interface EntitlementOverviewRecord extends Entitlement {
+  target: Omit<EntitlementTarget, 'title'> & { title: string };
+  profile: OrgUserProfile;
+}
+
 export interface AdminReportRepository {
   overview(orgId: string): Promise<OverviewStats>;
   enrollments(orgId: string, days: number): Promise<EnrollmentPoint[]>;
@@ -78,6 +95,10 @@ export interface AdminReportRepository {
     courseId: string,
     query: CourseLearnersQuery,
   ): Promise<Page<CourseLearner> | null>;
+  entitlements(
+    orgId: string,
+    query: EntitlementOverviewRepoQuery,
+  ): Promise<Page<EntitlementOverviewRecord>>;
   downloadAccessCount(orgId: string, downloadId: string): Promise<number | null>;
   downloadFileTotals(orgId: string, downloadId: string): Promise<DownloadFileTotals | null>;
   downloadFiles(

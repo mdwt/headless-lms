@@ -27177,9 +27177,8 @@ export type ListEntitlementsData = {
   query?: {
     page?: number;
     pageSize?: number;
-    search?: string;
     /**
-     * Sort field, `-` for descending. Defaults to `-grantedAt`. `name` and `email` sort the holder, people without a name last; `title` sorts what the grant opens, products the caller cannot read last.
+     * Sort field, `-` for descending. Defaults to `-grantedAt`.
      */
     sort?:
       | "grantedAt"
@@ -27189,13 +27188,7 @@ export type ListEntitlementsData = {
       | "status"
       | "-status"
       | "source"
-      | "-source"
-      | "name"
-      | "-name"
-      | "email"
-      | "-email"
-      | "title"
-      | "-title";
+      | "-source";
     /**
      * Repeat the parameter for several, e.g. `status=active&status=expired`
      */
@@ -27204,9 +27197,18 @@ export type ListEntitlementsData = {
      * Repeat the parameter for several, e.g. `source=manual&source=import`
      */
     source?: string | Array<string>;
+    /**
+     * Only this person's grants.
+     */
     orgUserId?: string;
+    /**
+     * Only the grants made directly to this product. A grant to a bundle names `bundleId`.
+     */
     contentId?: string;
-    type?: "course" | "download" | "community" | "event";
+    /**
+     * Only the grants to this bundle.
+     */
+    bundleId?: string;
   };
   url: "/api/entitlements";
 };
@@ -27273,24 +27275,6 @@ export type ListEntitlementsResponses = {
       revokedAt: string | null;
       createdAt: string;
       updatedAt: string;
-      /**
-       * The holder. Name and email are null without `people:read`, or `progress:read` on the course.
-       */
-      person: {
-        id: string;
-        firstName: string | null;
-        lastName: string | null;
-        email: string | null;
-        image: string | null;
-      };
-      target: {
-        type: "course" | "download" | "community" | "event" | "bundle";
-        id: string;
-        /**
-         * Null when the caller cannot read the product or bundle.
-         */
-        title: string | null;
-      };
     }>;
     total: number;
     page: number;
@@ -28954,6 +28938,153 @@ export type GetEnrollmentSeriesResponses = {
 
 export type GetEnrollmentSeriesResponse =
   GetEnrollmentSeriesResponses[keyof GetEnrollmentSeriesResponses];
+
+export type ListEntitlementsOverviewData = {
+  body?: never;
+  path?: never;
+  query?: {
+    page?: number;
+    pageSize?: number;
+    search?: string;
+    /**
+     * Sort field, `-` for descending. Defaults to `-grantedAt`. `name` and `email` sort the holder, people without a name last; `title` sorts what the grant opens, products the caller cannot read last.
+     */
+    sort?:
+      | "grantedAt"
+      | "-grantedAt"
+      | "expiresAt"
+      | "-expiresAt"
+      | "status"
+      | "-status"
+      | "source"
+      | "-source"
+      | "name"
+      | "-name"
+      | "email"
+      | "-email"
+      | "title"
+      | "-title";
+    /**
+     * Repeat the parameter for several, e.g. `status=active&status=expired`
+     */
+    status?: "active" | "expired" | "revoked" | Array<"active" | "expired" | "revoked">;
+    /**
+     * Repeat the parameter for several, e.g. `source=manual&source=import`
+     */
+    source?: string | Array<string>;
+    /**
+     * Only this person's grants.
+     */
+    orgUserId?: string;
+    /**
+     * Only the grants made directly to this product. A grant to a bundle names `bundleId`.
+     */
+    contentId?: string;
+    /**
+     * Only the grants to this bundle.
+     */
+    bundleId?: string;
+    /**
+     * Only the grants made directly to this kind of product.
+     */
+    type?: "course" | "download" | "community" | "event";
+  };
+  url: "/api/overview/entitlements";
+};
+
+export type ListEntitlementsOverviewErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type ListEntitlementsOverviewError =
+  ListEntitlementsOverviewErrors[keyof ListEntitlementsOverviewErrors];
+
+export type ListEntitlementsOverviewResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    rows: Array<{
+      orgId: string;
+      id: string;
+      orgUserId: string;
+      bundleId: string | null;
+      contentId: string | null;
+      status: "active" | "revoked";
+      source: string;
+      grantedAt: string;
+      expiresAt: string | null;
+      revokedAt: string | null;
+      createdAt: string;
+      updatedAt: string;
+      /**
+       * The holder. An invited holder shows only the email of the organization's invite.
+       */
+      person: {
+        id: string;
+        firstName: string | null;
+        lastName: string | null;
+        email: string | null;
+        image: string | null;
+      };
+      /**
+       * What the grant opens.
+       */
+      target: {
+        type: "course" | "download" | "community" | "event" | "bundle";
+        id: string;
+        /**
+         * Null when the caller cannot read the product or bundle.
+         */
+        title: string | null;
+      };
+    }>;
+    total: number;
+    page: number;
+    pageSize: number;
+  };
+};
+
+export type ListEntitlementsOverviewResponse =
+  ListEntitlementsOverviewResponses[keyof ListEntitlementsOverviewResponses];
 
 export type GetCourseAnalyticsData = {
   body?: never;

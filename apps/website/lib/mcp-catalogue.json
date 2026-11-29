@@ -2055,7 +2055,7 @@
     {
       "name": "list_access",
       "title": "List access",
-      "description": "Who has access to what. Filter by student (orgUserId), content, type or status.",
+      "description": "The access grants as they are stored. Filter by student (orgUserId), product (contentId, direct grants only), bundle (bundleId), status or source.",
       "group": "Students, access and analytics",
       "kind": "read",
       "idempotent": true,
@@ -2074,16 +2074,10 @@
           "description": null
         },
         {
-          "name": "search",
-          "type": "string",
-          "required": false,
-          "description": null
-        },
-        {
           "name": "sort",
-          "type": "\"grantedAt\" | \"-grantedAt\" | \"expiresAt\" | \"-expiresAt\" | \"status\" | \"-status\" | \"source\" | \"-source\" | \"name\" | \"-name\" | \"email\" | \"-email\" | \"title\" | \"-title\"",
+          "type": "\"grantedAt\" | \"-grantedAt\" | \"expiresAt\" | \"-expiresAt\" | \"status\" | \"-status\" | \"source\" | \"-source\"",
           "required": false,
-          "description": "Sort field, `-` for descending. Defaults to `-grantedAt`. `name` and `email` sort the holder, people without a name last; `title` sorts what the grant opens, products the caller cannot read last."
+          "description": "Sort field, `-` for descending. Defaults to `-grantedAt`."
         },
         {
           "name": "status",
@@ -2101,19 +2095,19 @@
           "name": "orgUserId",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "Only this person's grants."
         },
         {
           "name": "contentId",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "Only the grants made directly to this product. A grant to a bundle names `bundleId`."
         },
         {
-          "name": "type",
-          "type": "\"course\" | \"download\" | \"community\" | \"event\"",
+          "name": "bundleId",
+          "type": "string",
           "required": false,
-          "description": null
+          "description": "Only the grants to this bundle."
         }
       ]
     },

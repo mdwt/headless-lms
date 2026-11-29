@@ -37,7 +37,7 @@ export const DEFAULT_ROLES: readonly RoleDefinition[] = [
     key: 'instructor',
     name: 'Instructor',
     description:
-      'Teaches courses: edits and publishes them, moderates lesson comments and sees learners.',
+      'Teaches courses: edits and publishes them, moderates lesson comments and sees their progress.',
     levels: ['org', 'course'],
     team: true,
     permissions: [

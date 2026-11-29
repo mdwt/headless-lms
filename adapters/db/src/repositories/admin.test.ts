@@ -55,3 +55,40 @@ describe("DrizzleAdminRepository course learners", () => {
     expect(params).toContain("%ada%");
   });
 });
+
+describe("DrizzleAdminRepository entitlement overview", () => {
+  it("reads the page of grants, with each holder and what each grant opens, in one statement", async () => {
+    const { repo, statements } = capture();
+    const scope = { org: false, content: ["evn_1"] };
+    await repo.entitlements("org1", {
+      page: 2,
+      pageSize: 20,
+      search: "ada",
+      type: "event",
+      sort: "title",
+      readable: { course: scope, download: scope, community: scope, event: scope, bundle: false },
+    });
+    expect(statements).toHaveLength(1);
+    const { text, params } = statements[0]!;
+    expect(text).toMatch(/from \(select count\(\*\)::int as total from listed\) counted/);
+    for (const table of [
+      "entitlements",
+      "content_items",
+      "courses",
+      "downloads",
+      "communities",
+      "events",
+      "bundles",
+      "org_users",
+      "users",
+      "user_profiles",
+      "ba_user",
+      "invites",
+    ]) {
+      expect(text).toMatch(new RegExp(`\\b"?${table}"?\\b`));
+    }
+    expect(text).toMatch(/limit \$\d+ offset \$\d+/);
+    expect(params).toContain("%ada%");
+    expect(params).toContainEqual(["evn_1"]);
+  });
+});

@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { contentTypeSchema, eventAttendeeSourceSchema } from './content.js';
-import { personSchema } from './person.js';
 import { idSchema, sortSchema } from './shared.js';
 
 export const entitlementStatusSchema = z.enum(['active', 'revoked']);
@@ -25,51 +24,19 @@ export const entitlementSchema = z
 export type Entitlement = z.output<typeof entitlementSchema>;
 export type EntitlementInput = z.input<typeof entitlementSchema>;
 
-export const entitlementTargetSchema = z
-  .object({
-    type: z.enum([...contentTypeSchema.options, 'bundle']),
-    id: idSchema,
-    title: z
-      .string()
-      .nullable()
-      .describe('Null when the caller cannot read the product or bundle.'),
-  })
-  .strict();
-export type EntitlementTarget = z.output<typeof entitlementTargetSchema>;
-
-export const entitlementListItemSchema = entitlementSchema
-  .extend({
-    person: personSchema.describe(
-      'The holder. Name and email are null without `people:read`, or `progress:read` on the course.',
-    ),
-    target: entitlementTargetSchema,
-  })
-  .strict();
-export type EntitlementListItem = z.output<typeof entitlementListItemSchema>;
-
-export const entitlementSortSchema = sortSchema([
-  'grantedAt',
-  'expiresAt',
-  'status',
-  'source',
-  'name',
-  'email',
-  'title',
-]);
+export const entitlementSortSchema = sortSchema(['grantedAt', 'expiresAt', 'status', 'source']);
 export type EntitlementSort = z.infer<typeof entitlementSortSchema>;
 
 export const entitlementsQuerySchema = z
   .object({
     page: z.number().int().min(1),
     pageSize: z.number().int().min(1),
-    search: z.string().optional(),
     sort: entitlementSortSchema.optional(),
     status: z.array(z.enum(['active', 'expired', 'revoked'])).optional(),
     source: z.array(z.string()).optional(),
     orgUserId: idSchema.optional(),
     contentId: idSchema.optional(),
     bundleId: idSchema.optional(),
-    type: contentTypeSchema.optional(),
   })
   .strict();
 export type EntitlementsQuery = z.infer<typeof entitlementsQuerySchema>;

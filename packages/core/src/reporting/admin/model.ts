@@ -1,5 +1,5 @@
 // reporting/admin — read models for the admin app. Framework-free.
-import type { OrgUserProfile } from '../../types/index.js';
+import type { ContentType, Entitlement, OrgUserProfile, Person } from '../../types/index.js';
 import type { SortKey } from '../../types/schemas/shared.js';
 
 export type { EventAnalytics } from '../../types/index.js';
@@ -37,6 +37,42 @@ export interface CourseLearnersQuery {
   search?: string | undefined;
   status?: LearnerGrantStatus | undefined;
   sort?: CourseLearnerSort | undefined;
+}
+
+export interface EntitlementTarget {
+  type: ContentType | 'bundle';
+  id: string;
+  /** Null when the caller cannot read the product or bundle. */
+  title: string | null;
+}
+
+export interface EntitlementOverviewRow extends Entitlement {
+  person: Person;
+  target: EntitlementTarget;
+}
+
+export const ENTITLEMENT_OVERVIEW_SORTS = [
+  'grantedAt',
+  'expiresAt',
+  'status',
+  'source',
+  'name',
+  'email',
+  'title',
+] as const;
+export type EntitlementOverviewSort = SortKey<(typeof ENTITLEMENT_OVERVIEW_SORTS)[number]>;
+
+export interface EntitlementOverviewQuery {
+  page: number;
+  pageSize: number;
+  search?: string | undefined;
+  sort?: EntitlementOverviewSort | undefined;
+  status?: LearnerGrantStatus[] | undefined;
+  source?: string[] | undefined;
+  orgUserId?: string | undefined;
+  contentId?: string | undefined;
+  bundleId?: string | undefined;
+  type?: ContentType | undefined;
 }
 
 export interface SpacePostCount {

@@ -9,7 +9,6 @@ import type {
   AdminEventAttendee,
   ContentType,
   Entitlement,
-  EntitlementListItem,
   EntitlementsQuery,
   EventAttendeesQuery,
   MemberEventAttendeesQuery,
@@ -41,7 +40,6 @@ import type {
   ContentReader,
 } from './ports.js';
 import type { Actor } from '../shared/actor.js';
-import { readScopeOf, readsContent } from '../organizations/index.js';
 import { UNNAMED_MEMBER } from '../identity/index.js';
 import type { FileUrls } from '../assets/index.js';
 import type { EventAttendee, OrgUserProfile } from '../types/index.js';
@@ -51,10 +49,6 @@ import { ConflictError, ForbiddenError, NotFoundError } from '../shared/errors.j
 import { parseSort } from '../types/schemas/shared.js';
 import { entitlementEvents } from './events.js';
 import { opensSpace, seesSpace } from './rules.js';
-
-function readsTarget(actor: Actor, type: ContentType | 'bundle', id: string): boolean {
-  return readsContent(actor.permissions, type, id);
-}
 
 const ENDING_SOON_MS = 7 * 24 * 60 * 60 * 1000;
 const NOTICE_BATCH_SIZE = 100;
@@ -98,47 +92,9 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     this.logger = params.logger ?? noopLogger;
   }
 
-  async list(query: EntitlementsQuery, actor: Actor): Promise<Page<EntitlementListItem>> {
-    const orgId = actor.orgId;
-    const contentId = query.contentId;
-    const learnersOf = async () =>
-      contentId !== undefined &&
-      actor.permissions.has('progress:read', contentId) &&
-      (await this.content.contentTypeOf(orgId, contentId)) === 'course';
-    const reader = actor.permissions.has('access:read');
-    const learners = reader && actor.permissions.has('people:read') ? false : await learnersOf();
-    if (!reader) {
-      if (!learners) {
-        this.logger.warn('entitlements list refused', {
-          orgId,
-          actorId: actor.id,
-          contentId: contentId ?? null,
-        });
-        throw new ForbiddenError(
-          contentId === undefined
-            ? 'You need access:read'
-            : 'You need access:read, or progress:read on this course, to see who holds it',
-        );
-      }
-    }
-    const people = actor.permissions.has('people:read') || learners;
-    const page = await this.repo.list(orgId, {
-      ...query,
-      people,
-      readable: readScopeOf(actor.permissions),
-    });
-    return {
-      ...page,
-      rows: page.rows.map(({ target, profile, ...grant }) => ({
-        ...grant,
-        person: personOf(grant.orgUserId, people ? profile : undefined),
-        target: {
-          type: target.type,
-          id: target.id,
-          title: readsTarget(actor, target.type, target.id) ? target.title : null,
-        },
-      })),
-    };
+  async list(query: EntitlementsQuery, actor: Actor): Promise<Page<Entitlement>> {
+    actor.permissions.require('access:read');
+    return this.repo.list(actor.orgId, query);
   }
 
   async listEventAttendees(

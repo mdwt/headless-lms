@@ -58,7 +58,7 @@ import type {
   ListCoursesResponse,
   ListDownloadAssetsResponse,
   ListDownloadsResponse,
-  ListEntitlementsResponse,
+  ListEntitlementsOverviewResponse,
   ListEventAssetsResponse,
   ListEventAttendeesResponse,
   ListEventsResponse,
@@ -166,7 +166,7 @@ export type Student = GetStudentResponse;
 /** An entitlement as the API stores and returns it from a grant or a revoke. */
 export type EntitlementRecord = GrantEntitlementResponse;
 
-export type EntitlementGrant = ListEntitlementsResponse["rows"][number];
+export type EntitlementGrant = ListEntitlementsOverviewResponse["rows"][number];
 /** active|expired|revoked — `expired` is derived client-side from `expiresAt`. */
 export type EntitlementStatus = EntitlementGrant["status"] | "expired";
 
@@ -227,7 +227,7 @@ export type CoursesPage = ListCoursesResponse;
 export type DownloadsPage = ListDownloadsResponse;
 export type BundlesPage = ListBundlesResponse;
 export type StudentsPage = ListStudentsResponse;
-export type EntitlementsPage = ListEntitlementsResponse;
+export type EntitlementsPage = ListEntitlementsOverviewResponse;
 export type MembersPage = ListTeamResponse;
 export type AssetsPage = ListAssetsResponse;
 

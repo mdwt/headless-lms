@@ -3,7 +3,6 @@ import type {
   AdminEventAttendee,
   ContentType,
   Entitlement,
-  EntitlementListItem,
   EventAttendeePerson,
   EventAttendeesQuery,
   MemberEventAttendeesQuery,
@@ -19,7 +18,7 @@ import type {
 } from './model.js';
 import type { OutboxAppender, UnitOfWork } from '../shared/ports.js';
 import type { CommunityWithBundles, ContentServicePort, Event, Space } from '../content/index.js';
-import type { ReadScope, RoleKeys } from '../organizations/index.js';
+import type { RoleKeys } from '../organizations/index.js';
 import type { Actor } from '../shared/actor.js';
 import type { EventAttendee, OrgUserProfile, Permission, Person } from '../types/index.js';
 
@@ -89,13 +88,6 @@ export interface ContentReader extends Pick<
   getSpace(spaceId: string, actor: Actor): Promise<Space | null>;
   listSpaces(communityId: string, actor: Actor): Promise<Space[]>;
   getEvent(eventId: string, actor: Actor): Promise<Event>;
-}
-
-export type GrantsQuery = EntitlementsQuery & { people: boolean; readable: ReadScope };
-
-export interface GrantListRow extends Entitlement {
-  target: { type: ContentType | 'bundle'; id: string; title: string };
-  profile: OrgUserProfile;
 }
 
 export interface SpaceOpenerRoles {
@@ -181,7 +173,7 @@ export interface InsertSpaceMemberInput {
 
 // Inbound port (use cases the service exposes).
 export interface EntitlementsService extends CommunityAccessReader {
-  list(query: EntitlementsQuery, actor: Actor): Promise<Page<EntitlementListItem>>;
+  list(query: EntitlementsQuery, actor: Actor): Promise<Page<Entitlement>>;
   listEventAttendees(
     eventId: string,
     query: EventAttendeesQuery,
@@ -264,7 +256,7 @@ export interface EntitlementsService extends CommunityAccessReader {
 
 // Outbound port (persistence contract the repository fulfils).
 export interface EntitlementsRepository {
-  list(orgId: string, query: GrantsQuery): Promise<Page<GrantListRow>>;
+  list(orgId: string, query: EntitlementsQuery): Promise<Page<Entitlement>>;
   eventAttendees(
     orgId: string,
     eventId: string,

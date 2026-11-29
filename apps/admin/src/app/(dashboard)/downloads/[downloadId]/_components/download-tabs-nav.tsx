@@ -13,18 +13,35 @@ import { cn } from "@/lib/utils";
 // table and API, but the visible label is "Files" — the word an author
 // expects. Styled to match the shadcn Tabs (underlined active tab) but backed
 // by real navigation, so tabs are deep-linkable and each server-renders its
-// own data.
-const TABS: { segment: string; label: string; icon: LucideIcon; needs: Permission[] }[] = [
+// own data. A tab shows for any of its `needs`, or, with `all`, only for every
+// one of them.
+const TABS: {
+  segment: string;
+  label: string;
+  icon: LucideIcon;
+  needs: Permission[];
+  all?: true;
+}[] = [
   { segment: "assets", label: "Files", icon: FileText, needs: ["downloads:read"] },
   { segment: "details", label: "Details", icon: Settings2, needs: ["downloads:write"] },
-  { segment: "access", label: "Access", icon: KeyRound, needs: ["access:read"] },
+  {
+    segment: "access",
+    label: "Access",
+    icon: KeyRound,
+    needs: ["access:read", "people:read"],
+    all: true,
+  },
   { segment: "people", label: "People", icon: UserCog, needs: ["people:read"] },
 ];
 
 export function DownloadTabsNav({ downloadId }: { downloadId: string }) {
   const pathname = usePathname();
   const permissions = usePermissions();
-  const tabs = TABS.filter((tab) => permissions.hasAny(tab.needs, downloadId));
+  const tabs = TABS.filter((tab) =>
+    tab.all
+      ? tab.needs.every((permission) => permissions.has(permission, downloadId))
+      : permissions.hasAny(tab.needs, downloadId),
+  );
   const base = `/downloads/${downloadId}`;
 
   return (

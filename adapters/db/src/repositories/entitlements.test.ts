@@ -225,10 +225,10 @@ describe("community access", () => {
   });
 });
 
-describe("tables read", () => {
-  const notEntitlements =
-    /\b(communities|content_items|bundle_items|bundles|courses|downloads|events|spaces|org_users|users|user_profiles|ba_user|content_access)\b/;
+const notEntitlements =
+  /\b(communities|content_items|bundle_items|bundles|courses|downloads|events|spaces|org_users|users|user_profiles|ba_user|content_access)\b/;
 
+describe("tables read", () => {
   it("reads only entitlements, space members and the notice ledgers in every statement", async () => {
     const { repo, queries } = capturingDb([]);
     const targets = ["cmy_1", "bnd_1"];
@@ -238,6 +238,7 @@ describe("tables read", () => {
       .catch(() => undefined);
     await repo.lockGrant("org-1", { orgUserId: "ou_1", bundleId: "bnd_1" });
     await repo.revoke("org-1", "ent_1");
+    await repo.list("org-1", { page: 1, pageSize: 20 });
     await repo.listGrantTargets("org-1", "ou_1");
     await repo.holdsAnyGrant("org-1", "ou_1");
     await repo.accessAmong("org-1", targets, "spc_1", ["ou_1"]);
@@ -329,27 +330,28 @@ describe("grants to an event", () => {
     expect(queries[0]!.values).toEqual(["entitlements:org-1:evn_1"]);
   });
 
-  it("lists grants in one statement that joins the holder and the product and counts the matches", async () => {
+  it("lists grants from entitlements alone, filtered and sorted on its own columns", async () => {
     const { repo, queries } = capturingDb();
-    const scope = { org: false, content: ["evn_1"] };
     await repo.list("org-1", {
       page: 2,
       pageSize: 20,
-      search: "ada",
-      type: "event",
-      sort: "title",
-      people: true,
-      readable: { course: scope, download: scope, community: scope, event: scope, bundle: false },
+      sort: "-status",
+      status: ["expired"],
+      source: ["manual"],
+      orgUserId: "ou_1",
+      contentId: "evn_1",
+      bundleId: "bnd_1",
     });
-    expect(queries).toHaveLength(1);
+    expect(queries).toHaveLength(2);
+    for (const { text } of queries) {
+      expect(text).toMatch(/from "entitlements"/);
+      expect(text).not.toMatch(notEntitlements);
+    }
     const [{ text, values }] = queries as [{ text: string; values: unknown[] }];
-    expect(text).toMatch(/count\(\*\)::int as total from listed/);
-    expect(text).toMatch(/join "users" person_user/);
-    expect(text).toMatch(/left join content_items ci/);
-    expect(text).toMatch(/left join bundles b/);
     expect(text).toMatch(/limit \$\d+ offset \$\d+/);
-    expect(values).toContain("%ada%");
-    expect(values).toContainEqual(["evn_1"]);
+    expect(values).toEqual(
+      expect.arrayContaining(["org-1", ["expired"], ["manual"], "ou_1", "evn_1", "bnd_1"]),
+    );
   });
 });
 

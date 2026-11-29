@@ -4,12 +4,11 @@
 import { z } from 'zod';
 import {
   contentTypeSchema,
-  entitlementListItemSchema,
   entitlementSchema,
   entitlementSortSchema,
   idSchema,
 } from '@headless-lms/core/schemas';
-import { anyOf, DateTimeInput, ListQuery, paginated } from './shared.js';
+import { anyOf, DateTimeInput, PageQuery, paginated } from './shared.js';
 
 export const EntitlementStatus = z.enum(['active', 'expired', 'revoked']);
 export type EntitlementStatus = z.infer<typeof EntitlementStatus>;
@@ -29,31 +28,28 @@ export type ContentRef = z.infer<typeof ContentRef>;
 export const Entitlement = entitlementSchema;
 export type Entitlement = z.infer<typeof Entitlement>;
 
-export const EntitlementsQuery = ListQuery.extend({
+export const EntitlementsQuery = PageQuery.extend({
   sort: entitlementSortSchema
     .optional()
-    .describe(
-      'Sort field, `-` for descending. Defaults to `-grantedAt`. `name` and `email` sort the holder, people without a name last; `title` sorts what the grant opens, products the caller cannot read last.',
-    ),
+    .describe('Sort field, `-` for descending. Defaults to `-grantedAt`.'),
   status: anyOf(EntitlementStatus)
     .optional()
     .describe('Repeat the parameter for several, e.g. `status=active&status=expired`'),
   source: anyOf(z.string().min(1).max(100))
     .optional()
     .describe('Repeat the parameter for several, e.g. `source=manual&source=import`'),
-  /** Scope to a single student (used by the student detail view). */
-  orgUserId: z.string().optional(),
-  /** Scope to a single piece of content. */
-  contentId: z.string().optional(),
-  /** Scope to one content type. */
-  type: ContentType.optional(),
+  orgUserId: z.string().optional().describe("Only this person's grants."),
+  contentId: z
+    .string()
+    .optional()
+    .describe(
+      'Only the grants made directly to this product. A grant to a bundle names `bundleId`.',
+    ),
+  bundleId: z.string().optional().describe('Only the grants to this bundle.'),
 });
 export type EntitlementsQuery = z.infer<typeof EntitlementsQuery>;
 
-export const EntitlementListItem = entitlementListItemSchema;
-export type EntitlementListItem = z.infer<typeof EntitlementListItem>;
-
-export const EntitlementsPage = paginated(EntitlementListItem);
+export const EntitlementsPage = paginated(Entitlement);
 export type EntitlementsPage = z.infer<typeof EntitlementsPage>;
 
 /** A grant targets exactly one of: a single content item or a bundle. */

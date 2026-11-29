@@ -41,7 +41,8 @@ export const peopleTools: Tool[] = [
   defineTool({
     name: 'list_access',
     title: 'List access',
-    description: 'Who has access to what. Filter by student (orgUserId), content, type or status.',
+    description:
+      'The access grants as they are stored. Filter by student (orgUserId), product (contentId, direct grants only), bundle (bundleId), status or source.',
     kind: 'read',
     idempotent: true,
     openWorld: false,

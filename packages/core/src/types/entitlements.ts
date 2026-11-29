@@ -1,9 +1,7 @@
 export type {
   EntitlementStatus,
   Entitlement,
-  EntitlementListItem,
   EntitlementSort,
-  EntitlementTarget,
   EntitlementsQuery,
   GrantEntitlementInput,
   GrantSource,

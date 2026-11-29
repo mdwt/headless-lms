@@ -18,7 +18,7 @@ import type {
   ListCourseLearnersData,
   ListCoursesData,
   ListDownloadsData,
-  ListEntitlementsData,
+  ListEntitlementsOverviewData,
   ListEventAttendeesData,
   ListStudentsData,
   ListTeamData,
@@ -59,7 +59,7 @@ export const SORTS = {
   assets: readonly SortKeys<ListAssetsData>[];
   students: readonly SortKeys<ListStudentsData>[];
   team: readonly SortKeys<ListTeamData>[];
-  entitlements: readonly SortKeys<ListEntitlementsData>[];
+  entitlements: readonly SortKeys<ListEntitlementsOverviewData>[];
   comments: readonly SortKeys<ListCommentsData>[];
   learners: readonly SortKeys<ListCourseLearnersData>[];
   communityMembers: readonly SortKeys<ListCommunityMembersData>[];

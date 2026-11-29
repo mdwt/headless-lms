@@ -124,6 +124,7 @@ const REPOSITORY_SCHEMA = [
       "reporting-access.ts",
       "linked-files.ts",
       "course-learners.ts",
+      "entitlement-overview.ts",
     ],
     schema: [
       "organizations",

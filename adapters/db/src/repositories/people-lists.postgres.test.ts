@@ -182,12 +182,11 @@ describe.skipIf(!url)("people lists search, sort and page in one statement on Po
       }))!.rows.map((row) => row.orgUserId),
     grants: async (search?: string, direction: "asc" | "desc" = "asc", page = PAGE) =>
       profiles(
-        await grants.list(org, {
+        await reports.entitlements(org, {
           ...page,
           search,
           contentId: course,
           sort: direction === "desc" ? "-name" : "name",
-          people: true,
           readable: {
             course: everything,
             download: everything,

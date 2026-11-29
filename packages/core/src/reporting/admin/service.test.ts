@@ -1,14 +1,52 @@
 import { describe, expect, it, vi } from 'vitest';
 import { actorWith } from '../../organizations/index.js';
 import { ForbiddenError, NotFoundError } from '../../shared/errors.js';
+import type { OrgUserProfile } from '../../types/index.js';
 import type {
   AdminReportRepository,
   CommentCountsReader,
+  EntitlementOverviewRecord,
   ModerationCountsReader,
 } from './ports.js';
 import { AdminReportServiceImpl } from './service.js';
 
 const PAGE = { page: 1, pageSize: 20 };
+
+const GRANTED = new Date('2026-05-01T09:00:00Z');
+
+function profileOf(id: string, over: Partial<OrgUserProfile> = {}): OrgUserProfile {
+  return {
+    id,
+    status: 'active',
+    firstName: `First ${id}`,
+    lastName: `Last ${id}`,
+    email: `${id}@example.com`,
+    image: null,
+    displayName: null,
+    headline: null,
+    bio: null,
+    imageAssetOrgId: null,
+    imageAssetId: null,
+    ...over,
+  };
+}
+
+const GRANT: EntitlementOverviewRecord = {
+  orgId: 'org_1',
+  id: 'e1',
+  orgUserId: 's1',
+  bundleId: null,
+  contentId: 'c1',
+  status: 'active',
+  source: 'manual',
+  grantedAt: GRANTED,
+  expiresAt: null,
+  revokedAt: null,
+  createdAt: GRANTED,
+  updatedAt: GRANTED,
+  target: { type: 'course', id: 'c1', title: 'Title c1' },
+  profile: profileOf('s1'),
+};
 
 const FILE_ROW = {
   orgId: 'org_1',
@@ -46,6 +84,7 @@ function fakeRepo(): AdminReportRepository {
     courseEnrollments: vi.fn(async () => null),
     courseLearnerCounts: vi.fn(async () => ({ active: 3, expired: 1, revoked: 0 })),
     courseLearners: vi.fn(async () => ({ rows: [], total: 0, ...PAGE })),
+    entitlements: vi.fn(async () => ({ rows: [GRANT], total: 1, ...PAGE })),
     downloadAccessCount: vi.fn(async () => 4),
     downloadFileTotals: vi.fn(async () => ({ files: 2, size: 2048 })),
     downloadFiles: vi.fn(async () => ({ rows: [FILE_ROW], total: 1, ...PAGE })),
@@ -122,6 +161,7 @@ describe('AdminReportService', () => {
       ['courseAnalytics', () => svc.courseAnalytics('crs_1', nobody)],
       ['courseEnrollments', () => svc.courseEnrollments('crs_1', 30, nobody)],
       ['courseSummary', () => svc.courseSummary('crs_1', nobody)],
+      ['entitlements', () => svc.entitlements(PAGE, nobody)],
       ['downloadSummary', () => svc.downloadSummary('dwn_1', nobody)],
       ['downloadFiles', () => svc.downloadFiles('dwn_1', PAGE, nobody)],
       ['eventFiles', () => svc.eventFiles('evn_1', PAGE, nobody)],
@@ -207,6 +247,110 @@ describe('AdminReportService', () => {
     expect(repo.courseLearners).toHaveBeenCalledTimes(1);
     vi.mocked(repo.courseLearners).mockResolvedValue(null);
     await expect(svc.courseLearners('crs_1', PAGE, all)).rejects.toThrow(NotFoundError);
+  });
+
+  it("lists the org's grants only for a caller who reads the grants and the people", async () => {
+    const { svc, repo } = build();
+    for (const org of [['access:read'], ['people:read']] as const) {
+      const caller = actorWith({ orgId: 'org_1', org: [...org] });
+      await expect(svc.entitlements(PAGE, caller)).rejects.toThrow(ForbiddenError);
+    }
+    const instructor = actorWith({
+      orgId: 'org_1',
+      content: { crs_1: ['courses:read', 'progress:read'] },
+    });
+    await expect(svc.entitlements({ ...PAGE, contentId: 'crs_1' }, instructor)).rejects.toThrow(
+      ForbiddenError,
+    );
+    expect(repo.entitlements).not.toHaveBeenCalled();
+  });
+
+  it('carries the holder and what the grant opens, the title only for a reader of the product', async () => {
+    const { svc, repo } = build();
+    vi.mocked(repo.entitlements).mockResolvedValue({
+      rows: [
+        GRANT,
+        {
+          ...GRANT,
+          id: 'e2',
+          contentId: null,
+          bundleId: 'b1',
+          target: { type: 'bundle', id: 'b1', title: 'Title b1' },
+        },
+        { ...GRANT, id: 'e3', orgUserId: 's2', profile: profileOf('s2') },
+      ],
+      total: 3,
+      ...PAGE,
+    });
+    const reader = actorWith({
+      orgId: 'org_1',
+      org: ['access:read', 'people:read', 'courses:read', 'bundles:read'],
+    });
+    const page = await svc.entitlements(PAGE, reader);
+    expect(page.rows.map((row) => [row.id, row.person.firstName, row.target])).toEqual([
+      ['e1', 'First s1', { type: 'course', id: 'c1', title: 'Title c1' }],
+      ['e2', 'First s1', { type: 'bundle', id: 'b1', title: 'Title b1' }],
+      ['e3', 'First s2', { type: 'course', id: 'c1', title: 'Title c1' }],
+    ]);
+    expect(page.rows[0]).not.toHaveProperty('profile');
+    const blind = actorWith({ orgId: 'org_1', org: ['access:read', 'people:read'] });
+    expect((await svc.entitlements(PAGE, blind)).rows.map((row) => row.target.title)).toEqual([
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  it('shows an invited holder by the invite email only', async () => {
+    const { svc, repo } = build();
+    const invited = profileOf('s1', {
+      status: 'invited',
+      firstName: null,
+      lastName: null,
+      email: 'invite@example.com',
+    });
+    vi.mocked(repo.entitlements).mockResolvedValue({
+      rows: [{ ...GRANT, profile: invited }],
+      total: 1,
+      ...PAGE,
+    });
+    const reader = actorWith({ orgId: 'org_1', org: ['access:read', 'people:read'] });
+    const [row] = (await svc.entitlements(PAGE, reader)).rows;
+    expect(row?.person).toEqual({
+      id: 's1',
+      firstName: null,
+      lastName: null,
+      email: 'invite@example.com',
+      image: null,
+    });
+  });
+
+  it('hands search, filters and sort to the one read with the products the caller may read', async () => {
+    const { svc, repo } = build();
+    const reader = actorWith({
+      orgId: 'org_1',
+      org: ['access:read', 'people:read', 'bundles:read'],
+      content: { crs_1: ['courses:read'] },
+    });
+    const query = {
+      ...PAGE,
+      search: 'emma',
+      type: 'event' as const,
+      sort: 'title' as const,
+      status: ['active' as const],
+      orgUserId: 's1',
+    };
+    await svc.entitlements(query, reader);
+    expect(repo.entitlements).toHaveBeenCalledWith('org_1', {
+      ...query,
+      readable: {
+        course: { org: false, content: ['crs_1'] },
+        download: { org: false, content: [] },
+        community: { org: false, content: [] },
+        event: { org: false, content: [] },
+        bundle: true,
+      },
+    });
   });
 
   it('counts the people with access to a download with access:read', async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CourseLearnersQuery } from './course-analytics.js';
 import { CommunityMembersQuery } from './community.js';
-import { EntitlementsQuery } from './entitlements.js';
+import { EntitlementsOverviewQuery } from './dashboard.js';
 import { EventAttendeesQuery } from './events.js';
 import { MembersQuery, RoleHoldersQuery } from './members.js';
 import { StudentsQuery } from './students.js';
@@ -15,8 +15,8 @@ const lists = {
     CourseLearnersQuery,
     ['name', 'email', 'grantedAt', 'lastActivityAt', 'progress'],
   ],
-  listEntitlements: [
-    EntitlementsQuery,
+  listEntitlementsOverview: [
+    EntitlementsOverviewQuery,
     ['grantedAt', 'expiresAt', 'status', 'source', 'name', 'email', 'title'],
   ],
   listTeam: [MembersQuery, ['name', 'email', 'role', 'status', 'joinedAt']],

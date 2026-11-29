@@ -1,16 +1,15 @@
-import { and, asc, eq, gt, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, sql, type SQL } from "drizzle-orm";
+import { parseSort } from "@headless-lms/core/schemas";
 import type { DbExecutor } from "../client.js";
 import type {
   AccessFacts,
   AttendeesPageQuery,
   EventAttendeePerson,
-  GrantListRow,
   EndingGrant,
   EndingGrantKey,
   EntitlementNotice,
   EntitlementsRepository,
   GrantKey,
-  GrantsQuery,
   GrantTarget,
   InsertGrantInput,
   InsertSpaceMemberInput,
@@ -21,6 +20,7 @@ import type { CommunityWithBundles } from "@headless-lms/core/content";
 import type {
   Entitlement,
   EntitlementStatus,
+  EntitlementsQuery,
   Logger,
   Page,
   SpaceMember,
@@ -34,11 +34,7 @@ import {
 } from "../schema/entitlements.js";
 import { grantExpired, grantIsActive, grantUnexpired, oneOf } from "./grant-covers.js";
 import { noopLogger } from "@headless-lms/core/shared/logger";
-import {
-  eventAttendeePersonPage,
-  grantPersonPage,
-  spaceMemberPersonPage,
-} from "./entitlement-lists.js";
+import { eventAttendeePersonPage, spaceMemberPersonPage } from "./entitlement-lists.js";
 import { pgErrorFields, translateDbErrors } from "./pg-errors.js";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 
@@ -125,6 +121,11 @@ interface Row {
   updatedAt: Date;
 }
 
+const grantStatus = sql`case
+  when ${entitlements.status} = 'revoked' then 'revoked'
+  when ${grantExpired()} then 'expired'
+  else 'active' end`;
+
 function toEntitlement(row: Row): Entitlement {
   return {
     orgId: row.orgId,
@@ -148,8 +149,48 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
     private readonly logger: Logger = noopLogger,
   ) {}
 
-  list(orgId: string, query: GrantsQuery): Promise<Page<GrantListRow>> {
-    return grantPersonPage(this.db, orgId, query);
+  async list(orgId: string, query: EntitlementsQuery): Promise<Page<Entitlement>> {
+    const conditions: SQL[] = [eq(entitlements.orgId, orgId)];
+    if (query.status) {
+      conditions.push(sql`${grantStatus} = any(${sql.param(query.status)}::text[])`);
+    }
+    if (query.source) {
+      conditions.push(sql`${entitlements.source} = any(${sql.param(query.source)}::text[])`);
+    }
+    if (query.orgUserId) {
+      conditions.push(eq(entitlements.orgUserId, query.orgUserId));
+    }
+    if (query.contentId) {
+      conditions.push(eq(entitlements.contentId, query.contentId));
+    }
+    if (query.bundleId) {
+      conditions.push(eq(entitlements.bundleId, query.bundleId));
+    }
+    const where = and(...conditions);
+    const { field, direction } = parseSort(query.sort ?? "-grantedAt");
+    const order = direction === "desc" ? desc : asc;
+    const column = {
+      grantedAt: sql`${entitlements.grantedAt}`,
+      expiresAt: sql`${entitlements.expiresAt}`,
+      status: grantStatus,
+      source: sql`${entitlements.source}`,
+    }[field];
+    const [rows, [totalRow]] = await Promise.all([
+      this.db
+        .select(selection)
+        .from(entitlements)
+        .where(where)
+        .orderBy(order(column), order(entitlements.id))
+        .limit(query.pageSize)
+        .offset((query.page - 1) * query.pageSize),
+      this.db.select({ value: count() }).from(entitlements).where(where),
+    ]);
+    return {
+      rows: rows.map(toEntitlement),
+      total: totalRow?.value ?? 0,
+      page: query.page,
+      pageSize: query.pageSize,
+    };
   }
 
   eventAttendees(
