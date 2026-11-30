@@ -192,14 +192,17 @@ flags scope to the community.
 - `comment.reported` — a comment was flagged.
 - `comment.removed` — a comment's body stopped being served; names who removed
   it, so an author's removal and a moderator's are distinguishable.
+- `comment.restored` — a removed comment is served again. It names the comment
+  and who restored it, and carries no mentions.
 - `comment.updated` — a comment was edited; names the people it newly mentions.
 - `comment.reaction.added` — a comment got its first reaction of a kind from a
   person.
 
 Each names the comment, its author, and the activity or post it attaches to. A
 comment on a post also carries the community id. A publish names everyone the
-comment mentions. Later reactions of the same kind and comments state changes
-are not evented.
+comment mentions. A restore carries the comment as published again, with no
+mentions, so mention and reply notifications stay with the original publish.
+Later reactions of the same kind and comments state changes are not evented.
 
 ## Community
 

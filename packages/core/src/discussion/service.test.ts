@@ -407,21 +407,59 @@ function fakeContent(
   };
 }
 
-export function makeService(fake = fakeRepo(), gate = fakeAccess()) {
+type HarnessOptions = {
+  transactional?: boolean;
+  failAppendTypes?: readonly string[];
+};
+
+export function makeService(fake = fakeRepo(), gate = fakeAccess(), options: HarnessOptions = {}) {
   const mentions = mentionStore();
   const { uow: inner, appended } = fakeUow(fake.repo, mentions.repo);
+  const batches: NewDiscussionEvent[][] = [];
   const tx = { open: false };
   const escapes: string[] = [];
-  const uow: DiscussionUnitOfWork = {
-    run: async (fn) => {
-      tx.open = true;
-      try {
-        return await inner.run(fn);
-      } finally {
-        tx.open = false;
+  const uow: DiscussionUnitOfWork = options.transactional
+    ? {
+        run: async (fn) => {
+          tx.open = true;
+          const snapshot = fake.comments.map((comment) => ({ ...comment }));
+          const pending: NewDiscussionEvent[] = [];
+          try {
+            const result = await fn({
+              discussion: discussionRepository(fake.repo, mentions.repo),
+              outbox: {
+                append: async (events) => {
+                  const batch = events as unknown as NewDiscussionEvent[];
+                  pending.push(...batch);
+                  if (batch.some((event) => options.failAppendTypes?.includes(event.type))) {
+                    throw new Error('outbox failed');
+                  }
+                },
+              },
+            });
+            if (pending.length > 0) {
+              batches.push(pending);
+              appended.push(...pending);
+            }
+            return result;
+          } catch (err) {
+            fake.comments.splice(0, fake.comments.length, ...snapshot);
+            throw err;
+          } finally {
+            tx.open = false;
+          }
+        },
       }
-    },
-  };
+    : {
+        run: async (fn) => {
+          tx.open = true;
+          try {
+            return await inner.run(fn);
+          } finally {
+            tx.open = false;
+          }
+        },
+      };
   const outsideTx = <T extends object>(name: string, port: T): T =>
     new Proxy(port, {
       get(target, key, receiver) {
@@ -467,6 +505,7 @@ export function makeService(fake = fakeRepo(), gate = fakeAccess()) {
     settingsRows: rows,
     activitySettings,
     bar: gate.bar,
+    batches,
     ...fake,
   };
 }
@@ -492,8 +531,8 @@ function setActivityComments(
 }
 
 /** A course with discussion switched on, ready to post into. */
-async function openCourse() {
-  const s = makeService();
+async function openCourse(options?: HarnessOptions) {
+  const s = makeService(fakeRepo(), fakeAccess(), options);
   await setSettings(s.settings, 'c1', { enabled: true });
   return s;
 }
@@ -975,6 +1014,92 @@ describe('edit, remove, restore, approve', () => {
     const c = await service.postComment({ activityId: 'a1', parentId: null, body: 'a' }, learner);
     await service.remove(c.id, 'any', staff);
     expect((await service.restore(c.id, 'any', staff)).removedBy).toBeNull();
+  });
+
+  it('writes the restored status and comment.restored in one transaction', async () => {
+    const { service, appended, batches, comments } = await openCourse({ transactional: true });
+    const root = await service.postComment(
+      { activityId: 'a1', parentId: null, body: 'root' },
+      other,
+    );
+    const reply = await service.postComment(
+      { activityId: 'a1', parentId: root.id, body: `thanks <@${staff.id}>` },
+      learner,
+    );
+    await service.remove(reply.id, 'any', staff);
+    const written = appended.length;
+    const committed = batches.length;
+    const restored = await service.restore(reply.id, 'any', staff);
+
+    expect(restored).toMatchObject({ status: 'published', removedBy: null });
+    expect(comments.find((row) => row.id === reply.id)).toMatchObject({
+      status: 'published',
+      removedBy: null,
+    });
+    const events = appended.slice(written);
+    expect(events.map((event) => event.type)).toEqual(['discussion.comment.restored']);
+    expect(events[0]).toMatchObject({
+      type: 'discussion.comment.restored',
+      metadata: { actorId: staff.id },
+      data: {
+        id: reply.id,
+        parentId: root.id,
+        status: 'published',
+        removedBy: null,
+      },
+    });
+    expect(events[0]?.data).not.toHaveProperty('mentionedOrgUserIds');
+    expect(batches.slice(committed)).toEqual([events]);
+    expect(appended.filter((event) => event.type === 'discussion.comment.published')).toEqual([]);
+
+    await service.restore(reply.id, 'any', staff);
+    expect(appended).toHaveLength(written + 1);
+    expect(batches).toHaveLength(committed + 1);
+    expect(comments.find((row) => row.id === reply.id)?.status).toBe('published');
+  });
+
+  it('rolls the status change and comment.restored back together when the append fails', async () => {
+    const { service, appended, comments } = await openCourse({
+      transactional: true,
+      failAppendTypes: ['discussion.comment.restored'],
+    });
+    const c = await service.postComment({ activityId: 'a1', parentId: null, body: 'a' }, learner);
+    await service.remove(c.id, 'any', staff);
+    expect(comments.find((row) => row.id === c.id)).toMatchObject({
+      status: 'removed',
+      removedBy: staff.id,
+    });
+
+    await expect(service.restore(c.id, 'any', staff)).rejects.toThrow('outbox failed');
+
+    expect(comments.find((row) => row.id === c.id)).toMatchObject({
+      status: 'removed',
+      removedBy: staff.id,
+    });
+    expect(appended.map((event) => event.type)).toEqual([
+      'discussion.comment.created',
+      'discussion.comment.removed',
+    ]);
+  });
+
+  it('leaves a comment that is not removed unchanged and emits nothing', async () => {
+    const { service, settings, appended, comments } = await openCourse({ transactional: true });
+    await setSettings(settings, 'c1', { requireReview: true });
+    const held = await service.postComment(
+      { activityId: 'a1', parentId: null, body: 'held' },
+      learner,
+    );
+    const published = await service.postComment(
+      { activityId: 'a1', parentId: null, body: 'from staff' },
+      staff,
+    );
+    const written = appended.length;
+
+    expect((await service.restore(held.id, 'any', staff)).status).toBe('pending');
+    expect((await service.restore(published.id, 'any', staff)).status).toBe('published');
+    expect(comments.find((row) => row.id === held.id)?.status).toBe('pending');
+    expect(comments.find((row) => row.id === published.id)?.status).toBe('published');
+    expect(appended).toHaveLength(written);
   });
 
   it('throws for a comment that does not exist', async () => {
@@ -1900,6 +2025,11 @@ describe('comment mentions on an activity', () => {
     await service.remove(c.id, 'any', staff);
     expect(appended.at(-1)).toMatchObject({
       type: 'discussion.comment.removed',
+      metadata: { actorId: staff.id },
+    });
+    await service.restore(c.id, 'any', staff);
+    expect(appended.at(-1)).toMatchObject({
+      type: 'discussion.comment.restored',
       metadata: { actorId: staff.id },
     });
   });

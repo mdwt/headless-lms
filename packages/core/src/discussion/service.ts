@@ -735,22 +735,28 @@ export class DiscussionServiceImpl implements DiscussionService {
     if (comment.status !== 'removed') {
       return comment;
     }
-    const updated = await this.repo.updateComment(actor.orgId, comment.id, {
-      status: 'published',
-      removedBy: null,
+    const orgId = actor.orgId;
+    const commentId = comment.id;
+    return this.uow.run(async (scope) => {
+      const updated = await scope.discussion.updateComment(orgId, commentId, {
+        status: 'published',
+        removedBy: null,
+      });
+      if (!updated) {
+        // getComment() proved it existed; a null here means it vanished mid-operation.
+        // Roll back rather than emit an event for a transition that didn't happen.
+        throw new NotFoundError('Comment', commentId);
+      }
+      await scope.outbox.append([
+        discussionEvents.commentRestored.make({
+          orgId,
+          data: updated,
+          metadata: { actorId: actor.id },
+        }),
+      ]);
+      this.logger.info('comment restored', { orgId, commentId, actorId: actor.id });
+      return updated;
     });
-    if (!updated) {
-      // getComment() proved it existed; a null here means it vanished mid-write.
-      // Returning the still-removed comment would report success while
-      // handing back the removed row.
-      throw new NotFoundError('Comment', comment.id);
-    }
-    this.logger.info('comment restored', {
-      orgId: actor.orgId,
-      commentId: comment.id,
-      actorId: actor.id,
-    });
-    return updated;
   }
 
   /** Load a comment together with where it sits and the comments config that
