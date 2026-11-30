@@ -69,7 +69,6 @@ Context, command and query are defined in §2. The rules also use these terms.
 9. **A rule that several queries need has one definition.** The context that owns the rule, such as who can open what, exposes it once. No other query re-derives it. There are no database views.
 10. **A query is scoped to one org.** Each org-scoped table in a statement is filtered or joined on its org. A query never returns or joins rows from another org.
 11. **Reporting holds only the queries no context owns.** A query goes to reporting when its figures come from several contexts and none of them is the subject. Reporting owns no tables, and no context imports it. Reporting isn't the only place that reads across contexts, because any context's query may.
-
 12. **The same data has one query and one shape.** A query returns each row with the data it needs from other contexts already joined in, such as a name or a title. There is no second query that returns the same rows with only IDs.
 
 ### Callers
