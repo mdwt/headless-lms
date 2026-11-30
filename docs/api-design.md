@@ -8,7 +8,26 @@ This doc is here to clarify how Writes and Reads are done in a domain, so that e
 
 Inside a context we separate writes from reads the way CQRS does, with commands for writes and queries for reads, although both work on the same database and the same tables.
 
+## How to read this doc
+
 **About the examples.** The SQL and code in this document are examples. They are here to make a rule easier to follow, and they are close to the real code, but they are not a spec and we don't keep them in step with it. Table names, method names and queries will change over time. An example that no longer matches the code doesn't make this document outdated, and it isn't something to report or fix. What has to hold is the rules.
+
+In this document, an **aggregate** is the business data a context owns and enforces its rules on, like a member or a grant. It doesn't have to be a class with methods in the code. It's whatever a command loads to make a business decision and then saves.
+
+A **DTO** is a read-only copy of data shaped for a caller, like a row in a member list with a name and photo joined in. You can show a DTO, but you can't save it, and you can't make a business decision from it. To change something, load the aggregate through its context's command.
+
+A **query** is a read on the query path. It returns DTOs and never writes. It may join other contexts' tables to fill in things like names and photos, and nothing it returns is used for a business decision.
+
+A **repository lookup** is how a command loads an aggregate, like `findById`. It reads only the context's own tables, and what it returns is checked against the rules and saved, so we don't call it a query.
+
+A **SQL statement** is the database call itself, which queries, lookups and writes all run. When we mean the database call, we say "SQL," never "query."
+
+| Term | What it is | Side | Example |
+| --- | --- | --- | --- |
+| **Data** | Rows in a context's tables | both | An `org_users` row |
+| **Aggregate** | The business data a command loads, checks its rules against and saves, through its own context's repository. It doesn't have to be a class. | command | An org user with their role assignments |
+| **DTO** | A plain object returned by a query. No methods. It may join several contexts' exposed fields. It is never saved. | query | `MemberListItem` |
+| **Resource** | What the HTTP API returns at a URL: a DTO serialized to JSON | API | `GET /api/organizations/people/:orgUserId` → `MemberDetail` |
 
 ## Architecture: DDD + hexagonal, with CQRS inside each context
 
@@ -64,22 +83,9 @@ In this document:
 
 **Commands** change state, like "invite member" or "complete lesson". They go through the domain: they load the aggregate, check the rules, save, and maybe emit an event. They're where the invariants live, so they stay strictly inside one context.
 
-**Queries** only read, like "list team members with names". They have no rules to protect, so they don't need aggregates. They can be one SQL query that joins whatever it needs and returns a flat DTO shaped for the caller.
+**Queries** only read, like "list team members with names". They have no rules to protect, so they don't need aggregates. They can be one SQL statement that joins whatever it needs and returns a flat DTO shaped for the caller.
 
 In practice, the light version is just that split in the same database, with the same tables.
-
-## Data, aggregate, DTO, resource
-
-In this document, an **aggregate** is the business data a context owns and enforces its rules on, like a member or a grant. It doesn't have to be a class with methods in the code. It's whatever a command loads to make a business decision and then saves.
-
-A **DTO** is a read-only copy of data shaped for a caller, like a row in a member list with a name and photo joined in. You can show a DTO, but you can't save it, and you can't make a business decision from it. To change something, load the aggregate through its context's command.
-
-| Term | What it is | Side | Example |
-| --- | --- | --- | --- |
-| **Data** | Rows in a context's tables | both | An `org_users` row |
-| **Aggregate** | The business data a command loads, checks its rules against and saves, through its own context's repository. It doesn't have to be a class. | command | An org user with their role assignments |
-| **DTO** | A plain object returned by a query. No methods. It may join several contexts' exposed fields. It is never saved. | query | `MemberListItem` |
-| **Resource** | What the HTTP API returns at a URL: a DTO serialized to JSON | API | `GET /api/organizations/people/:orgUserId` → `MemberDetail` |
 
 ## The rules
 
