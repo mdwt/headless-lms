@@ -218,16 +218,34 @@ SELECT u.external_id, s.ip_address FROM users u JOIN ba_session s ON …
 - A GET calls one query. The query may join any context's tables in SQL, selecting only the columns that context exposes.
 - Queries contain no INSERT, UPDATE or DELETE.
 
-## Example: one REST resource
+## How this looks in the API
 
-Take a grant of access. A grant row holds the ID of a person and the ID of a course, and both of those belong to other contexts.
+Giving every context a query side raises a few practical questions. How does a request get from the route to the database? Is there a plain list of each resource and then a second, enriched one? What are things called, and who is allowed to call a query?
 
-| Request | What runs | What it touches |
-| --- | --- | --- |
-| Create, change or delete a grant (`POST`, `PATCH`, `DELETE`) | a command in entitlements, working through its repository | the grants table only |
-| Get one grant or list grants (`GET`) | a query in entitlements | the grants table, joined to the person's name from organizations and the course's title from content |
+### One version of each resource
 
-The writes only ever store IDs. The reads return the name and the title behind those IDs because the query joined them in.
+There aren't two versions of each resource. The split follows the HTTP method instead: a GET goes to a query, and a POST, PATCH or DELETE goes to the service. Each GET endpoint returns whatever shape that resource should have for API callers, which is the enriched one, with the related data already joined in. So there's no separate "raw" list next to an "enriched" list.
+
+Here's how it looks for the people in an org:
+
+```
+GET    /api/organizations/people             → route → organizations query listMembers    (one SQL statement with joins, returns MemberListItem[])
+GET    /api/organizations/people/:orgUserId  → route → organizations query getMember      (returns MemberDetail)
+POST   /api/organizations/invites            → route → organizations service createInvite → repository → aggregate
+DELETE /api/organizations/people/:orgUserId  → route → organizations service removePerson → repository → aggregate
+```
+
+### Naming
+
+- **Commands** are verbs about intent, like `createInvite`, `removePerson` and `setOrgRole`. They live on the service and usually return just the ID, or the result of a query read afterwards.
+- **Queries** are `getX` and `listX`. They return DTOs named for the view, like `MemberListItem` and `MemberDetail`, not `OrgUser`.
+- **Repositories** shrink to what commands need: `findById` to load an aggregate, `save`, and the odd lookup a command uses to check a rule. Their list and paging methods move into queries.
+
+### Who calls a query
+
+Queries aren't only for front ends. Anything outside the core that reads goes through queries, including the web app, the native apps, the SDK, the CLI and MCP.
+
+The one thing that never uses them is domain code making a decision. If `removePerson` needs to check whether the person is the owner, it loads the aggregate through the repository, not a query's DTO. So the line isn't front end versus back end. It's reading to show versus reading to decide.
 
 ## Deletes
 
