@@ -22,6 +22,24 @@ CQRS doesn't replace the architecture or add a layer to it. It is a pattern used
 | **Hexagonal** | How does the core connect to the outside? | The core defines ports, which are interfaces. Adapters implement them or call them. Driving adapters call into the core: HTTP routes, MCP tools, jobs, automations and CLI commands. Driven adapters are called by the core: the database, the auth provider, storage and email. |
 | **CQRS (light)** | How do writes and reads work inside a context? | A **command** is a write. It goes through the context's domain rules and changes the context's data in one unit of work, a single database transaction that also saves the command's events. A **query** is a read. It returns data to a caller and doesn't go through the domain. Both use the same database and the same tables. |
 
+### Every context has a command side and a query side
+
+**The command side changes the context's own data.** A command works only on the context's own tables, through its repository. It never touches another context's tables.
+
+**The query side reads, and it may join other contexts' tables directly.** A query doesn't go through the other contexts' commands or domain code. It joins their tables in the database and returns each row with the related data already in it. It reads only the data each context exposes.
+
+Take one REST resource, a grant of access. Its row holds the ID of a person and the ID of a course, and both belong to other contexts.
+
+| Request | Side | What runs | What it touches |
+| --- | --- | --- | --- |
+| `POST`, create a grant | command | the entitlements command, through the entitlements repository | the grants table only |
+| `PATCH`, change a grant | command | the same | the grants table only |
+| `DELETE`, remove a grant | command | the same | the grants table only |
+| `GET`, one grant | query | the entitlements query | the grants table, joined to the person's name from organizations and the course's title from content |
+| `GET`, a list of grants | query | the entitlements query | the same joins, with filtering, sorting and paging in the database |
+
+The three writes store IDs. The two reads return the name and the title those IDs point to, because the query joined them in.
+
 ```mermaid
 flowchart LR
   CALLERS["Callers: HTTP routes, MCP tools, jobs, automations"]
