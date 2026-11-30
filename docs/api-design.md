@@ -53,7 +53,6 @@ Context, command and query are defined in §2. The rules also use these terms.
 
 **Summary.** A context owns its data. Only its commands change that data, and the rules for what the data means are defined only in that context. It exposes the data other contexts may read, and they read nothing else.
 
-
 ### Commands
 
 1. **A command writes only its own context's data.** It changes only the tables its context owns, in one unit of work, and saves the events it raises in that same unit of work.
