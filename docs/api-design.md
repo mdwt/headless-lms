@@ -1,76 +1,27 @@
-# Headless LMS core API: design principles
+# API design: reads and writes across contexts
 
-## 1. Purpose
+Headless LMS is built with DDD and hexagonal architecture. Contexts, their tables and their domain rules are described in `docs/architecture.md` and the domain docs. This page covers one thing: how the API reads and writes data that belongs to more than one context.
 
-Headless LMS is a backend. People build their own frontends on its API, and the apps that ship with it use that same API.
+## Writes
 
-This document is the source of truth for how the API writes and reads data across contexts. It doesn't define which contexts exist, which tables each owns, or any domain rule. Those are in `docs/architecture.md` and the domain docs under `docs/domain/`.
+Each context owns its tables. Only that context writes to them, through its own commands, and its domain rules are checked there.
 
-If the code disagrees with a rule in §5, the code is wrong.
+When a change in one context needs a change in another, it calls that context's command. It never writes to the other context's tables.
 
-## 2. Architecture: DDD and hexagonal, with CQRS inside each context
+Contexts refer to each other's records by ID.
 
-**Headless LMS is DDD and hexagonal. Inside each context, the API follows CQRS in a light form: one database and one set of tables, with separate paths for writes and reads.**
+## Reads
 
-CQRS doesn't replace the architecture or add a layer to it. It is a pattern used inside each DDD context, and it is built with hexagonal ports and adapters.
+A read that returns data to a caller, such as a list or detail endpoint in the REST API, may join tables from other contexts in the same SQL to enrich the result. For example, a list of comments joins the author's name and avatar, and a member list joins each person's profile.
 
-| Layer | Question | In Headless LMS |
-| --- | --- | --- |
-| **DDD** | How is the system split? | Into bounded contexts. Each context owns its tables and the domain rules about them. There are no aggregate classes. An entity is plain data, and the context's commands check the domain rules. |
-| **Hexagonal** | How does the core connect to the outside? | The core defines ports, which are interfaces. Adapters implement them or call them. Driving adapters call into the core: HTTP routes, MCP tools, jobs, automations and CLI commands. Driven adapters are called by the core: the database, the auth provider, storage and email. |
-| **CQRS (light)** | How do writes and reads work inside a context? | Writes are commands and reads are queries. Both use the same database and the same tables. |
+There's no need for ID lookups, extra round trips or in-memory joins just to respect a context boundary. Filtering, sorting and paging happen in the database.
 
-## 3. Terms
+A read never writes, and it uses only data the owning context makes available. It doesn't reinterpret that data, for example by working out access itself instead of using the rule the owning context defines. Every read is scoped to the org.
 
-- **Context.** A bounded context, such as organizations, content or entitlements.
-- **Command.** A write. It changes its own context's tables, through that context's repository.
-- **Query.** A read that returns data through the API.
-- **Repository.** The methods a context uses to read and write its own tables.
+## Deletes
 
-## 4. The design
+Foreign keys between contexts may cascade. Use cascade for rows that mean nothing without the parent, and set null or restrict where the row should outlive it. A cascade protects data integrity; it isn't a write by another context, and the command that deleted the parent still emits its event.
 
-**Each context owns its tables and is the only one that writes to them.**
+## In short
 
-**A query may join another context's tables directly.** Each row comes back with the related data already in it.
-
-`docs/architecture.md` and the domain docs may still describe the earlier rule, under which a context read another context's data only through that context's service. A list that needed another context's data fetched IDs, looked the rest up through that service, and merged the results in code. For queries, this document replaces that rule. Writes are unchanged.
-
-Take one REST resource, a grant of access. Its row holds the ID of a person and the ID of a course, and both belong to other contexts.
-
-| Request | Side | What runs | What it touches |
-| --- | --- | --- | --- |
-| `POST`, create a grant | command | the entitlements command, through the entitlements repository | the grants table only |
-| `PATCH`, change a grant | command | the same | the grants table only |
-| `DELETE`, remove a grant | command | the same | the grants table only |
-| `GET`, one grant | query | the entitlements query | the grants table, joined to the person's name from organizations and the course's title from content |
-| `GET`, a list of grants | query | the entitlements query | the same joins, with filtering, sorting and paging in the database |
-
-The three writes store IDs. The two reads return the name and the title those IDs point to, because the query joined them in.
-
-```mermaid
-flowchart LR
-  CALLERS["Callers: HTTP routes, MCP tools, jobs, automations"]
-  subgraph CONTEXT["One context in the core"]
-    CMD["Command: checks domain rules, writes"]
-    QRY["Query: returns data"]
-  end
-  REPO["Repository: the context's own tables"]
-  READ["Query implementation: joins other contexts' tables"]
-  DB[("Database")]
-  CALLERS -->|changes data| CMD
-  CALLERS -->|reads data| QRY
-  CMD --> REPO
-  QRY --> READ
-  REPO --> DB
-  READ --> DB
-```
-
-## 5. The rules
-
-1. **A context is the only writer of its tables.** A command changes only its own context's tables, through its repository. To change another context's data, it calls that context's command.
-2. **A query may join other contexts' tables directly.** It returns each row with the related data already joined in. It doesn't look that data up by ID through another context's service, and it doesn't join, sort or page in code. Filtering, search, sorting and paging happen in the database.
-3. **A query never writes.**
-4. **A query lives in the context that owns the rows it lists.**
-5. **Nothing is added to the API to fit a screen.** When a caller needs something the API lacks, the command or query is added to the owning context, where every caller can use it.
-
-**The short rule for agents.** A context is the only writer of its tables. A query may join other contexts' tables directly, so that each row carries its related data, and it never writes.
+Writes stay inside the owning context. Reads may join across contexts to return complete data.
