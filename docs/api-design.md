@@ -6,7 +6,7 @@ Headless LMS is a backend. People build their own frontends on its API, and the 
 
 This document is the source of truth for how the API is designed.
 
-It doesn't define which contexts exist, which tables each owns, what crosses between them, or any domain rule. Those are in `docs/architecture.md` and in each domain doc under `docs/domain/`, especially its Boundaries section. Permission checks are defined in `docs/domain/organizations.md`, not here.
+It doesn't define which contexts exist, which tables each owns, what crosses between them, or any domain rule. Those are in `docs/architecture.md` and in each domain doc under `docs/domain/`, especially its Boundaries section. Permission checks, access decisions and file links are domain rules too. They are defined in the domain docs, not here.
 
 Everything binding is in §4. If the code disagrees with a rule, the code is wrong.
 
@@ -20,7 +20,7 @@ CQRS doesn't replace the architecture or add a layer to it. It is a pattern used
 | --- | --- | --- |
 | **DDD** | How is the system split? | Into bounded contexts. Each context owns its data and the domain rules about it. |
 | **Hexagonal** | How does the core connect to the outside? | The core defines ports, which are interfaces. Adapters implement them or call them. Driving adapters call into the core: HTTP routes, MCP tools, jobs, automations and CLI commands. Driven adapters are called by the core: the database, the auth provider, storage and email. |
-| **CQRS (light)** | How do writes and reads work inside a context? | A **command** is a write. It goes through the context's domain rules and changes the context's data in one unit of work. A **query** is a read. It returns data to a caller and doesn't go through the domain. Both use the same database and the same tables. |
+| **CQRS (light)** | How do writes and reads work inside a context? | A **command** is a write. It goes through the context's domain rules and changes the context's data in one unit of work, a single database transaction that also saves the command's events. A **query** is a read. It returns data to a caller and doesn't go through the domain. Both use the same database and the same tables. |
 
 ```mermaid
 flowchart LR
@@ -42,18 +42,12 @@ flowchart LR
 
 ## 3. Terms
 
-- **Context.** A bounded context, such as organizations, content or entitlements. The list and what each owns are in `docs/architecture.md` and the domain docs.
-- **Caller.** Anything that calls into the core: an HTTP route, an MCP tool, a job, an automation or a CLI command. Callers are driving adapters.
-- **Endpoint.** One entry point of a caller, such as one HTTP route or one MCP tool.
+Context, command and query are defined in §2. The rules also use these terms.
+
+- **Caller.** Anything that calls into the core. Callers are the driving adapters in §2.
 - **Public interface.** The commands and read methods of a context that other contexts may call. `docs/architecture.md` calls this the context's public service.
-- **Command.** The write side. A method on a context's public interface that changes that context's data.
-- **Query.** The read side, and only that: a read that returns data to a caller. A permission check, an access decision or signing a file link is not a query, even when it runs SQL. Those are outside this document.
-- **SQL** and **statement** mean reads and writes at the database level. A **subquery** is SQL that statements join. Neither is a query in the CQRS sense.
 - **Entity type.** A plain type for one row of a context's table, with no methods.
-- **DTO.** A plain object a query returns. A **resource** is a DTO as the API returns it.
-- **Repository.** Row-level methods a context uses on its own tables to carry out its commands.
-- **Unit of work.** One database transaction. Its events are saved to the outbox in the same transaction.
-- **Domain rule.** A check a command runs before it writes. Domain rules are defined in the domain docs. A database constraint is the backstop for a hard rule if a check is missed or two requests race.
+- **Resource.** What the API returns from a query. In code it is a DTO, a plain object.
 
 ## 4. The rules
 
@@ -89,7 +83,7 @@ flowchart LR
 
 ### Commands
 
-12. A command runs in one unit of work. It reads the rows its domain rules depend on through its own repository, takes the locks those rules need, checks them, writes, and appends its events. It may call other contexts' read methods and commands (rule 11).
+12. A command runs in one unit of work. It reads the rows its domain rules depend on through its own repository, takes the locks those rules need, checks them, writes, and appends its events. Database constraints back up the hard rules when a check is missed or two requests race. It may call other contexts' read methods and commands (rule 11).
 13. A command returns at most the ID of what it created. The result is read with a query.
 14. Domain code never uses a query. It reads its own rows through its repository and other contexts' data through their public interfaces.
 15. Repositories have row-level methods on their own context's tables only. They have no list or paging methods, and nothing that builds data for callers; those are queries.
