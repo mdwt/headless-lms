@@ -22,6 +22,10 @@ A **repository lookup** is how a command loads an aggregate, like `findById`. It
 
 A **SQL statement** is the database call itself, which queries, lookups and writes all run. When we mean the database call, we say "SQL," never "query."
 
+A **port** is an interface declared in a context in the core, such as `OrganizationsRepository` or `OrganizationsQueries`. An **implementation** is the class or function in an adapter that fulfils a port. The SQL for repositories and queries lives in the database adapter.
+
+**How commands and queries are named.** A command is named as a verb for what it does, like `createInvite`, `removePerson` and `setOrgRole`. A query is named `getX` when it returns one item and `listX` when it returns a list, like `getMember` and `listMembers`. A query's DTO is named for what it returns, like `MemberDetail` and `MemberListItem`.
+
 | Term | What it is | Side | Example |
 | --- | --- | --- | --- |
 | **Data** | Rows in a context's tables | both | An `org_users` row |
@@ -73,11 +77,6 @@ flowchart LR
   DBQ --> PG
   SVC --> BA
 ```
-
-In this document:
-
-- A **port** is an interface declared in a context in the core. Examples: `OrganizationsRepository` and `OrganizationsQueries`.
-- An **implementation** is the class or function in an adapter that fulfils a port. The SQL for repositories and queries lives in the database adapter.
 
 ### More on CQRS
 
@@ -218,6 +217,14 @@ UPDATE notifications SET read_at = now() WHERE org_id = $1 AND user_id = $2;
 SELECT u.external_id, s.ip_address FROM users u JOIN ba_session s ON …
 ```
 
+### Rule 5: foreign keys may cascade across contexts
+
+**Rule.** A foreign key between two contexts may cascade. When the database deletes rows this way it is protecting the integrity of the data, not writing on behalf of another context.
+
+The command that deleted the parent still emits its own event.
+
+What the foreign key should do depends on what the row means without its parent. A row that means nothing on its own should cascade, and a row that should outlive its parent should keep existing with its reference set to null. Use restrict only where the row has to stop the parent from being deleted.
+
 ### The short rule for agents
 
 > Commands stay inside one context and go through its domain. Queries may join across contexts, but they never write and hold no business rules.
@@ -243,22 +250,13 @@ POST   /api/organizations/invites            → route → organizations service
 DELETE /api/organizations/people/:orgUserId  → route → organizations service removePerson → repository → aggregate
 ```
 
-### Naming
-
-- **Commands** are verbs about intent, like `createInvite`, `removePerson` and `setOrgRole`. They live on the service and usually return just the ID, or the result of a query read afterwards.
-- **Queries** are `getX` and `listX`. They return DTOs named for the view, like `MemberListItem` and `MemberDetail`, not `OrgUser`.
+A command usually returns just the ID, or the result of a query read afterwards.
 
 ### Who calls a query
 
 Queries aren't only for front ends. Anything outside the core that reads goes through queries, including the web app, the native apps, the SDK, the CLI and MCP.
 
 The one thing that never uses them is domain code making a decision. If `removePerson` needs to check whether the person is the owner, it loads the aggregate through the repository, not a query's DTO. So the line isn't front end versus back end. It's reading to show versus reading to decide.
-
-## Deletes
-
-A foreign key between two contexts can cascade, and when the database deletes rows this way it is protecting the integrity of the data, not writing on behalf of another context. The command that deleted the parent still emits its own event.
-
-What the foreign key should do depends on what the row means without its parent. A row that means nothing on its own should cascade, and a row that should outlive its parent should keep existing with its reference set to null. Use restrict only where the row has to stop the parent from being deleted.
 
 ## In short
 
