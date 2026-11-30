@@ -1,10 +1,12 @@
 # API design: reads and writes across contexts
 
-This document describes how the core API is designed. Read it next to `docs/architecture.md`.
+This document describes how the core API and endpoints are designed. Read it next to `docs/architecture.md`.
 
 Headless LMS follows DDD and a hexagonal architecture, and `docs/architecture.md` and the domain docs describe the contexts and the rules each one enforces.
 
-This doc is here to clarify how Writes and Reads are done in a domain, so that every endpoint in the API gets built the same way. A context is the only one that writes to its own tables, but a read can join whatever tables it needs. Most of the mistakes we have had to undo came from applying the first half to reads as well.
+This doc is here to clarify how Writes and Reads are done in a domain, so that every endpoint in the API gets built the same way.
+
+A context is the only one that writes to its own tables, but a read can join whatever tables it needs. Most of the mistakes we have had to undo came from applying the first half to reads as well.
 
 Inside a context we separate writes from reads the way CQRS does, with commands for writes and queries for reads, although both work on the same database and the same tables.
 
