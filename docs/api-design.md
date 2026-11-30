@@ -2,9 +2,9 @@
 
 ## 1. Purpose and scope
 
-The core API is what everything else is built on: the admin and member apps, any frontend someone writes on their own stack, integrations and agents. It is designed from the domain and not from any one of them, so that all of them use the same commands, queries and resources, and none needs anything added for it.
+Headless LMS is a backend. People build their own frontends on its API, and the apps that ship with it use that same API. The API is therefore designed from the domain model and never from one frontend's screens, so whatever one client can do, every other client can do the same way.
 
-This document is the source of truth for that design: how commands, queries and resources are built.
+This document is the source of truth for how the API is designed.
 
 It doesn't define which contexts exist, which tables each owns, what crosses between them, or any domain rule. Those are in `docs/architecture.md` and in each domain doc under `docs/domain/`, especially its Boundaries section. Permission checks are defined in `docs/domain/organizations.md`, not here.
 
