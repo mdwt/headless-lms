@@ -8,7 +8,7 @@ This document is the source of truth for how the API is designed.
 
 It doesn't define which contexts exist, which tables each owns, what crosses between them, or any domain rule. Those are in `docs/architecture.md` and in each domain doc under `docs/domain/`, especially its Boundaries section. Permission checks, access decisions and file links are domain rules too. They are defined in the domain docs, not here.
 
-Everything binding is in §4. If the code disagrees with a rule, the code is wrong.
+Everything binding is in §4. §5 traces two requests through the rules as examples. The examples are not rules. If the code disagrees with a rule, the code is wrong.
 
 ## 2. Architecture: DDD and hexagonal, with CQRS inside each context
 
@@ -100,3 +100,22 @@ Context, command and query are defined in §2. The rules also use these terms.
 ### Enforcement
 
 22. **The rules are enforced at build time.** Exports, lint and CI enforce them. There are no runtime checks for them.
+
+## 5. Examples
+
+Two requests, traced from the endpoint to the database. Names are illustrative.
+
+### A command: give a person access to a course
+
+1. **Endpoint.** `POST /api/entitlements` validates the body and calls the entitlements command `grant`. It does nothing else (rule 2). The org comes from the session (rule 4).
+2. **Other context.** `grant` calls content's public interface to confirm the course exists (rule 7).
+3. **Own rows.** Inside one unit of work, it reads the person's existing grant through the entitlements repository and checks its domain rules against that row (rule 6).
+4. **Write.** It writes the grant to its own table and saves its event in the same unit of work (rule 5).
+5. **Result.** It returns the grant's ID (rule 8).
+
+### A query: list the people who have access to a course
+
+1. **Endpoint.** `GET /api/entitlements?contentId=…` validates the parameters and calls the entitlements query `listGrants` (rule 2). Search, sort and page are parameters of that one query (rule 15).
+2. **Owner.** The rows listed are grants, so the query belongs to entitlements (rule 11).
+3. **Read.** One statement, scoped to the org (rule 14), reads the grants and joins the course title from what content exposes and each person's name from what organizations exposes (rule 12). Search, sort and paging run in that statement (rule 10).
+4. **Result.** It returns a page of grant resources. Each has the one shape a grant has (rule 17) and is not the entity type (rule 18).
