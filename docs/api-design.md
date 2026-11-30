@@ -2,7 +2,9 @@
 
 ## 1. Purpose and scope
 
-This document is the source of truth for how the core API is designed: its commands, its queries and the resources it returns. It exists so that nothing is added to the API to fit a screen, a client or one caller.
+The core API is what everything else is built on: the admin and member apps, any frontend someone writes on their own stack, integrations and agents. It is designed from the domain and not from any one of them, so that all of them use the same commands, queries and resources, and none needs anything added for it.
+
+This document is the source of truth for that design: how commands, queries and resources are built.
 
 It doesn't define which contexts exist, which tables each owns, what crosses between them, or any domain rule. Those are in `docs/architecture.md` and in each domain doc under `docs/domain/`, especially its Boundaries section. Permission checks are defined in `docs/domain/organizations.md`, not here.
 
