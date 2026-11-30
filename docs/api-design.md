@@ -8,11 +8,39 @@ This document is the source of truth for that design: how commands, queries and 
 
 It doesn't define which contexts exist, which tables each owns, what crosses between them, or any domain rule. Those are in `docs/architecture.md` and in each domain doc under `docs/domain/`, especially its Boundaries section. Permission checks are defined in `docs/domain/organizations.md`, not here.
 
-Everything binding is in §3. If the code disagrees with a rule, the code is wrong.
+Everything binding is in §4. If the code disagrees with a rule, the code is wrong.
 
-## 2. Terms
+## 2. Architecture: DDD and hexagonal, with CQRS inside each context
 
-Headless LMS is DDD and hexagonal. Each bounded context follows CQRS in a light form: one database and one set of tables, with separate paths for writes and reads.
+**Headless LMS is DDD and hexagonal. Inside each context, the API follows CQRS in a light form: one database and one set of tables, with separate paths for writes and reads.**
+
+CQRS doesn't replace the architecture or add a layer to it. It is a pattern used inside each DDD context, and it is built with hexagonal ports and adapters.
+
+| Layer | Question | In Headless LMS |
+| --- | --- | --- |
+| **DDD** | How is the system split? | Into bounded contexts. Each context owns its data and the domain rules about it. |
+| **Hexagonal** | How does the core connect to the outside? | The core defines ports, which are interfaces. Adapters implement them or call them. Driving adapters call into the core: HTTP routes, MCP tools, jobs, automations and CLI commands. Driven adapters are called by the core: the database, the auth provider, storage and email. |
+| **CQRS (light)** | How do writes and reads work inside a context? | A **command** is a write. It goes through the context's domain rules and changes the context's data in one unit of work. A **query** is a read. It returns data to a caller and doesn't go through the domain. Both use the same database and the same tables. |
+
+```mermaid
+flowchart LR
+  CALLERS["Callers: HTTP routes, MCP tools, jobs, automations"]
+  subgraph CONTEXT["One context in the core"]
+    CMD["Command: checks domain rules, writes"]
+    QRY["Query: returns data"]
+  end
+  REPO["Repository: the context's own tables"]
+  READ["Query implementation: joins exposed data"]
+  DB[("Database")]
+  CALLERS -->|changes data| CMD
+  CALLERS -->|reads data| QRY
+  CMD --> REPO
+  QRY --> READ
+  REPO --> DB
+  READ --> DB
+```
+
+## 3. Terms
 
 - **Context.** A bounded context, such as organizations, content or entitlements. The list and what each owns are in `docs/architecture.md` and the domain docs.
 - **Caller.** Anything that calls into the core: an HTTP route, an MCP tool, a job, an automation or a CLI command. Callers are driving adapters.
@@ -27,7 +55,7 @@ Headless LMS is DDD and hexagonal. Each bounded context follows CQRS in a light 
 - **Unit of work.** One database transaction. Its events are saved to the outbox in the same transaction.
 - **Domain rule.** A check a command runs before it writes. Domain rules are defined in the domain docs. A database constraint is the backstop for a hard rule if a check is missed or two requests race.
 
-## 3. The rules
+## 4. The rules
 
 **Summary.** The API is designed from the domain, never from a screen. A context owns its data. Only its commands change that data, and the rules for what the data means are defined only in that context. It exposes the data other contexts may read, and they read nothing else.
 
