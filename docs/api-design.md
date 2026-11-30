@@ -51,64 +51,52 @@ Context, command and query are defined in §2. The rules also use these terms.
 
 ## 4. The rules
 
-**Summary.** The API is designed from the domain, never from a screen. A context owns its data. Only its commands change that data, and the rules for what the data means are defined only in that context. It exposes the data other contexts may read, and they read nothing else.
+**The short rule for agents.** Nothing is added to the API to fit a screen. A command or a query exists because a context has that operation or that data, and every caller uses the same one. A command writes only its own context's data, in one unit of work, and reaches other contexts through their public interfaces. A query may join across contexts, but only to what each context exposes, within one org, and it never writes.
 
-### The API follows the domain
+### The API as a whole
 
-1. **The API is designed from the domain, never from a screen.** A command exists because a context has that operation. A query exists because a context has that data. Nothing is added to the API to fit a screen, a client or one caller.
-2. **Callers hold no logic.** An endpoint validates its input and calls a command or a query. It never chains commands and never assembles a result from several queries. Every caller follows the same rules, and callers never use repositories or tables. When the API lacks something a caller needs, the command or query is added to the owning context, where every caller can use it.
-3. **A resource has one shape.** The shape comes from the domain data it holds. There is no raw and enriched pair, and no variant for a screen or a caller.
-4. **A list is narrowed with parameters, not with new queries.** A different filter, search, sort or page of the same data is a parameter of the existing query.
-
-### Data and contexts
-
-5. **Commands write only their own context's data.** A command changes only the tables its context owns, inside one unit of work, and saves the events it raises in that same unit of work. To change another context's data, it calls that context's command.
-6. **Contexts refer to each other by ID.** An entity type holds another context's ID, never its object. Foreign key constraints on those IDs are allowed. They give the referring context no right to write the referenced table.
-7. **A query returns data to a caller and makes no business decisions.** It may join several contexts' data in SQL and returns a DTO. Paging, filtering, search and sorting happen in the database.
-8. **A query reads only what the owner exposes, and never writes.** Another context's data is read only through the fields and shared subqueries its owner exposes. People in an org are read only through what organizations exposes. Data kept by the auth provider is never exposed to queries.
-9. **Foreign keys may cascade across contexts.** A cascade is integrity, not a write by the deleting context.
-   - A row that means nothing without its parent cascades. Every org-scoped row cascades with its org.
-   - A row that outlives its parent keeps a null reference. Only the reference is cleared, never the row's org.
-   - A delete is blocked only when the parent must not be deleted while the row exists. The command that deletes the parent checks this first and returns a clear error.
-   - The deleting command's event covers every row that cascaded or was set null. Consumers handle it as the deletion of those rows. No other event is raised for them.
-   - State that isn't a row, such as stored files, scheduled runs, auth records and credentials, is removed by the context that owns it when it handles the parent's event.
-10. **Every query and every join is scoped to one org.** Each org-scoped table in a statement is filtered or joined on its org. A query never returns or joins rows from another org.
-
-### Crossing contexts
-
-11. A context uses another only through that context's public interface (`docs/architecture.md`). Each domain doc's Boundaries section describes what crosses.
-    - To change another context's data, a command calls that context's command.
-    - To use another context's data, a command calls a read method on that context's public interface. Where that context has a rule over the data, the command calls the method that applies the rule. It never recomputes the rule from fields.
-    - To return data to a caller, use a query (rules 7 and 8).
+1. **The API is designed from the domain.** A command exists because a context has that operation. A query exists because a context has that data. Nothing is added to the API to fit a screen, a client or one caller.
+2. **Every caller uses the same commands and queries.** An endpoint validates its input and calls a command or a query. It doesn't chain commands, and it doesn't assemble a result from several queries. When a caller needs something the API lacks, the command or query is added to the owning context, where every caller can use it.
+3. **Route groups add nothing of their own.** Member and admin are route groups, not contexts. A route group calls the owning context's commands and queries. It has no command, query or resource shape of its own.
+4. **The org comes from the caller's session or API key.** It is never part of the path.
 
 ### Commands
 
-12. A command runs in one unit of work. It reads the rows its domain rules depend on through its own repository, takes the locks those rules need, checks them, writes, and appends its events. Database constraints back up the hard rules when a check is missed or two requests race. It may call other contexts' read methods and commands (rule 11).
-13. A command returns at most the ID of what it created. The result is read with a query.
-14. Domain code never uses a query. It reads its own rows through its repository and other contexts' data through their public interfaces.
-15. Repositories have row-level methods on their own context's tables only. They have no list or paging methods, and nothing that builds data for callers; those are queries.
+5. **A command writes only its own context's data.** It changes only the tables its context owns, in one unit of work, and saves the events it raises in that same unit of work.
+6. **A command checks its domain rules against its own rows.** It reads those rows through its own repository, takes the locks the rules need, checks the rules, and then writes. It never checks a rule against a query's result. Database constraints back up the hard rules when a check is missed or two requests race.
+7. **A command reaches another context through that context's public interface.** To change the other context's data, it calls that context's command. To use the other context's data, it calls a read method. Where the other context has a rule over that data, the command calls the method that applies the rule and doesn't recompute the rule from fields. Each domain doc's Boundaries section describes what crosses.
+8. **A command returns at most the ID of what it created.** The result is read with a query.
+9. **A repository serves commands only.** It has row-level methods on its own context's tables. It has no list or paging methods and builds nothing for callers. Those are queries.
 
 ### Queries
 
-16. A rule that other contexts' queries need, such as who can open what, has one owner and one definition. It is not re-derived anywhere else. There are no database views.
-17. The API returns only DTOs, never entity types.
+10. **A query returns data to a caller and makes no business decisions.** It returns a resource. Paging, filtering, search and sorting happen in the database. A query never writes.
+11. **A query belongs to the context whose rows it lists or counts.** It may join other contexts' data in SQL.
+12. **A query reads another context's data only through what that context exposes.** That is a set of fields and shared subqueries. People in an org are read only through what organizations exposes. Data kept by the auth provider is never exposed to queries.
+13. **A rule that several queries need has one definition.** The context that owns the rule, such as who can open what, exposes it once. No other query re-derives it. There are no database views.
+14. **A query is scoped to one org.** Each org-scoped table in a statement is filtered or joined on its org. A query never returns or joins rows from another org.
+15. **A list is narrowed with parameters, not with new queries.** A different filter, search, sort or page of the same data is a parameter of the existing query.
+16. **Reporting holds only the queries no context owns.** A query goes to reporting when its figures come from several contexts and none of them is the subject. Reporting owns no tables, and no context imports it. Reporting isn't the only place that reads across contexts, because any context's query may.
 
-### Callers
+### Resources
 
-18. The org comes from the caller's session or API key, never from the path.
+17. **A resource has one shape.** The shape comes from the domain data it holds. There is no raw and enriched pair, and no variant for a screen or a caller.
+18. **A resource is never an entity type.** The API returns DTOs only.
 
-### Reporting
+### References between contexts
 
-19. A query belongs to the context whose data is its subject: the rows it lists or counts. Other contexts' exposed fields may be joined in. Reporting holds a query only when its figures come from several contexts and none of them is the subject.
-20. Reporting owns no tables. No context imports reporting. Reporting is not the only place that reads across contexts; any context's query may, under rules 7, 8 and 10.
-21. Member and admin are route groups, not contexts. A route group calls the owning context's commands and queries. It adds no command, query or resource shape of its own.
+19. **Contexts refer to each other by ID.** An entity type holds another context's ID, never its object. Foreign key constraints on those IDs are allowed. They give the referring context no right to write the referenced table.
+20. **Foreign keys may cascade across contexts.** A cascade is integrity, not a write by the deleting context.
+    - A row that means nothing without its parent cascades. Every org-scoped row cascades with its org.
+    - A row that outlives its parent keeps a null reference. Only the reference is cleared, never the row's org.
+    - A delete is blocked only when the parent must not be deleted while the row exists. The command that deletes the parent checks this first and returns a clear error.
+    - The deleting command's event covers every row that cascaded or was set null. Consumers handle it as the deletion of those rows. No other event is raised for them.
+    - State that isn't a row, such as stored files, scheduled runs, auth records and credentials, is removed by the context that owns it when it handles the parent's event.
 
 ### Naming
 
-22. Commands are named for the intent, as verbs. Queries are `getX` for one item and `listX` for a list. DTOs are named for the resource they describe, never for the entity type. Repository methods are named for what they do to their own rows.
+21. **Names follow one pattern.** Commands are verbs named for the intent. Queries are `getX` for one item and `listX` for a list. DTOs are named for the resource they describe, never for the entity type. Repository methods are named for what they do to their own rows.
 
 ### Enforcement
 
-23. The rules are enforced at build time, through exports, lint and CI. There are no runtime checks for them.
-
-**The short rule for agents.** Nothing is added to the API to fit a screen: a command or a query exists because a context has that operation or that data, and every caller uses the same one. A command writes only its own context's data, in one unit of work. To use another context's data, it calls that context's public interface. To change another context's data, it calls that context's command. A query may join across contexts, but only to what the owner exposes, within one org, and it never writes.
+22. **The rules are enforced at build time.** Exports, lint and CI enforce them. There are no runtime checks for them.
