@@ -89,7 +89,7 @@ A **DTO** is a read-only copy of data shaped for a caller, like a row in a membe
 
 ### Rule 1: writes belong to one context
 
-**Rule.** Only the owning context runs INSERT, UPDATE or DELETE on its tables, and only through its own commands.
+**Rule.** Only the owning context runs mutations on its tables, and only through its own commands.
 
 Headless LMS has defined domains (contexts) that encapsulate business functions. Following DDD, a context owns its tables, and nothing else writes to them. This ensures that business rules are owned by a context, making it easier to understand, extend and reason about.
 
@@ -122,11 +122,11 @@ INSERT INTO users (id, email) VALUES ($1, $2);
 UPDATE org_users SET status = 'active' WHERE org_id = $1 AND id = $2;
 ```
 
-### Rule 2: contexts refer to each other by ID
+### Rule 2: contexts refer to each other's records by ID
 
-**Rule.** An aggregate stores another context's ID, never its object. Domain code never reads another context's data through that context's repository or tables.
+**Rule.** When a record refers to a record that belongs to another context, it stores that record's ID and nothing else. It never holds the other record itself or a copy of it. Domain code never reads another context's data through that context's repository or tables.
 
-A column that holds another context's ID may have a foreign key constraint. The constraint guarantees the ID exists. It doesn't give the referring context any right to write the referenced table.
+A column that holds the ID of another context's record may have a foreign key constraint. The constraint guarantees the ID exists. It doesn't give the referring context any right to write the referenced table.
 
 **Allowed:**
 
