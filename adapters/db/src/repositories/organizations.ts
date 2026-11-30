@@ -87,7 +87,7 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
         externalId: input.externalId,
         name: input.name,
         slug: input.slug,
-        ownerId: input.ownerId,
+        createdBy: input.createdBy,
         id: input.id,
       })
       .returning();

@@ -75,7 +75,7 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
     await pool.query(
-      "insert into organizations (id, name, slug, owner_id) values ($1, 'Pottery School', $1, $2)",
+      "insert into organizations (id, name, slug, created_by) values ($1, 'Pottery School', $1, $2)",
       [org, owner],
     );
     for (const [name, orgUserId] of Object.entries(people)) {
@@ -413,7 +413,7 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
     it("give each item role its title on students and on the team", async () => {
       const elsewhere = genId("organization");
       await pool.query(
-        "insert into organizations (id, name, slug, owner_id) values ($1, 'Glass School', $1, (select owner_id from organizations where id = $2))",
+        "insert into organizations (id, name, slug, created_by) values ($1, 'Glass School', $1, (select created_by from organizations where id = $2))",
         [elsewhere, org],
       );
       await pool.query("insert into content_items (org_id, id, type) values ($1, $2, 'course')", [
@@ -586,7 +586,7 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
       const space = genId("space");
       await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
       await pool.query(
-        "insert into organizations (id, name, slug, owner_id) values ($1, 'Clay Club', $1, $2)",
+        "insert into organizations (id, name, slug, created_by) values ($1, 'Clay Club', $1, $2)",
         [otherOrg, owner],
       );
       await pool.query(
