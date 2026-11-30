@@ -72,13 +72,13 @@ Context, command and query are defined in §2. The rules also use these terms.
 
 ### Resources
 
-12. **A resource has one shape.** The shape comes from the domain data it holds. There is no raw and enriched pair, and no variant for a screen or a caller.
+12. **The same data has one query and one shape.** A query returns each row with the data it needs from other contexts already joined in, such as a name or a title. There is no second query that returns the same rows with only IDs.
 13. **A resource is never an entity type.** The API returns DTOs only.
 
 ### Callers
 
 14. **A caller that changes data calls a command, and a caller that reads data calls a query.** This holds for every caller, whether an HTTP route, an MCP tool, a job or an automation.
-15. **Nothing is added to the API to fit a screen.** A command exists because a context has that operation. A query exists because a context has that data. When a caller needs something the API lacks, the command or query is added to the owning context, where every caller can use it.
+15. **Nothing is added to the API to fit a screen.** When a caller needs something the API lacks, the command or query is added to the owning context, where every caller can use it.
 16. **Member and admin are route groups, not contexts.** A route group calls the owning context's commands and queries.
 17. **The org comes from the caller's session or API key.** It is never part of the path.
 
@@ -94,7 +94,7 @@ Context, command and query are defined in §2. The rules also use these terms.
 
 ### Naming
 
-20. **Names follow one pattern.** Commands are verbs named for the intent. Queries are `getX` for one item and `listX` for a list. DTOs are named for the resource they describe, never for the entity type. Repository methods are named for what they do to their own rows.
+20. **Commands are verbs, and queries are `getX` or `listX`.** A command is named for its intent. A query is `getX` for one item and `listX` for a list. DTOs are named for the resource they describe, never for the entity type. Repository methods are named for what they do to their own rows.
 
 ### Enforcement
 
@@ -119,4 +119,4 @@ Two requests, traced from the endpoint to the database. Names are illustrative.
 1. **Endpoint.** `GET /api/entitlements?contentId=…` validates the parameters and calls the entitlements query `listGrants` (rule 14).
 2. **Owner.** The rows listed are grants, so the query belongs to entitlements (rule 7).
 3. **Read.** One statement, scoped to the org (rule 10), reads the grants and joins the course title from what content exposes and each person's name from what organizations exposes (rule 8). Search, sort and paging run in that statement (rule 6).
-4. **Result.** It returns a page of grant resources. Each has the one shape a grant has (rule 12) and is not the entity type (rule 13).
+4. **Result.** It returns a page of grant resources. Each already carries the course title and the person's name (rule 12) and is not the entity type (rule 13).
