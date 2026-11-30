@@ -157,7 +157,7 @@ const author = await organizationsRepository.findOrgUserById(orgId, comment.orgU
 
 Reads are allowed to cross the boundary that writes can't. A query that returns data to a caller, such as the list or detail endpoint of a REST resource, can join other contexts' tables in the same SQL statement, so each row comes back with the related data already in it. Examples of this are a list of comments that joins each author's name and avatar, or a member list that joins each person's profile details like name and photo.
 
-Because the join happens in the database, a query doesn't have to fetch IDs and look the rest up through another context's service just to respect a context boundary, and the database can filter, sort and page the complete result.
+Because the join happens in the database, a query doesn't have to fetch IDs and look the rest up through another context's service just to respect a context boundary, and the database can filter, sort and page the complete result. A list or a page of data for a caller is always a query, never a repository method.
 
 Like every other statement in the API, a query reads the rows of one org only.
 
@@ -247,7 +247,6 @@ DELETE /api/organizations/people/:orgUserId  → route → organizations service
 
 - **Commands** are verbs about intent, like `createInvite`, `removePerson` and `setOrgRole`. They live on the service and usually return just the ID, or the result of a query read afterwards.
 - **Queries** are `getX` and `listX`. They return DTOs named for the view, like `MemberListItem` and `MemberDetail`, not `OrgUser`.
-- **Repositories** shrink to what commands need: `findById` to load an aggregate, `save`, and the odd lookup a command uses to check a rule. Their list and paging methods move into queries.
 
 ### Who calls a query
 
