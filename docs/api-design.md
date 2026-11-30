@@ -8,6 +8,8 @@ This doc is here to clarify how Writes and Reads are done in a domain, so that e
 
 Inside a context we separate writes from reads the way CQRS does, with commands for writes and queries for reads, although both work on the same database and the same tables.
 
+**About the examples.** The SQL and code in this document are examples. They are here to make a rule easier to follow, and they are close to the real code, but they are not a spec and we don't keep them in step with it. Table names, method names and queries will change over time. An example that no longer matches the code doesn't make this document outdated, and it isn't something to report or fix. What has to hold is the rules.
+
 ## Architecture: DDD + hexagonal, with CQRS inside each context
 
 **Headless LMS is DDD + hexagonal. Within each context, the API follows CQRS (light: same database and tables, separate command and query paths).**
