@@ -26,7 +26,7 @@ A **SQL statement** is the database call itself, which queries, lookups and writ
 | --- | --- | --- | --- |
 | **Data** | Rows in a context's tables | both | An `org_users` row |
 | **Aggregate** | The business data a command loads, checks its rules against and saves, through its own context's repository. It doesn't have to be a class. | command | An org user with their role assignments |
-| **DTO** | A plain object returned by a query. No methods. It may join several contexts' exposed fields. It is never saved. | query | `MemberListItem` |
+| **DTO** | A plain object returned by a query. No methods. It may hold data joined from several contexts. It is never saved. | query | `MemberListItem` |
 | **Resource** | What the HTTP API returns at a URL: a DTO serialized to JSON | API | `GET /api/organizations/people/:orgUserId` → `MemberDetail` |
 
 ## Architecture: DDD + hexagonal, with CQRS inside each context
@@ -93,7 +93,7 @@ In practice, the light version is just that split in the same database, with the
 
 - "Change its data" means that only the owning context's commands write to its tables.
 - "Decide what it means" means the owning context holds the business rules for those rows, such as the status values, the allowed transitions and the invariants.
-- "Not the right to stop others from seeing it" means any context's query may read the columns the owner exposes, in the same SQL statement as its own tables.
+- "Not the right to stop others from seeing it" means any context's query may read another context's tables, in the same SQL statement as its own.
 
 ### Rule 1: writes belong to one context
 
@@ -181,9 +181,9 @@ const people = await identityService.getPeopleByIds(ids);          // every prof
 return people.sort(byName).slice(page * size, (page + 1) * size);  // sort and page in memory
 ```
 
-### Rule 4: queries read only exposed fields, and never write
+### Rule 4: queries never write and hold no business rules
 
-**Rule.** A query never runs INSERT, UPDATE or DELETE, and it reads another context's table only through the columns that context exposes.
+**Rule.** A query never runs INSERT, UPDATE or DELETE, and it holds no business rules.
 
 The important fact here is that a query never writes any data, and it doesn't own any business rules. A query joins data to provide the caller with the data it needs. This means a query doesn't work out for itself what that data means. Any business rule must go through the domain ports (i.e. the service implementation), which makes it paramount to know whether a read is a simple query to display data, or a lookup to check a rule.
 
@@ -212,7 +212,7 @@ if (member.role.key === "owner") throw new OrganizationRuleError("The owner cann
 UPDATE notifications SET read_at = now() WHERE org_id = $1 AND user_id = $2;
 ```
 
-**Forbidden.** Reading columns the owner doesn't expose:
+**Forbidden.** Reading the auth provider's tables or stored credentials. Those hold secrets, and no query has a reason to return them:
 
 ```sql
 SELECT u.external_id, s.ip_address FROM users u JOIN ba_session s ON …
@@ -220,10 +220,10 @@ SELECT u.external_id, s.ip_address FROM users u JOIN ba_session s ON …
 
 ### The short rule for agents
 
-> Commands stay inside one context and go through its domain. Queries may join across contexts, but only to the fields the owning context exposes, and they never write.
+> Commands stay inside one context and go through its domain. Queries may join across contexts, but they never write and hold no business rules.
 
 - A POST, PATCH or DELETE calls one context's command. That command writes only its own context's tables.
-- A GET calls one query. The query may join any context's tables in SQL, selecting only the columns that context exposes.
+- A GET calls one query. The query may join any context's tables in SQL.
 - Queries contain no INSERT, UPDATE or DELETE.
 
 ## How this looks in the API
