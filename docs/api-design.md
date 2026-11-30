@@ -79,7 +79,7 @@ Context, command and query are defined in §2. The rules also use these terms.
 
 14. **A caller that changes data calls a command, and a caller that reads data calls a query.** This holds for every caller, whether an HTTP route, an MCP tool, a job or an automation.
 15. **Nothing is added to the API to fit a screen.** A command exists because a context has that operation. A query exists because a context has that data. When a caller needs something the API lacks, the command or query is added to the owning context, where every caller can use it.
-16. **Route groups add nothing of their own.** Member and admin are route groups, not contexts. A route group calls the owning context's commands and queries.
+16. **Member and admin are route groups, not contexts.** A route group calls the owning context's commands and queries.
 17. **The org comes from the caller's session or API key.** It is never part of the path.
 
 ### References between contexts
