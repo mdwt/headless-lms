@@ -40,6 +40,25 @@ function withDefaultResponses(
   return { ...schema, response };
 }
 
+export function exactSchema(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(exactSchema);
+  }
+  if (value === null || typeof value !== 'object') {
+    return value;
+  }
+  const entries = Object.entries(value).map(([key, child]) => [key, exactSchema(child)] as const);
+  const schema: Record<string, unknown> = Object.fromEntries(entries);
+  if (schema.nullable === true && Array.isArray(schema.enum) && !schema.enum.includes(null)) {
+    schema.enum = [...schema.enum, null];
+  }
+  if (typeof schema.$ref === 'string' && Object.keys(schema).length > 1) {
+    const { $ref, ...rest } = schema;
+    return { ...rest, allOf: [{ $ref }] };
+  }
+  return schema;
+}
+
 export function registerOpenApi(app: FastifyInstance, config: ServerConfig): void {
   app.register(swagger, {
     openapi: {
@@ -116,12 +135,17 @@ export function registerOpenApi(app: FastifyInstance, config: ServerConfig): voi
       const method = String(
         Array.isArray(input.route.method) ? input.route.method[0] : input.route.method,
       );
-      return jsonSchemaTransform({
+      const transformed = jsonSchemaTransform({
         ...input,
         schema: withDefaultResponses(input.schema as RouteSchema | undefined, method, input.url),
       } as typeof input);
+      return {
+        ...transformed,
+        schema: exactSchema(transformed.schema) as typeof transformed.schema,
+      };
     },
-    transformObject: jsonSchemaTransformObject,
+    transformObject: (input) =>
+      exactSchema(jsonSchemaTransformObject(input)) as ReturnType<typeof jsonSchemaTransformObject>,
   });
   app.register(swaggerUi, { routePrefix: '/docs' });
 }

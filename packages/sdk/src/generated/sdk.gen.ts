@@ -5421,7 +5421,7 @@ export class Profile {
       headline?: string | null;
       bio?: string | null;
       imageAssetId?: string | null;
-      extra?: JsonValueInput;
+      extra?: JsonValueInput | null;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<UpdateMemberProfileResponses, UpdateMemberProfileErrors, ThrowOnError, "data"> {
@@ -6157,7 +6157,7 @@ export class Posts {
       title: string;
       body: string;
       topicId: string | null;
-      extra?: JsonValueInput;
+      extra?: JsonValueInput | null;
       coverAssetId: string | null;
       mode: "draft" | "submit" | "schedule";
       scheduledAt: string | null;
@@ -6231,7 +6231,7 @@ export class Posts {
       title?: string;
       body?: string;
       topicId?: string | null;
-      extra?: JsonValueInput;
+      extra?: JsonValueInput | null;
       coverAssetId?: string | null;
     },
     options?: Options<never, ThrowOnError>,

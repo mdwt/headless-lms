@@ -13069,7 +13069,8 @@
                           "requested",
                           "invited",
                           "active",
-                          "revoked"
+                          "revoked",
+                          null
                         ]
                       },
                       "locked": {
@@ -13591,7 +13592,8 @@
                         "requested",
                         "invited",
                         "active",
-                        "revoked"
+                        "revoked",
+                        null
                       ]
                     },
                     "locked": {
@@ -14084,7 +14086,8 @@
                           "requested",
                           "invited",
                           "active",
-                          "revoked"
+                          "revoked",
+                          null
                         ]
                       },
                       "locked": {
@@ -14583,7 +14586,8 @@
                         "requested",
                         "invited",
                         "active",
-                        "revoked"
+                        "revoked",
+                        null
                       ]
                     },
                     "locked": {
@@ -15126,7 +15130,8 @@
                         "requested",
                         "invited",
                         "active",
-                        "revoked"
+                        "revoked",
+                        null
                       ]
                     },
                     "locked": {
@@ -15845,7 +15850,8 @@
                         "requested",
                         "invited",
                         "active",
-                        "revoked"
+                        "revoked",
+                        null
                       ]
                     },
                     "locked": {
@@ -16364,7 +16370,8 @@
                         "requested",
                         "invited",
                         "active",
-                        "revoked"
+                        "revoked",
+                        null
                       ]
                     },
                     "locked": {
@@ -16870,7 +16877,8 @@
                         "requested",
                         "invited",
                         "active",
-                        "revoked"
+                        "revoked",
+                        null
                       ]
                     },
                     "locked": {
@@ -17369,7 +17377,8 @@
                         "requested",
                         "invited",
                         "active",
-                        "revoked"
+                        "revoked",
+                        null
                       ]
                     },
                     "locked": {
@@ -32016,7 +32025,12 @@
                       "type": "string"
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the client keeps on the profile. An empty object until something is saved.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "createdAt": {
                       "nullable": true,
@@ -32165,7 +32179,36 @@
                   "extra": {
                     "allOf": [
                       {
-                        "$ref": "#/components/schemas/JsonValueInput"
+                        "description": "Free-form JSON, at most 16 KB once serialized",
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/components/schemas/JsonValueInput"
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": {
+                              "$ref": "#/components/schemas/JsonValueInput"
+                            }
+                          }
+                        ],
+                        "nullable": true,
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/JsonValueInput"
+                          }
+                        ]
                       }
                     ]
                   }
@@ -32215,7 +32258,12 @@
                       "type": "string"
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the client keeps on the profile. An empty object until something is saved.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "createdAt": {
                       "nullable": true,
@@ -36117,7 +36165,8 @@
                         "type": "string",
                         "enum": [
                           "production",
-                          "sandbox"
+                          "sandbox",
+                          null
                         ]
                       },
                       "lastSeenAt": {
@@ -36341,7 +36390,8 @@
                       "type": "string",
                       "enum": [
                         "production",
-                        "sandbox"
+                        "sandbox",
+                        null
                       ]
                     },
                     "lastSeenAt": {
@@ -50907,7 +50957,12 @@
                                 "description": "When the event happened."
                               },
                               "data": {
-                                "$ref": "#/components/schemas/JsonValue"
+                                "description": "Free-form JSON: the fields a webhook delivery of this event type carries. Null when the event type has no public fields or the stored event does not fit them.",
+                                "allOf": [
+                                  {
+                                    "$ref": "#/components/schemas/JsonValue"
+                                  }
+                                ]
                               }
                             },
                             "required": [
@@ -51247,7 +51302,12 @@
                           "description": "When the event happened."
                         },
                         "data": {
-                          "$ref": "#/components/schemas/JsonValue"
+                          "description": "Free-form JSON: the fields a webhook delivery of this event type carries. Null when the event type has no public fields or the stored event does not fit them.",
+                          "allOf": [
+                            {
+                              "$ref": "#/components/schemas/JsonValue"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -58780,7 +58840,12 @@
                             "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                           },
                           "extra": {
-                            "$ref": "#/components/schemas/JsonValue"
+                            "description": "Free-form JSON the author stored with the post.",
+                            "allOf": [
+                              {
+                                "$ref": "#/components/schemas/JsonValue"
+                              }
+                            ]
                           },
                           "coverAssetId": {
                             "nullable": true,
@@ -59299,7 +59364,36 @@
                     "default": {},
                     "allOf": [
                       {
-                        "$ref": "#/components/schemas/JsonValueInput"
+                        "description": "Free-form JSON, at most 16 KB once serialized",
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/components/schemas/JsonValueInput"
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": {
+                              "$ref": "#/components/schemas/JsonValueInput"
+                            }
+                          }
+                        ],
+                        "nullable": true,
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/JsonValueInput"
+                          }
+                        ]
                       }
                     ]
                   },
@@ -59487,7 +59581,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -60126,7 +60225,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -60617,7 +60721,36 @@
                   "extra": {
                     "allOf": [
                       {
-                        "$ref": "#/components/schemas/JsonValueInput"
+                        "description": "Free-form JSON, at most 16 KB once serialized",
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/components/schemas/JsonValueInput"
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": {
+                              "$ref": "#/components/schemas/JsonValueInput"
+                            }
+                          }
+                        ],
+                        "nullable": true,
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/JsonValueInput"
+                          }
+                        ]
                       }
                     ]
                   },
@@ -60775,7 +60908,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -61407,7 +61545,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -62061,7 +62204,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -62725,7 +62873,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -63357,7 +63510,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -63989,7 +64147,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -64621,7 +64784,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -65253,7 +65421,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -65885,7 +66058,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -66517,7 +66695,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -67149,7 +67332,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -67801,7 +67989,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -68455,7 +68648,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -69060,7 +69258,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -70278,7 +70481,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -70908,7 +71116,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,

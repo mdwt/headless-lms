@@ -5495,7 +5495,7 @@ export type ListSpacesResponses = {
     /**
      * The status of the caller's place in the space. `requested`: they asked to join and no one has answered. `invited`: they may accept or refuse. `active`: they are a member of the space. `revoked`: their place was taken away or they left. Null when they hold no place
      */
-    standing: "requested" | "invited" | "active" | "revoked";
+    standing: "requested" | "invited" | "active" | "revoked" | null;
     /**
      * True when the caller cannot open the space: they are not a member of the community, or the space is `by_request` or `by_invite` and they neither hold an active place nor open every space
      */
@@ -5679,7 +5679,7 @@ export type CreateSpaceResponses = {
     /**
      * The status of the caller's place in the space. `requested`: they asked to join and no one has answered. `invited`: they may accept or refuse. `active`: they are a member of the space. `revoked`: their place was taken away or they left. Null when they hold no place
      */
-    standing: "requested" | "invited" | "active" | "revoked";
+    standing: "requested" | "invited" | "active" | "revoked" | null;
     /**
      * True when the caller cannot open the space: they are not a member of the community, or the space is `by_request` or `by_invite` and they neither hold an active place nor open every space
      */
@@ -5854,7 +5854,7 @@ export type ReorderSpacesResponses = {
     /**
      * The status of the caller's place in the space. `requested`: they asked to join and no one has answered. `invited`: they may accept or refuse. `active`: they are a member of the space. `revoked`: their place was taken away or they left. Null when they hold no place
      */
-    standing: "requested" | "invited" | "active" | "revoked";
+    standing: "requested" | "invited" | "active" | "revoked" | null;
     /**
      * True when the caller cannot open the space: they are not a member of the community, or the space is `by_request` or `by_invite` and they neither hold an active place nor open every space
      */
@@ -6086,7 +6086,7 @@ export type GetSpaceResponses = {
     /**
      * The status of the caller's place in the space. `requested`: they asked to join and no one has answered. `invited`: they may accept or refuse. `active`: they are a member of the space. `revoked`: their place was taken away or they left. Null when they hold no place
      */
-    standing: "requested" | "invited" | "active" | "revoked";
+    standing: "requested" | "invited" | "active" | "revoked" | null;
     /**
      * True when the caller cannot open the space: they are not a member of the community, or the space is `by_request` or `by_invite` and they neither hold an active place nor open every space
      */
@@ -6288,7 +6288,7 @@ export type UpdateSpaceResponses = {
     /**
      * The status of the caller's place in the space. `requested`: they asked to join and no one has answered. `invited`: they may accept or refuse. `active`: they are a member of the space. `revoked`: their place was taken away or they left. Null when they hold no place
      */
-    standing: "requested" | "invited" | "active" | "revoked";
+    standing: "requested" | "invited" | "active" | "revoked" | null;
     /**
      * True when the caller cannot open the space: they are not a member of the community, or the space is `by_request` or `by_invite` and they neither hold an active place nor open every space
      */
@@ -6470,7 +6470,7 @@ export type SetSpaceTopicsResponses = {
     /**
      * The status of the caller's place in the space. `requested`: they asked to join and no one has answered. `invited`: they may accept or refuse. `active`: they are a member of the space. `revoked`: their place was taken away or they left. Null when they hold no place
      */
-    standing: "requested" | "invited" | "active" | "revoked";
+    standing: "requested" | "invited" | "active" | "revoked" | null;
     /**
      * True when the caller cannot open the space: they are not a member of the community, or the space is `by_request` or `by_invite` and they neither hold an active place nor open every space
      */
@@ -6646,7 +6646,7 @@ export type AddSpaceLinkResponses = {
     /**
      * The status of the caller's place in the space. `requested`: they asked to join and no one has answered. `invited`: they may accept or refuse. `active`: they are a member of the space. `revoked`: their place was taken away or they left. Null when they hold no place
      */
-    standing: "requested" | "invited" | "active" | "revoked";
+    standing: "requested" | "invited" | "active" | "revoked" | null;
     /**
      * True when the caller cannot open the space: they are not a member of the community, or the space is `by_request` or `by_invite` and they neither hold an active place nor open every space
      */
@@ -6810,7 +6810,7 @@ export type RemoveSpaceLinkResponses = {
     /**
      * The status of the caller's place in the space. `requested`: they asked to join and no one has answered. `invited`: they may accept or refuse. `active`: they are a member of the space. `revoked`: their place was taken away or they left. Null when they hold no place
      */
-    standing: "requested" | "invited" | "active" | "revoked";
+    standing: "requested" | "invited" | "active" | "revoked" | null;
     /**
      * True when the caller cannot open the space: they are not a member of the community, or the space is `by_request` or `by_invite` and they neither hold an active place nor open every space
      */
@@ -6986,7 +6986,7 @@ export type ReorderSpaceLinksResponses = {
     /**
      * The status of the caller's place in the space. `requested`: they asked to join and no one has answered. `invited`: they may accept or refuse. `active`: they are a member of the space. `revoked`: their place was taken away or they left. Null when they hold no place
      */
-    standing: "requested" | "invited" | "active" | "revoked";
+    standing: "requested" | "invited" | "active" | "revoked" | null;
     /**
      * True when the caller cannot open the space: they are not a member of the community, or the space is `by_request` or `by_invite` and they neither hold an active place nor open every space
      */
@@ -12857,6 +12857,9 @@ export type GetMemberProfileResponses = {
      * The public URL of the profile photo. Null when `imageAssetId` is.
      */
     imageUrl: string | null;
+    /**
+     * Free-form JSON the client keeps on the profile. An empty object until something is saved.
+     */
     extra: JsonValue;
     /**
      * When the profile was first saved. Null before that.
@@ -12889,7 +12892,10 @@ export type UpdateMemberProfileData = {
      * A ready image you uploaded in this organization as a member upload (`requestUpload` with `source: member`); null clears the photo
      */
     imageAssetId?: string | null;
-    extra?: JsonValueInput;
+    /**
+     * Free-form JSON, at most 16 KB once serialized
+     */
+    extra?: JsonValueInput | null;
   };
   path?: never;
   query?: never;
@@ -12977,6 +12983,9 @@ export type UpdateMemberProfileResponses = {
      * The public URL of the profile photo. Null when `imageAssetId` is.
      */
     imageUrl: string | null;
+    /**
+     * Free-form JSON the client keeps on the profile. An empty object until something is saved.
+     */
     extra: JsonValue;
     /**
      * When the profile was first saved. Null before that.
@@ -14641,7 +14650,7 @@ export type ListMemberDevicesResponses = {
     /**
      * The APNs environment of an `apns` device. Null for other providers and when not sent.
      */
-    environment: "production" | "sandbox";
+    environment: "production" | "sandbox" | null;
     /**
      * When the device last registered. A device not seen for 30 days receives no push until it registers again.
      */
@@ -14778,7 +14787,7 @@ export type RegisterMemberDeviceResponses = {
     /**
      * The APNs environment of an `apns` device. Null for other providers and when not sent.
      */
-    environment: "production" | "sandbox";
+    environment: "production" | "sandbox" | null;
     /**
      * When the device last registered. A device not seen for 30 days receives no push until it registers again.
      */
@@ -21615,6 +21624,9 @@ export type ListAutomationRunsResponses = {
          * When the event happened.
          */
         occurredAt: string;
+        /**
+         * Free-form JSON: the fields a webhook delivery of this event type carries. Null when the event type has no public fields or the stored event does not fit them.
+         */
         data: JsonValue;
       };
       /**
@@ -21779,6 +21791,9 @@ export type RerunAutomationRunResponses = {
        * When the event happened.
        */
       occurredAt: string;
+      /**
+       * Free-form JSON: the fields a webhook delivery of this event type carries. Null when the event type has no public fields or the stored event does not fit them.
+       */
       data: JsonValue;
     };
     /**
@@ -25078,6 +25093,9 @@ export type ListPostsResponses = {
        * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
        */
       body: string;
+      /**
+       * Free-form JSON the author stored with the post.
+       */
       extra: JsonValue;
       /**
        * The cover image. Null when the post has none.
@@ -25254,7 +25272,10 @@ export type CreatePostData = {
      * One of the space's topics, or null to put the post under no topic.
      */
     topicId: string | null;
-    extra?: JsonValueInput;
+    /**
+     * Free-form JSON, at most 16 KB once serialized
+     */
+    extra?: JsonValueInput | null;
     /**
      * A ready image the caller uploaded through `requestUpload` with `source: member`, or null for no cover.
      */
@@ -25416,6 +25437,9 @@ export type CreatePostResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -25712,6 +25736,9 @@ export type GetPostResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -25887,7 +25914,10 @@ export type UpdatePostData = {
      * One of the space's topics, or null to put the post under no topic.
      */
     topicId?: string | null;
-    extra?: JsonValueInput;
+    /**
+     * Free-form JSON, at most 16 KB once serialized
+     */
+    extra?: JsonValueInput | null;
     /**
      * A ready image the caller uploaded through `requestUpload` with `source: member`, or null to remove the cover.
      */
@@ -26034,6 +26064,9 @@ export type UpdatePostResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -26338,6 +26371,9 @@ export type SubmitPostResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -26661,6 +26697,9 @@ export type SchedulePostResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -26965,6 +27004,9 @@ export type UnschedulePostResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -27269,6 +27311,9 @@ export type ApprovePostResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -27573,6 +27618,9 @@ export type RemovePostResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -27877,6 +27925,9 @@ export type RestorePostResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -28181,6 +28232,9 @@ export type PinPostResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -28485,6 +28539,9 @@ export type UnpinPostResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -28789,6 +28846,9 @@ export type ClosePostCommentsResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -29094,6 +29154,9 @@ export type OpenPostCommentsResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -29404,6 +29467,9 @@ export type SetPostReactionPolicyResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -29701,6 +29767,9 @@ export type ClearPostReactionResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -30003,6 +30072,9 @@ export type SetPostReactionResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -30521,6 +30593,9 @@ export type FlagPostResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -30822,6 +30897,9 @@ export type ResolvePostFlagsResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.

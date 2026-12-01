@@ -16,9 +16,20 @@ type Operation = {
   requestBody?: { content: Record<string, { schema: unknown }> };
   responses: Record<string, { content?: Record<string, { schema: JsonSchema }> }>;
 };
-type JsonSchema = { type?: string; format?: string; properties?: Record<string, JsonSchema> };
+type JsonSchema = {
+  type?: string;
+  format?: string;
+  enum?: unknown[];
+  nullable?: boolean;
+  description?: string;
+  $ref?: string;
+  allOf?: JsonSchema[];
+  items?: JsonSchema;
+  properties?: Record<string, JsonSchema>;
+};
 type Document = {
   tags: { name: string }[];
+  components?: { schemas?: Record<string, unknown> };
   paths: Record<string, Record<string, Operation>>;
 };
 
@@ -37,6 +48,7 @@ const anything: unknown = new Proxy(() => anything, { get: () => anything });
 
 let app: FastifyInstance;
 let operations: Operation[];
+let document: Document;
 
 beforeAll(async () => {
   app = Fastify();
@@ -57,7 +69,7 @@ beforeAll(async () => {
   );
   registerRoutes(app, anything as Container);
   await app.ready();
-  const document = app.swagger() as unknown as Document;
+  document = app.swagger() as unknown as Document;
   operations = Object.entries(document.paths)
     .filter(([path]) => path.startsWith('/api/') && !path.startsWith('/api/auth/'))
     .flatMap(([, methods]) => Object.values(methods));
@@ -144,5 +156,57 @@ describe('the OpenAPI contract', () => {
     ]) {
       expect(ids).toContain(kept);
     }
+  });
+
+  it('lists null among the values of a nullable enum', () => {
+    const nullableEnums: JsonSchema[] = [];
+    const visit = (value: unknown) => {
+      if (Array.isArray(value)) {
+        value.forEach(visit);
+        return;
+      }
+      if (value === null || typeof value !== 'object') {
+        return;
+      }
+      const schema = value as JsonSchema;
+      if (schema.nullable === true && Array.isArray(schema.enum)) {
+        nullableEnums.push(schema);
+      }
+      Object.values(value).forEach(visit);
+    };
+    visit(document);
+    expect(nullableEnums.length).toBeGreaterThan(0);
+    expect(nullableEnums.filter((schema) => !schema.enum!.includes(null))).toEqual([]);
+    const response = (id: string) =>
+      operations.find((op) => op.operationId === id)!.responses['200']!.content![
+        'application/json'
+      ]!.schema;
+    expect(response('getSpace').properties!.standing!.enum).toContain(null);
+    expect(response('listMemberDevices').items!.properties!.environment!.enum).toContain(null);
+  });
+
+  it('keeps the description of a field that refers to a shared schema', () => {
+    const withSiblings: unknown[] = [];
+    const visit = (value: unknown) => {
+      if (Array.isArray(value)) {
+        value.forEach(visit);
+        return;
+      }
+      if (value === null || typeof value !== 'object') {
+        return;
+      }
+      if ('$ref' in value && Object.keys(value).length > 1) {
+        withSiblings.push(value);
+      }
+      Object.values(value).forEach(visit);
+    };
+    visit(document);
+    expect(withSiblings).toEqual([]);
+    const getPost = operations.find((op) => op.operationId === 'getPost')!;
+    const post = getPost.responses['200']!.content!['application/json']!.schema;
+    expect(post.properties!.extra).toEqual({
+      description: 'Free-form JSON the author stored with the post.',
+      allOf: [{ $ref: '#/components/schemas/JsonValue' }],
+    });
   });
 });
