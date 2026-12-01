@@ -16,7 +16,7 @@ import {
 import { AutomationKindMismatchError, ReservedActionError } from '@headless-lms/core/automations';
 import { validatorCompiler, type ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { errorHandler, notFoundHandler } from './error-handler.js';
+import { errorHandler, frameworkErrorHandler, notFoundHandler } from './error-handler.js';
 
 let app: FastifyInstance;
 
@@ -214,5 +214,56 @@ describe('central error handler', () => {
     const res = await app.inject({ method: 'GET', url: '/nowhere' });
     expect(res.statusCode).toBe(404);
     expect(res.json()).toEqual({ error: 'not_found', message: 'No route for GET /nowhere' });
+  });
+});
+
+describe('framework URL errors', () => {
+  const lines: Record<string, unknown>[] = [];
+  let framed: FastifyInstance;
+
+  beforeAll(async () => {
+    framed = Fastify({
+      logger: {
+        level: 'info',
+        stream: { write: (line: string) => void lines.push(JSON.parse(line)) },
+      },
+      requestIdHeader: 'x-request-id',
+      frameworkErrors: frameworkErrorHandler,
+    });
+    framed.setErrorHandler(errorHandler);
+    framed.get('/items/:itemId', async () => ({ ok: true }));
+    await framed.ready();
+  });
+
+  afterAll(async () => {
+    await framed.close();
+  });
+
+  it.each([
+    [
+      'a malformed percent-encoding',
+      '/items/%E0%A4%A',
+      'The URL has a malformed percent-encoded character',
+    ],
+    [
+      'a path parameter over 100 characters',
+      `/items/${'a'.repeat(101)}`,
+      'A path parameter is longer than 100 characters',
+    ],
+  ])('answers %s with 400 invalid_url, the request id and a log line', async (_, url, message) => {
+    lines.length = 0;
+    const res = await framed.inject({ method: 'GET', url, headers: { 'x-request-id': 'req-url' } });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: 'invalid_url', message });
+    expect(res.headers['x-request-id']).toBe('req-url');
+    expect(lines).toContainEqual(
+      expect.objectContaining({
+        reqId: 'req-url',
+        status: 400,
+        error: 'invalid_url',
+        message,
+        msg: 'GET unmatched route refused',
+      }),
+    );
   });
 });
