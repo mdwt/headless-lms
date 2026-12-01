@@ -23,7 +23,9 @@ const webhook = await Automations.createWebhook({
 webhook.secret; // whsec_… — keep it to verify deliveries
 ```
 
-`events` must be event types the system emits. [`GET /api/automations/triggers`](/docs/api/automations/listAutomationTriggers) lists them, the same list the workflow editor offers. Automation events (`automation.*`) can't be subscribed to.
+`events` must be event types the system emits. [`GET /api/automations/triggers`](/docs/api/automations/listAutomationTriggers) lists them, the same list the workflow editor offers. Automation events (`automation.*`) can't be subscribed to. Creating or changing a webhook needs `automations:write`, plus the read permission of each event it subscribes to, such as `access:read` for `entitlement.*` events or `people:read` for `organization.*` and `identity.*` events.
+
+`url` must be a public `http` or `https` address. Localhost and private network addresses are refused when the webhook is saved and again when a delivery is sent.
 
 Signing secrets are encrypted at rest, so the API needs `CREDENTIAL_STORE_KEY` set. See [Self-hosting](/docs/self-hosting).
 
@@ -42,7 +44,7 @@ Each delivery is a `POST` whose body is the event:
 }
 ```
 
-`data` is what the event is about, with the same field names and types as the API. For `entitlement.created`, it's the entitlement. Fields that only matter inside the system are never sent: an activity's `settings` (its content), a progress record's `position`, an invite's `tokenHash`, a connection's `credentialRef`, `externalId` on users and organizations, and `createdBy` on organizations. `organization.created`, `organization.updated` and `organization.deleted` do not include `ownerId`. The owner is the org user who holds the owner role, and moves only with `organization.ownership.transferred`.
+`data` is what the event is about, with the same field names and types as the API. For `entitlement.created`, it's the entitlement. Fields that only matter inside the system are never sent: an activity's `settings` (its content), a progress record's `position`, an invite's `tokenHash`, a connection's `credentialRef`, `externalId` on users and organizations, `createdBy` and `metadata` on organizations, a community's `settings`, an event's `location` and `recording`, a message's `body` and `clientId`, and the `reason` of a message report. `organization.created`, `organization.updated` and `organization.deleted` carry no owner. The owner is the org user who holds the owner role, and moves only with `organization.ownership.transferred`.
 
 | Header              | Value                                                                              |
 | ------------------- | ---------------------------------------------------------------------------------- |
@@ -93,32 +95,33 @@ Answer with a `2xx` as soon as the request is received, and do the processing af
 
 ## Delivery history and resending
 
-Every delivery is recorded with its event, status and time, plus the error when it failed. You can see them on the webhook's **Deliveries** tab, or with [`GET /api/automations/{id}/runs`](/docs/api/automations/listAutomationRuns).
+Every delivery is recorded with its event, status and time, plus the error when it failed. You can see them on the webhook's **Deliveries** tab, or with [`GET /api/automations/{automationId}/runs`](/docs/api/automations/listAutomationRuns), passing the webhook's id. Deliveries of an event the caller may not read are left out.
 
 To resend a delivery, choose **Resend** on it, or:
 
 ```ts
-await Automations.rerunAutomationRun({ id: webhook.id, runId });
+await Automations.rerunAutomationRun({ runId });
 ```
 
 Resending sends the same delivery again: to the webhook's current URL, signed with its current secret, with the original `webhook-id`. The delivery's status and error are replaced by the new attempt's. A delivery that is still sending can't be resent. Deleting a webhook keeps its delivery history.
 
 ## Rotating the secret
 
-**Rotate secret** on the webhook's settings, or [`POST /api/automations/webhooks/{id}/secret/rotate`](/docs/api/automations/rotateWebhookSecret), replaces the secret immediately. Every delivery after that is signed with the new secret. [`GET /api/automations/webhooks/{id}/secret`](/docs/api/automations/getWebhookSecret) reveals the current one.
+**Rotate secret** on the webhook's settings, or [`POST /api/automations/webhooks/{webhookId}/secret/rotate`](/docs/api/automations/rotateWebhookSecret), replaces the secret immediately. Every delivery after that is signed with the new secret. [`GET /api/automations/webhooks/{webhookId}/secret`](/docs/api/automations/getWebhookSecret) reveals the current one; it needs `automations:write`.
 
 ## API
 
-| Endpoint                                            | Does                                               |
-| --------------------------------------------------- | -------------------------------------------------- |
-| `GET /api/automations/webhooks`                     | List the organization's webhooks                   |
-| `POST /api/automations/webhooks`                    | Create a webhook; the response includes its secret |
-| `GET /api/automations/webhooks/{id}`                | Get a webhook                                      |
-| `PATCH /api/automations/webhooks/{id}`              | Change `url`, `events`, `description` or `enabled` |
-| `DELETE /api/automations/webhooks/{id}`             | Delete a webhook and its secret                    |
-| `GET /api/automations/webhooks/{id}/secret`         | Reveal the signing secret                          |
-| `POST /api/automations/webhooks/{id}/secret/rotate` | Replace the signing secret                         |
-| `GET /api/automations/{id}/runs`                    | List deliveries, filterable by `status`            |
-| `POST /api/automations/{id}/runs/{runId}/rerun`     | Resend a delivery                                  |
+| Endpoint                                                   | Does                                               |
+| ---------------------------------------------------------- | -------------------------------------------------- |
+| `GET /api/automations/webhooks`                            | List the organization's webhooks                   |
+| `POST /api/automations/webhooks`                           | Create a webhook; the response includes its secret |
+| `GET /api/automations/webhooks/{webhookId}`                | Get a webhook                                      |
+| `PATCH /api/automations/webhooks/{webhookId}`              | Change `url`, `events`, `description` or `enabled` |
+| `DELETE /api/automations/webhooks/{webhookId}`             | Delete a webhook and its secret                    |
+| `GET /api/automations/webhooks/{webhookId}/secret`         | Reveal the signing secret                          |
+| `POST /api/automations/webhooks/{webhookId}/secret/rotate` | Replace the signing secret                         |
+| `GET /api/automations/{automationId}/runs`                 | List deliveries, filterable by `status`            |
+| `GET /api/automations/runs/{runId}`                        | Get a delivery                                     |
+| `POST /api/automations/runs/{runId}/rerun`                 | Resend a delivery                                  |
 
-A webhook is read and changed only through the webhook endpoints. [`GET /api/automations`](/docs/api/automations/listAutomations) lists workflows only, `GET /api/automations/{id}` answers `404` for a webhook, and `PATCH` and `DELETE /api/automations/{id}` answer `409` for one.
+A webhook is read and changed only through the webhook endpoints. [`GET /api/automations`](/docs/api/automations/listAutomations) lists workflows only, `GET /api/automations/{automationId}` answers `404` for a webhook, and `PATCH` and `DELETE /api/automations/{automationId}` answer `409` for one.
