@@ -77,9 +77,6 @@ export type AssetListItem = z.infer<typeof assetListItemSchema>;
 export const assetDetailSchema = assetListItemSchema;
 export type AssetDetail = z.infer<typeof assetDetailSchema>;
 
-export const assetUrlsSchema = z.record(idSchema, z.string());
-export type AssetUrls = z.infer<typeof assetUrlsSchema>;
-
 export const requestUploadInputSchema = z
   .object({
     filename: z.string().trim().min(1).max(255),

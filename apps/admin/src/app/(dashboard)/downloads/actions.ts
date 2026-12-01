@@ -95,12 +95,12 @@ export async function addDownloadAssetAction(
   assetId: string,
   displayName?: string,
 ): Promise<DownloadAsset[]> {
-  const files = await Content.addDownloadAsset(
+  const download = await Content.addDownloadAsset(
     { downloadId, assetId, displayName },
     await authHeaders(),
   );
   revalidateDownload();
-  return files;
+  return download.files;
 }
 
 export async function renameDownloadAssetAction(
@@ -108,28 +108,31 @@ export async function renameDownloadAssetAction(
   assetId: string,
   displayName: string | null,
 ): Promise<DownloadAsset[]> {
-  const files = await Content.renameDownloadAsset(
+  const download = await Content.renameDownloadAsset(
     { downloadId, assetId, displayName },
     await authHeaders(),
   );
   revalidateDownload();
-  return files;
+  return download.files;
 }
 
 export async function removeDownloadAssetAction(
   downloadId: string,
   assetId: string,
 ): Promise<DownloadAsset[]> {
-  const files = await Content.removeDownloadAsset({ downloadId, assetId }, await authHeaders());
+  const download = await Content.removeDownloadAsset({ downloadId, assetId }, await authHeaders());
   revalidateDownload();
-  return files;
+  return download.files;
 }
 
 export async function reorderDownloadAssetsAction(
   downloadId: string,
   assetIds: string[],
 ): Promise<DownloadAsset[]> {
-  const files = await Content.reorderDownloadAssets({ downloadId, assetIds }, await authHeaders());
+  const download = await Content.reorderDownloadAssets(
+    { downloadId, assetIds },
+    await authHeaders(),
+  );
   revalidateDownload();
-  return files;
+  return download.files;
 }

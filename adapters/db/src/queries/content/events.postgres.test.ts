@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { createFileUrls } from "@headless-lms/core/assets";
-import type { EventsScope } from "@headless-lms/core/content";
+import type { ReadScope } from "@headless-lms/core/content";
 import { orgRoleSet } from "@headless-lms/core/organizations";
 import {
   eventCalendarEntrySchema,
@@ -57,12 +57,12 @@ describe.skipIf(!url)("event queries on Postgres", () => {
   };
   const recording = { url: "https://video.test/replay", details: null };
 
-  const reader: EventsScope = {
+  const reader: ReadScope = {
     orgId: org,
     viewerId: people.sarah,
     reads: { org: true, content: [] },
   };
-  const member = (viewerId: string, content: string[] = []): EventsScope => ({
+  const member = (viewerId: string, content: string[] = []): ReadScope => ({
     orgId: org,
     viewerId,
     reads: { org: false, content },
@@ -155,7 +155,7 @@ describe.skipIf(!url)("event queries on Postgres", () => {
     );
   }
 
-  async function list(scope: EventsScope, query: Partial<EventsQuery> = {}) {
+  async function list(scope: ReadScope, query: Partial<EventsQuery> = {}) {
     return queries.listEvents({ page: 1, pageSize: 20, ...query }, scope);
   }
 

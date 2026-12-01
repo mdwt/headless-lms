@@ -3,13 +3,17 @@ import {
   AddDownloadAsset,
   AssetsPage,
   AssetsQuery,
+  BundleDetail,
   BundleIdParam,
   BundleItemParams,
+  BundlesPage,
   BundlesQuery,
   CreateBundle,
   CreateDownload,
   DownloadAssetParams,
+  DownloadDetail,
   DownloadIdParam,
+  DownloadsPage,
   DownloadsQuery,
   RenameDownloadAsset,
   ReorderDownloadAssets,
@@ -23,96 +27,123 @@ export const catalogTools: Tool[] = [
     name: 'list_downloads',
     title: 'List downloads',
     description:
-      'Search and page through downloads: file collections a student can be granted. Filter by status or category.',
+      'Search and page through downloads, the file collections a student can be granted: the ones the caller holds downloads:read on, drafts included, and the published ones an active grant opens to them. Each download has its status, cover URL, number of files and their size together. Filter by search, status, category or granted; sort by title, slug, status, category, createdAt or updatedAt.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
     input: DownloadsQuery,
-    call: (input, { container, caller }) => container.content.listDownloads(input, caller.actor),
+    output: DownloadsPage,
+    call: (input, { container, caller }) =>
+      container.queries.content.listDownloads(input, caller.actor),
   }),
   defineTool({
-    name: 'list_download_files',
-    title: 'List download files',
-    description: 'The files of a download, in order, with their display names.',
+    name: 'get_download',
+    title: 'Get download',
+    description:
+      'One download with its files in order: display name, filename, size, media type and a signed link for each. accessCount is the number of people who hold an active grant to it, or null without access:read.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
     input: DownloadIdParam,
+    output: DownloadDetail,
     call: ({ downloadId }, { container, caller }) =>
-      container.content.listDownloadAssets(downloadId, caller.actor),
+      container.queries.content.getDownload(downloadId, caller.actor),
   }),
   defineTool({
     name: 'create_download',
     title: 'Create download',
     description:
-      'Create a draft download. Add files with add_download_file and publish it with update_download.',
+      'Create a draft download. Needs downloads:write on the org. Add files with add_download_file and publish it with update_download. Returns the download as get_download shows it.',
     kind: 'write',
     idempotent: false,
     openWorld: false,
     input: CreateDownload,
-    call: (input, { container, caller }) => container.content.createDownload(input, caller.actor),
+    output: DownloadDetail,
+    call: async (input, { container, caller }) => {
+      const download = await container.content.createDownload(input, caller.actor);
+      return container.queries.content.getDownload(download.id, caller.actor);
+    },
   }),
   defineTool({
     name: 'update_download',
     title: 'Update download',
     description:
-      'Change a download title, description, category or cover image, or publish and unpublish it with status. Fields left out stay as they are.',
+      'Change a download title, description, category or cover image, or publish and unpublish it with status. Needs downloads:write on the download. Fields left out stay as they are. Returns the download as get_download shows it.',
     kind: 'write',
     idempotent: true,
     openWorld: false,
     input: UpdateDownload.extend(DownloadIdParam.shape),
-    call: ({ downloadId, ...patch }, { container, caller }) =>
-      container.content.updateDownload(downloadId, patch, caller.actor),
+    output: DownloadDetail,
+    call: async ({ downloadId, ...patch }, { container, caller }) => {
+      await container.content.updateDownload(downloadId, patch, caller.actor);
+      return container.queries.content.getDownload(downloadId, caller.actor);
+    },
   }),
   defineTool({
     name: 'add_download_file',
     title: 'Add file to download',
-    description: 'Add an uploaded file to the end of a download. Find file ids with list_media.',
+    description:
+      'Add an uploaded file to the end of a download. Find file ids with list_media. Needs downloads:write on the download. Returns the download as get_download shows it.',
     kind: 'write',
     idempotent: false,
     openWorld: false,
     input: AddDownloadAsset.extend(DownloadIdParam.shape),
-    call: ({ downloadId, ...file }, { container, caller }) =>
-      container.content.addDownloadAsset(downloadId, file, caller.actor),
+    output: DownloadDetail,
+    call: async ({ downloadId, ...file }, { container, caller }) => {
+      await container.content.addDownloadAsset(downloadId, file, caller.actor);
+      return container.queries.content.getDownload(downloadId, caller.actor);
+    },
   }),
   defineTool({
     name: 'rename_download_file',
     title: 'Rename download file',
-    description: 'Set the name a file shows under in a download. null shows the file name.',
+    description:
+      'Set the name a file shows under in a download. null shows the file name. Needs downloads:write on the download. Returns the download as get_download shows it.',
     kind: 'write',
     idempotent: true,
     openWorld: false,
     input: RenameDownloadAsset.extend(DownloadAssetParams.shape),
-    call: ({ downloadId, assetId, displayName }, { container, caller }) =>
-      container.content.renameDownloadAsset(downloadId, assetId, displayName, caller.actor),
+    output: DownloadDetail,
+    call: async ({ downloadId, assetId, displayName }, { container, caller }) => {
+      await container.content.renameDownloadAsset(downloadId, assetId, displayName, caller.actor);
+      return container.queries.content.getDownload(downloadId, caller.actor);
+    },
   }),
   defineTool({
     name: 'reorder_download_files',
     title: 'Reorder download files',
     description:
-      'Set the file order of a download. Pass every file id of the download in the new order.',
+      'Set the file order of a download. Pass every file id of the download in the new order. Needs downloads:write on the download. Returns the download as get_download shows it.',
     kind: 'write',
     idempotent: true,
     openWorld: false,
     input: ReorderDownloadAssets.extend(DownloadIdParam.shape),
-    call: ({ downloadId, assetIds }, { container, caller }) =>
-      container.content.reorderDownloadAssets(downloadId, assetIds, caller.actor),
+    output: DownloadDetail,
+    call: async ({ downloadId, assetIds }, { container, caller }) => {
+      await container.content.reorderDownloadAssets(downloadId, assetIds, caller.actor);
+      return container.queries.content.getDownload(downloadId, caller.actor);
+    },
   }),
   defineTool({
     name: 'remove_download_file',
     title: 'Remove file from download',
-    description: 'Take a file out of a download. The uploaded file itself is kept.',
+    description:
+      'Take a file out of a download. The uploaded file itself is kept. Needs downloads:write on the download. Returns the download as get_download shows it.',
     kind: 'destructive',
     idempotent: true,
     openWorld: false,
     input: DownloadAssetParams,
-    call: ({ downloadId, assetId }, { container, caller }) =>
-      container.content.removeDownloadAsset(downloadId, assetId, caller.actor),
+    output: DownloadDetail,
+    call: async ({ downloadId, assetId }, { container, caller }) => {
+      await container.content.removeDownloadAsset(downloadId, assetId, caller.actor);
+      return container.queries.content.getDownload(downloadId, caller.actor);
+    },
   }),
   defineTool({
     name: 'delete_download',
     title: 'Delete download',
-    description: 'Permanently delete a download. The uploaded files are kept.',
+    description:
+      'Permanently delete a download. The uploaded files are kept. Needs downloads:delete on the download.',
     kind: 'destructive',
     idempotent: true,
     openWorld: false,
@@ -124,75 +155,80 @@ export const catalogTools: Tool[] = [
     name: 'list_bundles',
     title: 'List bundles',
     description:
-      'Search and page through bundles: sets of courses, downloads, communities and events granted together.',
+      'Search and page through bundles: sets of courses, downloads, communities and events granted together. Each bundle has its items with their id, type and title. Needs bundles:read. Sort by name, createdAt or updatedAt.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
     input: BundlesQuery,
-    call: (input, { container, caller }) => container.content.listBundles(input, caller.actor),
-  }),
-  defineTool({
-    name: 'list_bundle_items',
-    title: 'List bundle items',
-    description: 'The courses, downloads, communities and events in a bundle.',
-    kind: 'read',
-    idempotent: true,
-    openWorld: false,
-    input: BundleIdParam,
-    call: ({ bundleId }, { container, caller }) =>
-      container.content.listBundleItems(bundleId, caller.actor),
+    output: BundlesPage,
+    call: (input, { container, caller }) =>
+      container.queries.content.listBundles(input, caller.actor),
   }),
   defineTool({
     name: 'create_bundle',
     title: 'Create bundle',
     description:
-      'Create a bundle, optionally with the course, download, community and event ids it starts with.',
+      'Create a bundle, optionally with the course, download, community and event ids it starts with. Needs bundles:write. Returns the bundle as list_bundles shows it.',
     kind: 'write',
     idempotent: false,
     openWorld: false,
     input: CreateBundle,
-    call: (input, { container, caller }) => container.content.createBundle(input, caller.actor),
+    output: BundleDetail,
+    call: async (input, { container, caller }) => {
+      const bundle = await container.content.createBundle(input, caller.actor);
+      return container.queries.content.getBundle(bundle.id, caller.actor);
+    },
   }),
   defineTool({
     name: 'rename_bundle',
     title: 'Rename bundle',
-    description: 'Rename a bundle.',
+    description:
+      'Rename a bundle. Needs bundles:write. Returns the bundle as list_bundles shows it.',
     kind: 'write',
     idempotent: true,
     openWorld: false,
     input: UpdateBundle.extend(BundleIdParam.shape),
-    call: ({ bundleId, ...patch }, { container, caller }) =>
-      container.content.updateBundle(bundleId, patch, caller.actor),
+    output: BundleDetail,
+    call: async ({ bundleId, ...patch }, { container, caller }) => {
+      await container.content.updateBundle(bundleId, patch, caller.actor);
+      return container.queries.content.getBundle(bundleId, caller.actor);
+    },
   }),
   defineTool({
     name: 'add_bundle_item',
     title: 'Add to bundle',
     description:
-      'Add a course, download, community or event to a bundle. Returns the bundle items.',
+      'Add a course, download, community or event to a bundle. Needs bundles:write. Returns the bundle as list_bundles shows it.',
     kind: 'write',
     idempotent: false,
     openWorld: false,
     input: AddBundleItem.extend(BundleIdParam.shape),
-    call: ({ bundleId, contentId }, { container, caller }) =>
-      container.content.addBundleItem(bundleId, contentId, caller.actor),
+    output: BundleDetail,
+    call: async ({ bundleId, contentId }, { container, caller }) => {
+      await container.content.addBundleItem(bundleId, contentId, caller.actor);
+      return container.queries.content.getBundle(bundleId, caller.actor);
+    },
   }),
   defineTool({
     name: 'remove_bundle_item',
     title: 'Remove from bundle',
     description:
-      'Take a course, download, community or event out of a bundle. Returns the remaining items.',
+      'Take a course, download, community or event out of a bundle. Needs bundles:write. Returns the bundle as list_bundles shows it.',
     kind: 'destructive',
     idempotent: true,
     openWorld: false,
     input: BundleItemParams,
-    call: ({ bundleId, contentId }, { container, caller }) =>
-      container.content.removeBundleItem(bundleId, contentId, caller.actor),
+    output: BundleDetail,
+    call: async ({ bundleId, contentId }, { container, caller }) => {
+      await container.content.removeBundleItem(bundleId, contentId, caller.actor);
+      return container.queries.content.getBundle(bundleId, caller.actor);
+    },
   }),
   defineTool({
     name: 'delete_bundle',
     title: 'Delete bundle',
     description:
-      'Permanently delete a bundle. Its courses, downloads, communities and events are kept.',
+      'Permanently delete a bundle. Its courses, downloads, communities and events are kept. Needs bundles:delete.',
     kind: 'destructive',
     idempotent: true,
     openWorld: false,

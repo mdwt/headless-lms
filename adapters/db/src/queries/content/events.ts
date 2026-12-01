@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
-import type { EventsScope } from "@headless-lms/core/content";
+import type { ReadScope } from "@headless-lms/core/content";
 import { UNNAMED_MEMBER } from "@headless-lms/core/identity";
 import { eventSettingsDefaults } from "@headless-lms/core/schemas";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
@@ -21,7 +21,7 @@ import { holdsActiveGrant, openItems } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { personBadge, toDate } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
-import { CONTENT_SETTINGS, covers, type ContentQueryPorts } from "./reach.js";
+import { CONTENT_SETTINGS, covers, imageUrl, type ContentQueryPorts } from "./reach.js";
 
 const EVENT_FACES = 10;
 
@@ -142,7 +142,7 @@ const filesOf = sql`left join lateral (
 async function readEvents(
   db: QueryDb,
   ports: ContentQueryPorts,
-  scope: EventsScope,
+  scope: ReadScope,
   filter: EventsFilter,
   request: PageRequest,
   withFiles: boolean,
@@ -230,13 +230,13 @@ async function readEvents(
 }
 
 async function toListItem(ports: ContentQueryPorts, row: EventRecord): Promise<EventListItem> {
-  const thumbnailUrl = !row.thumbnail_asset_id
-    ? null
-    : row.status !== "draft"
-      ? ports.fileUrls.publicImage(row.org_id, row.id, row.thumbnail_asset_id)
-      : row.thumbnail_key
-        ? await ports.links.sign(row.thumbnail_key)
-        : null;
+  const thumbnailUrl = await imageUrl(ports, {
+    orgId: row.org_id,
+    ownerId: row.id,
+    assetId: row.thumbnail_asset_id,
+    key: row.thumbnail_key,
+    shownPublicly: row.status !== "draft",
+  });
   return {
     orgId: row.org_id,
     id: row.id,
@@ -293,7 +293,7 @@ export async function listEvents(
   db: QueryDb,
   ports: ContentQueryPorts,
   query: EventsQuery,
-  scope: EventsScope,
+  scope: ReadScope,
 ): Promise<Page<EventListItem>> {
   const { page, pageSize, ...filter } = query;
   const found = await readEvents(db, ports, scope, filter, { page, pageSize }, false);
@@ -304,7 +304,7 @@ async function readEvent(
   db: QueryDb,
   ports: ContentQueryPorts,
   eventId: string,
-  scope: EventsScope,
+  scope: ReadScope,
   withFiles: boolean,
 ): Promise<EventRecord> {
   const found = await readEvents(
@@ -326,7 +326,7 @@ export async function getEvent(
   db: QueryDb,
   ports: ContentQueryPorts,
   eventId: string,
-  scope: EventsScope,
+  scope: ReadScope,
 ): Promise<EventDetail> {
   const row = await readEvent(db, ports, eventId, scope, true);
   const [event, files] = await Promise.all([
@@ -340,7 +340,7 @@ export async function getEventCalendarEntry(
   db: QueryDb,
   ports: ContentQueryPorts,
   eventId: string,
-  scope: EventsScope,
+  scope: ReadScope,
 ): Promise<EventCalendarEntry> {
   const row = await readEvent(db, ports, eventId, scope, false);
   return {

@@ -70,7 +70,10 @@ describe.skipIf(!url)("activity outline on Postgres", () => {
   });
 
   it("keeps only the settings keys asked for, in course order", async () => {
-    const outline = await content.listActivitiesForCourse(org, course, ["title", "published"]);
+    const outline = await content.listActivities(org, { courseIds: [course] }, [
+      "title",
+      "published",
+    ]);
     expect(outline.map((activity) => [activity.id, activity.settings])).toEqual([
       [lessons[0], { title: "Feeding", published: true }],
       [lessons[1], { title: "Shaping" }],

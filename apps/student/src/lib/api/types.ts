@@ -1,21 +1,22 @@
 import type {
   GetMemberViewerResponse,
   ListActivityCommentsResponse,
-  GetMemberCourseResponse,
-  GetMemberDownloadResponse,
+  GetCourseResponse,
+  GetDownloadResponse,
   GetMemberOrgResponse,
-  ListMemberCoursesResponse,
-  ListMemberDownloadsResponse,
-  ListMemberActivitiesResponse,
-  ListMemberModulesResponse,
+  ListCoursesResponse,
+  ListDownloadsResponse,
+  ListActivitiesResponse,
+  ListModulesResponse,
 } from "@headless-lms/sdk";
 
-export type Course = GetMemberCourseResponse;
+export type Course = GetCourseResponse;
 /** The portal org's public identity (branding). */
 export type Org = GetMemberOrgResponse;
-export type CourseSummary = ListMemberCoursesResponse[number];
-export type Module = ListMemberModulesResponse[number];
-export type Activity = ListMemberActivitiesResponse[number];
+export type CourseSummary = ListCoursesResponse["rows"][number];
+export type CourseProgress = NonNullable<CourseSummary["progress"]>;
+export type Module = ListModulesResponse[number];
+export type Activity = ListActivitiesResponse[number];
 
 /** One activity's comments as the learner may see them. */
 export type ActivityComments = ListActivityCommentsResponse;
@@ -26,9 +27,9 @@ export type ReactionEmoji = NonNullable<CommentView["viewerReaction"]>;
 export type ReactionCounts = CommentView["reactions"];
 /** Who the caller is inside the session's org. */
 export type Viewer = GetMemberViewerResponse;
-export type Download = ListMemberDownloadsResponse[number];
-export type DownloadDetail = GetMemberDownloadResponse;
-export type DownloadAsset = DownloadDetail["assets"][number];
+export type Download = ListDownloadsResponse["rows"][number];
+export type DownloadDetail = GetDownloadResponse;
+export type DownloadAsset = DownloadDetail["files"][number];
 
 /** The editor-agnostic content wrapper stored under `settings.content`. */
 export interface ActivityContent {

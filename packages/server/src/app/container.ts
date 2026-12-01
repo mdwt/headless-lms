@@ -673,11 +673,10 @@ export async function buildContainer(
     content: new ContentItemTitles({ content, access: entitlements, organizations }),
   };
 
+  const assetLinks = createAssetLinks(storage, config.deliveryExpirySeconds);
   const queries: Container['queries'] = {
     assets: guardQueries<AssetsQueries>(
-      new DrizzleAssetsQueries(db, {
-        links: createAssetLinks(storage, config.deliveryExpirySeconds),
-      }),
+      new DrizzleAssetsQueries(db, { links: assetLinks }),
       assetsQueryAccess,
     ),
     automations: guardQueries<AutomationsQueries>(
@@ -700,7 +699,7 @@ export async function buildContainer(
       new DrizzleContentQueries(db, {
         roles: orgRoleSet(options?.roles),
         fileUrls,
-        links: createAssetLinks(storage, config.deliveryExpirySeconds),
+        links: assetLinks,
       }),
       contentQueryAccess,
     ),

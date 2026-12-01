@@ -46,19 +46,13 @@ describe.skipIf(!url)("content search on Postgres", () => {
   });
 
   it("matches '%' and '_' in a content search literally", async () => {
-    const listed = async (search: string) =>
-      (
-        await content.listContent(org, { page: 1, pageSize: 20, search }, [{ type: "course" }])
-      ).rows.map((row) => row.id);
-    const titled = async (search: string) =>
-      (await content.listContentTitles(org, { search })).map((row) => row.id);
+    const search = async (text: string) =>
+      (await content.listContentTitles(org, { search: text })).map((row) => row.id);
 
-    for (const search of [listed, titled]) {
-      await expect(search("0% off")).resolves.toEqual([courses.percent.id]);
-      await expect(search("%")).resolves.toEqual([courses.percent.id]);
-      await expect(search("n_b")).resolves.toEqual([courses.underscore.id]);
-      await expect(search("_")).resolves.toEqual([courses.underscore.id]);
-      await expect(search("glazes")).resolves.toEqual([courses.percent.id, courses.digits.id]);
-    }
+    await expect(search("0% off")).resolves.toEqual([courses.percent.id]);
+    await expect(search("%")).resolves.toEqual([courses.percent.id]);
+    await expect(search("n_b")).resolves.toEqual([courses.underscore.id]);
+    await expect(search("_")).resolves.toEqual([courses.underscore.id]);
+    await expect(search("glazes")).resolves.toEqual([courses.percent.id, courses.digits.id]);
   });
 });

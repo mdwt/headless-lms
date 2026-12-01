@@ -3369,9 +3369,12 @@ export type ListContentData = {
   query?: {
     page?: number;
     pageSize?: number;
+    /**
+     * Keeps items whose title contains this text, ignoring case.
+     */
     search?: string;
     /**
-     * By title; `-title` for Z to A.
+     * By title, ignoring case; `-title` for Z to A. `title` when absent.
      */
     sort?: "title" | "-title";
     /**
@@ -3439,6 +3442,9 @@ export type ListContentResponses = {
       id: string;
       type: "course" | "download" | "community" | "event";
       title: string;
+      /**
+       * The status of the item. Only an event can be `canceled`.
+       */
       status: "draft" | "published" | "canceled";
     }>;
     total: number;
@@ -3455,10 +3461,38 @@ export type ListCoursesData = {
   query?: {
     page?: number;
     pageSize?: number;
+    /**
+     * Keeps courses whose title or category contains this text, ignoring case.
+     */
     search?: string;
-    sort?: string;
+    /**
+     * Sort key, with `-` in front for descending; `-createdAt` when absent. `title` and `category` sort by that text ignoring case, `slug` and `status` by that value, `createdAt` and `updatedAt` by that date.
+     */
+    sort?:
+      | "title"
+      | "-title"
+      | "slug"
+      | "-slug"
+      | "status"
+      | "-status"
+      | "category"
+      | "-category"
+      | "createdAt"
+      | "-createdAt"
+      | "updatedAt"
+      | "-updatedAt";
+    /**
+     * Keeps courses with this status.
+     */
     status?: "draft" | "published";
+    /**
+     * Keeps courses in exactly this category.
+     */
     category?: string;
+    /**
+     * `true` keeps the published courses an active grant opens to the caller, directly or through a bundle. `false` keeps the others the caller can see.
+     */
+    granted?: string;
   };
   url: "/api/courses";
 };
@@ -3517,13 +3551,34 @@ export type ListCoursesResponses = {
       id: string;
       type: "course";
       title: string;
+      /**
+       * Made from the title when the course is created; unique in the organization.
+       */
       slug: string;
+      /**
+       * Empty when none was written.
+       */
       description: string;
+      /**
+       * `draft` until it is published. A grant opens a published course only.
+       */
       status: "draft" | "published";
+      /**
+       * A free label to group courses by. Empty when none was set.
+       */
       category: string;
+      /**
+       * The library image used as the cover; null without one.
+       */
       thumbnailAssetId: string | null;
       settings: {
+        /**
+         * Whether learners may download the transcripts of the course videos.
+         */
         transcriptDownloads: boolean;
+        /**
+         * The comment settings of the course activities. Absent until they are set; comments are then off.
+         */
         comments?: {
           enabled: boolean;
           threaded: boolean;
@@ -3533,7 +3588,35 @@ export type ListCoursesResponses = {
       };
       createdAt: string;
       updatedAt: string;
+      /**
+       * The cover image: a public URL for a published course, a signed link that expires for a draft. Null without a cover.
+       */
       thumbnailUrl: string | null;
+      /**
+       * The lessons of the course: its published activities.
+       */
+      lessonCount: number;
+      /**
+       * The caller's own progress through the lessons. Null unless an active grant, to the course or to a bundle that holds it, is held by the caller.
+       */
+      progress: {
+        /**
+         * The lessons the caller completed as a share of the lessons of the course, rounded to a whole percent. 0 for a course without lessons.
+         */
+        percent: number;
+        /**
+         * Lessons the caller completed.
+         */
+        completedLessons: number;
+        /**
+         * Lessons the caller opened and has not completed.
+         */
+        startedLessons: number;
+        /**
+         * When the caller completed the course; null until then.
+         */
+        completedAt: string | null;
+      } | null;
     }>;
     total: number;
     page: number;
@@ -3615,13 +3698,34 @@ export type CreateCourseResponses = {
     id: string;
     type: "course";
     title: string;
+    /**
+     * Made from the title when the course is created; unique in the organization.
+     */
     slug: string;
+    /**
+     * Empty when none was written.
+     */
     description: string;
+    /**
+     * `draft` until it is published. A grant opens a published course only.
+     */
     status: "draft" | "published";
+    /**
+     * A free label to group courses by. Empty when none was set.
+     */
     category: string;
+    /**
+     * The library image used as the cover; null without one.
+     */
     thumbnailAssetId: string | null;
     settings: {
+      /**
+       * Whether learners may download the transcripts of the course videos.
+       */
       transcriptDownloads: boolean;
+      /**
+       * The comment settings of the course activities. Absent until they are set; comments are then off.
+       */
       comments?: {
         enabled: boolean;
         threaded: boolean;
@@ -3631,7 +3735,35 @@ export type CreateCourseResponses = {
     };
     createdAt: string;
     updatedAt: string;
+    /**
+     * The cover image: a public URL for a published course, a signed link that expires for a draft. Null without a cover.
+     */
     thumbnailUrl: string | null;
+    /**
+     * The lessons of the course: its published activities.
+     */
+    lessonCount: number;
+    /**
+     * The caller's own progress through the lessons. Null unless an active grant, to the course or to a bundle that holds it, is held by the caller.
+     */
+    progress: {
+      /**
+       * The lessons the caller completed as a share of the lessons of the course, rounded to a whole percent. 0 for a course without lessons.
+       */
+      percent: number;
+      /**
+       * Lessons the caller completed.
+       */
+      completedLessons: number;
+      /**
+       * Lessons the caller opened and has not completed.
+       */
+      startedLessons: number;
+      /**
+       * When the caller completed the course; null until then.
+       */
+      completedAt: string | null;
+    } | null;
   };
 };
 
@@ -3775,13 +3907,34 @@ export type GetCourseResponses = {
     id: string;
     type: "course";
     title: string;
+    /**
+     * Made from the title when the course is created; unique in the organization.
+     */
     slug: string;
+    /**
+     * Empty when none was written.
+     */
     description: string;
+    /**
+     * `draft` until it is published. A grant opens a published course only.
+     */
     status: "draft" | "published";
+    /**
+     * A free label to group courses by. Empty when none was set.
+     */
     category: string;
+    /**
+     * The library image used as the cover; null without one.
+     */
     thumbnailAssetId: string | null;
     settings: {
+      /**
+       * Whether learners may download the transcripts of the course videos.
+       */
       transcriptDownloads: boolean;
+      /**
+       * The comment settings of the course activities. Absent until they are set; comments are then off.
+       */
       comments?: {
         enabled: boolean;
         threaded: boolean;
@@ -3791,7 +3944,35 @@ export type GetCourseResponses = {
     };
     createdAt: string;
     updatedAt: string;
+    /**
+     * The cover image: a public URL for a published course, a signed link that expires for a draft. Null without a cover.
+     */
     thumbnailUrl: string | null;
+    /**
+     * The lessons of the course: its published activities.
+     */
+    lessonCount: number;
+    /**
+     * The caller's own progress through the lessons. Null unless an active grant, to the course or to a bundle that holds it, is held by the caller.
+     */
+    progress: {
+      /**
+       * The lessons the caller completed as a share of the lessons of the course, rounded to a whole percent. 0 for a course without lessons.
+       */
+      percent: number;
+      /**
+       * Lessons the caller completed.
+       */
+      completedLessons: number;
+      /**
+       * Lessons the caller opened and has not completed.
+       */
+      startedLessons: number;
+      /**
+       * When the caller completed the course; null until then.
+       */
+      completedAt: string | null;
+    } | null;
   };
 };
 
@@ -3802,8 +3983,32 @@ export type UpdateCourseData = {
     title?: string;
     description?: string;
     category?: string;
+    /**
+     * `published` publishes the course, `draft` unpublishes it.
+     */
     status?: "draft" | "published";
+    /**
+     * A ready library image to use as the cover; null clears it.
+     */
     thumbnailAssetId?: string | null;
+    /**
+     * Merged into the current settings; settings left out keep their value.
+     */
+    settings?: {
+      /**
+       * Whether learners may download the transcripts of the course videos.
+       */
+      transcriptDownloads?: boolean;
+      /**
+       * The comment settings of the course activities. Absent until they are set; comments are then off.
+       */
+      comments?: {
+        enabled: boolean;
+        threaded: boolean;
+        requireReview: boolean;
+        reactions: boolean;
+      };
+    };
   };
   path: {
     id: string;
@@ -3881,13 +4086,34 @@ export type UpdateCourseResponses = {
     id: string;
     type: "course";
     title: string;
+    /**
+     * Made from the title when the course is created; unique in the organization.
+     */
     slug: string;
+    /**
+     * Empty when none was written.
+     */
     description: string;
+    /**
+     * `draft` until it is published. A grant opens a published course only.
+     */
     status: "draft" | "published";
+    /**
+     * A free label to group courses by. Empty when none was set.
+     */
     category: string;
+    /**
+     * The library image used as the cover; null without one.
+     */
     thumbnailAssetId: string | null;
     settings: {
+      /**
+       * Whether learners may download the transcripts of the course videos.
+       */
       transcriptDownloads: boolean;
+      /**
+       * The comment settings of the course activities. Absent until they are set; comments are then off.
+       */
       comments?: {
         enabled: boolean;
         threaded: boolean;
@@ -3897,99 +4123,39 @@ export type UpdateCourseResponses = {
     };
     createdAt: string;
     updatedAt: string;
+    /**
+     * The cover image: a public URL for a published course, a signed link that expires for a draft. Null without a cover.
+     */
     thumbnailUrl: string | null;
+    /**
+     * The lessons of the course: its published activities.
+     */
+    lessonCount: number;
+    /**
+     * The caller's own progress through the lessons. Null unless an active grant, to the course or to a bundle that holds it, is held by the caller.
+     */
+    progress: {
+      /**
+       * The lessons the caller completed as a share of the lessons of the course, rounded to a whole percent. 0 for a course without lessons.
+       */
+      percent: number;
+      /**
+       * Lessons the caller completed.
+       */
+      completedLessons: number;
+      /**
+       * Lessons the caller opened and has not completed.
+       */
+      startedLessons: number;
+      /**
+       * When the caller completed the course; null until then.
+       */
+      completedAt: string | null;
+    } | null;
   };
 };
 
 export type UpdateCourseResponse = UpdateCourseResponses[keyof UpdateCourseResponses];
-
-export type UpdateCourseSettingsData = {
-  body: {
-    transcriptDownloads?: boolean;
-    comments?: {
-      enabled: boolean;
-      threaded: boolean;
-      requireReview: boolean;
-      reactions: boolean;
-    };
-  };
-  path: {
-    id: string;
-  };
-  query?: never;
-  url: "/api/courses/{id}/settings";
-};
-
-export type UpdateCourseSettingsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type UpdateCourseSettingsError =
-  UpdateCourseSettingsErrors[keyof UpdateCourseSettingsErrors];
-
-export type UpdateCourseSettingsResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    transcriptDownloads: boolean;
-    comments?: {
-      enabled: boolean;
-      threaded: boolean;
-      requireReview: boolean;
-      reactions: boolean;
-    };
-  };
-};
-
-export type UpdateCourseSettingsResponse =
-  UpdateCourseSettingsResponses[keyof UpdateCourseSettingsResponses];
 
 export type ListCommunitiesData = {
   body?: never;
@@ -9123,10 +9289,38 @@ export type ListDownloadsData = {
   query?: {
     page?: number;
     pageSize?: number;
+    /**
+     * Keeps downloads whose title or category contains this text, ignoring case.
+     */
     search?: string;
-    sort?: string;
+    /**
+     * Sort key, with `-` in front for descending; `-createdAt` when absent. `title` and `category` sort by that text ignoring case, `slug` and `status` by that value, `createdAt` and `updatedAt` by that date.
+     */
+    sort?:
+      | "title"
+      | "-title"
+      | "slug"
+      | "-slug"
+      | "status"
+      | "-status"
+      | "category"
+      | "-category"
+      | "createdAt"
+      | "-createdAt"
+      | "updatedAt"
+      | "-updatedAt";
+    /**
+     * Keeps downloads with this status.
+     */
     status?: "draft" | "published";
+    /**
+     * Keeps downloads in exactly this category.
+     */
     category?: string;
+    /**
+     * `true` keeps the published downloads an active grant opens to the caller, directly or through a bundle. `false` keeps the others the caller can see.
+     */
+    granted?: string;
   };
   url: "/api/downloads";
 };
@@ -9185,14 +9379,40 @@ export type ListDownloadsResponses = {
       id: string;
       type: "download";
       title: string;
+      /**
+       * Made from the title when the download is created; unique in the organization.
+       */
       slug: string;
+      /**
+       * Empty when none was written.
+       */
       description: string;
+      /**
+       * `draft` until it is published. A grant opens a published download only.
+       */
       status: "draft" | "published";
+      /**
+       * A free label to group downloads by. Empty when none was set.
+       */
       category: string;
+      /**
+       * The library image used as the cover; null without one.
+       */
       thumbnailAssetId: string | null;
       createdAt: string;
       updatedAt: string;
+      /**
+       * The cover image: a public URL for a published download, a signed link that expires for a draft. Null without a cover.
+       */
       thumbnailUrl: string | null;
+      /**
+       * How many files the download holds.
+       */
+      fileCount: number;
+      /**
+       * The size of those files together, in bytes.
+       */
+      totalSize: number;
     }>;
     total: number;
     page: number;
@@ -9274,14 +9494,77 @@ export type CreateDownloadResponses = {
     id: string;
     type: "download";
     title: string;
+    /**
+     * Made from the title when the download is created; unique in the organization.
+     */
     slug: string;
+    /**
+     * Empty when none was written.
+     */
     description: string;
+    /**
+     * `draft` until it is published. A grant opens a published download only.
+     */
     status: "draft" | "published";
+    /**
+     * A free label to group downloads by. Empty when none was set.
+     */
     category: string;
+    /**
+     * The library image used as the cover; null without one.
+     */
     thumbnailAssetId: string | null;
     createdAt: string;
     updatedAt: string;
+    /**
+     * The cover image: a public URL for a published download, a signed link that expires for a draft. Null without a cover.
+     */
     thumbnailUrl: string | null;
+    /**
+     * How many files the download holds.
+     */
+    fileCount: number;
+    /**
+     * The size of those files together, in bytes.
+     */
+    totalSize: number;
+    /**
+     * The files of the download, in order. Empty for a download without files.
+     */
+    files: Array<{
+      /**
+       * The library file.
+       */
+      assetId: string;
+      /**
+       * The position of the file in the download; files are listed lowest first.
+       */
+      seq: number;
+      /**
+       * The name the download shows the file under; null shows `filename`.
+       */
+      displayName: string | null;
+      /**
+       * The name the file was uploaded with.
+       */
+      filename: string;
+      /**
+       * The media type stored with the file, such as `application/pdf`.
+       */
+      contentType: string;
+      /**
+       * In bytes.
+       */
+      size: number;
+      /**
+       * A signed link that saves the file under its display name, or its filename without one. It expires; read the download again.
+       */
+      url: string;
+    }>;
+    /**
+     * How many people hold an active grant to the download, directly or through a bundle. Null for a caller without `access:read`.
+     */
+    accessCount: number | null;
   };
 };
 
@@ -9425,14 +9708,77 @@ export type GetDownloadResponses = {
     id: string;
     type: "download";
     title: string;
+    /**
+     * Made from the title when the download is created; unique in the organization.
+     */
     slug: string;
+    /**
+     * Empty when none was written.
+     */
     description: string;
+    /**
+     * `draft` until it is published. A grant opens a published download only.
+     */
     status: "draft" | "published";
+    /**
+     * A free label to group downloads by. Empty when none was set.
+     */
     category: string;
+    /**
+     * The library image used as the cover; null without one.
+     */
     thumbnailAssetId: string | null;
     createdAt: string;
     updatedAt: string;
+    /**
+     * The cover image: a public URL for a published download, a signed link that expires for a draft. Null without a cover.
+     */
     thumbnailUrl: string | null;
+    /**
+     * How many files the download holds.
+     */
+    fileCount: number;
+    /**
+     * The size of those files together, in bytes.
+     */
+    totalSize: number;
+    /**
+     * The files of the download, in order. Empty for a download without files.
+     */
+    files: Array<{
+      /**
+       * The library file.
+       */
+      assetId: string;
+      /**
+       * The position of the file in the download; files are listed lowest first.
+       */
+      seq: number;
+      /**
+       * The name the download shows the file under; null shows `filename`.
+       */
+      displayName: string | null;
+      /**
+       * The name the file was uploaded with.
+       */
+      filename: string;
+      /**
+       * The media type stored with the file, such as `application/pdf`.
+       */
+      contentType: string;
+      /**
+       * In bytes.
+       */
+      size: number;
+      /**
+       * A signed link that saves the file under its display name, or its filename without one. It expires; read the download again.
+       */
+      url: string;
+    }>;
+    /**
+     * How many people hold an active grant to the download, directly or through a bundle. Null for a caller without `access:read`.
+     */
+    accessCount: number | null;
   };
 };
 
@@ -9443,7 +9789,13 @@ export type UpdateDownloadData = {
     title?: string;
     description?: string;
     category?: string;
+    /**
+     * `published` publishes the download, `draft` unpublishes it.
+     */
     status?: "draft" | "published";
+    /**
+     * A ready library image to use as the cover; null clears it.
+     */
     thumbnailAssetId?: string | null;
   };
   path: {
@@ -9522,98 +9874,91 @@ export type UpdateDownloadResponses = {
     id: string;
     type: "download";
     title: string;
+    /**
+     * Made from the title when the download is created; unique in the organization.
+     */
     slug: string;
+    /**
+     * Empty when none was written.
+     */
     description: string;
+    /**
+     * `draft` until it is published. A grant opens a published download only.
+     */
     status: "draft" | "published";
+    /**
+     * A free label to group downloads by. Empty when none was set.
+     */
     category: string;
+    /**
+     * The library image used as the cover; null without one.
+     */
     thumbnailAssetId: string | null;
     createdAt: string;
     updatedAt: string;
+    /**
+     * The cover image: a public URL for a published download, a signed link that expires for a draft. Null without a cover.
+     */
     thumbnailUrl: string | null;
+    /**
+     * How many files the download holds.
+     */
+    fileCount: number;
+    /**
+     * The size of those files together, in bytes.
+     */
+    totalSize: number;
+    /**
+     * The files of the download, in order. Empty for a download without files.
+     */
+    files: Array<{
+      /**
+       * The library file.
+       */
+      assetId: string;
+      /**
+       * The position of the file in the download; files are listed lowest first.
+       */
+      seq: number;
+      /**
+       * The name the download shows the file under; null shows `filename`.
+       */
+      displayName: string | null;
+      /**
+       * The name the file was uploaded with.
+       */
+      filename: string;
+      /**
+       * The media type stored with the file, such as `application/pdf`.
+       */
+      contentType: string;
+      /**
+       * In bytes.
+       */
+      size: number;
+      /**
+       * A signed link that saves the file under its display name, or its filename without one. It expires; read the download again.
+       */
+      url: string;
+    }>;
+    /**
+     * How many people hold an active grant to the download, directly or through a bundle. Null for a caller without `access:read`.
+     */
+    accessCount: number | null;
   };
 };
 
 export type UpdateDownloadResponse = UpdateDownloadResponses[keyof UpdateDownloadResponses];
 
-export type ListDownloadAssetsData = {
-  body?: never;
-  path: {
-    downloadId: string;
-  };
-  query?: never;
-  url: "/api/downloads/{downloadId}/assets";
-};
-
-export type ListDownloadAssetsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListDownloadAssetsError = ListDownloadAssetsErrors[keyof ListDownloadAssetsErrors];
-
-export type ListDownloadAssetsResponses = {
-  /**
-   * Default Response
-   */
-  200: Array<{
-    orgId: string;
-    id: string;
-    downloadId: string;
-    assetId: string;
-    seq: number;
-    displayName: string | null;
-    createdAt: string;
-    updatedAt: string;
-    filename: string;
-    contentType: string;
-    size: number;
-    url: string;
-  }>;
-};
-
-export type ListDownloadAssetsResponse =
-  ListDownloadAssetsResponses[keyof ListDownloadAssetsResponses];
-
 export type AddDownloadAssetData = {
   body: {
+    /**
+     * A ready library file.
+     */
     assetId: string;
+    /**
+     * The name the download shows the file under; the filename when absent.
+     */
     displayName?: string;
   };
   path: {
@@ -9687,26 +10032,92 @@ export type AddDownloadAssetResponses = {
   /**
    * Default Response
    */
-  200: Array<{
+  200: {
     orgId: string;
     id: string;
-    downloadId: string;
-    assetId: string;
-    seq: number;
-    displayName: string | null;
+    type: "download";
+    title: string;
+    /**
+     * Made from the title when the download is created; unique in the organization.
+     */
+    slug: string;
+    /**
+     * Empty when none was written.
+     */
+    description: string;
+    /**
+     * `draft` until it is published. A grant opens a published download only.
+     */
+    status: "draft" | "published";
+    /**
+     * A free label to group downloads by. Empty when none was set.
+     */
+    category: string;
+    /**
+     * The library image used as the cover; null without one.
+     */
+    thumbnailAssetId: string | null;
     createdAt: string;
     updatedAt: string;
-    filename: string;
-    contentType: string;
-    size: number;
-    url: string;
-  }>;
+    /**
+     * The cover image: a public URL for a published download, a signed link that expires for a draft. Null without a cover.
+     */
+    thumbnailUrl: string | null;
+    /**
+     * How many files the download holds.
+     */
+    fileCount: number;
+    /**
+     * The size of those files together, in bytes.
+     */
+    totalSize: number;
+    /**
+     * The files of the download, in order. Empty for a download without files.
+     */
+    files: Array<{
+      /**
+       * The library file.
+       */
+      assetId: string;
+      /**
+       * The position of the file in the download; files are listed lowest first.
+       */
+      seq: number;
+      /**
+       * The name the download shows the file under; null shows `filename`.
+       */
+      displayName: string | null;
+      /**
+       * The name the file was uploaded with.
+       */
+      filename: string;
+      /**
+       * The media type stored with the file, such as `application/pdf`.
+       */
+      contentType: string;
+      /**
+       * In bytes.
+       */
+      size: number;
+      /**
+       * A signed link that saves the file under its display name, or its filename without one. It expires; read the download again.
+       */
+      url: string;
+    }>;
+    /**
+     * How many people hold an active grant to the download, directly or through a bundle. Null for a caller without `access:read`.
+     */
+    accessCount: number | null;
+  };
 };
 
 export type AddDownloadAssetResponse = AddDownloadAssetResponses[keyof AddDownloadAssetResponses];
 
 export type ReorderDownloadAssetsData = {
   body: {
+    /**
+     * Every file of the download, once each, in the new order.
+     */
     assetIds: Array<string>;
   };
   path: {
@@ -9781,20 +10192,83 @@ export type ReorderDownloadAssetsResponses = {
   /**
    * Default Response
    */
-  200: Array<{
+  200: {
     orgId: string;
     id: string;
-    downloadId: string;
-    assetId: string;
-    seq: number;
-    displayName: string | null;
+    type: "download";
+    title: string;
+    /**
+     * Made from the title when the download is created; unique in the organization.
+     */
+    slug: string;
+    /**
+     * Empty when none was written.
+     */
+    description: string;
+    /**
+     * `draft` until it is published. A grant opens a published download only.
+     */
+    status: "draft" | "published";
+    /**
+     * A free label to group downloads by. Empty when none was set.
+     */
+    category: string;
+    /**
+     * The library image used as the cover; null without one.
+     */
+    thumbnailAssetId: string | null;
     createdAt: string;
     updatedAt: string;
-    filename: string;
-    contentType: string;
-    size: number;
-    url: string;
-  }>;
+    /**
+     * The cover image: a public URL for a published download, a signed link that expires for a draft. Null without a cover.
+     */
+    thumbnailUrl: string | null;
+    /**
+     * How many files the download holds.
+     */
+    fileCount: number;
+    /**
+     * The size of those files together, in bytes.
+     */
+    totalSize: number;
+    /**
+     * The files of the download, in order. Empty for a download without files.
+     */
+    files: Array<{
+      /**
+       * The library file.
+       */
+      assetId: string;
+      /**
+       * The position of the file in the download; files are listed lowest first.
+       */
+      seq: number;
+      /**
+       * The name the download shows the file under; null shows `filename`.
+       */
+      displayName: string | null;
+      /**
+       * The name the file was uploaded with.
+       */
+      filename: string;
+      /**
+       * The media type stored with the file, such as `application/pdf`.
+       */
+      contentType: string;
+      /**
+       * In bytes.
+       */
+      size: number;
+      /**
+       * A signed link that saves the file under its display name, or its filename without one. It expires; read the download again.
+       */
+      url: string;
+    }>;
+    /**
+     * How many people hold an active grant to the download, directly or through a bundle. Null for a caller without `access:read`.
+     */
+    accessCount: number | null;
+  };
 };
 
 export type ReorderDownloadAssetsResponse =
@@ -9866,20 +10340,83 @@ export type RemoveDownloadAssetResponses = {
   /**
    * Default Response
    */
-  200: Array<{
+  200: {
     orgId: string;
     id: string;
-    downloadId: string;
-    assetId: string;
-    seq: number;
-    displayName: string | null;
+    type: "download";
+    title: string;
+    /**
+     * Made from the title when the download is created; unique in the organization.
+     */
+    slug: string;
+    /**
+     * Empty when none was written.
+     */
+    description: string;
+    /**
+     * `draft` until it is published. A grant opens a published download only.
+     */
+    status: "draft" | "published";
+    /**
+     * A free label to group downloads by. Empty when none was set.
+     */
+    category: string;
+    /**
+     * The library image used as the cover; null without one.
+     */
+    thumbnailAssetId: string | null;
     createdAt: string;
     updatedAt: string;
-    filename: string;
-    contentType: string;
-    size: number;
-    url: string;
-  }>;
+    /**
+     * The cover image: a public URL for a published download, a signed link that expires for a draft. Null without a cover.
+     */
+    thumbnailUrl: string | null;
+    /**
+     * How many files the download holds.
+     */
+    fileCount: number;
+    /**
+     * The size of those files together, in bytes.
+     */
+    totalSize: number;
+    /**
+     * The files of the download, in order. Empty for a download without files.
+     */
+    files: Array<{
+      /**
+       * The library file.
+       */
+      assetId: string;
+      /**
+       * The position of the file in the download; files are listed lowest first.
+       */
+      seq: number;
+      /**
+       * The name the download shows the file under; null shows `filename`.
+       */
+      displayName: string | null;
+      /**
+       * The name the file was uploaded with.
+       */
+      filename: string;
+      /**
+       * The media type stored with the file, such as `application/pdf`.
+       */
+      contentType: string;
+      /**
+       * In bytes.
+       */
+      size: number;
+      /**
+       * A signed link that saves the file under its display name, or its filename without one. It expires; read the download again.
+       */
+      url: string;
+    }>;
+    /**
+     * How many people hold an active grant to the download, directly or through a bundle. Null for a caller without `access:read`.
+     */
+    accessCount: number | null;
+  };
 };
 
 export type RemoveDownloadAssetResponse =
@@ -9887,6 +10424,9 @@ export type RemoveDownloadAssetResponse =
 
 export type RenameDownloadAssetData = {
   body: {
+    /**
+     * Null shows the filename again.
+     */
     displayName: string | null;
   };
   path: {
@@ -9953,20 +10493,83 @@ export type RenameDownloadAssetResponses = {
   /**
    * Default Response
    */
-  200: Array<{
+  200: {
     orgId: string;
     id: string;
-    downloadId: string;
-    assetId: string;
-    seq: number;
-    displayName: string | null;
+    type: "download";
+    title: string;
+    /**
+     * Made from the title when the download is created; unique in the organization.
+     */
+    slug: string;
+    /**
+     * Empty when none was written.
+     */
+    description: string;
+    /**
+     * `draft` until it is published. A grant opens a published download only.
+     */
+    status: "draft" | "published";
+    /**
+     * A free label to group downloads by. Empty when none was set.
+     */
+    category: string;
+    /**
+     * The library image used as the cover; null without one.
+     */
+    thumbnailAssetId: string | null;
     createdAt: string;
     updatedAt: string;
-    filename: string;
-    contentType: string;
-    size: number;
-    url: string;
-  }>;
+    /**
+     * The cover image: a public URL for a published download, a signed link that expires for a draft. Null without a cover.
+     */
+    thumbnailUrl: string | null;
+    /**
+     * How many files the download holds.
+     */
+    fileCount: number;
+    /**
+     * The size of those files together, in bytes.
+     */
+    totalSize: number;
+    /**
+     * The files of the download, in order. Empty for a download without files.
+     */
+    files: Array<{
+      /**
+       * The library file.
+       */
+      assetId: string;
+      /**
+       * The position of the file in the download; files are listed lowest first.
+       */
+      seq: number;
+      /**
+       * The name the download shows the file under; null shows `filename`.
+       */
+      displayName: string | null;
+      /**
+       * The name the file was uploaded with.
+       */
+      filename: string;
+      /**
+       * The media type stored with the file, such as `application/pdf`.
+       */
+      contentType: string;
+      /**
+       * In bytes.
+       */
+      size: number;
+      /**
+       * A signed link that saves the file under its display name, or its filename without one. It expires; read the download again.
+       */
+      url: string;
+    }>;
+    /**
+     * How many people hold an active grant to the download, directly or through a bundle. Null for a caller without `access:read`.
+     */
+    accessCount: number | null;
+  };
 };
 
 export type RenameDownloadAssetResponse =
@@ -12425,8 +13028,14 @@ export type ListBundlesData = {
   query?: {
     page?: number;
     pageSize?: number;
+    /**
+     * Keeps bundles whose name contains this text, ignoring case.
+     */
     search?: string;
-    sort?: string;
+    /**
+     * Sort key, with `-` in front for descending; `-createdAt` when absent. `name` sorts by the name ignoring case, `createdAt` and `updatedAt` by that date.
+     */
+    sort?: "name" | "-name" | "createdAt" | "-createdAt" | "updatedAt" | "-updatedAt";
   };
   url: "/api/bundles";
 };
@@ -12486,9 +13095,18 @@ export type ListBundlesResponses = {
       name: string;
       createdAt: string;
       updatedAt: string;
+      /**
+       * What the bundle holds, in the order it was added. Empty for an empty bundle.
+       */
       items: Array<{
+        /**
+         * The course, download, community or event in the bundle.
+         */
         contentId: string;
         type: "course" | "download" | "community" | "event";
+        /**
+         * The title of that item.
+         */
         title: string;
       }>;
     }>;
@@ -12503,6 +13121,9 @@ export type ListBundlesResponse = ListBundlesResponses[keyof ListBundlesResponse
 export type CreateBundleData = {
   body: {
     name: string;
+    /**
+     * The courses, downloads, communities and events the bundle starts with.
+     */
     contentIds?: Array<string>;
   };
   path?: never;
@@ -12572,6 +13193,20 @@ export type CreateBundleResponses = {
     name: string;
     createdAt: string;
     updatedAt: string;
+    /**
+     * What the bundle holds, in the order it was added. Empty for an empty bundle.
+     */
+    items: Array<{
+      /**
+       * The course, download, community or event in the bundle.
+       */
+      contentId: string;
+      type: "course" | "download" | "community" | "event";
+      /**
+       * The title of that item.
+       */
+      title: string;
+    }>;
   };
 };
 
@@ -12716,6 +13351,20 @@ export type GetBundleResponses = {
     name: string;
     createdAt: string;
     updatedAt: string;
+    /**
+     * What the bundle holds, in the order it was added. Empty for an empty bundle.
+     */
+    items: Array<{
+      /**
+       * The course, download, community or event in the bundle.
+       */
+      contentId: string;
+      type: "course" | "download" | "community" | "event";
+      /**
+       * The title of that item.
+       */
+      title: string;
+    }>;
   };
 };
 
@@ -12794,81 +13443,30 @@ export type UpdateBundleResponses = {
     name: string;
     createdAt: string;
     updatedAt: string;
+    /**
+     * What the bundle holds, in the order it was added. Empty for an empty bundle.
+     */
+    items: Array<{
+      /**
+       * The course, download, community or event in the bundle.
+       */
+      contentId: string;
+      type: "course" | "download" | "community" | "event";
+      /**
+       * The title of that item.
+       */
+      title: string;
+    }>;
   };
 };
 
 export type UpdateBundleResponse = UpdateBundleResponses[keyof UpdateBundleResponses];
 
-export type ListBundleItemsData = {
-  body?: never;
-  path: {
-    bundleId: string;
-  };
-  query?: never;
-  url: "/api/bundles/{bundleId}/items";
-};
-
-export type ListBundleItemsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListBundleItemsError = ListBundleItemsErrors[keyof ListBundleItemsErrors];
-
-export type ListBundleItemsResponses = {
-  /**
-   * Default Response
-   */
-  200: Array<{
-    orgId: string;
-    bundleId: string;
-    contentId: string;
-    createdAt: string;
-    updatedAt: string;
-  }>;
-};
-
-export type ListBundleItemsResponse = ListBundleItemsResponses[keyof ListBundleItemsResponses];
-
 export type AddBundleItemData = {
   body: {
+    /**
+     * A course, download, community or event of the organization.
+     */
     contentId: string;
   };
   path: {
@@ -12934,13 +13532,27 @@ export type AddBundleItemResponses = {
   /**
    * Default Response
    */
-  200: Array<{
+  200: {
     orgId: string;
-    bundleId: string;
-    contentId: string;
+    id: string;
+    name: string;
     createdAt: string;
     updatedAt: string;
-  }>;
+    /**
+     * What the bundle holds, in the order it was added. Empty for an empty bundle.
+     */
+    items: Array<{
+      /**
+       * The course, download, community or event in the bundle.
+       */
+      contentId: string;
+      type: "course" | "download" | "community" | "event";
+      /**
+       * The title of that item.
+       */
+      title: string;
+    }>;
+  };
 };
 
 export type AddBundleItemResponse = AddBundleItemResponses[keyof AddBundleItemResponses];
@@ -13011,13 +13623,27 @@ export type RemoveBundleItemResponses = {
   /**
    * Default Response
    */
-  200: Array<{
+  200: {
     orgId: string;
-    bundleId: string;
-    contentId: string;
+    id: string;
+    name: string;
     createdAt: string;
     updatedAt: string;
-  }>;
+    /**
+     * What the bundle holds, in the order it was added. Empty for an empty bundle.
+     */
+    items: Array<{
+      /**
+       * The course, download, community or event in the bundle.
+       */
+      contentId: string;
+      type: "course" | "download" | "community" | "event";
+      /**
+       * The title of that item.
+       */
+      title: string;
+    }>;
+  };
 };
 
 export type RemoveBundleItemResponse = RemoveBundleItemResponses[keyof RemoveBundleItemResponses];
@@ -18949,329 +19575,6 @@ export type BlockMemberResponses = {
   204: unknown;
 };
 
-export type ListMemberCoursesData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: "/api/member/courses";
-};
-
-export type ListMemberCoursesErrors = {
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListMemberCoursesError = ListMemberCoursesErrors[keyof ListMemberCoursesErrors];
-
-export type ListMemberCoursesResponses = {
-  /**
-   * Default Response
-   */
-  200: Array<{
-    orgId: string;
-    id: string;
-    type: "course";
-    title: string;
-    slug: string;
-    description: string;
-    status: "draft" | "published";
-    category: string;
-    thumbnailAssetId: string | null;
-    settings: {
-      transcriptDownloads: boolean;
-      comments?: {
-        enabled: boolean;
-        threaded: boolean;
-        requireReview: boolean;
-        reactions: boolean;
-      };
-    };
-    createdAt: string;
-    updatedAt: string;
-    thumbnailUrl: string | null;
-  }>;
-};
-
-export type ListMemberCoursesResponse =
-  ListMemberCoursesResponses[keyof ListMemberCoursesResponses];
-
-export type GetMemberCourseData = {
-  body?: never;
-  path: {
-    courseId: string;
-  };
-  query?: never;
-  url: "/api/member/courses/{courseId}";
-};
-
-export type GetMemberCourseErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type GetMemberCourseError = GetMemberCourseErrors[keyof GetMemberCourseErrors];
-
-export type GetMemberCourseResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    type: "course";
-    title: string;
-    slug: string;
-    description: string;
-    status: "draft" | "published";
-    category: string;
-    thumbnailAssetId: string | null;
-    settings: {
-      transcriptDownloads: boolean;
-      comments?: {
-        enabled: boolean;
-        threaded: boolean;
-        requireReview: boolean;
-        reactions: boolean;
-      };
-    };
-    createdAt: string;
-    updatedAt: string;
-    thumbnailUrl: string | null;
-  };
-};
-
-export type GetMemberCourseResponse = GetMemberCourseResponses[keyof GetMemberCourseResponses];
-
-export type ListMemberModulesData = {
-  body?: never;
-  path: {
-    courseId: string;
-  };
-  query?: never;
-  url: "/api/member/courses/{courseId}/modules";
-};
-
-export type ListMemberModulesErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListMemberModulesError = ListMemberModulesErrors[keyof ListMemberModulesErrors];
-
-export type ListMemberModulesResponses = {
-  /**
-   * Default Response
-   */
-  200: Array<{
-    orgId: string;
-    id: string;
-    courseId: string;
-    title: string;
-    seq: number;
-    createdAt: string;
-    updatedAt: string;
-  }>;
-};
-
-export type ListMemberModulesResponse =
-  ListMemberModulesResponses[keyof ListMemberModulesResponses];
-
-export type ListMemberActivitiesData = {
-  body?: never;
-  path: {
-    courseId: string;
-  };
-  query?: never;
-  url: "/api/member/courses/{courseId}/activities";
-};
-
-export type ListMemberActivitiesErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListMemberActivitiesError =
-  ListMemberActivitiesErrors[keyof ListMemberActivitiesErrors];
-
-export type ListMemberActivitiesResponses = {
-  /**
-   * Default Response
-   */
-  200: Array<{
-    orgId: string;
-    id: string;
-    moduleId: string;
-    courseId: string;
-    seq: number;
-    settings: JsonValue;
-    createdAt: string;
-    updatedAt: string;
-    assetUrls: {
-      [key: string]: string;
-    };
-  }>;
-};
-
-export type ListMemberActivitiesResponse =
-  ListMemberActivitiesResponses[keyof ListMemberActivitiesResponses];
-
 export type ReportProgressData = {
   body: {
     activity: string;
@@ -20410,165 +20713,6 @@ export type ApproveMemberCommentResponses = {
 
 export type ApproveMemberCommentResponse =
   ApproveMemberCommentResponses[keyof ApproveMemberCommentResponses];
-
-export type ListMemberDownloadsData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: "/api/member/downloads";
-};
-
-export type ListMemberDownloadsErrors = {
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListMemberDownloadsError = ListMemberDownloadsErrors[keyof ListMemberDownloadsErrors];
-
-export type ListMemberDownloadsResponses = {
-  /**
-   * Default Response
-   */
-  200: Array<{
-    orgId: string;
-    id: string;
-    type: "download";
-    title: string;
-    slug: string;
-    description: string;
-    status: "draft" | "published";
-    category: string;
-    thumbnailAssetId: string | null;
-    createdAt: string;
-    updatedAt: string;
-    thumbnailUrl: string | null;
-  }>;
-};
-
-export type ListMemberDownloadsResponse =
-  ListMemberDownloadsResponses[keyof ListMemberDownloadsResponses];
-
-export type GetMemberDownloadData = {
-  body?: never;
-  path: {
-    downloadId: string;
-  };
-  query?: never;
-  url: "/api/member/downloads/{downloadId}";
-};
-
-export type GetMemberDownloadErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type GetMemberDownloadError = GetMemberDownloadErrors[keyof GetMemberDownloadErrors];
-
-export type GetMemberDownloadResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    download: {
-      orgId: string;
-      id: string;
-      type: "download";
-      title: string;
-      slug: string;
-      description: string;
-      status: "draft" | "published";
-      category: string;
-      thumbnailAssetId: string | null;
-      createdAt: string;
-      updatedAt: string;
-      thumbnailUrl: string | null;
-    };
-    assets: Array<{
-      orgId: string;
-      id: string;
-      downloadId: string;
-      assetId: string;
-      seq: number;
-      displayName: string | null;
-      createdAt: string;
-      updatedAt: string;
-      filename: string;
-      contentType: string;
-      size: number;
-      url: string;
-    }>;
-  };
-};
-
-export type GetMemberDownloadResponse =
-  GetMemberDownloadResponses[keyof GetMemberDownloadResponses];
 
 export type ListMemberNotificationsData = {
   body?: never;
@@ -22427,6 +22571,14 @@ export type ListModulesErrors = {
   /**
    * Default Response
    */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
   500: {
     error: string;
     message?: string;
@@ -22448,6 +22600,28 @@ export type ListModulesResponses = {
     seq: number;
     createdAt: string;
     updatedAt: string;
+    /**
+     * The activities of the module, in order. Empty for a module without any.
+     */
+    activities: Array<{
+      id: string;
+      /**
+       * The position of the activity in its module, from 0.
+       */
+      seq: number;
+      /**
+       * The title in the settings of the activity; null when it has none.
+       */
+      title: string | null;
+      /**
+       * The format of the content of the activity, as the editor that wrote it tagged it; null for an activity without content.
+       */
+      type: string | null;
+      /**
+       * False for a draft activity, which only a holder of `courses:read` is given.
+       */
+      published: boolean;
+    }>;
   }>;
 };
 
@@ -22520,6 +22694,28 @@ export type CreateModuleResponses = {
     seq: number;
     createdAt: string;
     updatedAt: string;
+    /**
+     * The activities of the module, in order. Empty for a module without any.
+     */
+    activities: Array<{
+      id: string;
+      /**
+       * The position of the activity in its module, from 0.
+       */
+      seq: number;
+      /**
+       * The title in the settings of the activity; null when it has none.
+       */
+      title: string | null;
+      /**
+       * The format of the content of the activity, as the editor that wrote it tagged it; null for an activity without content.
+       */
+      type: string | null;
+      /**
+       * False for a draft activity, which only a holder of `courses:read` is given.
+       */
+      published: boolean;
+    }>;
   }>;
 };
 
@@ -22569,6 +22765,14 @@ export type ListActivitiesErrors = {
   /**
    * Default Response
    */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
   500: {
     error: string;
     message?: string;
@@ -22591,9 +22795,36 @@ export type ListActivitiesResponses = {
     settings: JsonValue;
     createdAt: string;
     updatedAt: string;
-    assetUrls: {
-      [key: string]: string;
-    };
+    /**
+     * The library files the activity uses, in the order recorded when it was saved. Empty when it uses none.
+     */
+    files: Array<{
+      /**
+       * The library file.
+       */
+      assetId: string;
+      /**
+       * The position of the file among the files of the activity, from 0.
+       */
+      seq: number;
+      /**
+       * A signed link to the file. It expires; read the activity again.
+       */
+      url: string;
+      /**
+       * The name the file was uploaded with.
+       */
+      filename: string;
+      /**
+       * The media type stored with the file, such as `video/mp4`.
+       */
+      contentType: string;
+      /**
+       * In bytes.
+       */
+      size: number;
+      kind: "image" | "video" | "audio" | "document";
+    }>;
   }>;
 };
 
@@ -22674,161 +22905,40 @@ export type GetActivityResponses = {
     settings: JsonValue;
     createdAt: string;
     updatedAt: string;
-    assetUrls: {
-      [key: string]: string;
-    };
+    /**
+     * The library files the activity uses, in the order recorded when it was saved. Empty when it uses none.
+     */
+    files: Array<{
+      /**
+       * The library file.
+       */
+      assetId: string;
+      /**
+       * The position of the file among the files of the activity, from 0.
+       */
+      seq: number;
+      /**
+       * A signed link to the file. It expires; read the activity again.
+       */
+      url: string;
+      /**
+       * The name the file was uploaded with.
+       */
+      filename: string;
+      /**
+       * The media type stored with the file, such as `video/mp4`.
+       */
+      contentType: string;
+      /**
+       * In bytes.
+       */
+      size: number;
+      kind: "image" | "video" | "audio" | "document";
+    }>;
   };
 };
 
 export type GetActivityResponse = GetActivityResponses[keyof GetActivityResponses];
-
-export type ListActivityOutlineData = {
-  body?: never;
-  path: {
-    courseId: string;
-  };
-  query: {
-    /**
-     * Comma-separated top-level settings keys to keep, at most 20, e.g. `title,published`
-     */
-    keys: string;
-  };
-  url: "/api/courses/{courseId}/activity-outline";
-};
-
-export type ListActivityOutlineErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListActivityOutlineError = ListActivityOutlineErrors[keyof ListActivityOutlineErrors];
-
-export type ListActivityOutlineResponses = {
-  /**
-   * Default Response
-   */
-  200: Array<{
-    orgId: string;
-    id: string;
-    moduleId: string;
-    courseId: string;
-    seq: number;
-    settings: JsonValue;
-    createdAt: string;
-    updatedAt: string;
-  }>;
-};
-
-export type ListActivityOutlineResponse =
-  ListActivityOutlineResponses[keyof ListActivityOutlineResponses];
-
-export type ListActivityAssetsData = {
-  body?: never;
-  path: {
-    courseId: string;
-  };
-  query?: never;
-  url: "/api/courses/{courseId}/activity-assets";
-};
-
-export type ListActivityAssetsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListActivityAssetsError = ListActivityAssetsErrors[keyof ListActivityAssetsErrors];
-
-export type ListActivityAssetsResponses = {
-  /**
-   * Default Response
-   */
-  200: Array<{
-    orgId: string;
-    id: string;
-    activityId: string;
-    assetId: string;
-    seq: number;
-    createdAt: string;
-    updatedAt: string;
-  }>;
-};
-
-export type ListActivityAssetsResponse =
-  ListActivityAssetsResponses[keyof ListActivityAssetsResponses];
 
 export type ReorderModulesData = {
   body: {
@@ -22879,6 +22989,14 @@ export type ReorderModulesErrors = {
   /**
    * Default Response
    */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
   500: {
     error: string;
     message?: string;
@@ -22900,6 +23018,28 @@ export type ReorderModulesResponses = {
     seq: number;
     createdAt: string;
     updatedAt: string;
+    /**
+     * The activities of the module, in order. Empty for a module without any.
+     */
+    activities: Array<{
+      id: string;
+      /**
+       * The position of the activity in its module, from 0.
+       */
+      seq: number;
+      /**
+       * The title in the settings of the activity; null when it has none.
+       */
+      title: string | null;
+      /**
+       * The format of the content of the activity, as the editor that wrote it tagged it; null for an activity without content.
+       */
+      type: string | null;
+      /**
+       * False for a draft activity, which only a holder of `courses:read` is given.
+       */
+      published: boolean;
+    }>;
   }>;
 };
 
@@ -22979,6 +23119,28 @@ export type DeleteModuleResponses = {
     seq: number;
     createdAt: string;
     updatedAt: string;
+    /**
+     * The activities of the module, in order. Empty for a module without any.
+     */
+    activities: Array<{
+      id: string;
+      /**
+       * The position of the activity in its module, from 0.
+       */
+      seq: number;
+      /**
+       * The title in the settings of the activity; null when it has none.
+       */
+      title: string | null;
+      /**
+       * The format of the content of the activity, as the editor that wrote it tagged it; null for an activity without content.
+       */
+      type: string | null;
+      /**
+       * False for a draft activity, which only a holder of `courses:read` is given.
+       */
+      published: boolean;
+    }>;
   }>;
 };
 
@@ -23060,6 +23222,28 @@ export type UpdateModuleResponses = {
     seq: number;
     createdAt: string;
     updatedAt: string;
+    /**
+     * The activities of the module, in order. Empty for a module without any.
+     */
+    activities: Array<{
+      id: string;
+      /**
+       * The position of the activity in its module, from 0.
+       */
+      seq: number;
+      /**
+       * The title in the settings of the activity; null when it has none.
+       */
+      title: string | null;
+      /**
+       * The format of the content of the activity, as the editor that wrote it tagged it; null for an activity without content.
+       */
+      type: string | null;
+      /**
+       * False for a draft activity, which only a holder of `courses:read` is given.
+       */
+      published: boolean;
+    }>;
   }>;
 };
 
@@ -23152,6 +23336,28 @@ export type ReorderActivitiesResponses = {
     seq: number;
     createdAt: string;
     updatedAt: string;
+    /**
+     * The activities of the module, in order. Empty for a module without any.
+     */
+    activities: Array<{
+      id: string;
+      /**
+       * The position of the activity in its module, from 0.
+       */
+      seq: number;
+      /**
+       * The title in the settings of the activity; null when it has none.
+       */
+      title: string | null;
+      /**
+       * The format of the content of the activity, as the editor that wrote it tagged it; null for an activity without content.
+       */
+      type: string | null;
+      /**
+       * False for a draft activity, which only a holder of `courses:read` is given.
+       */
+      published: boolean;
+    }>;
   }>;
 };
 
@@ -23160,7 +23366,13 @@ export type ReorderActivitiesResponse =
 
 export type CreateActivityData = {
   body: {
+    /**
+     * The whole settings of the activity: free-form JSON holding its title, content, completion rule and `published` (false makes it a draft). Replaces what is stored; leaving it out stores null.
+     */
     settings?: JsonValueInput;
+    /**
+     * The ready library files the activity uses, in order. Replaces the recorded files; leaving it out on an update keeps them.
+     */
     assetIds?: Array<string>;
   };
   path: {
@@ -23243,6 +23455,28 @@ export type CreateActivityResponses = {
     seq: number;
     createdAt: string;
     updatedAt: string;
+    /**
+     * The activities of the module, in order. Empty for a module without any.
+     */
+    activities: Array<{
+      id: string;
+      /**
+       * The position of the activity in its module, from 0.
+       */
+      seq: number;
+      /**
+       * The title in the settings of the activity; null when it has none.
+       */
+      title: string | null;
+      /**
+       * The format of the content of the activity, as the editor that wrote it tagged it; null for an activity without content.
+       */
+      type: string | null;
+      /**
+       * False for a draft activity, which only a holder of `courses:read` is given.
+       */
+      published: boolean;
+    }>;
   }>;
 };
 
@@ -23323,6 +23557,28 @@ export type DeleteActivityResponses = {
     seq: number;
     createdAt: string;
     updatedAt: string;
+    /**
+     * The activities of the module, in order. Empty for a module without any.
+     */
+    activities: Array<{
+      id: string;
+      /**
+       * The position of the activity in its module, from 0.
+       */
+      seq: number;
+      /**
+       * The title in the settings of the activity; null when it has none.
+       */
+      title: string | null;
+      /**
+       * The format of the content of the activity, as the editor that wrote it tagged it; null for an activity without content.
+       */
+      type: string | null;
+      /**
+       * False for a draft activity, which only a holder of `courses:read` is given.
+       */
+      published: boolean;
+    }>;
   }>;
 };
 
@@ -23330,7 +23586,13 @@ export type DeleteActivityResponse = DeleteActivityResponses[keyof DeleteActivit
 
 export type UpdateActivityData = {
   body: {
+    /**
+     * The whole settings of the activity: free-form JSON holding its title, content, completion rule and `published` (false makes it a draft). Replaces what is stored; leaving it out stores null.
+     */
     settings?: JsonValueInput;
+    /**
+     * The ready library files the activity uses, in order. Replaces the recorded files; leaving it out on an update keeps them.
+     */
     assetIds?: Array<string>;
   };
   path: {
@@ -23414,6 +23676,28 @@ export type UpdateActivityResponses = {
     seq: number;
     createdAt: string;
     updatedAt: string;
+    /**
+     * The activities of the module, in order. Empty for a module without any.
+     */
+    activities: Array<{
+      id: string;
+      /**
+       * The position of the activity in its module, from 0.
+       */
+      seq: number;
+      /**
+       * The title in the settings of the activity; null when it has none.
+       */
+      title: string | null;
+      /**
+       * The format of the content of the activity, as the editor that wrote it tagged it; null for an activity without content.
+       */
+      type: string | null;
+      /**
+       * False for a draft activity, which only a holder of `courses:read` is given.
+       */
+      published: boolean;
+    }>;
   }>;
 };
 
