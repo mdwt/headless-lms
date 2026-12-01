@@ -312,11 +312,7 @@ export interface ContentRepository {
     filter: { courseIds?: string[]; ids?: string[] },
     settingsKeys: string[],
   ): Promise<Activity[]>;
-  listActivityAssetsForCourse(
-    orgId: string,
-    courseId: string,
-    activityId?: string,
-  ): Promise<ActivityAsset[]>;
+  listActivityAssetsForCourse(orgId: string, courseId: string): Promise<ActivityAsset[]>;
   findActivity(orgId: string, activityId: string): Promise<Activity | null>;
   findModule(orgId: string, moduleId: string): Promise<Module | null>;
   reorderModules(orgId: string, courseId: string, orderedIds: string[]): Promise<Module[]>;

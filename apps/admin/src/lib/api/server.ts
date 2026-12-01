@@ -13,6 +13,10 @@ import { cache } from "react";
  * per-call `headers` option — never `client.setConfig` with request state.
  * `configureSdk` only sets the (constant) baseUrl and the error mapping.
  *
+ * Where the API serves bare model rows, the display shape the dashboard needs,
+ * such as entitlement rows with their derived status, is composed here (see
+ * lib/api/compose).
+ *
  * Only SSR-prefetched **read** methods live here. Mutations and the browser-side
  * upload flow (presigned PUT straight to storage) stay client-side and are
  * never prefetched. Query serialization goes through the

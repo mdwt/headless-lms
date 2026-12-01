@@ -438,11 +438,7 @@ export class DrizzleContentRepository implements ContentRepository {
   }
 
   // Bare join-table rows; the activities join only scopes them to the course.
-  async listActivityAssetsForCourse(
-    orgId: string,
-    courseId: string,
-    activityId?: string,
-  ): Promise<ActivityAsset[]> {
+  async listActivityAssetsForCourse(orgId: string, courseId: string): Promise<ActivityAsset[]> {
     return this.db
       .select({
         orgId: activityAssets.orgId,
@@ -461,13 +457,7 @@ export class DrizzleContentRepository implements ContentRepository {
           eq(activities.id, activityAssets.activityId),
         ),
       )
-      .where(
-        and(
-          eq(activityAssets.orgId, orgId),
-          eq(activities.courseId, courseId),
-          activityId ? eq(activityAssets.activityId, activityId) : undefined,
-        ),
-      )
+      .where(and(eq(activityAssets.orgId, orgId), eq(activities.courseId, courseId)))
       .orderBy(activityAssets.activityId, activityAssets.seq);
   }
 
