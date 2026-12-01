@@ -137,6 +137,7 @@ const LEARNER_SORTS = ["name", "grantedAt", "lastActivityAt", "progress"] as con
 
 const PEOPLE_SORTS = [
   "name",
+  "role",
   "status",
   "joinedAt",
   "invitedAt",
