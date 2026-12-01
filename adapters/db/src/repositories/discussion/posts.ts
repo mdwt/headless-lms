@@ -10,7 +10,6 @@ import type {
 } from "@headless-lms/core/types";
 import {
   comments,
-  messageAttachments,
   postFlags,
   postBookmarks,
   postReactions,
@@ -324,27 +323,20 @@ export async function assetsInUse(
   if (assetIds.length === 0) {
     return [];
   }
-  const [covers, attachments] = await Promise.all([
-    db
-      .selectDistinct({ assetId: posts.coverAssetId })
-      .from(posts)
-      .where(
-        and(
-          eq(posts.orgId, orgId),
-          sql`${posts.coverAssetId} = any(${sql.param(assetIds)}::text[])`,
-        ),
-      ),
-    db
-      .selectDistinct({ assetId: messageAttachments.assetId })
-      .from(messageAttachments)
-      .where(
-        and(
-          eq(messageAttachments.orgId, orgId),
-          sql`${messageAttachments.assetId} = any(${sql.param(assetIds)}::text[])`,
-        ),
-      ),
-  ]);
-  return [
-    ...new Set([...covers, ...attachments].flatMap((row) => (row.assetId ? [row.assetId] : []))),
-  ];
+  const result = await db.execute<{ asset_id: string }>(sql`
+    with ids as (select unnest(${sql.param(assetIds)}::text[]) as id)
+    select p.cover_asset_id as asset_id from posts p
+    join ids on ids.id = p.cover_asset_id
+    where p.org_id = ${orgId}
+    union
+    select ids.id from posts p
+    join ids on strpos(p.body, ids.id) > 0
+      and ids.id = any(regexp_split_to_array(p.body, '[^A-Za-z0-9_]+'))
+    where p.org_id = ${orgId}
+    union
+    select a.asset_id from message_attachments a
+    join ids on ids.id = a.asset_id
+    where a.org_id = ${orgId}
+  `);
+  return result.rows.map((row) => row.asset_id);
 }
