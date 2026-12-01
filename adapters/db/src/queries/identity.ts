@@ -1,14 +1,30 @@
 import { sql } from "drizzle-orm";
 import type { FileUrls } from "@headless-lms/core/assets";
-import type { IdentityQueries } from "@headless-lms/core/identity";
+import type {
+  CommunityNotificationSettingsScope,
+  IdentityQueries,
+  NotificationSettingsCatalog,
+  NotificationSettingsScope,
+} from "@headless-lms/core/identity";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
-import type { DeviceDetail, DeviceListItem, ProfileDetail } from "@headless-lms/core/types";
+import type {
+  CommunityNotificationSettings,
+  DeviceDetail,
+  DeviceListItem,
+  NotificationSettings,
+  ProfileDetail,
+} from "@headless-lms/core/types";
 import type { QueryDb } from "./db.js";
+import {
+  getCommunityNotificationSettings,
+  getNotificationSettings,
+} from "./identity/notification-settings.js";
 import { toDate } from "./organizations/sql.js";
 
 export interface IdentityQueryPorts {
   fileUrls: Pick<FileUrls, "publicImage">;
+  notifications: NotificationSettingsCatalog;
 }
 
 type DeviceRecord = {
@@ -77,6 +93,17 @@ export class DrizzleIdentityQueries implements IdentityQueries {
       createdAt: toDate(row.created_at),
       updatedAt: toDate(row.updated_at),
     };
+  }
+
+  getNotificationSettings(scope: NotificationSettingsScope): Promise<NotificationSettings> {
+    return getNotificationSettings(this.db, this.ports.notifications, scope);
+  }
+
+  getCommunityNotificationSettings(
+    communityId: string,
+    scope: CommunityNotificationSettingsScope,
+  ): Promise<CommunityNotificationSettings> {
+    return getCommunityNotificationSettings(this.db, this.ports.notifications, communityId, scope);
   }
 
   private async readDevices(scope: QueryScope, deviceId?: string): Promise<DeviceListItem[]> {

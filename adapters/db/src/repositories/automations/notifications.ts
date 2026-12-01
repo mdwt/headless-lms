@@ -10,13 +10,7 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
-import type {
-  ListedNotification,
-  NewDelivery,
-  NewNotification,
-  NotificationPage,
-  UnreadCounts,
-} from "@headless-lms/core/automations";
+import type { NewDelivery, NewNotification } from "@headless-lms/core/automations";
 import type {
   Delivery,
   NotificationFilter,
@@ -215,81 +209,6 @@ export async function markDeliveryFailed(
     .update(d)
     .set({ status: "failed", lastError: error })
     .where(and(eq(d.orgId, orgId), eq(d.id, deliveryId), eq(d.status, "pending")));
-}
-
-export async function listNotifications(
-  db: DbExecutor,
-  orgId: string,
-  userId: string,
-  filter: NotificationFilter,
-  page: { page: number; pageSize: number },
-): Promise<NotificationPage> {
-  const where = and(...listed(orgId, userId, filter));
-  const [rows, counts] = await Promise.all([
-    db
-      .select()
-      .from(n)
-      .where(where)
-      .orderBy(desc(n.createdAt), desc(n.id))
-      .limit(page.pageSize)
-      .offset((page.page - 1) * page.pageSize),
-    db
-      .select({
-        total: sql<number>`count(*)::int`,
-        unread: sql<number>`(count(*) filter (where ${n.readAt} is null))::int`,
-      })
-      .from(n)
-      .where(where),
-  ]);
-  return {
-    items: rows.map((row) => ({ ...toStored(row), readAt: row.readAt })),
-    total: Number(counts[0]?.total ?? 0),
-    unreadCount: Number(counts[0]?.unread ?? 0),
-  };
-}
-
-export async function findNotification(
-  db: DbExecutor,
-  orgId: string,
-  userId: string,
-  notificationId: string,
-): Promise<ListedNotification | null> {
-  const [row] = await db
-    .select()
-    .from(n)
-    .where(
-      and(eq(n.orgId, orgId), eq(n.userId, userId), eq(n.id, notificationId), eq(n.inApp, true)),
-    )
-    .limit(1);
-  return row ? { ...toStored(row), readAt: row.readAt } : null;
-}
-
-export async function unreadCounts(
-  db: DbExecutor,
-  orgId: string,
-  userId: string,
-  communityIds: string[],
-): Promise<UnreadCounts> {
-  const unread = and(eq(n.orgId, orgId), eq(n.userId, userId), eq(n.inApp, true), isNull(n.readAt));
-  const [org, communities] = await Promise.all([
-    db
-      .select({ unread: sql<number>`count(*)::int` })
-      .from(n)
-      .where(and(unread, isNull(n.communityId))),
-    communityIds.length === 0
-      ? Promise.resolve([])
-      : db
-          .select({ communityId: n.communityId, unread: sql<number>`count(*)::int` })
-          .from(n)
-          .where(and(unread, inArray(n.communityId, communityIds)))
-          .groupBy(n.communityId),
-  ]);
-  return {
-    org: Number(org[0]?.unread ?? 0),
-    communities: communities.flatMap((row) =>
-      row.communityId ? [{ communityId: row.communityId, unread: Number(row.unread) }] : [],
-    ),
-  };
 }
 
 export async function markRead(

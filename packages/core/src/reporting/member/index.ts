@@ -9,12 +9,4 @@ export type {
   DirectoryQuery,
   DirectoryRow,
   MemberViewer,
-  NotificationItemView,
-  NotificationView,
-  NotificationsView,
-  NotificationUnreadCounts,
-  NotificationSettingsCategoryView,
-  SettingsChannelView,
-  CommunityNotificationSettingsView,
-  OrgNotificationSettingsView,
 } from './model.js';

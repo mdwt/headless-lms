@@ -16,7 +16,6 @@ export { authorName, authorView } from './authors.js';
 export { isTeam, skipsReview, teamBadge, NO_BADGE } from './rules.js';
 export type { ReviewedItem, TeamBadge } from './rules.js';
 export { mentionTokens, nameMentions } from './mentions.js';
-export { DiscussionItemTitles } from './titles.js';
 export { discussionEvents } from './events.js';
 export {
   DIGEST_OPEN_JOB,
@@ -48,8 +47,6 @@ export type {
   PostPatch,
   PostGuard,
   FeedQuery,
-  ItemTitle,
-  ItemTitles,
   PageQuery,
   PostThreadsQuery,
   BookmarkQuery,

@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
+import { createFileUrls } from "@headless-lms/core/assets";
+import { orgRoleSet } from "@headless-lms/core/organizations";
 import {
   automationDetailSchema,
   automationListItemSchema,
@@ -115,7 +117,10 @@ describe.skipIf(!url)("automations queries on Postgres", () => {
   beforeAll(async () => {
     await runMigrations(url!);
     pool = new pg.Pool({ connectionString: url });
-    queries = new DrizzleAutomationsQueries(drizzle(pool));
+    queries = new DrizzleAutomationsQueries(drizzle(pool), {
+      roles: orgRoleSet(),
+      fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
+    });
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
     for (const [id, name] of [

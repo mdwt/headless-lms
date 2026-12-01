@@ -895,35 +895,6 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     return { chat, participants };
   }
 
-  async titlesFor(chatIds: string[], actor: Actor): Promise<Record<string, string>> {
-    const orgId = actor.orgId;
-    if (chatIds.length === 0) {
-      return {};
-    }
-    const summaries = (await this.repo.chatSummaries(orgId, [...new Set(chatIds)])).filter(
-      (summary) => summary.participantIds.includes(actor.id),
-    );
-    const others = [
-      ...new Set(
-        summaries.flatMap((summary) => summary.participantIds.filter((id) => id !== actor.id)),
-      ),
-    ];
-    const records = others.length > 0 ? await authorsById(this.profiles, orgId, others) : {};
-    const nameOf = (id: string): string => {
-      const record = records[id];
-      return (record && authorName(record)) || 'A member';
-    };
-    return Object.fromEntries(
-      summaries.flatMap((summary) => {
-        const names = summary.participantIds.filter((id) => id !== actor.id).map(nameOf);
-        if (names.length > 0) {
-          return [[summary.chat.id, names.join(', ')]];
-        }
-        return summary.chat.kind === 'group' ? [[summary.chat.id, 'Group chat']] : [];
-      }),
-    );
-  }
-
   unreadInChat(orgId: string, chatId: string, orgUserId: string): Promise<ChatUnread> {
     return this.repo.chatUnreadFor(orgId, chatId, orgUserId);
   }

@@ -46,7 +46,6 @@ import { BetterAuth } from '@headless-lms/adapter-auth';
 
 import {
   CommunityNotificationCategories,
-  ContentItemTitles,
   ContentService,
   contentJobs,
   contentQueryAccess,
@@ -66,7 +65,6 @@ import {
   ChatLiveForwarder,
   ChatServiceImpl,
   DigestServiceImpl,
-  DiscussionItemTitles,
   DiscussionServiceImpl,
   type AuthorPermissionReader,
   PostServiceImpl,
@@ -660,19 +658,6 @@ export async function buildContainer(
     repo: automationsRepo,
     logger: automationsLogger,
   });
-  const itemTitles = {
-    discussion: new DiscussionItemTitles({
-      posts,
-      chats,
-      repo: discussionReads,
-      profiles: organizations,
-      activities: content,
-      access: entitlements,
-      actors: organizations,
-    }),
-    content: new ContentItemTitles({ content, access: entitlements, organizations }),
-  };
-
   const queries: Container['queries'] = {
     assets: guardQueries<AssetsQueries>(
       new DrizzleAssetsQueries(db, {
@@ -681,11 +666,17 @@ export async function buildContainer(
       assetsQueryAccess,
     ),
     automations: guardQueries<AutomationsQueries>(
-      new DrizzleAutomationsQueries(db),
+      new DrizzleAutomationsQueries(db, { roles: orgRoleSet(options?.roles), fileUrls }),
       automationsQueryAccess,
     ),
     identity: guardQueries<IdentityQueries>(
-      new DrizzleIdentityQueries(db, { fileUrls }),
+      new DrizzleIdentityQueries(db, {
+        fileUrls,
+        notifications: {
+          types: notificationRegistries.types,
+          channels: notificationRegistries.channels,
+        },
+      }),
       identityQueryAccess,
     ),
     integrations: guardQueries<IntegrationsQueries>(
@@ -725,11 +716,6 @@ export async function buildContainer(
       fileUrls,
       access: entitlements,
       people: organizations,
-      notifications: notificationList,
-      titles: itemTitles,
-      notificationCategories,
-      notificationSettings,
-      channels: notificationRegistries.channels,
     }),
   };
 

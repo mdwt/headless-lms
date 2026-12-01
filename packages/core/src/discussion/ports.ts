@@ -73,15 +73,6 @@ export type PostCommentInput = {
   body: string;
 } & ({ activityId: string; postId?: undefined } | { postId: string; activityId?: undefined });
 
-export interface ItemTitle {
-  title: string;
-  excerpt?: string;
-}
-
-export interface ItemTitles {
-  titlesFor(refs: SubjectRef[], actor: Actor): Promise<Record<string, ItemTitle>>;
-}
-
 export interface AuthorProfileReader {
   getOrgUserProfilesByIds(orgId: string, ids: string[]): Promise<OrgUserProfile[]>;
 }
@@ -567,7 +558,6 @@ export interface PublishedPost {
 }
 
 export interface PostService {
-  visibleTitles(postIds: string[], actor: Actor): Promise<Record<string, string>>;
   topicsInUse(orgId: string, spaceId: string, topicIds: string[]): Promise<string[]>;
   publishedBetween(
     orgId: string,
@@ -789,7 +779,6 @@ export interface ChatService extends ChatLiveReads {
   unreadInChat(orgId: string, chatId: string, orgUserId: string): Promise<ChatUnread>;
   findMessage(orgId: string, messageId: string): Promise<Message | null>;
   isBlocked(orgId: string, communityId: string, a: string, b: string): Promise<boolean>;
-  titlesFor(chatIds: string[], actor: Actor): Promise<Record<string, string>>;
   messages(
     chatId: string,
     query: Pick<FeedQuery, 'page' | 'pageSize'>,

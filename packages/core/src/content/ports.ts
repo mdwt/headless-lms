@@ -56,7 +56,6 @@ import type {
 } from './types.js';
 import type { Actor } from '../shared/actor.js';
 import type { OutboxAppender, UnitOfWork } from '../shared/ports.js';
-import type { SubjectRef } from '../types/index.js';
 
 export interface ContentService
   extends
@@ -88,21 +87,6 @@ export type CommunityWithBundles = Pick<Community, 'orgId' | 'id' | 'status'> & 
 
 export interface PostTopicReader {
   topicsInUse(orgId: string, spaceId: string, topicIds: string[]): Promise<string[]>;
-}
-
-export interface ItemTitle {
-  title: string;
-  excerpt?: string;
-}
-
-export interface ItemTitles {
-  titlesFor(refs: SubjectRef[], actor: Actor): Promise<Record<string, ItemTitle>>;
-}
-
-export interface ItemTitleAccess {
-  hasAccess(orgId: string, orgUserId: string, contentId: string): Promise<boolean>;
-  isCommunityMember(communityId: string, actor: Actor): Promise<boolean>;
-  canOpenSpace(spaceId: string, actor: Actor): Promise<boolean>;
 }
 
 export interface LibraryAssetRef {

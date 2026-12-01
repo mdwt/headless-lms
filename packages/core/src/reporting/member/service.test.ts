@@ -156,48 +156,14 @@ function fakeContent(
 }
 
 const fileUrls = createFileUrls((key) => `https://cdn.test/${key}`);
-const readers: Pick<
-  MemberReportServiceParams,
-  'notifications' | 'titles' | 'notificationCategories' | 'notificationSettings' | 'channels'
-> = {
-  notifications: {
-    list: async () => ({ items: [], total: 0, unreadCount: 0 }),
-    get: async () => null,
-    unreadCounts: async () => ({ org: 0, communities: [] }),
-  },
-  titles: {
-    discussion: { titlesFor: async () => ({}) },
-    content: { titlesFor: async () => ({}) },
-  },
-  notificationCategories: {
-    community: { get: async () => ({ categories: [], source: 'default' }) },
-    org: { get: async () => ({ categories: [], source: 'default' }) },
-  },
-  notificationSettings: { get: async () => [] },
-  channels: { list: () => ['inApp'] },
-};
-
-const deps: Pick<
-  MemberReportServiceParams,
-  | 'fileUrls'
-  | 'access'
-  | 'people'
-  | 'notifications'
-  | 'titles'
-  | 'notificationCategories'
-  | 'notificationSettings'
-  | 'channels'
-> = {
+const deps: Pick<MemberReportServiceParams, 'fileUrls' | 'access' | 'people'> = {
   fileUrls,
   access: {
     isCommunityMember: async () => false,
-    openSpaceIds: async () => [],
     hasAccess: async () => false,
     listAccessibleContent: async () => [],
-    openCommunityIds: async () => [],
   },
   people,
-  ...readers,
 };
 
 // Full-surface ContentService fake: every member rejects or returns empty by
@@ -514,9 +480,7 @@ describe('file URLs', () => {
       access: {
         ...deps.access,
         isCommunityMember: async () => true,
-        openSpaceIds: async () => [],
       },
-      ...readers,
     });
 
     const entries = await svc.directory(
@@ -549,189 +513,10 @@ describe('file URLs', () => {
       fileUrls,
       people,
       access: { ...deps.access, isCommunityMember: async () => true },
-      ...readers,
     });
     const page = await svc.directory('cmy_1', { page: 1, pageSize: 20, search: 'EMMA' }, stu);
     expect(directory.mock.lastCall?.[2]).toEqual({ page: 1, pageSize: 20, people: ['ou_emma'] });
     expect(page.rows.map((row) => row.displayName)).toEqual(['Emma']);
-  });
-
-  it('names what each notification refers to and leaves out what the viewer cannot see', async () => {
-    const stored = {
-      orgId: 'o1',
-      userId: 'usr_james',
-      type: 'comment.created',
-      scope: 'space' as const,
-      reasons: ['post_author' as const, 'thread_participant' as const],
-      matchedReason: 'post_author' as const,
-      category: 'comments_on_my_posts',
-      communityId: 'cmy_1',
-      spaceId: 'spc_1',
-      actorId: 'ou_sarah',
-      display: { postTitle: 'Launch week', commenterName: 'Sarah', excerpt: 'Nice' },
-      createdAt: AT,
-      readAt: null,
-    };
-    const list = vi.fn(async () => ({
-      items: [
-        {
-          ...stored,
-          id: 'ntf_1',
-          subject: { type: 'comment' as const, id: 'cmt_1' },
-          parent: { type: 'post' as const, id: 'pst_seen' },
-        },
-        {
-          ...stored,
-          id: 'ntf_2',
-          spaceId: 'spc_hidden',
-          subject: { type: 'comment' as const, id: 'cmt_2' },
-          parent: { type: 'post' as const, id: 'pst_hidden' },
-        },
-      ],
-      total: 2,
-      unreadCount: 2,
-    }));
-    const discussionTitles = vi.fn(async () => ({
-      'comment:cmt_1': { title: 'Launch week', excerpt: 'Nice' },
-      'post:pst_seen': { title: 'Launch week' },
-    }));
-    const contentTitles = vi.fn(async () => ({
-      'community:cmy_1': { title: 'Founders' },
-      'space:spc_1': { title: 'Announcements' },
-    }));
-    const svc = new MemberReportServiceImpl({
-      repo: fakeEntitlementReader(),
-      content: fakeContentService(),
-      progress: fakeProgress([]),
-      ...deps,
-      notifications: { ...deps.notifications, list },
-      titles: {
-        discussion: { titlesFor: discussionTitles },
-        content: { titlesFor: contentTitles },
-      },
-    });
-    const james = { ...actorWith({ id: 'ou_james', orgId: 'o1' }), userId: 'usr_james' };
-
-    const view = await svc.notifications(
-      { communityId: 'cmy_1', unread: true },
-      { page: 2, pageSize: 10 },
-      james,
-    );
-
-    expect(list).toHaveBeenCalledWith(
-      { communityId: 'cmy_1', unread: true },
-      { page: 2, pageSize: 10 },
-      james,
-    );
-    expect(discussionTitles).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        { type: 'comment', id: 'cmt_1' },
-        { type: 'post', id: 'pst_hidden' },
-      ]),
-      james,
-    );
-    expect(view).toMatchObject({ total: 2, page: 2, pageSize: 10, unreadCount: 2 });
-    expect(view.rows[0]).toEqual({
-      id: 'ntf_1',
-      type: 'comment.created',
-      scope: 'space',
-      reasons: ['post_author', 'thread_participant'],
-      matchedReason: 'post_author',
-      category: 'comments_on_my_posts',
-      display: { postTitle: 'Launch week', commenterName: 'Sarah', excerpt: 'Nice' },
-      community: { id: 'cmy_1', title: 'Founders' },
-      space: { id: 'spc_1', name: 'Announcements' },
-      actor: {
-        orgUserId: 'ou_sarah',
-        name: 'Sarah',
-        imageUrl: fileUrls.publicImage('o1', 'ou_sarah', 'ast_photo'),
-      },
-      subject: { type: 'comment', id: 'cmt_1', excerpt: 'Nice' },
-      parent: { type: 'post', id: 'pst_seen', title: 'Launch week' },
-      createdAt: AT,
-      readAt: null,
-    });
-    expect(view.rows[1]).toMatchObject({ space: null, subject: null, parent: null });
-  });
-
-  it('reads one notification in the list shape, and throws NotFoundError when it is not the person’s', async () => {
-    const stored = {
-      id: 'ntf_1',
-      orgId: 'o1',
-      userId: 'usr_james',
-      type: 'access.granted',
-      scope: 'org' as const,
-      reasons: ['subject' as const],
-      matchedReason: 'subject' as const,
-      category: 'access',
-      communityId: null,
-      spaceId: null,
-      actorId: null,
-      subject: { type: 'course' as const, id: 'crs_1' },
-      parent: null,
-      display: { contentTitle: 'Spanish basics', contentType: 'course' },
-      createdAt: AT,
-      readAt: AT,
-    };
-    const get = vi.fn(async (id: string) => (id === 'ntf_1' ? stored : null));
-    const svc = new MemberReportServiceImpl({
-      repo: fakeEntitlementReader(),
-      content: fakeContentService(),
-      progress: fakeProgress([]),
-      ...deps,
-      notifications: { ...deps.notifications, get },
-      titles: {
-        discussion: { titlesFor: async () => ({}) },
-        content: { titlesFor: async () => ({ 'course:crs_1': { title: 'Spanish basics' } }) },
-      },
-    });
-    const james = { ...actorWith({ id: 'ou_james', orgId: 'o1' }), userId: 'usr_james' };
-
-    await expect(svc.notification('ntf_1', james)).resolves.toEqual({
-      id: 'ntf_1',
-      type: 'access.granted',
-      scope: 'org',
-      reasons: ['subject'],
-      matchedReason: 'subject',
-      category: 'access',
-      display: { contentTitle: 'Spanish basics', contentType: 'course' },
-      community: null,
-      space: null,
-      actor: null,
-      subject: { type: 'course', id: 'crs_1', title: 'Spanish basics' },
-      parent: null,
-      createdAt: AT,
-      readAt: AT,
-    });
-    expect(get).toHaveBeenCalledWith('ntf_1', james);
-    await expect(svc.notification('ntf_x', james)).rejects.toThrow(NotFoundError);
-  });
-
-  it('counts unread notifications for the org and every community the person can open', async () => {
-    const unreadCounts = vi.fn(async (ids: string[]) => ({
-      org: 3,
-      communities: ids.map((communityId) => ({ communityId, unread: 1 })),
-    }));
-    const openCommunityIds = vi.fn(async () => ['cmy_1', 'cmy_2']);
-    const svc = new MemberReportServiceImpl({
-      repo: fakeEntitlementReader(),
-      content: fakeContentService(),
-      progress: fakeProgress([]),
-      ...deps,
-      access: { ...deps.access, openCommunityIds },
-      notifications: { ...deps.notifications, unreadCounts },
-    });
-    const owner = { ...ownerActor, userId: 'usr_owner' };
-
-    await expect(svc.notificationUnreadCounts(owner)).resolves.toEqual({
-      org: 3,
-      communities: [
-        { communityId: 'cmy_1', unread: 1 },
-        { communityId: 'cmy_2', unread: 1 },
-      ],
-    });
-    expect(openCommunityIds).toHaveBeenCalledWith(owner);
-    expect(unreadCounts).toHaveBeenCalledWith(['cmy_1', 'cmy_2'], owner);
   });
 });
 

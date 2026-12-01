@@ -1,24 +1,24 @@
 import { z } from 'zod';
 import {
-  digestScheduleSchema,
-  jsonValueSchema,
+  communityNotificationSettingsSchema,
   notificationCategoryKeySchema,
   notificationChannelKeySchema,
   notificationCategoryListSchema,
   notificationCategorySchema,
+  notificationDetailSchema,
+  notificationListItemSchema,
   notificationScopeSchema,
+  notificationSettingsSchema,
   notificationTypeKeySchema,
+  notificationUnreadCountsSchema,
   reasonSchema,
-  subjectTypeSchema,
 } from '@headless-lms/core/schemas';
-import type {
-  CommunityNotificationSettingsView as DomainCommunityNotificationSettingsView,
-  NotificationUnreadCounts as DomainNotificationUnreadCounts,
-  NotificationView as DomainNotificationView,
-} from '@headless-lms/core/reporting/member';
+import type { NotificationListPage } from '@headless-lms/core/types';
 import { PageQuery, paginated, type Matches } from './shared.js';
 
-export const NotificationIdParam = z.object({ notificationId: z.string() });
+export const NotificationIdParam = z.object({
+  notificationId: z.string().describe('The id of one of your notifications'),
+});
 
 function commaSeparated<T extends string>(item: z.ZodType<T, string>, description: string) {
   return z
@@ -101,58 +101,23 @@ export const NotificationListQuery = PageQuery.extend(notificationFilterShape.sh
   .strict()
   .superRefine(scopeMatchesCommunity);
 
-const NotificationItem = z.object({
-  type: subjectTypeSchema,
-  id: z.string(),
-  title: z.string().optional(),
-  excerpt: z.string().optional(),
-});
+export const NotificationListItem = notificationListItemSchema;
+export type NotificationListItem = z.infer<typeof NotificationListItem>;
 
-export const NotificationView = z.object({
-  id: z.string(),
-  type: z.string(),
-  scope: notificationScopeSchema,
-  reasons: z.array(reasonSchema),
-  matchedReason: reasonSchema.describe(
-    'The reason of the pair the category matched, which picks the wording, such as a reply to your comment',
-  ),
-  category: z.string(),
-  display: z
-    .record(z.string(), jsonValueSchema)
-    .describe('The text stored when the notification was sent'),
-  community: z.object({ id: z.string(), title: z.string() }).nullable(),
-  space: z.object({ id: z.string(), name: z.string() }).nullable(),
-  actor: z
-    .object({
-      orgUserId: z.string(),
-      name: z.string().nullable(),
-      imageUrl: z.string().nullable(),
-    })
-    .nullable(),
-  subject: NotificationItem.nullable().describe(
-    'What the notification is about, with its current title or excerpt; null when you can no longer open it or it was deleted',
-  ),
-  parent: NotificationItem.nullable().describe(
-    "The subject's container, such as a comment's post; null when you can no longer open it or it was deleted",
-  ),
-  createdAt: z.coerce.date(),
-  readAt: z.coerce.date().nullable(),
-});
-type _NotificationViewMatches = Matches<DomainNotificationView, z.infer<typeof NotificationView>> &
-  Matches<z.infer<typeof NotificationView>, DomainNotificationView>;
+export const NotificationDetail = notificationDetailSchema;
+export type NotificationDetail = z.infer<typeof NotificationDetail>;
 
-export const NotificationsPage = paginated(NotificationView).extend({
-  unreadCount: z.number().int().describe('Unread notifications matching the same filters'),
+export const NotificationsPage = paginated(NotificationListItem).extend({
+  unreadCount: z
+    .number()
+    .int()
+    .min(0)
+    .describe('Unread notifications matching the same filters, across every page'),
 });
+type _NotificationsPageMatches = Matches<NotificationListPage, z.infer<typeof NotificationsPage>> &
+  Matches<z.infer<typeof NotificationsPage>, NotificationListPage>;
 
-export const NotificationUnreadCounts = z.object({
-  org: z.number().int(),
-  communities: z.array(z.object({ communityId: z.string(), unread: z.number().int() })),
-});
-type _NotificationUnreadCountsMatches = Matches<
-  DomainNotificationUnreadCounts,
-  z.infer<typeof NotificationUnreadCounts>
->;
+export const NotificationUnreadCounts = notificationUnreadCountsSchema;
 
 export const NotificationCategory = notificationCategorySchema;
 
@@ -184,47 +149,9 @@ export const NotificationTypeInfos = z.array(NotificationTypeInfo);
 
 export const NotificationChannelInfos = z.array(z.object({ channel: z.string() }));
 
-const ResolvedChannel = z.object({
-  channel: z.string(),
-  enabled: z.boolean(),
-  default: z
-    .boolean()
-    .describe(
-      'What the channel would be without your own setting at this level: what `enabled: null` gives',
-    ),
-  source: z
-    .enum(['locked', 'space', 'community', 'spaceDefault', 'default'])
-    .describe(
-      'Why the channel is on or off: locked by the category, your setting for the space, your setting for the whole community (or the org), the default for the space, or the category default',
-    ),
-  locked: z.boolean(),
-});
+export const NotificationSettings = notificationSettingsSchema;
 
-const NotificationSettingsCategory = z.object({
-  key: z.string(),
-  perSpace: z.boolean(),
-  channels: z.array(ResolvedChannel),
-  spaces: z
-    .array(z.object({ spaceId: z.string(), name: z.string(), channels: z.array(ResolvedChannel) }))
-    .optional()
-    .describe('Per-space categories only: every space you can open'),
-});
-
-export const CommunityNotificationSettings = z.object({
-  communityId: z.string(),
-  digest: digestScheduleSchema
-    .nullable()
-    .describe("The community's digest schedule; null when it sends no digest"),
-  categories: z.array(NotificationSettingsCategory),
-});
-type _CommunityNotificationSettingsMatches = Matches<
-  DomainCommunityNotificationSettingsView,
-  z.infer<typeof CommunityNotificationSettings>
->;
-
-export const OrgNotificationSettings = z.object({
-  categories: z.array(NotificationSettingsCategory),
-});
+export const CommunityNotificationSettings = communityNotificationSettingsSchema;
 
 export const PatchNotificationSettings = z
   .object({

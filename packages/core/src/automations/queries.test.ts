@@ -19,7 +19,12 @@ const entries: [string, (actor: Actor) => unknown][] = [
 describe('automationsQueryAccess', () => {
   it('has an entry for every query', () => {
     expect(Object.keys(automationsQueryAccess).sort()).toEqual(
-      entries.map(([name]) => name).sort(),
+      [
+        ...entries.map(([name]) => name),
+        'listNotifications',
+        'getNotification',
+        'getUnreadCounts',
+      ].sort(),
     );
   });
 
@@ -44,5 +49,34 @@ describe('automationsQueryAccess', () => {
     const instructor = actorWith({ content: { crs_1: ['courses:write', 'progress:read'] } });
 
     expect(() => automationsQueryAccess.listAutomations(instructor)).toThrow(ForbiddenError);
+  });
+
+  it('opens the notification reads to any member, with what they read and moderate', () => {
+    const member = actorWith({ id: 'ou_james', orgId: 'org_acme' });
+    const none = { org: false, content: [] };
+
+    expect(automationsQueryAccess.listNotifications(member, { page: 1, pageSize: 20 })).toEqual({
+      orgId: 'org_acme',
+      viewerId: 'ou_james',
+      reads: { course: none, download: none, event: none, community: none, bundles: false },
+      moderates: { course: none, community: none },
+    });
+  });
+
+  it('carries the permissions held on single items into the notification scope', () => {
+    const moderator = actorWith({
+      id: 'ou_emma',
+      orgId: 'org_acme',
+      org: ['bundles:read'],
+      content: { cmy_1: ['communities:read', 'communities:moderate'], crs_1: ['courses:read'] },
+    });
+
+    const scope = automationsQueryAccess.getUnreadCounts(moderator);
+
+    expect(scope.reads.bundles).toBe(true);
+    expect(scope.reads.community).toEqual({ org: false, content: ['cmy_1'] });
+    expect(scope.moderates.community).toEqual({ org: false, content: ['cmy_1'] });
+    expect(scope.reads.course).toEqual({ org: false, content: ['crs_1'] });
+    expect(automationsQueryAccess.getNotification(moderator, 'ntf_1')).toEqual(scope);
   });
 });

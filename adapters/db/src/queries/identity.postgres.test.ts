@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { createFileUrls } from "@headless-lms/core/assets";
+import type { NotificationSettingsCatalog } from "@headless-lms/core/identity";
 import {
   deviceDetailSchema,
   deviceListItemSchema,
@@ -31,6 +32,10 @@ describe.skipIf(!url)("identity queries on Postgres", () => {
   const devices = { phone: genId("device"), browser: genId("device"), tablet: genId("device") };
   const jamesPhone = genId("device");
   const fileUrls = createFileUrls((key) => `https://cdn.test/${key}`);
+  const catalog: NotificationSettingsCatalog = {
+    types: { defaults: () => [] },
+    channels: { list: () => ["inApp"] },
+  };
 
   async function device(
     orgId: string,
@@ -66,7 +71,7 @@ describe.skipIf(!url)("identity queries on Postgres", () => {
   beforeAll(async () => {
     await runMigrations(url!);
     pool = new pg.Pool({ connectionString: url });
-    queries = new DrizzleIdentityQueries(drizzle(pool), { fileUrls });
+    queries = new DrizzleIdentityQueries(drizzle(pool), { fileUrls, notifications: catalog });
     for (const person of [sarah, james, emma]) {
       await pool.query("insert into users (id, external_id, email) values ($1, $2, $3)", [
         person.user,

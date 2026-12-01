@@ -3,19 +3,10 @@ import { noopLogger } from '../../shared/logger.js';
 import type { Logger } from '../../shared/ports.js';
 import type { NotificationFilter } from '../../types/index.js';
 import type { MemberActor } from '../../identity/index.js';
-import type {
-  AutomationsRepository,
-  ListedNotification,
-  NotificationPage,
-  NotificationsService,
-  UnreadCounts,
-} from '../ports.js';
+import type { AutomationsRepository, NotificationsService } from '../ports.js';
 
 export type NotificationsServiceParams = {
-  repo: Pick<
-    AutomationsRepository,
-    'listNotifications' | 'findNotification' | 'unreadCounts' | 'markRead' | 'markAllRead'
-  >;
+  repo: Pick<AutomationsRepository, 'markRead' | 'markAllRead'>;
   logger?: Logger;
 };
 
@@ -26,31 +17,6 @@ export class NotificationsServiceImpl implements NotificationsService {
   constructor(params: NotificationsServiceParams) {
     this.repo = params.repo;
     this.logger = params.logger ?? noopLogger;
-  }
-
-  list(
-    filter: NotificationFilter,
-    page: { page: number; pageSize: number },
-    actor: MemberActor,
-  ): Promise<NotificationPage> {
-    return this.repo.listNotifications(actor.orgId, actor.userId, filter, page);
-  }
-
-  get(notificationId: string, actor: MemberActor): Promise<ListedNotification | null> {
-    return this.repo.findNotification(actor.orgId, actor.userId, notificationId);
-  }
-
-  async unreadCounts(communityIds: string[], actor: MemberActor): Promise<UnreadCounts> {
-    const ids = [...new Set(communityIds)];
-    const counts = await this.repo.unreadCounts(actor.orgId, actor.userId, ids);
-    const byCommunity = new Map(counts.communities.map((row) => [row.communityId, row.unread]));
-    return {
-      org: counts.org,
-      communities: ids.map((communityId) => ({
-        communityId,
-        unread: byCommunity.get(communityId) ?? 0,
-      })),
-    };
   }
 
   async markRead(notificationId: string, actor: MemberActor): Promise<void> {

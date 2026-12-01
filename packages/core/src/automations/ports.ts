@@ -116,27 +116,7 @@ export interface NewDelivery {
   channel: string;
 }
 
-export type ListedNotification = StoredNotification & { readAt: Date | null };
-
-export interface NotificationPage {
-  items: ListedNotification[];
-  total: number;
-  unreadCount: number;
-}
-
-export interface UnreadCounts {
-  org: number;
-  communities: { communityId: string; unread: number }[];
-}
-
 export interface NotificationsService {
-  list(
-    filter: NotificationFilter,
-    page: { page: number; pageSize: number },
-    actor: MemberActor,
-  ): Promise<NotificationPage>;
-  get(notificationId: string, actor: MemberActor): Promise<ListedNotification | null>;
-  unreadCounts(communityIds: string[], actor: MemberActor): Promise<UnreadCounts>;
   markRead(notificationId: string, actor: MemberActor): Promise<void>;
   markAllRead(filter: NotificationFilter, actor: MemberActor): Promise<{ marked: number }>;
 }
@@ -211,18 +191,6 @@ export interface AutomationsRepository {
   markDeliverySent(orgId: string, deliveryId: string, at: Date): Promise<void>;
   recordDeliveryError(orgId: string, deliveryId: string, error: string): Promise<void>;
   markDeliveryFailed(orgId: string, deliveryId: string, error: string): Promise<void>;
-  listNotifications(
-    orgId: string,
-    userId: string,
-    filter: NotificationFilter,
-    page: { page: number; pageSize: number },
-  ): Promise<NotificationPage>;
-  findNotification(
-    orgId: string,
-    userId: string,
-    notificationId: string,
-  ): Promise<ListedNotification | null>;
-  unreadCounts(orgId: string, userId: string, communityIds: string[]): Promise<UnreadCounts>;
   markRead(orgId: string, userId: string, notificationId: string, at: Date): Promise<boolean>;
   markAllRead(orgId: string, userId: string, filter: NotificationFilter, at: Date): Promise<number>;
 }

@@ -1,7 +1,7 @@
 // content context — public surface. Re-export only what other contexts may use.
 export { ContentService } from './service.js';
 export { CommunityNotificationCategories } from './notification-categories.js';
-export { ContentItemTitles, activityTitle } from './titles.js';
+export { activityTitle } from './titles.js';
 export { eventSight, type EventSight } from './event-sight.js';
 export { eventCalendar } from './calendar.js';
 export { contentJobs, EVENT_LEADS, EVENT_STARTING_SOON_JOB } from './jobs.js';
@@ -19,9 +19,6 @@ export type {
   DownloadablesService,
   EventPatch,
   EventsService,
-  ItemTitle,
-  ItemTitleAccess,
-  ItemTitles,
   LibraryAssetRef,
 } from './ports.js';
 export type {

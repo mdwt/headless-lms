@@ -11,13 +11,10 @@ import type {
   AutomationKind,
   AutomationRun,
   AutomationsRepository,
-  ListedNotification,
   NewAutomation,
   NewAutomationRun,
   NewDelivery,
   NewNotification,
-  NotificationPage,
-  UnreadCounts,
   UpdateAutomationInput,
 } from "@headless-lms/core/automations";
 import type {
@@ -260,27 +257,6 @@ export class DrizzleAutomationsRepository implements AutomationsRepository {
 
   markDeliveryFailed(orgId: string, deliveryId: string, error: string): Promise<void> {
     return notificationQueries.markDeliveryFailed(this.db, orgId, deliveryId, error);
-  }
-
-  listNotifications(
-    orgId: string,
-    userId: string,
-    filter: NotificationFilter,
-    page: { page: number; pageSize: number },
-  ): Promise<NotificationPage> {
-    return notificationQueries.listNotifications(this.db, orgId, userId, filter, page);
-  }
-
-  findNotification(
-    orgId: string,
-    userId: string,
-    notificationId: string,
-  ): Promise<ListedNotification | null> {
-    return notificationQueries.findNotification(this.db, orgId, userId, notificationId);
-  }
-
-  unreadCounts(orgId: string, userId: string, communityIds: string[]): Promise<UnreadCounts> {
-    return notificationQueries.unreadCounts(this.db, orgId, userId, communityIds);
   }
 
   markRead(orgId: string, userId: string, notificationId: string, at: Date): Promise<boolean> {

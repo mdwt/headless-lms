@@ -1,15 +1,20 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
-import { z } from 'zod';
 import type { Container } from '../../../app/container.js';
-import { resolveCaller } from '../../scope.js';
+import { resolveActor, resolveCaller } from '../../scope.js';
 import {
   CommunityParam,
   CommunityNotificationSettings,
-  OrgNotificationSettings,
+  NotificationSettings,
   PatchNotificationSettings,
   refusals,
 } from '../../schemas/index.js';
+
+const CHANNELS =
+  'Each category carries the channels it offers on this deployment (in-app first, then email, push and any other), each with `enabled`, `source` (`locked`, `space`, `community`, `spaceDefault` or `default`), `locked`, and `default`, what the channel would be without your own setting at that level.';
+
+const APPLIES =
+  'A category whose only reason is moderating is left out unless you moderate';
 
 export async function memberNotificationSettingsRoutes(
   app: FastifyInstance,
@@ -31,17 +36,15 @@ export async function memberNotificationSettingsRoutes(
       operationId: 'getMemberCommunityNotificationSettings',
       tags,
       summary: 'Read how you are told about each notification category in a community',
-      description:
-        'For anyone who can open the community. One entry per category of the list in use that can apply to you, each with the channels it offers on this deployment, whether each is on for you and why (`locked`, `space`, `community`, `spaceDefault` or `default`), and `default`, what the channel would be without your own setting at that level. A per-space category also lists every space you can open, with its name. `digest` is the digest schedule of the community, null when it sends none. 404 when you cannot open the community.',
+      description: `For anyone who can open the community: a holder of \`communities:read\` on it, or a member through an active grant while it is published. Returns your own settings only. One entry per category of the community's list in use (the stored list, else the default), in list order. ${APPLIES} this community. ${CHANNELS} A per-space category also lists, in \`spaces\`, every space of the community you can open, in space order, with its name and channels; \`spaces\` is null for any other category. \`digest\` is the community's digest schedule, null when it sends none. 403 for a caller who is not an active member of the organization. 404 when the community does not exist or you cannot open it.`,
       params: CommunityParam,
       response: { 200: CommunityNotificationSettings, ...refusals(403, 404) },
     },
-    handler: async (req) => {
-      return container.reporting.member.communityNotificationSettings(
+    handler: async (req) =>
+      container.queries.identity.getCommunityNotificationSettings(
         req.params.communityId,
-        await memberOf(req),
-      );
-    },
+        await resolveActor(container, req),
+      ),
   });
 
   r.route({
@@ -53,18 +56,22 @@ export async function memberNotificationSettingsRoutes(
       tags,
       summary: 'Switch notification categories on or off per channel in a community',
       description:
-        'For anyone who can open the community. Each setting switches one category on one channel, for all spaces or, for a per-space category, for one space; `enabled: null` removes your choice so the default applies again. Settings left out keep their values. 404 when you cannot open the community; 422 when a category does not exist, does not offer the channel, the channel is locked, or `spaceId` is given for a category that is not per space.',
+        'For anyone who can open the community. Each setting switches one category on one channel, for all spaces or, for a per-space category, for one space; `enabled: null` removes your choice so the default applies again. Settings left out keep their values. Nothing else changes and no event follows; the next notification filed under the category uses the new values. Returns the settings as `getMemberCommunityNotificationSettings` reads them afterwards. 400 when the body is invalid. 403 for a caller who is not an active member of the organization. 404 when you cannot open the community. 422 when a category does not exist, does not offer the channel, the channel is locked, or `spaceId` is given for a category that is not per space.',
       params: CommunityParam,
       body: PatchNotificationSettings,
-      response: { 204: z.void(), ...refusals(400, 403, 404, 422) },
+      response: { 200: CommunityNotificationSettings, ...refusals(400, 403, 404, 422) },
     },
-    handler: async (req, reply) => {
+    handler: async (req) => {
+      const member = await memberOf(req);
       await container.notificationSettings.set(
         { communityId: req.params.communityId },
         req.body.settings,
-        await memberOf(req),
+        member,
       );
-      return reply.code(204).send();
+      return container.queries.identity.getCommunityNotificationSettings(
+        req.params.communityId,
+        member,
+      );
     },
   });
 
@@ -76,13 +83,11 @@ export async function memberNotificationSettingsRoutes(
       operationId: 'getMemberNotificationSettings',
       tags,
       summary: 'Read how you are told about notifications outside any community',
-      description:
-        "For anyone signed in to the organization. The organization's categories that can apply to you, such as access and course content, each with the channels it offers, whether each is on for you, and `default`, what it would be without your own setting.",
-      response: { 200: OrgNotificationSettings, ...refusals(403) },
+      description: `For any active member of the organization; no permission is needed. Returns your own settings only. One entry per category of the organization's list in use (the stored list, else the default), such as access and course content, in list order. ${APPLIES} a course. ${CHANNELS} \`spaces\` is always null here. 403 for a caller who is not an active member of the organization.`,
+      response: { 200: NotificationSettings, ...refusals(403) },
     },
-    handler: async (req) => {
-      return container.reporting.member.orgNotificationSettings(await memberOf(req));
-    },
+    handler: async (req) =>
+      container.queries.identity.getNotificationSettings(await resolveActor(container, req)),
   });
 
   r.route({
@@ -94,13 +99,14 @@ export async function memberNotificationSettingsRoutes(
       tags,
       summary: 'Switch notification categories outside any community on or off per channel',
       description:
-        "For anyone signed in to the organization. Works like the community settings, against the organization's categories; `enabled: null` removes your choice. 422 when a category does not exist, does not offer the channel, the channel is locked, or `spaceId` is given.",
+        "For any active member of the organization; no permission is needed. Works like the community settings, against the organization's categories; `enabled: null` removes your choice. Settings left out keep their values, and no event follows. Returns the settings as `getMemberNotificationSettings` reads them afterwards. 400 when the body is invalid. 403 for a caller who is not an active member of the organization. 422 when a category does not exist, does not offer the channel, the channel is locked, or `spaceId` is given.",
       body: PatchNotificationSettings,
-      response: { 204: z.void(), ...refusals(400, 403, 422) },
+      response: { 200: NotificationSettings, ...refusals(400, 403, 422) },
     },
-    handler: async (req, reply) => {
-      await container.notificationSettings.set('org', req.body.settings, await memberOf(req));
-      return reply.code(204).send();
+    handler: async (req) => {
+      const member = await memberOf(req);
+      await container.notificationSettings.set('org', req.body.settings, member);
+      return container.queries.identity.getNotificationSettings(member);
     },
   });
 }

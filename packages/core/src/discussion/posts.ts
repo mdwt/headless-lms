@@ -111,24 +111,6 @@ export class PostServiceImpl implements PostService {
     this.logger = params.logger ?? noopLogger;
   }
 
-  async visibleTitles(postIds: string[], actor: Actor): Promise<Record<string, string>> {
-    const orgId = actor.orgId;
-    const found = await this.repo.findPosts(orgId, [...new Set(postIds)]);
-    const communityIds = [...new Set(found.map((post) => post.communityId))];
-    const open = new Set(
-      (
-        await Promise.all(
-          communityIds.map((communityId) => this.access.openSpaceIds(communityId, actor)),
-        )
-      ).flat(),
-    );
-    return Object.fromEntries(
-      found
-        .filter((post) => open.has(post.spaceId) && this.canSee(actor, post))
-        .map((post) => [post.id, post.title]),
-    );
-  }
-
   publishedBetween(
     orgId: string,
     communityId: string,

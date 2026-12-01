@@ -1,5 +1,9 @@
 import { sql, type SQL } from "drizzle-orm";
-import { publicRunEvent, type AutomationsQueries } from "@headless-lms/core/automations";
+import {
+  publicRunEvent,
+  type AutomationsQueries,
+  type NotificationsScope,
+} from "@headless-lms/core/automations";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type { DomainEvent } from "@headless-lms/core/shared/ports";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
@@ -10,10 +14,20 @@ import type {
   AutomationRunListItem,
   AutomationRunSort,
   AutomationRunsQuery,
+  NotificationDetail,
+  NotificationListPage,
+  NotificationsQuery,
+  NotificationUnreadCounts,
   Page,
   WebhookDetail,
   WebhookListItem,
 } from "@headless-lms/core/types";
+import {
+  getNotification,
+  getUnreadCounts,
+  listNotifications,
+  type AutomationsQueryPorts,
+} from "./automations/notifications.js";
 import type { QueryDb } from "./db.js";
 import { toDate } from "./organizations/sql.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "./page.js";
@@ -71,8 +85,13 @@ function runOrder(sort: AutomationRunSort | undefined): SQL {
   }
 }
 
+export type { AutomationsQueryPorts } from "./automations/notifications.js";
+
 export class DrizzleAutomationsQueries implements AutomationsQueries {
-  constructor(private readonly db: QueryDb) {}
+  constructor(
+    private readonly db: QueryDb,
+    private readonly ports: AutomationsQueryPorts,
+  ) {}
 
   listAutomations(scope: QueryScope): Promise<AutomationListItem[]> {
     return this.readAutomations(scope.orgId);
@@ -126,6 +145,21 @@ export class DrizzleAutomationsQueries implements AutomationsQueries {
       throw new NotFoundError("Automation run", runId);
     }
     return run;
+  }
+
+  listNotifications(
+    query: NotificationsQuery,
+    scope: NotificationsScope,
+  ): Promise<NotificationListPage> {
+    return listNotifications(this.db, this.ports, query, scope);
+  }
+
+  getNotification(notificationId: string, scope: NotificationsScope): Promise<NotificationDetail> {
+    return getNotification(this.db, this.ports, notificationId, scope);
+  }
+
+  getUnreadCounts(scope: NotificationsScope): Promise<NotificationUnreadCounts> {
+    return getUnreadCounts(this.db, this.ports, scope);
   }
 
   private async readAutomations(orgId: string, id?: string): Promise<AutomationListItem[]> {

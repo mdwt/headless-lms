@@ -1,7 +1,7 @@
 // automations context — public surface. Re-export only what other contexts may use.
 export { AutomationsServiceImpl } from './service.js';
 export { automationsQueryAccess } from './queries.js';
-export type { AutomationsQueries } from './queries.js';
+export type { AutomationsQueries, NotificationsScope } from './queries.js';
 export { publicRunEvent } from './run-event.js';
 export { cronMatches } from './schedule.js';
 export { NotificationsServiceImpl } from './notifications/service.js';
@@ -28,7 +28,11 @@ export {
 export { RECIPIENT_RULES } from './notifications/rules/index.js';
 export { NOTIFICATION_TYPES } from './notifications/types.js';
 export { DEFAULT_COMMUNITY_CATEGORIES, DEFAULT_ORG_CATEGORIES } from './notifications/defaults.js';
-export { applicableCategories } from './notifications/applicable.js';
+export {
+  MENTION_PATTERN,
+  UNNAMED_MENTION,
+  notificationExcerpt,
+} from './notifications/excerpt.js';
 export type { CommunityMailReads, GrantWriter } from './community-mail.js';
 export { automationEvents } from './events.js';
 export {
@@ -53,14 +57,11 @@ export type {
   NewAutomationRun,
   NewDelivery,
   NewNotification,
-  ListedNotification,
   ChatDebounce,
   NotificationCategories,
-  NotificationPage,
   NotificationReads,
   RecipientRule,
   NotificationsService,
-  UnreadCounts,
   WebhookRequest,
   WebhookResponse,
   WebhookSender,

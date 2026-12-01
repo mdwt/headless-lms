@@ -234,7 +234,7 @@ describe.skipIf(!url)("DrizzleAutomationsRepository on Postgres", () => {
     await expect(repo.pendingDeliveriesForEvent(org, stored.sourceEventId!)).resolves.toEqual([]);
   });
 
-  it("lists, counts and reads only the person's in-app notifications", async () => {
+  it("marks only the person's in-app notifications read, keeping the first read time", async () => {
     const own = [
       notification({ userId: james.user, createdAt: new Date("2026-11-01T00:00:00Z") }),
       notification({
@@ -244,34 +244,31 @@ describe.skipIf(!url)("DrizzleAutomationsRepository on Postgres", () => {
       }),
       notification({ userId: james.user, inApp: false }),
     ];
-    await repo.insertNotifications(org, [...own, notification({ userId: sarah.user })], []);
-
-    const page = await repo.listNotifications(org, james.user, {}, { page: 1, pageSize: 1 });
-    expect(page).toMatchObject({ total: 2, unreadCount: 2 });
-    expect(page.items.map((item) => item.id)).toEqual([own[1]!.id]);
-    await expect(repo.findNotification(org, james.user, own[2]!.id)).resolves.toBeNull();
-    await expect(repo.findNotification(org, sarah.user, own[0]!.id)).resolves.toBeNull();
-    await expect(repo.unreadCounts(org, james.user, [])).resolves.toEqual({
-      org: 2,
-      communities: [],
-    });
+    const sarahs = notification({ userId: sarah.user });
+    await repo.insertNotifications(org, [...own, sarahs], []);
+    const readAt = async (id: string) =>
+      (
+        await pool.query<{ read_at: Date | null }>(
+          "select read_at from notifications where org_id = $1 and id = $2",
+          [org, id],
+        )
+      ).rows[0]?.read_at ?? null;
 
     const first = new Date("2026-11-03T00:00:00Z");
     await expect(repo.markRead(org, james.user, own[0]!.id, first)).resolves.toBe(true);
     await expect(
       repo.markRead(org, james.user, own[0]!.id, new Date("2026-11-04T00:00:00Z")),
     ).resolves.toBe(true);
-    expect((await repo.findNotification(org, james.user, own[0]!.id))?.readAt).toEqual(first);
+    expect(await readAt(own[0]!.id)).toEqual(first);
     await expect(repo.markRead(org, sarah.user, own[1]!.id, first)).resolves.toBe(false);
+    await expect(repo.markRead(org, james.user, own[2]!.id, first)).resolves.toBe(false);
 
     await expect(
       repo.markAllRead(org, james.user, { category: ["new_posts"] }, first),
     ).resolves.toBe(1);
-    await expect(repo.unreadCounts(org, james.user, [])).resolves.toEqual({
-      org: 0,
-      communities: [],
-    });
-    expect((await repo.unreadCounts(org, sarah.user, [])).org).toBeGreaterThan(0);
+    expect(await readAt(own[1]!.id)).toEqual(first);
+    expect(await readAt(own[2]!.id)).toBeNull();
+    expect(await readAt(sarahs.id)).toBeNull();
   });
 
   it("writes runs and automations in one transaction when bound to it", async () => {
