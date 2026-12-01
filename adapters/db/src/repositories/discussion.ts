@@ -3,6 +3,8 @@ import type {
   ChatUnread,
   DiscussionRepository,
   MessageReactions,
+  ChatGuard,
+  MessageGuard,
   PostGuard,
   PostPatch,
   PublishedPost,
@@ -200,8 +202,9 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     orgId: string,
     id: string,
     patch: Partial<Pick<Chat, "status" | "lockedAt" | "lockedBy">>,
+    guard?: ChatGuard,
   ): Promise<Chat | null> {
-    return chatQueries.updateChat(this.db, orgId, id, patch);
+    return chatQueries.updateChat(this.db, orgId, id, patch, guard);
   }
 
   findChat(orgId: string, id: string): Promise<Chat | null> {
@@ -230,7 +233,7 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     return chatQueries.joinChat(this.db, orgId, user);
   }
 
-  markLeftChat(orgId: string, chatId: string, orgUserId: string, leftAt: Date): Promise<void> {
+  markLeftChat(orgId: string, chatId: string, orgUserId: string, leftAt: Date): Promise<boolean> {
     return chatQueries.markLeftChat(this.db, orgId, chatId, orgUserId, leftAt);
   }
 
@@ -255,8 +258,9 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     orgId: string,
     id: string,
     patch: Partial<Pick<Message, "body" | "editedAt" | "deletedAt">>,
+    guard?: MessageGuard,
   ): Promise<Message | null> {
-    return chatQueries.updateMessage(this.db, orgId, id, patch);
+    return chatQueries.updateMessage(this.db, orgId, id, patch, guard);
   }
 
   findMessage(orgId: string, id: string): Promise<Message | null> {

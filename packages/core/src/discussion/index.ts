@@ -39,6 +39,8 @@ export type {
   CreatePostInput,
   UpdatePostInput,
   PostPatch,
+  ChatGuard,
+  MessageGuard,
   PostGuard,
   MessageReactions,
   PostService,

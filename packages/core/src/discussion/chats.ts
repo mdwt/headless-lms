@@ -320,7 +320,9 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
       const users = await discussion.chatParticipants(orgId, chatId);
       this.assertActive(users, actor.id);
       const now = new Date();
-      await discussion.markLeftChat(orgId, chatId, actor.id, now);
+      if (!(await discussion.markLeftChat(orgId, chatId, actor.id, now))) {
+        throw new ForbiddenError('You are not in this chat');
+      }
       const remaining = users.map((user) =>
         user.orgUserId === actor.id ? { ...user, leftAt: now } : user,
       );
@@ -347,7 +349,15 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
       if (current.kind !== 'direct' || current.status !== 'pending') {
         throw new ConflictError('This chat is not a request');
       }
-      const next = await this.mustUpdate(discussion, orgId, chatId, { status: 'open' });
+      const next = await discussion.updateChat(
+        orgId,
+        chatId,
+        { status: 'open' },
+        { status: 'pending' },
+      );
+      if (!next) {
+        throw new ConflictError('This chat is not a request');
+      }
       const users = await discussion.chatParticipants(orgId, chatId);
       await outbox.append([this.updatedEvent(orgId, actor, next, users)]);
       return next;
@@ -435,9 +445,14 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     }
     const now = new Date();
     const saved = await this.uow.run(async ({ discussion, outbox }) => {
-      const next = await discussion.updateMessage(orgId, messageId, { body, editedAt: now });
+      const next = await discussion.updateMessage(
+        orgId,
+        messageId,
+        { body, editedAt: now },
+        { deleted: false, bodyOtherThan: body },
+      );
       if (!next) {
-        throw new NotFoundError('Message', messageId);
+        return null;
       }
       const chat = await this.mustChat(discussion, orgId, next.chatId);
       const users = await discussion.chatParticipants(orgId, next.chatId);
@@ -452,6 +467,13 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
       ]);
       return next;
     });
+    if (!saved) {
+      const current = await this.mustMessage(this.repo, orgId, messageId);
+      if (current.deletedAt) {
+        throw new ConflictError('This message was deleted');
+      }
+      return current;
+    }
     this.logger.info('message edited', { orgId, messageId, actorId: actor.id });
     return saved;
   }
@@ -476,9 +498,14 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     }
     const now = new Date();
     const saved = await this.uow.run(async ({ discussion, outbox }) => {
-      const next = await discussion.updateMessage(orgId, messageId, { deletedAt: now });
+      const next = await discussion.updateMessage(
+        orgId,
+        messageId,
+        { deletedAt: now },
+        { deleted: false },
+      );
       if (!next) {
-        throw new NotFoundError('Message', messageId);
+        throw new ConflictError('This message was deleted');
       }
       await discussion.removeMentions(orgId, 'message', messageId);
       await discussion.resolveMessageFlags(orgId, messageId, {
@@ -809,10 +836,15 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     }
     const now = new Date();
     const saved = await this.uow.run(async ({ discussion, outbox }) => {
-      const next = await this.mustUpdate(discussion, orgId, chatId, {
-        lockedAt: locked ? now : null,
-        lockedBy: locked ? actor.id : null,
-      });
+      const next = await discussion.updateChat(
+        orgId,
+        chatId,
+        { lockedAt: locked ? now : null, lockedBy: locked ? actor.id : null },
+        { locked: !locked },
+      );
+      if (!next) {
+        return null;
+      }
       if (locked) {
         await discussion.resolveOpenFlagsForChat(orgId, chatId, {
           resolvedAt: now,
@@ -824,6 +856,9 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
       await outbox.append([this.updatedEvent(orgId, actor, next, users)]);
       return next;
     });
+    if (!saved) {
+      return this.mustChat(this.repo, orgId, chatId);
+    }
     this.logger.info(locked ? 'chat locked' : 'chat unlocked', {
       orgId,
       chatId,
