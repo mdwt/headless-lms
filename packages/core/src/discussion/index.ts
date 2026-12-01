@@ -47,6 +47,7 @@ export type {
   StartGroupInput,
   SendMessageInput,
   ChatLiveReads,
+  ChatLiveViews,
   ChatMemberState,
   ChatMemberStates,
   ChatUnread,

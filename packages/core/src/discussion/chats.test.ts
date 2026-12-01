@@ -20,13 +20,11 @@ import type {
   CommunityAccess,
   SendMessageInput,
 } from './ports.js';
-import type { ChatsQueries } from './queries/chats.js';
-import { communityScope } from './queries/scope.js';
+import type { ChatHub } from './live.js';
 import type {
   Chat,
   ChatUser,
   Message,
-  MessageDetail,
   MessageFlag,
   Subscription,
 } from '../types/index.js';
@@ -190,7 +188,7 @@ function harness(options?: {
   members?: string[];
   images?: MemberImageReader;
   pubsub?: PubSub;
-  views?: Partial<ChatsQueries>;
+  hub?: Pick<ChatHub, 'open'>;
 }) {
   const chats: Chat[] = [];
   const users: ChatUser[] = [];
@@ -615,20 +613,8 @@ function harness(options?: {
       },
     });
 
-  const unused = async (): Promise<never> => {
-    throw new Error('not used');
-  };
-  const views: ChatsQueries = {
-    listChats: unused,
-    getChat: unused,
-    listMessages: unused,
-    getMessage: unused,
-    ...options?.views,
-  };
-
   const svc = new ChatServiceImpl({
     repo: discussion,
-    queries: views,
     access: outsideTx('access', access),
     content: {
       async getDmSettings(communityId) {
@@ -645,6 +631,7 @@ function harness(options?: {
     images: outsideTx('images', options?.images ?? { ownsImage: async () => true }),
     uow,
     ...(options?.pubsub && { pubsub: options.pubsub }),
+    hub: () => options?.hub ?? null,
   });
 
   return {
@@ -1963,53 +1950,23 @@ describe('typing and live streams', () => {
     await expect(h.svc.typing(chat.id, third)).rejects.toBeInstanceOf(ForbiddenError);
   });
 
-  it('reads a chat and a message for the hub as the query shows them to the viewer', async () => {
-    const asked: unknown[][] = [];
-    const viewer = communityScope(emma);
-    const h = harness({
-      views: {
-        async getChat(chatId, scope) {
-          asked.push(['getChat', chatId, scope]);
-          throw new NotFoundError('Chat', chatId);
-        },
-        async getMessage(messageId, scope) {
-          asked.push(['getMessage', messageId, scope]);
-          if (messageId === 'msg_down') {
-            throw new Error('database down');
-          }
-          return { id: messageId } as MessageDetail;
-        },
-      },
-    });
-    expect(viewer).toEqual({
-      orgId: ORG,
-      viewerId: emma.id,
-      communities: {
-        reads: { org: false, content: [] },
-        moderates: { org: false, content: [COMMUNITY] },
-      },
-    });
-    expect(communityScope(staff)).toMatchObject({
-      communities: { reads: { org: true, content: [] }, moderates: { org: true, content: [] } },
-    });
-    await expect(h.svc.chatFor('cht_1', viewer)).resolves.toBeNull();
-    await expect(h.svc.messageFor('msg_1', viewer)).resolves.toEqual({ id: 'msg_1' });
-    await expect(h.svc.messageFor('msg_down', viewer)).rejects.toThrow('database down');
-    expect(asked).toEqual([
-      ['getChat', 'cht_1', viewer],
-      ['getMessage', 'msg_1', viewer],
-      ['getMessage', 'msg_down', viewer],
-    ]);
-  });
-
   it('refuses a stream without a PubSub and to a non-member', async () => {
     const plain = harness();
     await expect(plain.svc.watch(COMMUNITY, member)).rejects.toBeInstanceOf(UnavailableError);
-    const { pubsub } = recordingPubSub();
-    const live = harness({ pubsub });
+    const opened: unknown[] = [];
+    const live = harness({
+      hub: {
+        open(registration) {
+          opened.push(registration);
+          return (async function* () {
+            yield { type: 'ready' as const, heartbeatMs: 25_000 };
+          })();
+        },
+      },
+    });
     await expect(live.svc.watch(COMMUNITY, outsider)).rejects.toBeInstanceOf(ForbiddenError);
     const stream = (await live.svc.watch(COMMUNITY, member))[Symbol.asyncIterator]();
     expect((await stream.next()).value).toEqual({ type: 'ready', heartbeatMs: 25_000 });
-    await stream.return?.();
+    expect(opened).toEqual([{ communityId: COMMUNITY, actor: member }]);
   });
 });

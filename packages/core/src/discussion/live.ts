@@ -13,8 +13,8 @@ import type {
   MessageSent,
   MessageUpdated,
 } from './events.js';
-import type { ChatLiveReads } from './ports.js';
-import { communityScope, type CommunityScope } from './queries/scope.js';
+import type { ChatLiveReads, ChatLiveViews } from './ports.js';
+import { NotFoundError } from '../shared/errors.js';
 
 export const CHAT_CHANNEL = 'discussion.chats';
 export const TYPING = 'typing';
@@ -174,6 +174,7 @@ export interface ChatHubOptions {
 export type ChatHubParams = ChatHubOptions & {
   pubsub: PubSub;
   reads: ChatLiveReads;
+  views: ChatLiveViews;
   logger?: Logger;
 };
 
@@ -194,13 +195,13 @@ class LiveStream implements AsyncIterableIterator<ChatLiveEvent> {
   readonly orgUserId: string;
 
   constructor(
-    readonly viewer: CommunityScope,
+    readonly actor: Actor,
     readonly communityId: string,
     private readonly onEnd: (stream: LiveStream) => void,
     private readonly onOverflow: (stream: LiveStream) => void,
   ) {
-    this.orgId = viewer.orgId;
-    this.orgUserId = viewer.viewerId;
+    this.orgId = actor.orgId;
+    this.orgUserId = actor.id;
     this.done = new Promise((resolve) => {
       this.resolveDone = resolve;
     });
@@ -338,11 +339,23 @@ function merge(existing: ChatChange, next: ChatChange): ChatChange {
 
 const key = (orgId: string, id: string) => `${orgId}\u0000${id}`;
 
+async function shown<View>(read: Promise<View>): Promise<View | null> {
+  try {
+    return await read;
+  } catch (error) {
+    if (error instanceof NotFoundError) {
+      return null;
+    }
+    throw error;
+  }
+}
+
 /** This process's open chat streams, and the live delivery of every chat
  *  change to them. */
 export class ChatHub {
   private readonly pubsub: PubSub;
   private readonly reads: ChatLiveReads;
+  private readonly views: ChatLiveViews;
   private readonly logger: Logger;
   private readonly flushMs: number;
   private readonly closeTimeoutMs: number;
@@ -363,6 +376,7 @@ export class ChatHub {
   constructor(params: ChatHubParams) {
     this.pubsub = params.pubsub;
     this.reads = params.reads;
+    this.views = params.views;
     this.logger = params.logger ?? noopLogger;
     this.flushMs = params.flushMs ?? FLUSH_MS;
     this.closeTimeoutMs = params.closeTimeoutMs ?? CLOSE_TIMEOUT_MS;
@@ -420,7 +434,7 @@ export class ChatHub {
   open(registration: LiveRegistration): AsyncIterable<ChatLiveEvent> {
     const { actor, communityId } = registration;
     const stream = new LiveStream(
-      communityScope(actor),
+      actor,
       communityId,
       (ended) => this.unregister(ended),
       (full) => this.markDirty(full.orgId, full.communityId, full.orgUserId),
@@ -628,15 +642,14 @@ export class ChatHub {
 
   private async readFor<View>(
     streams: LiveStream[],
-    read: (viewer: CommunityScope) => Promise<View | null>,
+    read: (actor: Actor) => Promise<View>,
   ): Promise<Map<LiveStream, View>> {
-    const reads = new Map<string, Promise<View | null>>();
+    const reads = new Map<Actor, Promise<View | null>>();
     const views = new Map<LiveStream, View>();
     await Promise.all(
       streams.map(async (stream) => {
-        const viewer = JSON.stringify(stream.viewer);
-        const pending = reads.get(viewer) ?? read(stream.viewer);
-        reads.set(viewer, pending);
+        const pending = reads.get(stream.actor) ?? shown(read(stream.actor));
+        reads.set(stream.actor, pending);
         const view = await pending;
         if (view) {
           views.set(stream, view);
@@ -652,7 +665,7 @@ export class ChatHub {
     if (streams.length === 0 || !messageId) {
       return;
     }
-    const views = await this.readFor(streams, (viewer) => this.reads.messageFor(messageId, viewer));
+    const views = await this.readFor(streams, (actor) => this.views.getMessage(messageId, actor));
     let deleted = false;
     let read = false;
     for (const [stream, view] of views) {
@@ -703,9 +716,7 @@ export class ChatHub {
 
   private async onChat(change: ChatChange): Promise<void> {
     const { active, members, streams } = await this.participantStreams(change);
-    const views = await this.readFor(streams, (viewer) =>
-      this.reads.chatFor(change.chatId, viewer),
-    );
+    const views = await this.readFor(streams, (actor) => this.views.getChat(change.chatId, actor));
     for (const [stream, chat] of views) {
       stream.push({ type: 'chat.updated', chatId: change.chatId, chat });
     }

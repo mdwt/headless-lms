@@ -70,7 +70,7 @@ import {
 } from '@headless-lms/core/progress';
 import { reportingQueryAccess, type ReportingQueries } from '@headless-lms/core/reporting';
 import {
-  type ChatHub,
+  ChatHub,
   type ChatHubOptions,
   ChatLiveForwarder,
   ChatServiceImpl,
@@ -632,16 +632,16 @@ export async function buildContainer(
     fileUrls,
     links: assetLinks,
   });
+  let chatHub: ChatHub | null = null;
   const chats = new ChatServiceImpl({
     repo: discussionReads,
-    queries: chatsQueries,
     access: entitlements,
     content,
     authors,
     images: assets,
     uow: discussionUow,
     ...(pubsub && { pubsub }),
-    ...(options?.live && { live: options.live }),
+    hub: () => chatHub,
     logger: discussionLogger,
   });
   const discussion = new DiscussionServiceImpl({
@@ -753,6 +753,15 @@ export async function buildContainer(
       reportingQueryAccess,
     ),
   };
+  chatHub = pubsub
+    ? new ChatHub({
+        pubsub,
+        reads: chats,
+        views: queries.chats,
+        logger: discussionLogger,
+        ...options?.live,
+      })
+    : null;
 
   const credentialStore = new DrizzleCredentialStore(
     db,
@@ -1053,7 +1062,7 @@ export async function buildContainer(
     automationEngine,
     scheduler: automationEngine,
     pubsub,
-    chatHub: chats.hub,
+    chatHub,
     logger,
     loggerInstance,
     requestContext: requestLogContext,
