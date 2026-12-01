@@ -93,3 +93,13 @@ export function adjacentLesson(course: Course, lessonId: string, dir: 1 | -1): L
   if (idx === -1) return undefined;
   return flat[idx + dir];
 }
+
+export function isNextLessonLocked(
+  course: Course,
+  lessonId: string,
+  completion: Completion,
+  enabled: boolean,
+): boolean {
+  const next = adjacentLesson(course, lessonId, 1);
+  return next !== undefined && isLessonLocked(course, next.id, completion, lessonId, enabled);
+}

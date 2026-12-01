@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { coursePercent, percentOf } from "./progress";
+import { coursePercent, isNextLessonLocked, percentOf } from "./progress";
 import type { Course, Lesson } from "./types";
 
 function lesson(id: string, order: number): Lesson {
@@ -30,5 +30,22 @@ describe("coursePercent", () => {
     expect(percentOf(0, 0)).toBe(0);
     expect(percentOf(5, 4)).toBe(100);
     expect(percentOf(1, 3)).toBe(33);
+  });
+});
+
+describe("isNextLessonLocked", () => {
+  it("locks the next lesson until the current one is completed", () => {
+    expect(isNextLessonLocked(course, "a", { a: "in-progress" }, true)).toBe(true);
+    expect(isNextLessonLocked(course, "a", { a: "completed" }, true)).toBe(false);
+  });
+
+  it("locks the next lesson while an earlier one is not completed", () => {
+    expect(isNextLessonLocked(course, "b", { b: "completed" }, true)).toBe(true);
+    expect(isNextLessonLocked(course, "b", { a: "completed", b: "completed" }, true)).toBe(false);
+  });
+
+  it("never locks without sequential locking or after the last lesson", () => {
+    expect(isNextLessonLocked(course, "a", {}, false)).toBe(false);
+    expect(isNextLessonLocked(course, "d", {}, true)).toBe(false);
   });
 });

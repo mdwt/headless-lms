@@ -8,15 +8,19 @@ export function FooterNav({
   isCompleted,
   prevDisabled,
   nextDisabled,
+  isLast,
   onPrev,
   onNext,
+  onFinish,
   onMarkComplete,
 }: {
   isCompleted: boolean;
   prevDisabled: boolean;
   nextDisabled: boolean;
+  isLast: boolean;
   onPrev: () => void;
   onNext: () => void;
+  onFinish: () => void;
   onMarkComplete: () => void;
 }) {
   const ghost = (disabled: boolean): CSSProperties => ({
@@ -55,12 +59,13 @@ export function FooterNav({
 
       <button
         type="button"
-        onClick={onNext}
+        onClick={isLast ? onFinish : onNext}
         disabled={nextDisabled}
+        title={nextDisabled ? "Complete this lesson to unlock the next one" : undefined}
         className="inline-flex items-center gap-[7px] rounded-full px-4 py-2.5 text-[13.5px] font-semibold"
         style={ghost(nextDisabled)}
       >
-        {nextDisabled ? "Finish" : "Next lesson"}
+        {isLast ? "Finish" : "Next lesson"}
         <ChevronRight className="size-4" />
       </button>
     </div>
