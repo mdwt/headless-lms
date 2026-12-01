@@ -16,6 +16,7 @@ import { holdsActiveGrant, openItems } from "../access.js";
 import { contentTitleOf } from "../content-title.js";
 import type { QueryDb } from "../db.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
+import { countsTowardCourseProgress, courseProgressPercent } from "../progress/sql.js";
 import {
   defaultRoleCte,
   personCtes,
@@ -59,14 +60,11 @@ const lastActive: Figure = (orgId, people) => sql`(
   group by pr.org_user_id
 )`;
 
-const published = sql`coalesce((a.settings ->> 'published')::boolean, true)`;
+const published = countsTowardCourseProgress(sql`a`);
 
 const avgProgress: Figure = (orgId, people) => sql`(
   select held.org_user_id, round(avg(
-    case
-      when coalesce(lessons.total, 0) = 0 then 0
-      else round(least(coalesce(done.total, 0)::numeric / lessons.total, 1) * 100)
-    end
+    ${courseProgressPercent(sql`coalesce(done.total, 0)`, sql`coalesce(lessons.total, 0)`)}
   ))::int as value
   from (
     select distinct ca.org_user_id, ca.content_id as course_id

@@ -10,16 +10,6 @@ const PAGE = { page: 1, pageSize: 20 };
 
 function fakeRepo(): AdminReportRepository {
   return {
-    overview: vi.fn(async () => ({
-      publishedCourses: 0,
-      draftCourses: 0,
-      activeStudents: 0,
-      expiringSoon: 0,
-      upcomingEvents: 3,
-    })),
-    courseAnalytics: vi.fn(async () => null),
-    studentAnalytics: vi.fn(async () => null),
-    communityAnalytics: vi.fn(async () => null),
     communityMembers: vi.fn(async () => ({
       rows: ['ou_emma', 'ou_oliver'],
       total: 2,
@@ -30,12 +20,6 @@ function fakeRepo(): AdminReportRepository {
       total: 0,
       ...PAGE,
       counts: { requested: 0, invited: 0, active: 0, revoked: 0 },
-    })),
-    eventAnalytics: vi.fn(async () => ({
-      attendees: 9,
-      bySource: { self: 7, manual: 1, automation: 0, bundle: 1 },
-      revoked: 1,
-      grantsOverTime: [{ date: '2026-05-01', count: 8 }],
     })),
   };
 }
@@ -95,14 +79,6 @@ function orgPeople() {
   };
 }
 
-const EVENT_STARTS = new Date('2026-05-12T16:00:00Z');
-
-const events = {
-  findEvent: vi.fn(async (id: string) =>
-    id === 'evn_1' ? ({ id, startsAt: EVENT_STARTS, settings: { capacity: 20 } } as never) : null,
-  ),
-};
-
 const people: PermissionsReader = {
   permissionsOfMany: async (_orgId, ids) =>
     new Map<string, EffectivePermissions>(
@@ -138,7 +114,6 @@ function build() {
       permissions: people,
       people: lookups,
       spaces,
-      events,
     }),
   };
 }
@@ -148,13 +123,8 @@ describe('AdminReportService', () => {
     const { svc, repo, lookups } = build();
     const nobody = actorWith();
     const calls: [string, () => Promise<unknown>][] = [
-      ['overview', () => svc.overview(nobody)],
-      ['courseAnalytics', () => svc.courseAnalytics('crs_1', nobody)],
-      ['studentAnalytics', () => svc.studentAnalytics('ou_james', nobody)],
-      ['communityAnalytics', () => svc.communityAnalytics('cmy_1', nobody)],
       ['communityMembers', () => svc.communityMembers('cmy_1', PAGE, nobody)],
       ['spaceRoster', () => svc.spaceRoster('cmy_1', 'spc_1', PAGE, nobody)],
-      ['eventAnalytics', () => svc.eventAnalytics('evn_1', nobody)],
     ];
     for (const [name, call] of calls) {
       await expect(call(), name).rejects.toThrow(ForbiddenError);
@@ -162,20 +132,6 @@ describe('AdminReportService', () => {
     for (const read of [...Object.values(repo), ...Object.values(lookups)]) {
       expect(read).not.toHaveBeenCalled();
     }
-  });
-
-  it('opens course analytics with progress:read on that course only', async () => {
-    const { svc } = build();
-    const james = actorWith({ content: { crs_1: ['progress:read'] } });
-    await expect(svc.courseAnalytics('crs_1', james)).rejects.toThrow(NotFoundError);
-    await expect(svc.courseAnalytics('crs_2', james)).rejects.toThrow(ForbiddenError);
-  });
-
-  it('opens community analytics with communities:read on that community only', async () => {
-    const { svc } = build();
-    const host = actorWith({ content: { cmy_1: ['communities:read'] } });
-    await expect(svc.communityAnalytics('cmy_1', host)).rejects.toThrow(NotFoundError);
-    await expect(svc.communityAnalytics('cmy_2', host)).rejects.toThrow(ForbiddenError);
   });
 
   it('lists a community roster with access:read, each member team or not on that community', async () => {
@@ -232,32 +188,5 @@ describe('AdminReportService', () => {
     );
     vi.mocked(repo.spaceRoster).mockResolvedValue(null);
     await expect(svc.spaceRoster('cmy_1', 'spc_x', PAGE, moderator)).rejects.toThrow(NotFoundError);
-  });
-
-  it('counts the upcoming events in the org overview', async () => {
-    const { svc } = build();
-    await expect(svc.overview(actorWith({ org: ['analytics:read'] }))).resolves.toMatchObject({
-      upcomingEvents: 3,
-    });
-  });
-
-  it('answers 404 for the analytics of an event that does not exist', async () => {
-    const { svc, repo } = build();
-    const sarah = actorWith({ org: ['events:read'] });
-    await expect(svc.eventAnalytics('evn_9', sarah)).rejects.toThrow(NotFoundError);
-    expect(repo.eventAnalytics).not.toHaveBeenCalled();
-  });
-
-  it("adds the event's capacity to its figures, counting grants before the start", async () => {
-    const { svc, repo } = build();
-    const sarah = actorWith({ orgId: 'org_1', org: ['events:read'] });
-    await expect(svc.eventAnalytics('evn_1', sarah)).resolves.toEqual({
-      attendees: 9,
-      capacity: 20,
-      bySource: { self: 7, manual: 1, automation: 0, bundle: 1 },
-      revoked: 1,
-      grantsOverTime: [{ date: '2026-05-01', count: 8 }],
-    });
-    expect(repo.eventAnalytics).toHaveBeenCalledWith('org_1', 'evn_1', EVENT_STARTS);
   });
 });

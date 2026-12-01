@@ -9,19 +9,12 @@ export type {
   SpaceOpenersReader,
 } from './ports.js';
 export type {
-  CommunityAnalytics,
   CommunityMember,
   CommunityMembersQuery,
-  CourseActivityEngagement,
-  CourseAnalytics,
-  EventAnalytics,
-  OverviewStats,
   Page,
   SpacePlacementStatus,
   SpaceRosterEntry,
   SpaceRosterPage,
   SpaceRosterQuery,
   SpaceRosterRow,
-  StudentAnalytics,
-  StudentCourseProgress,
 } from './model.js';

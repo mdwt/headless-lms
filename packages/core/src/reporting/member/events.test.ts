@@ -125,7 +125,6 @@ function build(world: World = {}) {
   const svc = new MemberReportServiceImpl({
     repo,
     content,
-    progress: {} as never,
     fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
     access: {
       hasAccess: async (_o: string, orgUserId: string) =>

@@ -906,21 +906,52 @@ export type MemberEventsQuery = z.infer<typeof memberEventsQuerySchema>;
 
 export const eventAnalyticsSchema = z
   .object({
-    attendees: z.number().int().min(0).describe('Attending now, directly or through a bundle'),
-    capacity: z.number().int().nullable(),
+    eventId: idSchema,
+    attendees: z
+      .number()
+      .int()
+      .min(0)
+      .describe(
+        'People who can open the event now, through an active grant to it or to a bundle that holds it. Each person counts once.',
+      ),
     bySource: z
       .object({
-        self: z.number().int().min(0),
-        manual: z.number().int().min(0),
-        automation: z.number().int().min(0),
-        bundle: z.number().int().min(0),
+        self: z.number().int().min(0).describe('Registered themselves.'),
+        manual: z
+          .number()
+          .int()
+          .min(0)
+          .describe(
+            'Hold a grant to the event that is neither `self` nor `automation`, such as one staff or an integration made.',
+          ),
+        automation: z.number().int().min(0).describe('Were granted the event by a workflow.'),
+        bundle: z
+          .number()
+          .int()
+          .min(0)
+          .describe('Attend only through a grant to a bundle that holds the event.'),
       })
       .strict()
-      .describe('Attendees per source'),
-    revoked: z.number().int().min(0).describe('Direct grants that are now revoked'),
+      .describe(
+        'The attendees by how they got their place, read as `source` on the attendee list. The four add up to `attendees`.',
+      ),
+    revoked: z
+      .number()
+      .int()
+      .min(0)
+      .describe('Grants to the event itself that are revoked now. Bundle grants are not counted.'),
     grantsOverTime: z
-      .array(z.object({ date: z.string(), count: z.number().int().min(0) }).strict())
-      .describe('Current direct grants by grant date (UTC), before the start'),
+      .array(
+        z
+          .object({
+            date: z.string().describe('A calendar day in UTC, as `YYYY-MM-DD`.'),
+            count: z.number().int().min(1).describe('The grants made on that day.'),
+          })
+          .strict(),
+      )
+      .describe(
+        'The active grants to the event itself that were made before it starts, per day they were made or last made active again, oldest first. Days without a grant are left out, and bundle grants are not counted.',
+      ),
   })
   .strict();
 export type EventAnalytics = z.output<typeof eventAnalyticsSchema>;

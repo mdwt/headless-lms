@@ -8,7 +8,7 @@ export * from './events.js';
 export * from './bundles.js';
 export * from './activities.js';
 export * from './member.js';
-export * from './students.js';
+export * from './progress.js';
 export * from './entitlements.js';
 export * from './automations.js';
 export * from './organizations.js';

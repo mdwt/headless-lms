@@ -73,15 +73,3 @@ export const ProgressStatus = z.object({
   status: z.enum(['in-progress', 'completed']),
 });
 export type ProgressStatus = z.infer<typeof ProgressStatus>;
-
-/** Per-course progress, derived on read against current structure. */
-export const CourseProgress = z.object({
-  /** Keyed by activity id; absent key = not started. */
-  activities: z.record(z.string(), z.enum(['in-progress', 'completed'])),
-  /** Integer 0–100, completed ÷ current activities, rounded. */
-  percent: z.int().min(0).max(100),
-  completed: z.boolean(),
-  /** Keyed by activity id: the per-asset reported state map (opaque). */
-  positions: z.record(z.string(), z.unknown()),
-});
-export type CourseProgress = z.infer<typeof CourseProgress>;

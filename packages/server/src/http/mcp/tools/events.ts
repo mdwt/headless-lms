@@ -1,6 +1,7 @@
 import {
   AddEventAsset,
   CreateEvent,
+  EventAnalytics,
   EventAssetParams,
   EventAttendeesPage,
   EventAttendeesQuery,
@@ -97,13 +98,14 @@ export const eventTools: Tool[] = [
     name: 'get_event_analytics',
     title: 'Get event analytics',
     description:
-      'Attendance figures for one event: attendees now and by source, capacity, revoked grants, and grants over time before the start.',
+      'Attendance figures for one event: the people who can open it now through a grant to it or to a bundle that holds it, the same people by source (self, manual, automation, bundle), the revoked grants to the event itself, and the active grants to the event itself made before it starts, per UTC day. The capacity is on the event. Needs events:read on the event.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
     input: EventIdParam,
+    output: EventAnalytics,
     call: ({ eventId }, { container, caller }) =>
-      container.reporting.admin.eventAnalytics(eventId, caller.actor),
+      container.queries.entitlements.getEventAnalytics(eventId, caller.actor),
   }),
   defineTool({
     name: 'list_event_files',

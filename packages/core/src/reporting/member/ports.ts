@@ -4,7 +4,6 @@ import type {
   ActivityView,
   CommunityHome,
   CommunityHomeSpace,
-  CourseProgressView,
   CourseView,
   DirectoryEntry,
   DirectoryQuery,
@@ -33,7 +32,6 @@ export interface MemberReportService {
   getCourse(courseId: string, actor: Actor): Promise<CourseView>;
   listModules(courseId: string, actor: Actor): Promise<Module[]>;
   listActivities(courseId: string, actor: Actor): Promise<ActivityView[]>;
-  courseProgress(courseId: string, actor: Actor): Promise<CourseProgressView>;
   listDownloads(actor: Actor): Promise<DownloadView[]>;
   getDownload(
     downloadId: string,

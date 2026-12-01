@@ -2,18 +2,12 @@ import type { Actor } from '../../shared/actor.js';
 import { NotFoundError } from '../../shared/errors.js';
 import type { OrgUserProfile } from '../../organizations/index.js';
 import type { UserSort } from '../../identity/index.js';
-import type { EventsService } from '../../content/index.js';
 import type {
-  CommunityAnalytics,
   CommunityMember,
   CommunityMembersQuery,
-  CourseAnalytics,
-  EventAnalytics,
-  OverviewStats,
   Page,
   SpaceRosterPage,
   SpaceRosterQuery,
-  StudentAnalytics,
 } from './model.js';
 import type {
   AdminReportRepository,
@@ -29,7 +23,6 @@ export type AdminReportServiceParams = {
   permissions: PermissionsReader;
   people: PeopleReader;
   spaces: SpaceOpenersReader;
-  events: Pick<EventsService, 'findEvent'>;
 };
 
 export class AdminReportServiceImpl implements AdminReportService {
@@ -37,38 +30,12 @@ export class AdminReportServiceImpl implements AdminReportService {
   private readonly permissions: PermissionsReader;
   private readonly people: PeopleReader;
   private readonly spaces: SpaceOpenersReader;
-  private readonly events: Pick<EventsService, 'findEvent'>;
 
   constructor(params: AdminReportServiceParams) {
     this.repo = params.repo;
     this.permissions = params.permissions;
     this.people = params.people;
     this.spaces = params.spaces;
-    this.events = params.events;
-  }
-
-  async overview(actor: Actor): Promise<OverviewStats> {
-    actor.permissions.require('analytics:read');
-    return this.repo.overview(actor.orgId);
-  }
-
-  async courseAnalytics(courseId: string, actor: Actor): Promise<CourseAnalytics> {
-    actor.permissions.require('progress:read', courseId);
-    return found(await this.repo.courseAnalytics(actor.orgId, courseId), 'Course', courseId);
-  }
-
-  async studentAnalytics(id: string, actor: Actor): Promise<StudentAnalytics> {
-    actor.permissions.require('people:read');
-    return found(await this.repo.studentAnalytics(actor.orgId, id), 'Student', id);
-  }
-
-  async communityAnalytics(communityId: string, actor: Actor): Promise<CommunityAnalytics> {
-    actor.permissions.require('communities:read', communityId);
-    return found(
-      await this.repo.communityAnalytics(actor.orgId, communityId),
-      'Community',
-      communityId,
-    );
   }
 
   async spaceRoster(
@@ -146,13 +113,6 @@ export class AdminReportServiceImpl implements AdminReportService {
         };
       }),
     };
-  }
-
-  async eventAnalytics(eventId: string, actor: Actor): Promise<EventAnalytics> {
-    actor.permissions.require('events:read', eventId);
-    const event = found(await this.events.findEvent(eventId, actor), 'Event', eventId);
-    const figures = await this.repo.eventAnalytics(actor.orgId, eventId, event.startsAt);
-    return { ...figures, capacity: event.settings.capacity };
   }
 
   private async matching(

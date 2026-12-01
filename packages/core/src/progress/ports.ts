@@ -14,10 +14,6 @@ export interface ProgressService {
    *  emit events. Returns the activity's record after the decision. The actor
    *  reports on themselves. */
   report(input: ReportProgressInput, actor: Actor): Promise<ProgressRecord>;
-  /** Fetch the record for a single (student, target), or null. */
-  get(orgId: string, target: ProgressTarget): Promise<ProgressRecord | null>;
-  /** Records for a set of target ids — the read the reporting layer composes. */
-  listByTargets(orgId: string, orgUserId: string, targetIds: string[]): Promise<ProgressRecord[]>;
 }
 
 // Outbound port (persistence contract the repository fulfils).
@@ -47,10 +43,7 @@ export interface ContentAccessReader {
   hasAccess(orgId: string, orgUserId: string, contentId: string): Promise<boolean>;
 }
 
-export type CourseReader = Pick<
-  CourseManagementService,
-  'getActivity' | 'findCourse' | 'listCourseModules' | 'listCourseActivities'
->;
+export type CourseReader = Pick<CourseManagementService, 'findActivityCourseStructure'>;
 
 export interface SystemActors {
   systemActor(orgId: string): Actor;

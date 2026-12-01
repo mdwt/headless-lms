@@ -4,7 +4,6 @@ import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { genId } from "@headless-lms/core/shared/id";
 import { runMigrations } from "../migrate.js";
 import { DrizzleContentRepository } from "./content.js";
-import { DrizzleAdminRepository } from "./admin.js";
 import { DrizzleMemberRepository } from "./member.js";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -15,7 +14,6 @@ describe.skipIf(!url)("event reports on Postgres", () => {
   let db: NodePgDatabase;
   let content: DrizzleContentRepository;
   let member: DrizzleMemberRepository;
-  let admin: DrizzleAdminRepository;
   const org = genId("organization");
   const people = {
     james: genId("orgUser"),
@@ -82,7 +80,6 @@ describe.skipIf(!url)("event reports on Postgres", () => {
     db = drizzle(pool);
     content = new DrizzleContentRepository(db);
     member = new DrizzleMemberRepository(db);
-    admin = new DrizzleAdminRepository(db);
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
     await pool.query(
@@ -160,25 +157,6 @@ describe.skipIf(!url)("event reports on Postgres", () => {
     await expect(content.listEventAssetsFor(org, [upcoming, past])).resolves.toEqual([]);
   });
 
-  it("counts the attendees by source, the revoked grants and the direct grants before the start", async () => {
-    const event = await content.findEventById(org, upcoming);
-    await expect(admin.eventAnalytics(org, upcoming, event!.startsAt)).resolves.toEqual({
-      attendees: 5,
-      bySource: { self: 1, manual: 2, automation: 1, bundle: 1 },
-      revoked: 1,
-      grantsOverTime: [
-        { date: "2026-05-01", count: 1 },
-        { date: "2026-05-02", count: 2 },
-        { date: "2026-05-03", count: 1 },
-      ],
-    });
-    const early = await admin.eventAnalytics(org, upcoming, new Date("2026-05-02T09:30:00Z"));
-    expect(early.grantsOverTime).toEqual([
-      { date: "2026-05-01", count: 1 },
-      { date: "2026-05-02", count: 1 },
-    ]);
-  });
-
   const page = { page: 1, pageSize: 20 };
   const reader = (orgUserId: string, readIds: string[] = [], readAll = false) => ({
     orgUserId,
@@ -210,9 +188,5 @@ describe.skipIf(!url)("event reports on Postgres", () => {
     expect(all.rows).not.toContain(draft);
     const one = await member.events(org, page, reader(people.ben, [hidden]), now);
     expect(one.rows).toEqual([hidden, upcoming]);
-  });
-
-  it("counts the published events that have not ended in the org overview", async () => {
-    await expect(admin.overview(org)).resolves.toMatchObject({ upcomingEvents: 2 });
   });
 });

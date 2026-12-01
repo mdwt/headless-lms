@@ -19,6 +19,8 @@ import {
   DrizzleOutboxStore,
   DrizzleProgressRepository,
   DrizzleUnitOfWork,
+  DrizzleProgressQueries,
+  DrizzleReportingQueries,
 } from '@headless-lms/adapter-db';
 import { InMemoryEventBus } from '@headless-lms/adapter-defaults/events';
 import {
@@ -52,7 +54,12 @@ import {
   entitlementsRecurringJobs,
   type EntitlementsQueries,
 } from '@headless-lms/core/entitlements';
-import { ProgressServiceImpl } from '@headless-lms/core/progress';
+import {
+  ProgressServiceImpl,
+  progressQueryAccess,
+  type ProgressQueries,
+} from '@headless-lms/core/progress';
+import { reportingQueryAccess, type ReportingQueries } from '@headless-lms/core/reporting';
 import {
   type ChatHub,
   type ChatHubOptions,
@@ -277,6 +284,8 @@ export interface Container {
   queries: {
     organizations: GuardedQueries<OrganizationsQueries>;
     entitlements: GuardedQueries<EntitlementsQueries>;
+    progress: GuardedQueries<ProgressQueries>;
+    reporting: GuardedQueries<ReportingQueries>;
   };
   // Reporting read layer (composed cross-context reads; owns no domain rules).
   reporting: {
@@ -564,7 +573,6 @@ export async function buildContainer(
     outbox: new DrizzleOutboxAppender(tx, outboxLogger),
   }));
   const progress = new ProgressServiceImpl({
-    repo: new DrizzleProgressRepository(db, progressLogger),
     content,
     access: entitlements,
     system: organizations,
@@ -659,6 +667,11 @@ export async function buildContainer(
       new DrizzleEntitlementsQueries(db, { fileUrls }),
       entitlementsQueryAccess,
     ),
+    progress: guardQueries<ProgressQueries>(new DrizzleProgressQueries(db), progressQueryAccess),
+    reporting: guardQueries<ReportingQueries>(
+      new DrizzleReportingQueries(db),
+      reportingQueryAccess,
+    ),
   };
 
   const reporting = {
@@ -667,12 +680,10 @@ export async function buildContainer(
       permissions: organizations,
       people: organizations,
       spaces: entitlements,
-      events: content,
     }),
     member: new MemberReportServiceImpl({
       repo: new DrizzleMemberRepository(db, reportingLogger),
       content,
-      progress,
       fileUrls,
       access: entitlements,
       people: organizations,

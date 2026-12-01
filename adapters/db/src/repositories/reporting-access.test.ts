@@ -3,7 +3,6 @@ import { sql } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { holdsCommunity } from "./reporting-access.js";
-import { DrizzleAdminRepository } from "./admin.js";
 import { DrizzleMemberRepository } from "./member.js";
 
 const dialect = new PgDialect();
@@ -23,16 +22,6 @@ function capturingDb() {
   });
   return { db: drizzle({ client: { query } as never }), queries };
 }
-
-describe("access in reporting", () => {
-  it("counts the admin overview from content_access, the single access definition", async () => {
-    const { db, queries } = capturingDb();
-    await new DrizzleAdminRepository(db).overview("org-1");
-    const text = queries.map((q) => q.text).join("\n");
-    expect(text).toContain('from "content_access"');
-    expect(text).not.toMatch(/>= now\(\)|< now\(\)/);
-  });
-});
 
 describe("community membership predicate", () => {
   it("requires a published community beside an active grant", () => {

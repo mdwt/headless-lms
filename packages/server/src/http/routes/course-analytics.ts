@@ -7,8 +7,8 @@ import {
   CourseIdPathParam,
   CourseLearnersPage,
   CourseLearnersQuery,
-  StudentAnalytics,
-  StudentIdParam,
+  OrgUserIdParam,
+  PersonProgress,
   refusals,
 } from '../schemas/index.js';
 import type { Container } from '../../app/container.js';
@@ -26,16 +26,18 @@ export async function courseAnalyticsRoutes(
     preHandler: app.requireOrgSession,
     schema: {
       operationId: 'getCourseAnalytics',
-      tags: ['Reporting'],
-      summary: 'Completion and engagement stats for a course',
-      description: 'Requires `progress:read`.',
+      tags: ['Progress'],
+      summary: "A course's enrollment, completion and per-activity figures",
+      description:
+        'Requires `progress:read` on the course or the organization; 403 without it. Returns the figures of one course over the people enrolled in it now: everyone an active grant opens the course to, through a grant to the course or to a bundle that holds it. `enrolled` counts them, `started` those who opened a published activity, `completed` those who completed the course, and `avgProgress` is the mean of their progress percentages. `activities` has one entry per published activity, in course order, with its title, its module and how many enrolled people opened and completed it. Unpublished activities are left out of every figure. There is no filter and no sort. 404 when the organization has no course with that id.',
       params: CourseIdParam,
       response: { 200: CourseAnalytics, ...refusals(403, 404) },
     },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return container.reporting.admin.courseAnalytics(req.params.id, actor);
-    },
+    handler: async (req) =>
+      container.queries.progress.getCourseAnalytics(
+        req.params.id,
+        await resolveActor(container, req),
+      ),
   });
 
   r.route({
@@ -62,19 +64,21 @@ export async function courseAnalyticsRoutes(
 
   r.route({
     method: 'GET',
-    url: '/api/students/:id/analytics',
+    url: '/api/organizations/people/:orgUserId/progress',
     preHandler: app.requireOrgSession,
     schema: {
-      operationId: 'getStudentAnalytics',
-      tags: ['Reporting'],
-      summary: "A person's progress across courses",
-      description: `Requires \`people:read\`. Per-course progress and completion.`,
-      params: StudentIdParam,
-      response: { 200: StudentAnalytics, ...refusals(403, 404) },
+      operationId: 'getPersonProgress',
+      tags: ['Progress'],
+      summary: "A person's progress in each course they hold",
+      description:
+        "Requires `people:read` on the organization; 403 without it. Returns one row per course an active grant opens to the person, through a grant to the course or to a bundle that holds it, whatever the course's status: the course's id and title, its published activities, how many the person completed, the percentage, and when they started, were last active and completed the course. The rows are sorted by title, then by course id. `enrolled`, `started` and `completed` count those rows, and `avgProgress` is the mean of their percentages, the same figure as `avgProgress` on the person. Courses the person held only through an expired or revoked grant are left out. There is no filter and no paging. 404 when the organization has no person with that id.",
+      params: OrgUserIdParam,
+      response: { 200: PersonProgress, ...refusals(403, 404) },
     },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return container.reporting.admin.studentAnalytics(req.params.id, actor);
-    },
+    handler: async (req) =>
+      container.queries.progress.getPersonProgress(
+        req.params.orgUserId,
+        await resolveActor(container, req),
+      ),
   });
 }

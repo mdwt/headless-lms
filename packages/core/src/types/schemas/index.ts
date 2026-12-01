@@ -13,3 +13,4 @@ export * from './outbox.js';
 export * from './settings.js';
 export * from './apps.js';
 export * from './notifications.js';
+export * from './reporting.js';

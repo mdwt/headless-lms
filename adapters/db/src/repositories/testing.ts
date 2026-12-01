@@ -70,7 +70,6 @@ export function adminReportsOn(
     permissions: organizations,
     people: organizations,
     spaces,
-    events: { findEvent: async () => null },
   });
   return { admin, organizations };
 }

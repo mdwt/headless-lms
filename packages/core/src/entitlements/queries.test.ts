@@ -22,6 +22,7 @@ const entries: [string, (actor: Actor) => unknown][] = [
     'listEnrollmentSeries',
     (actor) => entitlementsQueryAccess.listEnrollmentSeries(actor, { days: 30 }),
   ],
+  ['getEventAnalytics', (actor) => entitlementsQueryAccess.getEventAnalytics(actor, 'evn_1')],
 ];
 
 describe('entitlementsQueryAccess', () => {
@@ -145,6 +146,18 @@ describe('entitlementsQueryAccess', () => {
     ).toThrow(ForbiddenError);
     expect(() =>
       entitlementsQueryAccess.listEnrollmentSeries(instructor, { days: 30, contentId: 'crs_2' }),
+    ).toThrow(ForbiddenError);
+  });
+
+  it('getEventAnalytics needs events:read on the event or the org', () => {
+    const host = actorWith({ ...who, content: { evn_1: ['events:read'] } });
+    const staff = actorWith({ ...who, org: ['events:read'] });
+
+    expect(entitlementsQueryAccess.getEventAnalytics(host, 'evn_1')).toEqual(base);
+    expect(entitlementsQueryAccess.getEventAnalytics(staff, 'evn_2')).toEqual(base);
+    expect(() => entitlementsQueryAccess.getEventAnalytics(host, 'evn_2')).toThrow(ForbiddenError);
+    expect(() =>
+      entitlementsQueryAccess.getEventAnalytics(actorWith({ org: ['analytics:read'] }), 'evn_1'),
     ).toThrow(ForbiddenError);
   });
 });

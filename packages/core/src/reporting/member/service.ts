@@ -8,7 +8,6 @@ import {
 } from '../../content/index.js';
 import { NotFoundError } from '../../shared/errors.js';
 import { seesSpace, type EntitlementsService, type SpaceMember } from '../../entitlements/index.js';
-import type { ProgressService } from '../../progress/index.js';
 import type { FileUrls } from '../../assets/index.js';
 import { servesCommunity } from '../../organizations/index.js';
 import type { OrgApps, OrganizationService } from '../../organizations/index.js';
@@ -40,7 +39,6 @@ import type {
   CommunityHome,
   CommunityHomeLink,
   CommunityHomeSpace,
-  CourseProgressView,
   CourseView,
   DirectoryEntry,
   DirectoryQuery,
@@ -109,7 +107,6 @@ type MemberContent = Pick<
   | 'findCourse'
   | 'listCourseModules'
   | 'listCourseActivityViews'
-  | 'listCourseActivities'
   | 'findDownload'
   | 'listDownloadAssets'
   | 'findCommunity'
@@ -145,7 +142,6 @@ interface SeenEvent {
 export type MemberReportServiceParams = {
   repo: MemberReportRepository;
   content: MemberContent;
-  progress: Pick<ProgressService, 'get' | 'listByTargets'>;
   fileUrls: FileUrls;
   access: MemberAccess;
   people: MemberPeople;
@@ -165,7 +161,6 @@ export type MemberReportServiceParams = {
 export class MemberReportServiceImpl implements MemberReportService {
   private readonly repo: MemberReportRepository;
   private readonly content: MemberContent;
-  private readonly progress: Pick<ProgressService, 'get' | 'listByTargets'>;
   private readonly fileUrls: FileUrls;
   private readonly access: MemberAccess;
   private readonly people: MemberPeople;
@@ -181,7 +176,6 @@ export class MemberReportServiceImpl implements MemberReportService {
   constructor(params: MemberReportServiceParams) {
     this.repo = params.repo;
     this.content = params.content;
-    this.progress = params.progress;
     this.fileUrls = params.fileUrls;
     this.access = params.access;
     this.people = params.people;
@@ -422,40 +416,6 @@ export class MemberReportServiceImpl implements MemberReportService {
     await this.requireCourse(courseId, actor);
     const activities = await this.content.listCourseActivityViews(courseId, this.system(actor));
     return activities.filter((a) => isActivityPublished(a.settings));
-  }
-
-  async courseProgress(courseId: string, actor: Actor): Promise<CourseProgressView> {
-    await this.requireCourse(courseId, actor);
-    const orgId = actor.orgId;
-    const courseActivities = await this.content.listCourseActivities(courseId, this.system(actor));
-    const ids = courseActivities.filter((a) => isActivityPublished(a.settings)).map((a) => a.id);
-    const records = await this.progress.listByTargets(orgId, actor.id, ids);
-    const activities: CourseProgressView['activities'] = {};
-    const positions: CourseProgressView['positions'] = {};
-    let done = 0;
-    for (const r of records) {
-      if (r.targetType !== 'activity') {
-        continue;
-      }
-      activities[r.targetId] = r.completedAt ? 'completed' : 'in-progress';
-      if (r.completedAt) {
-        done += 1;
-      }
-      if (r.position != null) {
-        positions[r.targetId] = r.position;
-      }
-    }
-    const courseRecord = await this.progress.get(orgId, {
-      orgUserId: actor.id,
-      targetType: 'course',
-      targetId: courseId,
-    });
-    return {
-      activities,
-      percent: ids.length > 0 ? Math.round((done / ids.length) * 100) : 0,
-      completed: courseRecord?.completedAt != null,
-      positions,
-    };
   }
 
   async listDownloads(actor: Actor): Promise<DownloadView[]> {

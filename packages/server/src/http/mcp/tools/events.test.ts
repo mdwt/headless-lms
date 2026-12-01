@@ -90,8 +90,15 @@ const cases: ToolCase[] = [
   {
     tool: 'get_event_analytics',
     args: { eventId: 'evn_1' },
-    service: 'reporting.admin.eventAnalytics',
+    service: 'queries.entitlements.getEventAnalytics',
     expected: ['evn_1', OWNER],
+    returns: {
+      eventId: 'evn_1',
+      attendees: 9,
+      bySource: { self: 6, manual: 1, automation: 1, bundle: 1 },
+      revoked: 2,
+      grantsOverTime: [{ date: '2026-05-01', count: 8 }],
+    },
   },
   {
     tool: 'list_event_files',

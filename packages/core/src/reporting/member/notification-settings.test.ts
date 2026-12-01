@@ -65,7 +65,6 @@ function build(options: {
       listSpaces: async () => SPACES,
       findCommunity: async () => ({ settings: { digest: options.digest ?? null } }),
     } as unknown as ContentServicePort,
-    progress: {} as never,
     fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
     apps: { of: async () => [] },
     access: {
