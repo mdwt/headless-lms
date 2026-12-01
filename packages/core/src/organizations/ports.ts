@@ -224,7 +224,7 @@ export interface NewOrganizationRow {
   externalId?: string | null;
   name: string;
   slug: string;
-  ownerId: string;
+  createdBy: string;
 }
 
 export interface NewInviteRow {

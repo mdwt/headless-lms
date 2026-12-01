@@ -109,7 +109,7 @@ export const organizationSchema = z
     externalId: idSchema.nullable(),
     name: z.string(),
     slug: z.string(),
-    ownerId: idSchema,
+    createdBy: idSchema,
     metadata: organizationMetadataSchema,
     createdAt: z.coerce.date(),
     updatedAt: z.coerce.date(),

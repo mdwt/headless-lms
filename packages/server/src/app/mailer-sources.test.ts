@@ -14,7 +14,7 @@ const LEARN = {
 const sources = createMailerSources({
   organization: async (orgId) =>
     orgId === 'org_acme'
-      ? { id: 'org_acme', name: 'Acme', slug: 'acme', metadata: { plan: 'pro' }, ownerId: 'usr_1' }
+      ? { id: 'org_acme', name: 'Acme', slug: 'acme', metadata: { plan: 'pro' } }
       : null,
   apps: async (orgId) => (orgId === 'org_acme' ? [LEARN] : []),
   person: async (email) =>

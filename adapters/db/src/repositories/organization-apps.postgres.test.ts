@@ -44,7 +44,7 @@ describe.skipIf(!url)("apps on Postgres", () => {
     ]);
     for (const org of [acme, globex, gone]) {
       await pool.query(
-        "insert into organizations (id, external_id, name, slug, owner_id) values ($1, $1, 'Org', $1, $2)",
+        "insert into organizations (id, external_id, name, slug, created_by) values ($1, $1, 'Org', $1, $2)",
         [org, owner],
       );
     }

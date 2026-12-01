@@ -13,7 +13,6 @@ const publicOrganization = organizationSchema
     id: true,
     name: true,
     slug: true,
-    ownerId: true,
     createdAt: true,
     updatedAt: true,
   })

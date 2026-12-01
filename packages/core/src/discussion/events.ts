@@ -180,6 +180,12 @@ export const discussionEvents = {
     data: commentSchema,
     publicData: publicComment,
   }),
+  commentRestored: defineEvent({
+    type: 'discussion.comment.restored',
+    version: 1,
+    data: commentSchema,
+    publicData: publicComment,
+  }),
   commentReported: defineEvent({
     type: 'discussion.comment.reported',
     version: 1,
@@ -298,6 +304,7 @@ export type CommentPublished = EventOf<typeof discussionEvents.commentPublished>
 export type CommentUpdated = EventOf<typeof discussionEvents.commentUpdated>;
 export type CommentReactionAdded = EventOf<typeof discussionEvents.commentReactionAdded>;
 export type CommentRemoved = EventOf<typeof discussionEvents.commentRemoved>;
+export type CommentRestored = EventOf<typeof discussionEvents.commentRestored>;
 export type CommentReported = EventOf<typeof discussionEvents.commentReported>;
 export type DiscussionEvent = EventOfValues<typeof discussionEvents>;
 export type PostCreated = EventOf<typeof discussionEvents.postCreated>;

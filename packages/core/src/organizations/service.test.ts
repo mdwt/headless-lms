@@ -24,6 +24,7 @@ import { createCapturingLogger } from '../shared/logger.js';
 import type { Logger } from '../shared/ports.js';
 import { DEFAULT_ROLES, RoleSetError, type RoleDefinition } from './default-roles.js';
 import { ALL_PERMISSIONS } from './permissions.js';
+import { organizationEvents } from './events.js';
 
 const ORG = 'org_1';
 const OWNER_KEY = 'owner';
@@ -119,7 +120,7 @@ function store(
         externalId: input.externalId ?? input.id,
         name: input.name,
         slug: input.slug,
-        ownerId: input.ownerId,
+        createdBy: input.createdBy,
         metadata: {},
         createdAt: now,
         updatedAt: now,
@@ -689,7 +690,7 @@ type World = ReturnType<typeof store>;
 
 async function world(opts: Parameters<typeof store>[0] = {}) {
   const w = store(opts);
-  await w.repo.create({ id: ORG, name: 'Spanish in 90 Days', slug: 'spanish', ownerId: 'usr_0' });
+  await w.repo.create({ id: ORG, name: 'Spanish in 90 Days', slug: 'spanish', createdBy: 'usr_0' });
   await w.repo.createApp(LEARN);
   await w.repo.createApp(CLUB);
   const sarah = await w.person('Sarah');
@@ -1048,6 +1049,30 @@ describe('transferOwnership', () => {
         await w.actor(s.sarah.orgUser.id),
       ),
     ).rejects.toBeInstanceOf(OrganizationRuleError);
+  });
+
+  it('keeps the creator and does not name the previous owner as owner', async () => {
+    await w.service.transferOwnership(
+      { newOwnerOrgUserId: s.james.orgUser.id },
+      await w.actor(s.sarah.orgUser.id),
+    );
+    const org = (await w.repo.findById(ORG))!;
+    expect(org.createdBy).toBe('usr_0');
+    expect(org).not.toHaveProperty('ownerId');
+    await w.service.updateOrganization(
+      { name: 'Spanish After' },
+      await w.actor(s.james.orgUser.id),
+    );
+    const updated = w.events.filter((event) => event.type === 'organization.updated');
+    expect(updated).toHaveLength(1);
+    expect(updated[0]!.data).toMatchObject({ createdBy: 'usr_0', name: 'Spanish After' });
+    expect(updated[0]!.data).not.toHaveProperty('ownerId');
+    const published = organizationEvents.organizationUpdated.publicData.parse(updated[0]!.data);
+    expect(published).not.toHaveProperty('ownerId');
+    expect(published).not.toHaveProperty('createdBy');
+    const sarah = await w.actor(s.sarah.orgUser.id);
+    expect(sarah.permissions.isOwner()).toBe(false);
+    expect((await w.actor(s.james.orgUser.id)).permissions.isOwner()).toBe(true);
   });
 });
 
@@ -1553,7 +1578,7 @@ describe('api keys and the organization', () => {
   });
 
   it('refuses a taken slug before writing anything', async () => {
-    await w.repo.create({ id: 'org_2', name: 'Other', slug: 'taken', ownerId: 'usr_x' });
+    await w.repo.create({ id: 'org_2', name: 'Other', slug: 'taken', createdBy: 'usr_x' });
     await expect(
       w.service.updateOrganization({ slug: 'taken' }, await w.actor(s.liam.orgUser.id)),
     ).rejects.toBeInstanceOf(OrganizationRuleError);
@@ -1894,7 +1919,7 @@ describe('platform', () => {
     await expect(p.service.createPlatformApiKey(organization.id, 'Rotated')).resolves.toMatchObject(
       { name: 'Rotated', role: { key: 'owner' } },
     );
-    await p.repo.create({ id: 'org_other', name: 'Other', slug: 'other', ownerId: 'usr_x' });
+    await p.repo.create({ id: 'org_other', name: 'Other', slug: 'other', createdBy: 'usr_x' });
     await expect(p.service.createPlatformApiKey('org_other', 'x')).rejects.toBeInstanceOf(
       NotFoundError,
     );
@@ -1911,7 +1936,7 @@ describe('platform', () => {
       metadata: { plan: 'pro' },
     });
     await expect(p.service.getPlatformOrganization('yoga')).resolves.toEqual(organization);
-    await p.repo.create({ id: 'org_other', name: 'Other', slug: 'other', ownerId: 'usr_x' });
+    await p.repo.create({ id: 'org_other', name: 'Other', slug: 'other', createdBy: 'usr_x' });
     await expect(p.service.getPlatformOrganization('other')).rejects.toBeInstanceOf(NotFoundError);
     const account = [...p.people.values()].find((x) => x.email === 'platform@example.test')!;
     await p.service.addOrgUser({ orgId: 'org_other', userId: account.id });
@@ -1919,6 +1944,59 @@ describe('platform', () => {
     await expect(p.service.getPlatformOrganization('missing')).rejects.toBeInstanceOf(
       NotFoundError,
     );
+  });
+
+  it('still finds an org the platform created after ownership moves, and the new owner is the owner', async () => {
+    const p = store({ platform: PLATFORM });
+    const { organization } = await p.service.createPlatformOrganization({
+      name: 'Yoga',
+      slug: 'yoga',
+    });
+    const creator = [...p.orgUsers.values()].find((user) => user.orgId === organization.id)!;
+    const jamesId = 'usr_james';
+    p.people.set(jamesId, {
+      id: jamesId,
+      email: 'james@example.com',
+      externalId: 'ba_james',
+      firstName: 'James',
+      lastName: null,
+    });
+    const james = await p.repo.createOrgUser({
+      orgId: organization.id,
+      userId: jamesId,
+      status: 'active',
+    });
+    await p.service.transferOwnership(
+      { newOwnerOrgUserId: james.id },
+      (await p.service.actorFor(organization.id, creator.id))!,
+    );
+    await p.service.updateOrganization(
+      { name: 'Yoga Studio' },
+      (await p.service.actorFor(organization.id, james.id))!,
+    );
+    await expect(p.service.getPlatformOrganization('yoga')).resolves.toMatchObject({
+      id: organization.id,
+      slug: 'yoga',
+    });
+    expect(p.orgs.get(organization.id)?.createdBy).toBe(creator.userId);
+    expect(p.orgs.get(organization.id)).not.toHaveProperty('ownerId');
+    expect((await p.service.actorFor(organization.id, james.id))?.permissions.isOwner()).toBe(true);
+    expect((await p.service.actorFor(organization.id, creator.id))?.permissions.isOwner()).toBe(
+      false,
+    );
+    for (const event of p.events) {
+      expect(event.data).not.toHaveProperty('ownerId');
+      if (
+        event.type === 'organization.created' ||
+        event.type === 'organization.updated' ||
+        event.type === 'organization.deleted'
+      ) {
+        const published = organizationEvents.organizationUpdated.publicData.parse(event.data);
+        expect(published).not.toHaveProperty('ownerId');
+        expect(published).not.toHaveProperty('createdBy');
+        expect(JSON.stringify(published)).not.toContain(creator.userId);
+      }
+    }
   });
 
   it('knows the platform account by email, whatever its case', () => {
@@ -1942,7 +2020,7 @@ describe('people on a domain', () => {
   };
 
   async function globex() {
-    await w.repo.create({ id: GLOBEX, name: 'Globex', slug: 'globex', ownerId: 'usr_0' });
+    await w.repo.create({ id: GLOBEX, name: 'Globex', slug: 'globex', createdBy: 'usr_0' });
     await w.repo.createApp(GLOBEX_APP);
   }
 
@@ -2150,7 +2228,12 @@ describe('people on a domain', () => {
     it('logs a refused sign-in with the organization and the app', async () => {
       const { logger, entries } = createCapturingLogger();
       const logged = await world({ logger });
-      await logged.w.repo.create({ id: GLOBEX, name: 'Globex', slug: 'globex', ownerId: 'usr_0' });
+      await logged.w.repo.create({
+        id: GLOBEX,
+        name: 'Globex',
+        slug: 'globex',
+        createdBy: 'usr_0',
+      });
       await logged.w.repo.createApp(GLOBEX_APP);
       await logged.w.service.sessionOrganization(logged.james.person, [GLOBEX_APP.domain]);
       expect(entries).toContainEqual(

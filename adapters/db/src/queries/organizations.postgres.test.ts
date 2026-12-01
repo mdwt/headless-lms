@@ -181,7 +181,7 @@ describe.skipIf(!url)("organizations queries on Postgres", () => {
       [elsewhere, "Glass School"],
     ] as const) {
       await pool.query(
-        "insert into organizations (id, name, slug, owner_id) values ($1, $2, $1, $3)",
+        "insert into organizations (id, name, slug, created_by) values ($1, $2, $1, $3)",
         [id, name, owner],
       );
     }

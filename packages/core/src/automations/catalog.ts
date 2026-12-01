@@ -505,6 +505,12 @@ const TRIGGERS: CatalogTrigger[] = [
     description: 'a comment was removed',
   },
   {
+    event: discussionEvents.commentRestored,
+    label: 'Comment restored',
+    category: 'Discussion',
+    description: 'a removed comment was restored',
+  },
+  {
     event: discussionEvents.commentReported,
     label: 'Comment reported',
     category: 'Discussion',
