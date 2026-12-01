@@ -15,7 +15,7 @@ export default async function SpaceLayout({
   children: ReactNode;
 }) {
   const { communityId, spaceId } = await params;
-  await requirePermission("communities:read", communityId);
+  await requirePermission(["communities:read", "communities:moderate"], communityId);
   const [community, space] = await found(
     Promise.all([serverApi.getCommunity(communityId), serverApi.getSpace(spaceId)]),
   );
