@@ -418,7 +418,6 @@ export async function buildContainer(
     usage: () => [content, discussion, identity],
     memberImageMaxBytes: config.memberImageMaxBytes,
     memberFileMaxBytes: config.memberFileMaxBytes,
-    downloadLinkExpirySeconds: config.deliveryExpirySeconds,
     logger: assetsLogger,
   });
 
