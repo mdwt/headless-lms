@@ -832,7 +832,7 @@ describe.skipIf(!url)("organizations queries on Postgres", () => {
     });
   });
 
-  describe("listApps", () => {
+  describe("listApps and getOrgApp", () => {
     it("lists the apps of the scope's organization, the course app first", async () => {
       const run = genId("app").slice(-8).toLowerCase();
       const app = (orgId: string, name: string, courses: boolean, community: boolean) => ({
@@ -878,6 +878,12 @@ describe.skipIf(!url)("organizations queries on Postgres", () => {
       expect(await queries.listApps({ orgId: elsewhere, viewerId: "ou_viewer" })).toEqual([
         expect.objectContaining({ id: other.id }),
       ]);
+
+      const one = await queries.getOrgApp(learn.id, scope);
+      expect(appListItemSchema.parse(one)).toEqual(one);
+      expect(one).toEqual(listed[0]);
+      await expect(queries.getOrgApp(other.id, scope)).rejects.toBeInstanceOf(NotFoundError);
+      await expect(queries.getOrgApp(genId("app"), scope)).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 

@@ -9,7 +9,6 @@ import {
   AppLookup,
   CreateApp,
   UpdateApp,
-  appView,
   refusals,
 } from '../schemas/index.js';
 import { resolveActor } from '../scope.js';
@@ -62,14 +61,17 @@ export async function appsRoutes(app: FastifyInstance, container: Container): Pr
       operationId: 'createApp',
       tags,
       summary: 'Create an app',
-      description: `Requires \`organizations:write\`. 409, with the reason as \`error\`: \`domain_taken\` when another app has the domain, in this organization or any other; \`domain_reserved\` when the domain is the admin app's, the API's or another listed origin of the installation; \`slug_taken\`; \`courses_taken\` or \`community_taken\` when the organization already has an app that serves it. 400 when the app would serve neither, or the domain is not a bare origin: a path, a query, a username or password, a wildcard or a trailing dot is refused.`,
+      description: `Requires \`organizations:write\`. Returns the app as it is listed by \`listApps\`, with status 201. 409, with the reason as \`error\`: \`domain_taken\` when another app has the domain, in this organization or any other; \`domain_reserved\` when the domain is the admin app's, the API's or another listed origin of the installation; \`slug_taken\`; \`courses_taken\` or \`community_taken\` when the organization already has an app that serves it. 400 when the app would serve neither, or the domain is not a bare origin: a path, a query, a username or password, a wildcard or a trailing dot is refused.`,
       body: CreateApp,
       response: { 201: App, ...refusals(400, 403, 409) },
     },
-    handler: async (req, reply) =>
-      reply
+    handler: async (req, reply) => {
+      const actor = await resolveActor(container, req);
+      const created = await apps.create(req.body, actor);
+      return reply
         .code(201)
-        .send(appView(await apps.create(req.body, await resolveActor(container, req)))),
+        .send(await container.queries.organizations.getOrgApp(created.id, actor));
+    },
   });
 
   r.route({
@@ -80,13 +82,16 @@ export async function appsRoutes(app: FastifyInstance, container: Container): Pr
       operationId: 'updateApp',
       tags,
       summary: 'Change an app',
-      description: `Requires \`organizations:write\`. Changes what is sent; the next link uses the new domain, and people sign in on it from the next request. 409 and 400 for the same reasons as creating an app, 400 also when the change would leave the app serving neither.`,
+      description: `Requires \`organizations:write\`. Changes what is sent and returns the app as it is listed by \`listApps\`; the next link uses the new domain, and people sign in on it from the next request. 409 and 400 for the same reasons as creating an app, 400 also when the change would leave the app serving neither.`,
       params: AppIdParam,
       body: UpdateApp,
       response: { 200: App, ...refusals(400, 403, 404, 409) },
     },
-    handler: async (req) =>
-      appView(await apps.update(req.params.appId, req.body, await resolveActor(container, req))),
+    handler: async (req) => {
+      const actor = await resolveActor(container, req);
+      await apps.update(req.params.appId, req.body, actor);
+      return container.queries.organizations.getOrgApp(req.params.appId, actor);
+    },
   });
 
   r.route({

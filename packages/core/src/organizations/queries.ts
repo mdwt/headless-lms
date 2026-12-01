@@ -33,6 +33,7 @@ export interface OrganizationsQueries {
   getRole(key: string, scope: QueryScope): Promise<RoleDetail>;
   getOrganization(scope: QueryScope): Promise<OrganizationDetail>;
   listApps(scope: QueryScope): Promise<AppListItem[]>;
+  getOrgApp(appId: string, scope: QueryScope): Promise<AppListItem>;
   getOrgNotificationCategories(scope: QueryScope): Promise<NotificationCategoryListInUse>;
 }
 
@@ -74,6 +75,10 @@ export const organizationsQueryAccess: QueryAccess<OrganizationsQueries> = {
   },
   getOrganization: (actor) => scopeOf(actor),
   listApps: (actor) => {
+    actor.permissions.require('organizations:read');
+    return scopeOf(actor);
+  },
+  getOrgApp: (actor) => {
     actor.permissions.require('organizations:read');
     return scopeOf(actor);
   },

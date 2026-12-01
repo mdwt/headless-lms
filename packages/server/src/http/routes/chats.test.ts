@@ -429,10 +429,12 @@ describe('chat routes', () => {
       payload: { emoji: '👍' },
     });
     expect(set.statusCode).toBe(200);
-    expect(set.json()).toEqual({ reactions: { '👍': 1 }, viewerReaction: '👍' });
+    expect(set.json()).toEqual(SHOWN_MESSAGE);
     expect(last('setReaction')).toEqual(['msg_1', '👍', ACTOR]);
+    expect(last('getMessage')).toEqual(['msg_1', SCOPE]);
     const cleared = await app.inject({ method: 'DELETE', url: '/api/messages/msg_1/reaction' });
     expect(cleared.statusCode).toBe(200);
+    expect(cleared.json()).toEqual(SHOWN_MESSAGE);
     expect(last('setReaction')).toEqual(['msg_1', null, ACTOR]);
 
     const flagged = await app.inject({

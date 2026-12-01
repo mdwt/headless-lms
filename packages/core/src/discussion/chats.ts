@@ -38,7 +38,6 @@ import type {
   ChatService,
   ChatUnread,
   DiscussionUnitOfWork,
-  MessageReactions,
   SendMessageInput,
   StartDirectInput,
   StartGroupInput,
@@ -515,7 +514,7 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     messageId: string,
     emoji: ReactionEmoji | null,
     actor: Actor,
-  ): Promise<MessageReactions> {
+  ): Promise<void> {
     const orgId = actor.orgId;
     const message = await this.mustMessage(this.repo, orgId, messageId);
     await this.requireActor(actor, message.communityId);
@@ -557,8 +556,6 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
       await outbox.append(events);
     });
     this.logger.debug('message reaction set', { orgId, messageId });
-    const counts = await this.repo.messageReactionsOf(orgId, [messageId], actor.id);
-    return counts[messageId] ?? { reactions: {} };
   }
 
   async markRead(chatId: string, messageId: string, actor: Actor): Promise<void> {

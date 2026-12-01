@@ -2,17 +2,6 @@
 import { z } from 'zod';
 import { domainSchema, emailSchema, roleKeySchema } from '@headless-lms/core/schemas';
 
-export const Invite = z.object({
-  id: z.string(),
-  orgUserId: z.string().describe('The invited person, for granting access and item roles'),
-  email: z.string(),
-  roleKey: z.string(),
-  status: z.string(),
-  expiresAt: z.date().nullable(),
-  createdAt: z.date(),
-});
-export type Invite = z.infer<typeof Invite>;
-
 export const CreateInvite = z.object({
   email: emailSchema,
   roleKey: roleKeySchema.default('member'),

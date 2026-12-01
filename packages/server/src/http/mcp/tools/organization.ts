@@ -3,7 +3,6 @@ import {
   ContentIdParam,
   CreateInvite,
   CreateRole,
-  Invite,
   OrgUserContentParam,
   OrgUserIdParam,
   Organization,
@@ -27,20 +26,16 @@ export const organizationTools: Tool[] = [
   defineTool({
     name: 'update_organization',
     title: 'Update organization',
-    description: "Change the organization's name or slug.",
+    description:
+      "Change the organization's name or slug. Returns the organization afterwards: its id, name, slug and when it was created.",
     kind: 'write',
     idempotent: true,
     openWorld: false,
     input: UpdateOrganization,
     output: Organization,
     call: async (input, { container, caller }) => {
-      const org = await container.organizations.updateOrganization(input, caller.actor);
-      return {
-        id: org.id,
-        name: org.name,
-        slug: org.slug,
-        createdAt: org.createdAt,
-      };
+      await container.organizations.updateOrganization(input, caller.actor);
+      return container.queries.organizations.getOrganization(caller.actor);
     },
   }),
   defineTool({
@@ -213,23 +208,15 @@ export const organizationTools: Tool[] = [
     name: 'invite_person',
     title: 'Invite person',
     description:
-      'Invite someone by email with an org role (default member). They exist as an invited person at once.',
+      'Invite someone by email with an org role (default member). They exist as an invited person at once, and are returned as get_person reads them.',
     kind: 'write',
     idempotent: false,
     openWorld: true,
     input: CreateInvite,
-    output: Invite,
+    output: PersonDetail,
     call: async (input, { container, caller }) => {
       const invite = await container.organizations.createInvite(input, caller.actor, caller.userId);
-      return {
-        id: invite.id,
-        orgUserId: invite.orgUserId,
-        email: invite.email,
-        roleKey: invite.roleKey,
-        status: invite.status,
-        expiresAt: invite.expiresAt,
-        createdAt: invite.createdAt,
-      };
+      return container.queries.organizations.getPerson(invite.orgUserId, caller.actor);
     },
   }),
   defineTool({

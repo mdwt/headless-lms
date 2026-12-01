@@ -512,7 +512,7 @@ export interface ChatService extends ChatLiveReads {
     messageId: string,
     emoji: ReactionEmoji | null,
     actor: Actor,
-  ): Promise<MessageReactions>;
+  ): Promise<void>;
   markRead(chatId: string, messageId: string, actor: Actor): Promise<void>;
   block(communityId: string, orgUserId: string, actor: Actor): Promise<void>;
   unblock(communityId: string, orgUserId: string, actor: Actor): Promise<void>;

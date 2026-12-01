@@ -114,6 +114,9 @@ const port: OrganizationsQueries = {
   listApps: async () => {
     throw new Error('not read by these routes');
   },
+  getOrgApp: async () => {
+    throw new Error('not read by these routes');
+  },
   getOrgNotificationCategories: async () => {
     throw new Error('not read by these routes');
   },

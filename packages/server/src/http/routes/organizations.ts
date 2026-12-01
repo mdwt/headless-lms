@@ -8,7 +8,6 @@ import {
   CreateInvite,
   CreateOrganization,
   CreateRole,
-  Invite,
   NotificationCategoryList,
   NotificationChannelInfos,
   NotificationListScopeQuery,
@@ -35,22 +34,9 @@ import {
   UpdateRole,
   refusals,
 } from '../schemas/index.js';
-import type { CreatedInvite } from '@headless-lms/core/organizations';
 import type { Container } from '../../app/container.js';
 import { resolveActor, resolveCaller } from '../scope.js';
 import { requestApp } from '../request-domain.js';
-
-function inviteView(invite: CreatedInvite) {
-  return {
-    id: invite.id,
-    orgUserId: invite.orgUserId,
-    email: invite.email,
-    roleKey: invite.roleKey,
-    status: invite.status,
-    expiresAt: invite.expiresAt,
-    createdAt: invite.createdAt,
-  };
-}
 
 export async function organizationsRoutes(
   app: FastifyInstance,
@@ -95,19 +81,14 @@ export async function organizationsRoutes(
       operationId: 'updateOrganization',
       tags,
       summary: 'Update the active organization',
-      description: `Requires \`organizations:write\`. Changes its name or slug; 409 when the slug is taken. Changing the slug does not change its apps.`,
+      description: `Requires \`organizations:write\`. Changes its name or slug and returns the organization as \`getOrganization\` does; 409 when the slug is taken. Changing the slug does not change its apps.`,
       body: UpdateOrganization,
       response: { 200: Organization, ...refusals(403, 409) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      const org = await organizations.updateOrganization(req.body, actor);
-      return {
-        id: org.id,
-        name: org.name,
-        slug: org.slug,
-        createdAt: org.createdAt,
-      };
+      await organizations.updateOrganization(req.body, actor);
+      return queries.getOrganization(actor);
     },
   });
 
@@ -401,14 +382,14 @@ export async function organizationsRoutes(
       operationId: 'createInvite',
       tags: peopleTags,
       summary: 'Invite a person with an org role',
-      description: `Requires \`people:write\`. The person is created by this call and returned as \`orgUserId\`, so access and item roles can be given before they accept. Needs every permission the role holds; never \`owner\` (409). \`domain\` is the domain the invite link opens and must be one of the organization's apps (409). An emailed invite for a role with no permissions needs a domain to open: the one named, or else the app that serves courses (409 when there is neither).`,
+      description: `Requires \`people:write\`. The person is created by this call and returned as \`getPerson\` reads them, invited, with status 201, so access and item roles can be given before they accept. Needs every permission the role holds; never \`owner\` (409). \`domain\` is the domain the invite link opens and must be one of the organization's apps (409). An emailed invite for a role with no permissions needs a domain to open: the one named, or else the app that serves courses (409 when there is neither).`,
       body: CreateInvite,
-      response: { 201: Invite, ...refusals(403, 404, 409) },
+      response: { 201: PersonDetail, ...refusals(403, 404, 409) },
     },
     handler: async (req, reply) => {
       const caller = await resolveCaller(container, req);
       const invite = await organizations.createInvite(req.body, caller.actor, caller.userId);
-      return reply.code(201).send(inviteView(invite));
+      return reply.code(201).send(await queries.getPerson(invite.orgUserId, caller.actor));
     },
   });
 

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { App, AppIdParam, AppList, CreateApp, UpdateApp, appView } from '../../schemas/index.js';
+import { App, AppIdParam, AppList, CreateApp, UpdateApp } from '../../schemas/index.js';
 import { defineTool, noInput, type Tool } from '../tool.js';
 
 export const appTools: Tool[] = [
@@ -27,8 +27,10 @@ export const appTools: Tool[] = [
     openWorld: false,
     input: CreateApp,
     output: App,
-    call: async (input, { container, caller }) =>
-      appView(await container.apps.create(input, caller.actor)),
+    call: async (input, { container, caller }) => {
+      const created = await container.apps.create(input, caller.actor);
+      return container.queries.organizations.getOrgApp(created.id, caller.actor);
+    },
   }),
   defineTool({
     name: 'update_app',
@@ -40,8 +42,10 @@ export const appTools: Tool[] = [
     openWorld: false,
     input: UpdateApp.extend(AppIdParam.shape),
     output: App,
-    call: async ({ appId, ...input }, { container, caller }) =>
-      appView(await container.apps.update(appId, input, caller.actor)),
+    call: async ({ appId, ...input }, { container, caller }) => {
+      await container.apps.update(appId, input, caller.actor);
+      return container.queries.organizations.getOrgApp(appId, caller.actor);
+    },
   }),
   defineTool({
     name: 'delete_app',

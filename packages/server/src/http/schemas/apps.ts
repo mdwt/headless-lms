@@ -6,7 +6,6 @@ import {
   appSlugSchema,
   domainSchema,
 } from '@headless-lms/core/schemas';
-import type { App as StoredApp } from '@headless-lms/core/types';
 
 const APP_NAME = appDescriptions.name;
 const APP_SLUG = appDescriptions.slug;
@@ -16,17 +15,6 @@ const APP_COMMUNITY = appDescriptions.community;
 
 export const App = appListItemSchema;
 export type App = z.infer<typeof App>;
-
-export function appView(app: StoredApp): App {
-  return {
-    id: app.id,
-    name: app.name,
-    slug: app.slug,
-    domain: app.domain,
-    courses: app.courses,
-    community: app.community,
-  };
-}
 
 export const AppList = z.array(App);
 export type AppList = z.infer<typeof AppList>;

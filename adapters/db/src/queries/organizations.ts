@@ -14,7 +14,7 @@ import type {
   RolesQuery,
 } from "@headless-lms/core/types";
 import type { QueryDb } from "./db.js";
-import { listApps } from "./organizations/apps.js";
+import { getOrgApp, listApps } from "./organizations/apps.js";
 import { getOrgNotificationCategories } from "./organizations/notification-categories.js";
 import { getOrganization } from "./organizations/organization.js";
 import { getPerson, listPeople } from "./organizations/people.js";
@@ -60,6 +60,10 @@ export class DrizzleOrganizationsQueries implements OrganizationsQueries {
 
   listApps(scope: QueryScope): Promise<AppListItem[]> {
     return listApps(this.db, scope);
+  }
+
+  getOrgApp(appId: string, scope: QueryScope): Promise<AppListItem> {
+    return getOrgApp(this.db, appId, scope);
   }
 
   getOrgNotificationCategories(scope: QueryScope): Promise<NotificationCategoryListInUse> {
