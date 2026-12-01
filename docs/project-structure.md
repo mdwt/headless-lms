@@ -20,7 +20,8 @@ plugins/
   content-plate/  @headless-lms/content-plate — the Plate implementation of the editor contract
 adapters/
   db/                @headless-lms/adapter-db — drizzle schema (incl. the better-auth `ba_*`
-                     tables), the repositories, unit of work, migrations + runMigrations
+                     tables), the repositories (`src/repositories`), the queries (`src/queries`),
+                     unit of work, migrations + runMigrations
   auth/              @headless-lms/adapter-auth — Better Auth
   defaults/          @headless-lms/adapter-defaults — in-process event bus + outbox relay, pino
                      logging, inline workflow engine, fetch webhook sender, fail-loud
@@ -31,6 +32,8 @@ adapters/
   pubsub-postgres/   @headless-lms/adapter-pubsub-postgres — PubSub via Postgres LISTEN/NOTIFY
   storage-minio/     @headless-lms/adapter-storage-minio — ObjectStorage via MinIO/S3
   workflow-hatchet/  @headless-lms/adapter-workflow-hatchet — AutomationEngine and Scheduler via Hatchet
+tools/
+  eslint-plugin-api-design/  the lint rules that enforce docs/api-design.md, run by `pnpm lint`
 ```
 
 `@headless-lms/adapter-db` owns `drizzle.config.ts` and the generated `drizzle/`
