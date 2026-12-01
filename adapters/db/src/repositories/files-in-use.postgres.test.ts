@@ -92,7 +92,7 @@ describe.skipIf(!url)("files in use, read by the context that holds each referen
       [otherOrg, "Glass House"],
     ] as const) {
       await pool.query(
-        "insert into organizations (id, name, slug, owner_id) values ($1, $2, $1, $3)",
+        "insert into organizations (id, name, slug, created_by) values ($1, $2, $1, $3)",
         [id, name, owner],
       );
     }
