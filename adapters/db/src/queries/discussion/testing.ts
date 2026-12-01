@@ -1,11 +1,7 @@
 import pg from "pg";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { createSignedFileUrls } from "@headless-lms/core/assets";
-import {
-  DEFAULT_ROLES,
-  orgRoleSet,
-  type OrganizationServiceImpl,
-} from "@headless-lms/core/organizations";
+import { orgRoleSet, type OrganizationServiceImpl } from "@headless-lms/core/organizations";
 import type { Actor } from "@headless-lms/core/shared/actor";
 import { genId } from "@headless-lms/core/shared/id";
 import { runMigrations } from "../../migrate.js";
@@ -13,7 +9,7 @@ import { fileUrls, organizationsOn } from "../../repositories/testing.js";
 
 export { fileUrls };
 
-export const roles = orgRoleSet(DEFAULT_ROLES);
+export const roles = orgRoleSet();
 
 export const signed = createSignedFileUrls(
   {
@@ -94,7 +90,7 @@ export async function communityFixture(url: string): Promise<CommunityFixture> {
   await runMigrations(url);
   const pool = new pg.Pool({ connectionString: url });
   const db = drizzle(pool);
-  const organizations = organizationsOn(db, DEFAULT_ROLES);
+  const organizations = organizationsOn(db);
   const org = genId("organization");
   const elsewhere = genId("organization");
   const run = genId("user").slice(-8).toLowerCase();

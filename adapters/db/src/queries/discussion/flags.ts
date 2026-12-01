@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import type { FileUrls, SignedFileUrls } from "@headless-lms/core/assets";
 import type { CommunityScope, FlagsPage, FlagsQueries } from "@headless-lms/core/discussion";
 import type { OrgRoleSet } from "@headless-lms/core/organizations";
@@ -142,8 +142,7 @@ export class DrizzleFlagsQueries implements FlagsQueries {
     const defaults = this.ports.roles.defaults;
     const orgId = sql`${scope.orgId}`;
     const community = sql`${communityId}`;
-    const badgeOf = (orgUserId: ReturnType<typeof sql>) =>
-      badgeJson(defaults, orgId, orgUserId, community);
+    const badgeOf = (orgUserId: SQL) => badgeJson(defaults, orgId, orgUserId, community);
     const result = await this.db.execute<FlagRecord>(sql`
       with flag as (
         select 'post'::text as type, pf.id, pf.org_user_id as reporter_id, pf.reason,
