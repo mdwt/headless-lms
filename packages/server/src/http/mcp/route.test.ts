@@ -182,6 +182,28 @@ describe('POST /mcp tool list', () => {
     expect(await listed(granted([], 'member'))).toEqual(['read_x', 'write_x', 'delete_x']);
   });
 
+  it('tells the client that every tool is listed and each call is checked', async () => {
+    const server = await build(granted([], 'member'));
+    const res = await server.inject({
+      method: 'POST',
+      url: '/mcp',
+      headers: legacyHeaders,
+      payload: {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: {
+          protocolVersion: '2025-11-25',
+          capabilities: {},
+          clientInfo: { name: 'probe', version: '1' },
+        },
+      },
+    });
+    const { instructions } = parseSse(res.body).result as { instructions: string };
+    expect(instructions).toContain('Every connection sees every tool');
+    expect(instructions).not.toContain('only see the tools');
+  });
+
   it('runs a tool', async () => {
     ran.length = 0;
     const server = await build(granted(['roles:read']));
