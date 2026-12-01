@@ -11,6 +11,7 @@ import type {
   ContentType,
   Course,
   CourseSettings,
+  CourseStatus,
   CourseView,
   DigestSchedule,
   DmSettings,
@@ -59,7 +60,7 @@ import type {
 } from './types.js';
 import type { Actor } from '../shared/actor.js';
 import type { OutboxAppender, UnitOfWork } from '../shared/ports.js';
-import type { SubjectRef } from '../types/index.js';
+import type { JsonValue, SubjectRef } from '../types/index.js';
 
 export interface ContentService
   extends
@@ -182,6 +183,13 @@ export interface CommunitiesService extends CommunityReader {
   ): Promise<SpaceView>;
 }
 
+export interface ActivityCourseStructure {
+  courseId: string;
+  courseStatus: CourseStatus;
+  completion: JsonValue | null;
+  modules: { id: string; activityIds: string[] }[];
+}
+
 export interface CourseManagementService {
   listCourses(query: ListCoursesQuery, actor: Actor): Promise<Page<CourseView>>;
   listContent(query: ListContentQuery, actor: Actor): Promise<Page<ContentListItem>>;
@@ -215,6 +223,10 @@ export interface CourseManagementService {
   ): Promise<Activity[]>;
   listCourseActivityAssets(courseId: string, actor: Actor): Promise<ActivityAsset[]>;
   getActivity(activityId: string, actor: Actor): Promise<Activity | null>;
+  findActivityCourseStructure(
+    activityId: string,
+    actor: Actor,
+  ): Promise<ActivityCourseStructure | null>;
   getModule(moduleId: string, actor: Actor): Promise<Module | null>;
   reorderModules(courseId: string, orderedIds: string[], actor: Actor): Promise<Module[]>;
   createModule(courseId: string, title: string, actor: Actor): Promise<Module[]>;

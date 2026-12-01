@@ -5,6 +5,7 @@ export { ContentItemTitles, activityTitle } from './titles.js';
 export { eventSight, type EventSight } from './event-sight.js';
 export { contentJobs, EVENT_LEADS, EVENT_STARTING_SOON_JOB } from './jobs.js';
 export type {
+  ActivityCourseStructure,
   BundlesService,
   CommunitiesService,
   CommunityDigest,

@@ -28,6 +28,7 @@ import type {
   SpaceView,
 } from './model.js';
 import type {
+  ActivityCourseStructure,
   BundlesService,
   CommunitiesService,
   CommunityDigest,
@@ -80,7 +81,7 @@ import {
 } from '../shared/errors.js';
 import { noopLogger } from '../shared/logger.js';
 import { spaceSettingsDefaults } from '../types/schemas/content.js';
-import type { EventMetadata, Permission } from '../types/index.js';
+import type { EventMetadata, JsonValue, Permission } from '../types/index.js';
 
 /** URL-safe slug derived from a title. Domain rule owned by the service. */
 function slugify(title: string): string {
@@ -103,6 +104,10 @@ export type ContentServiceParams = {
 
 function isPublishedActivity(settings: unknown): boolean {
   return (settings as { published?: unknown } | null)?.published !== false;
+}
+
+function completionSetting(settings: unknown): JsonValue | null {
+  return (settings as { completion?: JsonValue } | null)?.completion ?? null;
 }
 
 function actorMetadata(actor: Actor): { actorId: string } {
@@ -686,6 +691,39 @@ export class ContentService
       this.require(actor, 'courses:read', activity.courseId);
     }
     return activity;
+  }
+  async findActivityCourseStructure(
+    activityId: string,
+    actor: Actor,
+  ): Promise<ActivityCourseStructure | null> {
+    const orgId = actor.orgId;
+    const [activity] = await this.repo.listActivities(orgId, { ids: [activityId] }, [
+      'published',
+      'completion',
+    ]);
+    if (!activity || !isPublishedActivity(activity.settings)) {
+      return null;
+    }
+    const courseId = activity.courseId;
+    this.require(actor, 'courses:read', courseId);
+    const [course, modules, activities] = await Promise.all([
+      this.repo.findCourseById(orgId, courseId),
+      this.repo.listCourseModules(orgId, courseId),
+      this.repo.listActivitiesForCourse(orgId, courseId, ['published']),
+    ]);
+    if (!course) {
+      return null;
+    }
+    const published = activities.filter((one) => isPublishedActivity(one.settings));
+    return {
+      courseId,
+      courseStatus: course.status,
+      completion: completionSetting(activity.settings),
+      modules: modules.map((module) => ({
+        id: module.id,
+        activityIds: published.filter((one) => one.moduleId === module.id).map((one) => one.id),
+      })),
+    };
   }
   async getModule(moduleId: string, actor: Actor): Promise<Module | null> {
     const module = await this.repo.findModule(actor.orgId, moduleId);
