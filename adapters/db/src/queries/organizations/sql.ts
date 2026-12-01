@@ -49,7 +49,7 @@ export function personCtes(orgId: string): SQL {
   ),
   person as (
     select ou.id, ou.status,
-      case when ou.status = 'active' then ou.created_at end as joined_at,
+      case when ou.status = 'active' then ou.updated_at end as joined_at,
       case when ou.status = 'active' then u.first_name end as first_name,
       case when ou.status = 'active' then u.last_name end as last_name,
       case when ou.status = 'active' then up.display_name end as display_name,

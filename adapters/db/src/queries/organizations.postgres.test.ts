@@ -53,6 +53,8 @@ describe.skipIf(!url)("organizations queries on Postgres", () => {
   const fileUrls = createFileUrls((key) => `https://cdn.test/${key}`);
   let owner: string;
 
+  const invitedBefore = "2025-12-01T09:00:00Z";
+
   async function person(
     orgId: string,
     orgUserId: string,
@@ -67,8 +69,8 @@ describe.skipIf(!url)("organizations queries on Postgres", () => {
       [userId, `ba_${userId}`, emailOf(name), names[0], names[1]],
     );
     await pool.query(
-      "insert into org_users (org_id, id, user_id, status, created_at) values ($1, $2, $3, $4, $5)",
-      [orgId, orgUserId, userId, status, joinedAt],
+      "insert into org_users (org_id, id, user_id, status, created_at, updated_at) values ($1, $2, $3, $4, $5, $6)",
+      [orgId, orgUserId, userId, status, invitedBefore, joinedAt],
     );
     return userId;
   }
@@ -390,6 +392,13 @@ describe.skipIf(!url)("organizations queries on Postgres", () => {
           entitlementCount: 1,
         }),
       ]);
+    });
+
+    it("gives the time a person became active as joinedAt, not the time they were added", async () => {
+      const page = await list({ search: emailOf("james") });
+
+      expect(page.rows[0]?.joinedAt).toEqual(new Date("2026-01-02T09:00:00Z"));
+      expect(page.rows[0]?.joinedAt).not.toEqual(new Date(invitedBefore));
     });
 
     it("keeps an active person's org role while an invite to change it is pending", async () => {

@@ -189,7 +189,9 @@ export const personListItemSchema = z
     joinedAt: z.coerce
       .date()
       .nullable()
-      .describe('When the person joined the organization. Null for an invited person.'),
+      .describe(
+        'When the person became active in the organization: when they accepted their invite, or when they were added already active. Null for an invited person.',
+      ),
     invitedAt: z.coerce
       .date()
       .nullable()
