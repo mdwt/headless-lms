@@ -108,12 +108,6 @@ describe('member event routes', () => {
         payload: { orgUserId: 'ou_emma' },
       },
       { method: 'DELETE' as const, url: '/api/events/crs_1/attendees/ou_emma' },
-      {
-        method: 'POST' as const,
-        url: '/api/member/events/crs_1/attendees',
-        payload: { orgUserId: 'ou_emma' },
-      },
-      { method: 'DELETE' as const, url: '/api/member/events/crs_1/attendees/ou_emma' },
       { method: 'POST' as const, url: '/api/member/events/crs_1/register' },
       { method: 'POST' as const, url: '/api/member/events/crs_1/unregister' },
     ];
@@ -127,7 +121,7 @@ describe('member event routes', () => {
     ] as unknown as [{ contentType?: string }][]) {
       expect(input.contentType).toBe('event');
     }
-    expect(entitlements.grant).toHaveBeenCalledTimes(3);
-    expect(entitlements.revoke).toHaveBeenCalledTimes(3);
+    expect(entitlements.grant).toHaveBeenCalledTimes(2);
+    expect(entitlements.revoke).toHaveBeenCalledTimes(2);
   });
 });

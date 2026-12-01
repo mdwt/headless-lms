@@ -29,24 +29,14 @@ import type {
   AddEventAssetResponses,
   AddEventAttendeeErrors,
   AddEventAttendeeResponses,
-  AddMemberEventAssetErrors,
-  AddMemberEventAssetResponses,
-  AddMemberEventAttendeeErrors,
-  AddMemberEventAttendeeResponses,
   AddSpaceLinkErrors,
   AddSpaceLinkResponses,
-  AddSpaceMemberErrors,
-  AddSpaceMemberResponses,
   ApproveCommunityPostErrors,
   ApproveCommunityPostResponses,
   ApproveCommunitySpaceRequestErrors,
   ApproveCommunitySpaceRequestResponses,
   ApproveMemberCommentErrors,
   ApproveMemberCommentResponses,
-  ApprovePostErrors,
-  ApprovePostResponses,
-  ApproveSpaceRequestErrors,
-  ApproveSpaceRequestResponses,
   AssignRoleErrors,
   AssignRoleResponses,
   BlockMemberErrors,
@@ -59,8 +49,6 @@ import type {
   CancelEventResponses,
   CancelInviteErrors,
   CancelInviteResponses,
-  CancelMemberEventErrors,
-  CancelMemberEventResponses,
   ClearCommentReactionErrors,
   ClearCommentReactionResponses,
   ClearMessageReactionErrors,
@@ -95,8 +83,6 @@ import type {
   CreateEventResponses,
   CreateInviteErrors,
   CreateInviteResponses,
-  CreateMemberEventErrors,
-  CreateMemberEventResponses,
   CreateModuleErrors,
   CreateModuleResponses,
   CreateOrganizationErrors,
@@ -117,8 +103,6 @@ import type {
   CreateWebhookResponses,
   DeclineCommunitySpaceRequestErrors,
   DeclineCommunitySpaceRequestResponses,
-  DeclineSpaceRequestErrors,
-  DeclineSpaceRequestResponses,
   DeleteActivityErrors,
   DeleteActivityResponses,
   DeleteApiKeyErrors,
@@ -143,8 +127,6 @@ import type {
   DeleteDownloadResponses,
   DeleteEventErrors,
   DeleteEventResponses,
-  DeleteMemberEventErrors,
-  DeleteMemberEventResponses,
   DeleteMemberUploadErrors,
   DeleteMemberUploadResponses,
   DeleteModuleErrors,
@@ -235,8 +217,6 @@ import type {
   GetMemberEventResponses,
   GetMemberFeedErrors,
   GetMemberFeedResponses,
-  GetMemberMessageQueueErrors,
-  GetMemberMessageQueueResponses,
   GetMemberNotificationErrors,
   GetMemberNotificationResponses,
   GetMemberNotificationSettingsErrors,
@@ -268,8 +248,6 @@ import type {
   GetSpaceErrors,
   GetSpaceFeedErrors,
   GetSpaceFeedResponses,
-  GetSpaceQueueErrors,
-  GetSpaceQueueResponses,
   GetSpaceResponses,
   GetStudentAnalyticsErrors,
   GetStudentAnalyticsResponses,
@@ -283,8 +261,6 @@ import type {
   GrantEntitlementResponses,
   InviteCommunitySpaceMemberErrors,
   InviteCommunitySpaceMemberResponses,
-  InviteSpaceMemberErrors,
-  InviteSpaceMemberResponses,
   InvokeConnectionActionErrors,
   InvokeConnectionActionResponses,
   JsonValueInput,
@@ -370,10 +346,6 @@ import type {
   ListMemberDevicesResponses,
   ListMemberDownloadsErrors,
   ListMemberDownloadsResponses,
-  ListMemberEventAssetsErrors,
-  ListMemberEventAssetsResponses,
-  ListMemberEventAttendeesErrors,
-  ListMemberEventAttendeesResponses,
   ListMemberEventsErrors,
   ListMemberEventsResponses,
   ListMemberModulesErrors,
@@ -398,16 +370,12 @@ import type {
   ListRolesOnErrors,
   ListRolesOnResponses,
   ListRolesResponses,
-  ListSpaceMembersErrors,
-  ListSpaceMembersResponses,
   ListStudentsErrors,
   ListStudentsResponses,
   ListTeamErrors,
   ListTeamResponses,
   ListWebhooksErrors,
   ListWebhooksResponses,
-  LockChatErrors,
-  LockChatResponses,
   LockCommunityChatErrors,
   LockCommunityChatResponses,
   MarkAllMemberNotificationsReadErrors,
@@ -454,32 +422,20 @@ import type {
   RemoveEventAttendeeResponses,
   RemoveMemberDeviceErrors,
   RemoveMemberDeviceResponses,
-  RemoveMemberEventAssetErrors,
-  RemoveMemberEventAssetResponses,
-  RemoveMemberEventAttendeeErrors,
-  RemoveMemberEventAttendeeResponses,
   RemovePersonErrors,
   RemovePersonResponses,
-  RemovePostErrors,
-  RemovePostResponses,
   RemoveSpaceLinkErrors,
   RemoveSpaceLinkResponses,
-  RemoveSpaceMemberErrors,
-  RemoveSpaceMemberResponses,
   RenameDownloadAssetErrors,
   RenameDownloadAssetResponses,
   RenameEventAssetErrors,
   RenameEventAssetResponses,
-  RenameMemberEventAssetErrors,
-  RenameMemberEventAssetResponses,
   ReorderActivitiesErrors,
   ReorderActivitiesResponses,
   ReorderDownloadAssetsErrors,
   ReorderDownloadAssetsResponses,
   ReorderEventAssetsErrors,
   ReorderEventAssetsResponses,
-  ReorderMemberEventAssetsErrors,
-  ReorderMemberEventAssetsResponses,
   ReorderModulesErrors,
   ReorderModulesResponses,
   ReorderSpaceLinksErrors,
@@ -520,18 +476,12 @@ import type {
   ResolveCommunityMessageFlagsResponses,
   ResolveCommunityPostFlagsErrors,
   ResolveCommunityPostFlagsResponses,
-  ResolveMessageFlagsErrors,
-  ResolveMessageFlagsResponses,
-  ResolvePostFlagsErrors,
-  ResolvePostFlagsResponses,
   RestoreCommunityCommentErrors,
   RestoreCommunityCommentResponses,
   RestoreCommunityPostErrors,
   RestoreCommunityPostResponses,
   RestoreMemberCommentErrors,
   RestoreMemberCommentResponses,
-  RestorePostErrors,
-  RestorePostResponses,
   RevokeConnectedAppErrors,
   RevokeConnectedAppResponses,
   RevokeEntitlementErrors,
@@ -583,8 +533,6 @@ import type {
   UnblockMemberResponses,
   UnbookmarkPostErrors,
   UnbookmarkPostResponses,
-  UnlockChatErrors,
-  UnlockChatResponses,
   UnlockCommunityChatErrors,
   UnlockCommunityChatResponses,
   UnpinPostErrors,
@@ -611,8 +559,6 @@ import type {
   UpdateDownloadResponses,
   UpdateEventErrors,
   UpdateEventResponses,
-  UpdateMemberEventErrors,
-  UpdateMemberEventResponses,
   UpdateMemberProfileErrors,
   UpdateMemberProfileResponses,
   UpdateModuleErrors,
@@ -5797,89 +5743,6 @@ export class Communities {
   }
 
   /**
-   * List the members of a space
-   *
-   * For anyone who can open the space. Members see the active members; holders of `communities:moderate` on the community also see open requests and invitations. Who opens every space holds no place, and is left out.
-   */
-  public static listSpaceMembers<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      spaceId: string;
-      page?: number;
-      pageSize?: number;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ListSpaceMembersResponses, ListSpaceMembersErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "spaceId" },
-            { in: "query", key: "page" },
-            { in: "query", key: "pageSize" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).get<
-      ListSpaceMembersResponses,
-      ListSpaceMembersErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/communities/{communityId}/spaces/{spaceId}/members",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Add a person to a space you moderate
-   *
-   * Requires `communities:moderate`. On the community, as its member. Places another member straight into the space, with no request or invitation. 403 when the person opens every space; 409 when the space is open to all members, the person is already placed, or the space is full.
-   */
-  public static addSpaceMember<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      spaceId: string;
-      orgUserId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<AddSpaceMemberResponses, AddSpaceMemberErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "spaceId" },
-            { in: "body", key: "orgUserId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      AddSpaceMemberResponses,
-      AddSpaceMemberErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/communities/{communityId}/spaces/{spaceId}/members",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
    * Ask to join a space
    *
    * For a member of the community who does not open every space. Opens a request on a `by_request` space for a moderator to approve. 409 when the space is not `by_request` or you are already placed in it.
@@ -5921,49 +5784,6 @@ export class Communities {
   }
 
   /**
-   * Invite a person into a space you moderate
-   *
-   * Requires `communities:moderate`. On the community, as its member. Invites another member into a `by_invite` space; they join when they accept. 403 when the person opens every space or is not a member of the community; 409 when the space is not invite-only or the person is already placed.
-   */
-  public static inviteSpaceMember<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      spaceId: string;
-      orgUserId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<InviteSpaceMemberResponses, InviteSpaceMemberErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "spaceId" },
-            { in: "body", key: "orgUserId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      InviteSpaceMemberResponses,
-      InviteSpaceMemberErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/communities/{communityId}/spaces/{spaceId}/invites",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
    * Accept your invitation to a space
    *
    * For a member of the community who does not open every space. Makes you an active member. 409 when you have no open invitation, are already a member, or the space is full.
@@ -5994,82 +5814,6 @@ export class Communities {
     >({
       responseStyle: "data",
       url: "/api/member/communities/{communityId}/spaces/{spaceId}/accept",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Approve a person's request to join a space you moderate
-   *
-   * Requires `communities:moderate`. On the community, as its member. Makes the requester an active member. 404 when the person has no open request; 409 when the space is full or they are already a member.
-   */
-  public static approveSpaceRequest<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      spaceId: string;
-      orgUserId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ApproveSpaceRequestResponses, ApproveSpaceRequestErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "spaceId" },
-            { in: "path", key: "orgUserId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      ApproveSpaceRequestResponses,
-      ApproveSpaceRequestErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/communities/{communityId}/spaces/{spaceId}/members/{orgUserId}/approve",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Decline a person's request to join a space you moderate
-   *
-   * Requires `communities:moderate`. On the community, as its member. Closes the open request. 404 when the person has no open request; 409 when they are already a member.
-   */
-  public static declineSpaceRequest<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      spaceId: string;
-      orgUserId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<DeclineSpaceRequestResponses, DeclineSpaceRequestErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "spaceId" },
-            { in: "path", key: "orgUserId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      DeclineSpaceRequestResponses,
-      DeclineSpaceRequestErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/communities/{communityId}/spaces/{spaceId}/members/{orgUserId}/decline",
       ...options,
       ...params,
     });
@@ -6142,44 +5886,6 @@ export class Communities {
     >({
       responseStyle: "data",
       url: "/api/member/communities/{communityId}/spaces/{spaceId}/departure",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Remove a person from a space you moderate
-   *
-   * Requires `communities:moderate`. On the community, as its member. Revokes the placement, whether it is a membership, a request or an invitation. 409 when the space is open to all members or the placement is already revoked.
-   */
-  public static removeSpaceMember<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      spaceId: string;
-      orgUserId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<RemoveSpaceMemberResponses, RemoveSpaceMemberErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "spaceId" },
-            { in: "path", key: "orgUserId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      RemoveSpaceMemberResponses,
-      RemoveSpaceMemberErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/communities/{communityId}/spaces/{spaceId}/members/{orgUserId}/remove",
       ...options,
       ...params,
     });
@@ -6945,130 +6651,6 @@ export class Events {
   }
 
   /**
-   * Create an event from the member app
-   *
-   * Requires `events:write`. The event starts as a draft. 400 when it ends before it starts.
-   */
-  public static createMemberEvent<ThrowOnError extends boolean = false>(
-    parameters: {
-      title: string;
-      description?: string;
-      startsAt: string;
-      endsAt: string;
-      timeZone: string;
-      location?: {
-        /**
-         * Where the event takes place in person
-         */
-        venue: {
-          name: string;
-          address: {
-            line1: string | null;
-            line2: string | null;
-            city: string | null;
-            region: string | null;
-            postalCode: string | null;
-            /**
-             * An ISO 3166-1 alpha-2 code, such as `GB`
-             */
-            country: string | null;
-          } | null;
-        } | null;
-        /**
-         * How to join online
-         */
-        online: {
-          /**
-           * The meeting link, `http` or `https`
-           */
-          url: string;
-          /**
-           * Such as a passcode or a dial-in number
-           */
-          details: string | null;
-        } | null;
-      };
-      settings?: {
-        /**
-         * `public`: members register themselves. `private`: by grant only
-         */
-        type?: "public" | "private";
-        /**
-         * The most attendees the event takes; null means no limit
-         */
-        capacity?: number | null;
-        /**
-         * When false, no notifications are sent for the event
-         */
-        notifications?: boolean;
-        /**
-         * When true, attendees get the recording after the end
-         */
-        replay?: boolean;
-      };
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<CreateMemberEventResponses, CreateMemberEventErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "body", key: "title" },
-            { in: "body", key: "description" },
-            { in: "body", key: "startsAt" },
-            { in: "body", key: "endsAt" },
-            { in: "body", key: "timeZone" },
-            { in: "body", key: "location" },
-            { in: "body", key: "settings" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      CreateMemberEventResponses,
-      CreateMemberEventErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/events",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Delete an event you can delete
-   *
-   * Requires `events:delete`. Its attendees lose it; its library files survive.
-   */
-  public static deleteMemberEvent<ThrowOnError extends boolean = false>(
-    parameters: {
-      eventId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<DeleteMemberEventResponses, DeleteMemberEventErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "eventId" }] }]);
-    return (options?.client ?? client).delete<
-      DeleteMemberEventResponses,
-      DeleteMemberEventErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/events/{eventId}",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
    * Get an event, with what you can do with it
    *
    * With `events:read` on the event or the org: the event in any status. As an attendee, directly or through a bundle: the published or canceled event, with the recording after the end when replay is on. Otherwise a published `public` event without its location, files and recording. 404 for anything else.
@@ -7094,122 +6676,6 @@ export class Events {
   }
 
   /**
-   * Update an event you run
-   *
-   * Requires `events:write`. Changes only the fields sent; `status` publishes or unpublishes it. `thumbnailAssetId` must be a ready library image (409 `conflict` otherwise); null clears it. A file it does not already use must be uploaded for it, or the caller needs `media:read` (403 otherwise). 409 `canceled` when the event is canceled.
-   */
-  public static updateMemberEvent<ThrowOnError extends boolean = false>(
-    parameters: {
-      eventId: string;
-      title?: string;
-      description?: string;
-      startsAt?: string;
-      endsAt?: string;
-      timeZone?: string;
-      location?: {
-        /**
-         * Where the event takes place in person
-         */
-        venue: {
-          name: string;
-          address: {
-            line1: string | null;
-            line2: string | null;
-            city: string | null;
-            region: string | null;
-            postalCode: string | null;
-            /**
-             * An ISO 3166-1 alpha-2 code, such as `GB`
-             */
-            country: string | null;
-          } | null;
-        } | null;
-        /**
-         * How to join online
-         */
-        online: {
-          /**
-           * The meeting link, `http` or `https`
-           */
-          url: string;
-          /**
-           * Such as a passcode or a dial-in number
-           */
-          details: string | null;
-        } | null;
-      };
-      thumbnailAssetId?: string | null;
-      recording?: {
-        /**
-         * Where the recording is, `http` or `https`
-         */
-        url: string;
-        /**
-         * Such as a passcode
-         */
-        details: string | null;
-      } | null;
-      status?: "draft" | "published";
-      settings?: {
-        /**
-         * `public`: members register themselves. `private`: by grant only
-         */
-        type?: "public" | "private";
-        /**
-         * The most attendees the event takes; null means no limit
-         */
-        capacity?: number | null;
-        /**
-         * When false, no notifications are sent for the event
-         */
-        notifications?: boolean;
-        /**
-         * When true, attendees get the recording after the end
-         */
-        replay?: boolean;
-      };
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<UpdateMemberEventResponses, UpdateMemberEventErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "eventId" },
-            { in: "body", key: "title" },
-            { in: "body", key: "description" },
-            { in: "body", key: "startsAt" },
-            { in: "body", key: "endsAt" },
-            { in: "body", key: "timeZone" },
-            { in: "body", key: "location" },
-            { in: "body", key: "thumbnailAssetId" },
-            { in: "body", key: "recording" },
-            { in: "body", key: "status" },
-            { in: "body", key: "settings" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).patch<
-      UpdateMemberEventResponses,
-      UpdateMemberEventErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/events/{eventId}",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
    * Download an event as a calendar file
    *
    * An iCalendar file with the title, the times and the event page. The location and the meeting link are included when the event read returns them. 404 when the event read does.
@@ -7231,328 +6697,6 @@ export class Events {
       url: "/api/member/events/{eventId}/calendar",
       ...options,
       ...params,
-    });
-  }
-
-  /**
-   * List the attendees of an event you run
-   *
-   * Requires `events:read`. On the event or the org. The people attending, directly or through a bundle, by grant date. `source` is `bundle` for someone who attends only through a bundle.
-   */
-  public static listMemberEventAttendees<ThrowOnError extends boolean = false>(
-    parameters: {
-      eventId: string;
-      page?: number;
-      pageSize?: number;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    ListMemberEventAttendeesResponses,
-    ListMemberEventAttendeesErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "eventId" },
-            { in: "query", key: "page" },
-            { in: "query", key: "pageSize" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).get<
-      ListMemberEventAttendeesResponses,
-      ListMemberEventAttendeesErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/events/{eventId}/attendees",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Add an attendee to an event you run
-   *
-   * Requires `access:write`, or `events:write` on the event or the org. Grants the event to the person, with source `manual`. Adding someone who already attends changes nothing. 404 when the event or the person does not exist; 409 `not_published`, `ended` or `full`.
-   */
-  public static addMemberEventAttendee<ThrowOnError extends boolean = false>(
-    parameters: {
-      eventId: string;
-      orgUserId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    AddMemberEventAttendeeResponses,
-    AddMemberEventAttendeeErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "eventId" },
-            { in: "body", key: "orgUserId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      AddMemberEventAttendeeResponses,
-      AddMemberEventAttendeeErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/events/{eventId}/attendees",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Cancel an event you run
-   *
-   * Requires `events:write`. Canceling is final. 409 `canceled` when it is already canceled.
-   */
-  public static cancelMemberEvent<ThrowOnError extends boolean = false>(
-    parameters: {
-      eventId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<CancelMemberEventResponses, CancelMemberEventErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "eventId" }] }]);
-    return (options?.client ?? client).post<
-      CancelMemberEventResponses,
-      CancelMemberEventErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/events/{eventId}/cancel",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * List the files of an event you run, in order
-   *
-   * Requires `events:read`.
-   */
-  public static listMemberEventAssets<ThrowOnError extends boolean = false>(
-    parameters: {
-      eventId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    ListMemberEventAssetsResponses,
-    ListMemberEventAssetsErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "eventId" }] }]);
-    return (options?.client ?? client).get<
-      ListMemberEventAssetsResponses,
-      ListMemberEventAssetsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/events/{eventId}/assets",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Attach a file to an event you run
-   *
-   * Requires `events:write`. Added last. 409 when the file is not a ready library file or is already attached. A file not uploaded for the event needs `media:read` (403 otherwise). Returns the event's files.
-   */
-  public static addMemberEventAsset<ThrowOnError extends boolean = false>(
-    parameters: {
-      eventId: string;
-      assetId: string;
-      displayName?: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<AddMemberEventAssetResponses, AddMemberEventAssetErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "eventId" },
-            { in: "body", key: "assetId" },
-            { in: "body", key: "displayName" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      AddMemberEventAssetResponses,
-      AddMemberEventAssetErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/events/{eventId}/assets",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Reorder the files of an event you run
-   *
-   * Requires `events:write`. Send every attached file id exactly once (409 otherwise). Returns the event's files.
-   */
-  public static reorderMemberEventAssets<ThrowOnError extends boolean = false>(
-    parameters: {
-      eventId: string;
-      assetIds: Array<string>;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    ReorderMemberEventAssetsResponses,
-    ReorderMemberEventAssetsErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "eventId" },
-            { in: "body", key: "assetIds" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).put<
-      ReorderMemberEventAssetsResponses,
-      ReorderMemberEventAssetsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/events/{eventId}/assets/order",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Remove a file from an event you run
-   *
-   * Requires `events:write`. The library file itself survives. Returns the event's files.
-   */
-  public static removeMemberEventAsset<ThrowOnError extends boolean = false>(
-    parameters: {
-      eventId: string;
-      assetId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    RemoveMemberEventAssetResponses,
-    RemoveMemberEventAssetErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "eventId" },
-            { in: "path", key: "assetId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).delete<
-      RemoveMemberEventAssetResponses,
-      RemoveMemberEventAssetErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/events/{eventId}/assets/{assetId}",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Set a file's display name within an event you run
-   *
-   * Requires `events:write`. Null falls back to the filename. Returns the event's files.
-   */
-  public static renameMemberEventAsset<ThrowOnError extends boolean = false>(
-    parameters: {
-      eventId: string;
-      assetId: string;
-      displayName: string | null;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    RenameMemberEventAssetResponses,
-    RenameMemberEventAssetErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "eventId" },
-            { in: "path", key: "assetId" },
-            { in: "body", key: "displayName" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).patch<
-      RenameMemberEventAssetResponses,
-      RenameMemberEventAssetErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/events/{eventId}/assets/{assetId}",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
     });
   }
 
@@ -7606,47 +6750,6 @@ export class Events {
     >({
       responseStyle: "data",
       url: "/api/member/events/{eventId}/unregister",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Remove an attendee from an event you run
-   *
-   * Requires `access:write`, or `events:write` on the event or the org. Revokes the person's direct grant to the event. 404 when they have no direct active grant; someone who attends only through a bundle has none.
-   */
-  public static removeMemberEventAttendee<ThrowOnError extends boolean = false>(
-    parameters: {
-      eventId: string;
-      orgUserId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    RemoveMemberEventAttendeeResponses,
-    RemoveMemberEventAttendeeErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "eventId" },
-            { in: "path", key: "orgUserId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).delete<
-      RemoveMemberEventAttendeeResponses,
-      RemoveMemberEventAttendeeErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/events/{eventId}/attendees/{orgUserId}",
       ...options,
       ...params,
     });
@@ -7880,42 +6983,6 @@ export class Posts {
   }
 
   /**
-   * The moderation queue of a space you moderate
-   *
-   * For a moderator who can open the space. Posts awaiting review, and the open flags on posts and on comments in the space. Each list holds at most the 100 oldest entries: pending posts by creation, flags by when they were raised; working the queue brings in the next ones.
-   */
-  public static getSpaceQueue<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      spaceId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetSpaceQueueResponses, GetSpaceQueueErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "spaceId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).get<
-      GetSpaceQueueResponses,
-      GetSpaceQueueErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/communities/{communityId}/spaces/{spaceId}/queue",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
    * Create a post
    *
    * For anyone who can open the space. `mode` decides the status: `draft`, `scheduled`, or on `submit` `published`, or `pending` when the space requires review and you do not hold `communities:moderate` on the community. 409 when the space has topics and none is given. 400 when a schedule is missing or in the past. 503 when a scheduled post could not be timed; the post is then kept as a draft, and `details.postId` names it, so open that draft instead of creating the post again.
@@ -8125,81 +7192,6 @@ export class Posts {
     >({
       responseStyle: "data",
       url: "/api/member/posts/{postId}/unschedule",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Publish a post that awaits review in a space you moderate
-   *
-   * For a moderator who can open the space. 409 when the post is not awaiting review.
-   */
-  public static approvePost<ThrowOnError extends boolean = false>(
-    parameters: {
-      postId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ApprovePostResponses, ApprovePostErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "postId" }] }]);
-    return (options?.client ?? client).post<
-      ApprovePostResponses,
-      ApprovePostErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/posts/{postId}/approve",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Remove your post, or one in a space you moderate
-   *
-   * The author can remove their own post; anyone else needs `communities:moderate` on the community. Takes a published or pending post down; removing someone else's post resolves its open flags as `removed`. 409 when it is already removed or was never submitted.
-   */
-  public static removePost<ThrowOnError extends boolean = false>(
-    parameters: {
-      postId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<RemovePostResponses, RemovePostErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "postId" }] }]);
-    return (options?.client ?? client).post<
-      RemovePostResponses,
-      RemovePostErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/posts/{postId}/remove",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Restore a removed post in a space you moderate
-   *
-   * For a moderator who can open the space. 409 when the post is not removed.
-   */
-  public static restorePost<ThrowOnError extends boolean = false>(
-    parameters: {
-      postId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<RestorePostResponses, RestorePostErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "postId" }] }]);
-    return (options?.client ?? client).post<
-      RestorePostResponses,
-      RestorePostErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/posts/{postId}/restore",
       ...options,
       ...params,
     });
@@ -8558,47 +7550,6 @@ export class Posts {
   }
 
   /**
-   * Dismiss the open flags on a post in a space you moderate
-   *
-   * For a moderator who can open the space. Closes every open flag and leaves the post up.
-   */
-  public static resolvePostFlags<ThrowOnError extends boolean = false>(
-    parameters: {
-      postId: string;
-      resolution: "dismissed";
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ResolvePostFlagsResponses, ResolvePostFlagsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "postId" },
-            { in: "body", key: "resolution" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      ResolvePostFlagsResponses,
-      ResolvePostFlagsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/posts/{postId}/flags/resolve",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
    * Read a post's comments
    *
    * For anyone who can read the post. Pages by top-level comment, oldest first. Each page carries its top-level comments and all of their replies; `total` counts top-level comments.
@@ -8858,39 +7809,6 @@ export class Chats {
     >({
       responseStyle: "data",
       url: "/api/member/chats/{chatId}/typing",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Open message flags in a community you moderate
-   *
-   * Requires `communities:moderate`. Needed on the community, as a member of it. The messages in its chats with open flags, with the flags and the chat each is in. Holds at most the 100 oldest open flags; working the queue brings in the next ones.
-   */
-  public static getMemberMessageQueue<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    GetMemberMessageQueueResponses,
-    GetMemberMessageQueueErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams(
-      [parameters],
-      [{ args: [{ in: "path", key: "communityId" }] }],
-    );
-    return (options?.client ?? client).get<
-      GetMemberMessageQueueResponses,
-      GetMemberMessageQueueErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/communities/{communityId}/message-queue",
       ...options,
       ...params,
     });
@@ -9337,47 +8255,6 @@ export class Chats {
   }
 
   /**
-   * Dismiss the open flags on a message in a community you moderate
-   *
-   * For a moderator who is a member of the community. Closes every open flag and leaves the message up.
-   */
-  public static resolveMessageFlags<ThrowOnError extends boolean = false>(
-    parameters: {
-      messageId: string;
-      resolution: "dismissed";
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ResolveMessageFlagsResponses, ResolveMessageFlagsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "messageId" },
-            { in: "body", key: "resolution" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      ResolveMessageFlagsResponses,
-      ResolveMessageFlagsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/messages/{messageId}/flags/resolve",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
    * Mark a chat read up to a message
    *
    * For a participant. The message must be in the chat (404 otherwise).
@@ -9466,56 +8343,6 @@ export class Chats {
         ...options?.headers,
         ...params.headers,
       },
-    });
-  }
-
-  /**
-   * Lock a chat in a community you moderate
-   *
-   * For a moderator who is a member of the community. Nobody can send or edit messages until it is unlocked; its open message flags are resolved as `locked`. Locking a locked chat returns it unchanged.
-   */
-  public static lockChat<ThrowOnError extends boolean = false>(
-    parameters: {
-      chatId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<LockChatResponses, LockChatErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "chatId" }] }]);
-    return (options?.client ?? client).post<
-      LockChatResponses,
-      LockChatErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/chats/{chatId}/lock",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Unlock a chat in a community you moderate
-   *
-   * For a moderator who is a member of the community. Unlocking an unlocked chat returns it unchanged.
-   */
-  public static unlockChat<ThrowOnError extends boolean = false>(
-    parameters: {
-      chatId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<UnlockChatResponses, UnlockChatErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "chatId" }] }]);
-    return (options?.client ?? client).post<
-      UnlockChatResponses,
-      UnlockChatErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/chats/{chatId}/unlock",
-      ...options,
-      ...params,
     });
   }
 
