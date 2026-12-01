@@ -174,6 +174,8 @@ import type {
   GetCourseAnalyticsErrors,
   GetCourseAnalyticsResponses,
   GetCourseErrors,
+  GetCourseProgressErrors,
+  GetCourseProgressResponses,
   GetCourseResponses,
   GetDefaultNotificationCategoriesErrors,
   GetDefaultNotificationCategoriesResponses,
@@ -198,8 +200,6 @@ import type {
   GetMemberCommunityNotificationSettingsErrors,
   GetMemberCommunityNotificationSettingsResponses,
   GetMemberCourseErrors,
-  GetMemberCourseProgressErrors,
-  GetMemberCourseProgressResponses,
   GetMemberCourseResponses,
   GetMemberDirectChatErrors,
   GetMemberDirectChatResponses,
@@ -232,6 +232,8 @@ import type {
   GetOverviewErrors,
   GetOverviewResponses,
   GetPersonErrors,
+  GetPersonProgressErrors,
+  GetPersonProgressResponses,
   GetPersonResponses,
   GetPlatformOrganizationErrors,
   GetPlatformOrganizationResponses,
@@ -243,8 +245,6 @@ import type {
   GetSpaceFeedErrors,
   GetSpaceFeedResponses,
   GetSpaceResponses,
-  GetStudentAnalyticsErrors,
-  GetStudentAnalyticsResponses,
   GetWebhookErrors,
   GetWebhookResponses,
   GetWebhookSecretErrors,
@@ -4240,9 +4240,9 @@ export class Communities {
   }
 
   /**
-   * Analytics for a community
+   * A community's membership, activity and moderation figures
    *
-   * Requires `communities:read`. Membership, activity and moderation counts for one community.
+   * Requires `communities:read` on the community or the organization; 403 without it. Returns seven counts for one community: the people an active grant opens it to, the people who wrote a post, a comment or a chat message in the last 30 days, the chat messages ever sent, the flags ever raised and how many of them are resolved, the expired grants that open it, and the people with such an expired grant who can open it now through another grant. There is no filter and no sort. Per-post comment counts are on each post, not here. 404 when the organization has no community with that id.
    */
   public static getCommunityAnalytics<ThrowOnError extends boolean = false>(
     parameters: {
@@ -6472,7 +6472,7 @@ export class Events {
   /**
    * An event's attendance figures
    *
-   * Requires `events:read`. On the event or the org. The attendees now and by source, the capacity, the revoked direct grants, and the current direct grants by grant date before the start.
+   * Requires `events:read` on the event or the organization; 403 without it. Returns `attendees`, the people who can open the event now through an active grant to it or to a bundle that holds it; `bySource`, those people by how they got their place, as `source` reads on the attendee list; `revoked`, the grants to the event itself that are revoked; and `grantsOverTime`, the active grants to the event itself made before it starts, per UTC day, oldest first, days without a grant left out. The event's capacity is `settings.capacity` on the event and is not repeated here. There is no filter and no sort. 404 when the organization has no event with that id.
    */
   public static getEventAnalytics<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8297,28 +8297,73 @@ export class Progress {
   /**
    * Your progress in one course
    *
-   * For a member of the organization, derived from the course's current structure. 404 when the course is not published or you do not hold it.
+   * The caller's own progress in a course they can see. A caller who holds `courses:read` on the course sees it whatever its status, an unpublished course included; anyone else sees it only while it is published and an active grant opens it to them, through a grant to the course or to a bundle that holds it. Returns the course's published activities, how many the caller completed, the percentage, when they started, were last active and completed the course, and `activities`: one entry per published activity in course order, with its module, its status (`not-started`, `in-progress` or `completed`), its dates and the position the player last reported. Unpublished activities are left out of every figure. There is no filter and no sort. 403 when the session is for another organization than the one this domain serves. 404 when the organization has no course with that id, and when the caller cannot see it.
    */
-  public static getMemberCourseProgress<ThrowOnError extends boolean = false>(
+  public static getCourseProgress<ThrowOnError extends boolean = false>(
     parameters: {
       courseId: string;
     },
     options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    GetMemberCourseProgressResponses,
-    GetMemberCourseProgressErrors,
-    ThrowOnError,
-    "data"
-  > {
+  ): RequestResult<GetCourseProgressResponses, GetCourseProgressErrors, ThrowOnError, "data"> {
     const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "courseId" }] }]);
     return (options?.client ?? client).get<
-      GetMemberCourseProgressResponses,
-      GetMemberCourseProgressErrors,
+      GetCourseProgressResponses,
+      GetCourseProgressErrors,
       ThrowOnError,
       "data"
     >({
       responseStyle: "data",
       url: "/api/member/courses/{courseId}/progress",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * A course's enrollment, completion and per-activity figures
+   *
+   * Requires `progress:read` on the course or the organization; 403 without it. Returns the figures of one course over the people enrolled in it now: everyone an active grant opens the course to, through a grant to the course or to a bundle that holds it. `enrolled` counts them, `started` those who opened a published activity, `completed` those who completed the course, and `avgProgress` is the mean of their progress percentages. `activities` has one entry per published activity, in course order, with its title, its module and how many enrolled people opened and completed it. Unpublished activities are left out of every figure. There is no filter and no sort. 404 when the organization has no course with that id.
+   */
+  public static getCourseAnalytics<ThrowOnError extends boolean = false>(
+    parameters: {
+      id: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<GetCourseAnalyticsResponses, GetCourseAnalyticsErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
+    return (options?.client ?? client).get<
+      GetCourseAnalyticsResponses,
+      GetCourseAnalyticsErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/courses/{id}/analytics",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * A person's progress in each course they hold
+   *
+   * Requires `people:read` on the organization; 403 without it. Returns one row per course an active grant opens to the person, through a grant to the course or to a bundle that holds it, whatever the course's status: the course's id and title, its published activities, how many the person completed, the percentage, and when they started, were last active and completed the course. The rows are sorted by title, then by course id. `enrolled`, `started` and `completed` count those rows, and `avgProgress` is the mean of their percentages, the same figure as `avgProgress` on the person. Courses the person held only through an expired or revoked grant are left out. There is no filter and no paging. 404 when the organization has no person with that id.
+   */
+  public static getPersonProgress<ThrowOnError extends boolean = false>(
+    parameters: {
+      orgUserId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<GetPersonProgressResponses, GetPersonProgressErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "orgUserId" }] }]);
+    return (options?.client ?? client).get<
+      GetPersonProgressResponses,
+      GetPersonProgressErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/organizations/people/{orgUserId}/progress",
       ...options,
       ...params,
     });
@@ -9860,9 +9905,9 @@ export class Automations {
 
 export class Reporting {
   /**
-   * Back-office overview stats
+   * The organization's overview figures
    *
-   * Requires `analytics:read`.
+   * Requires `analytics:read` on the organization; 403 without it. Returns five counts over the whole organization: published courses, draft courses, people an active grant opens at least one content item to, active grants that expire within the next 14 days, and published events that have not ended. There is no filter and no sort.
    */
   public static getOverview<ThrowOnError extends boolean = false>(
     options?: Options<never, ThrowOnError>,
@@ -9876,31 +9921,6 @@ export class Reporting {
       responseStyle: "data",
       url: "/api/overview",
       ...options,
-    });
-  }
-
-  /**
-   * Completion and engagement stats for a course
-   *
-   * Requires `progress:read`.
-   */
-  public static getCourseAnalytics<ThrowOnError extends boolean = false>(
-    parameters: {
-      id: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetCourseAnalyticsResponses, GetCourseAnalyticsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
-    return (options?.client ?? client).get<
-      GetCourseAnalyticsResponses,
-      GetCourseAnalyticsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/courses/{id}/analytics",
-      ...options,
-      ...params,
     });
   }
 
@@ -9951,31 +9971,6 @@ export class Reporting {
     >({
       responseStyle: "data",
       url: "/api/courses/{courseId}/learners",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * A person's progress across courses
-   *
-   * Requires `people:read`. Per-course progress and completion.
-   */
-  public static getStudentAnalytics<ThrowOnError extends boolean = false>(
-    parameters: {
-      id: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetStudentAnalyticsResponses, GetStudentAnalyticsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
-    return (options?.client ?? client).get<
-      GetStudentAnalyticsResponses,
-      GetStudentAnalyticsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/students/{id}/analytics",
       ...options,
       ...params,
     });

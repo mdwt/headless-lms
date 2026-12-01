@@ -13541,11 +13541,11 @@
     "/api/communities/{communityId}/analytics": {
       "get": {
         "operationId": "getCommunityAnalytics",
-        "summary": "Analytics for a community",
+        "summary": "A community's membership, activity and moderation figures",
         "tags": [
           "Communities"
         ],
-        "description": "Requires `communities:read`. Membership, activity and moderation counts for one community.",
+        "description": "Requires `communities:read` on the community or the organization; 403 without it. Returns seven counts for one community: the people an active grant opens it to, the people who wrote a post, a comment or a chat message in the last 30 days, the chat messages ever sent, the flags ever raised and how many of them are resolved, the expired grants that open it, and the people with such an expired grant who can open it now through another grant. There is no filter and no sort. Per-post comment counts are on each post, not here. 404 when the organization has no community with that id.",
         "parameters": [
           {
             "schema": {
@@ -13564,89 +13564,57 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "communityId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
                     "memberCount": {
                       "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "People an active grant opens the community to now, through a grant to it or to a bundle that holds it. Each person counts once. Someone who reads the community through a role and holds no grant is not counted."
                     },
                     "activeMembers": {
                       "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "postsPerSpace": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "spaceId": {
-                            "type": "string"
-                          },
-                          "count": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          }
-                        },
-                        "required": [
-                          "spaceId",
-                          "count"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "commentsPerPost": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "postId": {
-                            "type": "string"
-                          },
-                          "count": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          }
-                        },
-                        "required": [
-                          "postId",
-                          "count"
-                        ],
-                        "additionalProperties": false
-                      }
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "People who wrote a post, a comment or a chat message in the community in the last 30 days, whatever its status now. Each person counts once."
                     },
                     "messagesSent": {
                       "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Messages ever sent in the community's chats, deleted ones included."
                     },
                     "flagsRaised": {
                       "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Flags ever raised on the community's posts, comments and chat messages, resolved or not."
                     },
                     "flagsResolved": {
                       "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Of those flags, the ones that are resolved."
                     },
                     "grantsLapsed": {
                       "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Grants that open the community, to it or to a bundle that holds it now, that are expired: not revoked and past `expiresAt`."
                     },
                     "grantsRenewed": {
                       "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "People who hold such an expired grant and can open the community now through another, active grant. Each person counts once."
                     }
                   },
                   "required": [
+                    "communityId",
                     "memberCount",
                     "activeMembers",
-                    "postsPerSpace",
-                    "commentsPerPost",
                     "messagesSent",
                     "flagsRaised",
                     "flagsResolved",
@@ -33202,7 +33170,7 @@
         "tags": [
           "Events"
         ],
-        "description": "Requires `events:read`. On the event or the org. The attendees now and by source, the capacity, the revoked direct grants, and the current direct grants by grant date before the start.",
+        "description": "Requires `events:read` on the event or the organization; 403 without it. Returns `attendees`, the people who can open the event now through an active grant to it or to a bundle that holds it; `bySource`, those people by how they got their place, as `source` reads on the attendee list; `revoked`, the grants to the event itself that are revoked; and `grantsOverTime`, the active grants to the event itself made before it starts, per UTC day, oldest first, days without a grant left out. The event's capacity is `settings.capacity` on the event and is not repeated here. There is no filter and no sort. 404 when the organization has no event with that id.",
         "parameters": [
           {
             "schema": {
@@ -33221,17 +33189,15 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "eventId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
                     "attendees": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "Attending now, directly or through a bundle"
-                    },
-                    "capacity": {
-                      "nullable": true,
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "description": "People who can open the event now, through an active grant to it or to a bundle that holds it. Each person counts once."
                     },
                     "bySource": {
                       "type": "object",
@@ -33239,22 +33205,26 @@
                         "self": {
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 9007199254740991
+                          "maximum": 9007199254740991,
+                          "description": "Registered themselves."
                         },
                         "manual": {
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 9007199254740991
+                          "maximum": 9007199254740991,
+                          "description": "Hold a grant to the event that is neither `self` nor `automation`, such as one staff or an integration made."
                         },
                         "automation": {
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 9007199254740991
+                          "maximum": 9007199254740991,
+                          "description": "Were granted the event by a workflow."
                         },
                         "bundle": {
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 9007199254740991
+                          "maximum": 9007199254740991,
+                          "description": "Attend only through a grant to a bundle that holds the event."
                         }
                       },
                       "required": [
@@ -33264,13 +33234,13 @@
                         "bundle"
                       ],
                       "additionalProperties": false,
-                      "description": "Attendees per source"
+                      "description": "The attendees by how they got their place, read as `source` on the attendee list. The four add up to `attendees`."
                     },
                     "revoked": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "Direct grants that are now revoked"
+                      "description": "Grants to the event itself that are revoked now. Bundle grants are not counted."
                     },
                     "grantsOverTime": {
                       "type": "array",
@@ -33278,12 +33248,14 @@
                         "type": "object",
                         "properties": {
                           "date": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "A calendar day in UTC, as `YYYY-MM-DD`."
                           },
                           "count": {
                             "type": "integer",
-                            "minimum": 0,
-                            "maximum": 9007199254740991
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "description": "The grants made on that day."
                           }
                         },
                         "required": [
@@ -33292,12 +33264,12 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "Current direct grants by grant date (UTC), before the start"
+                      "description": "The active grants to the event itself that were made before it starts, per day they were made or last made active again, oldest first. Days without a grant are left out, and bundle grants are not counted."
                     }
                   },
                   "required": [
+                    "eventId",
                     "attendees",
-                    "capacity",
                     "bySource",
                     "revoked",
                     "grantsOverTime"
@@ -56441,12 +56413,12 @@
     },
     "/api/member/courses/{courseId}/progress": {
       "get": {
-        "operationId": "getMemberCourseProgress",
+        "operationId": "getCourseProgress",
         "summary": "Your progress in one course",
         "tags": [
           "Progress"
         ],
-        "description": "For a member of the organization, derived from the course's current structure. 404 when the course is not published or you do not hold it.",
+        "description": "The caller's own progress in a course they can see. A caller who holds `courses:read` on the course sees it whatever its status, an unpublished course included; anyone else sees it only while it is published and an active grant opens it to them, through a grant to the course or to a bundle that holds it. Returns the course's published activities, how many the caller completed, the percentage, when they started, were last active and completed the course, and `activities`: one entry per published activity in course order, with its module, its status (`not-started`, `in-progress` or `completed`), its dates and the position the player last reported. Unpublished activities are left out of every figure. There is no filter and no sort. 403 when the session is for another organization than the one this domain serves. 404 when the organization has no course with that id, and when the caller cannot see it.",
         "parameters": [
           {
             "schema": {
@@ -56465,34 +56437,112 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "activities": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "type": "string",
-                        "enum": [
-                          "in-progress",
-                          "completed"
-                        ]
-                      }
+                    "courseId": {
+                      "type": "string",
+                      "minLength": 1
                     },
-                    "percent": {
+                    "totalActivities": {
                       "type": "integer",
                       "minimum": 0,
-                      "maximum": 100
+                      "maximum": 9007199254740991,
+                      "description": "Published activities in the course. Unpublished activities never count."
                     },
-                    "completed": {
-                      "type": "boolean"
+                    "completedActivities": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Published activities of the course the person completed."
                     },
-                    "positions": {
-                      "type": "object",
-                      "additionalProperties": {}
+                    "progress": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100,
+                      "description": "0 to 100: completed published activities over the total, rounded. 0 for a course with no published activity."
+                    },
+                    "startedAt": {
+                      "nullable": true,
+                      "description": "When the person first opened a published activity of the course. Null when they opened none.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "lastActivityAt": {
+                      "nullable": true,
+                      "description": "When the person's progress on a published activity of the course last changed. Null when they opened none.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "completedAt": {
+                      "nullable": true,
+                      "description": "When the person completed the course: the moment every activity published then was complete. Null until then. It stays when activities are published later.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "activities": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "activityId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "moduleId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The module the activity is in."
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "not-started",
+                              "in-progress",
+                              "completed"
+                            ],
+                            "description": "`not-started`: the person never opened the activity. `in-progress`: opened and not complete. `completed`: complete."
+                          },
+                          "startedAt": {
+                            "nullable": true,
+                            "description": "When the person first opened the activity. Null for `not-started`.",
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "completedAt": {
+                            "nullable": true,
+                            "description": "When the activity was completed. Null unless `completed`.",
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "position": {
+                            "description": "What the player last reported for the activity, to resume from: an object keyed by asset id, or `self` for the activity itself, whose values are free-form JSON in the vocabulary of that asset type. Null when nothing was reported.",
+                            "allOf": [
+                              {
+                                "$ref": "#/components/schemas/JsonValue"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "activityId",
+                          "moduleId",
+                          "status",
+                          "startedAt",
+                          "completedAt",
+                          "position"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "One entry per published activity of the course, in course order: by module, then by position in the module."
                     }
                   },
                   "required": [
-                    "activities",
-                    "percent",
-                    "completed",
-                    "positions"
+                    "courseId",
+                    "totalActivities",
+                    "completedActivities",
+                    "progress",
+                    "startedAt",
+                    "lastActivityAt",
+                    "completedAt",
+                    "activities"
                   ],
                   "additionalProperties": false
                 }
@@ -75292,11 +75342,11 @@
     "/api/overview": {
       "get": {
         "operationId": "getOverview",
-        "summary": "Back-office overview stats",
+        "summary": "The organization's overview figures",
         "tags": [
           "Reporting"
         ],
-        "description": "Requires `analytics:read`.",
+        "description": "Requires `analytics:read` on the organization; 403 without it. Returns five counts over the whole organization: published courses, draft courses, people an active grant opens at least one content item to, active grants that expire within the next 14 days, and published events that have not ended. There is no filter and no sort.",
         "responses": {
           "200": {
             "description": "Default Response",
@@ -75307,36 +75357,40 @@
                   "properties": {
                     "publishedCourses": {
                       "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Courses whose status is `published`."
                     },
                     "draftCourses": {
                       "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Courses whose status is `draft`."
                     },
-                    "activeStudents": {
+                    "peopleWithAccess": {
                       "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "People an active grant opens at least one content item to, whatever their role. Each person counts once."
                     },
-                    "expiringSoon": {
+                    "grantsExpiringSoon": {
                       "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Active grants, to a content item or a bundle, whose `expiresAt` falls within the next 14 days."
                     },
                     "upcomingEvents": {
                       "type": "integer",
-                      "minimum": -9007199254740991,
+                      "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "Published events that have not ended"
+                      "description": "Published events that have not ended."
                     }
                   },
                   "required": [
                     "publishedCourses",
                     "draftCourses",
-                    "activeStudents",
-                    "expiringSoon",
+                    "peopleWithAccess",
+                    "grantsExpiringSoon",
                     "upcomingEvents"
                   ],
                   "additionalProperties": false
@@ -75425,11 +75479,11 @@
     "/api/courses/{id}/analytics": {
       "get": {
         "operationId": "getCourseAnalytics",
-        "summary": "Completion and engagement stats for a course",
+        "summary": "A course's enrollment, completion and per-activity figures",
         "tags": [
-          "Reporting"
+          "Progress"
         ],
-        "description": "Requires `progress:read`.",
+        "description": "Requires `progress:read` on the course or the organization; 403 without it. Returns the figures of one course over the people enrolled in it now: everyone an active grant opens the course to, through a grant to the course or to a bundle that holds it. `enrolled` counts them, `started` those who opened a published activity, `completed` those who completed the course, and `avgProgress` is the mean of their progress percentages. `activities` has one entry per published activity, in course order, with its title, its module and how many enrolled people opened and completed it. Unpublished activities are left out of every figure. There is no filter and no sort. 404 when the organization has no course with that id.",
         "parameters": [
           {
             "schema": {
@@ -75448,25 +75502,33 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "courseId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
                     "enrolled": {
                       "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "People an active grant opens the course to now, through a grant to the course or to a bundle that holds it. Each person counts once."
                     },
                     "started": {
                       "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Enrolled people who opened a published activity of the course."
                     },
                     "completed": {
                       "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Enrolled people who completed the course."
                     },
                     "avgProgress": {
                       "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "minimum": 0,
+                      "maximum": 100,
+                      "description": "The mean of the enrolled people's progress in the course, each 0 to 100, rounded. 0 when nobody is enrolled."
                     },
                     "activities": {
                       "type": "array",
@@ -75474,26 +75536,33 @@
                         "type": "object",
                         "properties": {
                           "activityId": {
-                            "type": "string"
+                            "type": "string",
+                            "minLength": 1
                           },
                           "title": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "The title of the activity; empty when it has none."
                           },
                           "moduleId": {
-                            "type": "string"
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The module the activity is in."
                           },
                           "moduleTitle": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "The title of that module."
                           },
                           "started": {
                             "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "Enrolled people who opened the activity, the ones who completed it included."
                           },
                           "completed": {
                             "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "Enrolled people who completed the activity."
                           }
                         },
                         "required": [
@@ -75505,10 +75574,12 @@
                           "completed"
                         ],
                         "additionalProperties": false
-                      }
+                      },
+                      "description": "One entry per published activity of the course, in course order: by module, then by position in the module."
                     }
                   },
                   "required": [
+                    "courseId",
                     "enrolled",
                     "started",
                     "completed",
@@ -76073,21 +76144,21 @@
         }
       }
     },
-    "/api/students/{id}/analytics": {
+    "/api/organizations/people/{orgUserId}/progress": {
       "get": {
-        "operationId": "getStudentAnalytics",
-        "summary": "A person's progress across courses",
+        "operationId": "getPersonProgress",
+        "summary": "A person's progress in each course they hold",
         "tags": [
-          "Reporting"
+          "Progress"
         ],
-        "description": "Requires `people:read`. Per-course progress and completion.",
+        "description": "Requires `people:read` on the organization; 403 without it. Returns one row per course an active grant opens to the person, through a grant to the course or to a bundle that holds it, whatever the course's status: the course's id and title, its published activities, how many the person completed, the percentage, and when they started, were last active and completed the course. The rows are sorted by title, then by course id. `enrolled`, `started` and `completed` count those rows, and `avgProgress` is the mean of their percentages, the same figure as `avgProgress` on the person. Courses the person held only through an expired or revoked grant are left out. There is no filter and no paging. 404 when the organization has no person with that id.",
         "parameters": [
           {
             "schema": {
               "type": "string"
             },
             "in": "path",
-            "name": "id",
+            "name": "orgUserId",
             "required": true
           }
         ],
@@ -76099,25 +76170,34 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "orgUserId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The person the progress is of."
+                    },
                     "enrolled": {
                       "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Courses an active grant opens to the person. The number of rows in `courses`."
                     },
                     "started": {
                       "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Of those courses, the ones where the person opened a published activity."
                     },
                     "completed": {
                       "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Of those courses, the ones the person completed."
                     },
                     "avgProgress": {
                       "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "minimum": 0,
+                      "maximum": 100,
+                      "description": "The mean of `progress` over those courses, rounded. 0 when there is none. The same figure as `avgProgress` on the person."
                     },
                     "courses": {
                       "type": "array",
@@ -76125,37 +76205,48 @@
                         "type": "object",
                         "properties": {
                           "courseId": {
-                            "type": "string"
+                            "type": "string",
+                            "minLength": 1
                           },
                           "title": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "The title of the course."
                           },
                           "totalActivities": {
                             "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "Published activities in the course. Unpublished activities never count."
                           },
                           "completedActivities": {
                             "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "Published activities of the course the person completed."
                           },
                           "progress": {
                             "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
+                            "minimum": 0,
+                            "maximum": 100,
+                            "description": "0 to 100: completed published activities over the total, rounded. 0 for a course with no published activity."
                           },
                           "startedAt": {
                             "nullable": true,
-                            "type": "string"
+                            "description": "When the person first opened a published activity of the course. Null when they opened none.",
+                            "type": "string",
+                            "format": "date-time"
                           },
                           "lastActivityAt": {
                             "nullable": true,
-                            "type": "string"
+                            "description": "When the person's progress on a published activity of the course last changed. Null when they opened none.",
+                            "type": "string",
+                            "format": "date-time"
                           },
                           "completedAt": {
                             "nullable": true,
-                            "type": "string"
+                            "description": "When the person completed the course: the moment every activity published then was complete. Null until then. It stays when activities are published later.",
+                            "type": "string",
+                            "format": "date-time"
                           }
                         },
                         "required": [
@@ -76169,10 +76260,12 @@
                           "completedAt"
                         ],
                         "additionalProperties": false
-                      }
+                      },
+                      "description": "One row per course, by title, then by course id."
                     }
                   },
                   "required": [
+                    "orgUserId",
                     "enrolled",
                     "started",
                     "completed",

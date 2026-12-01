@@ -1694,7 +1694,7 @@
     {
       "name": "get_event_analytics",
       "title": "Get event analytics",
-      "description": "Attendance figures for one event: attendees now and by source, capacity, revoked grants, and grants over time before the start.",
+      "description": "Attendance figures for one event: the people who can open it now through a grant to it or to a bundle that holds it, the same people by source (self, manual, automation, bundle), the revoked grants to the event itself, and the active grants to the event itself made before it starts, per UTC day. The capacity is on the event. Needs events:read on the event.",
       "group": "Events",
       "kind": "read",
       "idempotent": true,
@@ -1965,9 +1965,9 @@
       ]
     },
     {
-      "name": "get_dashboard",
-      "title": "Get dashboard",
-      "description": "Published and draft course counts, active students, and access grants expiring soon.",
+      "name": "get_overview",
+      "title": "Get overview",
+      "description": "The organization's overview figures: published courses, draft courses, people an active grant opens at least one content item to, active grants that expire within the next 14 days, and published events that have not ended. Needs analytics:read.",
       "group": "Students, access and analytics",
       "kind": "read",
       "idempotent": true,
@@ -2000,7 +2000,7 @@
     {
       "name": "get_course_analytics",
       "title": "Get course analytics",
-      "description": "Enrolled, started and completed counts, average progress and per-activity engagement for one course.",
+      "description": "The figures of one course over the people enrolled in it now, everyone an active grant opens it to, directly or through a bundle: how many are enrolled, how many opened a published activity, how many completed the course and their average progress percentage. activities has one entry per published activity in course order, with its title, its module and how many enrolled people opened and completed it. Needs progress:read on the course.",
       "group": "Students, access and analytics",
       "kind": "read",
       "idempotent": true,
@@ -2062,16 +2062,16 @@
       ]
     },
     {
-      "name": "get_student_analytics",
-      "title": "Get student analytics",
-      "description": "One student's enrolled, started and completed counts, average progress and progress in each course.",
+      "name": "get_person_progress",
+      "title": "Get person progress",
+      "description": "One person's progress in each course an active grant opens to them, directly or through a bundle: the course's title, its published activities, how many they completed, the percentage, and when they started, were last active and completed it, by course title. enrolled, started and completed count those courses and avgProgress is the mean of their percentages. Needs people:read.",
       "group": "Students, access and analytics",
       "kind": "read",
       "idempotent": true,
       "openWorld": false,
       "fields": [
         {
-          "name": "id",
+          "name": "orgUserId",
           "type": "string",
           "required": true,
           "description": null
@@ -3551,7 +3551,7 @@
     {
       "name": "get_community_analytics",
       "title": "Get community analytics",
-      "description": "Membership, activity and moderation counts for one community.",
+      "description": "Seven counts for one community: the people an active grant opens it to, the people who wrote a post, a comment or a chat message in the last 30 days, the chat messages ever sent, the flags ever raised and how many are resolved, the expired grants that open it, and the people with such a grant who can open it now through another one. Needs communities:read on the community.",
       "group": "Communities",
       "kind": "read",
       "idempotent": true,
