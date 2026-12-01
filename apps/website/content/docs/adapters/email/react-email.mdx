@@ -17,12 +17,12 @@ The adapter needs no configuration of its own — branding comes from the server
 
 ## The template catalog
 
-The catalog is closed and typed: every template id in `EmailTemplateParams` (from `@headless-lms/core/types`) must have an entry, or the adapter fails to typecheck. The server ships these templates:
+The catalog is closed and typed: every template id in `EmailTemplateParams` (from `@headless-lms/core/types`) must have an entry, or the adapter fails to typecheck. The server ships these templates for accounts, access and courses:
 
 | Template            | Sent when                                                                                |
 | ------------------- | ---------------------------------------------------------------------------------------- |
 | `magicLink`         | A user asks for a sign-in link                                                           |
-| `emailVerification` | A user must verify their email address                                                   |
+| `emailVerification` | Only when an automation's `sendEmail` action names it                                    |
 | `passwordReset`     | A user requests a password reset                                                         |
 | `passwordChanged`   | A user's password has been reset                                                         |
 | `studentInvite`     | A person is invited with a role that holds no permissions, to the organization's app     |
@@ -31,6 +31,8 @@ The catalog is closed and typed: every template id in `EmailTemplateParams` (fro
 | `accessGranted`     | A student is granted access to content                                                   |
 | `accessRevoked`     | A student's access to content is revoked                                                 |
 | `courseCompleted`   | A student completes a course                                                             |
+
+The other templates are the email channel of notifications: `welcomeToCommunity`, `membershipEndingSoon` and `membershipEnded`; `newPostInSpace`, `yourPostWasPublished`, `yourPostWasRemoved`, `postAwaitingReview` and `postReacted`; `newCommentOnPost`, `replyToYourComment`, `yourCommentWasRemoved`, `commentReacted`, `somethingWasFlagged` and `mention`; `joinRequest`, `invitedToSpace`, `requestApproved` and `requestDeclined`; `newMessage`, `messageRequest`, `addedToGroupChat`, `messageReacted` and `messageWasFlagged`; `digest`; `courseActivityAdded`, `activityCommentCreated`, `activityCommentRemoved`, `activityCommentReacted`, `activityCommentFlagged` and `activityMention`; and `eventGranted`, `eventStartingSoon`, `eventChanged`, `eventCanceled` and `eventRevoked`. An automation's `sendEmail` action can send any template.
 
 ## Branding
 

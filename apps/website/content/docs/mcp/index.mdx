@@ -3,7 +3,7 @@ title: Connect an AI assistant
 description: Let Claude, ChatGPT and other MCP clients work in one organization, with your permissions and only the ones you grant.
 ---
 
-The API serves an [MCP](https://modelcontextprotocol.io) endpoint next to the REST API. An assistant connected to it can set up courses, grant access, moderate posts, comments and messages and read analytics in one organization. It acts as the person who connected it.
+The API serves an [MCP](https://modelcontextprotocol.io) endpoint next to the REST API. An assistant connected to it can set up courses, downloads, events and communities, grant access, manage workflows and webhooks, moderate posts, comments and messages and read analytics in one organization. It acts as the person who connected it.
 
 ```txt title="Server URL"
 https://<your-api-host>/mcp
@@ -147,11 +147,11 @@ Clients find the authorization server from these documents, served at the domain
 
 ## When something goes wrong
 
-| What you see                               | What it means                                                                         |
-| ------------------------------------------ | ------------------------------------------------------------------------------------- |
-| The assistant can't find a tool you expect | The connection lacks its permission, or you don't hold it. Connect again and tick it. |
-| `401` on every call                        | The token expired and could not refresh, or the app was disconnected.                 |
-| `403` on every call                        | You're no longer an active member of the organization.                                |
-| The sign-in link has expired               | The sign-in took too long. Start connecting again from the assistant.                 |
-| A tool answers "Not found"                 | The id doesn't exist in this organization, or it's something you can't see.           |
-| Internal error with a request id           | Something failed on the server. Quote the request id; it's in the API's logs.         |
+| What you see                            | What it means                                                                         |
+| --------------------------------------- | ------------------------------------------------------------------------------------- |
+| A tool call is refused for a permission | The connection lacks the permission, or you don't hold it. Connect again and tick it. |
+| `401` on every call                     | The token expired and could not refresh, or the app was disconnected.                 |
+| `403` on every call                     | You're no longer an active member of the organization.                                |
+| The sign-in link has expired            | The sign-in took too long. Start connecting again from the assistant.                 |
+| A tool answers "Not found"              | The id doesn't exist in this organization, or it's something you can't see.           |
+| Internal error with a request id        | Something failed on the server. Quote the request id; it's in the API's logs.         |

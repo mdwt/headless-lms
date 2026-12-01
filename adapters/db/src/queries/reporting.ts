@@ -7,8 +7,8 @@ import type { CommunityAnalytics, Overview } from "@headless-lms/core/types";
 import {
   communityMember,
   grantIsActive,
-  personStanding,
-  grantOpens,
+  peopleStanding,
+  grantOpensItem,
   grantStatus,
   holdsActiveGrant,
   openItems,
@@ -91,7 +91,7 @@ export class DrizzleReportingQueries implements ReportingQueries {
         where e.org_id = ${orgId}
           and ${grantStatus(sql`e`)} = 'expired'
           and e.expires_at > now() - interval '30 days'
-          and ${grantOpens(sql`e`, community)}
+          and ${grantOpensItem(orgId, sql`e`, community)}
       ),
       author as (
         select p.org_user_id from posts p
@@ -132,7 +132,7 @@ export class DrizzleReportingQueries implements ReportingQueries {
         (
           select count(*)::int from org_users ou
           where ou.org_id = ${orgId}
-            and ${communityMember(personStanding(this.ports.roles.defaults, orgId, sql`ou.id`), community)}
+            and ${communityMember(peopleStanding(this.ports.roles.defaults, orgId, sql`ou.id`), community)}
         ) as member_count,
         (select count(author.org_user_id)::int from author) as active_members,
         (

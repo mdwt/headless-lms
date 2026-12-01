@@ -24,7 +24,7 @@ pnpm db:generate && pnpm db:migrate
 pnpm dev                    # api :8000 · admin :8001 · student :8002
 ```
 
-`.env.example` documents every variable and the command that mints a Hatchet token for the local `hatchet` container.
+`.env.example` holds the local value of each variable a development run needs, and the command that mints a Hatchet token for the local `hatchet` container.
 
 Sign up in the admin at `http://localhost:8001`, create an organization, and create an app with the domain `http://localhost:8002` in **Settings → Apps**. The student app then answers at `http://localhost:8002`.
 
@@ -32,7 +32,7 @@ Sign up in the admin at `http://localhost:8001`, create an organization, and cre
 
 | Variable                 | Required | Default     | Notes                                                                                                                                                                                                      |
 | ------------------------ | -------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DELIVERY_URL_EXPIRY`    | no       | `21600`     | Lifetime of a signed file URL, in seconds, from the read that returns it. Must be a positive integer; the API does not start otherwise.                                                                    |
+| `DELIVERY_URL_EXPIRY`    | no       | `21600`     | Lifetime of a signed file URL, in seconds, from the read that returns it.                                                                                                                                  |
 | `MEMBER_IMAGE_MAX_BYTES` | no       | `10485760`  | The largest image a member may upload (profile photo, post cover, message attachment), in bytes. Checked when the upload is finalized. Must be a positive integer; the API does not start otherwise.       |
 | `MEMBER_FILE_MAX_BYTES`  | no       | `104857600` | The largest file other than an image a member may upload (a file, video or audio in a post), in bytes. Checked when the upload is finalized. Must be a positive integer; the API does not start otherwise. |
 | `REQUEST_LOGGING`        | no       | `true`      | One log line per request with its id, status and duration. Set to `false` to turn the access log off. Refused requests and errors are logged either way.                                                   |

@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type { EnrollmentSeriesScope } from "@headless-lms/core/entitlements";
 import type { EnrollmentPoint, EnrollmentSeriesQuery } from "@headless-lms/core/types";
-import { grantOpens } from "../access.js";
+import { grantOpensItem } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { textArray } from "../../sql/values.js";
 
@@ -41,7 +41,7 @@ export async function listEnrollmentSeries(
     left join entitlements e
       on e.org_id = ${orgId}
       and (e.granted_at at time zone 'utc')::date = d.day::date
-      ${contentId === undefined ? sql`` : sql`and ${grantOpens(sql`e`, sql`${contentId}`)}`}
+      ${contentId === undefined ? sql`` : sql`and ${grantOpensItem(sql`${orgId}`, sql`e`, sql`${contentId}`)}`}
     group by d.day, item.found
     order by d.day
   `);

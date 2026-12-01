@@ -2,9 +2,9 @@ import { sql } from "drizzle-orm";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type { CourseAnalytics } from "@headless-lms/core/types";
-import { openItems } from "../access.js";
+import { openItemsOf } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { activityIsPublished, courseProgressOf } from "./sql.js";
+import { activityIsPublished, courseProgressPercent } from "./sql.js";
 
 type AnalyticsRecord = {
   found: boolean;
@@ -32,13 +32,34 @@ export async function getCourseAnalytics(
     ),
     cohort as (
       select distinct oi.org_user_id
-      from ${openItems(orgId)} oi
+      from ${openItemsOf(orgId, sql`${courseId}`)} oi
       join course on course.id = oi.content_id
     ),
+    lesson as (
+      select a.id from activities a
+      where a.org_id = ${orgId} and a.course_id = ${courseId} and ${activityIsPublished(sql`a`)}
+    ),
+    lesson_record as (
+      select r.org_user_id,
+        (count(*) filter (where r.completed_at is not null))::int as completed,
+        min(r.started_at) as started_at
+      from progress_records r
+      where r.org_id = ${orgId}
+        and r.target_type = 'activity'
+        and r.target_id in (select id from lesson)
+        and r.org_user_id in (select org_user_id from cohort)
+      group by r.org_user_id
+    ),
     learner as (
-      select p.progress, p.started_at, p.completed_at
+      select ${courseProgressPercent(sql`coalesce(lr.completed, 0)`, sql`(select count(*)::int from lesson)`)} as progress,
+        lr.started_at, finished.completed_at
       from cohort
-      cross join lateral ${courseProgressOf(orgId, sql`cohort.org_user_id`, sql`${courseId}`)} p
+      left join lesson_record lr on lr.org_user_id = cohort.org_user_id
+      left join progress_records finished
+        on finished.org_id = ${orgId}
+        and finished.org_user_id = cohort.org_user_id
+        and finished.target_type = 'course'
+        and finished.target_id = ${courseId}
     ),
     funnel as (
       select a.id as activity_id, coalesce(a.settings ->> 'title', '') as title,

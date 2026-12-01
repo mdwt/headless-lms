@@ -8,7 +8,7 @@ import type {
   GrantStatus,
 } from "@headless-lms/core/types";
 import { contains } from "../../sql/contains.js";
-import { grantOpens, grantStatus } from "../access.js";
+import { grantOpensItem, grantStatus } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { personCtes } from "../organizations/sql.js";
 import { toDate } from "../../sql/values.js";
@@ -62,6 +62,24 @@ export async function listCourseLearners(
   const orgId = scope.orgId;
   const search = query.search?.trim();
   const status = grantStatus(sql`e`);
+  const sortsByProgress = ["progress", "lastActivityAt"].includes(query.sort?.replace(/^-/, "") ?? "");
+  const progressOf = (orgUserId?: SQL) => sql`(
+    select pr.org_user_id,
+      (count(*) filter (
+        where pr.target_type = 'activity' and pr.completed_at is not null
+      ))::int as completed_activities,
+      max(pr.updated_at) as last_activity_at,
+      max(pr.completed_at) filter (where pr.target_type = 'course') as completed_at
+    from progress_records pr
+    where pr.org_id = ${orgId}
+      ${orgUserId === undefined ? sql`` : sql`and pr.org_user_id = ${orgUserId}`}
+      and (
+        (pr.target_type = 'activity' and pr.target_id in (select id from lesson))
+        or (pr.target_type = 'course' and pr.target_id = ${courseId})
+      )
+    group by pr.org_user_id
+  )`;
+  const pageCompleted = sql`case when paged.org_user_id is not null then coalesce(cp.completed_activities, 0) end`;
   const result = await db.execute<LearnerRecord>(sql`
     with ${personCtes(orgId)},
     course as (
@@ -73,7 +91,7 @@ export async function listCourseLearners(
       from entitlements e
       where e.org_id = ${orgId}
         and exists (select 1 from course)
-        and ${grantOpens(sql`e`, sql`${courseId}`)}
+        and ${grantOpensItem(sql`${orgId}`, sql`e`, sql`${courseId}`)}
       order by e.org_user_id,
         array_position(array['active', 'expired', 'revoked'], ${status}),
         e.expires_at desc nulls first,
@@ -85,29 +103,18 @@ export async function listCourseLearners(
         and a.course_id = ${courseId}
         and ${activityIsPublished(sql`a`)}
     ),
-    course_progress as (
-      select pr.org_user_id,
-        (count(*) filter (
-          where pr.target_type = 'activity' and pr.completed_at is not null
-        ))::int as completed_activities,
-        max(pr.updated_at) as last_activity_at,
-        max(pr.completed_at) filter (where pr.target_type = 'course') as completed_at
-      from progress_records pr
-      where pr.org_id = ${orgId}
-        and (
-          (pr.target_type = 'activity' and pr.target_id in (select id from lesson))
-          or (pr.target_type = 'course' and pr.target_id = ${courseId})
-        )
-      group by pr.org_user_id
-    ),
     learner as (
       select g.org_user_id, g.status, g.source, g.granted_at, g.expires_at, g.revoked_at,
-        p.first_name, p.last_name, p.email, p.image_asset_id,
-        coalesce(cp.completed_activities, 0) as completed_activities,
-        cp.last_activity_at, cp.completed_at
+        p.first_name, p.last_name, p.email, p.image_asset_id
+        ${
+          sortsByProgress
+            ? sql`, coalesce(cp.completed_activities, 0) as completed_activities,
+        cp.last_activity_at, cp.completed_at`
+            : sql``
+        }
       from learner_grant g
       join person p on p.id = g.org_user_id
-      left join course_progress cp on cp.org_user_id = g.org_user_id
+      ${sortsByProgress ? sql`left join ${progressOf()} cp on cp.org_user_id = g.org_user_id` : sql``}
       ${
         search
           ? sql`where (
@@ -136,11 +143,20 @@ export async function listCourseLearners(
         revoked: sql`(select (count(*) filter (where l.status = 'revoked'))::int from learner l)`,
         total_activities: sql`(select count(*)::int from lesson)`,
       },
-      columns: sql`paged.org_user_id, paged.first_name, paged.last_name, paged.email, paged.image_asset_id,
+      columns: sortsByProgress
+        ? sql`paged.org_user_id, paged.first_name, paged.last_name, paged.email, paged.image_asset_id,
         paged.status, paged.source, paged.granted_at, paged.expires_at, paged.revoked_at,
         paged.completed_activities,
         ${courseProgressPercent(sql`paged.completed_activities`, sql`counted.total_activities`)} as progress,
-        paged.last_activity_at, paged.completed_at`,
+        paged.last_activity_at, paged.completed_at`
+        : sql`paged.org_user_id, paged.first_name, paged.last_name, paged.email, paged.image_asset_id,
+        paged.status, paged.source, paged.granted_at, paged.expires_at, paged.revoked_at,
+        ${pageCompleted} as completed_activities,
+        ${courseProgressPercent(pageCompleted, sql`counted.total_activities`)} as progress,
+        cp.last_activity_at, cp.completed_at`,
+      joins: sortsByProgress
+        ? undefined
+        : sql`left join lateral ${progressOf(sql`paged.org_user_id`)} cp on true`,
     })}
   `);
   const [first] = result.rows;

@@ -47,6 +47,7 @@ export const ABOUT_LABELS: Record<string, string> = {
   course: "About a course",
   download: "About a download",
   community: "About a community",
+  event: "About an event",
 };
 
 export const KIND_LABELS: Record<Kind, string> = {

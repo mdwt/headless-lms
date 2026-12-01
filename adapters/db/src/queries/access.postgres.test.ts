@@ -19,18 +19,23 @@ import { DrizzleOutboxAppender } from "../repositories/outbox.js";
 import { organizationsOn } from "../repositories/testing.js";
 import { DrizzleUnitOfWork } from "../unit-of-work.js";
 import {
+  activeGrantHolders,
+  amongCommunityGrantHolders,
   communityMember,
   grantIsActive,
   grantOpens,
+  grantOpensItem,
   grantStatus,
   holdsActiveGrant,
   holdsCommunityGrant,
   openItems,
+  openItemsOf,
   opensEverySpace,
   opensSpace,
+  peopleStanding,
   personStanding,
 } from "./access.js";
-import { holdsPermission, personBadge, type PersonBadgeRecord } from "./organizations/sql.js";
+import { holdsPermission, personBadge, personBadges, type PersonBadgeRecord } from "./organizations/sql.js";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -545,6 +550,45 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
       );
       expect(seen).toHaveLength(7);
     });
+    it("lists an item's openers as the organization's opened items list them for that item", async () => {
+      const rowsOf = async (from: SQL) => {
+        const result = await db.execute<Record<string, unknown>>(sql`
+          select oi.org_id, oi.org_user_id, oi.content_id, oi.entitlement_id, oi.direct,
+            oi.source, oi.granted_at, oi.expires_at
+          from ${from} oi
+          order by oi.entitlement_id
+        `);
+        return result.rows;
+      };
+
+      for (const contentId of [...Object.values(items), genId("event")]) {
+        expect(await rowsOf(openItemsOf(sql`${org}`, sql`${contentId}`))).toEqual(
+          await rowsOf(sql`(select * from ${openItems(sql`${org}`)} every where every.content_id = ${contentId})`),
+        );
+      }
+      expect(await rowsOf(openItemsOf(sql`${org}`, sql`${items.cohort}`))).not.toHaveLength(0);
+    });
+
+    it("finds by an item's id the same grants that open it", async () => {
+      const grantsOf = async (opens: (grant: SQL, contentId: SQL) => SQL, contentId: string) => {
+        const result = await db.execute<{ id: string }>(sql`
+          select e.id from entitlements e
+          where e.org_id = ${org} and ${opens(sql`e`, sql`${contentId}`)}
+          order by e.id
+        `);
+        return result.rows.map((row) => row.id);
+      };
+
+      for (const contentId of [...Object.values(items), genId("course")]) {
+        const expected = await grantsOf(grantOpens, contentId);
+        expect(
+          await grantsOf((grant, item) => grantOpensItem(sql`${org}`, grant, item), contentId),
+        ).toEqual(expected);
+      }
+      expect(await grantsOf(grantOpens, items.cohort)).not.toHaveLength(0);
+      expect(await grantsOf(grantOpens, items.course)).not.toHaveLength(0);
+    });
+
     it("agrees with the active check the entitlements commands use, grant by grant", async () => {
       const result = await db.execute<{
         org_user_id: string;
@@ -704,6 +748,66 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
       }
     });
 
+    it("finds the same members, openers and grant holders when reading across people", async () => {
+      for (const communityId of [...communities, genId("community")]) {
+        const community = sql`${communityId}`;
+        expect(
+          await peopleWhere((orgId, orgUserId) =>
+            communityMember(peopleStanding(ROLES, orgId, orgUserId), community),
+          ),
+        ).toEqual(
+          await peopleWhere((orgId, orgUserId) =>
+            communityMember(personStanding(ROLES, orgId, orgUserId), community),
+          ),
+        );
+        expect(
+          await peopleWhere((orgId, orgUserId) =>
+            opensEverySpace(peopleStanding(ROLES, orgId, orgUserId), community),
+          ),
+        ).toEqual(
+          await peopleWhere((orgId, orgUserId) =>
+            opensEverySpace(personStanding(ROLES, orgId, orgUserId), community),
+          ),
+        );
+        expect(
+          await peopleWhere((orgId, orgUserId) =>
+            amongCommunityGrantHolders(orgId, orgUserId, community),
+          ),
+        ).toEqual(
+          await peopleWhere((orgId, orgUserId) => holdsCommunityGrant(orgId, orgUserId, community)),
+        );
+      }
+      for (const contentId of Object.values(items)) {
+        expect(
+          await peopleWhere(
+            (orgId, orgUserId) => sql`${orgUserId} in ${activeGrantHolders(orgId, sql`${contentId}`)}`,
+          ),
+        ).toEqual(
+          await peopleWhere((orgId, orgUserId) =>
+            holdsActiveGrant(orgId, orgUserId, sql`${contentId}`),
+          ),
+        );
+      }
+      for (const spaceId of [...Object.values(spaces), genId("space")]) {
+        expect(
+          await peopleWhere((orgId, orgUserId) =>
+            opensSpace(peopleStanding(ROLES, orgId, orgUserId), sql`${spaceId}`),
+          ),
+        ).toEqual(
+          await peopleWhere((orgId, orgUserId) =>
+            opensSpace(personStanding(ROLES, orgId, orgUserId), sql`${spaceId}`),
+          ),
+        );
+      }
+      expect(
+        named(
+          await peopleWhere((orgId, orgUserId) =>
+            amongCommunityGrantHolders(orgId, orgUserId, sql`${items.cohort}`),
+          ),
+        ),
+      ).toEqual(["emma", "kai", "liam", "mia", "nina", "oliver", "owen", "ruby"]);
+    });
+
     it("opens an all-members space to members, and a restricted one to an active placement", async () => {
       const openers = async (spaceId: string) =>
         named(
@@ -743,6 +847,25 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
       `);
       return new Map(result.rows.map(({ asked, ...row }) => [asked, row as PersonBadgeRecord]));
     }
+
+    it("reads the same badge as a one-row lookup and as a join across people", async () => {
+      for (const contentId of [...Object.values(items), null]) {
+        const across = await db.execute<Record<string, unknown>>(sql`
+          select badge.* from org_users ou
+          join lateral ${personBadges(ROLES, sql`${org}`, sql`ou.id`, sql`${contentId}`)} badge on true
+          where ou.org_id = ${org}
+          order by badge.id
+        `);
+        const one = await db.execute<Record<string, unknown>>(sql`
+          select badge.* from org_users ou
+          join lateral ${personBadge(ROLES, sql`${org}`, sql`ou.id`, sql`${contentId}`)} badge on true
+          where ou.org_id = ${org}
+          order by badge.id
+        `);
+        expect(one.rows).toEqual(across.rows);
+        expect(one.rows).toHaveLength(ids.length);
+      }
+    });
 
     it("gives every person of the organization a row, and none to a removed person or an outsider", async () => {
       for (const contentId of [...Object.values(items), null]) {

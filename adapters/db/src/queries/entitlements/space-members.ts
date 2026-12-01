@@ -12,10 +12,11 @@ import type {
   SpaceMembersQuery,
 } from "@headless-lms/core/types";
 import {
+  amongCommunityGrantHolders,
   holdsCommunityGrant,
   opensEverySpace,
   opensSpace,
-  personStanding,
+  peopleStanding,
   viewerStanding,
 } from "../access.js";
 import type { QueryDb } from "../db.js";
@@ -56,8 +57,8 @@ function orderOf(sort: SpaceMemberSort | undefined): SQL {
   }
 }
 
-function seated(org: SQL): SQL {
-  return sql`(sm.status <> 'active' or ${holdsCommunityGrant(org, sql`sm.org_user_id`, sql`sm.community_id`)})`;
+function seated(granted: SQL): SQL {
+  return sql`(sm.status <> 'active' or ${granted})`;
 }
 
 function toSpaceMember(
@@ -90,6 +91,7 @@ export async function listSpaceMembers(
     or ${opensSpace(viewerStanding(scope), sql`s.id`)}
   )`;
   const search = query.search?.trim();
+  const community = sql`(select sc.community_id from spaces sc where sc.org_id = ${orgId} and sc.id = ${spaceId})`;
   const result = await db.execute<SpaceMemberRecord>(sql`
     with ${personCtes(orgId)},
     viewer as (
@@ -104,13 +106,13 @@ export async function listSpaceMembers(
       select sm.id, sm.status, sm.source, sm.created_at, sm.updated_at, cp.*
       from space_members sm
       cross join viewer v
-      join lateral ${communityPerson(defaults, orgId, sql`sm.org_user_id`, sql`sm.community_id`)} cp on true
+      join lateral ${communityPerson(defaults, orgId, sql`sm.org_user_id`, community)} cp on true
       where sm.org_id = ${orgId}
         and sm.space_id = ${spaceId}
         and v.found
         and (${viewerStanding(scope).at(sql`sm.community_id`).moderates} or sm.status = 'active')
-        and ${seated(org)}
-        and not ${opensEverySpace(personStanding(defaults, org, sql`sm.org_user_id`), sql`sm.community_id`)}
+        and ${seated(amongCommunityGrantHolders(org, sql`sm.org_user_id`, community))}
+        and not ${opensEverySpace(peopleStanding(defaults, org, sql`sm.org_user_id`), community)}
     ),
     searched as (
       select p.* from placement p
@@ -180,7 +182,7 @@ export async function getSpaceMember(
     where sm.org_id = ${orgId}
       and sm.space_id = ${spaceId}
       and sm.org_user_id = ${orgUserId}
-      and ${seated(sql`${orgId}`)}
+      and ${seated(holdsCommunityGrant(sql`${orgId}`, sql`sm.org_user_id`, sql`sm.community_id`))}
       and ${sees}
     limit 1
   `);

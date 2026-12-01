@@ -18,7 +18,7 @@ import type {
   Page,
 } from "@headless-lms/core/types";
 import { contains } from "../../sql/contains.js";
-import { covers, holdsActiveGrant, openItems } from "../access.js";
+import { covers, holdsActiveGrant, openItemsOf } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { eventSeen, eventTypeOf } from "../event-sight.js";
 import { personBadge } from "../organizations/sql.js";
@@ -199,8 +199,7 @@ async function readEvents(
           on thumb.org_id = m.org_id and thumb.id = m.thumbnail_asset_id and thumb.status = 'ready'
         left join lateral (
           select count(distinct a.org_user_id)::int as total
-          from ${openItems(org)} a
-          where a.content_id = paged.id
+          from ${openItemsOf(org, sql`paged.id`)} a
         ) attendance on true
         left join lateral (
           select json_agg(json_build_object(
@@ -211,8 +210,7 @@ async function readEvents(
           from (
             select a.org_user_id,
               coalesce(min(a.granted_at) filter (where a.direct), min(a.granted_at)) as granted_at
-            from ${openItems(org)} a
-            where a.content_id = paged.id
+            from ${openItemsOf(org, sql`paged.id`)} a
             group by a.org_user_id
             order by 2, 1
             limit ${EVENT_FACES}

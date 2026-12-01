@@ -36,12 +36,15 @@ const progressSnippet = `await Progress.reportProgress({
 
 const webhookSnippet = `POST /hooks/lms
 webhook-id: evt_2QZ4mK…
+webhook-timestamp: 1767225600
 webhook-signature: v1,K5oZfz…
 
 {
+  "id": "evt_2QZ4mK…",
   "type": "entitlement.created",
   "version": 1,
-  "orgId": "org_2QZ4mK…",
+  "orgId": "org_7HcP1w…",
+  "occurredAt": "2026-01-01T00:00:00.000Z",
   "data": { … }
 }`;
 

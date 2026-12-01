@@ -31,19 +31,19 @@ The core is split into nine self-contained contexts. Each exposes one public sur
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **identity**      | Everyone in the system: the person, their profile and their sign-in, one model for learners and team alike                                                                  |
 | **organizations** | The tenant root: the organization, its people and invitations, the permission list, roles and assignments, and every permission check                                       |
-| **content**       | Authored content — courses, modules, activities, drip rules, downloads, and bundles of them                                                                                 |
+| **content**       | Authored content — courses with their modules and activities, downloads, communities with their spaces, events, and bundles of them                                         |
 | **entitlements**  | Access grants: who can access what, and why. The only place access is checked; a grant to a bundle covers every item in it                                                  |
 | **progress**      | Per-student completion and derived progress                                                                                                                                 |
 | **assets**        | The org media library; public images (profile photos, published thumbnails and covers) at public URLs, every other file by a signed storage URL in the read that returns it |
 | **integrations**  | Which third-party integrations an org has connected                                                                                                                         |
-| **automations**   | Workflows and webhooks that react to domain events                                                                                                                          |
+| **automations**   | Automations, webhooks and notifications that react to domain events                                                                                                         |
 | **discussion**    | Comments on activities, and the posts and chats members write in a community, with their replies, reactions, flags and moderation state                                     |
 
-Contexts communicate two ways: **synchronously**, by calling another context's public service directly, and **decoupled**, through an event bus — domain events fan out to automations and integrations.
+Contexts communicate two ways: **synchronously**, by calling another context's public service directly, and **decoupled**, through an event bus — domain events fan out to the automations context, which runs automations, delivers webhooks and sends notifications.
 
 ## Events and live delivery
 
-A write and its domain events commit together: a service appends its events to an outbox in the same transaction as the write. Every API process runs an outbox relay that publishes the committed events on its in-process event bus, where automations and integrations handle them. An event is handled on whichever instance dispatched it.
+A write and its domain events commit together: a service appends its events to an outbox in the same transaction as the write. Every API process runs an outbox relay that publishes the committed events on its in-process event bus, where the automations context handles them. An event is handled on whichever instance dispatched it.
 
 Live chat needs every instance to hear every chat change, because a member's stream can be open on one instance while the message is sent through another. The `PubSub` port carries that: a message published on any instance reaches every subscriber on every instance. A forwarder on the event bus publishes each chat change, which carries ids and never a body, and the chat hub on each instance reads the current state and pushes it to the streams connected there. Delivery is best effort; after a reconnect the hub tells its streams to load state again. The write path does not change. See [Postgres PubSub](/docs/adapters/pubsub/postgres).
 
@@ -51,7 +51,7 @@ Live chat needs every instance to hear every chat change, because a member's str
 
 Everyone in an organization is an **org user**, learners and team alike. What a person can open is decided by their grants. What they can do is decided by **permissions**, such as `courses:write` or `communities:moderate`.
 
-A **role** is a named set of permissions. It is given on the whole organization, where it covers everything, or on one course, download or community, where it covers that item. A person's permissions on an item are their organization role's plus the role given to them there. The product ships Owner, Admin, Instructor, Moderator and Member; an organization can rename them, and change them or add its own through the API. A deployment can replace the set.
+A **role** is a named set of permissions. It is given on the whole organization, where it covers everything, or on one course, download, community or event, where it covers that item. A person's permissions on an item are their organization role's plus the role given to them there. The product ships Owner, Admin, Instructor, Moderator and Member; an organization can rename them, and change them or add its own through the API. A deployment can replace the set.
 
 Every check is a permission check in the core: at the top of the service method that owns a change, and in the access rule of each query. Routes and MCP tools carry none, so the REST API, an MCP tool and a background job that reach the same method or query get the same answer. An API key carries a role and a connected app carries permissions as scopes, and each call is limited to what their creator holds at that moment. See [Permissions](/docs/mcp/permissions) for the list.
 
@@ -63,7 +63,9 @@ Reporting holds the two reads that belong to no single context: the organization
 
 ## Plugins and automations
 
-[Plugins](/docs/plugins) extend an installation with third-party functionality — notifications, CRM integrations, analytics. A plugin defines **actions** the automation engine can invoke, so behavior like "send a Slack message when a student is granted access" is a configured automation, not custom code.
+[Plugins](/docs/plugins) extend an installation with third-party functionality. An integration plugin defines **actions**, such as posting a message to a Slack channel, and an organization that has connected the integration runs them through [`invokeConnectionAction`](/docs/api/integrations/invokeConnectionAction) with the connection's stored credentials.
+
+An automation reacts to domain events with the actions the core defines: sending an email and granting access. A webhook delivers each event it subscribes to as a signed request to its URL.
 
 ## Multi-tenancy
 
