@@ -82,7 +82,10 @@ import type {
   Community,
   CommunityMember,
   CommunityModeration,
-  ModerationFlag,
+  FlaggedItem,
+  MessageQueueEntry,
+  QueueEntry,
+  QueuePage,
   QueuePerson,
   Space,
   SpaceMemberStatus,
@@ -91,6 +94,7 @@ import type {
   Webhook,
 } from "./types";
 import type { PermissionDefinition } from "@/lib/permissions";
+import { withMentionNames } from "@/lib/format";
 
 function eventRange(filter: string | undefined): { from?: string; to?: string } {
   const now = new Date().toISOString();
@@ -101,10 +105,57 @@ function eventRange(filter: string | undefined): { from?: string; to?: string } 
 
 const EXCERPT_LENGTH = 600;
 
-const FLAGS_PAGE_SIZE = 100;
+const QUEUE_PAGE_SIZE = 20;
 
-function excerptOf(body: string): string {
-  return body.length > EXCERPT_LENGTH ? `${body.slice(0, EXCERPT_LENGTH).trimEnd()}…` : body;
+function excerptOf(body: string, mentions: { orgUserId: string; name: string }[]): string {
+  const text = withMentionNames(body, mentions);
+  return text.length > EXCERPT_LENGTH ? `${text.slice(0, EXCERPT_LENGTH).trimEnd()}…` : text;
+}
+
+function flaggedEntry(row: FlaggedItem): QueueEntry | null {
+  const reasons = row.flags.map((flag) => flag.reason);
+  if (row.type === "post") {
+    return {
+      id: row.item.id,
+      status: row.item.status,
+      space: row.space,
+      author: personOf(row.item.author),
+      title: row.item.title,
+      excerpt: excerptOf(row.item.body, row.item.mentions),
+      createdAt: row.item.createdAt,
+      flags: reasons,
+    };
+  }
+  if (row.type === "comment") {
+    return {
+      id: row.item.id,
+      status: row.item.status,
+      space: row.space,
+      author: personOf(row.item.author),
+      title: null,
+      excerpt: excerptOf(row.item.body, row.item.mentions),
+      createdAt: row.item.createdAt,
+      flags: reasons,
+    };
+  }
+  return null;
+}
+
+function flaggedMessage(row: FlaggedItem): MessageQueueEntry | null {
+  if (row.type !== "message") return null;
+  return {
+    id: row.item.id,
+    author: personOf(row.item.author),
+    excerpt: excerptOf(row.item.body, row.item.mentions),
+    createdAt: row.item.createdAt,
+    flags: row.flags.map((flag) => flag.reason),
+    chat: {
+      id: row.chat.id,
+      kind: row.chat.kind,
+      locked: row.chat.lockedAt !== null,
+      participantCount: row.chat.participantCount,
+    },
+  };
 }
 
 function personOf(person: QueuePerson | null): QueuePerson | null {
@@ -436,90 +487,63 @@ const reads = {
       await authHeaders(),
     );
   },
-  async communityModeration(communityId: string, limit: number): Promise<CommunityModeration> {
-    const headers = await authHeaders();
-    const [pending, flags] = await Promise.all([
-      Posts.listPosts(
-        { communityId, status: "pending", sort: "createdAt", page: 1, pageSize: limit },
-        headers,
-      ),
-      Communities.listFlags({ communityId, page: 1, pageSize: FLAGS_PAGE_SIZE }, headers),
-    ]);
-    const flagged = [...Map.groupBy(flags.rows, (flag) => `${flag.type}:${flag.item.id}`).values()];
-    const reasons = (group: ModerationFlag[]) => group.map((flag) => flag.reason);
+  async pendingPostsQueue(communityId: string, page: number): Promise<QueuePage<QueueEntry>> {
+    const found = await Posts.listPosts(
+      { communityId, status: "pending", sort: "createdAt", page, pageSize: QUEUE_PAGE_SIZE },
+      await authHeaders(),
+    );
     return {
-      pending: pending.rows.map((post) => ({
+      items: found.rows.map((post) => ({
         id: post.id,
         status: post.status,
         space: post.space,
         author: personOf(post.author),
         title: post.title,
-        excerpt: excerptOf(post.body),
+        excerpt: excerptOf(post.body, post.mentions),
         createdAt: post.createdAt,
         flags: [],
       })),
-      flaggedPosts: flagged.flatMap((group) => {
-        const [flag] = group;
-        return flag.type === "post"
-          ? [
-              {
-                id: flag.item.id,
-                status: flag.item.status,
-                space: flag.space,
-                author: personOf(flag.item.author),
-                title: flag.item.title,
-                excerpt: excerptOf(flag.item.body),
-                createdAt: flag.item.createdAt,
-                flags: reasons(group),
-              },
-            ]
-          : [];
-      }),
-      flaggedComments: flagged.flatMap((group) => {
-        const [flag] = group;
-        return flag.type === "comment"
-          ? [
-              {
-                id: flag.item.id,
-                status: flag.item.status,
-                space: flag.space,
-                author: personOf(flag.item.author),
-                title: null,
-                excerpt: excerptOf(flag.item.body),
-                createdAt: flag.item.createdAt,
-                flags: reasons(group),
-              },
-            ]
-          : [];
-      }),
-      messages: flagged.flatMap((group) => {
-        const [flag] = group;
-        return flag.type === "message"
-          ? [
-              {
-                id: flag.item.id,
-                author: personOf(flag.item.author),
-                excerpt: excerptOf(flag.item.body),
-                createdAt: flag.item.createdAt,
-                flags: reasons(group),
-                chat: {
-                  id: flag.chat.id,
-                  kind: flag.chat.kind,
-                  locked: flag.chat.lockedAt !== null,
-                  participantCount: flag.chat.participantCount,
-                },
-              },
-            ]
-          : [];
-      }),
-      totals: {
-        pending: pending.total,
-        flaggedPosts: flags.counts.post,
-        flaggedComments: flags.counts.comment,
-        flaggedMessages: flags.counts.message,
-      },
-      limit,
+      total: found.total,
+      page,
     };
+  },
+  async flaggedQueue(
+    communityId: string,
+    type: "post" | "comment",
+    page: number,
+  ): Promise<QueuePage<QueueEntry>> {
+    const found = await Communities.listFlags(
+      { communityId, type, page, pageSize: QUEUE_PAGE_SIZE },
+      await authHeaders(),
+    );
+    return {
+      items: found.rows.flatMap((row) => flaggedEntry(row) ?? []),
+      total: found.total,
+      page,
+    };
+  },
+  async flaggedMessagesQueue(
+    communityId: string,
+    page: number,
+  ): Promise<QueuePage<MessageQueueEntry>> {
+    const found = await Communities.listFlags(
+      { communityId, type: "message", page, pageSize: QUEUE_PAGE_SIZE },
+      await authHeaders(),
+    );
+    return {
+      items: found.rows.flatMap((row) => flaggedMessage(row) ?? []),
+      total: found.total,
+      page,
+    };
+  },
+  async communityModeration(communityId: string): Promise<CommunityModeration> {
+    const [pending, flaggedPosts, flaggedComments, flaggedMessages] = await Promise.all([
+      this.pendingPostsQueue(communityId, 1),
+      this.flaggedQueue(communityId, "post", 1),
+      this.flaggedQueue(communityId, "comment", 1),
+      this.flaggedMessagesQueue(communityId, 1),
+    ]);
+    return { pending, flaggedPosts, flaggedComments, flaggedMessages };
   },
 
   // notification categories

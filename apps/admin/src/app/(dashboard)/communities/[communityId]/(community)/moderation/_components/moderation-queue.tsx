@@ -8,22 +8,25 @@ import { NameAvatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatNumber, fullName, relativeTime } from "@/lib/format";
+import type { Refusal } from "@/lib/api/refusal";
 import type {
   CommunityModeration,
   MessageQueueEntry,
   QueueEntry,
   QueueItemStatus,
+  QueuePage,
 } from "@/lib/api/types";
 
 import {
   dismissMessageFlagsAction,
-  loadModerationAction,
+  loadFlaggedAction,
+  loadFlaggedMessagesAction,
+  loadPendingPostsAction,
   moderateCommentAction,
   moderatePostAction,
   setChatLockedAction,
   type PostMove,
 } from "../../../../actions";
-import { QUEUE_MAX, QUEUE_STEP } from "../_lib/queue";
 
 type Person = {
   firstName: string | null;
@@ -45,31 +48,9 @@ export function ModerationQueue({
   communityId: string;
   moderation: CommunityModeration;
 }) {
-  const [server, setServer] = useState(moderation);
-  const [data, setData] = useState(moderation);
-  const [loading, startLoading] = useTransition();
+  const { pending, flaggedPosts, flaggedComments, flaggedMessages } = moderation;
 
-  if (moderation !== server) {
-    setServer(moderation);
-    setData(moderation);
-  }
-
-  const { pending, flaggedPosts, flaggedComments, messages, totals } = data;
-
-  function loadMore() {
-    startLoading(async () => {
-      try {
-        setData(
-          await loadModerationAction(communityId, Math.min(data.limit + QUEUE_STEP, QUEUE_MAX)),
-        );
-      } catch (err) {
-        toast.error("Couldn't load more", { description: (err as Error).message });
-      }
-    });
-  }
-  const onMore = data.limit < QUEUE_MAX ? loadMore : undefined;
-
-  if (pending.length + flaggedPosts.length + flaggedComments.length + messages.length === 0) {
+  if (pending.total + flaggedPosts.total + flaggedComments.total + flaggedMessages.total === 0) {
     return (
       <div className="flex min-h-[40vh] flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-line px-6 text-center">
         <ShieldCheck className="size-5 text-ink-3" aria-hidden />
@@ -85,13 +66,11 @@ export function ModerationQueue({
 
   return (
     <div className="flex flex-col gap-10">
-      {pending.length > 0 && (
+      {pending.total > 0 && (
         <QueueSection
           title="Awaiting review"
-          items={pending}
-          count={totals.pending}
-          loading={loading}
-          onMore={onMore}
+          first={pending}
+          load={(page) => loadPendingPostsAction(communityId, page)}
           render={(entry) => (
             <QueueItem
               key={entry.id}
@@ -129,11 +108,11 @@ export function ModerationQueue({
         />
       )}
 
-      {flaggedPosts.length > 0 && (
+      {flaggedPosts.total > 0 && (
         <QueueSection
           title="Flagged posts"
-          items={flaggedPosts}
-          count={totals.flaggedPosts}
+          first={flaggedPosts}
+          load={(page) => loadFlaggedAction(communityId, "post", page)}
           render={(entry) => (
             <QueueItem
               key={entry.id}
@@ -161,11 +140,11 @@ export function ModerationQueue({
         />
       )}
 
-      {flaggedComments.length > 0 && (
+      {flaggedComments.total > 0 && (
         <QueueSection
           title="Flagged comments"
-          items={flaggedComments}
-          count={totals.flaggedComments}
+          first={flaggedComments}
+          load={(page) => loadFlaggedAction(communityId, "comment", page)}
           render={(entry) => (
             <QueueItem
               key={entry.id}
@@ -192,11 +171,11 @@ export function ModerationQueue({
         />
       )}
 
-      {messages.length > 0 && (
+      {flaggedMessages.total > 0 && (
         <QueueSection
           title="Flagged messages"
-          items={messages}
-          count={totals.flaggedMessages}
+          first={flaggedMessages}
+          load={(page) => loadFlaggedMessagesAction(communityId, page)}
           render={(entry) => <MessageItem key={entry.id} entry={entry} />}
         />
       )}
@@ -267,7 +246,7 @@ function StatusBadge({ status }: { status: QueueItemStatus }) {
 function flaggedActions(
   entry: QueueEntry,
   noun: "Post" | "Comment",
-  run: (move: PostMove) => Promise<void>,
+  run: (move: PostMove) => Promise<Refusal | null>,
 ): ItemAction[] {
   const dismiss: ItemAction = {
     label: "Dismiss flags",
@@ -313,43 +292,59 @@ function flaggedActions(
 
 function QueueSection<T>({
   title,
-  items,
-  count,
-  loading = false,
-  onMore,
+  first,
+  load,
   render,
 }: {
   title: string;
-  items: T[];
-  count: number;
-  loading?: boolean;
-  onMore?: () => void;
+  first: QueuePage<T>;
+  load: (page: number) => Promise<QueuePage<T>>;
   render: (item: T) => ReactNode;
 }) {
-  const [visible, setVisible] = useState(QUEUE_STEP);
-  const shown = Math.min(visible, items.length);
-  const hidden = count - shown;
+  const [server, setServer] = useState(first);
+  const [pages, setPages] = useState(first);
+  const [loading, startLoading] = useTransition();
+
+  if (first !== server) {
+    setServer(first);
+    setPages(first);
+  }
+
+  const hidden = pages.total - pages.items.length;
+
+  function loadMore() {
+    startLoading(async () => {
+      try {
+        const next = await load(pages.page + 1);
+        setPages((current) => ({
+          items: [...current.items, ...next.items],
+          total: next.total,
+          page: next.page,
+        }));
+      } catch (err) {
+        toast.error("Couldn't load more", { description: (err as Error).message });
+      }
+    });
+  }
+
   return (
     <section className="flex flex-col gap-4">
       <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
         {title}
-        <span className="font-normal text-ink-4 tabular-nums">{formatNumber(count)}</span>
+        <span className="font-normal text-ink-4 tabular-nums">{formatNumber(pages.total)}</span>
       </h2>
       <ul role="list" className="flex flex-col gap-3">
-        {items.slice(0, shown).map(render)}
+        {pages.items.map(render)}
       </ul>
-      {hidden > 0 && (shown < items.length || onMore) ? (
+      {hidden > 0 ? (
         <Button
           variant="secondary"
           size="sm"
           className="w-fit"
           disabled={loading}
-          onClick={() => {
-            setVisible((v) => v + QUEUE_STEP);
-            if (shown + QUEUE_STEP > items.length) onMore?.();
-          }}
+          onClick={loadMore}
         >
-          {loading ? "Loading…" : `Show ${formatNumber(Math.min(QUEUE_STEP, hidden))} more`}
+          {loading ? "Loading…" : "Show more"}
         </Button>
       ) : null}
     </section>
@@ -422,7 +417,7 @@ type ItemAction = {
   icon: ReactNode;
   variant: "primary" | "secondary" | "ghost" | "destructive";
   done: string;
-  run: () => Promise<void>;
+  run: () => Promise<Refusal | null>;
 };
 
 function ItemActions({ actions }: { actions: ItemAction[] }) {
@@ -431,7 +426,11 @@ function ItemActions({ actions }: { actions: ItemAction[] }) {
   function run(action: ItemAction) {
     startTransition(async () => {
       try {
-        await action.run();
+        const refusal = await action.run();
+        if (refusal) {
+          toast.error("Couldn't complete", { description: refusal.refused });
+          return;
+        }
         toast.success(action.done);
       } catch (err) {
         toast.error("Couldn't complete", { description: (err as Error).message });

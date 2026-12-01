@@ -43,14 +43,12 @@ function comment(over: Partial<CommentView> = {}): CommentView {
     activity: { id: "act_1", title: "Greetings", courseId: "crs_1", courseTitle: "Spanish Basics" },
     post: null,
     author,
-    authorEmail: null,
     body: "hello",
     status: "published",
     removedBy: null,
     reactions: {},
     viewerReaction: null,
     mentions: [],
-    flags: null,
     createdAt: "2026-07-27T00:00:00.000Z",
     updatedAt: "2026-07-27T00:00:00.000Z",
     ...over,
@@ -93,25 +91,13 @@ describe("groupComments", () => {
     expect(nodes[0]?.replies.map((r) => r.id)).toEqual(["p1"]);
   });
 
-  it("keeps a removed root that still has a visible reply", () => {
+  it("renders the rows the server served as they come, a removed root included", () => {
     const root = comment({ id: "r1", status: "removed", body: null, removedBy: instructor });
     const reply = comment({ id: "p1", parentId: "r1" });
-    expect(groupComments([root, reply])).toHaveLength(1);
-  });
-
-  it("drops a removed root with no visible replies", () => {
-    const root = comment({ id: "r1", status: "removed", body: null, removedBy: instructor });
-    expect(groupComments([root])).toHaveLength(0);
-  });
-
-  it("never renders a removed reply", () => {
-    const root = comment({ id: "r1" });
-    const reply = comment({ id: "p1", parentId: "r1", status: "removed", body: null });
-    expect(groupComments([root, reply])[0]?.replies).toHaveLength(0);
-  });
-
-  it("drops a reply whose root is gone", () => {
-    expect(groupComments([comment({ id: "p1", parentId: "missing" })])).toHaveLength(0);
+    const nodes = groupComments([root, reply]);
+    expect(nodes.map((node) => [node.comment.id, node.replies.map((r) => r.id)])).toEqual([
+      ["r1", ["p1"]],
+    ]);
   });
 });
 
@@ -184,15 +170,17 @@ describe("commentsReducer", () => {
     expect(confirmed.comments.map((c) => c.id)).toEqual(["cmt_9"]);
   });
 
-  it("marks a removal locally rather than deleting the row", () => {
+  it("replaces the comments with the pages read again after a removal", () => {
     const loaded = commentsReducer(initialCommentsState, {
       kind: "loaded",
-      view: pageOf([mine({ id: "r1" })]),
+      view: pageOf([mine({ id: "r1" }), comment({ id: "r2" })]),
     });
-    const next = commentsReducer(loaded, { kind: "removed", id: "r1", by: author });
-    expect(next.comments[0]?.status).toBe("removed");
-    expect(next.comments[0]?.body).toBeNull();
-    expect(next.comments[0]?.removedBy).toEqual(author);
+    const next = commentsReducer(loaded, {
+      kind: "reloaded",
+      views: [pageOf([comment({ id: "r2" })])],
+    });
+    expect(next.comments.map((c) => c.id)).toEqual(["r2"]);
+    expect(next).toMatchObject({ status: "ready", page: 1, total: 1, error: null });
   });
 
   it("takes the comment the server answers a reaction with, counts included", () => {
@@ -228,20 +216,6 @@ describe("commentsReducer", () => {
     expect(next.comments.map((c) => c.id).slice(-2)).toEqual(["mine", "last"]);
     expect(next.comments).toHaveLength(COMMENTS_PAGE_SIZE + 2);
     expect(hasMore(next)).toBe(false);
-  });
-
-  it("restores a snapshot on rollback", () => {
-    const seeded = [comment({ id: "r1" })];
-    const loaded = commentsReducer(initialCommentsState, {
-      kind: "loaded",
-      view: pageOf(seeded),
-    });
-    const optimistic = commentsReducer(loaded, {
-      kind: "inserted",
-      comment: comment({ id: "temp_1" }),
-    });
-    const rolled = commentsReducer(optimistic, { kind: "restored", comments: seeded });
-    expect(rolled.comments.map((c) => c.id)).toEqual(["r1"]);
   });
 
   it("records a failure without discarding what is already on screen", () => {

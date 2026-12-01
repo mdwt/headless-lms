@@ -5,7 +5,7 @@
 // only the network calls and the request-ordering guard.
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import { Discussion } from "@headless-lms/sdk";
-import type { CommentAuthor, CommentView, ReactionEmoji } from "@/lib/api/types";
+import type { CommentView, ReactionEmoji } from "@/lib/api/types";
 
 import { ensureClientSdk } from "@/lib/api/client-sdk";
 import {
@@ -23,7 +23,7 @@ export interface UseComments extends CommentsPanelState {
   loadMore: () => Promise<void>;
   post: (body: string, parentId: string | null) => Promise<void>;
   edit: (id: string, body: string) => Promise<void>;
-  remove: (id: string, by: CommentAuthor) => Promise<void>;
+  remove: (id: string) => Promise<void>;
   react: (id: string, emoji: ReactionEmoji | null) => Promise<void>;
   report: (id: string, reason: string) => Promise<void>;
 }
@@ -32,14 +32,6 @@ export function useComments(activityId: string): UseComments {
   const [state, dispatch] = useReducer(commentsReducer, initialCommentsState);
   // Guards a response for a lesson the reader has already left.
   const current = useRef(activityId);
-  // Mirrors state.comments every render so optimistic() can snapshot the
-  // latest value at call time rather than a value closed over at the last
-  // render — two optimistic calls issued before a render commits must not
-  // share (and clobber each other via) the same rollback snapshot.
-  const commentsRef = useRef(state.comments);
-  useEffect(() => {
-    commentsRef.current = state.comments;
-  }, [state.comments]);
 
   useEffect(() => {
     if (!activityId) return;
@@ -78,18 +70,6 @@ export function useComments(activityId: string): UseComments {
     }
   }, [activityId, nextPage]);
 
-  /** Apply locally, call the server, put the snapshot back if it refuses. */
-  const optimistic = useCallback(async (apply: () => void, call: () => Promise<void>) => {
-    const snapshot = commentsRef.current;
-    apply();
-    try {
-      await call();
-    } catch (err: unknown) {
-      dispatch({ kind: "restored", comments: snapshot });
-      dispatch({ kind: "failed", message: message(err) });
-    }
-  }, []);
-
   // Not optimistic: the server decides whether a comment lands published or
   // pending, and guessing wrong would flash the wrong badge. The composer shows
   // its own busy state while this runs, so the wait is visible. Rethrows on
@@ -119,16 +99,28 @@ export function useComments(activityId: string): UseComments {
     }
   }, []);
 
+  const loadedPages = state.page;
   const remove = useCallback(
-    (id: string, by: CommentAuthor) =>
-      optimistic(
-        () => dispatch({ kind: "removed", id, by }),
-        async () => {
-          ensureClientSdk();
-          await Discussion.removeComment({ commentId: id });
-        },
-      ),
-    [optimistic],
+    async (id: string) => {
+      ensureClientSdk();
+      try {
+        await Discussion.removeComment({ commentId: id });
+        const views = await Promise.all(
+          Array.from({ length: Math.max(loadedPages, 1) }, (_, index) =>
+            Discussion.listActivityComments({
+              activityId,
+              page: index + 1,
+              pageSize: COMMENTS_PAGE_SIZE,
+            }),
+          ),
+        );
+        if (current.current !== activityId) return;
+        dispatch({ kind: "reloaded", views });
+      } catch (err: unknown) {
+        dispatch({ kind: "failed", message: message(err) });
+      }
+    },
+    [activityId, loadedPages],
   );
 
   // Not optimistic: the server returns the comment with the authoritative

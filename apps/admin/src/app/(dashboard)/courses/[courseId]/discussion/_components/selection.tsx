@@ -14,6 +14,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import type { Refusal } from "@/lib/api/refusal";
 import { bulkApproveCommentsAction, bulkRemoveCommentsAction } from "../actions";
 
 interface SelectionState {
@@ -66,11 +67,15 @@ export function SelectionBar({ ids }: { ids: string[] }) {
 
   const clear = () => ids.forEach((id) => toggle(id, false));
 
-  function bulk(label: string, action: (ids: string[]) => Promise<void>) {
+  function bulk(label: string, action: (ids: string[]) => Promise<Refusal | null>) {
     const chosen = ids.filter((id) => selected.has(id));
     startTransition(async () => {
       try {
-        await action(chosen);
+        const refusal = await action(chosen);
+        if (refusal) {
+          toast.error("Could not complete", { description: refusal.refused });
+          return;
+        }
         clear();
         toast.success(label);
       } catch (err) {

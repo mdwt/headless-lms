@@ -8,13 +8,16 @@ import { serverApi } from "@/lib/api/server";
 import { authHeaders } from "@/lib/api/server-call";
 import { personLines } from "@/lib/format";
 import { listRefusal, type ListRefusal } from "@/components/notification-categories/problems";
+import { refusable, type Refusal } from "@/lib/api/refusal";
 import type {
   Community,
-  CommunityModeration,
   CommunityStatus,
   DigestSchedule,
   DmSettings,
+  MessageQueueEntry,
   NotificationCategory,
+  QueueEntry,
+  QueuePage,
   Space,
   SpaceAccessRule,
   SpaceSettings,
@@ -181,11 +184,26 @@ export async function reorderSpaceLinksAction(
 
 export type SpaceMemberMove = "add" | "invite" | "approve" | "decline" | "remove";
 
-export async function loadModerationAction(
+export async function loadPendingPostsAction(
   communityId: string,
-  limit: number,
-): Promise<CommunityModeration> {
-  return serverApi.communityModeration(communityId, limit);
+  page: number,
+): Promise<QueuePage<QueueEntry>> {
+  return serverApi.pendingPostsQueue(communityId, page);
+}
+
+export async function loadFlaggedAction(
+  communityId: string,
+  type: "post" | "comment",
+  page: number,
+): Promise<QueuePage<QueueEntry>> {
+  return serverApi.flaggedQueue(communityId, type, page);
+}
+
+export async function loadFlaggedMessagesAction(
+  communityId: string,
+  page: number,
+): Promise<QueuePage<MessageQueueEntry>> {
+  return serverApi.flaggedMessagesQueue(communityId, page);
 }
 
 export async function searchLinkableContentAction(
@@ -234,34 +252,48 @@ export async function moveSpaceMemberAction(
 
 export type PostMove = "approve" | "remove" | "restore" | "dismiss";
 
-export async function moderatePostAction(postId: string, move: PostMove): Promise<void> {
-  const headers = await authHeaders();
-  if (move === "approve") await Posts.approvePost({ postId }, headers);
-  else if (move === "remove") await Posts.removePost({ postId }, headers);
-  else if (move === "restore") await Posts.restorePost({ postId }, headers);
-  else await Posts.resolvePostFlags({ postId, resolution: "dismissed" }, headers);
-  revalidateCommunity();
+export async function moderatePostAction(postId: string, move: PostMove): Promise<Refusal | null> {
+  return refusable(async () => {
+    const headers = await authHeaders();
+    if (move === "approve") await Posts.approvePost({ postId }, headers);
+    else if (move === "remove") await Posts.removePost({ postId }, headers);
+    else if (move === "restore") await Posts.restorePost({ postId }, headers);
+    else await Posts.resolvePostFlags({ postId, resolution: "dismissed" }, headers);
+    revalidateCommunity();
+  });
 }
 
-export async function moderateCommentAction(commentId: string, move: PostMove): Promise<void> {
-  const headers = await authHeaders();
-  if (move === "approve") await Discussion.approveComment({ commentId }, headers);
-  else if (move === "remove") await Discussion.removeComment({ commentId }, headers);
-  else if (move === "restore") await Discussion.restoreComment({ commentId }, headers);
-  else await Discussion.resolveCommentFlags({ commentId, resolution: "dismissed" }, headers);
-  revalidateCommunity();
+export async function moderateCommentAction(
+  commentId: string,
+  move: PostMove,
+): Promise<Refusal | null> {
+  return refusable(async () => {
+    const headers = await authHeaders();
+    if (move === "approve") await Discussion.approveComment({ commentId }, headers);
+    else if (move === "remove") await Discussion.removeComment({ commentId }, headers);
+    else if (move === "restore") await Discussion.restoreComment({ commentId }, headers);
+    else await Discussion.resolveCommentFlags({ commentId, resolution: "dismissed" }, headers);
+    revalidateCommunity();
+  });
 }
 
-export async function dismissMessageFlagsAction(messageId: string): Promise<void> {
-  await Chats.resolveMessageFlags({ messageId, resolution: "dismissed" }, await authHeaders());
-  revalidateCommunity();
+export async function dismissMessageFlagsAction(messageId: string): Promise<Refusal | null> {
+  return refusable(async () => {
+    await Chats.resolveMessageFlags({ messageId, resolution: "dismissed" }, await authHeaders());
+    revalidateCommunity();
+  });
 }
 
-export async function setChatLockedAction(chatId: string, locked: boolean): Promise<void> {
-  const headers = await authHeaders();
-  if (locked) await Chats.lockChat({ chatId }, headers);
-  else await Chats.unlockChat({ chatId }, headers);
-  revalidateCommunity();
+export async function setChatLockedAction(
+  chatId: string,
+  locked: boolean,
+): Promise<Refusal | null> {
+  return refusable(async () => {
+    const headers = await authHeaders();
+    if (locked) await Chats.lockChat({ chatId }, headers);
+    else await Chats.unlockChat({ chatId }, headers);
+    revalidateCommunity();
+  });
 }
 
 export async function replaceCommunityCategoriesAction(

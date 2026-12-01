@@ -103,3 +103,16 @@ export function formatBytes(bytes: number): string {
 export function formatContentType(tag: { type: string; version?: number }): string {
   return tag.version != null ? `${tag.type} v${tag.version}` : tag.type;
 }
+
+const MENTION = /<@([A-Za-z0-9_]+)>/g;
+
+export function withMentionNames(
+  body: string,
+  mentions: { orgUserId: string; name: string }[],
+): string {
+  const names = new Map(mentions.map((mention) => [mention.orgUserId, mention.name]));
+  return body.replace(MENTION, (token, orgUserId: string) => {
+    const name = names.get(orgUserId);
+    return name === undefined ? token : `@${name}`;
+  });
+}

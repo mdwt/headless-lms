@@ -4,7 +4,7 @@ import type { CommentFlag, CommentView } from "@/lib/api/types";
 import { Badge } from "@/components/ui/badge";
 import { NameAvatar } from "@/components/ui/avatar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { authorName, fullName, relativeTime } from "@/lib/format";
+import { authorName, fullName, relativeTime, withMentionNames } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const STATUS: Record<
@@ -27,7 +27,7 @@ export function CommentBody({
 }) {
   const removed = comment.status === "removed";
   const status = STATUS[comment.status];
-  const flags = comment.flags ?? [];
+  const flags = comment.flags;
 
   return (
     <>
@@ -35,7 +35,6 @@ export function CommentBody({
         <span className={cn("text-sm font-semibold", removed ? "text-ink-3" : "text-ink")}>
           {authorName(comment.author)}
         </span>
-        <span className="truncate text-xs text-ink-3">{comment.authorEmail}</span>
         <span className="text-ink-faint">·</span>
         <span className="text-xs text-ink-3">{relativeTime(comment.createdAt)}</span>
       </div>
@@ -52,7 +51,7 @@ export function CommentBody({
           removed ? "text-ink-3 line-through decoration-ink-faint" : "text-ink",
         )}
       >
-        {comment.body}
+        {withMentionNames(comment.body, comment.mentions)}
       </p>
 
       {replies.map((reply) => (
@@ -97,7 +96,7 @@ function Reply({ reply }: { reply: CommentView }) {
           <span className="text-xs text-ink-3">{relativeTime(reply.createdAt)}</span>
         </div>
         <p className="mt-1 text-[13px] leading-relaxed whitespace-pre-wrap text-ink-2">
-          {reply.body}
+          {withMentionNames(reply.body, reply.mentions)}
         </p>
       </div>
     </div>

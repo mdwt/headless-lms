@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Check, CornerUpLeft, MoreHorizontal, RotateCcw, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
+import type { Refusal } from "@/lib/api/refusal";
 import type { CommentStatus } from "@/lib/api/types";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -40,12 +41,16 @@ export function RowActions({
   const [replying, setReplying] = useState(false);
   const [isPending, startTransition] = useTransition();
   const removed = status === "removed";
-  const canReply = !removed && activityId !== null;
+  const canReply = status === "published" && activityId !== null;
 
-  function run(label: string, action: () => Promise<void>, done?: () => void) {
+  function run(label: string, action: () => Promise<Refusal | null>, done?: () => void) {
     startTransition(async () => {
       try {
-        await action();
+        const refusal = await action();
+        if (refusal) {
+          toast.error("Could not complete", { description: refusal.refused });
+          return;
+        }
         done?.();
         toast.success(label);
       } catch (err) {
@@ -130,7 +135,7 @@ export function RowActions({
                   Reply
                 </DropdownMenuItem>
               )}
-              {status !== "published" && (
+              {status === "pending" && (
                 <DropdownMenuItem onSelect={approve}>
                   <Check />
                   Publish
