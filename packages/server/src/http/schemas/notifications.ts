@@ -171,8 +171,6 @@ export const ReplaceNotificationCategories = z
   })
   .strict();
 
-export const NotificationCategoryDefaults = z.object({ categories: z.array(NotificationCategory) });
-
 export const NotificationListScopeQuery = z
   .object({ scope: z.enum(['org', 'community']) })
   .strict();

@@ -35,22 +35,18 @@ describe('NotificationCatalog', () => {
     expect(catalog.types(admin, 'org').map((t) => t.type)).toEqual(['access.granted']);
     expect(catalog.types(admin, 'community').map((t) => t.type)).toEqual(['post.published']);
     expect(catalog.channels(admin)).toEqual([{ channel: 'inApp' }, { channel: 'email' }]);
-    expect(catalog.defaults(admin, 'org')).toEqual(ORG_DEFAULT);
   });
 
   it('serves the community scope and the channels to an editor of one community', () => {
     const editor = actorWith({ content: { cmy_1: ['communities:write'] } });
     expect(catalog.types(editor, 'community')).toHaveLength(1);
     expect(catalog.channels(editor)).toHaveLength(2);
-    expect(catalog.defaults(editor, 'community')).toEqual(COMMUNITY_DEFAULT);
     expect(() => catalog.types(editor, 'org')).toThrow(ForbiddenError);
-    expect(() => catalog.defaults(editor, 'org')).toThrow(ForbiddenError);
   });
 
   it('refuses everything to an actor who holds nothing', () => {
     const nobody = actorWith();
     expect(() => catalog.types(nobody, 'community')).toThrow(ForbiddenError);
     expect(() => catalog.channels(nobody)).toThrow(ForbiddenError);
-    expect(() => catalog.defaults(nobody, 'community')).toThrow(ForbiddenError);
   });
 });
