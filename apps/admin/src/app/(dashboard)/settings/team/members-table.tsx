@@ -11,7 +11,7 @@ import { DataTable } from "@/components/data-table/data-table";
 import { useDataTable } from "@/components/data-table/use-data-table";
 import { useCurrentUser } from "@/lib/auth/session-context";
 import { usePermissions } from "@/lib/auth/permissions-context";
-import type { Member, ListParams, OrgRole } from "@/lib/api/types";
+import type { ListParams, OrgRole, Person } from "@/lib/api/types";
 import { fullName } from "@/lib/format";
 import { givableOrgRoles, teamRoleKeys } from "@/lib/org-roles";
 
@@ -40,7 +40,7 @@ function MembersTableInner({
   params,
   roles,
 }: {
-  rows: Member[];
+  rows: Person[];
   total: number;
   params: ListParams;
   roles: OrgRole[];
@@ -54,14 +54,14 @@ function MembersTableInner({
 
   const [optimisticRows, applyOptimistic] = useOptimistic(
     rows,
-    (rowsState: Member[], patch: { id: string; orgRole: Member["orgRole"] }) =>
+    (rowsState: Person[], patch: { id: string; orgRole: Person["orgRole"] }) =>
       rowsState.map((m) => (m.id === patch.id ? { ...m, orgRole: patch.orgRole } : m)),
   );
 
   const [isPending, startTransition] = useTransition();
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [removeTarget, setRemoveTarget] = useState<Member | null>(null);
-  const [cancelTarget, setCancelTarget] = useState<Member | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<Person | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<Person | null>(null);
 
   const orgRoles = useMemo(() => givableOrgRoles(roles), [roles]);
   const teamKeys = useMemo(() => teamRoleKeys(roles), [roles]);
@@ -71,7 +71,7 @@ function MembersTableInner({
   const canRemove = permissions.has("people:delete");
 
   const onChangeRole = useCallback(
-    (member: Member, roleKey: string) => {
+    (member: Person, roleKey: string) => {
       const next = orgRoles.find((r) => r.key === roleKey);
       if (!next) return;
       startTransition(async () => {
@@ -89,7 +89,7 @@ function MembersTableInner({
     [applyOptimistic, orgRoles],
   );
 
-  const onResend = useCallback((member: Member) => {
+  const onResend = useCallback((member: Person) => {
     startTransition(async () => {
       try {
         const refusal = await resendInviteAction(member.id);
@@ -151,7 +151,7 @@ function MembersTableInner({
 
   return (
     <div className="flex flex-col gap-6">
-      <DataTable<Member>
+      <DataTable<Person>
         columns={columns}
         rows={optimisticRows}
         total={total}
@@ -232,7 +232,7 @@ function MembersTableInner({
 }
 
 export function MembersTable(props: {
-  rows: Member[];
+  rows: Person[];
   total: number;
   params: ListParams;
   roles: OrgRole[];

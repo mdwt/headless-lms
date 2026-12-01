@@ -18,11 +18,11 @@ export async function ItemRolesSection({
 }) {
   const { permissions } = await requirePermission("people:read");
   const canWrite = permissions.has("people:write");
-  const [assignments, roles] = await Promise.all([
-    serverApi.rolesOn(contentId),
+  const [holders, roles] = await Promise.all([
+    serverApi.roleHolders(contentId),
     permissions.has("roles:read") ? serverApi.listRoles() : Promise.resolve([]),
   ]);
-  const rows = assignments.map((a) => ({
+  const rows = holders.rows.map((a) => ({
     orgUserId: a.orgUserId,
     ...personLines(a),
     roleKey: a.roleKey,
@@ -30,7 +30,7 @@ export async function ItemRolesSection({
   }));
   const memberIds =
     contentType === "community"
-      ? assignments.filter((a) => a.communityMember === true).map((a) => a.orgUserId)
+      ? holders.rows.filter((a) => a.communityMember === true).map((a) => a.orgUserId)
       : null;
 
   return (

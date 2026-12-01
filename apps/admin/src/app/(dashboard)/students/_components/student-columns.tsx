@@ -8,7 +8,7 @@ import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdow
 import { NameAvatar } from "@/components/ui/avatar";
 import { personLines, relativeTime } from "@/lib/format";
 import { ItemRoleBadges } from "@/components/status-badge";
-import type { Student } from "@/lib/api/types";
+import type { Person } from "@/lib/api/types";
 
 import { ProgressCell } from "./progress-meter";
 
@@ -24,10 +24,10 @@ export function studentColumns({
   onRemove,
 }: {
   onView: (id: string) => void;
-  onSetRole?: (student: Student) => void;
-  onResend?: (student: Student) => void;
-  onRemove?: (student: Student) => void;
-}): ColumnDef<Student, unknown>[] {
+  onSetRole?: (student: Person) => void;
+  onResend?: (student: Person) => void;
+  onRemove?: (student: Person) => void;
+}): ColumnDef<Person, unknown>[] {
   return [
     {
       accessorKey: "name",

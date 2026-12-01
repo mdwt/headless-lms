@@ -21,25 +21,32 @@ export async function searchPeopleAction(
   search: string,
   withoutAccessTo?: string,
 ): Promise<PickerPerson[]> {
-  const headers = await authHeaders();
-  const query = { page: 1, pageSize: PICKER_SIZE, search: search || undefined, sort: "name" };
-  const [team, students] = await Promise.all([
-    People.listTeam(query, headers),
-    People.listStudents({ ...query, ...(withoutAccessTo ? { withoutAccessTo } : {}) }, headers),
-  ]);
-  const people = new Map<string, PickerPerson>();
-  for (const person of [...team.rows, ...students.rows]) {
-    people.set(person.id, { id: person.id, ...personLines(person) });
-  }
-  return [...people.values()].sort((a, b) => a.name.localeCompare(b.name)).slice(0, PICKER_SIZE);
+  const page = await People.listPeople(
+    {
+      page: 1,
+      pageSize: PICKER_SIZE,
+      search: search || undefined,
+      sort: "name",
+      ...(withoutAccessTo ? { withoutAccessTo } : {}),
+    },
+    await authHeaders(),
+  );
+  return page.rows.map((person) => ({ id: person.id, ...personLines(person) }));
 }
 
 export async function searchOwnershipCandidatesAction(
   search: string,
   excludeEmail: string,
 ): Promise<PickerPerson[]> {
-  const page = await People.listTeam(
-    { page: 1, pageSize: PICKER_SIZE, search: search || undefined, sort: "name", status: "active" },
+  const page = await People.listPeople(
+    {
+      page: 1,
+      pageSize: PICKER_SIZE,
+      search: search || undefined,
+      sort: "name",
+      status: "active",
+      team: "true",
+    },
     await authHeaders(),
   );
   return page.rows

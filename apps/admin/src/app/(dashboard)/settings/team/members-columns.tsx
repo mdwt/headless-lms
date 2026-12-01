@@ -15,7 +15,7 @@ import { ItemRoleBadges, MemberStatusBadge, RoleBadge } from "@/components/statu
 import { ColumnHeader } from "@/components/data-table/column-header";
 import { RowActions } from "@/components/data-table/row-actions";
 import { fullName, personLines, relativeTime } from "@/lib/format";
-import type { Member, OrgRole } from "@/lib/api/types";
+import type { OrgRole, Person } from "@/lib/api/types";
 
 function RoleCell({
   member,
@@ -24,11 +24,11 @@ function RoleCell({
   team,
   onChange,
 }: {
-  member: Member;
+  member: Person;
   editable: boolean;
   roles: OrgRole[];
   team: boolean;
-  onChange: (member: Member, roleKey: string) => void;
+  onChange: (member: Person, roleKey: string) => void;
 }) {
   if (!editable || roles.length === 0) {
     return <RoleBadge name={member.orgRole.name} isOwner={member.isOwner} team={team} />;
@@ -69,17 +69,17 @@ export function memberColumns({
   canSetRole: boolean;
   canInvite: boolean;
   canRemove: boolean;
-  /** Matched on rather than an id: `Member.id` is the org_users row, while the
+  /** Matched on rather than an id: `Person.id` is the org_users row, while the
    *  session carries the auth account id — the two never compare equal. */
   currentUserEmail: string;
   roles: OrgRole[];
   teamRoleKeys: Set<string>;
-  onRemove: (member: Member) => void;
-  onChangeRole: (member: Member, roleKey: string) => void;
-  onResend: (member: Member) => void;
-  onCancelInvite: (member: Member) => void;
-}): ColumnDef<Member, unknown>[] {
-  const isSelf = (m: Member) => m.email?.toLowerCase() === currentUserEmail.toLowerCase();
+  onRemove: (member: Person) => void;
+  onChangeRole: (member: Person, roleKey: string) => void;
+  onResend: (member: Person) => void;
+  onCancelInvite: (member: Person) => void;
+}): ColumnDef<Person, unknown>[] {
+  const isSelf = (m: Person) => m.email?.toLowerCase() === currentUserEmail.toLowerCase();
   return [
     {
       id: "name",

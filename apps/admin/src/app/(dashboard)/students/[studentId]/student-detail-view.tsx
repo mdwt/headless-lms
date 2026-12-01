@@ -29,7 +29,7 @@ import type {
   Entitlement,
   ListParams,
   Paginated,
-  Student,
+  Person,
   StudentAnalytics,
   StudentCourseProgress,
 } from "@/lib/api/types";
@@ -51,7 +51,7 @@ export function StudentDetailView({
   params,
   analytics,
 }: {
-  student: Student;
+  student: Person;
   entitlements: Paginated<Entitlement>;
   params: ListParams;
   analytics: StudentAnalytics;
@@ -244,7 +244,7 @@ function StudentHeader({
   onResendInvite,
   onDelete,
 }: {
-  student: Student;
+  student: Person;
   resending: boolean;
   onResendInvite?: () => void;
   onDelete?: () => void;
@@ -274,7 +274,7 @@ function StudentHeader({
             </div>
             {person.email ? <p className="truncate text-sm text-ink-3">{person.email}</p> : null}
             <p className="text-xs text-ink-4">
-              {pending ? "Added" : "Joined"} {formatDate(student.joinedAt)}
+              {pending ? "Added" : "Joined"} {formatDate(student.joinedAt ?? student.invitedAt)}
             </p>
           </div>
         </div>

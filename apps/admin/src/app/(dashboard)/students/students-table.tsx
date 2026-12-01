@@ -11,7 +11,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable } from "@/components/data-table/data-table";
 import { useDataTable } from "@/components/data-table/use-data-table";
 import { usePermissions } from "@/lib/auth/permissions-context";
-import type { ListParams, OrgRole, Student } from "@/lib/api/types";
+import type { ListParams, OrgRole, Person } from "@/lib/api/types";
 import { defaultOrgRole, givableOrgRoles } from "@/lib/org-roles";
 import { fullName } from "@/lib/format";
 
@@ -28,7 +28,7 @@ function StudentsTableInner({
   params,
   roles,
 }: {
-  rows: Student[];
+  rows: Person[];
   total: number;
   params: ListParams;
   roles: OrgRole[];
@@ -37,7 +37,7 @@ function StudentsTableInner({
   const canWrite = permissions.has("people:write");
   const orgRoles = useMemo(() => givableOrgRoles(roles), [roles]);
   const memberKey = defaultOrgRole(roles)?.key ?? "";
-  const [roleTarget, setRoleTarget] = useState<Student | null>(null);
+  const [roleTarget, setRoleTarget] = useState<Person | null>(null);
   const router = useRouter();
   const [addOpen, setAddOpen] = useState(false);
 
@@ -52,7 +52,7 @@ function StudentsTableInner({
   const goToStudent = useCallback((id: string) => router.push(`/students/${id}`), [router]);
 
   // Delete confirmation target.
-  const [toDelete, setToDelete] = useState<Student | null>(null);
+  const [toDelete, setToDelete] = useState<Person | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const confirmDelete = useCallback(() => {
@@ -69,7 +69,7 @@ function StudentsTableInner({
     });
   }, [toDelete]);
 
-  const resend = useCallback((student: Student) => {
+  const resend = useCallback((student: Person) => {
     startTransition(async () => {
       try {
         const refusal = await resendInviteAction(student.id);
@@ -119,7 +119,7 @@ function StudentsTableInner({
         onOpenChange={(open) => !open && setRoleTarget(null)}
       />
 
-      <DataTable<Student>
+      <DataTable<Person>
         columns={columns}
         rows={rows}
         total={total}
@@ -160,7 +160,7 @@ function StudentsTableInner({
 }
 
 export function StudentsTable(props: {
-  rows: Student[];
+  rows: Person[];
   total: number;
   params: ListParams;
   roles: OrgRole[];
