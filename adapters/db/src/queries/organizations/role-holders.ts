@@ -10,7 +10,8 @@ import type {
 import { communityMember, personStanding } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
-import { defaultRoleCte, personCtes, roleCte, type OrganizationsQueryPorts } from "./sql.js";
+import { defaultRoleCte, personCtes, roleCte } from "./sql.js";
+import type { OrganizationsQueryPorts } from "../organizations.js";
 
 type RoleHolderRecord = Counted & {
   org_user_id: string;

@@ -8,19 +8,8 @@ import {
   type OrgRoleSet,
   type RoleDefinition,
 } from "@headless-lms/core/organizations";
-import type { FileUrls } from "@headless-lms/core/assets";
-import type { NotificationCategoryLists } from "@headless-lms/core/shared/notification-categories";
 import type { OrgUserStatus, Permission } from "@headless-lms/core/types";
-
-export interface OrganizationsQueryPorts {
-  roles: OrgRoleSet;
-  fileUrls: Pick<FileUrls, "publicImage">;
-  categoryLists: NotificationCategoryLists;
-}
-
-export function textArray(values: readonly string[]): SQL {
-  return sql`${sql.param(values)}::text[]`;
-}
+import { textArray } from "../../sql/values.js";
 
 export function defaultRoleCte(roles: OrgRoleSet): SQL {
   const rows = roles.defaults.map(
@@ -258,10 +247,4 @@ export function personBadge(
     left join lateral ${roleOf(sql`${MEMBER_ROLE_KEY}`)} pb_member on true
     where pb_person.org_id = ${orgId} and pb_person.id = ${orgUserId}
   )`;
-}
-
-export function toDate(value: Date | string): Date;
-export function toDate(value: Date | string | null): Date | null;
-export function toDate(value: Date | string | null): Date | null {
-  return value === null ? null : new Date(value);
 }

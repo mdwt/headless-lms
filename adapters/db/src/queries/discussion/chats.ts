@@ -26,7 +26,8 @@ import {
 } from "../../sql/discussion.js";
 import { communityMember, viewerStanding } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { personBadge, toDate, type PersonBadgeRecord } from "../organizations/sql.js";
+import { personBadge, type PersonBadgeRecord } from "../organizations/sql.js";
+import { toDate } from "../../sql/values.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
 import { toAuthor } from "./badge.js";
 

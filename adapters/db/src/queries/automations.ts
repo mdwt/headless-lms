@@ -5,6 +5,8 @@ import {
   type NotificationsScope,
   type RunsScope,
 } from "@headless-lms/core/automations";
+import type { FileUrls } from "@headless-lms/core/assets";
+import type { OrgRoleSet } from "@headless-lms/core/organizations";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type { DomainEvent } from "@headless-lms/core/shared/ports";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
@@ -27,16 +29,16 @@ import type {
   WebhookSort,
   WebhooksQuery,
 } from "@headless-lms/core/types";
-import {
-  getNotification,
-  getUnreadCounts,
-  listNotifications,
-  type AutomationsQueryPorts,
-} from "./automations/notifications.js";
-import { contains } from "../repositories/contains.js";
+import { getNotification, getUnreadCounts, listNotifications } from "./automations/notifications.js";
+import { contains } from "../sql/contains.js";
 import type { QueryDb } from "./db.js";
-import { textArray, toDate } from "./organizations/sql.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "./page.js";
+import { textArray, toDate } from "../sql/values.js";
+
+export interface AutomationsQueryPorts {
+  roles: OrgRoleSet;
+  fileUrls: Pick<FileUrls, "publicImage">;
+}
 
 type AutomationRecord = Counted & {
   org_id: string;
@@ -167,7 +169,6 @@ function runOrder(sort: AutomationRunSort | undefined): SQL {
   }
 }
 
-export type { AutomationsQueryPorts } from "./automations/notifications.js";
 
 export class DrizzleAutomationsQueries implements AutomationsQueries {
   constructor(

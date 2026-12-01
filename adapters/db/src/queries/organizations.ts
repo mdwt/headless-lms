@@ -1,4 +1,10 @@
-import type { OrganizationsQueries, RolesScope } from "@headless-lms/core/organizations";
+import type { FileUrls } from "@headless-lms/core/assets";
+import type {
+  OrganizationsQueries,
+  OrgRoleSet,
+  RolesScope,
+} from "@headless-lms/core/organizations";
+import type { NotificationCategoryLists } from "@headless-lms/core/shared/notification-categories";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type {
   AppListItem,
@@ -20,9 +26,11 @@ import { getOrganization } from "./organizations/organization.js";
 import { getPerson, listPeople } from "./organizations/people.js";
 import { listRoleHolders } from "./organizations/role-holders.js";
 import { getRole, listRoles } from "./organizations/roles.js";
-import type { OrganizationsQueryPorts } from "./organizations/sql.js";
-
-export type { OrganizationsQueryPorts } from "./organizations/sql.js";
+export interface OrganizationsQueryPorts {
+  roles: OrgRoleSet;
+  fileUrls: Pick<FileUrls, "publicImage">;
+  categoryLists: NotificationCategoryLists;
+}
 
 export class DrizzleOrganizationsQueries implements OrganizationsQueries {
   constructor(

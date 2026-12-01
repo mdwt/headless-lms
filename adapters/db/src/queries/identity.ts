@@ -20,7 +20,7 @@ import {
   getCommunityNotificationSettings,
   getNotificationSettings,
 } from "./identity/notification-settings.js";
-import { toDate } from "./organizations/sql.js";
+import { toDate } from "../sql/values.js";
 
 export interface IdentityQueryPorts {
   fileUrls: Pick<FileUrls, "publicImage">;

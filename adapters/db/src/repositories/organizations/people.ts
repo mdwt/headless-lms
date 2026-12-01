@@ -1,11 +1,8 @@
-import { and, asc, eq, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { OrgUser, OrgUsersQuery } from "@headless-lms/core/organizations";
 import { orgUsers } from "../../schema/organizations.js";
-
-function textArray(values: string[]): SQL {
-  return sql`${sql.param(values)}::text[]`;
-}
+import { textArray } from "../../sql/values.js";
 
 export async function findOrgUsers(
   db: NodePgDatabase,

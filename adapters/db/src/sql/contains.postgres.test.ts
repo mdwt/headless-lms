@@ -3,7 +3,7 @@ import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { genId } from "@headless-lms/core/shared/id";
 import { runMigrations } from "../migrate.js";
-import { DrizzleContentRepository } from "./content.js";
+import { DrizzleContentRepository } from "../repositories/content.js";
 
 const url = process.env.TEST_DATABASE_URL;
 

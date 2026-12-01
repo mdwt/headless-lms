@@ -1,4 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
+import { CONTENT_SETTINGS_NAMESPACE } from "@headless-lms/core/content";
 import type { ReadScope } from "@headless-lms/core/content";
 import { UNNAMED_MEMBER } from "@headless-lms/core/identity";
 import { eventSettingsDefaults } from "@headless-lms/core/schemas";
@@ -16,13 +17,15 @@ import type {
   EventsQuery,
   Page,
 } from "@headless-lms/core/types";
-import { contains } from "../../repositories/contains.js";
+import { contains } from "../../sql/contains.js";
 import { covers, holdsActiveGrant, openItems } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { eventSeen, eventTypeOf } from "../event-sight.js";
-import { personBadge, toDate } from "../organizations/sql.js";
+import { personBadge } from "../organizations/sql.js";
+import { toDate } from "../../sql/values.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
-import { CONTENT_SETTINGS, imageUrl, type ContentQueryPorts } from "./reach.js";
+import { imageUrl } from "./images.js";
+import type { ContentQueryPorts } from "../content.js";
 
 const EVENT_FACES = 10;
 
@@ -164,7 +167,7 @@ async function readEvents(
         ${holdsActiveGrant(org, sql`${scope.viewerId}`, sql`ev.id`)} as attending
       from events ev
       left join settings st
-        on st.org_id = ev.org_id and st.namespace = ${CONTENT_SETTINGS} and st.scope_id = ev.id
+        on st.org_id = ev.org_id and st.namespace = ${CONTENT_SETTINGS_NAMESPACE} and st.scope_id = ev.id
       where ev.org_id = ${orgId}
     ),
     matched as (

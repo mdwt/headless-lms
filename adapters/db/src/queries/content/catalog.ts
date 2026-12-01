@@ -6,10 +6,10 @@ import type {
   ListContentQuery,
   Page,
 } from "@headless-lms/core/types";
-import { contains } from "../../repositories/contains.js";
+import { contains } from "../../sql/contains.js";
 import { covers, holdsActiveGrant } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { textArray } from "../organizations/sql.js";
+import { textArray } from "../../sql/values.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
 
 export function opensByGrant(scope: ReadScope, item: SQL): SQL {

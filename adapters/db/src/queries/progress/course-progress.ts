@@ -4,7 +4,7 @@ import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type { ActivityProgressStatus, CourseProgress, JsonValue } from "@headless-lms/core/types";
 import { holdsActiveGrant } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { toDate } from "../organizations/sql.js";
+import { toDate } from "../../sql/values.js";
 import { activityIsPublished, courseProgressOf, type CourseProgressRecord } from "./sql.js";
 
 type ProgressRecord = CourseProgressRecord & {

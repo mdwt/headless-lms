@@ -4,7 +4,7 @@ import type { EnrollmentSeriesScope } from "@headless-lms/core/entitlements";
 import type { EnrollmentPoint, EnrollmentSeriesQuery } from "@headless-lms/core/types";
 import { grantOpens } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { textArray } from "../organizations/sql.js";
+import { textArray } from "../../sql/values.js";
 
 type PointRecord = {
   date: string;

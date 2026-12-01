@@ -10,7 +10,7 @@ import type {
   PersonDetail,
   PersonListItem,
 } from "@headless-lms/core/types";
-import { contains } from "../../repositories/contains.js";
+import { contains } from "../../sql/contains.js";
 import { holdsActiveGrant, openItems } from "../access.js";
 import { contentTitleOf } from "../content-title.js";
 import type { QueryDb } from "../db.js";
@@ -21,10 +21,9 @@ import {
   holdsTeamRole,
   personCtes,
   roleCte,
-  textArray,
-  toDate,
-  type OrganizationsQueryPorts,
 } from "./sql.js";
+import type { OrganizationsQueryPorts } from "../organizations.js";
+import { textArray, toDate } from "../../sql/values.js";
 
 type PersonRecord = Counted & {
   id: string;

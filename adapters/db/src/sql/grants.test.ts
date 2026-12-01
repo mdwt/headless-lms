@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { sql } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
-import { grantExpired, grantIsActive } from "./grant-covers.js";
+import { grantExpired, grantIsActive } from "./grants.js";
 
 const dialect = new PgDialect();
 

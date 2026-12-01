@@ -8,9 +8,9 @@ import type {
   AssetsQuery,
   Page,
 } from "@headless-lms/core/types";
-import { contains } from "../repositories/contains.js";
+import { contains } from "../sql/contains.js";
 import type { QueryDb } from "./db.js";
-import { textArray, toDate } from "./organizations/sql.js";
+import { textArray, toDate } from "../sql/values.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "./page.js";
 
 export interface AssetsQueryPorts {

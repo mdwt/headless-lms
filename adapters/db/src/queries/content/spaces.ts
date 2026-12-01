@@ -20,9 +20,11 @@ import {
   personStanding,
   viewerStanding,
 } from "../access.js";
+import { subscriptionLapsed } from "../../sql/discussion.js";
 import type { QueryDb } from "../db.js";
-import { toDate } from "../organizations/sql.js";
-import { imageUrl, type ContentQueryPorts } from "./reach.js";
+import { toDate } from "../../sql/values.js";
+import { imageUrl } from "./images.js";
+import type { ContentQueryPorts } from "../content.js";
 
 interface TopicRecord {
   orgId: string;
@@ -205,7 +207,10 @@ async function readSpaces(
       and sub.org_user_id = ${scope.viewerId}
       and sub.item_type = 'space'
       and sub.item_id = s.id
-      and not (sub.state = 'muted' and sub.muted_until is not null and sub.muted_until <= now())
+      and not ${subscriptionLapsed(
+        { state: sql`sub.state`, mutedUntil: sql`sub.muted_until` },
+        sql`now()`,
+      )}
     left join assets cover
       on cover.org_id = s.org_id and cover.id = s.cover_asset_id and cover.status = 'ready'
     left join assets background

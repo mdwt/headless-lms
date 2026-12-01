@@ -1,4 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
+import { CONTENT_SETTINGS_NAMESPACE } from "@headless-lms/core/content";
 import type { CommunityScope } from "@headless-lms/core/shared/queries";
 import { digestScheduleSchema, dmSettingsDefaults } from "@headless-lms/core/schemas";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
@@ -11,12 +12,13 @@ import type {
   DmSettings,
   Page,
 } from "@headless-lms/core/types";
-import { contains } from "../../repositories/contains.js";
+import { contains } from "../../sql/contains.js";
 import { communityMember, personStanding, viewerStanding } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { toDate } from "../organizations/sql.js";
+import { toDate } from "../../sql/values.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
-import { CONTENT_SETTINGS, imageUrl, type ContentQueryPorts } from "./reach.js";
+import { imageUrl } from "./images.js";
+import type { ContentQueryPorts } from "../content.js";
 
 type CommunityRecord = Counted & {
   org_id: string;
@@ -100,7 +102,7 @@ async function readCommunities(
         ${standing.at(sql`c.id`).reads} as reads
       from communities c
       left join settings st
-        on st.org_id = c.org_id and st.namespace = ${CONTENT_SETTINGS} and st.scope_id = c.id
+        on st.org_id = c.org_id and st.namespace = ${CONTENT_SETTINGS_NAMESPACE} and st.scope_id = c.id
       where c.org_id = ${orgId}
     ),
     matched as (

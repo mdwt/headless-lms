@@ -1,8 +1,8 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { RoleDefinition } from "@headless-lms/core/organizations";
-import { contains } from "../../repositories/contains.js";
+import { contains } from "../../sql/contains.js";
 import { personBadge } from "../organizations/sql.js";
-import type { EntitlementsQueryPorts } from "./grants.js";
+import type { EntitlementsQueryPorts } from "../entitlements.js";
 
 export type CommunityPersonRecord = {
   org_user_id: string;

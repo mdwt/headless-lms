@@ -9,7 +9,7 @@ import type {
 } from "@headless-lms/core/types";
 import { communityMember, opensEverySpace, personStanding, viewerStanding } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { textArray } from "../organizations/sql.js";
+import { textArray } from "../../sql/values.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
 import {
   communityPerson,
@@ -17,7 +17,7 @@ import {
   toCommunityPerson,
   type CommunityPersonRecord,
 } from "./community-person.js";
-import type { EntitlementsQueryPorts } from "./grants.js";
+import type { EntitlementsQueryPorts } from "../entitlements.js";
 
 type CommunityMemberRecord = Counted &
   CommunityPersonRecord & {

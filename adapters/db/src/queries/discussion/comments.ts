@@ -1,4 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
+import { CONTENT_SETTINGS_NAMESPACE } from "@headless-lms/core/content";
 import type { FileUrls } from "@headless-lms/core/assets";
 import {
   DEFAULT_SETTINGS,
@@ -24,11 +25,11 @@ import type {
   Page,
   ReactionCounts,
 } from "@headless-lms/core/types";
-import { contains } from "../../repositories/contains.js";
-import { SETTINGS_NAMESPACE } from "../../repositories/content.js";
+import { contains } from "../../sql/contains.js";
 import type { QueryDb } from "../db.js";
 import { grantOpensLesson } from "../lessons.js";
-import { personBadge, personCtes, toDate, type PersonBadgeRecord } from "../organizations/sql.js";
+import { personBadge, personCtes, type PersonBadgeRecord } from "../organizations/sql.js";
+import { toDate } from "../../sql/values.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
 import { toAuthor, toFlagView, type FlagRecord } from "./badge.js";
 import { covers, viewerStanding } from "../access.js";
@@ -83,7 +84,7 @@ function lessonSide(scope: CommentsScope) {
     joins: sql`
       join courses co on co.org_id = a.org_id and co.id = a.course_id
       left join settings cs
-        on cs.org_id = co.org_id and cs.namespace = ${SETTINGS_NAMESPACE} and cs.scope_id = co.id`,
+        on cs.org_id = co.org_id and cs.namespace = ${CONTENT_SETTINGS_NAMESPACE} and cs.scope_id = co.id`,
     opens: sql`(
       ${covers(scope.courses.reads, courseId)}
       or ${grantOpensLesson(sql`${scope.orgId}`, sql`${scope.viewerId}`, sql`co`, sql`a`)}

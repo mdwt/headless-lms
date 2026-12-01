@@ -65,6 +65,7 @@ const ADAPTER_RESTRICTED_IMPORTS = {
 
 const REPOSITORIES = "adapters/db/src/repositories";
 const QUERIES = "adapters/db/src/queries";
+const SHARED_SQL = "adapters/db/src/sql";
 const REPOSITORY_TESTS = ["**/*.test.ts", "**/testing.ts"];
 
 const SCHEMA_DIR = path.join(__dirname, "adapters/db/src/schema");
@@ -253,11 +254,7 @@ const REPOSITORY_SCHEMA = [
     owner: "organizations",
   },
   { files: ["content.ts"], schema: ["content", "settings"], owner: "content" },
-  {
-    files: ["entitlements.ts", "grant-covers.ts"],
-    schema: ["entitlements"],
-    owner: "entitlements",
-  },
+  { files: ["entitlements.ts"], schema: ["entitlements"], owner: "entitlements" },
   { files: ["discussion.ts", "discussion/*.ts"], schema: ["discussion"], owner: "discussion" },
   { files: ["automations.ts", "automations/*.ts"], schema: ["automations"], owner: "automations" },
   { files: ["assets.ts"], schema: ["assets"], owner: "assets" },
@@ -267,7 +264,7 @@ const REPOSITORY_SCHEMA = [
   { files: ["outbox.ts"], schema: ["outbox"], owner: "the outbox" },
 ];
 
-const REPOSITORY_HELPERS = ["contains.ts", "deep-merge.ts", "inserted-row.ts", "pg-errors.ts"];
+const REPOSITORY_HELPERS = ["deep-merge.ts", "inserted-row.ts", "pg-errors.ts"];
 
 function repositoryFiles(dir = "") {
   return fs
@@ -461,10 +458,36 @@ module.exports = {
                 group: QUERY_FORBIDDEN_SCHEMA.map((module) => `**/schema/${module}.js`),
                 message: QUERY_SECRETS_REASON,
               },
+              {
+                group: ["**/repositories/*", "**/repositories/**"],
+                message:
+                  "a query never imports a repository module; a SQL helper both sides share lives in adapters/db/src/sql (docs/api-design.md, rule 4)",
+              },
             ],
           },
         ],
         "api-design/sql-tables": sqlTablesRule(QUERY_SCHEMA, QUERY_SECRETS_REASON),
+        "api-design/no-writes": "error",
+      },
+    },
+    {
+      files: [`${SHARED_SQL}/**/*.ts`],
+      excludedFiles: REPOSITORY_TESTS,
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: ADAPTER_RESTRICTED_IMPORTS.paths,
+            patterns: [
+              ...ADAPTER_RESTRICTED_IMPORTS.patterns,
+              {
+                group: ["**/schema/*", "**/repositories/*", "**/repositories/**", "**/queries/*", "**/queries/**"],
+                message:
+                  "a shared SQL helper takes the columns it works on as arguments; it imports neither a schema module nor either side that uses it",
+              },
+            ],
+          },
+        ],
         "api-design/no-writes": "error",
       },
     },

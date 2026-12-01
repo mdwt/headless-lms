@@ -131,6 +131,7 @@ export type {
   CommunitySpacesReordered,
   ContentEvent,
 } from './events.js';
+export { CONTENT_SETTINGS_NAMESPACE } from './settings.js';
 export { contentQueryAccess } from './queries.js';
 export type {
   ContentListScope,

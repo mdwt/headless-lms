@@ -4,7 +4,8 @@ import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type { RoleDetail } from "@headless-lms/core/types";
 import type { QueryDb } from "../db.js";
-import { defaultRoleCte, personCtes, roleGrantsOnly, type OrganizationsQueryPorts } from "./sql.js";
+import { defaultRoleCte, personCtes, roleGrantsOnly } from "./sql.js";
+import type { OrganizationsQueryPorts } from "../organizations.js";
 
 type RoleRecord = Omit<StoredOrgRole, "base"> & {
   base: string | null;

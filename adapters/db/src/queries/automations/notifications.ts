@@ -1,12 +1,11 @@
 import { sql, type SQL } from "drizzle-orm";
-import type { FileUrls } from "@headless-lms/core/assets";
+import { CONTENT_SETTINGS_NAMESPACE } from "@headless-lms/core/content";
 import {
   MENTION_PATTERN,
   notificationExcerpt,
   type NotificationsScope,
 } from "@headless-lms/core/automations";
 import { UNNAMED } from "@headless-lms/core/discussion";
-import type { OrgRoleSet } from "@headless-lms/core/organizations";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type {
   JsonValue,
@@ -29,19 +28,15 @@ import {
   viewerStanding,
   type Standing,
 } from "../access.js";
-import { CONTENT_SETTINGS } from "../content/reach.js";
-import { notificationFilter } from "../../repositories/automations/notification-filter.js";
+import { notificationFilter } from "../../sql/notification-filter.js";
+import type { AutomationsQueryPorts } from "../automations.js";
 import type { QueryDb } from "../db.js";
 import { postVisible } from "../discussion/post-visible.js";
 import { eventSeen, eventTypeOf } from "../event-sight.js";
 import { grantOpensLesson } from "../lessons.js";
-import { personBadge, toDate } from "../organizations/sql.js";
+import { personBadge } from "../organizations/sql.js";
+import { toDate } from "../../sql/values.js";
 import { pageBounds, type Counted, type PageRequest } from "../page.js";
-
-export interface AutomationsQueryPorts {
-  roles: OrgRoleSet;
-  fileUrls: Pick<FileUrls, "publicImage">;
-}
 
 type SubjectType = NotificationItem["type"];
 
@@ -187,7 +182,7 @@ function itemOf(v: Viewer, type: SQL, id: SQL): SQL {
       from events it_event
       left join settings it_event_settings
         on it_event_settings.org_id = it_event.org_id
-        and it_event_settings.namespace = ${CONTENT_SETTINGS}
+        and it_event_settings.namespace = ${CONTENT_SETTINGS_NAMESPACE}
         and it_event_settings.scope_id = it_event.id
       where ${type} = 'event' and it_event.org_id = ${org} and it_event.id = ${id}
         and ${eventSeen(

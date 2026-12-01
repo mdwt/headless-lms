@@ -25,7 +25,8 @@ import {
   entitlements,
   spaceMembers,
 } from "../schema/entitlements.js";
-import { grantExpired, grantIsActive, oneOf } from "./grant-covers.js";
+import { grantExpired, grantIsActive } from "../sql/grants.js";
+import { textArray } from "../sql/values.js";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import { pgErrorFields, translateDbErrors } from "./pg-errors.js";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
@@ -79,8 +80,14 @@ function grantToAny(alias: SQL, targetIds: string[]): SQL {
   return sql`(${active} and (${alias}.content_id = any(${textArray(targetIds)}) or ${alias}.bundle_id = any(${textArray(targetIds)})))`;
 }
 
-function textArray(values: string[]): SQL {
-  return sql`${sql.param(values)}::text[]`;
+function oneOf(column: SQL, ids: readonly string[]): SQL {
+  if (ids.length === 0) {
+    return sql`false`;
+  }
+  return sql`${column} in (${sql.join(
+    ids.map((id) => sql`${id}`),
+    sql`, `,
+  )})`;
 }
 
 function targetAmong(ids: string[]): SQL {

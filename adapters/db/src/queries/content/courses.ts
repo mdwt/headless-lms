@@ -1,4 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
+import { CONTENT_SETTINGS_NAMESPACE } from "@headless-lms/core/content";
 import type { ReadScope } from "@headless-lms/core/content";
 import { courseSettingsDefaults } from "@headless-lms/core/schemas";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
@@ -11,14 +12,15 @@ import type {
   ListCoursesQuery,
   Page,
 } from "@headless-lms/core/types";
-import { contains } from "../../repositories/contains.js";
+import { contains } from "../../sql/contains.js";
 import { covers } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { toDate } from "../organizations/sql.js";
+import { toDate } from "../../sql/values.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
 import { opensByGrant, seesItem, sortOf } from "./catalog.js";
 import { courseProgressOf } from "../progress/sql.js";
-import { CONTENT_SETTINGS, imageUrl, type ContentQueryPorts } from "./reach.js";
+import { imageUrl } from "./images.js";
+import type { ContentQueryPorts } from "../content.js";
 
 type CourseRecord = Counted & {
   org_id: string;
@@ -173,7 +175,7 @@ async function readCourses(
     left join matched c on c.id = paged.id
     left join settings stored
       on stored.org_id = c.org_id
-      and stored.namespace = ${CONTENT_SETTINGS}
+      and stored.namespace = ${CONTENT_SETTINGS_NAMESPACE}
       and stored.scope_id = c.id
     left join assets cover
       on cover.org_id = c.org_id and cover.id = c.thumbnail_asset_id and cover.status = 'ready'

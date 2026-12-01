@@ -8,7 +8,7 @@ import type {
 } from "@headless-lms/core/types";
 import type { DbExecutor } from "../../client.js";
 import { notificationDeliveries, notifications } from "../../schema/automations.js";
-import { notificationFilter } from "./notification-filter.js";
+import { notificationFilter } from "../../sql/notification-filter.js";
 
 const n = notifications;
 const d = notificationDeliveries;

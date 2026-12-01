@@ -9,6 +9,7 @@ export type {
   NotificationCatalogService,
 } from './notification-catalog.js';
 export { organizationEvents } from './events.js';
+export { ORGANIZATION_SETTINGS_NAMESPACE } from './settings.js';
 export { organizationsQueryAccess } from './queries.js';
 export type { OrganizationsQueries, RolesScope } from './queries.js';
 export { orgRoleSet } from './role-set.js';

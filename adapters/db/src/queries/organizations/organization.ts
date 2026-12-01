@@ -3,7 +3,7 @@ import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type { OrganizationDetail } from "@headless-lms/core/types";
 import type { QueryDb } from "../db.js";
-import { toDate } from "./sql.js";
+import { toDate } from "../../sql/values.js";
 
 type OrganizationRecord = {
   id: string;

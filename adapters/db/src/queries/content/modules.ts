@@ -11,10 +11,10 @@ import type {
 } from "@headless-lms/core/types";
 import { covers } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { toDate } from "../organizations/sql.js";
+import { toDate } from "../../sql/values.js";
 import { seesItem } from "./catalog.js";
 import { activityIsPublished } from "../progress/sql.js";
-import { type ContentQueryPorts } from "./reach.js";
+import type { ContentQueryPorts } from "../content.js";
 
 type ModuleRecord = {
   org_id: string | null;

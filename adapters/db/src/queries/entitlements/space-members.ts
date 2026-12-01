@@ -19,7 +19,7 @@ import {
   viewerStanding,
 } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { toDate } from "../organizations/sql.js";
+import { toDate } from "../../sql/values.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
 import {
   communityPerson,
@@ -27,7 +27,7 @@ import {
   toCommunityPerson,
   type CommunityPersonRecord,
 } from "./community-person.js";
-import type { EntitlementsQueryPorts } from "./grants.js";
+import type { EntitlementsQueryPorts } from "../entitlements.js";
 
 type PlacementRecord = CommunityPersonRecord & {
   id: string;

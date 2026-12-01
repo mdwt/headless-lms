@@ -20,7 +20,8 @@ import type {
 } from "@headless-lms/core/types";
 import { communityMember, viewerStanding } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { personBadge, toDate, type PersonBadgeRecord } from "../organizations/sql.js";
+import { personBadge, type PersonBadgeRecord } from "../organizations/sql.js";
+import { toDate } from "../../sql/values.js";
 import { pageBounds, type Counted } from "../page.js";
 import { badgeJson, toAuthor, toFlagView, type FlagRecord } from "./badge.js";
 import { postVisible } from "./post-visible.js";

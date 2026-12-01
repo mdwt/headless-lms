@@ -76,7 +76,8 @@ import {
 } from "../schema/content.js";
 import { settings } from "../schema/settings.js";
 import { deepMerge } from "./deep-merge.js";
-import { contains } from "./contains.js";
+import { CONTENT_SETTINGS_NAMESPACE } from "@headless-lms/core/content";
+import { contains } from "../sql/contains.js";
 import { genId } from "@headless-lms/core/shared/id";
 import type { Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";
@@ -108,26 +109,22 @@ function topicInUse(err: unknown): ConflictError | undefined {
   });
 }
 
-// A course's settings live in the shared `settings` table (namespace
-// 'content', scoped by course id) — joined here so the repository answers in
-// whole courses regardless of where the pieces are stored.
-export const SETTINGS_NAMESPACE = "content";
 
 const courseSettingsJoin = and(
   eq(settings.orgId, courses.orgId),
-  eq(settings.namespace, SETTINGS_NAMESPACE),
+  eq(settings.namespace, CONTENT_SETTINGS_NAMESPACE),
   eq(settings.scopeId, courses.id),
 );
 
 const communitySettingsJoin = and(
   eq(settings.orgId, communities.orgId),
-  eq(settings.namespace, SETTINGS_NAMESPACE),
+  eq(settings.namespace, CONTENT_SETTINGS_NAMESPACE),
   eq(settings.scopeId, communities.id),
 );
 
 const eventSettingsJoin = and(
   eq(settings.orgId, events.orgId),
-  eq(settings.namespace, SETTINGS_NAMESPACE),
+  eq(settings.namespace, CONTENT_SETTINGS_NAMESPACE),
   eq(settings.scopeId, events.id),
 );
 
@@ -986,7 +983,7 @@ export class DrizzleContentRepository implements ContentRepository {
       .where(
         and(
           eq(settings.orgId, orgId),
-          eq(settings.namespace, SETTINGS_NAMESPACE),
+          eq(settings.namespace, CONTENT_SETTINGS_NAMESPACE),
           eq(settings.scopeId, id),
         ),
       );
@@ -1393,7 +1390,7 @@ export class DrizzleContentRepository implements ContentRepository {
       .where(
         and(
           eq(settings.orgId, orgId),
-          eq(settings.namespace, SETTINGS_NAMESPACE),
+          eq(settings.namespace, CONTENT_SETTINGS_NAMESPACE),
           eq(settings.scopeId, scopeId),
         ),
       )
@@ -1408,7 +1405,7 @@ export class DrizzleContentRepository implements ContentRepository {
   ): Promise<Record<string, unknown>> {
     const key = and(
       eq(settings.orgId, orgId),
-      eq(settings.namespace, SETTINGS_NAMESPACE),
+      eq(settings.namespace, CONTENT_SETTINGS_NAMESPACE),
       eq(settings.scopeId, scopeId),
     );
     const value = patch as Setting["value"];
@@ -1417,7 +1414,7 @@ export class DrizzleContentRepository implements ContentRepository {
       if (!existing) {
         const [inserted] = await tx
           .insert(settings)
-          .values({ orgId, namespace: SETTINGS_NAMESPACE, scopeId, value })
+          .values({ orgId, namespace: CONTENT_SETTINGS_NAMESPACE, scopeId, value })
           .onConflictDoNothing()
           .returning();
         if (inserted) {
@@ -1460,7 +1457,7 @@ export class DrizzleContentRepository implements ContentRepository {
       .where(
         and(
           eq(settings.orgId, orgId),
-          eq(settings.namespace, SETTINGS_NAMESPACE),
+          eq(settings.namespace, CONTENT_SETTINGS_NAMESPACE),
           eq(settings.scopeId, id),
         ),
       );

@@ -2,7 +2,8 @@ import { sql, type SQL } from "drizzle-orm";
 import type { FileUrls } from "@headless-lms/core/assets";
 import type { RoleDefinition } from "@headless-lms/core/organizations";
 import type { CommentAuthor, FlagView } from "@headless-lms/core/types";
-import { personBadge, toDate, type PersonBadgeRecord } from "../organizations/sql.js";
+import { personBadge, type PersonBadgeRecord } from "../organizations/sql.js";
+import { toDate } from "../../sql/values.js";
 
 export function badgeJson(
   defaults: readonly RoleDefinition[],

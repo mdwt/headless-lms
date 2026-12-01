@@ -7,13 +7,14 @@ import type {
   CourseLearnersQuery,
   GrantStatus,
 } from "@headless-lms/core/types";
-import { contains } from "../../repositories/contains.js";
+import { contains } from "../../sql/contains.js";
 import { grantOpens, grantStatus } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { personCtes, toDate } from "../organizations/sql.js";
+import { personCtes } from "../organizations/sql.js";
+import { toDate } from "../../sql/values.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
 import { activityIsPublished, courseProgressPercent } from "../progress/sql.js";
-import type { EntitlementsQueryPorts } from "./grants.js";
+import type { EntitlementsQueryPorts } from "../entitlements.js";
 
 type LearnerRecord = Counted & {
   found: boolean;

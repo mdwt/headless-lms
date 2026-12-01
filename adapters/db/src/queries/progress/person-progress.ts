@@ -4,7 +4,7 @@ import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type { PersonProgress } from "@headless-lms/core/types";
 import { openItems } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { toDate } from "../organizations/sql.js";
+import { toDate } from "../../sql/values.js";
 import { courseProgressOf, type CourseProgressRecord } from "./sql.js";
 
 type PersonProgressRecord = {

@@ -1,9 +1,10 @@
 import { sql } from "drizzle-orm";
+import { CONTENT_SETTINGS_NAMESPACE } from "@headless-lms/core/content";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type { NotificationCategoryListInUse } from "@headless-lms/core/types";
 import type { QueryDb } from "../db.js";
-import { CONTENT_SETTINGS, type ContentQueryPorts } from "./reach.js";
+import type { ContentQueryPorts } from "../content.js";
 
 export async function getCommunityNotificationCategories(
   db: QueryDb,
@@ -15,7 +16,7 @@ export async function getCommunityNotificationCategories(
     select s.value -> 'notificationCategories' as categories
     from communities c
     left join settings s
-      on s.org_id = c.org_id and s.namespace = ${CONTENT_SETTINGS} and s.scope_id = c.id
+      on s.org_id = c.org_id and s.namespace = ${CONTENT_SETTINGS_NAMESPACE} and s.scope_id = c.id
     where c.org_id = ${scope.orgId} and c.id = ${communityId}
   `);
   const [row] = result.rows;

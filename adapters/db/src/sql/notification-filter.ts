@@ -1,5 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { NotificationFilter } from "@headless-lms/core/types";
+import { textArray } from "./values.js";
 
 export interface NotificationColumns {
   communityId: SQL;
@@ -7,10 +8,6 @@ export interface NotificationColumns {
   reasons: SQL;
   type: SQL;
   readAt: SQL;
-}
-
-function textArray(values: readonly string[]): SQL {
-  return sql`${sql.param(values)}::text[]`;
 }
 
 export function notificationFilter(

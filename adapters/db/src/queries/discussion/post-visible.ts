@@ -1,7 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import { MODERATOR_STATUSES, READER_STATUSES } from "@headless-lms/core/discussion";
 import { opensSpace, type Standing } from "../access.js";
-import { textArray } from "../organizations/sql.js";
+import { textArray } from "../../sql/values.js";
 
 export function postVisible(who: Standing, post: SQL): SQL {
   const { moderates } = who.at(sql`${post}.community_id`);

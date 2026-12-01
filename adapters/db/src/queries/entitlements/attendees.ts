@@ -9,10 +9,11 @@ import type {
   Page,
 } from "@headless-lms/core/types";
 import type { QueryDb } from "../db.js";
-import { personCtes, toDate } from "../organizations/sql.js";
+import { personCtes } from "../organizations/sql.js";
+import { toDate } from "../../sql/values.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
 import { attendeeSource, eventAttendance } from "./event-attendance.js";
-import type { EntitlementsQueryPorts } from "./grants.js";
+import type { EntitlementsQueryPorts } from "../entitlements.js";
 
 type AttendeeRecord = Counted & {
   found: boolean;

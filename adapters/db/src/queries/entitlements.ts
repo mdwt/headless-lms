@@ -4,6 +4,8 @@ import type {
   GrantScope,
   GrantsScope,
 } from "@headless-lms/core/entitlements";
+import type { FileUrls } from "@headless-lms/core/assets";
+import type { OrgRoleSet } from "@headless-lms/core/organizations";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type {
   CommunityMemberListItem,
@@ -27,12 +29,15 @@ import type { QueryDb } from "./db.js";
 import { listEventAttendees } from "./entitlements/attendees.js";
 import { listCommunityMembers } from "./entitlements/community-members.js";
 import { getEventAnalytics } from "./entitlements/event-analytics.js";
-import { getGrant, listGrants, type EntitlementsQueryPorts } from "./entitlements/grants.js";
+import { getGrant, listGrants } from "./entitlements/grants.js";
 import { listCourseLearners } from "./entitlements/learners.js";
 import { listEnrollmentSeries } from "./entitlements/series.js";
 import { getSpaceMember, listSpaceMembers } from "./entitlements/space-members.js";
 
-export type { EntitlementsQueryPorts } from "./entitlements/grants.js";
+export interface EntitlementsQueryPorts {
+  fileUrls: Pick<FileUrls, "publicImage">;
+  roles: OrgRoleSet;
+}
 
 export class DrizzleEntitlementsQueries implements EntitlementsQueries {
   constructor(

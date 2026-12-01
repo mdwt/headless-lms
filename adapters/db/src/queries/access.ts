@@ -2,11 +2,11 @@ import { sql, type SQL } from "drizzle-orm";
 import type { RoleDefinition } from "@headless-lms/core/organizations";
 import type { CommunityScope, PermissionReach } from "@headless-lms/core/shared/queries";
 import type { GrantStatus } from "@headless-lms/core/types";
-import { holdsPermission, textArray } from "./organizations/sql.js";
+import { grantAliasIsActive } from "../sql/grants.js";
+import { textArray } from "../sql/values.js";
+import { holdsPermission } from "./organizations/sql.js";
 
-export function grantIsActive(grant: SQL): SQL {
-  return sql`(${grant}.status = 'active' and (${grant}.expires_at is null or ${grant}.expires_at > now()))`;
-}
+export const grantIsActive = grantAliasIsActive;
 
 export function grantStatus(grant: SQL): SQL<GrantStatus> {
   return sql<GrantStatus>`case

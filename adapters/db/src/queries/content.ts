@@ -1,9 +1,12 @@
+import type { AssetLinks, FileUrls } from "@headless-lms/core/assets";
 import type {
   ContentListScope,
   ContentQueries,
   ReadScope,
   SpacesScope,
 } from "@headless-lms/core/content";
+import type { OrgRoleSet } from "@headless-lms/core/organizations";
+import type { NotificationCategoryLists } from "@headless-lms/core/shared/notification-categories";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type {
   ActivityDetail,
@@ -39,13 +42,17 @@ import { getCourse, listCourses } from "./content/courses.js";
 import { getDownload, listDownloads } from "./content/downloads.js";
 import { getEvent, getEventCalendarEntry, listEvents } from "./content/events.js";
 import { getActivity, listActivities, listModules } from "./content/modules.js";
-import type { ContentQueryPorts } from "./content/reach.js";
 import { getCommunityNotificationCategories } from "./content/notification-categories.js";
 import { getSpace, listSpaces } from "./content/spaces.js";
 import type { CommunityScope } from "@headless-lms/core/shared/queries";
 import type { QueryDb } from "./db.js";
 
-export type { ContentQueryPorts } from "./content/reach.js";
+export interface ContentQueryPorts {
+  roles: OrgRoleSet;
+  fileUrls: Pick<FileUrls, "publicImage">;
+  links: AssetLinks;
+  categoryLists: NotificationCategoryLists;
+}
 
 export class DrizzleContentQueries implements ContentQueries {
   constructor(

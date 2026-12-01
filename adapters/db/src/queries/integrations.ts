@@ -4,7 +4,7 @@ import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type { ConnectionDetail, ConnectionListItem } from "@headless-lms/core/types";
 import type { QueryDb } from "./db.js";
-import { toDate } from "./organizations/sql.js";
+import { toDate } from "../sql/values.js";
 
 type ConnectionRecord = {
   org_id: string;

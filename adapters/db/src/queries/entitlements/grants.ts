@@ -1,8 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
-import type { FileUrls } from "@headless-lms/core/assets";
 import type { GrantScope, GrantsScope } from "@headless-lms/core/entitlements";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
-import type { OrgRoleSet } from "@headless-lms/core/organizations";
 import type {
   EntitlementListItem,
   EntitlementSort,
@@ -11,17 +9,14 @@ import type {
   GrantStatus,
   Page,
 } from "@headless-lms/core/types";
-import { contains } from "../../repositories/contains.js";
+import { contains } from "../../sql/contains.js";
 import { covers, grantStatus } from "../access.js";
 import { contentTitleOf } from "../content-title.js";
 import type { QueryDb } from "../db.js";
-import { personCtes, textArray, toDate } from "../organizations/sql.js";
+import type { EntitlementsQueryPorts } from "../entitlements.js";
+import { personCtes } from "../organizations/sql.js";
+import { textArray, toDate } from "../../sql/values.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
-
-export interface EntitlementsQueryPorts {
-  fileUrls: Pick<FileUrls, "publicImage">;
-  roles: OrgRoleSet;
-}
 
 type GrantRecord = Counted & {
   org_id: string;

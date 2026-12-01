@@ -1,4 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
+import { CONTENT_SETTINGS_NAMESPACE } from "@headless-lms/core/content";
+import { ORGANIZATION_SETTINGS_NAMESPACE } from "@headless-lms/core/organizations";
 import {
   notificationSettingsCategories,
   type CommunityNotificationSettingsScope,
@@ -14,10 +16,7 @@ import type {
   StoredSetting,
 } from "@headless-lms/core/types";
 import { communityMember, opensSpace, viewerStanding } from "../access.js";
-import { CONTENT_SETTINGS } from "../content/reach.js";
 import type { QueryDb } from "../db.js";
-
-const ORGANIZATIONS_SETTINGS = "organizations";
 
 type OrgSettingsRecord = {
   categories: unknown;
@@ -56,7 +55,7 @@ export async function getNotificationSettings(
       ${storedSettings(scope, sql`null::text`)} as settings
     from organizations o
     left join settings st
-      on st.org_id = o.id and st.namespace = ${ORGANIZATIONS_SETTINGS} and st.scope_id = o.id
+      on st.org_id = o.id and st.namespace = ${ORGANIZATION_SETTINGS_NAMESPACE} and st.scope_id = o.id
     where o.id = ${scope.orgId}
   `);
   const [row] = result.rows;
@@ -95,7 +94,7 @@ export async function getCommunityNotificationSettings(
       ), '[]'::json) as spaces
     from communities c
     left join settings st
-      on st.org_id = c.org_id and st.namespace = ${CONTENT_SETTINGS} and st.scope_id = c.id
+      on st.org_id = c.org_id and st.namespace = ${CONTENT_SETTINGS_NAMESPACE} and st.scope_id = c.id
     where c.org_id = ${org}
       and c.id = ${communityId}
       and ${communityMember(standing, sql`c.id`)}
