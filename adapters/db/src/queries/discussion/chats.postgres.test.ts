@@ -702,6 +702,7 @@ describe.skipIf(!url)("chats queries on Postgres", () => {
           { orgUserId: people.sarah, name: "Profe Sarah" },
           { orgUserId: people.ruby, name: "A member" },
         ],
+        flags: null,
       });
       expect(page.rows[2]).toMatchObject({
         sender: { id: people.sarah, team: true, roleName: "Owner" },
@@ -792,6 +793,35 @@ describe.skipIf(!url)("chats queries on Postgres", () => {
   });
 
   describe("getMessage", () => {
+    it("shows a moderator the open flags on a message, oldest first, and nobody else", async () => {
+      await pool.query(
+        `insert into message_flags (org_id, id, community_id, message_id, org_user_id, reason, created_at, resolved_at, resolution, resolved_by)
+         values ($1, $2, $3, $4, $5, 'rude', '2026-11-06T09:00:00Z', null, null, null),
+                ($1, $6, $3, $4, $7, 'old', '2026-11-06T08:00:00Z', now(), 'dismissed', $5)`,
+        [
+          org,
+          genId("messageFlag"),
+          cohort,
+          messages.hola,
+          people.sarah,
+          genId("messageFlag"),
+          people.emma,
+        ],
+      );
+      const moderator = scopeOf(people.liam, { moderates: { org: false, content: [cohort] } });
+      const flagged = await queries.getMessage(messages.hola, moderator);
+      expect(messageDetailSchema.parse(flagged)).toEqual(flagged);
+      expect(flagged.flags).toMatchObject([
+        { reason: "rude", reporter: { id: people.sarah, firstName: "Sarah" } },
+      ]);
+      expect(flagged.flags?.[0]?.createdAt).toEqual(new Date("2026-11-06T09:00:00Z"));
+      expect((await queries.getMessage(messages.hola, scopeOf(people.james))).flags).toBeNull();
+      await pool.query("delete from message_flags where org_id = $1 and message_id = $2", [
+        org,
+        messages.hola,
+      ]);
+    });
+
     it("reads one message in the shape of a row of the message list", async () => {
       const page = await queries.listMessages(
         chats.direct,
@@ -812,6 +842,8 @@ describe.skipIf(!url)("chats queries on Postgres", () => {
         body: "Wrong chat, sorry",
         viewerReaction: null,
       });
+
+      expect((await queries.getMessage(messages.hola, scopeOf(people.james))).flags).toBeNull();
 
       const refused: [string, CommunityScope][] = [
         [messages.hola, scopeOf(people.emma)],
