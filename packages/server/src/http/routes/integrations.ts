@@ -36,7 +36,7 @@ export async function integrationsRoutes(
       operationId: 'listAvailableIntegrations',
       tags,
       summary: 'List the integrations this deployment supports',
-      description: `Requires \`integrations:read\`. Each with the JSON Schemas of its config, its secrets and its actions.`,
+      description: `Requires \`integrations:read\`; 403 without it. Returns every integration this deployment supports, whether or not the organization has connected it, each with the JSON Schemas of its config and its secrets, and its actions with the JSON Schemas of their input and output. Not paged and takes no filter.`,
       response: { 200: AvailableIntegrationsList, ...refusals(403) },
     },
     handler: async (req) => {
@@ -141,7 +141,7 @@ export async function integrationsRoutes(
       operationId: 'invokeConnectionAction',
       tags,
       summary: "Invoke one of a connection's actions",
-      description: `Requires \`integrations:write\`. Runs the action, such as a listing that feeds a picker, with \`input\` checked against its input schema. 400 when the action fails or rejects the input; 404 when the connection or action does not exist; 409 when the connection is inactive.`,
+      description: `Requires \`integrations:write\`; 403 without it. Runs the action, such as a listing that feeds a picker, with \`input\` checked against its input schema, using the stored secrets and configuration of the connection. Returns what the action resolved with as \`output\`. 400 when the action fails or rejects the input; 404 when the connection or action does not exist; 409 when the connection is inactive.`,
       params: ConnectionActionParams,
       body: InvokeActionRequest,
       response: { 200: ActionInvocationResult, ...refusals(400, 403, 404, 409) },
@@ -154,7 +154,7 @@ export async function integrationsRoutes(
         req.body.input ?? {},
         actor,
       );
-      return { output: output as Record<string, unknown> };
+      return { output };
     },
   });
 

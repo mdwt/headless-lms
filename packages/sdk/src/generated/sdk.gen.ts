@@ -7142,7 +7142,7 @@ export class Automations {
   /**
    * List the actions automations can use
    *
-   * Requires `automations:read`.
+   * Requires `automations:read`; 403 without it. Returns every action a workflow step can use: the built-in actions first, then the actions of each integration this deployment supports, whether or not the organization has connected it. Each has its `type`, a one-line description, the JSON Schema of its input and its `source`. A step that names an integration action runs only while the organization has an active connection to it. Not paged and takes no filter.
    */
   public static listAutomationActions<ThrowOnError extends boolean = false>(
     options?: Options<never, ThrowOnError>,
@@ -7167,7 +7167,7 @@ export class Automations {
   /**
    * List the domain events automations can react to
    *
-   * Requires `automations:read`.
+   * Requires `automations:read`; 403 without it. Returns every domain event a workflow or webhook can react to: each event that has a public form, with its type, label, category and description, in catalog order. Events with no public form, such as a member marking a chat read, are not listed. A workflow can also run on a `schedule:` trigger, which is not in this list. Not paged and takes no filter.
    */
   public static listAutomationTriggers<ThrowOnError extends boolean = false>(
     options?: Options<never, ThrowOnError>,
@@ -7861,7 +7861,7 @@ export class Integrations {
   /**
    * List the integrations this deployment supports
    *
-   * Requires `integrations:read`. Each with the JSON Schemas of its config, its secrets and its actions.
+   * Requires `integrations:read`; 403 without it. Returns every integration this deployment supports, whether or not the organization has connected it, each with the JSON Schemas of its config and its secrets, and its actions with the JSON Schemas of their input and output. Not paged and takes no filter.
    */
   public static listAvailableIntegrations<ThrowOnError extends boolean = false>(
     options?: Options<never, ThrowOnError>,
@@ -8101,14 +8101,14 @@ export class Integrations {
   /**
    * Invoke one of a connection's actions
    *
-   * Requires `integrations:write`. Runs the action, such as a listing that feeds a picker, with `input` checked against its input schema. 400 when the action fails or rejects the input; 404 when the connection or action does not exist; 409 when the connection is inactive.
+   * Requires `integrations:write`; 403 without it. Runs the action, such as a listing that feeds a picker, with `input` checked against its input schema, using the stored secrets and configuration of the connection. Returns what the action resolved with as `output`. 400 when the action fails or rejects the input; 404 when the connection or action does not exist; 409 when the connection is inactive.
    */
   public static invokeConnectionAction<ThrowOnError extends boolean = false>(
     parameters: {
       id: string;
       actionId: string;
       input?: {
-        [key: string]: unknown;
+        [key: string]: JsonValueInput;
       };
     },
     options?: Options<never, ThrowOnError>,

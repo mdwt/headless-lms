@@ -21154,11 +21154,23 @@ export type ListAutomationActionsResponses = {
    * Default Response
    */
   200: Array<{
+    /**
+     * The action type a workflow step names, such as `sendEmail`. An integration's actions are `integrationId.actionId`, such as `slack.postToChannel`.
+     */
     type: string;
+    /**
+     * One line on what the action does.
+     */
     description: string;
+    /**
+     * Free-form JSON: the JSON Schema of the step's `input`.
+     */
     inputSchema: {
       [key: string]: JsonValue;
     };
+    /**
+     * `system` for a built-in action, otherwise the id of the integration that adds it.
+     */
     source: string;
   }>;
 };
@@ -21208,10 +21220,25 @@ export type ListAutomationTriggersResponses = {
    * Default Response
    */
   200: {
+    /**
+     * Every event with a public form, grouped by category in catalog order.
+     */
     triggers: Array<{
+      /**
+       * The event type a workflow or webhook names, such as `entitlement.created`.
+       */
       type: string;
+      /**
+       * A short name for the event.
+       */
       label: string;
+      /**
+       * The group the event is listed under, such as `Access` or `Discussion`.
+       */
       category: string;
+      /**
+       * What happened when the event fires.
+       */
       description: string;
     }>;
   };
@@ -23677,19 +23704,43 @@ export type ListAvailableIntegrationsResponses = {
    * Default Response
    */
   200: Array<{
+    /**
+     * The integration id, such as `slack`.
+     */
     id: string;
+    /**
+     * Free-form: the JSON Schema of the configuration a connection takes.
+     */
     configSchema: {
       [key: string]: unknown;
     };
+    /**
+     * Free-form: the JSON Schema of the secrets a connection needs, for rendering a form. Secrets are not checked against it.
+     */
     secretsSchema: {
       [key: string]: unknown;
     };
+    /**
+     * The actions a connection to the integration can be invoked with. May be empty.
+     */
     actions: Array<{
+      /**
+       * The action id within the integration, such as `postToChannel`.
+       */
       id: string;
+      /**
+       * One line on what invoking the action does.
+       */
       description: string;
+      /**
+       * Free-form: the JSON Schema of the input the action takes.
+       */
       inputSchema: {
         [key: string]: unknown;
       };
+      /**
+       * Free-form: the JSON Schema of the output the action resolves with.
+       */
       outputSchema: {
         [key: string]: unknown;
       };
@@ -24270,8 +24321,11 @@ export type ReconnectIntegrationResponse =
 
 export type InvokeConnectionActionData = {
   body: {
+    /**
+     * Free-form JSON: the input of the action, in the shape its input schema declares. Empty when absent.
+     */
     input?: {
-      [key: string]: unknown;
+      [key: string]: JsonValueInput;
     };
   };
   path: {
@@ -24348,9 +24402,10 @@ export type InvokeConnectionActionResponses = {
    * Default Response
    */
   200: {
-    output: {
-      [key: string]: unknown;
-    };
+    /**
+     * Free-form: whatever the action resolved with, in the shape its output schema declares.
+     */
+    output: unknown;
   };
 };
 

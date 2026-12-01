@@ -49920,7 +49920,7 @@
         "tags": [
           "Automations"
         ],
-        "description": "Requires `automations:read`.",
+        "description": "Requires `automations:read`; 403 without it. Returns every action a workflow step can use: the built-in actions first, then the actions of each integration this deployment supports, whether or not the organization has connected it. Each has its `type`, a one-line description, the JSON Schema of its input and its `source`. A step that names an integration action runs only while the organization has an active connection to it. Not paged and takes no filter.",
         "responses": {
           "200": {
             "description": "Default Response",
@@ -49933,19 +49933,23 @@
                     "properties": {
                       "type": {
                         "type": "string",
-                        "minLength": 1
+                        "minLength": 1,
+                        "description": "The action type a workflow step names, such as `sendEmail`. An integration's actions are `integrationId.actionId`, such as `slack.postToChannel`."
                       },
                       "description": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "One line on what the action does."
                       },
                       "inputSchema": {
                         "type": "object",
                         "additionalProperties": {
                           "$ref": "#/components/schemas/JsonValue"
-                        }
+                        },
+                        "description": "Free-form JSON: the JSON Schema of the step's `input`."
                       },
                       "source": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "`system` for a built-in action, otherwise the id of the integration that adds it."
                       }
                     },
                     "required": [
@@ -50045,7 +50049,7 @@
         "tags": [
           "Automations"
         ],
-        "description": "Requires `automations:read`.",
+        "description": "Requires `automations:read`; 403 without it. Returns every domain event a workflow or webhook can react to: each event that has a public form, with its type, label, category and description, in catalog order. Events with no public form, such as a member marking a chat read, are not listed. A workflow can also run on a `schedule:` trigger, which is not in this list. Not paged and takes no filter.",
         "responses": {
           "200": {
             "description": "Default Response",
@@ -50061,18 +50065,22 @@
                         "properties": {
                           "type": {
                             "type": "string",
-                            "minLength": 1
+                            "minLength": 1,
+                            "description": "The event type a workflow or webhook names, such as `entitlement.created`."
                           },
                           "label": {
                             "type": "string",
-                            "minLength": 1
+                            "minLength": 1,
+                            "description": "A short name for the event."
                           },
                           "category": {
                             "type": "string",
-                            "minLength": 1
+                            "minLength": 1,
+                            "description": "The group the event is listed under, such as `Access` or `Discussion`."
                           },
                           "description": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "What happened when the event fires."
                           }
                         },
                         "required": [
@@ -50082,7 +50090,8 @@
                           "description"
                         ],
                         "additionalProperties": false
-                      }
+                      },
+                      "description": "Every event with a public form, grouped by category in catalog order."
                     }
                   },
                   "required": [
@@ -55877,7 +55886,7 @@
         "tags": [
           "Integrations"
         ],
-        "description": "Requires `integrations:read`. Each with the JSON Schemas of its config, its secrets and its actions.",
+        "description": "Requires `integrations:read`; 403 without it. Returns every integration this deployment supports, whether or not the organization has connected it, each with the JSON Schemas of its config and its secrets, and its actions with the JSON Schemas of their input and output. Not paged and takes no filter.",
         "responses": {
           "200": {
             "description": "Default Response",
@@ -55889,15 +55898,18 @@
                     "type": "object",
                     "properties": {
                       "id": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "The integration id, such as `slack`."
                       },
                       "configSchema": {
                         "type": "object",
-                        "additionalProperties": {}
+                        "additionalProperties": {},
+                        "description": "Free-form: the JSON Schema of the configuration a connection takes."
                       },
                       "secretsSchema": {
                         "type": "object",
-                        "additionalProperties": {}
+                        "additionalProperties": {},
+                        "description": "Free-form: the JSON Schema of the secrets a connection needs, for rendering a form. Secrets are not checked against it."
                       },
                       "actions": {
                         "type": "array",
@@ -55905,18 +55917,22 @@
                           "type": "object",
                           "properties": {
                             "id": {
-                              "type": "string"
+                              "type": "string",
+                              "description": "The action id within the integration, such as `postToChannel`."
                             },
                             "description": {
-                              "type": "string"
+                              "type": "string",
+                              "description": "One line on what invoking the action does."
                             },
                             "inputSchema": {
                               "type": "object",
-                              "additionalProperties": {}
+                              "additionalProperties": {},
+                              "description": "Free-form: the JSON Schema of the input the action takes."
                             },
                             "outputSchema": {
                               "type": "object",
-                              "additionalProperties": {}
+                              "additionalProperties": {},
+                              "description": "Free-form: the JSON Schema of the output the action resolves with."
                             }
                           },
                           "required": [
@@ -55926,7 +55942,8 @@
                             "outputSchema"
                           ],
                           "additionalProperties": false
-                        }
+                        },
+                        "description": "The actions a connection to the integration can be invoked with. May be empty."
                       }
                     },
                     "required": [
@@ -57307,7 +57324,7 @@
         "tags": [
           "Integrations"
         ],
-        "description": "Requires `integrations:write`. Runs the action, such as a listing that feeds a picker, with `input` checked against its input schema. 400 when the action fails or rejects the input; 404 when the connection or action does not exist; 409 when the connection is inactive.",
+        "description": "Requires `integrations:write`; 403 without it. Runs the action, such as a listing that feeds a picker, with `input` checked against its input schema, using the stored secrets and configuration of the connection. Returns what the action resolved with as `output`. 400 when the action fails or rejects the input; 404 when the connection or action does not exist; 409 when the connection is inactive.",
         "requestBody": {
           "required": true,
           "content": {
@@ -57316,8 +57333,11 @@
                 "type": "object",
                 "properties": {
                   "input": {
+                    "description": "Free-form JSON: the input of the action, in the shape its input schema declares. Empty when absent.",
                     "type": "object",
-                    "additionalProperties": {}
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/JsonValueInput"
+                    }
                   }
                 }
               }
@@ -57351,8 +57371,7 @@
                   "type": "object",
                   "properties": {
                     "output": {
-                      "type": "object",
-                      "additionalProperties": {}
+                      "description": "Free-form: whatever the action resolved with, in the shape its output schema declares."
                     }
                   },
                   "required": [

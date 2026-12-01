@@ -292,10 +292,22 @@ export type AutomationRunDetail = z.infer<typeof automationRunDetailSchema>;
 
 export const availableActionSchema = z
   .object({
-    type: z.string().trim().min(1),
-    description: z.string(),
-    inputSchema: jsonRecordSchema,
-    source: z.string(),
+    type: z
+      .string()
+      .trim()
+      .min(1)
+      .describe(
+        "The action type a workflow step names, such as `sendEmail`. An integration's actions are `integrationId.actionId`, such as `slack.postToChannel`.",
+      ),
+    description: z.string().describe('One line on what the action does.'),
+    inputSchema: jsonRecordSchema.describe(
+      "Free-form JSON: the JSON Schema of the step's `input`.",
+    ),
+    source: z
+      .string()
+      .describe(
+        '`system` for a built-in action, otherwise the id of the integration that adds it.',
+      ),
   })
   .strict();
 export type AvailableAction = z.infer<typeof availableActionSchema>;
@@ -303,16 +315,27 @@ export type AvailableActions = AvailableAction[];
 
 export const availableTriggersSchema = z
   .object({
-    triggers: z.array(
-      z
-        .object({
-          type: z.string().trim().min(1),
-          label: z.string().min(1),
-          category: z.string().min(1),
-          description: z.string(),
-        })
-        .strict(),
-    ),
+    triggers: z
+      .array(
+        z
+          .object({
+            type: z
+              .string()
+              .trim()
+              .min(1)
+              .describe(
+                'The event type a workflow or webhook names, such as `entitlement.created`.',
+              ),
+            label: z.string().min(1).describe('A short name for the event.'),
+            category: z
+              .string()
+              .min(1)
+              .describe('The group the event is listed under, such as `Access` or `Discussion`.'),
+            description: z.string().describe('What happened when the event fires.'),
+          })
+          .strict(),
+      )
+      .describe('Every event with a public form, grouped by category in catalog order.'),
   })
   .strict();
 export type AvailableTriggers = z.infer<typeof availableTriggersSchema>;
