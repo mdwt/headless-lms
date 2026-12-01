@@ -62,9 +62,15 @@ Both sources share the registry row, the storage key, the presigned upload, the 
 2. **assets ↔ content** — an activity references the assets it uses; a download lists its files; a course and a community reference a thumbnail; a space references a cover, a background and an icon. Assets owns the objects; content owns the structure. A read of the item carries a signed link per file, after content has checked that the caller may see the item. The thumbnail of a published item, and the images of a space in a published community, are public images, published and withdrawn by content.
 3. **assets ↔ discussion** — a post references its cover and a message references its attachments. Both must be member images the author uploaded. A read of the post or message carries a signed link per file, for a reader who can open the post, takes part in the chat, or holds `communities:moderate` on the community while the message is flagged. The cover of a published post is a public image, published and withdrawn by discussion.
 4. **assets ↔ identity** — a profile references its photo, which must be a member image the person uploaded. A profile is global and a photo belongs to an org, so the reference names the org as well as the asset. The photo is a public image under the org user it belongs to, published and withdrawn by identity, and shown only inside that org.
-5. **assets ↔ reporting** — `reporting/member` composes the courses, activities and downloads a member opens and the photos in the community directory; it hands out each file's public link or the signed link content returns with the item, and only to a member who may see that item.
+5. **assets ↔ the queries that return files** — a query that returns a course, an activity, a download, an event, a post, a message or a person carries each file's public link, or a link signed by assets, and only for an item its access rule lets the caller see.
 6. **assets ↔ the scheduler** — the hourly sweep is a job assets defines and the scheduler runs, not a system automation; no org can switch it off.
 7. **assets ↔ entitlements** — assets never decides who may fetch a file. A member is handed a file only after entitlements has confirmed access to the content that uses it.
+
+## Tables
+
+Assets writes one table:
+
+- `assets` — the registry of stored files, both sources.
 
 ## Build state
 

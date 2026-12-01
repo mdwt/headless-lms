@@ -7,14 +7,14 @@ Owns per-student progress through the lessons and assessments of a course — wh
 - Owns **progress state**: for each student, a record per lesson or assessment they've started, holding their position within it and whether it's complete, plus the derived per-module and per-course percentage.
 - Per-student, per-lesson/assessment — high-frequency and activity-driven.
 - Records a start when a student opens an item, updates their position as the player reports it, and records completion when the item's rule is satisfied.
-- References lessons and assessments (courses) and the user (identity).
+- References lessons and assessments (content) and the student's org user (organizations).
 
 ## Capabilities
 
 - **Record a start** — when a student opens a lesson or assessment, create its progress record. Access is gated by entitlements first (see boundaries); progress only records once the student is allowed in.
 - **Record position** — update a student's position within a lesson or assessment as it is reported, so they can resume where they left off.
 - **Evaluate and record completion** — apply the item's completion rule to the reported position and mark the record complete when satisfied (e.g. a video watched past its threshold, a lesson marked complete, an assessment finished). Cascades to module and course completion when the last item is done.
-- **Report progress** — return a student's progress for a course (what's complete, the derived percentage, and which item to resume), or for a single item (its completion and the position to resume within it). Resume is relative to the scope asked: a course resolves which item; an item resolves the position within it.
+- **Report progress** — return progress through the queries below. A student reads their own progress in a course, with each item's completion and the position to resume from.
 
 ## Model
 
@@ -35,11 +35,25 @@ Position means different things per item type — a timestamp into a video, a pa
 
 Progress is measured against the course's current published structure, so adding or removing lessons or assessments changes the denominator. Progress stores a record per started item and derives the percentage on read against the current structure — never a frozen percentage. Add a lesson and the denominator grows; every student's percentage adjusts on the next read without any backfill.
 
+## What its queries return
+
+- **A student's own progress in a course** — the course's published lessons and assessments, how many the student completed, the percentage, when they started, were last active and completed the course, and for each item its status (not started, in progress or completed), its dates and the position the player last reported.
+- **A person's progress** (`people:read`) — one row per course an active grant opens to the person, with the same figures, and their average.
+- **A course's analytics** (`progress:read` on the course) — over everyone an active grant opens the course to: how many there are, how many started, how many completed, the average percentage, and for each published item how many opened and completed it.
+
+Each query computes its figures against the course's current published structure when it runs.
+
 ## Boundaries
 
 1. **progress → courses** — progress references the lessons and assessments it tracks and reads the current structure to derive percentage; courses owns that structure and knows nothing of progress.
 2. **progress → entitlements** — opening an item is gated: entitlements resolves access (active grant, unlocked by drip/unlock rules) before progress records a start. Entitlements also reads progress during access resolution to evaluate those unlock rules. Entitlements decides access; progress records activity.
-3. **progress → identity** — progress references the user on each record; identity owns the user.
+3. **progress → organizations** — progress references the student's org user on each record; organizations owns the org user.
+
+## Tables
+
+Progress writes one table:
+
+- `progress_records` — one record per student per activity they started, and per module and course they completed.
 
 ## Events
 

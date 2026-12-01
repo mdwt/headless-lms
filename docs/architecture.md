@@ -63,36 +63,51 @@ The core is organized by context (or domain). A context uses another only throug
 There is no orchastration layer at this point - and that's a decision that ensures that each use case has a domain
 owner as we build out the system.
 
-### Repositories
+### Commands and queries
 
-Each context has one repository: one port in the core and one implementation in the database adapter. A repository
-reads and writes only its own context's tables. When a context needs another context's data, its service asks that
-context's public service.
+Each context has a command side and a query side, as [`docs/api-design.md`](api-design.md) describes.
 
-People come through organizations. Only identity's repository reads identity's tables; every other context, reporting
-included, asks organizations for the people it shows, and organizations decides what an organization sees of each
-person.
+The command side is the context's service, its repository and the records the service loads, checks against its rules
+and saves. Each context has one repository: one port in the core and one implementation in the database adapter. A
+repository reads and writes only its own context's tables. When a context needs another context's data to make a
+decision, its service calls that context's public service.
 
-The boundary lint covers the database adapter too. A repository imports only its own context's schema modules and
-never the schema index, and reporting's repositories import every schema module except identity's and Better Auth's.
-`pnpm lint` fails otherwise.
+The query side is a query port in the core, with an access table that checks the caller's permission for each query,
+and its implementation in `adapters/db/src/queries`. A query may join any context's tables, so a list of comments
+comes back with each author's name and photo already in it. A query never reads the auth provider's tables or the
+credentials store, and it never writes. A GET route or an MCP read tool calls a query, and a POST, PATCH, PUT or DELETE
+calls one context's service.
+
+`pnpm lint` enforces this with the rules in `tools/eslint-plugin-api-design`. `sql-tables` fails when a repository's
+SQL names another context's table, or a query's SQL names one of the auth provider's tables or the credentials table.
+`no-writes` fails when a query inserts, updates or deletes. `no-paged-repository` fails when a repository method
+returns a page. The import rules check the same boundary: a repository imports only its own context's schema modules,
+and a query imports neither the schema index nor the auth provider's or the credentials' schema.
+
+### Tables
+
+Each context's domain doc lists the tables it writes. Four stores are shared:
+
+- `settings` holds the settings of several contexts, one namespace each. Content writes the `content` namespace and
+  organizations writes the `organizations` namespace.
+- `credentials` is the secure credential store. Its own repository encrypts and saves the secrets that automations and
+  integrations pass to it, and no query reads it.
+- `event_outbox` holds the events each context's commands save in the same transaction as their writes. The outbox
+  relay reads them and marks each one processed.
+- Only Better Auth writes the auth provider's `ba_` tables, through the auth adapter, and no repository and no query
+  reads them.
 
 ### Reporting
 
-Reporting is the read domain. It reads other contexts' tables directly, except people, which it gets from
-organizations like every other context. It owns no data and writes nothing. No other context depends on it.
+Reporting holds the two reads that belong to no single context, the organization's overview and a community's
+analytics. Each one is a query on reporting's query port, with its own access entry, like any other context's query.
+Reporting owns no data and writes nothing, and no other context depends on it.
 
-There is one reporting service per product, and a person uses the one for the product they are signed into. Each
-read checks the caller's permissions itself; there is no service per role.
+Every other read belongs to the context whose resource it returns. A course's learners and an event's attendees are
+entitlements' queries, and a person's progress in their courses is progress's.
 
-- **Member** is the person in the member product: a learner in a course, a member in a community, a moderator. It
-  answers what they can open and where they are: their courses, progress and downloads, the community directory and
-  home, events, and notifications.
-- **Admin** is the person in the admin app, whatever their role. It answers the org overview, course analytics, the
-  roster, community members and analytics, and event attendees and analytics.
-
-For example, Sarah opens her community's home. Member reporting reads the spaces from content, her access from
-entitlements and the latest posts from discussion, and returns one view.
+For example, Sarah opens the overview. One SQL statement counts the published courses and upcoming events in content's
+tables and the people an active grant opens something to in entitlements' tables.
 
 ### Project Layout
 

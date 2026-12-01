@@ -9,7 +9,7 @@ apps/
   student/      Next.js student course UI
   website/      Next.js marketing site + fumadocs public docs
 packages/
-  core/         @headless-lms/core — the domain: bounded contexts, reporting, type surface, zod schemas
+  core/         @headless-lms/core — the domain: bounded contexts (reporting holds only queries), type surface, zod schemas
   server/       @headless-lms/server — composition root (app/) + Fastify HTTP layer (http/)
   cli/          @headless-lms/cli — the headless-lms bin (migrate)
   create-headless-lms/  npm create headless-lms — installation scaffolder
@@ -48,19 +48,21 @@ context's internals are unreachable from outside it.
 Every GET route and MCP read tool calls one query. `docs/api-design.md` gives the rules; this is where the parts live.
 
 ```
-packages/core/src/shared/queries.ts          QueryScope, QueryAccess, GuardedQueries, guardQueries
-packages/core/src/<context>/queries.ts       <Context>Queries and <context>QueryAccess
-packages/core/src/types/schemas/<context>.ts the zod schemas of what the queries return
-adapters/db/src/queries/db.ts                QueryDb
-adapters/db/src/queries/<context>.ts         Drizzle<Context>Queries, split into queries/<context>/*.ts when large
-adapters/db/src/queries/*.ts                 SQL fragments several queries share
-packages/server/src/app/container.ts         container.queries.<context>
+packages/core/src/shared/queries.ts                  QueryScope, QueryAccess, GuardedQueries, guardQueries
+packages/core/src/<context>/queries.ts               <Context>Queries and <context>QueryAccess
+packages/core/src/<context>/queries/<aggregate>.ts   <Aggregate>Queries and <aggregate>QueryAccess, for a context with several aggregates
+packages/core/src/types/schemas/<context>.ts         the zod schemas of what the queries return
+adapters/db/src/queries/db.ts                        QueryDb
+adapters/db/src/queries/<context>.ts                 Drizzle<Context>Queries, split into queries/<context>/*.ts when large
+adapters/db/src/queries/<context>/<aggregate>.ts     Drizzle<Aggregate>Queries, for a context with several aggregates
+adapters/db/src/queries/*.ts                         SQL fragments several queries share
+packages/server/src/app/container.ts                 container.queries.<context> or container.queries.<aggregate>
 ```
 
-- **Port.** `<Context>Queries` declares one method per read, `getX` for one item and `listX` for a list. The last parameter of every method is a scope with at least `orgId` and `viewerId`.
+- **Port.** `<Context>Queries` declares one method per read, `getX` for one item and `listX` for a list. The last parameter of every method is a scope with at least `orgId` and `viewerId`. Discussion has one port per aggregate, `PostsQueries`, `CommentsQueries`, `FlagsQueries` and `ChatsQueries`, in `packages/core/src/discussion/queries/`.
 - **Access rules.** `<context>QueryAccess` has one entry per port method. The entry checks the permission on the actor and returns the scope the SQL filters on. A port method without an entry does not compile.
-- **Implementation.** `Drizzle<Context>Queries` takes a `QueryDb`, which exposes the reading methods of the database only, and reads the rows of one page in one SQL statement.
-- **Wiring.** `container.queries.<context>` is `guardQueries(implementation, access)`. Each method takes the actor where the port takes the scope, so a route passes the actor and cannot call a query without its access rule.
+- **Implementation.** `Drizzle<Context>Queries` takes a `QueryDb`, which exposes the reading methods of the database only, and the core ports for what SQL cannot produce, such as file links. It reads the rows of one page in one SQL statement.
+- **Wiring.** `container.queries.<context>` is `guardQueries(implementation, access)`, and discussion's ports are `container.queries.posts`, `comments`, `flags` and `chats`. Each method takes the actor where the port takes the scope, so a route passes the actor and cannot call a query without its access rule.
 
 ## Builds
 

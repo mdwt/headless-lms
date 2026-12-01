@@ -46,7 +46,7 @@ Shared across all content types:
 - **Define gating** — where a type supports it, set the rules on its structure (a course's drip and unlock-on-completion, a space's access rule and capacity).
 - **Define what others apply** — set a course's discussion settings, a space's post defaults and topics, and a community's DM settings, notification categories and digest schedule. Discussion, entitlements and automations read them; only content writes them.
 
-Each capability needs the type's permission on the item acted on: `courses:write` to author and publish a course, `courses:delete` to delete it, and likewise for downloads, communities and events. Removing a module, an activity or a space changes its item and needs the write permission. Creating an item needs the type's write permission on the org, because there is no item yet. A list holds the items the person holds the type's read permission on. Bundles need the `bundles` permissions on the org.
+Each capability needs the type's permission on the item acted on: `courses:write` to author and publish a course, `courses:delete` to delete it, and likewise for downloads, communities and events. Removing a module, an activity or a space changes its item and needs the write permission. Creating an item needs the type's write permission on the org, because there is no item yet. A list holds the items the person holds the type's read permission on, and the published items an active grant opens to them; a list of events also holds every published `public` event. Bundles need the `bundles` permissions on the org.
 
 ## Model
 
@@ -102,6 +102,18 @@ An activity is just content. Its settings blob holds whatever that piece of cont
 2. **content → progress** — content owns the structure and what counts as a completable unit; progress reads that structure to track and derive a learner's progress. Content knows nothing of per-learner progress.
 3. **content → entitlements** — content owns the gating rules a type defines on its structure; entitlements reads them (with access start and progress) to resolve what a learner can access now. For a community, entitlements reads a space's access rule and capacity to answer who can open it, and which communities are published and which bundles hold them. Content provides the rules but never evaluates per-learner access, and entitlements never locks or writes the space.
 4. **content → discussion** — content owns a course's discussion settings and an activity's comments state, a space's post defaults and topics, and a community's DM settings, all as part of the content's definition, and is their only writer; discussion reads them through content to decide what it accepts and serves. Content asks discussion whether posts use a space's topics before removing them. Removing a space removes its posts; removing a community removes its chats.
+
+## Tables
+
+Content writes these tables:
+
+- `content_items` — one row per content item of every type, with its type.
+- `courses`, `modules`, `activities` and `activity_assets` — the course type and the files each activity uses.
+- `downloads` and `download_assets` — the download type and its files.
+- `events` and `event_assets` — the event type and its attached files.
+- `communities`, `spaces`, `space_topics` and `space_links` — the community type.
+- `bundles` and `bundle_items` — bundles and the items each holds.
+- `settings`, the rows in the `content` namespace — a course's, a community's or an event's settings, scoped to that item, such as discussion settings, DM settings, notification categories and the digest schedule.
 
 ## Events
 
