@@ -211,10 +211,7 @@ function ActionPanel({
       </div>
 
       <Field id="action-type" label="Action" required>
-        <Select
-          value={action.type || undefined}
-          onValueChange={(t) => onActionTypeChange(index, t)}
-        >
+        <Select value={action.type} onValueChange={(t) => onActionTypeChange(index, t)}>
           <SelectTrigger id="action-type">
             <SelectValue placeholder="Choose an action">
               {action.type ? actionLabel(action.type) : undefined}

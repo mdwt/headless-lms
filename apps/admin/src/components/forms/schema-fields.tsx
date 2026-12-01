@@ -257,7 +257,7 @@ function RemoteOptionsSelect({
     value && !listed.some((o) => o.value === value) ? [{ value, label: value }, ...listed] : listed;
 
   return (
-    <Select value={value || undefined} onValueChange={onChange}>
+    <Select value={value} onValueChange={onChange}>
       <SelectTrigger id={id} aria-invalid={invalid} disabled={loading}>
         <SelectValue placeholder={loading ? "Loading…" : "Select an option"} />
       </SelectTrigger>

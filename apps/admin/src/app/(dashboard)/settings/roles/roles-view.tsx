@@ -366,7 +366,7 @@ function CreateRoleDialog({
       <form id={CREATE_FORM_ID} onSubmit={onSubmit} className="flex flex-col gap-5">
         <Field id="role-base" label="Start from" required error={errors.base?.message}>
           <Select
-            value={base || undefined}
+            value={base}
             onValueChange={(v) => setValue("base", v, { shouldValidate: true, shouldDirty: true })}
           >
             <SelectTrigger id="role-base" aria-invalid={Boolean(errors.base)}>
