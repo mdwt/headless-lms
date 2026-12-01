@@ -3697,7 +3697,7 @@
     {
       "name": "list_community_members",
       "title": "List community members",
-      "description": "Page through the members of a community: everyone an active grant opens the published community to, directly or through a bundle, and everyone who holds communities:read on it. Each person comes with their name, display name, headline, bio, photo, email, whether they are team there and under which role name, and whether they open every space. Search by name or email, filter by team (true or false), by notInSpace (a space id: people who can still be placed in it) or leave out ids with excluding. Sort by name, firstName or lastName, with - in front for descending. For a holder of communities:read or communities:moderate on the community, or a member of it.",
+      "description": "Page through the members of a community: everyone an active grant opens the published community to, directly or through a bundle, and everyone who holds communities:read on it. Each person comes with their name, display name, headline, bio, photo, email, whether they are team there and under which role name, and whether they open every space. Search by name or email, filter by team (true or false), by notInSpace (a space id: people who can still be placed in it) or leave out ids with excluding. Sort by name, firstName or lastName, with - in front for descending. For a member of the community only; anyone else, a holder of communities:moderate who is not a member included, gets not found, as for a community that does not exist.",
       "group": "Community members",
       "kind": "read",
       "idempotent": true,

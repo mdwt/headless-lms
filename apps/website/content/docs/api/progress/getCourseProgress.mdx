@@ -21,8 +21,9 @@ _openapi:
           one entry per published activity in course order, with its module, its
           status (`not-started`, `in-progress` or `completed`), its dates and
           the position the player last reported. Unpublished activities are left
-          out of every figure. There is no filter and no sort. 403 when the
+          out of every figure. There is no filter and no sort. 401 when the
           session is for another organization than the one this domain serves.
+          403 when you have not accepted your invitation to the organization.
           404 when the organization has no course with that id, and when the
           caller cannot see it."
 ---
