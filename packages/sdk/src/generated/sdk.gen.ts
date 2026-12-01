@@ -27,8 +27,6 @@ import type {
   AddDownloadAssetResponses,
   AddEventAssetErrors,
   AddEventAssetResponses,
-  AddEventAttendeeErrors,
-  AddEventAttendeeResponses,
   AddSpaceLinkErrors,
   AddSpaceLinkResponses,
   ApproveCommentErrors,
@@ -44,8 +42,6 @@ import type {
   BookmarkPostErrors,
   BookmarkPostResponses,
   CancelEventErrors,
-  CancelEventRegistrationErrors,
-  CancelEventRegistrationResponses,
   CancelEventResponses,
   CancelInviteErrors,
   CancelInviteResponses,
@@ -127,8 +123,6 @@ import type {
   DeleteDownloadResponses,
   DeleteEventErrors,
   DeleteEventResponses,
-  DeleteMemberUploadErrors,
-  DeleteMemberUploadResponses,
   DeleteModuleErrors,
   DeleteModuleResponses,
   DeleteRoleErrors,
@@ -143,8 +137,6 @@ import type {
   EditChatMessageResponses,
   EditCommentErrors,
   EditCommentResponses,
-  FinalizeMemberUploadErrors,
-  FinalizeMemberUploadResponses,
   FlagCommentErrors,
   FlagCommentResponses,
   FlagMessageErrors,
@@ -173,16 +165,12 @@ import type {
   GetConnectionResponses,
   GetCourseAnalyticsErrors,
   GetCourseAnalyticsResponses,
-  GetCourseEnrollmentSeriesErrors,
-  GetCourseEnrollmentSeriesResponses,
   GetCourseErrors,
+  GetCourseProgressErrors,
+  GetCourseProgressResponses,
   GetCourseResponses,
-  GetDefaultNotificationCategoriesErrors,
-  GetDefaultNotificationCategoriesResponses,
   GetDownloadErrors,
   GetDownloadResponses,
-  GetEnrollmentSeriesErrors,
-  GetEnrollmentSeriesResponses,
   GetEventAnalyticsErrors,
   GetEventAnalyticsResponses,
   GetEventCalendarErrors,
@@ -193,18 +181,8 @@ import type {
   GetInviteResponses,
   GetMemberCommunityDirectoryErrors,
   GetMemberCommunityDirectoryResponses,
-  GetMemberCommunityHomeErrors,
-  GetMemberCommunityHomeResponses,
   GetMemberCommunityNotificationSettingsErrors,
   GetMemberCommunityNotificationSettingsResponses,
-  GetMemberCourseErrors,
-  GetMemberCourseProgressErrors,
-  GetMemberCourseProgressResponses,
-  GetMemberCourseResponses,
-  GetMemberDownloadErrors,
-  GetMemberDownloadResponses,
-  GetMemberEventErrors,
-  GetMemberEventResponses,
   GetMemberNotificationErrors,
   GetMemberNotificationResponses,
   GetMemberNotificationSettingsErrors,
@@ -217,8 +195,6 @@ import type {
   GetMemberProfileResponses,
   GetMemberPushConfigErrors,
   GetMemberPushConfigResponses,
-  GetMemberSpaceErrors,
-  GetMemberSpaceResponses,
   GetMemberViewerErrors,
   GetMemberViewerResponses,
   GetMyPermissionsErrors,
@@ -228,6 +204,8 @@ import type {
   GetOverviewErrors,
   GetOverviewResponses,
   GetPersonErrors,
+  GetPersonProgressErrors,
+  GetPersonProgressResponses,
   GetPersonResponses,
   GetPlatformOrganizationErrors,
   GetPlatformOrganizationResponses,
@@ -237,8 +215,6 @@ import type {
   GetRoleResponses,
   GetSpaceErrors,
   GetSpaceResponses,
-  GetStudentAnalyticsErrors,
-  GetStudentAnalyticsResponses,
   GetWebhookErrors,
   GetWebhookResponses,
   GetWebhookSecretErrors,
@@ -256,12 +232,8 @@ import type {
   LeaveSpaceResponses,
   ListActivitiesErrors,
   ListActivitiesResponses,
-  ListActivityAssetsErrors,
-  ListActivityAssetsResponses,
   ListActivityCommentsErrors,
   ListActivityCommentsResponses,
-  ListActivityOutlineErrors,
-  ListActivityOutlineResponses,
   ListApiKeyRolesErrors,
   ListApiKeyRolesResponses,
   ListApiKeysErrors,
@@ -280,8 +252,6 @@ import type {
   ListAutomationTriggersResponses,
   ListAvailableIntegrationsErrors,
   ListAvailableIntegrationsResponses,
-  ListBundleItemsErrors,
-  ListBundleItemsResponses,
   ListBundlesErrors,
   ListBundlesResponses,
   ListChatsErrors,
@@ -296,8 +266,6 @@ import type {
   ListCommunitySpaceMembersResponses,
   ListCommunitySpaceRosterErrors,
   ListCommunitySpaceRosterResponses,
-  ListCommunitySpacesErrors,
-  ListCommunitySpacesResponses,
   ListConnectedAppsErrors,
   ListConnectedAppsResponses,
   ListConnectionsErrors,
@@ -308,32 +276,20 @@ import type {
   ListCourseLearnersResponses,
   ListCoursesErrors,
   ListCoursesResponses,
-  ListDownloadAssetsErrors,
-  ListDownloadAssetsResponses,
   ListDownloadsErrors,
   ListDownloadsResponses,
+  ListEnrollmentSeriesErrors,
+  ListEnrollmentSeriesResponses,
   ListEntitlementsErrors,
   ListEntitlementsResponses,
-  ListEventAssetsErrors,
-  ListEventAssetsResponses,
   ListEventAttendeesErrors,
   ListEventAttendeesResponses,
   ListEventsErrors,
   ListEventsResponses,
   ListFlagsErrors,
   ListFlagsResponses,
-  ListMemberActivitiesErrors,
-  ListMemberActivitiesResponses,
-  ListMemberCoursesErrors,
-  ListMemberCoursesResponses,
   ListMemberDevicesErrors,
   ListMemberDevicesResponses,
-  ListMemberDownloadsErrors,
-  ListMemberDownloadsResponses,
-  ListMemberEventsErrors,
-  ListMemberEventsResponses,
-  ListMemberModulesErrors,
-  ListMemberModulesResponses,
   ListMemberNotificationsErrors,
   ListMemberNotificationsResponses,
   ListMessagesErrors,
@@ -356,6 +312,8 @@ import type {
   ListRoleHoldersResponses,
   ListRolesErrors,
   ListRolesResponses,
+  ListSpacesErrors,
+  ListSpacesResponses,
   ListWebhooksErrors,
   ListWebhooksResponses,
   LockChatErrors,
@@ -368,18 +326,12 @@ import type {
   MarkMemberNotificationReadResponses,
   OpenPostCommentsErrors,
   OpenPostCommentsResponses,
-  PatchCommunitySettingsErrors,
-  PatchCommunitySettingsResponses,
   PinPostErrors,
   PinPostResponses,
-  PublishCommunityErrors,
-  PublishCommunityResponses,
   ReconnectIntegrationErrors,
   ReconnectIntegrationResponses,
   RefuseSpaceInviteErrors,
   RefuseSpaceInviteResponses,
-  RegisterForEventErrors,
-  RegisterForEventResponses,
   RegisterMemberDeviceErrors,
   RegisterMemberDeviceResponses,
   RemoveBundleItemErrors,
@@ -392,8 +344,6 @@ import type {
   RemoveDownloadAssetResponses,
   RemoveEventAssetErrors,
   RemoveEventAssetResponses,
-  RemoveEventAttendeeErrors,
-  RemoveEventAttendeeResponses,
   RemoveMemberDeviceErrors,
   RemoveMemberDeviceResponses,
   RemovePersonErrors,
@@ -424,8 +374,6 @@ import type {
   ReplaceOrgNotificationCategoriesResponses,
   ReportProgressErrors,
   ReportProgressResponses,
-  RequestMemberUploadErrors,
-  RequestMemberUploadResponses,
   RequestSpaceMembershipErrors,
   RequestSpaceMembershipResponses,
   RequestUploadErrors,
@@ -505,8 +453,6 @@ import type {
   UnlockChatResponses,
   UnpinPostErrors,
   UnpinPostResponses,
-  UnpublishCommunityErrors,
-  UnpublishCommunityResponses,
   UnschedulePostErrors,
   UnschedulePostResponses,
   UpdateActivityErrors,
@@ -521,8 +467,6 @@ import type {
   UpdateCommunityResponses,
   UpdateCourseErrors,
   UpdateCourseResponses,
-  UpdateCourseSettingsErrors,
-  UpdateCourseSettingsResponses,
   UpdateDownloadErrors,
   UpdateDownloadResponses,
   UpdateEventErrors,
@@ -1539,36 +1483,6 @@ export class Notifications {
   }
 
   /**
-   * Get the default notification categories
-   *
-   * Requires one of `notification_categories:read`, `communities:read`. The default org list (`scope=org`, which needs `notification_categories:read`) or community list (`scope=community`, which also takes `communities:read` on any community), offering only the configured channels.
-   */
-  public static getDefaultNotificationCategories<ThrowOnError extends boolean = false>(
-    parameters: {
-      scope: "org" | "community";
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    GetDefaultNotificationCategoriesResponses,
-    GetDefaultNotificationCategoriesErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams([parameters], [{ args: [{ in: "query", key: "scope" }] }]);
-    return (options?.client ?? client).get<
-      GetDefaultNotificationCategoriesResponses,
-      GetDefaultNotificationCategoriesErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/notification-categories/defaults",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
    * Go back to the default notification categories for a community
    *
    * Requires `communities:write`. On the community. Removes the stored list; the default applies again.
@@ -2067,7 +1981,7 @@ export class Notifications {
   /**
    * List the devices you registered for push notifications
    *
-   * For anyone signed in to the organization. Each app install or browser that registered, most recently seen first. A device not seen for 30 days receives no push until it registers again.
+   * For anyone signed in to the organization; no permission is needed. Returns each app install or browser the caller registered in this organization, most recently seen first. The list is not paged and takes no filter. A device not seen for 30 days receives no push until it registers again. 403 for a caller who is not an active member of the organization.
    */
   public static listMemberDevices<ThrowOnError extends boolean = false>(
     options?: Options<never, ThrowOnError>,
@@ -2087,14 +2001,20 @@ export class Notifications {
   /**
    * Register this device for push notifications, or refresh it
    *
-   * For anyone signed in to the organization. Call it after sign-in and on every launch. A new token adds a device, a known token is refreshed, and a token another person registered moves to you. A browser sends its push subscription endpoint as `token` with its `keys`; an iOS app sends its bundle id as `appId` and its APNs `environment`. 422 when the provider is not configured, an `apns` `appId` is not one of the configured bundle ids, a `webpush` device has no `keys`, or `keys` or `environment` come with a provider they do not apply to.
+   * For anyone signed in to the organization; no permission is needed. Call it after sign-in and on every launch. A new token adds a device, a known token is refreshed and its `lastSeenAt` set to now, and a token another person registered moves to you. A browser sends its push subscription endpoint as `token` with its `keys`; an iOS app sends its bundle id as `appId` and its APNs `environment`. Returns the device in the shape of a row of the device list. 400 when the body is invalid. 403 for a caller who is not an active member of the organization. 422 when the provider is not configured, an `apns` `appId` is not one of the configured bundle ids, a `webpush` device has no `keys`, or `keys` or `environment` come with a provider they do not apply to.
    */
   public static registerMemberDevice<ThrowOnError extends boolean = false>(
     parameters: {
       provider: "apns" | "fcm" | "webpush";
       token: string;
       keys?: {
+        /**
+         * The `p256dh` key of the push subscription.
+         */
         p256dh: string;
+        /**
+         * The `auth` secret of the push subscription.
+         */
         auth: string;
       };
       appId?: string;
@@ -2344,7 +2264,7 @@ export class Content {
   /**
    * List content of every type
    *
-   * Courses, downloads, communities and events in one list, searched by title and sorted by title. Each type is listed only to an actor who may read it: `courses:read`, `downloads:read`, `communities:read` or `communities:moderate`, `events:read`. Naming a type in `type` that the actor may not read is a 403, as is an actor who may read none.
+   * Courses, downloads, communities and events in one list, each with its id, type, title and status. A type is listed only to a caller who may read it: `courses:read`, `downloads:read`, `communities:read` or `communities:moderate`, `events:read`. A caller who holds the permission on single items only gets those items. Filters: `search` keeps titles that contain the text, `type` keeps the named types, `ids` keeps the named items. Sorted by title ignoring case; `-title` reverses it. 403 when `type` names a type the caller may not read, and for a caller who may read none.
    */
   public static listContent<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -2388,16 +2308,29 @@ export class Content {
   /**
    * List courses
    *
-   * Requires `courses:read`. Every course in the organization, drafts included, filtered by status and category and searched by title.
+   * For any member of the organization. Returns the courses the caller can see: every course they hold `courses:read` on, drafts included, and every published course an active grant opens to them, directly or through a bundle. A caller who can see none gets an empty page. Each course carries its cover URL, its number of lessons (published activities) and, when an active grant to it is held by the caller, the caller's own progress. Filters: `search` (title or category contains the text), `status`, `category`, and `granted` to keep or leave out the courses a grant opens. Sort keys: `title`, `slug`, `status`, `category`, `createdAt`, `updatedAt`, each with `-` in front for descending; `-createdAt` when absent. 403 for a person who has not accepted their invite to the organization.
    */
   public static listCourses<ThrowOnError extends boolean = false>(
     parameters?: {
       page?: number;
       pageSize?: number;
       search?: string;
-      sort?: string;
+      sort?:
+        | "title"
+        | "-title"
+        | "slug"
+        | "-slug"
+        | "status"
+        | "-status"
+        | "category"
+        | "-category"
+        | "createdAt"
+        | "-createdAt"
+        | "updatedAt"
+        | "-updatedAt";
       status?: "draft" | "published";
       category?: string;
+      granted?: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListCoursesResponses, ListCoursesErrors, ThrowOnError, "data"> {
@@ -2412,6 +2345,7 @@ export class Content {
             { in: "query", key: "sort" },
             { in: "query", key: "status" },
             { in: "query", key: "category" },
+            { in: "query", key: "granted" },
           ],
         },
       ],
@@ -2432,7 +2366,7 @@ export class Content {
   /**
    * Create a course
    *
-   * Requires `courses:write`. The course starts as a draft. 409 when its slug is taken.
+   * Requires `courses:write` on the org (403 otherwise). Creates a draft course with default settings and no modules, and emits `content.course.created`. Returns the course as `getCourse` reads it. 409 when a course with the same slug, made from the title, exists.
    */
   public static createCourse<ThrowOnError extends boolean = false>(
     parameters: {
@@ -2475,7 +2409,7 @@ export class Content {
   /**
    * Delete a course
    *
-   * Requires `courses:delete`.
+   * Requires `courses:delete` on the course (403 otherwise). Deletes the course with its modules, activities and the grants made to it, and removes it from every bundle and space link. Its library files are kept. Emits `content.course.deleted`. 404 when the course does not exist.
    */
   public static deleteCourse<ThrowOnError extends boolean = false>(
     parameters: {
@@ -2500,7 +2434,7 @@ export class Content {
   /**
    * Get a course
    *
-   * Requires `courses:read`.
+   * For a caller who holds `courses:read` on the course, or holds an active grant that opens it while it is published. Returns the course with its settings, cover URL, number of lessons and, when an active grant to it is held by the caller, the caller's own progress. 404 when the course does not exist or the caller cannot see it. 403 for a person who has not accepted their invite to the organization.
    */
   public static getCourse<ThrowOnError extends boolean = false>(
     parameters: {
@@ -2525,7 +2459,7 @@ export class Content {
   /**
    * Update a course
    *
-   * Requires `courses:write`. Changes only the fields sent. `thumbnailAssetId` must be a ready library image (409 otherwise); null clears it. A file it does not already use must be uploaded for it, or the caller needs `media:read` (403 otherwise).
+   * Requires `courses:write` on the course (403 otherwise). Changes only the fields sent; `settings` is merged into the current settings. `status` publishes or unpublishes the course, which makes its cover public or private again. Emits `content.course.updated`. Returns the course as `getCourse` reads it. `thumbnailAssetId` must be a ready library image (409 otherwise); a file the course does not already use must be uploaded for it, or the caller needs `media:read` (403 otherwise). 404 when the course does not exist.
    */
   public static updateCourse<ThrowOnError extends boolean = false>(
     parameters: {
@@ -2535,6 +2469,21 @@ export class Content {
       category?: string;
       status?: "draft" | "published";
       thumbnailAssetId?: string | null;
+      settings?: {
+        /**
+         * Whether learners may download the transcripts of the course videos.
+         */
+        transcriptDownloads?: boolean;
+        /**
+         * The comment settings of the course activities. Absent until they are set; comments are then off.
+         */
+        comments?: {
+          enabled: boolean;
+          threaded: boolean;
+          requireReview: boolean;
+          reactions: boolean;
+        };
+      };
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<UpdateCourseResponses, UpdateCourseErrors, ThrowOnError, "data"> {
@@ -2549,6 +2498,7 @@ export class Content {
             { in: "body", key: "category" },
             { in: "body", key: "status" },
             { in: "body", key: "thumbnailAssetId" },
+            { in: "body", key: "settings" },
           ],
         },
       ],
@@ -2572,71 +2522,31 @@ export class Content {
   }
 
   /**
-   * Update a course's settings
-   *
-   * Requires `courses:write`. Merges the settings sent into the current ones.
-   */
-  public static updateCourseSettings<ThrowOnError extends boolean = false>(
-    parameters: {
-      id: string;
-      transcriptDownloads?: boolean;
-      comments?: {
-        enabled: boolean;
-        threaded: boolean;
-        requireReview: boolean;
-        reactions: boolean;
-      };
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    UpdateCourseSettingsResponses,
-    UpdateCourseSettingsErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "id" },
-            { in: "body", key: "transcriptDownloads" },
-            { in: "body", key: "comments" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).patch<
-      UpdateCourseSettingsResponses,
-      UpdateCourseSettingsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/courses/{id}/settings",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
    * List downloads
    *
-   * Requires `downloads:read`. Every download, drafts included, filtered by status and category and searched by title.
+   * For any member of the organization. Returns the downloads the caller can see: every download they hold `downloads:read` on, drafts included, and every published download an active grant opens to them, directly or through a bundle. A caller who can see none gets an empty page. Each download carries its cover URL, how many files it holds and their size together. Filters: `search` (title or category contains the text), `status`, `category`, and `granted` to keep or leave out the downloads a grant opens. Sort keys: `title`, `slug`, `status`, `category`, `createdAt`, `updatedAt`, each with `-` in front for descending; `-createdAt` when absent. 403 for a person who has not accepted their invite to the organization.
    */
   public static listDownloads<ThrowOnError extends boolean = false>(
     parameters?: {
       page?: number;
       pageSize?: number;
       search?: string;
-      sort?: string;
+      sort?:
+        | "title"
+        | "-title"
+        | "slug"
+        | "-slug"
+        | "status"
+        | "-status"
+        | "category"
+        | "-category"
+        | "createdAt"
+        | "-createdAt"
+        | "updatedAt"
+        | "-updatedAt";
       status?: "draft" | "published";
       category?: string;
+      granted?: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListDownloadsResponses, ListDownloadsErrors, ThrowOnError, "data"> {
@@ -2651,6 +2561,7 @@ export class Content {
             { in: "query", key: "sort" },
             { in: "query", key: "status" },
             { in: "query", key: "category" },
+            { in: "query", key: "granted" },
           ],
         },
       ],
@@ -2671,7 +2582,7 @@ export class Content {
   /**
    * Create a download
    *
-   * Requires `downloads:write`. The download starts as a draft. 409 when its slug is taken.
+   * Requires `downloads:write` on the org (403 otherwise). Creates a draft download without files and emits `content.download.created`. Returns the download with its files, as `getDownload` reads it. 409 when a download with the same slug, made from the title, exists.
    */
   public static createDownload<ThrowOnError extends boolean = false>(
     parameters: {
@@ -2714,7 +2625,7 @@ export class Content {
   /**
    * Delete a download
    *
-   * Requires `downloads:delete`. Its library files survive.
+   * Requires `downloads:delete` on the download (403 otherwise). Deletes the download with the grants made to it, and removes it from every bundle and space link. Its library files are kept. Emits `content.download.deleted`. 404 when the download does not exist.
    */
   public static deleteDownload<ThrowOnError extends boolean = false>(
     parameters: {
@@ -2737,9 +2648,9 @@ export class Content {
   }
 
   /**
-   * Get a download
+   * Get a download with its files
    *
-   * Requires `downloads:read`.
+   * For a caller who holds `downloads:read` on the download, or holds an active grant that opens it while it is published. Returns the download with its cover URL and its files in order, each with its name, size, media type and a signed link that saves it. `accessCount` is the number of people who hold an active grant to it, for a caller with `access:read`; null for anyone else. 404 when the download does not exist or the caller cannot see it. 403 for a person who has not accepted their invite to the organization.
    */
   public static getDownload<ThrowOnError extends boolean = false>(
     parameters: {
@@ -2764,7 +2675,7 @@ export class Content {
   /**
    * Update a download
    *
-   * Requires `downloads:write`. Changes only the fields sent. `thumbnailAssetId` must be a ready library image (409 otherwise); null clears it. A file it does not already use must be uploaded for it, or the caller needs `media:read` (403 otherwise).
+   * Requires `downloads:write` on the download (403 otherwise). Changes only the fields sent. `status` publishes or unpublishes the download, which makes its cover public or private again. Emits `content.download.updated`. Returns the download with its files, as `getDownload` reads it. `thumbnailAssetId` must be a ready library image (409 otherwise); a file the download does not already use must be uploaded for it, or the caller needs `media:read` (403 otherwise). 404 when the download does not exist.
    */
   public static updateDownload<ThrowOnError extends boolean = false>(
     parameters: {
@@ -2811,34 +2722,9 @@ export class Content {
   }
 
   /**
-   * List a download's files in order
-   *
-   * Requires `downloads:read`.
-   */
-  public static listDownloadAssets<ThrowOnError extends boolean = false>(
-    parameters: {
-      downloadId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ListDownloadAssetsResponses, ListDownloadAssetsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "downloadId" }] }]);
-    return (options?.client ?? client).get<
-      ListDownloadAssetsResponses,
-      ListDownloadAssetsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/downloads/{downloadId}/assets",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
    * Add a library file to a download
    *
-   * Requires `downloads:write`. Added last. 409 when the file is not a ready library file or is already in the download. A file not uploaded for the download needs `media:read` (403 otherwise). Returns the download's files.
+   * Requires `downloads:write` on the download (403 otherwise). Adds the file after the last one and emits `content.download.asset.added`. Returns the download with its files, as `getDownload` reads it. 409 when the file is not a ready library file or is already in the download. A file not uploaded for the download needs `media:read` (403 otherwise). 404 when the download does not exist.
    */
   public static addDownloadAsset<ThrowOnError extends boolean = false>(
     parameters: {
@@ -2881,7 +2767,7 @@ export class Content {
   /**
    * Reorder a download's files
    *
-   * Requires `downloads:write`. Send every file id of the download exactly once (409 otherwise). Returns the download's files.
+   * Requires `downloads:write` on the download (403 otherwise). Puts the files in the order sent and emits `content.download.assets.reordered`. Returns the download with its files, as `getDownload` reads it. 409 when the ids sent are not every file of the download, once each. 404 when the download does not exist.
    */
   public static reorderDownloadAssets<ThrowOnError extends boolean = false>(
     parameters: {
@@ -2927,7 +2813,7 @@ export class Content {
   /**
    * Remove a file from a download
    *
-   * Requires `downloads:write`. The library file itself survives. Returns the download's files.
+   * Requires `downloads:write` on the download (403 otherwise). Takes the file out of the download; the library file itself is kept. Emits `content.download.asset.removed`. Returns the download with its files, as `getDownload` reads it. 404 when the download does not exist.
    */
   public static removeDownloadAsset<ThrowOnError extends boolean = false>(
     parameters: {
@@ -2963,7 +2849,7 @@ export class Content {
   /**
    * Set a file's display name within a download
    *
-   * Requires `downloads:write`. Null falls back to the filename. Returns the download's files.
+   * Requires `downloads:write` on the download (403 otherwise). Sets the name the download shows the file under; null shows the filename again. Emits `content.download.asset.renamed`. Returns the download with its files, as `getDownload` reads it. 404 when the download does not exist.
    */
   public static renameDownloadAsset<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3006,14 +2892,14 @@ export class Content {
   /**
    * List bundles
    *
-   * Requires `bundles:read`.
+   * Requires `bundles:read` (403 otherwise). Returns the bundles of the organization, each with the courses, downloads, communities and events it holds: their id, type and title, in the order they were added. Filter: `search` keeps names that contain the text. Sort keys: `name`, `createdAt`, `updatedAt`, each with `-` in front for descending; `-createdAt` when absent.
    */
   public static listBundles<ThrowOnError extends boolean = false>(
     parameters?: {
       page?: number;
       pageSize?: number;
       search?: string;
-      sort?: string;
+      sort?: "name" | "-name" | "createdAt" | "-createdAt" | "updatedAt" | "-updatedAt";
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListBundlesResponses, ListBundlesErrors, ThrowOnError, "data"> {
@@ -3046,7 +2932,7 @@ export class Content {
   /**
    * Create a bundle, optionally with initial content
    *
-   * Requires `bundles:write`. 404 when an initial content id is unknown.
+   * Requires `bundles:write` (403 otherwise). Creates the bundle and puts the items named in `contentIds` in it, all or nothing. Emits `content.bundle.created`, and `content.bundle.item.added` when it starts with items. Returns the bundle with its items, as `getBundle` reads it. 404 when one of `contentIds` is not an item of the organization.
    */
   public static createBundle<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3087,7 +2973,7 @@ export class Content {
   /**
    * Delete a bundle
    *
-   * Requires `bundles:delete`. Its content survives; access granted through the bundle ends.
+   * Requires `bundles:delete` (403 otherwise). Deletes the bundle and the grants made to it, so the access people had through it ends. Its items are kept. Emits `content.bundle.deleted`. 404 when the bundle does not exist.
    */
   public static deleteBundle<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3110,9 +2996,9 @@ export class Content {
   }
 
   /**
-   * Get a bundle
+   * Get a bundle with its items
    *
-   * Requires `bundles:read`.
+   * Requires `bundles:read` (403 otherwise). Returns the bundle with the courses, downloads, communities and events it holds: their id, type and title, in the order they were added. 404 when the bundle does not exist.
    */
   public static getBundle<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3137,7 +3023,7 @@ export class Content {
   /**
    * Rename a bundle
    *
-   * Requires `bundles:write`.
+   * Requires `bundles:write` (403 otherwise). Changes the name and emits `content.bundle.updated`. Returns the bundle with its items, as `getBundle` reads it. 404 when the bundle does not exist.
    */
   public static updateBundle<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3176,34 +3062,9 @@ export class Content {
   }
 
   /**
-   * List a bundle's content
-   *
-   * Requires `bundles:read`.
-   */
-  public static listBundleItems<ThrowOnError extends boolean = false>(
-    parameters: {
-      bundleId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ListBundleItemsResponses, ListBundleItemsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "bundleId" }] }]);
-    return (options?.client ?? client).get<
-      ListBundleItemsResponses,
-      ListBundleItemsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/bundles/{bundleId}/items",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
    * Add content to a bundle
    *
-   * Requires `bundles:write`. Everyone who holds the bundle can open the content from then on. Returns the bundle's content.
+   * Requires `bundles:write` (403 otherwise). Puts a course, download, community or event in the bundle; everyone who holds an active grant to the bundle can open it from then on. Adding an item the bundle already holds changes nothing. Emits `content.bundle.item.added`. Returns the bundle with its items, as `getBundle` reads it. 404 when the bundle or the item does not exist.
    */
   public static addBundleItem<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3244,7 +3105,7 @@ export class Content {
   /**
    * Remove content from a bundle
    *
-   * Requires `bundles:write`. The content survives; access to it through the bundle ends. Returns the bundle's content.
+   * Requires `bundles:write` (403 otherwise). Takes the item out of the bundle; the item is kept and the access people had to it through the bundle ends. Emits `content.bundle.item.removed`. Returns the bundle with its items, as `getBundle` reads it. 404 when the bundle does not exist.
    */
   public static removeBundleItem<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3278,154 +3139,9 @@ export class Content {
   }
 
   /**
-   * List the courses you can open
+   * List a course's modules with their activities
    *
-   * For a member of the organization. Published courses you hold, directly or through a bundle.
-   */
-  public static listMemberCourses<ThrowOnError extends boolean = false>(
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ListMemberCoursesResponses, ListMemberCoursesErrors, ThrowOnError, "data"> {
-    return (options?.client ?? client).get<
-      ListMemberCoursesResponses,
-      ListMemberCoursesErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/courses",
-      ...options,
-    });
-  }
-
-  /**
-   * Get one course you can open
-   *
-   * For a member of the organization who holds the course, or holds `courses:read` on it (which also opens it unpublished). 404 otherwise.
-   */
-  public static getMemberCourse<ThrowOnError extends boolean = false>(
-    parameters: {
-      courseId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetMemberCourseResponses, GetMemberCourseErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "courseId" }] }]);
-    return (options?.client ?? client).get<
-      GetMemberCourseResponses,
-      GetMemberCourseErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/courses/{courseId}",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * List the modules and activities of a course you can open
-   *
-   * For a member of the organization who holds the course, or holds `courses:read` on it. Published activities only. 404 otherwise.
-   */
-  public static listMemberModules<ThrowOnError extends boolean = false>(
-    parameters: {
-      courseId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ListMemberModulesResponses, ListMemberModulesErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "courseId" }] }]);
-    return (options?.client ?? client).get<
-      ListMemberModulesResponses,
-      ListMemberModulesErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/courses/{courseId}/modules",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * List the published activities of a course you can open
-   *
-   * For a member of the organization who holds the course, or holds `courses:read` on it. 404 otherwise.
-   */
-  public static listMemberActivities<ThrowOnError extends boolean = false>(
-    parameters: {
-      courseId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    ListMemberActivitiesResponses,
-    ListMemberActivitiesErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "courseId" }] }]);
-    return (options?.client ?? client).get<
-      ListMemberActivitiesResponses,
-      ListMemberActivitiesErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/courses/{courseId}/activities",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * List the downloads you can open
-   *
-   * For a member of the organization. Published downloads you hold, directly or through a bundle.
-   */
-  public static listMemberDownloads<ThrowOnError extends boolean = false>(
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ListMemberDownloadsResponses, ListMemberDownloadsErrors, ThrowOnError, "data"> {
-    return (options?.client ?? client).get<
-      ListMemberDownloadsResponses,
-      ListMemberDownloadsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/downloads",
-      ...options,
-    });
-  }
-
-  /**
-   * One download you can open, with its files in order
-   *
-   * For a member of the organization who holds the download, or holds `downloads:read` on it (which also opens it unpublished). 404 otherwise.
-   */
-  public static getMemberDownload<ThrowOnError extends boolean = false>(
-    parameters: {
-      downloadId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetMemberDownloadResponses, GetMemberDownloadErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "downloadId" }] }]);
-    return (options?.client ?? client).get<
-      GetMemberDownloadResponses,
-      GetMemberDownloadErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/downloads/{downloadId}",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * List a course's modules
-   *
-   * Requires `courses:read`. Modules in order, each with its activities.
+   * For a caller who holds `courses:read` on the course, or holds an active grant that opens it while it is published. Returns the modules in order, each with its activities in order: id, position, title, content format and whether it is published. A caller without `courses:read` on the course gets the published activities only. Not paged, filtered or sorted. 404 when the course does not exist or the caller cannot see it. 403 for a person who has not accepted their invite to the organization.
    */
   public static listModules<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3450,7 +3166,7 @@ export class Content {
   /**
    * Add a module
    *
-   * Requires `courses:write`. Added last. Returns the course's modules.
+   * Requires `courses:write` on the course (403 otherwise). Adds an empty module after the last one and emits `content.course.module.created`. Returns the course's modules with their activities, as `listModules` reads them.
    */
   public static createModule<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3491,7 +3207,7 @@ export class Content {
   /**
    * List a course's activities
    *
-   * Requires `courses:read`. Every activity, published or not.
+   * For a caller who holds `courses:read` on the course, or holds an active grant that opens it while it is published. Returns every activity with its whole settings and the files it uses, each file with a signed link, ordered by module and then by position in the module. A caller without `courses:read` on the course gets the published activities only. Not paged or filtered. 404 when the course does not exist or the caller cannot see it. 403 for a person who has not accepted their invite to the organization.
    */
   public static listActivities<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3516,7 +3232,7 @@ export class Content {
   /**
    * Get one activity of a course
    *
-   * Requires `courses:read`. The activity with its whole settings and the file links of the files it shows. 404 when the course has no such activity.
+   * For a caller who holds `courses:read` on the course, or holds an active grant that opens it while it is published. Returns the activity with its whole settings and the files it uses, in order, each with a signed link. 404 when the course does not exist or the caller cannot see it. 404 too when the course has no such activity, or the activity is a draft and the caller does not hold `courses:read` on the course. 403 for a person who has not accepted their invite to the organization.
    */
   public static getActivity<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3550,70 +3266,9 @@ export class Content {
   }
 
   /**
-   * List a course's activities with only some of their settings
-   *
-   * Requires `courses:read`. Every activity, published or not, ordered by module and position, each with only the settings keys asked for and no file links. For outlines and counts that do not need each activity's whole settings.
-   */
-  public static listActivityOutline<ThrowOnError extends boolean = false>(
-    parameters: {
-      courseId: string;
-      keys: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ListActivityOutlineResponses, ListActivityOutlineErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "courseId" },
-            { in: "query", key: "keys" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).get<
-      ListActivityOutlineResponses,
-      ListActivityOutlineErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/courses/{courseId}/activity-outline",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * List the library files each activity of a course uses
-   *
-   * Requires `courses:read`. One row per activity and file, as recorded when the activity was saved.
-   */
-  public static listActivityAssets<ThrowOnError extends boolean = false>(
-    parameters: {
-      courseId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ListActivityAssetsResponses, ListActivityAssetsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "courseId" }] }]);
-    return (options?.client ?? client).get<
-      ListActivityAssetsResponses,
-      ListActivityAssetsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/courses/{courseId}/activity-assets",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
    * Reorder a course's modules
    *
-   * Requires `courses:write`. Ids that are not modules of the course are ignored. Returns the course's modules.
+   * Requires `courses:write` on the course (403 otherwise). Puts the modules in the order sent; ids that are not modules of the course are ignored. Emits `content.course.modules.reordered`. Returns the course's modules with their activities, as `listModules` reads them. 404 when the course does not exist.
    */
   public static reorderModules<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3654,7 +3309,7 @@ export class Content {
   /**
    * Delete a module
    *
-   * Requires `courses:write`. Returns the course's modules.
+   * Requires `courses:write` on the course (403 otherwise). Deletes the module with its activities; the library files they used are kept. Emits `content.course.module.deleted`. Returns the course's modules with their activities, as `listModules` reads them. 404 when the course has no such module.
    */
   public static deleteModule<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3690,7 +3345,7 @@ export class Content {
   /**
    * Rename a module
    *
-   * Requires `courses:write`. Returns the course's modules.
+   * Requires `courses:write` on the course (403 otherwise). Changes the module's title and emits `content.course.module.updated`. Returns the course's modules with their activities, as `listModules` reads them. 404 when the course has no such module.
    */
   public static updateModule<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3733,7 +3388,7 @@ export class Content {
   /**
    * Reorder the activities in a module
    *
-   * Requires `courses:write`. Send every activity id of the module once (409 otherwise). Returns the course's modules.
+   * Requires `courses:write` on the course (403 otherwise). Puts the module's activities in the order sent and emits `content.course.activities.reordered`. Returns the course's modules with their activities, as `listModules` reads them. Send every activity id of the module once (409 otherwise). 404 when the course has no such module.
    */
   public static reorderActivities<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3776,7 +3431,7 @@ export class Content {
   /**
    * Add an activity
    *
-   * Requires `courses:write`. Records the library files the activity uses; each must be a ready library file (409 otherwise). A file the course does not already use must be uploaded for the course, or the caller needs `media:read` (403 otherwise). Returns the course's modules.
+   * Requires `courses:write` on the course (403 otherwise). Adds an activity after the last one of the module, with the settings sent and the library files it uses. Emits `content.course.activity.created`, and `content.course.activity.published` when the course is published and the activity is not a draft. Returns the course's modules with their activities, as `listModules` reads them. Each file in `assetIds` must be a ready library file (409 otherwise); a file the course does not already use must be uploaded for the course, or the caller needs `media:read` (403 otherwise). 404 when the course has no such module.
    */
   public static createActivity<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3821,7 +3476,7 @@ export class Content {
   /**
    * Delete an activity
    *
-   * Requires `courses:write`. Returns the course's modules.
+   * Requires `courses:write` on the course (403 otherwise). Deletes the activity; the library files it used are kept. Emits `content.course.activity.deleted`. Returns the course's modules with their activities, as `listModules` reads them. 404 when the module has no such activity.
    */
   public static deleteActivity<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3859,7 +3514,7 @@ export class Content {
   /**
    * Update an activity
    *
-   * Requires `courses:write`. Replaces its content and records the library files it uses; each must be a ready library file (409 otherwise). A file the course does not already use must be uploaded for the course, or the caller needs `media:read` (403 otherwise). Returns the course's modules.
+   * Requires `courses:write` on the course (403 otherwise). Replaces the activity's settings with the ones sent and, when `assetIds` is sent, the library files it uses. Emits `content.course.activity.updated`, and `content.course.activity.published` when the course is published and the activity stops being a draft. Returns the course's modules with their activities, as `listModules` reads them. Each file in `assetIds` must be a ready library file (409 otherwise); a file the course does not already use must be uploaded for the course, or the caller needs `media:read` (403 otherwise). 404 when the module has no such activity.
    */
   public static updateActivity<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3908,14 +3563,24 @@ export class Communities {
   /**
    * List communities
    *
-   * Requires one of `communities:read`, `communities:moderate`. Pages every community in the organization, drafts included, filtered by `status` and searched by title.
+   * Needs no permission. A caller sees a community they hold `communities:read` or `communities:moderate` on in any status, and a published community an active grant opens to them. Every other community is left out. Each row is the community with its settings, its cover URL, `memberCount`, `spaceCount` and `member` for the caller. Filters: `search` (title or description contains) and `status`. Sort: `title`, `slug`, `status`, `createdAt` or `updatedAt`, with `-` in front for descending; `-createdAt` when absent. 400 for a query value outside these.
    */
   public static listCommunities<ThrowOnError extends boolean = false>(
     parameters?: {
       page?: number;
       pageSize?: number;
       search?: string;
-      sort?: string;
+      sort?:
+        | "title"
+        | "-title"
+        | "slug"
+        | "-slug"
+        | "status"
+        | "-status"
+        | "createdAt"
+        | "-createdAt"
+        | "updatedAt"
+        | "-updatedAt";
       status?: "draft" | "published";
     },
     options?: Options<never, ThrowOnError>,
@@ -3950,7 +3615,7 @@ export class Communities {
   /**
    * Create a community
    *
-   * Requires `communities:write`. The community starts as a draft with the default direct-message settings and no spaces. Members see it once it is published and they hold it.
+   * Requires `communities:write` on the org (403 otherwise). Creates the community as a draft with the default direct-message settings, no digest schedule and no spaces; its slug is derived from the title. Emits `content.community.created`. Returns the community as `getCommunity` does. 400 when the body is invalid. 409 when another community of the organization has the same slug.
    */
   public static createCommunity<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4019,7 +3684,7 @@ export class Communities {
   /**
    * Get a community
    *
-   * Requires one of `communities:read`, `communities:moderate`. Any community of the organization, drafts included.
+   * Needs no permission. A caller sees a community they hold `communities:read` or `communities:moderate` on in any status, and a published community an active grant opens to them. Returns the community with its settings, its cover URL, `memberCount`, `spaceCount` and `member` for the caller. 404 when the community does not exist or the caller does not see it.
    */
   public static getCommunity<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4047,7 +3712,7 @@ export class Communities {
   /**
    * Update a community
    *
-   * Requires `communities:write`. Changes only the fields sent. `thumbnailAssetId` must be a ready library image (409 otherwise); null clears it. A file it does not already use must be uploaded for it, or the caller needs `media:read` (403 otherwise).
+   * Requires `communities:write` on the community (403 otherwise). Changes only the fields sent. `status` publishes or unpublishes it: publishing makes it visible to its members and its cover and space images public, unpublishing hides it again and deletes nothing. `thumbnailAssetId` must be a ready library image; null clears it. `settings` changes only the settings sent: the direct-message settings decide who may message whom from then on, and `digest` sets when the community digest goes out, or null stops it; the first digest after a change goes out at the next slot. Emits `content.community.updated`. Returns the community as `getCommunity` does. 400 when the body is invalid. 403 also when `thumbnailAssetId` names a file that was not uploaded for the community and the caller lacks `media:read`. 404 when the community does not exist. 409 when `thumbnailAssetId` is not a ready library file.
    */
   public static updateCommunity<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4056,6 +3721,36 @@ export class Communities {
       description?: string;
       status?: "draft" | "published";
       thumbnailAssetId?: string | null;
+      settings?: {
+        enabled?: boolean;
+        memberToMember?: boolean;
+        memberToTeam?: boolean;
+        teamToAnyone?: boolean;
+        firstMessageIsRequest?: boolean;
+        groupChats?: boolean;
+        /**
+         * The most people a group chat may hold, its creator included
+         */
+        groupSize?: number;
+        /**
+         * When the community digest goes out; null stops it
+         */
+        digest?: {
+          cadence: "daily" | "weekly";
+          /**
+           * The day a weekly digest goes out, 0 is Sunday; a daily digest ignores it
+           */
+          weekday: number;
+          /**
+           * The hour of the day it goes out, 0–23
+           */
+          hour: number;
+          /**
+           * The IANA time zone the weekday and hour are in, such as `Europe/Madrid`
+           */
+          timeZone: string;
+        } | null;
+      };
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<UpdateCommunityResponses, UpdateCommunityErrors, ThrowOnError, "data"> {
@@ -4069,6 +3764,7 @@ export class Communities {
             { in: "body", key: "description" },
             { in: "body", key: "status" },
             { in: "body", key: "thumbnailAssetId" },
+            { in: "body", key: "settings" },
           ],
         },
       ],
@@ -4092,139 +3788,9 @@ export class Communities {
   }
 
   /**
-   * Change the direct-message and digest settings of a community
+   * A community's membership, activity and moderation figures
    *
-   * Requires `communities:write`. Changes only the settings sent; the rest keep their values. The direct-message settings decide who may message whom from then on. `digest` sets when the community digest goes out, or `null` stops it; the first digest after a change goes out at the next slot.
-   */
-  public static patchCommunitySettings<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      enabled?: boolean;
-      memberToMember?: boolean;
-      memberToTeam?: boolean;
-      teamToAnyone?: boolean;
-      firstMessageIsRequest?: boolean;
-      groupChats?: boolean;
-      groupSize?: number;
-      digest?: {
-        cadence: "daily" | "weekly";
-        /**
-         * The day a weekly digest goes out, 0 is Sunday; a daily digest ignores it
-         */
-        weekday: number;
-        /**
-         * The hour of the day it goes out, 0–23
-         */
-        hour: number;
-        /**
-         * The IANA time zone the weekday and hour are in, such as `Europe/Madrid`
-         */
-        timeZone: string;
-      } | null;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    PatchCommunitySettingsResponses,
-    PatchCommunitySettingsErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "body", key: "enabled" },
-            { in: "body", key: "memberToMember" },
-            { in: "body", key: "memberToTeam" },
-            { in: "body", key: "teamToAnyone" },
-            { in: "body", key: "firstMessageIsRequest" },
-            { in: "body", key: "groupChats" },
-            { in: "body", key: "groupSize" },
-            { in: "body", key: "digest" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).patch<
-      PatchCommunitySettingsResponses,
-      PatchCommunitySettingsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/communities/{communityId}/settings",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Publish a community
-   *
-   * Requires `communities:write`. Makes the community visible to the people who hold it.
-   */
-  public static publishCommunity<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<PublishCommunityResponses, PublishCommunityErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [{ args: [{ in: "path", key: "communityId" }] }],
-    );
-    return (options?.client ?? client).post<
-      PublishCommunityResponses,
-      PublishCommunityErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/communities/{communityId}/publish",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Unpublish a community
-   *
-   * Requires `communities:write`. Hides the community from members again; nothing in it is deleted.
-   */
-  public static unpublishCommunity<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<UnpublishCommunityResponses, UnpublishCommunityErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [{ args: [{ in: "path", key: "communityId" }] }],
-    );
-    return (options?.client ?? client).post<
-      UnpublishCommunityResponses,
-      UnpublishCommunityErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/communities/{communityId}/unpublish",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Analytics for a community
-   *
-   * Requires `communities:read`. Membership, activity and moderation counts for one community.
+   * Requires `communities:read` on the community or the organization; 403 without it. Returns seven counts for one community: the people an active grant opens it to, the people who wrote a post, a comment or a chat message in the last 30 days, the chat messages ever sent, the flags ever raised and how many of them are resolved, the expired grants that open it, and the people with such an expired grant who can open it now through another grant. There is no filter and no sort. Per-post comment counts are on each post, not here. 404 when the organization has no community with that id.
    */
   public static getCommunityAnalytics<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4257,21 +3823,21 @@ export class Communities {
   /**
    * List the spaces in a community
    *
-   * Requires one of `communities:read`, `communities:moderate`. Every space in order, with its topics and links.
+   * Needs no permission. For a caller who sees the community as `getCommunity` does. The spaces in order, each with its image URLs, topics, links with the type and title of what they link, `memberCount`, and for the caller `standing`, `locked`, `full` and `subscription`. A `by_invite` space is left out unless the caller opens every space of the community or holds a place in it that is not revoked. A space the caller cannot open comes back with `locked` true, without its description, capacity, settings, topics, links and subscription. 404 when the community does not exist or the caller does not see it.
    */
-  public static listCommunitySpaces<ThrowOnError extends boolean = false>(
+  public static listSpaces<ThrowOnError extends boolean = false>(
     parameters: {
       communityId: string;
     },
     options?: Options<never, ThrowOnError>,
-  ): RequestResult<ListCommunitySpacesResponses, ListCommunitySpacesErrors, ThrowOnError, "data"> {
+  ): RequestResult<ListSpacesResponses, ListSpacesErrors, ThrowOnError, "data"> {
     const params = buildClientParams(
       [parameters],
       [{ args: [{ in: "path", key: "communityId" }] }],
     );
     return (options?.client ?? client).get<
-      ListCommunitySpacesResponses,
-      ListCommunitySpacesErrors,
+      ListSpacesResponses,
+      ListSpacesErrors,
       ThrowOnError,
       "data"
     >({
@@ -4285,7 +3851,7 @@ export class Communities {
   /**
    * Create a space
    *
-   * Requires `communities:write`. The space is added last. An `all_members` space cannot have a capacity (409).
+   * Requires `communities:write` on the community (403 otherwise). Adds the space after the community's other spaces. Emits `content.community.space.created`. Returns the space as `getSpace` does. 400 when the body is invalid or an `all_members` space is given a capacity. 404 when the community does not exist.
    */
   public static createSpace<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4338,7 +3904,7 @@ export class Communities {
   /**
    * Reorder the spaces in a community
    *
-   * Requires `communities:write`. Send every space id of the community exactly once (409 otherwise).
+   * Requires `communities:write` on the community (403 otherwise). Sets the order of the spaces to the order of `ids`. Emits `content.community.spaces.reordered`. Returns the spaces as `listSpaces` does. 404 when the community does not exist. 409 when `ids` is not every space of the community exactly once.
    */
   public static reorderSpaces<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4415,7 +3981,7 @@ export class Communities {
   /**
    * Get a space
    *
-   * Requires `communities:read`. The space with its topics and links.
+   * Needs no permission. For a caller who sees the community as `getCommunity` does. The space with its image URLs, topics, links with the type and title of what they link, `memberCount`, and for the caller `standing`, `locked`, `full` and `subscription`. A space the caller cannot open comes back with `locked` true, without its description, capacity, settings, topics, links and subscription. 404 when the space is not in the community, the caller does not see the community, or it is a `by_invite` space and the caller neither opens every space nor holds a place in it that is not revoked.
    */
   public static getSpace<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4448,7 +4014,7 @@ export class Communities {
   /**
    * Update a space
    *
-   * Requires `communities:write`. Changes only the fields sent; `settings` merges into the current settings. An `all_members` space cannot have a capacity (409). `coverAssetId`, `backgroundAssetId` and `iconAssetId` take ready images from the media library, or null to clear one; without `media:read`, only images uploaded for the community (409 or 403 otherwise). In a published community the images are public.
+   * Requires `communities:write` on the community (403 otherwise). Changes only the fields sent; `settings` merges into the current settings. `coverAssetId`, `backgroundAssetId` and `iconAssetId` take ready library images, or null to clear one; in a published community the images are public. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid or an `all_members` space would have a capacity. 403 also when an image was not uploaded for the community and the caller lacks `media:read`. 404 when the space is not in the community. 409 when an image is not a ready library file.
    */
   public static updateSpace<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4509,7 +4075,7 @@ export class Communities {
   /**
    * Replace the topics on a space
    *
-   * Requires `communities:write`. The list replaces the current topics: an entry with an `id` keeps and renames that topic, one without adds a topic, and a topic left out is deleted. Names must be unique (409), and a topic that posts use cannot be deleted (409).
+   * Requires `communities:write` on the community (403 otherwise). The list replaces the current topics: an entry with an `id` keeps and renames that topic, one without adds a topic, and a topic left out is deleted. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid or two entries have the same name. 404 when the space is not in the community. 409 when a topic that posts use would be deleted.
    */
   public static setSpaceTopics<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4558,7 +4124,7 @@ export class Communities {
   /**
    * Link a course, download, or community into a space
    *
-   * Requires `communities:write`. The link is added last. Linking the same content twice is a 409.
+   * Requires `communities:write` on the community (403 otherwise). Adds the link after the space's other links. A link shows the item in the space and grants nothing. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid. 404 when the space is not in the community, or the content is not a course, download or community of the organization. 409 when the space already links that content.
    */
   public static addSpaceLink<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4601,7 +4167,7 @@ export class Communities {
   /**
    * Remove a link from a space
    *
-   * Requires `communities:write`. The linked content itself is untouched.
+   * Requires `communities:write` on the community (403 otherwise). Removes the link; the linked content itself is untouched, and a link the space does not have changes nothing. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 404 when the space is not in the community.
    */
   public static removeSpaceLink<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4639,7 +4205,7 @@ export class Communities {
   /**
    * Reorder the links in a space
    *
-   * Requires `communities:write`. Send every link id of the space exactly once (409 otherwise).
+   * Requires `communities:write` on the community (403 otherwise). Sets the order of the links to the order of `ids`. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid. 404 when the space is not in the community. 409 when `ids` is not every link of the space exactly once.
    */
   public static reorderSpaceLinks<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5046,75 +4612,6 @@ export class Communities {
   }
 
   /**
-   * The spaces a member can see in a community
-   *
-   * For a member of the community, through a grant or `communities:read` on it. Lists its spaces in order. Spaces the viewer can open come back in full; spaces they can see but not open come back locked, with only their name, count, rule and the viewer's standing. A by-invite space the viewer is not invited to or a member of is left out, unless the viewer opens every space. `viewer` carries the viewer's permissions on the community, whether they open every space, and their team flag and role name. 404 when the viewer is not a member.
-   */
-  public static getMemberCommunityHome<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    GetMemberCommunityHomeResponses,
-    GetMemberCommunityHomeErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams(
-      [parameters],
-      [{ args: [{ in: "path", key: "communityId" }] }],
-    );
-    return (options?.client ?? client).get<
-      GetMemberCommunityHomeResponses,
-      GetMemberCommunityHomeErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/communities/{communityId}/home",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * One space as a member sees it
-   *
-   * For a member of the community: the space with its topics, links, settings and where the viewer stands. A space the viewer cannot open comes back locked, without its content. 404 when the viewer is not a member, the space is not in the community, or it is a by-invite space the viewer is not invited to or a member of.
-   */
-  public static getMemberSpace<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      spaceId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetMemberSpaceResponses, GetMemberSpaceErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "spaceId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).get<
-      GetMemberSpaceResponses,
-      GetMemberSpaceErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/communities/{communityId}/spaces/{spaceId}",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
    * People in a community
    *
    * For a member of the community: everyone who holds it or holds `communities:read` on it, with their public profile, whether they are team here and under which role name, and whether they open every space. 404 when the viewer is not a member.
@@ -5411,7 +4908,7 @@ export class Events {
   /**
    * List events
    *
-   * Requires `events:read`. Every event the caller holds `events:read` on, drafts and canceled included. `from` and `to` keep the events that overlap the range.
+   * Needs no permission. A caller sees an event they hold `events:read` on in any status, a published or canceled event an active grant opens to them, and a published `public` event. Every other event is left out. Each row is the event with its cover URL, `attendeeCount`, `placesLeft`, the first 10 attendees with name and photo, and `attending` for the caller; the attached files are on `getEvent` only. `location` is null and `files` is empty for a caller who neither attends nor holds `events:read` on the event; `recording` is null for them, and for an attendee until the event has ended with `settings.replay` on; `settings.notifications` is null without `events:read`. Filters: `search` (title contains), `status`, `from` and `to` (the events that overlap the range), `when` (`upcoming` or `past`) and `attending`. Sort: `startsAt` (default, earliest first) or `title`, with `-` in front for descending. 400 for a query value outside these.
    */
   public static listEvents<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -5422,6 +4919,8 @@ export class Events {
       status?: "draft" | "published" | "canceled";
       from?: string;
       to?: string;
+      when?: "upcoming" | "past";
+      attending?: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListEventsResponses, ListEventsErrors, ThrowOnError, "data"> {
@@ -5437,6 +4936,8 @@ export class Events {
             { in: "query", key: "status" },
             { in: "query", key: "from" },
             { in: "query", key: "to" },
+            { in: "query", key: "when" },
+            { in: "query", key: "attending" },
           ],
         },
       ],
@@ -5457,7 +4958,7 @@ export class Events {
   /**
    * Create an event
    *
-   * Requires `events:write`. The event starts as a draft. 400 when it ends before it starts.
+   * Requires `events:write` on the org (403 otherwise). Creates the event as a draft with the settings sent; a setting left out takes its default. Emits `content.event.created`. Returns the event as `getEvent` does. 400 when the body is invalid or the event ends before it starts.
    */
   public static createEvent<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5556,7 +5057,7 @@ export class Events {
   /**
    * Delete an event
    *
-   * Requires `events:delete`. Its attendees lose it; its library files survive.
+   * Requires `events:delete` on the event (403 otherwise). Deletes the event with its settings and cancels its reminders. Its attendees lose it, links to it from spaces go with it, and the library files it used stay. Emits `content.event.deleted`. 404 when the event does not exist.
    */
   public static deleteEvent<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5581,7 +5082,7 @@ export class Events {
   /**
    * Get an event
    *
-   * Requires `events:read`.
+   * Needs no permission. A caller sees an event they hold `events:read` on in any status, a published or canceled event an active grant opens to them, and a published `public` event. Returns the event with its cover URL, `attendeeCount`, `placesLeft`, the first 10 attendees with name and photo, `attending` for the caller, and the attached files in order, each with a signed download link. `location` is null and `files` is empty for a caller who neither attends nor holds `events:read` on the event; `recording` is null for them, and for an attendee until the event has ended with `settings.replay` on; `settings.notifications` is null without `events:read`. 404 when the event does not exist or the caller does not see it.
    */
   public static getEvent<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5603,7 +5104,7 @@ export class Events {
   /**
    * Update an event
    *
-   * Requires `events:write`. Changes only the fields sent; `status` publishes or unpublishes it. `thumbnailAssetId` must be a ready library image (409 `conflict` otherwise); null clears it. A file it does not already use must be uploaded for it, or the caller needs `media:read` (403 otherwise). 409 `canceled` when the event is canceled.
+   * Requires `events:write` on the event (403 otherwise). Changes only the fields sent; `status` publishes or unpublishes it, and `settings` merges into the current settings. `thumbnailAssetId` must be a ready library image; null clears it. Emits `content.event.updated` with the previous status, type and times; publishing or moving a published event schedules its reminders a day and an hour before the start, and unpublishing cancels them. Returns the event as `getEvent` does. 400 when the body is invalid or the event would end before it starts. 403 also when `thumbnailAssetId` names a file that was not uploaded for the event and the caller lacks `media:read`. 404 when the event does not exist. 409 `canceled` when the event is canceled; 409 `conflict` when `thumbnailAssetId` is not a ready library file.
    */
   public static updateEvent<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5717,9 +5218,34 @@ export class Events {
   }
 
   /**
+   * Download an event as a calendar file
+   *
+   * Needs no permission. A caller sees an event they hold `events:read` on in any status, a published or canceled event an active grant opens to them, and a published `public` event. Returns an iCalendar file with one VEVENT: the title, the start and end, and the address of the event page when the organization has an app that serves events. The venue or the meeting link is included when `getEvent` returns `location` to the caller. A canceled event carries `STATUS:CANCELLED`. 404 when the event does not exist or the caller does not see it.
+   */
+  public static getEventCalendar<ThrowOnError extends boolean = false>(
+    parameters: {
+      eventId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<GetEventCalendarResponses, GetEventCalendarErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "eventId" }] }]);
+    return (options?.client ?? client).get<
+      GetEventCalendarResponses,
+      GetEventCalendarErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/events/{eventId}/calendar",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
    * Cancel an event
    *
-   * Requires `events:write`. Canceling is final. 409 `canceled` when it is already canceled.
+   * Requires `events:write` on the event (403 otherwise). Sets the status to `canceled`, which is final, and cancels its reminders. Emits `content.event.updated`, from which its attendees are notified. Returns the event as `getEvent` does. 404 when the event does not exist. 409 `canceled` when it is already canceled.
    */
   public static cancelEvent<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5742,34 +5268,9 @@ export class Events {
   }
 
   /**
-   * List an event's files in order
-   *
-   * Requires `events:read`.
-   */
-  public static listEventAssets<ThrowOnError extends boolean = false>(
-    parameters: {
-      eventId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ListEventAssetsResponses, ListEventAssetsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "eventId" }] }]);
-    return (options?.client ?? client).get<
-      ListEventAssetsResponses,
-      ListEventAssetsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/events/{eventId}/assets",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
    * Attach a file to an event
    *
-   * Requires `events:write`. Added last. 409 when the file is not a ready library file or is already attached. A file not uploaded for the event needs `media:read` (403 otherwise). Returns the event's files.
+   * Requires `events:write` on the event (403 otherwise). Attaches the file after the event's other files. Returns the event as `getEvent` does. 403 also when the file was not uploaded for the event and the caller lacks `media:read`. 404 when the event does not exist. 409 when the file is not a ready library file or is already attached.
    */
   public static addEventAsset<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5812,7 +5313,7 @@ export class Events {
   /**
    * Reorder an event's files
    *
-   * Requires `events:write`. Send every attached file id exactly once (409 otherwise). Returns the event's files.
+   * Requires `events:write` on the event (403 otherwise). Sets the order of the attached files to the order of `assetIds`. Returns the event as `getEvent` does. 404 when the event does not exist. 409 when `assetIds` is not every attached file exactly once.
    */
   public static reorderEventAssets<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5853,7 +5354,7 @@ export class Events {
   /**
    * Remove a file from an event
    *
-   * Requires `events:write`. The library file itself survives. Returns the event's files.
+   * Requires `events:write` on the event (403 otherwise). Takes the file off the event; the library file itself stays, and a file that is not attached changes nothing. Returns the event as `getEvent` does. 404 when the event does not exist.
    */
   public static removeEventAsset<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5889,7 +5390,7 @@ export class Events {
   /**
    * Set a file's display name within an event
    *
-   * Requires `events:write`. Null falls back to the filename. Returns the event's files.
+   * Requires `events:write` on the event (403 otherwise). Sets the name the file shows under in this event; null shows the filename. The library file keeps its name, and a file that is not attached changes nothing. Returns the event as `getEvent` does. 404 when the event does not exist.
    */
   public static renameEventAsset<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5932,7 +5433,7 @@ export class Events {
   /**
    * List an event's attendees
    *
-   * Requires `events:read`. On the event or the org. The people attending, directly or through a bundle, by grant date. `source` is `bundle` for someone who attends only through a bundle.
+   * Requires `events:read` on the event or the org; 403 without it. Returns a page of the people who can open the event now, each once: those with an active grant to the event, and those with an active grant to a bundle that holds it. Each row has the person's name and photo, `source` and `grantedAt`. `source` is read from the grant to the event itself (`self`, `automation`, or `manual` for anything else) and is `bundle` for someone who attends only through a bundle. Sorted by `grantedAt`, oldest first; there is no other sort and no filter. Add an attendee with `POST /api/entitlements` and remove one with `POST /api/entitlements/revoke`. 400 when a parameter is invalid. 404 when the organization has no event with that id.
    */
   public static listEventAttendees<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5968,86 +5469,9 @@ export class Events {
   }
 
   /**
-   * Add an attendee to an event
-   *
-   * Requires `access:write`, or `events:write` on the event or the org. Grants the event to the person, with source `manual`. Adding someone who already attends changes nothing. 404 when the event or the person does not exist; 409 `not_published`, `ended` or `full`.
-   */
-  public static addEventAttendee<ThrowOnError extends boolean = false>(
-    parameters: {
-      eventId: string;
-      orgUserId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<AddEventAttendeeResponses, AddEventAttendeeErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "eventId" },
-            { in: "body", key: "orgUserId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      AddEventAttendeeResponses,
-      AddEventAttendeeErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/events/{eventId}/attendees",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Remove an attendee from an event
-   *
-   * Requires `access:write`, or `events:write` on the event or the org. Revokes the person's direct grant to the event. 404 when they have no direct active grant; someone who attends only through a bundle has none.
-   */
-  public static removeEventAttendee<ThrowOnError extends boolean = false>(
-    parameters: {
-      eventId: string;
-      orgUserId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<RemoveEventAttendeeResponses, RemoveEventAttendeeErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "eventId" },
-            { in: "path", key: "orgUserId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).delete<
-      RemoveEventAttendeeResponses,
-      RemoveEventAttendeeErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/events/{eventId}/attendees/{orgUserId}",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
    * An event's attendance figures
    *
-   * Requires `events:read`. On the event or the org. The attendees now and by source, the capacity, the revoked direct grants, and the current direct grants by grant date before the start.
+   * Requires `events:read` on the event or the organization; 403 without it. Returns `attendees`, the people who can open the event now through an active grant to it or to a bundle that holds it; `bySource`, those people by how they got their place, as `source` reads on the attendee list; `revoked`, the grants to the event itself that are revoked; and `grantsOverTime`, the active grants to the event itself made before it starts, per UTC day, oldest first, days without a grant left out. The event's capacity is `settings.capacity` on the event and is not repeated here. There is no filter and no sort. 404 when the organization has no event with that id.
    */
   public static getEventAnalytics<ThrowOnError extends boolean = false>(
     parameters: {
@@ -6068,158 +5492,13 @@ export class Events {
       ...params,
     });
   }
-
-  /**
-   * List the events you can see
-   *
-   * For a member of the organization. The published `public` events, and the published and canceled events you attend; with `events:read`, every published and canceled event it covers. Each as the event read returns it.
-   */
-  public static listMemberEvents<ThrowOnError extends boolean = false>(
-    parameters?: {
-      page?: number;
-      pageSize?: number;
-      when?: "upcoming" | "past";
-      attending?: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ListMemberEventsResponses, ListMemberEventsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "query", key: "page" },
-            { in: "query", key: "pageSize" },
-            { in: "query", key: "when" },
-            { in: "query", key: "attending" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).get<
-      ListMemberEventsResponses,
-      ListMemberEventsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/events",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Get an event, with what you can do with it
-   *
-   * With `events:read` on the event or the org: the event in any status. As an attendee, directly or through a bundle: the published or canceled event, with the recording after the end when replay is on. Otherwise a published `public` event without its location, files and recording. 404 for anything else.
-   */
-  public static getMemberEvent<ThrowOnError extends boolean = false>(
-    parameters: {
-      eventId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetMemberEventResponses, GetMemberEventErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "eventId" }] }]);
-    return (options?.client ?? client).get<
-      GetMemberEventResponses,
-      GetMemberEventErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/events/{eventId}",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Download an event as a calendar file
-   *
-   * An iCalendar file with the title, the times and the event page. The location and the meeting link are included when the event read returns them. 404 when the event read does.
-   */
-  public static getEventCalendar<ThrowOnError extends boolean = false>(
-    parameters: {
-      eventId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetEventCalendarResponses, GetEventCalendarErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "eventId" }] }]);
-    return (options?.client ?? client).get<
-      GetEventCalendarResponses,
-      GetEventCalendarErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/events/{eventId}/calendar",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Register for an event
-   *
-   * Any active member of the organization registers themselves for a published `public` event that has not started, with source `self`. 403 when the event is `private`; 404 when it does not exist or is not published; 409 `already_registered`, `started` or `full`.
-   */
-  public static registerForEvent<ThrowOnError extends boolean = false>(
-    parameters: {
-      eventId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<RegisterForEventResponses, RegisterForEventErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "eventId" }] }]);
-    return (options?.client ?? client).post<
-      RegisterForEventResponses,
-      RegisterForEventErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/events/{eventId}/register",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Cancel your registration for an event
-   *
-   * Any active member of the organization revokes their own direct grant to the event, which frees the place. 404 when the caller has no direct active grant.
-   */
-  public static cancelEventRegistration<ThrowOnError extends boolean = false>(
-    parameters: {
-      eventId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    CancelEventRegistrationResponses,
-    CancelEventRegistrationErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "eventId" }] }]);
-    return (options?.client ?? client).post<
-      CancelEventRegistrationResponses,
-      CancelEventRegistrationErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/events/{eventId}/unregister",
-      ...options,
-      ...params,
-    });
-  }
 }
 
 export class Profile {
   /**
    * Read your profile
    *
-   * For any active member of the organization. The profile is yours across organizations; `imageUrl` is set only when the photo was uploaded in this organization. Before you save one, every field is empty.
+   * For any active member of the organization; no permission is needed. Returns the caller's own profile: display name, headline, bio, photo and the free-form `extra`. The profile is the same in every organization the person is in, except the photo: `imageAssetId` and `imageUrl` are set only when the photo was uploaded in this organization. Before the first save every field is empty and both dates are null. 403 for a caller who is not an active member of the organization.
    */
   public static getMemberProfile<ThrowOnError extends boolean = false>(
     options?: Options<never, ThrowOnError>,
@@ -6239,7 +5518,7 @@ export class Profile {
   /**
    * Update your profile
    *
-   * For a member of the organization. Changes only the fields sent; null clears one. 404 when `imageAssetId` is not a finalized image you uploaded here.
+   * For any active member of the organization; no permission is needed. Changes only the fields sent; null clears one. Setting `imageAssetId` publishes that image as the profile photo in this organization, and clearing it withdraws the published copy. Returns the profile as `getMemberProfile` reads it afterwards. 400 when the body is invalid. 403 for a caller who is not an active member of the organization. 404 when `imageAssetId` is not a ready image the caller uploaded here as a member upload.
    */
   public static updateMemberProfile<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -6333,23 +5612,18 @@ export class Progress {
   /**
    * Your progress in one course
    *
-   * For a member of the organization, derived from the course's current structure. 404 when the course is not published or you do not hold it.
+   * The caller's own progress in a course they can see. A caller who holds `courses:read` on the course sees it whatever its status, an unpublished course included; anyone else sees it only while it is published and an active grant opens it to them, through a grant to the course or to a bundle that holds it. Returns the course's published activities, how many the caller completed, the percentage, when they started, were last active and completed the course, and `activities`: one entry per published activity in course order, with its module, its status (`not-started`, `in-progress` or `completed`), its dates and the position the player last reported. Unpublished activities are left out of every figure. There is no filter and no sort. 403 when the session is for another organization than the one this domain serves. 404 when the organization has no course with that id, and when the caller cannot see it.
    */
-  public static getMemberCourseProgress<ThrowOnError extends boolean = false>(
+  public static getCourseProgress<ThrowOnError extends boolean = false>(
     parameters: {
       courseId: string;
     },
     options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    GetMemberCourseProgressResponses,
-    GetMemberCourseProgressErrors,
-    ThrowOnError,
-    "data"
-  > {
+  ): RequestResult<GetCourseProgressResponses, GetCourseProgressErrors, ThrowOnError, "data"> {
     const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "courseId" }] }]);
     return (options?.client ?? client).get<
-      GetMemberCourseProgressResponses,
-      GetMemberCourseProgressErrors,
+      GetCourseProgressResponses,
+      GetCourseProgressErrors,
       ThrowOnError,
       "data"
     >({
@@ -6359,264 +5633,55 @@ export class Progress {
       ...params,
     });
   }
-}
-
-export class Assets {
-  /**
-   * Register a file you are about to upload and get a presigned upload URL
-   *
-   * For a member of the organization. Any file type. A raster image (PNG, JPEG, GIF, WebP, AVIF) can be your profile photo, a post cover or a message attachment; any upload can be shown in the body of your post. The asset is yours: only you can finalize it or attach it. You can delete it while nothing references it.
-   */
-  public static requestMemberUpload<ThrowOnError extends boolean = false>(
-    parameters: {
-      filename: string;
-      contentType: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<RequestMemberUploadResponses, RequestMemberUploadErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "body", key: "filename" },
-            { in: "body", key: "contentType" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      RequestMemberUploadResponses,
-      RequestMemberUploadErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/uploads",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
 
   /**
-   * Confirm an upload you started
+   * A course's enrollment, completion and per-activity figures
    *
-   * Uploader only; anyone else gets 404. Reads the stored size and content type. A file whose stored type differs from the declared one, or that is over its size limit (`MEMBER_IMAGE_MAX_BYTES` for images, `MEMBER_FILE_MAX_BYTES` for any other file), is discarded and answered with 409. A finalized file moves where the upload URL no longer reaches; finalizing it again returns it unchanged.
+   * Requires `progress:read` on the course or the organization; 403 without it. Returns the figures of one course over the people enrolled in it now: everyone an active grant opens the course to, through a grant to the course or to a bundle that holds it. `enrolled` counts them, `started` those who opened a published activity, `completed` those who completed the course, and `avgProgress` is the mean of their progress percentages. `activities` has one entry per published activity, in course order, with its title, its module and how many enrolled people opened and completed it. Unpublished activities are left out of every figure. There is no filter and no sort. 404 when the organization has no course with that id.
    */
-  public static finalizeMemberUpload<ThrowOnError extends boolean = false>(
+  public static getCourseAnalytics<ThrowOnError extends boolean = false>(
     parameters: {
       id: string;
     },
     options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    FinalizeMemberUploadResponses,
-    FinalizeMemberUploadErrors,
-    ThrowOnError,
-    "data"
-  > {
+  ): RequestResult<GetCourseAnalyticsResponses, GetCourseAnalyticsErrors, ThrowOnError, "data"> {
     const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
-    return (options?.client ?? client).post<
-      FinalizeMemberUploadResponses,
-      FinalizeMemberUploadErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/uploads/{id}/finalize",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Delete an upload of yours that nothing references
-   *
-   * Uploader only; anyone else gets 404. 409 while a profile, post or message still uses it.
-   */
-  public static deleteMemberUpload<ThrowOnError extends boolean = false>(
-    parameters: {
-      id: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<DeleteMemberUploadResponses, DeleteMemberUploadErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
-    return (options?.client ?? client).delete<
-      DeleteMemberUploadResponses,
-      DeleteMemberUploadErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/uploads/{id}",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Register a library asset and get a presigned upload URL
-   *
-   * Requires one of `media:write`, `courses:write`, `downloads:write`, `communities:write`. `media:write` uploads to the library; the write permission of a content item uploads for that item when `contentId` names it, and the asset records it. The asset stays pending until you upload the file and confirm it. 404 when `contentId` is not a content item of the organization.
-   */
-  public static requestUpload<ThrowOnError extends boolean = false>(
-    parameters: {
-      filename: string;
-      contentType: string;
-      contentId?: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<RequestUploadResponses, RequestUploadErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "body", key: "filename" },
-            { in: "body", key: "contentType" },
-            { in: "body", key: "contentId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      RequestUploadResponses,
-      RequestUploadErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/uploads",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Confirm a library upload completed
-   *
-   * Requires one of `media:read`, `courses:write`, `downloads:write`, `communities:write`. `media:read` reaches every file; the write permission of a content item reaches the files uploaded for it. Captures the stored size and content type: a pending library upload becomes ready; a ready one is returned unchanged. A member upload is finalized only by its uploader and is answered with 403.
-   */
-  public static confirmAsset<ThrowOnError extends boolean = false>(
-    parameters: {
-      id: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ConfirmAssetResponses, ConfirmAssetErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
-    return (options?.client ?? client).post<
-      ConfirmAssetResponses,
-      ConfirmAssetErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/assets/{id}/confirm",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Browse the organization's media library
-   *
-   * Requires one of `media:read`, `courses:write`, `downloads:write`, `communities:write`. `media:read` lists the whole library, `source: member` members' uploads; the write permission of a content item lists the files uploaded for it, named by `contentId`.
-   */
-  public static listAssets<ThrowOnError extends boolean = false>(
-    parameters?: {
-      page?: number;
-      pageSize?: number;
-      search?: string;
-      sort?: string;
-      kind?: "image" | "video" | "audio" | "document";
-      source?: "library" | "member";
-      contentId?: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ListAssetsResponses, ListAssetsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "query", key: "page" },
-            { in: "query", key: "pageSize" },
-            { in: "query", key: "search" },
-            { in: "query", key: "sort" },
-            { in: "query", key: "kind" },
-            { in: "query", key: "source" },
-            { in: "query", key: "contentId" },
-          ],
-        },
-      ],
-    );
     return (options?.client ?? client).get<
-      ListAssetsResponses,
-      ListAssetsErrors,
+      GetCourseAnalyticsResponses,
+      GetCourseAnalyticsErrors,
       ThrowOnError,
       "data"
     >({
       responseStyle: "data",
-      url: "/api/assets",
+      url: "/api/courses/{id}/analytics",
       ...options,
       ...params,
     });
   }
 
   /**
-   * Delete an asset nothing references
+   * A person's progress in each course they hold
    *
-   * Requires `media:delete`. Removes the row and the stored file. 409 while content still uses it.
+   * Requires `people:read` on the organization; 403 without it. Returns one row per course an active grant opens to the person, through a grant to the course or to a bundle that holds it, whatever the course's status: the course's id and title, its published activities, how many the person completed, the percentage, and when they started, were last active and completed the course. The rows are sorted by title, then by course id. `enrolled`, `started` and `completed` count those rows, and `avgProgress` is the mean of their percentages, the same figure as `avgProgress` on the person. Courses the person held only through an expired or revoked grant are left out. There is no filter and no paging. 404 when the organization has no person with that id.
    */
-  public static deleteAsset<ThrowOnError extends boolean = false>(
+  public static getPersonProgress<ThrowOnError extends boolean = false>(
     parameters: {
-      id: string;
+      orgUserId: string;
     },
     options?: Options<never, ThrowOnError>,
-  ): RequestResult<DeleteAssetResponses, DeleteAssetErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
-    return (options?.client ?? client).delete<
-      DeleteAssetResponses,
-      DeleteAssetErrors,
+  ): RequestResult<GetPersonProgressResponses, GetPersonProgressErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "orgUserId" }] }]);
+    return (options?.client ?? client).get<
+      GetPersonProgressResponses,
+      GetPersonProgressErrors,
       ThrowOnError,
       "data"
     >({
       responseStyle: "data",
-      url: "/api/assets/{id}",
+      url: "/api/organizations/people/{orgUserId}/progress",
       ...options,
       ...params,
     });
-  }
-
-  /**
-   * Get an asset's metadata
-   *
-   * Requires one of `media:read`, `courses:write`, `downloads:write`, `communities:write`. `media:read` reaches every file; the write permission of a content item reaches the files uploaded for it.
-   */
-  public static getAsset<ThrowOnError extends boolean = false>(
-    parameters: {
-      id: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetAssetResponses, GetAssetErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
-    return (options?.client ?? client).get<GetAssetResponses, GetAssetErrors, ThrowOnError, "data">(
-      {
-        responseStyle: "data",
-        url: "/api/assets/{id}",
-        ...options,
-        ...params,
-      },
-    );
   }
 }
 
@@ -7871,20 +6936,37 @@ export class Posts {
 
 export class Entitlements {
   /**
-   * List entitlements
+   * List grants
    *
-   * Requires one of `access:read`, `progress:read`. `access:read` lists every grant; `progress:read` on a course lists that course's grants when `contentId` names it. Holder names and email need `people:read`, or `progress:read` on the course; an invited holder shows only the email of the organization's invite.
+   * Requires `access:read`, which lists every grant of the organization. Without it, a caller who holds `progress:read` on the item named in `contentId` gets the grants to that item when it is a course, and an empty page when it is not; any other caller gets 403. Returns a page of grants, each with its status as it reads now (`active`, `expired` or `revoked`), the holder's name, email and photo, and `target`: the type, id and title of the content item or bundle the grant is to. The holder's name, email and photo are null unless the caller holds `people:read`, or `progress:read` on the course named in `contentId`; an invited holder shows only the email of the organization's invite. Filters: `search` (holder name or email, or the target's title), `status`, `source`, `orgUserId`, `contentId` (grants to that item, not to a bundle that holds it), `bundleId` and `type` (grants to a content item of that type). Sort keys, each with `-` for descending: `grantedAt`, `expiresAt`, `status`, `source`, `firstName`, `lastName`, `email` and `contentTitle`; `-grantedAt` when absent. 400 when a parameter is invalid.
    */
   public static listEntitlements<ThrowOnError extends boolean = false>(
     parameters?: {
       page?: number;
       pageSize?: number;
       search?: string;
-      sort?: string;
+      sort?:
+        | "grantedAt"
+        | "-grantedAt"
+        | "expiresAt"
+        | "-expiresAt"
+        | "status"
+        | "-status"
+        | "source"
+        | "-source"
+        | "firstName"
+        | "-firstName"
+        | "lastName"
+        | "-lastName"
+        | "email"
+        | "-email"
+        | "contentTitle"
+        | "-contentTitle";
       status?: "active" | "expired" | "revoked";
       source?: string;
       orgUserId?: string;
       contentId?: string;
+      bundleId?: string;
       type?: "course" | "download" | "community" | "event";
     },
     options?: Options<never, ThrowOnError>,
@@ -7902,6 +6984,7 @@ export class Entitlements {
             { in: "query", key: "source" },
             { in: "query", key: "orgUserId" },
             { in: "query", key: "contentId" },
+            { in: "query", key: "bundleId" },
             { in: "query", key: "type" },
           ],
         },
@@ -7923,7 +7006,7 @@ export class Entitlements {
   /**
    * Grant a person access to content or a bundle
    *
-   * Requires `access:write`; to grant an event, `events:write` on it is enough. Name exactly one of `contentId` and `bundleId`. A bundle grant covers whatever the bundle holds, now and later. Granting again makes a revoked or expired grant active with the new expiry. Granting to someone who already holds the grant sets the new expiry, and changes nothing when the expiry is the same. A grant to an event needs it published and not ended, with a place left when it has a capacity: 409 `not_published`, `ended` or `full` otherwise; granting it to someone who already holds it changes nothing. 404 when the content or the person does not exist.
+   * Requires `access:write`; 403 without it. For an event, `events:write` on the event is enough, and a person needs no permission to grant a published event to themselves, which is how a member registers. Name exactly one of `contentId` and `bundleId`. Returns the grant, with status 201. A bundle grant opens whatever the bundle holds, now and later. Granting again makes a revoked or expired grant active with the new expiry and emits `entitlement.created`. Granting to someone who already holds the grant sets the new expiry and emits `entitlement.updated`, and changes nothing when the expiry is the same. The grant's source is `self` when a person grants to themselves, `automation` when a workflow grants, `manual` otherwise. Registering yourself for an event (`orgUserId` is the caller): the event must be `public`, published and not started, with a place left when it has a capacity; the grant never expires. 403 when the event is `private`. 404 when the event is not published. 409 `already_registered` when the caller already attends, directly or through a bundle, `started` when it has started, `full` when no place is left. Adding someone else to an event: the event must be published and not ended, with a place left when it has a capacity. 409 `not_published`, `ended` or `full` otherwise; adding someone who already holds the grant changes nothing. Every grant to an event counts against its capacity, and a grant to a bundle that holds the event is not checked against it. 400 when the body is invalid. 404 when the content item or the person does not exist.
    */
   public static grantEntitlement<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7966,9 +7049,50 @@ export class Entitlements {
   }
 
   /**
+   * Grants made per day over a trailing window
+   *
+   * Without `contentId`: requires `analytics:read`, 403 without it. With `contentId`: requires `progress:read` on that item, 403 without it. Returns one point per calendar day in UTC for the last `days` days, today included, oldest first, days without a grant included with a count of 0. A point counts the organization's grants whose `grantedAt` falls on that day: every grant, to a content item or a bundle, whatever its status now. A grant that was revoked or expired and made active again counts on the day it was made active again, not on the day it was first made. With `contentId`, a point counts only the grants that open that item: grants to the item, and grants to a bundle that holds it now. A person who holds both counts twice. 400 when a parameter is invalid. 404 when the organization has no content item with that id.
+   */
+  public static listEnrollmentSeries<ThrowOnError extends boolean = false>(
+    parameters?: {
+      days?: number;
+      contentId?: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<
+    ListEnrollmentSeriesResponses,
+    ListEnrollmentSeriesErrors,
+    ThrowOnError,
+    "data"
+  > {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "days" },
+            { in: "query", key: "contentId" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).get<
+      ListEnrollmentSeriesResponses,
+      ListEnrollmentSeriesErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/entitlements/series",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
    * Revoke a person's grant to content or a bundle
    *
-   * Requires `access:write`; to revoke an event, `events:write` on it is enough, and a person may revoke their own. Name exactly one of `contentId` and `bundleId`. Revokes the person's direct grant; access through a bundle stays. Granting again makes it active. 404 when they have no direct active grant.
+   * Requires `access:write`; 403 without it. For an event, `events:write` on the event is enough, and a person needs no permission to revoke their own grant to an event, which is how a member cancels a registration and frees the place. Name exactly one of `contentId` and `bundleId`. Revokes the person's grant to that item or bundle, sets its `revokedAt` and emits `entitlement.deleted`. Returns the revoked grant. Access the person has through another grant stays: revoking a grant to an event leaves a person who also holds a bundle with the event attending. Granting again makes the grant active. 400 when the body is invalid. 404 when the content item does not exist, and when the person has no active grant to that item or bundle.
    */
   public static revokeEntitlement<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8011,17 +7135,13 @@ export class Entitlements {
 
 export class Automations {
   /**
-   * List automations
+   * List the organization's workflows
    *
-   * Requires `automations:read`. Optionally only workflows or only webhooks.
+   * Requires `automations:read`; 403 without it. Returns every workflow of the organization with its triggers, ordered actions, filter and enabled flag, newest first. The list is not paged and takes no filter. Webhooks are not in it; they are read at `/api/automations/webhooks`.
    */
   public static listAutomations<ThrowOnError extends boolean = false>(
-    parameters?: {
-      kind?: "workflow" | "webhook";
-    },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListAutomationsResponses, ListAutomationsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "query", key: "kind" }] }]);
     return (options?.client ?? client).get<
       ListAutomationsResponses,
       ListAutomationsErrors,
@@ -8031,14 +7151,13 @@ export class Automations {
       responseStyle: "data",
       url: "/api/automations",
       ...options,
-      ...params,
     });
   }
 
   /**
-   * Create a workflow automation
+   * Create a workflow
    *
-   * Requires `automations:write`. 400 when a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available.
+   * Requires `automations:write`; 403 without it, and 403 when an action is `grantAccess` and the caller lacks `access:write`. Creates an enabled workflow, emits `automation.created` and registers its schedules. Returns the workflow as `getAutomation` reads it. 400 when the body is invalid, a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available.
    */
   public static createAutomation<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8140,9 +7259,9 @@ export class Automations {
   }
 
   /**
-   * Delete a workflow automation
+   * Delete a workflow
    *
-   * Requires `automations:delete`. Webhooks are deleted through the webhook endpoints (409). Its runs stay readable.
+   * Requires `automations:delete`; 403 without it. Deletes the workflow, emits `automation.deleted` and removes its schedules. Its runs stay readable. 404 when the organization has no automation with that id. 409 when the id is a webhook, which is deleted through the webhook endpoints.
    */
   public static deleteAutomation<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8165,9 +7284,9 @@ export class Automations {
   }
 
   /**
-   * Get an automation
+   * Get a workflow
    *
-   * Requires `automations:read`. Workflows and webhooks alike.
+   * Requires `automations:read`; 403 without it. Returns one workflow in the shape of a row of the workflow list. 404 when the organization has no workflow with that id; a webhook's id answers 404 too, because a webhook is read at `/api/automations/webhooks/{id}`.
    */
   public static getAutomation<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8190,9 +7309,9 @@ export class Automations {
   }
 
   /**
-   * Update a workflow automation
+   * Update a workflow
    *
-   * Requires `automations:write`. Webhooks change through the webhook endpoints (409). 400 when a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available.
+   * Requires `automations:write`; 403 without it, and 403 when an action is `grantAccess` and the caller lacks `access:write`. Changes only the fields sent and registers its schedules again. Emits `automation.enabled` or `automation.disabled` when only `enabled` is sent, `automation.updated` otherwise. Returns the workflow as `getAutomation` reads it afterwards. 400 when the body is invalid, a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available. 404 when the organization has no automation with that id. 409 when the id is a webhook, which changes through the webhook endpoints.
    */
   public static updateAutomation<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8248,18 +7367,17 @@ export class Automations {
   }
 
   /**
-   * List an automation's runs
+   * List the runs of a workflow or the deliveries of a webhook
    *
-   * Requires `automations:read`. A deleted automation's runs remain reachable as an audit trail, so an unknown id answers an empty page rather than 404. A run's event carries the fields a webhook delivery of that event would.
+   * Requires `automations:read`; 403 without it. Returns a page of the runs of one workflow, or of the deliveries of one webhook, each with its status, the result of every action and the event that started it. The event carries the fields a webhook delivery of that event would. `status` keeps runs with that status. `sort` lists the sort keys; the default is latest start first. Runs stay after their automation is deleted, so an unknown id answers an empty page, not 404. 400 when a query parameter is invalid.
    */
   public static listAutomationRuns<ThrowOnError extends boolean = false>(
     parameters: {
       id: string;
       page?: number;
       pageSize?: number;
-      search?: string;
-      sort?: string;
       status?: "running" | "completed" | "failed";
+      sort?: "startedAt" | "-startedAt" | "finishedAt" | "-finishedAt" | "status" | "-status";
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListAutomationRunsResponses, ListAutomationRunsErrors, ThrowOnError, "data"> {
@@ -8271,9 +7389,8 @@ export class Automations {
             { in: "path", key: "id" },
             { in: "query", key: "page" },
             { in: "query", key: "pageSize" },
-            { in: "query", key: "search" },
-            { in: "query", key: "sort" },
             { in: "query", key: "status" },
+            { in: "query", key: "sort" },
           ],
         },
       ],
@@ -8294,7 +7411,7 @@ export class Automations {
   /**
    * Run a finished run again
    *
-   * Requires `automations:write`. Dispatches the same run again with the automation's current steps; the new outcome replaces the run's previous one. For a webhook this resends the delivery to its current URL. A run that is still running can't be rerun (409).
+   * Requires `automations:write`; 403 without it, and 403 when an action is `grantAccess` and the caller lacks `access:write`. Puts the run back to running, emits `automation.run.started` and dispatches it with its original event and the automation's current actions; the new outcome replaces the run's previous one. For a webhook this resends the delivery to its current URL. Returns the run as a row of the runs list reads it afterwards. 404 when the run or its automation does not exist. 409 when the run is still running.
    */
   public static rerunAutomationRun<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8330,7 +7447,7 @@ export class Automations {
   /**
    * List the organization's webhooks
    *
-   * Requires `automations:read`. Signing secrets are not included.
+   * Requires `automations:read`; 403 without it. Returns every webhook of the organization with its URL, subscribed events, description and enabled flag, newest first. The list is not paged and takes no filter. Signing secrets are not included.
    */
   public static listWebhooks<ThrowOnError extends boolean = false>(
     options?: Options<never, ThrowOnError>,
@@ -8350,7 +7467,7 @@ export class Automations {
   /**
    * Create a webhook
    *
-   * Requires `automations:write`. `url` must be a public address: localhost and private network addresses are refused when saved and when delivering. Each subscribed event is POSTed to `url` as the JSON event envelope (`id`, `type`, `version`, `orgId`, `occurredAt`, `data`), signed per the Standard Webhooks spec: `webhook-id` (the event id, stable across retries), `webhook-timestamp` (unix seconds) and `webhook-signature` (`v1,` + base64 HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}`, keyed with the base64-decoded part of the `whsec_` secret). Any non-2xx response or timeout is a failed attempt and is retried. Deliveries are the webhook's automation runs: `GET /api/automations/{id}/runs`.
+   * Requires `automations:write`; 403 without it, and 403 when the caller may not read an event it subscribes to. Creates an enabled webhook with a new signing secret and emits `automation.created`. Returns the webhook as `getWebhook` reads it, plus `secret`, which no other response of the webhook carries. 400 when the body is invalid or an event is reserved or not an event the system emits. `url` must be a public address: localhost and private network addresses are refused when saved and when delivering. Each subscribed event is POSTed to `url` as the JSON event envelope (`id`, `type`, `version`, `orgId`, `occurredAt`, `data`), signed per the Standard Webhooks spec: `webhook-id` (the event id, stable across retries), `webhook-timestamp` (unix seconds) and `webhook-signature` (`v1,` + base64 HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}`, keyed with the base64-decoded part of the `whsec_` secret). Any non-2xx response or timeout is a failed attempt and is retried. Deliveries are the webhook's automation runs: `GET /api/automations/{id}/runs`.
    */
   public static createWebhook<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8418,7 +7535,7 @@ export class Automations {
   /**
    * Get a webhook
    *
-   * Requires `automations:read`. The signing secret is not included.
+   * Requires `automations:read`; 403 without it. Returns one webhook in the shape of a row of the webhook list. The signing secret is not included. 404 when the organization has no webhook with that id; a workflow's id answers 404 too.
    */
   public static getWebhook<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8443,7 +7560,7 @@ export class Automations {
   /**
    * Change a webhook's URL, events, description or enabled flag
    *
-   * Requires `automations:write`. Changes only the fields sent. 400 when an event is reserved or unknown.
+   * Requires `automations:write`; 403 without it, and 403 when the caller may not read an event it subscribes to. Changes only the fields sent; the signing secret stays. Emits `automation.enabled` or `automation.disabled` when only `enabled` is sent, `automation.updated` otherwise. Returns the webhook as `getWebhook` reads it afterwards. 400 when the body is invalid or an event is reserved or not an event the system emits. 404 when the organization has no webhook with that id.
    */
   public static updateWebhook<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8540,9 +7657,9 @@ export class Automations {
 
 export class Reporting {
   /**
-   * Back-office overview stats
+   * The organization's overview figures
    *
-   * Requires `analytics:read`.
+   * Requires `analytics:read` on the organization; 403 without it. Returns five counts over the whole organization: published courses, draft courses, people an active grant opens at least one content item to, active grants that expire within the next 14 days, and published events that have not ended. There is no filter and no sort.
    */
   public static getOverview<ThrowOnError extends boolean = false>(
     options?: Options<never, ThrowOnError>,
@@ -8560,100 +7677,9 @@ export class Reporting {
   }
 
   /**
-   * Enrollments granted per day over a trailing window
-   *
-   * Requires `analytics:read`.
-   */
-  public static getEnrollmentSeries<ThrowOnError extends boolean = false>(
-    parameters?: {
-      days?: number;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetEnrollmentSeriesResponses, GetEnrollmentSeriesErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "query", key: "days" }] }]);
-    return (options?.client ?? client).get<
-      GetEnrollmentSeriesResponses,
-      GetEnrollmentSeriesErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/overview/enrollments",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Completion and engagement stats for a course
-   *
-   * Requires `progress:read`.
-   */
-  public static getCourseAnalytics<ThrowOnError extends boolean = false>(
-    parameters: {
-      id: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetCourseAnalyticsResponses, GetCourseAnalyticsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
-    return (options?.client ?? client).get<
-      GetCourseAnalyticsResponses,
-      GetCourseAnalyticsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/courses/{id}/analytics",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Enrollments granted per day for a course over a trailing window
-   *
-   * Requires `progress:read`.
-   */
-  public static getCourseEnrollmentSeries<ThrowOnError extends boolean = false>(
-    parameters: {
-      id: string;
-      days?: number;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    GetCourseEnrollmentSeriesResponses,
-    GetCourseEnrollmentSeriesErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "id" },
-            { in: "query", key: "days" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).get<
-      GetCourseEnrollmentSeriesResponses,
-      GetCourseEnrollmentSeriesErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/courses/{id}/analytics/enrollments",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
    * List a course's learners with their access and progress
    *
-   * Requires `progress:read`. Everyone with a grant that opens the course, directly or through a bundle, active or not, each with that grant and their progress. Paged, searched by name or email, filtered by grant status and sorted by name, grant date, last activity or progress, with the count per grant status.
+   * Requires `progress:read` on the course or the org; 403 without it. Names, emails and photos are shown to every caller who passes, and an invited person shows only the email of the organization's invite. Returns a page with one row per person a grant opens the course to, whether the grant is to the course or to a bundle that holds it now, and whether it is active, expired or revoked. Each row has the person, the grant shown for them (its status, source and dates; of several grants the active one before an expired one, an expired one before a revoked one) and their progress in the course: published activities, how many they completed, the percentage, their last activity and when they completed the course. `counts` has the number of learners per grant status among those `search` matches, whatever `status` is. Filters: `search` (name or email) and `status`. Sort keys, each with `-` for descending: `name`, `grantedAt`, `lastActivityAt` and `progress`; `name` when absent. 400 when a parameter is invalid. 404 when the organization has no course with that id.
    */
   public static listCourseLearners<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8701,30 +7727,170 @@ export class Reporting {
       ...params,
     });
   }
+}
 
+export class Assets {
   /**
-   * A person's progress across courses
+   * Register a file you are about to upload and get a presigned upload URL
    *
-   * Requires `people:read`. Per-course progress and completion.
+   * Registers a pending asset, emits `asset.created` and returns the asset as `getAsset` reads it, with the presigned request that stores its bytes. Send the file to `uploadUrl`, then confirm the asset. Who may upload what: a library file (`source` absent or `library`) needs `media:write`, or, when `contentId` names a course, download, community or event, the write permission of that item (`courses:write`, `downloads:write`, `communities:write`, `events:write`); 403 without one. A member upload (`source: member`) needs no permission: any active member of the organization registers a file of their own, of any type. A raster image (PNG, JPEG, GIF, WebP, AVIF) can be their profile photo, a post cover or a message attachment, and any upload can be shown in the body of their post. Only the uploader can confirm it or attach it. 400 when the body is invalid or `contentId` comes with `source: member`. 404 when `contentId` is not a content item of the organization.
    */
-  public static getStudentAnalytics<ThrowOnError extends boolean = false>(
+  public static requestUpload<ThrowOnError extends boolean = false>(
     parameters: {
-      id: string;
+      filename: string;
+      contentType: string;
+      source?: "library" | "member";
+      contentId?: string;
     },
     options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetStudentAnalyticsResponses, GetStudentAnalyticsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
-    return (options?.client ?? client).get<
-      GetStudentAnalyticsResponses,
-      GetStudentAnalyticsErrors,
+  ): RequestResult<RequestUploadResponses, RequestUploadErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "body", key: "filename" },
+            { in: "body", key: "contentType" },
+            { in: "body", key: "source" },
+            { in: "body", key: "contentId" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).post<
+      RequestUploadResponses,
+      RequestUploadErrors,
       ThrowOnError,
       "data"
     >({
       responseStyle: "data",
-      url: "/api/students/{id}/analytics",
+      url: "/api/uploads",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
+   * Confirm an upload completed
+   *
+   * Reads the stored size and content type, makes a pending asset `ready` and emits `asset.ready`. A ready asset is returned unchanged, and so is a pending one whose file has not arrived yet. Returns the asset as `getAsset` reads it afterwards. Who may confirm what: a library file needs `media:read`, or the write permission of the content item it was uploaded for; 403 without one. A member upload is confirmed only by its uploader, with no permission: its file moves where the upload URL no longer reaches, and a file whose stored type differs from the declared one, or that is over its size limit (`MEMBER_IMAGE_MAX_BYTES` for images, `MEMBER_FILE_MAX_BYTES` for any other file), is deleted and answered with 400. For a member upload of someone else, 403 with `media:read` and 404 without. 404 when the organization has no asset with that id.
+   */
+  public static confirmAsset<ThrowOnError extends boolean = false>(
+    parameters: {
+      id: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<ConfirmAssetResponses, ConfirmAssetErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
+    return (options?.client ?? client).post<
+      ConfirmAssetResponses,
+      ConfirmAssetErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/assets/{id}/confirm",
       ...options,
       ...params,
     });
+  }
+
+  /**
+   * Browse the organization's uploaded files
+   *
+   * Returns a page of assets, each with its media class, size, status, uploader, the content item it was uploaded for and signed links to a ready library file. With `media:read` it lists the whole library, or with `source: member` people's own uploads. Without `media:read` it needs `contentId` and lists the library files uploaded for that course, download, community or event to a caller who holds its write permission; 403 when `contentId` is absent, `source` is `member`, or the caller holds no write permission on that item or across the organization. The filters `search`, `kind`, `source` and `contentId` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is newest first. 400 when a query parameter is invalid.
+   */
+  public static listAssets<ThrowOnError extends boolean = false>(
+    parameters?: {
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      sort?: "filename" | "-filename" | "size" | "-size" | "createdAt" | "-createdAt";
+      kind?: "image" | "video" | "audio" | "document";
+      source?: "library" | "member";
+      contentId?: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<ListAssetsResponses, ListAssetsErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "sort" },
+            { in: "query", key: "kind" },
+            { in: "query", key: "source" },
+            { in: "query", key: "contentId" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).get<
+      ListAssetsResponses,
+      ListAssetsErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/assets",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Delete an asset nothing references
+   *
+   * Deletes the asset and its stored file, with any public copy of it, and emits `asset.deleted`. Who may delete what: anyone deletes a member upload of their own; every other asset needs `media:delete`, 403 without it. 404 when the organization has no asset with that id. 409 while a content item, a profile, a post or a message still uses it.
+   */
+  public static deleteAsset<ThrowOnError extends boolean = false>(
+    parameters: {
+      id: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<DeleteAssetResponses, DeleteAssetErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
+    return (options?.client ?? client).delete<
+      DeleteAssetResponses,
+      DeleteAssetErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/assets/{id}",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Get an asset
+   *
+   * Returns one asset in the shape of a row of the asset list. `media:read` reads every asset of the organization; the write permission of a content item reads the files uploaded for it; anyone reads a member upload of their own, with a signed link to it once it is ready. 403 for a caller who is not an active member of the organization. 404 when the organization has no asset with that id, and for an asset the caller may not read.
+   */
+  public static getAsset<ThrowOnError extends boolean = false>(
+    parameters: {
+      id: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<GetAssetResponses, GetAssetErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
+    return (options?.client ?? client).get<GetAssetResponses, GetAssetErrors, ThrowOnError, "data">(
+      {
+        responseStyle: "data",
+        url: "/api/assets/{id}",
+        ...options,
+        ...params,
+      },
+    );
   }
 }
 
@@ -8757,7 +7923,7 @@ export class Integrations {
   /**
    * List the organization's integration connections
    *
-   * Requires `integrations:read`. Secrets are never returned.
+   * Requires `integrations:read`; 403 without it. Returns every connection of the organization with its integration, configuration and active flag, ordered by integration id. The list is not paged and takes no filter. Neither the secrets nor a reference to them are returned.
    */
   public static listConnections<ThrowOnError extends boolean = false>(
     options?: Options<never, ThrowOnError>,
@@ -8777,7 +7943,7 @@ export class Integrations {
   /**
    * Connect an integration
    *
-   * Requires `integrations:write`. Stores the secrets encrypted; they are never returned. 400 when the integration is unknown or the config is invalid; 409 when the organization already has a connection to it.
+   * Requires `integrations:write`; 403 without it. Creates an active connection to the integration, stores its secrets encrypted and emits `integration.connection.created`. Returns the connection as `getConnection` reads it; the secrets are never returned. 400 when the body is invalid, the integration is unknown or the config does not fit the config schema of the integration. 409 when the organization already has a connection to it.
    */
   public static connectIntegration<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8854,7 +8020,7 @@ export class Integrations {
   /**
    * Get a connection
    *
-   * Requires `integrations:read`. Secrets are never returned.
+   * Requires `integrations:read`; 403 without it. Returns one connection in the shape of a row of the connection list. Neither the secrets nor a reference to them are returned. 404 when the organization has no connection with that id.
    */
   public static getConnection<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8879,7 +8045,7 @@ export class Integrations {
   /**
    * Change a connection's configuration or active flag
    *
-   * Requires `integrations:write`. 400 when the config is invalid for the integration.
+   * Requires `integrations:write`; 403 without it. Changes only the fields sent and emits `integration.connection.updated`. Returns the connection as `getConnection` reads it afterwards. 400 when the body is invalid or the config does not fit the config schema of the integration. 404 when the organization has no connection with that id.
    */
   public static configureConnection<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8924,7 +8090,7 @@ export class Integrations {
   /**
    * Replace a connection's secrets
    *
-   * Requires `integrations:write`. The new secrets replace the stored ones.
+   * Requires `integrations:write`; 403 without it. Replaces the stored secrets with the ones sent and emits `integration.connection.updated`. Returns the connection as `getConnection` reads it afterwards; the secrets are never returned. 400 when the body is invalid. 404 when the organization has no connection with that id.
    */
   public static reconnectIntegration<ThrowOnError extends boolean = false>(
     parameters: {
