@@ -1,17 +1,12 @@
 import { sql, type SQL } from "drizzle-orm";
+import type { StoredOrgRole } from "@headless-lms/core/organizations";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type { RoleDetail } from "@headless-lms/core/types";
 import type { QueryDb } from "../db.js";
-import {
-  defaultRoleCte,
-  personCtes,
-  toStoredRole,
-  type OrganizationsQueryPorts,
-  type StoredRoleRecord,
-} from "./sql.js";
+import { defaultRoleCte, personCtes, type OrganizationsQueryPorts } from "./sql.js";
 
-type RoleRecord = Omit<StoredRoleRecord, "base"> & {
+type RoleRecord = Omit<StoredOrgRole, "base"> & {
   base: string | null;
   holders: number;
 };
@@ -45,13 +40,17 @@ async function readRoles(
       ${only ? sql`and ${only}` : sql``}
     order by d.position nulls last, stored.created_at, stored.key
   `);
-  return result.rows.map((row) =>
-    ports.roles.detail(
-      row.key,
-      row.base === null ? undefined : toStoredRole({ ...row, base: row.base }),
-      row.holders,
-    )!,
-  );
+  return result.rows.map(({ holders, base, ...stored }) => {
+    const role = ports.roles.detail(
+      stored.key,
+      base === null ? undefined : { ...stored, base },
+      holders,
+    );
+    if (!role) {
+      throw new Error(`role ${stored.key} is not in the role set`);
+    }
+    return role;
+  });
 }
 
 export function listRoles(

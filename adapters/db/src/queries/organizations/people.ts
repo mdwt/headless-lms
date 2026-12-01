@@ -3,7 +3,6 @@ import { MEMBER_ROLE_KEY } from "@headless-lms/core/organizations";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type {
-  ContentType,
   ItemRole,
   OrgUserStatus,
   Page,
@@ -41,13 +40,7 @@ type PersonRecord = Counted & {
   entitlement_count: number;
   avg_progress: number;
   last_active_at: Date | string | null;
-  items: {
-    contentId: string;
-    contentType: string;
-    title: string;
-    roleKey: string;
-    roleName: string;
-  }[];
+  items: ItemRole[];
 };
 
 type Figure = (orgId: string, people: SQL) => SQL;
@@ -249,10 +242,7 @@ async function readPeople(
     invitedAt: toDate(row.invited_at),
     orgRole: { key: row.org_role_key, name: row.org_role_name },
     isOwner: row.is_owner,
-    items: row.items.map((item): ItemRole => ({
-      ...item,
-      contentType: item.contentType as ContentType,
-    })),
+    items: row.items,
     entitlementCount: row.entitlement_count,
     avgProgress: row.avg_progress,
     lastActiveAt: toDate(row.last_active_at),

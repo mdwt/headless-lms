@@ -1,6 +1,10 @@
 import { z } from 'zod';
-import type { PeopleQuery as DomainPeopleQuery } from '@headless-lms/core/types';
+import type {
+  PeopleQuery as DomainPeopleQuery,
+  RoleHoldersQuery as DomainRoleHoldersQuery,
+} from '@headless-lms/core/types';
 import {
+  idSchema,
   levelSchema,
   orgUserStatusSchema,
   peopleSortSchema,
@@ -20,31 +24,40 @@ export const PersonDetail = personDetailSchema;
 export type PersonDetail = z.infer<typeof PersonDetail>;
 
 export const PeopleQuery = ListQuery.extend({
+  search: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .describe(
+      "Keeps people whose first name, last name, full name, display name or email contains this text, ignoring case. An invited person matches only on the email of the organization's invite.",
+    ),
   sort: peopleSortSchema
     .optional()
     .describe(
-      'Sort field, `-` for descending. Defaults to name. By a name or email, invited people come after everyone named.',
+      'Sort key, with `-` in front for descending; `name` when absent. `name` and `firstName`: first name, then last name. `lastName`: last name, then first name. `email`: email. With these four, invited people come after everyone else, by email. `role`: the name of the org role. `status`: active before invited. `joinedAt`, `invitedAt`, `lastActiveAt`: that date, people without one last. `entitlementCount`, `avgProgress`: that figure.',
     ),
   status: manyOf(orgUserStatusSchema)
     .optional()
     .describe(
-      'Only people with one of these statuses. Repeat the parameter or separate with commas.',
+      'Keeps people with one of these statuses, `active` or `invited`. Repeat the parameter or separate the values with commas.',
     ),
   orgRole: manyOf(z.string().max(64))
     .optional()
     .describe(
-      'Only people whose org role is one of these role keys, `member` included; for an invited person, the role on their pending invite. Repeat the parameter or separate with commas.',
+      'Keeps people whose org role is one of these role keys, `member` included. For an invited person the org role is the one on their pending invite. Roles held on content items do not count. Repeat the parameter or separate the values with commas.',
     ),
   team: z
     .stringbool()
     .optional()
     .describe(
-      '`true`: only people who hold an org role other than Member or a role on a content item, or are invited to one. `false`: everyone else.',
+      '`true` keeps people who hold an org role other than Member or a role on any content item, or are invited to one. `false` keeps everyone else.',
     ),
-  withoutAccessTo: z
-    .string()
+  withoutAccessTo: idSchema
     .optional()
-    .describe('A content id: only people no active grant opens it to, for a grant picker.'),
+    .describe(
+      'The id of a course, download, community or event. Keeps people no active grant opens it to, directly or through a bundle.',
+    ),
 });
 export type PeopleQuery = z.infer<typeof PeopleQuery>;
 type _PeopleQueryMatches = Matches<DomainPeopleQuery, PeopleQuery>;
@@ -61,6 +74,7 @@ export const RoleHolderListItem = roleHolderListItemSchema;
 export type RoleHolderListItem = z.infer<typeof RoleHolderListItem>;
 
 export const RoleHoldersQuery = PageQuery;
+type _RoleHoldersQueryMatches = Matches<DomainRoleHoldersQuery, z.infer<typeof RoleHoldersQuery>>;
 export const RoleHoldersPage = paginated(RoleHolderListItem);
 export type RoleHoldersPage = z.infer<typeof RoleHoldersPage>;
 

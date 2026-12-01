@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import type { StoredOrgRole } from "@headless-lms/core/organizations";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type {
   ContentType,
@@ -15,13 +16,11 @@ import {
   personCtes,
   roleCte,
   storedRolesJson,
-  toStoredRole,
   type OrganizationsQueryPorts,
-  type StoredRoleRecord,
 } from "./sql.js";
 
 type RoleHolderRecord = Counted & {
-  stored_roles: StoredRoleRecord[];
+  stored_roles: StoredOrgRole[];
   org_user_id: string;
   role_key: string;
   role_name: string;
@@ -79,7 +78,7 @@ export async function listRoleHolders(
     left join role r on r.key = paged.role_key
     order by paged.ordinal
   `);
-  const stored = (result.rows[0]?.stored_roles ?? []).map(toStoredRole);
+  const stored = result.rows[0]?.stored_roles ?? [];
   return toPage(result.rows, query, (row) => ({
     orgUserId: row.org_user_id,
     roleKey: row.role_key,

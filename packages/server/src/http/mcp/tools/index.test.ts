@@ -63,7 +63,7 @@ const NAMES = [
   'delete_role',
   'list_people',
   'get_person',
-  'list_roles_on_content',
+  'list_role_holders',
   'set_org_role',
   'assign_role',
   'unassign_role',

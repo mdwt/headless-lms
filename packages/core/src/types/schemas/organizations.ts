@@ -148,49 +148,81 @@ export const orgUserProfileSchema = z
   .strict();
 export type OrgUserProfile = z.infer<typeof orgUserProfileSchema>;
 
-export const orgRoleRefSchema = z.object({ key: z.string(), name: z.string() }).strict();
+export const orgRoleRefSchema = z
+  .object({
+    key: z.string().describe('The role key, such as `member` or `instructor`.'),
+    name: z.string().describe('The name the organization uses for the role.'),
+  })
+  .strict();
 
 export const itemRoleSchema = z
   .object({
-    contentId: idSchema,
+    contentId: idSchema.describe('The course, download, community or event the role is held on.'),
     contentType: contentTypeSchema,
-    title: z.string(),
-    roleKey: z.string(),
-    roleName: z.string(),
+    title: z.string().describe('The title of that content item.'),
+    roleKey: z.string().describe('The key of the role held there.'),
+    roleName: z.string().describe('The name the organization uses for that role.'),
   })
   .strict();
 export type ItemRole = z.infer<typeof itemRoleSchema>;
 
 export const personListItemSchema = z
   .object({
-    id: idSchema,
-    firstName: z.string().nullable(),
-    lastName: z.string().nullable(),
+    id: idSchema.describe('The org user id: the person in this organization.'),
+    firstName: z.string().nullable().describe('Null for an invited person and when not set.'),
+    lastName: z.string().nullable().describe('Null for an invited person and when not set.'),
     email: z
       .string()
       .nullable()
-      .describe("An invited person's email is the one on the organization's own invite."),
-    image: z.string().nullable().describe('The profile photo the person set; null when invited.'),
-    status: orgUserStatusSchema,
-    joinedAt: z.coerce.date().nullable().describe('Null until the person accepts their invite.'),
-    invitedAt: z.coerce.date().nullable().describe('When their pending invite was made.'),
-    orgRole: orgRoleRefSchema.describe(
-      'Their org role by the name the organization uses; for an invited person, the role on their pending invite.',
+      .describe(
+        "The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
+      ),
+    image: z
+      .string()
+      .nullable()
+      .describe(
+        'The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.',
+      ),
+    status: orgUserStatusSchema.describe(
+      '`invited` until the person accepts their invite, `active` from then on.',
     ),
-    isOwner: z.boolean(),
-    items: z.array(itemRoleSchema).describe('The roles they hold on content items.'),
-    entitlementCount: z.number().int().describe('The grants made to them, whatever their status.'),
+    joinedAt: z.coerce
+      .date()
+      .nullable()
+      .describe('When the person joined the organization. Null for an invited person.'),
+    invitedAt: z.coerce
+      .date()
+      .nullable()
+      .describe(
+        'When their pending invite was made. Null without a pending invite; an active person has one while an invite to change their org role is pending.',
+      ),
+    orgRole: orgRoleRefSchema.describe(
+      'Their org role. Member for anyone who was given no other. For an invited person, the role on their pending invite.',
+    ),
+    isOwner: z.boolean().describe('Whether the person holds the owner role.'),
+    items: z
+      .array(itemRoleSchema)
+      .describe('The roles they hold on content items, oldest first. Empty when they hold none.'),
+    entitlementCount: z
+      .number()
+      .int()
+      .describe('How many grants were made to them, whatever the status of each.'),
     avgProgress: z
       .number()
       .int()
-      .describe('0-100, the mean over the courses they can open of the share they completed.'),
-    lastActiveAt: z.coerce.date().nullable().describe('Their newest progress in any course.'),
+      .describe(
+        '0 to 100: the mean, over the courses an active grant opens to them, of the share of published activities they completed. 0 without such a course.',
+      ),
+    lastActiveAt: z.coerce
+      .date()
+      .nullable()
+      .describe('When their progress in any course last changed. Null when they have none.'),
   })
   .strict();
-export type PersonListItem = z.output<typeof personListItemSchema>;
+export type PersonListItem = z.infer<typeof personListItemSchema>;
 
 export const personDetailSchema = personListItemSchema;
-export type PersonDetail = z.output<typeof personDetailSchema>;
+export type PersonDetail = z.infer<typeof personDetailSchema>;
 
 export const peopleSortSchema = z.enum([
   'name',
@@ -234,22 +266,31 @@ export type PeopleQuery = z.infer<typeof peopleQuerySchema>;
 
 export const roleHolderListItemSchema = z
   .object({
-    orgUserId: idSchema,
-    roleKey: z.string(),
-    roleName: z.string(),
-    contentId: idSchema,
+    orgUserId: idSchema.describe('The person who holds the role.'),
+    roleKey: z.string().describe('The key of the role they hold on the content item.'),
+    roleName: z.string().describe('The name the organization uses for that role.'),
+    contentId: idSchema.describe('The content item the role is held on.'),
     contentType: contentTypeSchema,
-    firstName: z.string().nullable(),
-    lastName: z.string().nullable(),
+    firstName: z.string().nullable().describe('Null for an invited person and when not set.'),
+    lastName: z.string().nullable().describe('Null for an invited person and when not set.'),
     email: z
       .string()
       .nullable()
-      .describe("An invited person's email is the one on the organization's own invite."),
-    image: z.string().nullable(),
+      .describe(
+        "The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
+      ),
+    image: z
+      .string()
+      .nullable()
+      .describe(
+        'The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.',
+      ),
     communityMember: z
       .boolean()
       .nullable()
-      .describe('On a community, whether the holder can open it; null on other content.'),
+      .describe(
+        'On a community, whether the holder can open it: an active grant opens the published community to them, or a role lets them read it. Null on other content.',
+      ),
   })
   .strict();
 export type RoleHolderListItem = z.infer<typeof roleHolderListItemSchema>;
@@ -264,21 +305,35 @@ export type RoleHoldersQuery = z.infer<typeof roleHoldersQuerySchema>;
 
 export const roleDetailSchema = z
   .object({
-    key: z.string(),
-    name: z.string(),
+    key: z.string().describe('The role key. Assignments and invites refer to it.'),
+    name: z.string().describe('The name the organization uses for the role.'),
     description: z.string(),
-    base: z.string(),
-    levels: z.array(levelSchema),
-    team: z.boolean(),
-    permissions: z.array(permissionSchema),
-    system: z.boolean(),
-    added: z.boolean(),
-    customized: z.boolean(),
+    base: z
+      .string()
+      .describe(
+        "The key of the deployment role it started from. A deployment role's own key unless the organization added the role.",
+      ),
+    levels: z
+      .array(levelSchema)
+      .describe('Where the role can be given: on the org, or on a content item of a type.'),
+    team: z.boolean().describe('Whether its holders are shown as team.'),
+    permissions: z
+      .array(permissionSchema)
+      .describe('The permissions the role holds, without the ones they imply.'),
+    system: z
+      .boolean()
+      .describe('True for Owner and Member, which can be renamed and nothing else.'),
+    added: z
+      .boolean()
+      .describe('True for a role the organization added, false for a deployment role.'),
+    customized: z
+      .boolean()
+      .describe('True when the organization renamed, changed or added the role.'),
     holders: z
       .number()
       .int()
       .describe(
-        'The people who hold it: as their org role, on their pending invite, or on a content item.',
+        'How many people hold it, each counted once: as their org role, on their pending invite, or on a content item.',
       ),
     givable: z
       .boolean()

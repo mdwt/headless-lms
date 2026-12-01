@@ -1,12 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
-import {
-  MEMBER_ROLE_KEY,
-  OWNER_ROLE_KEY,
-  type OrgRoleSet,
-  type StoredOrgRole,
-} from "@headless-lms/core/organizations";
+import { MEMBER_ROLE_KEY, OWNER_ROLE_KEY, type OrgRoleSet } from "@headless-lms/core/organizations";
 import type { FileUrls } from "@headless-lms/core/assets";
-import type { Level, Permission } from "@headless-lms/core/types";
 
 export interface OrganizationsQueryPorts {
   roles: OrgRoleSet;
@@ -71,16 +65,6 @@ export function personCtes(orgId: string): SQL {
   )`;
 }
 
-export type StoredRoleRecord = {
-  key: string;
-  name: string | null;
-  description: string | null;
-  base: string;
-  levels: string[] | null;
-  permissions: Record<string, boolean>;
-  team: boolean | null;
-};
-
 export function storedRolesJson(orgId: string): SQL {
   return sql`coalesce(
     (select json_agg(json_build_object(
@@ -95,18 +79,6 @@ export function storedRolesJson(orgId: string): SQL {
      where r.org_id = ${orgId}),
     '[]'::json
   )`;
-}
-
-export function toStoredRole(record: StoredRoleRecord): StoredOrgRole {
-  return {
-    key: record.key,
-    name: record.name,
-    description: record.description,
-    base: record.base,
-    levels: (record.levels as Level[] | null) ?? null,
-    permissions: record.permissions as Partial<Record<Permission, boolean>>,
-    team: record.team,
-  };
 }
 
 export function toDate(value: Date | string): Date;

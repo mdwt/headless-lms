@@ -143,7 +143,7 @@ const cases: ToolCase[] = [
     returns: PERSON,
   },
   {
-    tool: 'list_roles_on_content',
+    tool: 'list_role_holders',
     args: { contentId: 'crs_1', pageSize: 5 },
     service: 'queries.organizations.listRoleHolders',
     expected: ['crs_1', { page: 1, pageSize: 5 }, OWNER],
@@ -240,7 +240,7 @@ describe('organization tools', () => {
       ['delete_role', 'destructive', false, false],
       ['list_people', 'read', true, false],
       ['get_person', 'read', true, false],
-      ['list_roles_on_content', 'read', true, false],
+      ['list_role_holders', 'read', true, false],
       ['set_org_role', 'write', true, false],
       ['assign_role', 'write', true, false],
       ['unassign_role', 'destructive', true, false],

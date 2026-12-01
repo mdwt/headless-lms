@@ -3,6 +3,12 @@ import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { createFileUrls } from "@headless-lms/core/assets";
 import { orgRoleSet } from "@headless-lms/core/organizations";
+import {
+  personDetailSchema,
+  personListItemSchema,
+  roleDetailSchema,
+  roleHolderListItemSchema,
+} from "@headless-lms/core/schemas";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import { genId } from "@headless-lms/core/shared/id";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
@@ -606,6 +612,31 @@ describe.skipIf(!url)("organizations queries on Postgres", () => {
     it("does not find an unknown person or a person of another organization", async () => {
       await expect(queries.getPerson("ou_missing", scope)).rejects.toBeInstanceOf(NotFoundError);
       await expect(queries.getPerson(outsider, scope)).rejects.toBeInstanceOf(NotFoundError);
+    });
+  });
+
+  describe("what the queries return", () => {
+    it("parses against the schema of each resource, with no field beyond it", async () => {
+      const people = await list();
+      const holders = await queries.listRoleHolders(items.cohort, { page: 1, pageSize: 20 }, scope);
+      const roles = await queries.listRoles(scope);
+
+      expect(people.rows).toHaveLength(8);
+      for (const row of people.rows) {
+        expect(personListItemSchema.parse(row)).toEqual(row);
+        const person = await queries.getPerson(row.id, scope);
+        expect(personDetailSchema.parse(person)).toEqual(person);
+      }
+      expect(holders.rows).toHaveLength(3);
+      for (const row of holders.rows) {
+        expect(roleHolderListItemSchema.parse(row)).toEqual(row);
+      }
+      expect(roles).toHaveLength(6);
+      for (const role of roles) {
+        expect(roleDetailSchema.parse(role)).toEqual(role);
+        const one = await queries.getRole(role.key, scope);
+        expect(roleDetailSchema.parse(one)).toEqual(one);
+      }
     });
   });
 

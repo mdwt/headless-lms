@@ -46,7 +46,7 @@ export const organizationTools: Tool[] = [
     name: 'list_roles',
     title: 'List roles',
     description:
-      "The organization's roles with their levels, permissions and how many people hold each.",
+      "Every role of the organization, the deployment's roles first and then the ones the organization added, each with its levels, team flag, permissions and how many people hold it. Needs roles:read.",
     kind: 'read',
     idempotent: true,
     openWorld: false,
@@ -59,7 +59,8 @@ export const organizationTools: Tool[] = [
   defineTool({
     name: 'get_role',
     title: 'Get role',
-    description: 'One role with its levels, permissions and how many people hold it.',
+    description:
+      'One role by its key, with its levels, team flag, permissions and how many people hold it. Needs roles:read.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
@@ -72,7 +73,7 @@ export const organizationTools: Tool[] = [
     name: 'update_role',
     title: 'Update role',
     description:
-      'Rename a role, or change its permissions, levels or team flag. Changes need every permission the role holds before and after.',
+      'Rename a role, or change its description, permissions, levels or team flag. Changes need every permission the role holds before and after. Returns the role as get_role reads it afterwards.',
     kind: 'write',
     idempotent: true,
     openWorld: false,
@@ -86,7 +87,8 @@ export const organizationTools: Tool[] = [
   defineTool({
     name: 'create_role',
     title: 'Create role',
-    description: 'Add a role to the organization, starting from a deployment role (base).',
+    description:
+      'Add a role to the organization, starting from a deployment role (base). Returns the new role with its generated key.',
     kind: 'write',
     idempotent: false,
     openWorld: false,
@@ -100,7 +102,8 @@ export const organizationTools: Tool[] = [
   defineTool({
     name: 'reset_role',
     title: 'Reset role',
-    description: "Reset a deployment role to the deployment's version.",
+    description:
+      "Reset a deployment role to the deployment's version, dropping the organization's changes to it. Returns the role as get_role reads it afterwards.",
     kind: 'destructive',
     idempotent: true,
     openWorld: false,
@@ -125,7 +128,7 @@ export const organizationTools: Tool[] = [
     name: 'list_people',
     title: 'List people',
     description:
-      'Search and page through everyone in the organization, invited people included, with their org role, roles on content items, grant count, average progress and last activity. Filter by status, org role (member included), team (true for anyone with an org role other than Member or a role on an item) or withoutAccessTo (a content id).',
+      "Search and page through everyone in the organization, active and invited. Each person comes with their name, email, status, org role, the roles they hold on content items with each item's title, the number of grants made to them, their average course progress and when they were last active; an invited person shows only the email and role on their invite. Filter by status, by orgRole (role keys, member included), by team (true: holds an org role other than Member or a role on an item; false: everyone else) or by withoutAccessTo (a content id no active grant opens to them). Sort by name, firstName, lastName, email, role, status, joinedAt, invitedAt, entitlementCount, avgProgress or lastActiveAt, with - in front for descending. Needs people:read.",
     kind: 'read',
     idempotent: true,
     openWorld: false,
@@ -138,7 +141,7 @@ export const organizationTools: Tool[] = [
     name: 'get_person',
     title: 'Get person',
     description:
-      'One person in the organization with their status, org role, every role they hold on a content item, grant count, average progress and last activity.',
+      'One person of the organization by their org user id, in the shape of a list_people row: name, email, status, org role, every role they hold on a content item, grant count, average progress and last activity. Needs people:read.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
@@ -148,10 +151,10 @@ export const organizationTools: Tool[] = [
       container.queries.organizations.getPerson(orgUserId, caller.actor),
   }),
   defineTool({
-    name: 'list_roles_on_content',
-    title: 'List roles on content',
+    name: 'list_role_holders',
+    title: 'List role holders',
     description:
-      'Page through the people with a role on one course, download, community or event, each with their name and email and, on a community, whether they can open it.',
+      'Page through the people who hold a role on one course, download, community or event, oldest assignment first. Each holder comes with their name, email and the name of the role, and on a community with whether they can open it. Needs people:read.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
@@ -163,7 +166,8 @@ export const organizationTools: Tool[] = [
   defineTool({
     name: 'set_org_role',
     title: 'Set org role',
-    description: "Set a person's org role. Needs every permission the old and the new role hold.",
+    description:
+      "Set a person's org role; for an invited person, the role on their pending invite. Needs every permission the old and the new role hold. Returns the person as get_person reads them afterwards.",
     kind: 'write',
     idempotent: true,
     openWorld: false,
@@ -178,7 +182,7 @@ export const organizationTools: Tool[] = [
     name: 'assign_role',
     title: 'Give a role on content',
     description:
-      "Give a person a role on one course, download, community or event. The role must list the item's type.",
+      "Give a person a role on one course, download, community or event, in place of any role they held there. The role must list the item's type. Returns the person as get_person reads them afterwards.",
     kind: 'write',
     idempotent: true,
     openWorld: false,
@@ -192,7 +196,8 @@ export const organizationTools: Tool[] = [
   defineTool({
     name: 'unassign_role',
     title: 'Remove a role on content',
-    description: "Remove a person's role on one course, download, community or event.",
+    description:
+      "Remove a person's role on one course, download, community or event. Their org role stays. Returns the person as get_person reads them afterwards.",
     kind: 'destructive',
     idempotent: true,
     openWorld: false,
