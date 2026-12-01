@@ -307,7 +307,7 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     communityId: string,
     blockerOrgUserId: string,
     blockedOrgUserId: string,
-  ): Promise<void> {
+  ): Promise<boolean> {
     return chatQueries.blockMember(this.db, orgId, communityId, blockerOrgUserId, blockedOrgUserId);
   }
 
@@ -316,7 +316,7 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     communityId: string,
     blockerOrgUserId: string,
     blockedOrgUserId: string,
-  ): Promise<void> {
+  ): Promise<boolean> {
     return chatQueries.unblockMember(
       this.db,
       orgId,
@@ -374,7 +374,7 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     orgId: string,
     messageId: string,
     resolved: { resolvedAt: Date; resolvedBy: string; resolution: MessageFlagResolution },
-  ): Promise<void> {
+  ): Promise<number> {
     return chatQueries.resolveMessageFlags(this.db, orgId, messageId, resolved);
   }
 

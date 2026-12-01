@@ -17,7 +17,14 @@ import {
   timeZoneSchema,
 } from '@headless-lms/core/schemas';
 import type { EventsQuery as DomainEventsQuery } from '@headless-lms/core/types';
-import { DateTimeInput, ListQuery, PageQuery, paginated, type Matches } from './shared.js';
+import {
+  DateTimeInput,
+  ListQuery,
+  PageQuery,
+  paginated,
+  queryBoolean,
+  type Matches,
+} from './shared.js';
 
 export const EventStatus = eventStatusSchema;
 export type EventStatus = z.infer<typeof EventStatus>;
@@ -85,8 +92,7 @@ export const EventsQuery = ListQuery.extend({
     .describe(
       '`upcoming` keeps events that have not ended yet, `past` those that have. Both when absent.',
     ),
-  attending: z
-    .stringbool()
+  attending: queryBoolean()
     .optional()
     .describe(
       '`true` keeps the events an active grant opens to the caller, `false` the ones none does.',
@@ -134,7 +140,6 @@ export const EventAssetParams = z.object({
   assetId: z.string(),
 });
 export type EventAssetParams = z.infer<typeof EventAssetParams>;
-
 
 export const EventAttendee = eventAttendeeSchema;
 export type EventAttendee = z.infer<typeof EventAttendee>;

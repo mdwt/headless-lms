@@ -606,11 +606,13 @@ export async function blockMember(
   communityId: string,
   blockerOrgUserId: string,
   blockedOrgUserId: string,
-): Promise<void> {
-  await db
+): Promise<boolean> {
+  const inserted = await db
     .insert(blockedUsers)
     .values({ orgId, communityId, blockerOrgUserId, blockedOrgUserId })
-    .onConflictDoNothing();
+    .onConflictDoNothing()
+    .returning({ blockerOrgUserId: blockedUsers.blockerOrgUserId });
+  return inserted.length > 0;
 }
 
 export async function unblockMember(
@@ -619,8 +621,8 @@ export async function unblockMember(
   communityId: string,
   blockerOrgUserId: string,
   blockedOrgUserId: string,
-): Promise<void> {
-  await db
+): Promise<boolean> {
+  const deleted = await db
     .delete(blockedUsers)
     .where(
       and(
@@ -629,7 +631,9 @@ export async function unblockMember(
         eq(blockedUsers.blockerOrgUserId, blockerOrgUserId),
         eq(blockedUsers.blockedOrgUserId, blockedOrgUserId),
       ),
-    );
+    )
+    .returning({ blockerOrgUserId: blockedUsers.blockerOrgUserId });
+  return deleted.length > 0;
 }
 
 export async function isBlocked(
@@ -822,8 +826,8 @@ export async function resolveMessageFlags(
   orgId: string,
   messageId: string,
   resolved: { resolvedAt: Date; resolvedBy: string; resolution: MessageFlagResolution },
-): Promise<void> {
-  await db
+): Promise<number> {
+  const updated = await db
     .update(messageFlags)
     .set({
       resolvedAt: resolved.resolvedAt,
@@ -837,7 +841,9 @@ export async function resolveMessageFlags(
         eq(messageFlags.messageId, messageId),
         isNull(messageFlags.resolvedAt),
       ),
-    );
+    )
+    .returning({ id: messageFlags.id });
+  return updated.length;
 }
 
 export interface ChatPlaceSql {

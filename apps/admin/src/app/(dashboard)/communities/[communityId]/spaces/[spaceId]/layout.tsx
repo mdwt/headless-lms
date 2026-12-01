@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { requirePermission } from "@/lib/auth/server-permissions";
+import { found } from "@/lib/api/found";
 import { serverApi } from "@/lib/api/server";
 
 import { SpaceHeader } from "./_components/space-header";
@@ -14,10 +15,9 @@ export default async function SpaceLayout({
 }) {
   const { communityId, spaceId } = await params;
   await requirePermission("communities:read", communityId);
-  const [community, space] = await Promise.all([
-    serverApi.getCommunity(communityId),
-    serverApi.getSpace(communityId, spaceId),
-  ]);
+  const [community, space] = await found(
+    Promise.all([serverApi.getCommunity(communityId), serverApi.getSpace(communityId, spaceId)]),
+  );
 
   return (
     <div className="flex flex-col gap-8">

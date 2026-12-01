@@ -120,7 +120,12 @@ for (const dir of meta.pages) {
     const file = path.join(out, dir, name);
     const raw = await readFile(file, "utf8");
     if (!raw.includes(compat)) continue;
-    await writeFile(file, raw.replace(compat, "  const { OpenAPIPage } = props.components ?? {};\n").replaceAll("<Comp ", "<OpenAPIPage "));
+    await writeFile(
+      file,
+      raw
+        .replace(compat, "  const { OpenAPIPage } = props.components ?? {};\n")
+        .replaceAll("<Comp ", "<OpenAPIPage "),
+    );
   }
 }
 

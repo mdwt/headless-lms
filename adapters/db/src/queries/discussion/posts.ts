@@ -243,7 +243,7 @@ async function readPosts(
   const defaults = ports.roles.defaults;
   const orgId = sql`${scope.orgId}`;
   const viewerId = sql`${scope.viewerId}`;
-  const standing = standingOf(scope.communities);
+  const standing = standingOf(scope.communities, scope);
   const moderates = standing(sql`p.community_id`).moderates;
   const ordering = orderingOf(filter.sort, viewerId, moderates);
   const conditions = conditionsOf(filter, scope, viewerId);

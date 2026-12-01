@@ -15,6 +15,7 @@ import type { CommunityMembersQuery, SpaceMembersQuery } from "@headless-lms/cor
 import { runMigrations } from "../migrate.js";
 import { DrizzleContentQueries } from "./content.js";
 import { DrizzleEntitlementsQueries } from "./entitlements.js";
+import { DrizzleReportingQueries } from "./reporting.js";
 import { categoryLists } from "./testing.js";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -388,11 +389,14 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       );
     });
 
-    it("opens to a member, a reader and a moderator, and to nobody else", async () => {
+    it("opens to a member, a reader and a moderator who is a member, and to nobody else", async () => {
       expect(await memberNames({}, as("james"))).toHaveLength(9);
       expect(await memberNames({}, as("isla"))).toHaveLength(9);
-      expect(await memberNames({}, as("liam", { moderates: true }))).toHaveLength(9);
+      expect(await memberNames({}, as("oliver", { moderates: true }))).toHaveLength(9);
       expect(await memberNames({}, as("liam", { reads: true }))).toHaveLength(9);
+      await expect(members({}, as("liam", { moderates: true }))).rejects.toBeInstanceOf(
+        NotFoundError,
+      );
 
       for (const stranger of ["liam", "noah", "ruby"] as const) {
         await expect(members({}, as(stranger))).rejects.toBeInstanceOf(NotFoundError);
@@ -533,26 +537,55 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
   });
 
   describe("the member count of a community", () => {
-    it("counts the people listCommunityMembers lists, in a published and in a draft community", async () => {
-      const content = new DrizzleContentQueries(drizzle(pool), {
+    const content = () =>
+      new DrizzleContentQueries(drizzle(pool), {
         roles: orgRoleSet(),
         fileUrls,
         links: { sign: async (key) => key },
         categoryLists,
       });
-      const communityScope = {
-        orgId: org,
-        viewerId: people.sarah,
-        reads: everywhere,
-        moderates: everywhere,
-      };
+    const communityScope = {
+      orgId: org,
+      viewerId: people.sarah,
+      reads: everywhere,
+      moderates: everywhere,
+    };
 
+    it("counts the people listCommunityMembers lists, in a published and in a draft community", async () => {
       for (const id of [cohort, draft]) {
-        const detail = await content.getCommunity(id, communityScope);
+        const detail = await content().getCommunity(id, communityScope);
         expect(detail.memberCount).toBe((await members({}, staff, id)).total);
       }
-      expect((await content.getCommunity(cohort, communityScope)).memberCount).toBe(9);
-      expect((await content.getCommunity(draft, communityScope)).memberCount).toBe(1);
+      expect((await content().getCommunity(cohort, communityScope)).memberCount).toBe(9);
+      expect((await content().getCommunity(draft, communityScope)).memberCount).toBe(1);
+    });
+
+    it("gives the community analytics the same count", async () => {
+      const reporting = new DrizzleReportingQueries(drizzle(pool), { roles: orgRoleSet() });
+
+      for (const id of [cohort, draft]) {
+        const analytics = await reporting.getCommunityAnalytics(id, {
+          orgId: org,
+          viewerId: people.sarah,
+        });
+        expect(analytics.memberCount).toBe((await members({}, staff, id)).total);
+      }
+    });
+
+    it("gives a space open to every member the community's count", async () => {
+      const welcome = await content().getSpace(cohort, spaces.open, {
+        ...communityScope,
+        linked: {
+          course: everywhere,
+          download: everywhere,
+          community: everywhere,
+          event: everywhere,
+        },
+      });
+
+      expect(welcome.accessRule).toBe("all_members");
+      expect(welcome.memberCount).toBe((await members({}, staff, cohort)).total);
+      expect(welcome.memberCount).toBe(9);
     });
   });
 
@@ -636,9 +669,9 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       expect(lucy.total).toBe(1);
       expect(lucy.counts).toEqual({ ...none, active: 1 });
       expect(await placedNames({ search: `emma.${run}` })).toEqual(["emma"]);
-      expect(await placedNames({ search: `emma.${run}` }, as("liam", { moderates: true }))).toEqual(
-        [],
-      );
+      expect(
+        await placedNames({ search: `emma.${run}` }, as("oliver", { moderates: true })),
+      ).toEqual([]);
       expect(await placedNames({ search: "tom", status: "active" })).toEqual([]);
     });
 
@@ -698,8 +731,11 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       }
     });
 
-    it("opens to a moderator who holds no grant", async () => {
-      expect(await placedNames({}, as("liam", { moderates: true }))).toHaveLength(5);
+    it("opens to a moderator who is a member, and to none who holds no grant", async () => {
+      expect(await placedNames({}, as("oliver", { moderates: true }))).toHaveLength(5);
+      await expect(placed({}, as("liam", { moderates: true }))).rejects.toBeInstanceOf(
+        NotFoundError,
+      );
     });
 
     it("answers not found to a person who cannot open the space", async () => {

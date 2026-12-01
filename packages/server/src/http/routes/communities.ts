@@ -15,6 +15,7 @@ import {
   NotificationCategoryList,
   OrderedIds,
   ReplaceNotificationCategories,
+  SetMute,
   SetSpaceTopics,
   SpaceLinkBody,
   SpaceLinkParam,
@@ -24,7 +25,7 @@ import {
   refusals,
 } from '../schemas/index.js';
 
-const SEES = `A caller sees a community they hold \`communities:read\` or \`communities:moderate\` on in any status, and a published community an active grant opens to them.`;
+const SEES = `A caller sees a community they are a member of: one they hold \`communities:read\` on, in any status, and a published community an active grant opens to them. \`communities:moderate\` counts only inside a community the caller is a member of.`;
 const LOCKED = `A space the caller cannot open comes back with \`locked\` true, without its description, capacity, settings, topics, links and subscription.`;
 const RETURNS_COMMUNITY = `Returns the community as \`getCommunity\` does.`;
 const RETURNS_SPACE = `Returns the space as \`getSpace\` does.`;
@@ -327,6 +328,31 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
   });
 
   r.route({
+    method: 'PUT',
+    url: '/api/communities/:communityId/spaces/:spaceId/subscription',
+    schema: {
+      operationId: 'setSpaceSubscription',
+      tags,
+      summary: 'Mute a space, or clear your mute',
+      description:
+        "For anyone who can open the space (404 otherwise, and when the space is not in the community). `muted` stops the space's activity notifying the caller, until `mutedUntil` when given; mentions, actions on the caller and moderation work still notify. `none` clears the mute. The `subscription` field of the space shows the result. 400 when the body is invalid. 403 when the caller is not an active person of the organization.",
+      params: CommunitySpaceParam,
+      body: SetMute,
+      response: { 204: z.void(), ...refusals(400, 403, 404) },
+    },
+    handler: async (req, reply) => {
+      const actor = await resolveActor(container, req);
+      await container.subscriptions.setSpace(
+        req.params.communityId,
+        req.params.spaceId,
+        req.body,
+        actor,
+      );
+      return reply.code(204).send();
+    },
+  });
+
+  r.route({
     method: 'POST',
     url: '/api/communities/:communityId/spaces/:spaceId/links',
     schema: {
@@ -359,7 +385,7 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
       operationId: 'removeSpaceLink',
       tags,
       summary: 'Remove a link from a space',
-      description: `Requires \`communities:write\` on the community (403 otherwise). Removes the link; the linked content itself is untouched, and a link the space does not have changes nothing. Emits \`content.community.space.updated\`. ${RETURNS_SPACE} 404 when the space is not in the community.`,
+      description: `Requires \`communities:write\` on the community (403 otherwise). Removes the link; the linked content itself is untouched. Emits \`content.community.space.updated\`. ${RETURNS_SPACE} 404 when the space is not in the community or has no such link.`,
       params: SpaceLinkParam,
       response: { 200: SpaceListItem, ...refusals(403, 404) },
     },

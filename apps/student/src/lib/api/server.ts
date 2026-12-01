@@ -67,7 +67,7 @@ export const memberApi = {
   async listCourses(): Promise<CourseSummary[]> {
     const headers = await authHeaders();
     return everyPage((page) =>
-      Content.listCourses({ granted: "true", page, pageSize: PAGE_SIZE }, headers),
+      Content.listCourses({ granted: true, page, pageSize: PAGE_SIZE }, headers),
     );
   },
   async org(): Promise<Org> {
@@ -99,7 +99,7 @@ export const memberApi = {
   async listDownloads(): Promise<Download[]> {
     const headers = await authHeaders();
     return everyPage((page) =>
-      Content.listDownloads({ granted: "true", page, pageSize: PAGE_SIZE }, headers),
+      Content.listDownloads({ granted: true, page, pageSize: PAGE_SIZE }, headers),
     );
   },
   async getDownload(downloadId: string): Promise<DownloadDetail | null> {

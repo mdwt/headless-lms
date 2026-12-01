@@ -7,7 +7,8 @@ import {
   CreateWebhookBody,
   UpdateWebhookBody,
   WebhookDetail,
-  WebhookList,
+  WebhooksPage,
+  WebhooksQuery,
   WebhookSecret,
   refusals,
 } from '../schemas/index.js';
@@ -32,10 +33,11 @@ export async function webhooksRoutes(app: FastifyInstance, container: Container)
       tags,
       summary: "List the organization's webhooks",
       description:
-        'Requires `automations:read`; 403 without it. Returns every webhook of the organization with its URL, subscribed events, description and enabled flag, newest first. The list is not paged and takes no filter. Signing secrets are not included.',
-      response: { 200: WebhookList, ...refusals(403) },
+        'Requires `automations:read`; 403 without it. Returns a page of the webhooks of the organization, each with its URL, subscribed events, description and enabled flag. Filters: `search` (URL, description and events), `enabled` and `event`. Sorted by `sort`, newest first when absent. Signing secrets are not included. 400 when a parameter is invalid.',
+      querystring: WebhooksQuery,
+      response: { 200: WebhooksPage, ...refusals(400, 403) },
     },
-    handler: async (req) => queries.listWebhooks(await resolveActor(container, req)),
+    handler: async (req) => queries.listWebhooks(req.query, await resolveActor(container, req)),
   });
 
   r.route({

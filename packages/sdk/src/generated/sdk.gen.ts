@@ -650,7 +650,7 @@ export class Roles {
    */
   public static listRoles<ThrowOnError extends boolean = false>(
     parameters?: {
-      grantable?: string;
+      grantable?: boolean;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListRolesResponses, ListRolesErrors, ThrowOnError, "data"> {
@@ -877,7 +877,7 @@ export class People {
         | "-lastActiveAt";
       status?: string | Array<"invited" | "active">;
       orgRole?: string | Array<string>;
-      team?: string;
+      team?: boolean;
       withoutAccessTo?: string;
     },
     options?: Options<never, ThrowOnError>,
@@ -1614,11 +1614,11 @@ export class Notifications {
       pageSize?: number;
       scope?: "org" | "community";
       communityId?: string;
-      includeOrg?: string;
+      includeOrg?: boolean;
       category?: string;
       reason?: string;
       type?: string;
-      unread?: string;
+      unread?: boolean;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<
@@ -1758,11 +1758,11 @@ export class Notifications {
     parameters?: {
       scope?: "org" | "community";
       communityId?: string;
-      includeOrg?: string;
+      includeOrg?: boolean;
       category?: string;
       reason?: string;
       type?: string;
-      unread?: string;
+      unread?: boolean;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<
@@ -2307,7 +2307,7 @@ export class Content {
         | "-updatedAt";
       status?: "draft" | "published";
       category?: string;
-      granted?: string;
+      granted?: boolean;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListCoursesResponses, ListCoursesErrors, ThrowOnError, "data"> {
@@ -2523,7 +2523,7 @@ export class Content {
         | "-updatedAt";
       status?: "draft" | "published";
       category?: string;
-      granted?: string;
+      granted?: boolean;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListDownloadsResponses, ListDownloadsErrors, ThrowOnError, "data"> {
@@ -2790,7 +2790,7 @@ export class Content {
   /**
    * Remove a file from a download
    *
-   * Requires `downloads:write` on the download (403 otherwise). Takes the file out of the download; the library file itself is kept. Emits `content.download.asset.removed`. Returns the download with its files, as `getDownload` reads it. 404 when the download does not exist.
+   * Requires `downloads:write` on the download (403 otherwise). Takes the file out of the download; the library file itself is kept. Emits `content.download.asset.removed`. Returns the download with its files, as `getDownload` reads it. 404 when the download does not exist or the file is not in it.
    */
   public static removeDownloadAsset<ThrowOnError extends boolean = false>(
     parameters: {
@@ -2826,7 +2826,7 @@ export class Content {
   /**
    * Set a file's display name within a download
    *
-   * Requires `downloads:write` on the download (403 otherwise). Sets the name the download shows the file under; null shows the filename again. Emits `content.download.asset.renamed`. Returns the download with its files, as `getDownload` reads it. 404 when the download does not exist.
+   * Requires `downloads:write` on the download (403 otherwise). Sets the name the download shows the file under; null shows the filename again. Emits `content.download.asset.renamed`. Returns the download with its files, as `getDownload` reads it. 404 when the download does not exist or the file is not in it.
    */
   public static renameDownloadAsset<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3540,7 +3540,7 @@ export class Communities {
   /**
    * List communities
    *
-   * Needs no permission. A caller sees a community they hold `communities:read` or `communities:moderate` on in any status, and a published community an active grant opens to them. Every other community is left out. Each row is the community with its settings, its cover URL, `memberCount`, `spaceCount` and `member` for the caller. Filters: `search` (title or description contains) and `status`. Sort: `title`, `slug`, `status`, `createdAt` or `updatedAt`, with `-` in front for descending; `-createdAt` when absent. 400 for a query value outside these.
+   * Needs no permission. A caller sees a community they are a member of: one they hold `communities:read` on, in any status, and a published community an active grant opens to them. `communities:moderate` counts only inside a community the caller is a member of. Every other community is left out. Each row is the community with its settings, its cover URL, `memberCount`, `spaceCount` and `member` for the caller. Filters: `search` (title or description contains) and `status`. Sort: `title`, `slug`, `status`, `createdAt` or `updatedAt`, with `-` in front for descending; `-createdAt` when absent. 400 for a query value outside these.
    */
   public static listCommunities<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -3661,7 +3661,7 @@ export class Communities {
   /**
    * Get a community
    *
-   * Needs no permission. A caller sees a community they hold `communities:read` or `communities:moderate` on in any status, and a published community an active grant opens to them. Returns the community with its settings, its cover URL, `memberCount`, `spaceCount` and `member` for the caller. 404 when the community does not exist or the caller does not see it.
+   * Needs no permission. A caller sees a community they are a member of: one they hold `communities:read` on, in any status, and a published community an active grant opens to them. `communities:moderate` counts only inside a community the caller is a member of. Returns the community with its settings, its cover URL, `memberCount`, `spaceCount` and `member` for the caller. 404 when the community does not exist or the caller does not see it.
    */
   public static getCommunity<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4099,6 +4099,64 @@ export class Communities {
   }
 
   /**
+   * Mute a space, or clear your mute
+   *
+   * For anyone who can open the space (404 otherwise, and when the space is not in the community). `muted` stops the space's activity notifying the caller, until `mutedUntil` when given; mentions, actions on the caller and moderation work still notify. `none` clears the mute. The `subscription` field of the space shows the result. 400 when the body is invalid. 403 when the caller is not an active person of the organization.
+   */
+  public static setSpaceSubscription<ThrowOnError extends boolean = false>(
+    parameters: {
+      communityId: string;
+      spaceId: string;
+      body:
+        | {
+            state: "muted";
+            /**
+             * When the mute ends. Omit or null to mute until you change it
+             */
+            mutedUntil?: string | null;
+          }
+        | {
+            state: "none";
+          };
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<
+    SetSpaceSubscriptionResponses,
+    SetSpaceSubscriptionErrors,
+    ThrowOnError,
+    "data"
+  > {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "communityId" },
+            { in: "path", key: "spaceId" },
+            { key: "body", map: "body" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).put<
+      SetSpaceSubscriptionResponses,
+      SetSpaceSubscriptionErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/communities/{communityId}/spaces/{spaceId}/subscription",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
    * Link a course, download, or community into a space
    *
    * Requires `communities:write` on the community (403 otherwise). Adds the link after the space's other links. A link shows the item in the space and grants nothing. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid. 404 when the space is not in the community, or the content is not a course, download or community of the organization. 409 when the space already links that content.
@@ -4144,7 +4202,7 @@ export class Communities {
   /**
    * Remove a link from a space
    *
-   * Requires `communities:write` on the community (403 otherwise). Removes the link; the linked content itself is untouched, and a link the space does not have changes nothing. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 404 when the space is not in the community.
+   * Requires `communities:write` on the community (403 otherwise). Removes the link; the linked content itself is untouched. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 404 when the space is not in the community or has no such link.
    */
   public static removeSpaceLink<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4225,7 +4283,7 @@ export class Communities {
   /**
    * List the members of a community
    *
-   * For a caller who holds `communities:read` or `communities:moderate` on the community, or is a member of it; anyone else gets 404, as for a community that does not exist. A member is a person an active grant opens the published community to, directly or through a bundle, or who holds `communities:read` on it. Each row is one person with their name, display name, headline, bio and photo, whether they are shown as team in the community and under which role name, and whether they open every space. `email` is filled for a caller who holds `people:read` and null for everyone else. An invited person is listed without their profile. Filters: `search`, `team`, `notInSpace` and `excluding`. Sorted by `sort`, by display name when absent, and paged.
+   * For a member of the community; anyone else gets 404, as for a community that does not exist, a holder of `communities:moderate` who is not a member included. A member is a person an active grant opens the published community to, directly or through a bundle, or who holds `communities:read` on it. Each row is one person with their name, display name, headline, bio and photo, whether they are shown as team in the community and under which role name, and whether they open every space. `email` is filled for a caller who holds `people:read` and null for everyone else. An invited person is listed without their profile. Filters: `search`, `team`, `notInSpace` and `excluding`. Sorted by `sort`, by display name when absent, and paged.
    */
   public static listCommunityMembers<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4234,7 +4292,7 @@ export class Communities {
       pageSize?: number;
       search?: string;
       sort?: "name" | "-name" | "firstName" | "-firstName" | "lastName" | "-lastName";
-      team?: string;
+      team?: boolean;
       notInSpace?: string;
       excluding?: string | Array<string>;
     },
@@ -4278,7 +4336,7 @@ export class Communities {
   /**
    * List the members, requests and invitations of a space
    *
-   * For a caller who can open the space or holds `communities:moderate` on its community; anyone else gets 404, as for a space the community does not have. Each row is one placement with its status, source and dates, and the person joined in: name, display name, headline, bio, photo, and whether they are shown as team and under which role name. A caller with `communities:moderate` sees every placement, removed ones included; any other caller sees `active` placements only. `email` is filled for a caller who holds `people:read` and null for everyone else. People who open every space of the community are not listed. `counts` gives the placements per status among those the caller may see and `search` matches, whatever `status` is. Filters: `status` and `search`. Sorted by `sort`, oldest placement first when absent, and paged.
+   * For a caller who can open the space; anyone else gets 404, as for a space the community does not have. `communities:moderate` counts only for a member of the community. Each row is one placement with its status, source and dates, and the person joined in: name, display name, headline, bio, photo, and whether they are shown as team and under which role name. A member with `communities:moderate` sees every placement, removed ones included; any other caller sees `active` placements only. `email` is filled for a caller who holds `people:read` and null for everyone else. People who open every space of the community are not listed. `counts` gives the placements per status among those the caller may see and `search` matches, whatever `status` is. Filters: `status` and `search`. Sorted by `sort`, oldest placement first when absent, and paged.
    */
   public static listCommunitySpaceMembers<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4701,62 +4759,6 @@ export class Communities {
   }
 
   /**
-   * Mute a space, or clear your mute
-   *
-   * For anyone who can open the space. `muted` stops its activity notifying you, until `mutedUntil` when given; mentions, actions on you and moderation work still notify. `none` clears the mute.
-   */
-  public static setSpaceSubscription<ThrowOnError extends boolean = false>(
-    parameters: {
-      spaceId: string;
-      body:
-        | {
-            state: "muted";
-            /**
-             * When the mute ends. Omit or null to mute until you change it
-             */
-            mutedUntil?: string | null;
-          }
-        | {
-            state: "none";
-          };
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    SetSpaceSubscriptionResponses,
-    SetSpaceSubscriptionErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "spaceId" },
-            { key: "body", map: "body" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).put<
-      SetSpaceSubscriptionResponses,
-      SetSpaceSubscriptionErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/spaces/{spaceId}/subscription",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
    * List the open flags of a community
    *
    * Requires `communities:moderate` on the community (403 otherwise), as a member of it: a holder of `communities:read` on it, or of an active grant to it while it is published (404 otherwise). One row per open flag on a post, on a comment on a post or on a chat message of the community. Each row carries who raised the flag, why and when, the flagged item with its author and their badge, and where the item is: the space of a post or comment, the chat of a message. A message comes with its text and files also when its sender deleted it, and a comment with its text also when it is removed. A flag on a post the caller cannot read, or on a comment on such a post, is left out. Filter with `type` and `spaceId`. The order is fixed: items in the order they were first flagged, oldest first, and all the open flags of an item next to each other, oldest first. `counts` gives the number of flagged posts, comments and messages. 404 when the community does not exist.
@@ -4815,7 +4817,7 @@ export class Events {
       from?: string;
       to?: string;
       when?: "upcoming" | "past";
-      attending?: string;
+      attending?: boolean;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListEventsResponses, ListEventsErrors, ThrowOnError, "data"> {
@@ -5249,7 +5251,7 @@ export class Events {
   /**
    * Remove a file from an event
    *
-   * Requires `events:write` on the event (403 otherwise). Takes the file off the event and emits `content.event.asset.removed`; the library file itself stays, and a file that is not attached changes nothing. Returns the event as `getEvent` does. 404 when the event does not exist.
+   * Requires `events:write` on the event (403 otherwise). Takes the file off the event and emits `content.event.asset.removed`; the library file itself stays. Returns the event as `getEvent` does. 404 when the event does not exist or the file is not attached to it.
    */
   public static removeEventAsset<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5285,7 +5287,7 @@ export class Events {
   /**
    * Set a file's display name within an event
    *
-   * Requires `events:write` on the event (403 otherwise). Sets the name the file shows under in this event; null shows the filename, and `content.event.asset.renamed` is emitted. The library file keeps its name, and a file that is not attached changes nothing. Returns the event as `getEvent` does. 404 when the event does not exist.
+   * Requires `events:write` on the event (403 otherwise). Sets the name the file shows under in this event; null shows the filename, and `content.event.asset.renamed` is emitted. The library file keeps its name. Returns the event as `getEvent` does. 404 when the event does not exist or the file is not attached to it.
    */
   public static renameEventAsset<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5421,7 +5423,7 @@ export class Profile {
       headline?: string | null;
       bio?: string | null;
       imageAssetId?: string | null;
-      extra?: JsonValueInput;
+      extra?: JsonValueInput | null;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<UpdateMemberProfileResponses, UpdateMemberProfileErrors, ThrowOnError, "data"> {
@@ -5601,7 +5603,7 @@ export class Discussion {
         | "title"
         | "-title";
       status?: "pending" | "published" | "removed";
-      flagged?: string;
+      flagged?: boolean;
       courseId?: string;
       communityId?: string;
       activityId?: string;
@@ -6107,9 +6109,9 @@ export class Posts {
       spaceId?: string;
       topicId?: string;
       author?: string;
-      bookmarked?: string;
+      bookmarked?: boolean;
       status?: string | Array<"draft" | "scheduled" | "pending" | "published" | "removed">;
-      flagged?: string;
+      flagged?: boolean;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListPostsResponses, ListPostsErrors, ThrowOnError, "data"> {
@@ -6157,7 +6159,7 @@ export class Posts {
       title: string;
       body: string;
       topicId: string | null;
-      extra?: JsonValueInput;
+      extra?: JsonValueInput | null;
       coverAssetId: string | null;
       mode: "draft" | "submit" | "schedule";
       scheduledAt: string | null;
@@ -6231,7 +6233,7 @@ export class Posts {
       title?: string;
       body?: string;
       topicId?: string | null;
-      extra?: JsonValueInput;
+      extra?: JsonValueInput | null;
       coverAssetId?: string | null;
     },
     options?: Options<never, ThrowOnError>,
@@ -7084,11 +7086,44 @@ export class Automations {
   /**
    * List the organization's workflows
    *
-   * Requires `automations:read`; 403 without it. Returns every workflow of the organization with its triggers, ordered actions, filter and enabled flag, newest first. The list is not paged and takes no filter. Webhooks are not in it; they are read at `/api/automations/webhooks`.
+   * Requires `automations:read`; 403 without it. Returns a page of the workflows of the organization, each with its triggers, ordered actions, filter and enabled flag. Filters: `search` (name, description, triggers and action types), `enabled` and `trigger`. Sorted by `sort`, newest first when absent. Webhooks are not in it; they are read at `/api/automations/webhooks`. 400 when a parameter is invalid.
    */
   public static listAutomations<ThrowOnError extends boolean = false>(
+    parameters?: {
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      enabled?: boolean;
+      trigger?: string | Array<string>;
+      sort?:
+        | "name"
+        | "-name"
+        | "trigger"
+        | "-trigger"
+        | "steps"
+        | "-steps"
+        | "createdAt"
+        | "-createdAt"
+        | "updatedAt"
+        | "-updatedAt";
+    },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListAutomationsResponses, ListAutomationsErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "enabled" },
+            { in: "query", key: "trigger" },
+            { in: "query", key: "sort" },
+          ],
+        },
+      ],
+    );
     return (options?.client ?? client).get<
       ListAutomationsResponses,
       ListAutomationsErrors,
@@ -7098,6 +7133,7 @@ export class Automations {
       responseStyle: "data",
       url: "/api/automations",
       ...options,
+      ...params,
     });
   }
 
@@ -7158,7 +7194,7 @@ export class Automations {
   /**
    * List the actions automations can use
    *
-   * Requires `automations:read`.
+   * Requires `automations:read`; 403 without it. Returns every action a workflow step can use: the built-in actions first, then the actions of each integration this deployment supports, whether or not the organization has connected it. Each has its `type`, a one-line description, the JSON Schema of its input and its `source`. A step that names an integration action runs only while the organization has an active connection to it. Not paged and takes no filter.
    */
   public static listAutomationActions<ThrowOnError extends boolean = false>(
     options?: Options<never, ThrowOnError>,
@@ -7183,7 +7219,7 @@ export class Automations {
   /**
    * List the domain events automations can react to
    *
-   * Requires `automations:read`.
+   * Requires `automations:read`; 403 without it. Returns every domain event a workflow or webhook can react to: each event that has a public form, with its type, label, category and description, in catalog order. Events with no public form, such as a member marking a chat read, are not listed. A workflow can also run on a `schedule:` trigger, which is not in this list. Not paged and takes no filter.
    */
   public static listAutomationTriggers<ThrowOnError extends boolean = false>(
     options?: Options<never, ThrowOnError>,
@@ -7394,11 +7430,42 @@ export class Automations {
   /**
    * List the organization's webhooks
    *
-   * Requires `automations:read`; 403 without it. Returns every webhook of the organization with its URL, subscribed events, description and enabled flag, newest first. The list is not paged and takes no filter. Signing secrets are not included.
+   * Requires `automations:read`; 403 without it. Returns a page of the webhooks of the organization, each with its URL, subscribed events, description and enabled flag. Filters: `search` (URL, description and events), `enabled` and `event`. Sorted by `sort`, newest first when absent. Signing secrets are not included. 400 when a parameter is invalid.
    */
   public static listWebhooks<ThrowOnError extends boolean = false>(
+    parameters?: {
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      enabled?: boolean;
+      event?: string | Array<string>;
+      sort?:
+        | "url"
+        | "-url"
+        | "events"
+        | "-events"
+        | "createdAt"
+        | "-createdAt"
+        | "updatedAt"
+        | "-updatedAt";
+    },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListWebhooksResponses, ListWebhooksErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "enabled" },
+            { in: "query", key: "event" },
+            { in: "query", key: "sort" },
+          ],
+        },
+      ],
+    );
     return (options?.client ?? client).get<
       ListWebhooksResponses,
       ListWebhooksErrors,
@@ -7408,6 +7475,7 @@ export class Automations {
       responseStyle: "data",
       url: "/api/automations/webhooks",
       ...options,
+      ...params,
     });
   }
 
@@ -7793,7 +7861,7 @@ export class Integrations {
   /**
    * List the integrations this deployment supports
    *
-   * Requires `integrations:read`. Each with the JSON Schemas of its config, its secrets and its actions.
+   * Requires `integrations:read`; 403 without it. Returns every integration this deployment supports, whether or not the organization has connected it, each with the JSON Schemas of its config and its secrets, and its actions with the JSON Schemas of their input and output. Not paged and takes no filter.
    */
   public static listAvailableIntegrations<ThrowOnError extends boolean = false>(
     options?: Options<never, ThrowOnError>,
@@ -8033,14 +8101,14 @@ export class Integrations {
   /**
    * Invoke one of a connection's actions
    *
-   * Requires `integrations:write`. Runs the action, such as a listing that feeds a picker, with `input` checked against its input schema. 400 when the action fails or rejects the input; 404 when the connection or action does not exist; 409 when the connection is inactive.
+   * Requires `integrations:write`; 403 without it. Runs the action, such as a listing that feeds a picker, with `input` checked against its input schema, using the stored secrets and configuration of the connection. Returns what the action resolved with as `output`. 400 when the action fails or rejects the input; 404 when the connection or action does not exist; 409 when the connection is inactive.
    */
   public static invokeConnectionAction<ThrowOnError extends boolean = false>(
     parameters: {
       id: string;
       actionId: string;
       input?: {
-        [key: string]: unknown;
+        [key: string]: JsonValueInput;
       };
     },
     options?: Options<never, ThrowOnError>,
@@ -8267,7 +8335,7 @@ export class Chats {
       communityId: string;
       page?: number;
       pageSize?: number;
-      requests?: string;
+      requests?: boolean;
       with?: string;
     },
     options?: Options<never, ThrowOnError>,
@@ -8416,7 +8484,7 @@ export class Chats {
   /**
    * Unblock a person in a community
    *
-   * For a member of the community: a person with an active grant that opens it while it is published, or who holds `communities:read` on it. Deletes your block of the person in the community; a block they made of you stays. Messages between you are accepted again once neither block stands. The chats you share are not changed, so a locked chat stays locked. Unblocking a person you did not block changes nothing. Emits no event. 400 when you name yourself. 403 when you are not a member. 404 when the community does not exist.
+   * For a member of the community: a person with an active grant that opens it while it is published, or who holds `communities:read` on it. Deletes your block of the person in the community; a block they made of you stays. Messages between you are accepted again once neither block stands. The chats you share are not changed, so a locked chat stays locked. Unblocking a person you did not block changes nothing. Lifting a block emits `discussion.member.unblocked`, which has no public form. 400 when you name yourself. 403 when you are not a member. 404 when the community does not exist.
    */
   public static unblockMember<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8452,7 +8520,7 @@ export class Chats {
   /**
    * Block a person in a community
    *
-   * For a member of the community: a person with an active grant that opens it while it is published, or who holds `communities:read` on it. Records your block of another member of the community. While it stands, a message from either of you to the other is refused there (403 on send), in a direct chat and in a group chat you share, and neither of you can start a chat with the other. The chats you already share keep their status and their messages. Blocking the same person again changes nothing. Emits no event. 400 when you name yourself. 403 when you or the other person is not a member. 404 when the community does not exist.
+   * For a member of the community: a person with an active grant that opens it while it is published, or who holds `communities:read` on it. Records your block of another member of the community. While it stands, a message from either of you to the other is refused there (403 on send), in a direct chat and in a group chat you share, and neither of you can start a chat with the other. The chats you already share keep their status and their messages. Blocking the same person again changes nothing. A new block emits `discussion.member.blocked`, which has no public form: it is no automation trigger or webhook event, and the blocked person is not told. 400 when you name yourself. 403 when you or the other person is not a member. 404 when the community does not exist.
    */
   public static blockMember<ThrowOnError extends boolean = false>(
     parameters: {
@@ -9029,7 +9097,7 @@ export class Chats {
   /**
    * Dismiss the open flags on a message
    *
-   * Requires `communities:moderate` on the message's community and being a member of it; 403 otherwise. Resolves every open flag on the message as `dismissed` and leaves the message up. Emits no event. Returns the message as `getMessage` reads it afterwards, which a moderator can read without being in the chat; its `flags` is empty. 400 when the body is invalid. 404 when the message does not exist.
+   * Requires `communities:moderate` on the message's community and being a member of it; 403 otherwise. Resolves every open flag on the message as `dismissed` and leaves the message up. Emits `discussion.message.flags.resolved` when there was an open flag; with none, nothing changes and no event follows. Returns the message as `getMessage` reads it afterwards, which a moderator can read without being in the chat; its `flags` is empty. 400 when the body is invalid. 404 when the message does not exist.
    */
   public static resolveMessageFlags<ThrowOnError extends boolean = false>(
     parameters: {

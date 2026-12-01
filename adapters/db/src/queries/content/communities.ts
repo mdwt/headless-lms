@@ -61,7 +61,7 @@ function orderingOf(sort: CommunitySort = "-createdAt"): SQL {
 }
 
 function conditionsOf(filter: CommunitiesFilter): SQL[] {
-  const conditions: SQL[] = [sql`(s.moderates or s.member)`];
+  const conditions: SQL[] = [sql`s.member`];
   const search = filter.search?.trim();
   if (filter.id !== undefined) {
     conditions.push(sql`s.id = ${filter.id}`);
@@ -86,7 +86,7 @@ async function readCommunities(
 ): Promise<Page<CommunityListItem>> {
   const orgId = scope.orgId;
   const org = sql`${orgId}`;
-  const standing = standingOf(scope);
+  const standing = standingOf(scope, scope);
   const result = await db.execute<CommunityRecord>(sql`
     with seen as (
       select c.org_id, c.id, c.title, c.slug, c.description, c.status, c.thumbnail_asset_id,
@@ -95,7 +95,6 @@ async function readCommunities(
           || case when jsonb_typeof(st.value -> 'dm') = 'object'
             then st.value -> 'dm' else '{}'::jsonb end as dm,
         st.value -> 'digest' as digest,
-        ${standing(sql`c.id`).moderates} as moderates,
         ${communityMemberWith(standing, org, sql`${scope.viewerId}`, sql`c.id`)} as member
       from communities c
       left join settings st

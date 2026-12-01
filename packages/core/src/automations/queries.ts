@@ -7,6 +7,7 @@ import type {
   AutomationRunDetail,
   AutomationRunListItem,
   AutomationRunsQuery,
+  AutomationsQuery,
   NotificationDetail,
   NotificationListPage,
   NotificationsQuery,
@@ -14,6 +15,7 @@ import type {
   Page,
   WebhookDetail,
   WebhookListItem,
+  WebhooksQuery,
 } from '../types/index.js';
 
 export interface NotificationsScope extends CommunityScope {
@@ -24,9 +26,9 @@ export interface NotificationsScope extends CommunityScope {
 }
 
 export interface AutomationsQueries {
-  listAutomations(scope: QueryScope): Promise<AutomationListItem[]>;
+  listAutomations(query: AutomationsQuery, scope: QueryScope): Promise<Page<AutomationListItem>>;
   getAutomation(id: string, scope: QueryScope): Promise<AutomationDetail>;
-  listWebhooks(scope: QueryScope): Promise<WebhookListItem[]>;
+  listWebhooks(query: WebhooksQuery, scope: QueryScope): Promise<Page<WebhookListItem>>;
   getWebhook(id: string, scope: QueryScope): Promise<WebhookDetail>;
   listAutomationRuns(
     automationId: string,

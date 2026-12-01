@@ -40,7 +40,7 @@ export async function deleteAutomationAction(id: string): Promise<void> {
 export async function invokeConnectionActionAction(
   connectionId: string,
   actionId: string,
-): Promise<Record<string, unknown>> {
+): Promise<unknown> {
   const { output } = await Integrations.invokeConnectionAction(
     { id: connectionId, actionId },
     await authHeaders(),

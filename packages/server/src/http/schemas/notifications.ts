@@ -15,7 +15,7 @@ import {
   reasonSchema,
 } from '@headless-lms/core/schemas';
 import type { NotificationListPage } from '@headless-lms/core/types';
-import { PageQuery, paginated, type Matches } from './shared.js';
+import { PageQuery, paginated, queryBoolean, type Matches } from './shared.js';
 
 export const NotificationIdParam = z.object({
   notificationId: z.string().describe('The id of one of your notifications'),
@@ -74,8 +74,7 @@ const notificationFilterShape = z
       .max(64)
       .optional()
       .describe('Notifications in this community; implies `scope=community`'),
-    includeOrg: z
-      .stringbool()
+    includeOrg: queryBoolean()
       .optional()
       .describe(
         'With `communityId`, `true` adds the org list (notifications in no community); not with `scope`',
@@ -92,7 +91,7 @@ const notificationFilterShape = z
       notificationTypeKeySchema,
       'One or more types, comma separated',
     ).optional(),
-    unread: z.stringbool().optional().describe('`true` for unread notifications only'),
+    unread: queryBoolean().optional().describe('`true` for unread notifications only'),
   })
   .strict();
 

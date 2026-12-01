@@ -13,7 +13,10 @@ function sequencedClient(answers: unknown[][][]) {
       return { rows, rowCount: rows.length };
     },
   };
-  return { statements, repo: new DrizzleDiscussionRepository(drizzle({ client: client as never })) };
+  return {
+    statements,
+    repo: new DrizzleDiscussionRepository(drizzle({ client: client as never })),
+  };
 }
 
 describe("DrizzleDiscussionRepository.latestMessageBody", () => {

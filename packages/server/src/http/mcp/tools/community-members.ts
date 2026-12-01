@@ -29,7 +29,7 @@ export const communityMemberTools: Tool[] = [
     name: 'list_space_members',
     title: 'List space members',
     description:
-      'Page through the placements of a space: each with its status (requested, invited, active or revoked), source, dates and the person joined in, and counts per status. A holder of communities:moderate on the community sees every placement; anyone else who can open the space sees active members only. People who open every space through their role are not listed. Filter by status, search by name (and email with people:read), sort by createdAt, updatedAt or name, with - in front for descending.',
+      'Page through the placements of a space: each with its status (requested, invited, active or revoked), source, dates and the person joined in, and counts per status. A member of the community who holds communities:moderate on it sees every placement; anyone else who can open the space sees active members only. People who open every space through their role are not listed. Filter by status, search by name (and email with people:read), sort by createdAt, updatedAt or name, with - in front for descending.',
     kind: 'read',
     idempotent: true,
     openWorld: false,

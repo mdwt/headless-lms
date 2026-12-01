@@ -151,11 +151,10 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
       orgId,
       id,
     ]);
-    await pool.query("insert into courses (org_id, id, title, slug) values ($1, $2, $3, $2)", [
-      orgId,
-      id,
-      title,
-    ]);
+    await pool.query(
+      "insert into courses (org_id, id, title, slug, status) values ($1, $2, $3, $2, 'published')",
+      [orgId, id, title],
+    );
     await pool.query(
       "insert into modules (org_id, id, course_id, title, seq) values ($1, $2, $3, 'Week 1', 1)",
       [orgId, moduleId, id],
@@ -651,6 +650,56 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
       ] as const) {
         await expect(threadOn(activityId, actor)).rejects.toBeInstanceOf(NotFoundError);
       }
+    });
+  });
+
+  describe("a lesson that is not published", () => {
+    async function hidden<T>(statement: string, restore: string, check: () => Promise<T>) {
+      await pool.query(statement, [org, courses.basics, activities.greetings]);
+      try {
+        return await check();
+      } finally {
+        await pool.query(restore, [org, courses.basics, activities.greetings]);
+      }
+    }
+    const reader = () =>
+      actorWith({ id: people.emma, orgId: org, content: { [courses.basics]: ["courses:read"] } });
+    const sees = async (actor: Actor) => {
+      const thread = await threadOn(activities.greetings, actor).then(
+        (page) => page.total,
+        () => null,
+      );
+      const one = await queries.getComment(ids.c1, actor).then(
+        (row) => row.id,
+        () => null,
+      );
+      return { thread, one };
+    };
+
+    it("hides its comments from a grant holder while the course is a draft", async () => {
+      const seen = await hidden(
+        "update courses set status = 'draft' where org_id = $1 and id = $2 and $3::text is not null",
+        "update courses set status = 'published' where org_id = $1 and id = $2 and $3::text is not null",
+        async () => ({ james: await sees(as.james), reader: await sees(reader()) }),
+      );
+
+      expect(seen.james).toEqual({ thread: null, one: null });
+      expect(seen.reader.one).toBe(ids.c1);
+      expect(seen.reader.thread).toBeGreaterThan(0);
+      expect((await sees(as.james)).one).toBe(ids.c1);
+    });
+
+    it("hides its comments from a grant holder while the activity is unpublished", async () => {
+      const seen = await hidden(
+        `update activities set settings = settings || '{"published": false}'
+         where org_id = $1 and course_id = $2 and id = $3`,
+        `update activities set settings = settings - 'published'
+         where org_id = $1 and course_id = $2 and id = $3`,
+        async () => ({ james: await sees(as.james), reader: await sees(reader()) }),
+      );
+
+      expect(seen.james).toEqual({ thread: null, one: null });
+      expect(seen.reader.one).toBe(ids.c1);
     });
   });
 

@@ -148,6 +148,43 @@ describe.skipIf(!url)("DrizzleDiscussionRepository on Postgres", () => {
     expect(await set(null)).toEqual({ inserted: false, changed: false });
   });
 
+  it("reports whether a block was added or lifted", async () => {
+    expect(await repo.blockMember(org, community, emma, james)).toBe(true);
+    expect(await repo.blockMember(org, community, emma, james)).toBe(false);
+    expect(await repo.isBlocked(org, community, james, emma)).toBe(true);
+    expect(await repo.unblockMember(org, community, emma, james)).toBe(true);
+    expect(await repo.unblockMember(org, community, emma, james)).toBe(false);
+    expect(await repo.isBlocked(org, community, james, emma)).toBe(false);
+  });
+
+  it("resolves a message's open flags once and counts them", async () => {
+    const group = await chat("group", "open", sarah, [sarah, james, emma]);
+    const message = await send(group.id, sarah);
+    for (const orgUserId of [james, emma]) {
+      const now = tick();
+      await repo.insertMessageFlag(org, {
+        orgId: org,
+        id: genId("messageFlag"),
+        communityId: community,
+        messageId: message.id,
+        orgUserId,
+        reason: "spam",
+        resolvedAt: null,
+        resolution: null,
+        resolvedBy: null,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+    const resolved = { resolvedAt: tick(), resolvedBy: sarah, resolution: "dismissed" as const };
+    expect(await repo.resolveMessageFlags(org, message.id, resolved)).toBe(2);
+    expect(await repo.resolveMessageFlags(org, message.id, resolved)).toBe(0);
+    expect(await repo.findMessageFlag(org, message.id, emma)).toMatchObject({
+      resolution: "dismissed",
+      resolvedBy: sarah,
+    });
+  });
+
   it("reads each member's chat states and totals unread past mutes, a request counting once", async () => {
     const request = await chat("direct", "pending", james, [sarah, james]);
     await send(request.id, james);

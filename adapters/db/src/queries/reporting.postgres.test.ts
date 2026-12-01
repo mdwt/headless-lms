@@ -3,6 +3,7 @@ import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { communityAnalyticsSchema, overviewSchema } from "@headless-lms/core/schemas";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
+import { orgRoleSet } from "@headless-lms/core/organizations";
 import { genId } from "@headless-lms/core/shared/id";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import { runMigrations } from "../migrate.js";
@@ -153,7 +154,7 @@ describe.skipIf(!url)("reporting queries on Postgres", () => {
   beforeAll(async () => {
     await runMigrations(url!);
     pool = new pg.Pool({ connectionString: url });
-    queries = new DrizzleReportingQueries(drizzle(pool));
+    queries = new DrizzleReportingQueries(drizzle(pool), { roles: orgRoleSet() });
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
     for (const id of [org, elsewhere, quiet]) {
@@ -312,23 +313,42 @@ describe.skipIf(!url)("reporting queries on Postgres", () => {
         messagesSent: 3,
         flagsRaised: 4,
         flagsResolved: 2,
-        grantsLapsed: 3,
-        grantsRenewed: 0,
+        lapsedGrantHolders: 2,
+        renewedGrantHolders: 0,
       });
     });
 
-    it("counts a lapsed holder as renewed while another active grant opens the community", async () => {
+    it("counts a lapsed holder who still holds another active grant as lapsed and renewed", async () => {
       await grant(people.tom, { bundleId: pass }, null);
       try {
         expect(await queries.getCommunityAnalytics(items.circle, scope)).toMatchObject({
           memberCount: 3,
-          grantsLapsed: 3,
-          grantsRenewed: 1,
+          lapsedGrantHolders: 2,
+          renewedGrantHolders: 1,
         });
       } finally {
         await pool.query(
           "delete from entitlements where org_id = $1 and org_user_id = $2 and bundle_id = $3",
           [org, people.tom, pass],
+        );
+      }
+    });
+
+    it("counts a person whose two grants lapsed once, and leaves out a grant that lapsed before the window", async () => {
+      await grant(people.sarah, { contentId: items.circle }, "-40 days");
+      try {
+        const analytics = await queries.getCommunityAnalytics(items.circle, scope);
+        expect(analytics).toMatchObject({ lapsedGrantHolders: 2, renewedGrantHolders: 0 });
+        const lucyLapsed = await pool.query<{ n: number }>(
+          `select count(*)::int as n from entitlements
+           where org_id = $1 and org_user_id = $2 and expires_at < now()`,
+          [org, people.lucy],
+        );
+        expect(lucyLapsed.rows[0]?.n).toBe(2);
+      } finally {
+        await pool.query(
+          "delete from entitlements where org_id = $1 and org_user_id = $2 and content_id = $3 and expires_at < now() - interval '30 days'",
+          [org, people.sarah, items.circle],
         );
       }
     });
@@ -341,8 +361,8 @@ describe.skipIf(!url)("reporting queries on Postgres", () => {
         messagesSent: 0,
         flagsRaised: 0,
         flagsResolved: 0,
-        grantsLapsed: 1,
-        grantsRenewed: 0,
+        lapsedGrantHolders: 1,
+        renewedGrantHolders: 0,
       });
     });
 
@@ -364,8 +384,8 @@ describe.skipIf(!url)("reporting queries on Postgres", () => {
         messagesSent: 1,
         flagsRaised: 1,
         flagsResolved: 0,
-        grantsLapsed: 0,
-        grantsRenewed: 0,
+        lapsedGrantHolders: 0,
+        renewedGrantHolders: 0,
       });
     });
   });

@@ -383,26 +383,21 @@ describe.skipIf(!url)("community and space queries on Postgres", () => {
       expect((await list(member(people.noah))).rows).toEqual([]);
     });
 
-    it("shows a moderator the communities they moderate, with whether they are a member", async () => {
+    it("shows a moderator only the communities they are a member of", async () => {
       const granted = await list(moderator(people.emma));
       const ungranted = await list(moderator(people.oliver));
 
       expect(granted.rows.map((row) => [row.title, row.member])).toEqual([["Spring cohort", true]]);
-      expect(ungranted.rows.map((row) => [row.title, row.member])).toEqual([
-        ["Spring cohort", false],
-      ]);
+      expect(ungranted).toMatchObject({ rows: [], total: 0 });
     });
 
-    it("shows a draft only to a holder of communities:read or communities:moderate on it", async () => {
+    it("shows a draft only to a holder of communities:read on it", async () => {
       const onAutumn = { org: false, content: [communities.autumn] };
 
       expect(titles((await list(member(people.noah, { reads: onAutumn }))).rows)).toEqual([
         "Autumn cohort",
       ]);
-      const moderated = await list(member(people.noah, { moderates: onAutumn }));
-      expect(moderated.rows.map((row) => [row.title, row.member])).toEqual([
-        ["Autumn cohort", false],
-      ]);
+      expect((await list(member(people.noah, { moderates: onAutumn }))).rows).toEqual([]);
     });
 
     it("filters by status and search, sorts and pages", async () => {
@@ -444,9 +439,9 @@ describe.skipIf(!url)("community and space queries on Postgres", () => {
         spaceCount: 3,
         member: true,
       });
-      expect(
-        (await queries.getCommunity(communities.cohort, moderator(people.oliver))).member,
-      ).toBe(false);
+      await expect(
+        queries.getCommunity(communities.cohort, moderator(people.oliver)),
+      ).rejects.toThrow(NotFoundError);
     });
 
     it("is not found for a community the caller does not see, another org's and an unknown id", async () => {
@@ -590,19 +585,17 @@ describe.skipIf(!url)("community and space queries on Postgres", () => {
       ]);
     });
 
-    it("opens every space to a moderator who is a member and locks them all for one who is not", async () => {
+    it("opens every space to a moderator who is a member and is not found for one who is not", async () => {
       const granted = await queries.listSpaces(communities.cohort, moderator(people.emma));
-      const ungranted = await queries.listSpaces(communities.cohort, moderator(people.oliver));
 
       expect(granted.map((row) => [row.name, row.locked])).toEqual([
         ["Lobby", false],
         ["Inner circle", false],
         ["Secret", false],
       ]);
-      expect(ungranted.map((row) => [row.name, row.locked])).toEqual([
-        ["Lobby", true],
-        ["Inner circle", true],
-      ]);
+      await expect(
+        queries.listSpaces(communities.cohort, moderator(people.oliver)),
+      ).rejects.toThrow(NotFoundError);
     });
 
     it("serves the images of a draft community through signed links", async () => {

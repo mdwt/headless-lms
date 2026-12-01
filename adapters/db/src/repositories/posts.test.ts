@@ -13,7 +13,10 @@ function capture(countRows: unknown[][] = [[0]]) {
         : { rows: [], rowCount: 0 };
     },
   };
-  return { statements, repo: new DrizzleDiscussionRepository(drizzle({ client: client as never })) };
+  return {
+    statements,
+    repo: new DrizzleDiscussionRepository(drizzle({ client: client as never })),
+  };
 }
 
 describe("DrizzleDiscussionRepository.updateIf", () => {
@@ -21,7 +24,12 @@ describe("DrizzleDiscussionRepository.updateIf", () => {
     const { repo, statements } = capture();
     const now = new Date("2026-10-21T09:00:00.000Z");
     await expect(
-      repo.updatePostIf("org1", "pst_1", { status: "scheduled", dueBy: now }, { status: "published" }),
+      repo.updatePostIf(
+        "org1",
+        "pst_1",
+        { status: "scheduled", dueBy: now },
+        { status: "published" },
+      ),
     ).resolves.toBeNull();
     expect(statements[0]?.text).toMatch(
       /^update "posts" set .* where \("posts"\."org_id" = \$\d+ and "posts"\."id" = \$\d+ and "posts"\."status" = \$\d+ and "posts"\."scheduled_at" <= \$\d+\) returning /,

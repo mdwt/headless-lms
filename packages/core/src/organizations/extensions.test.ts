@@ -85,6 +85,7 @@ function service(storedRoles: StoredOrgRole[] = []) {
     assignmentsOf: async (_orgId: string, id: string) => rowsOf(id),
     lock: async () => {},
     countHolders: async () => 0,
+    pendingInviteEmails: async () => [],
     setItemRole: async (
       _orgId: string,
       id: string,

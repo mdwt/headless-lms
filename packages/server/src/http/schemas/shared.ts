@@ -83,17 +83,45 @@ export const ListQuery = z.object({
 export type ListQuery = z.infer<typeof ListQuery>;
 
 /** A filter that keeps several values: repeat the parameter, or separate the values with commas. */
+const booleanText = z.stringbool();
+
+export function queryBoolean() {
+  return z.preprocess((value) => {
+    if (typeof value !== 'string') {
+      return value;
+    }
+    const parsed = booleanText.safeParse(value);
+    return parsed.success ? parsed.data : value;
+  }, z.boolean());
+}
+
+function splitEach(value: unknown): unknown {
+  return Array.isArray(value)
+    ? value.flatMap((part) =>
+        typeof part === 'string'
+          ? part
+              .split(',')
+              .map((piece) => piece.trim())
+              .filter((piece) => piece.length > 0)
+          : [part],
+      )
+    : value;
+}
+
 export function manyOf<T extends z.ZodType<string, string>>(item: T, max = 20) {
-  return z
-    .union([z.string().max(2000), z.array(item).max(max)])
-    .transform((value) => [
-      ...new Set(
-        (Array.isArray(value) ? value : value.split(','))
-          .map((part) => part.trim())
-          .filter((part) => part.length > 0),
-      ),
-    ])
-    .pipe(z.array(item).min(1).max(max));
+  return z.preprocess(
+    splitEach,
+    z
+      .union([z.string().max(2000), z.array(item).max(max)])
+      .transform((value) => [
+        ...new Set(
+          (Array.isArray(value) ? value : value.split(','))
+            .map((part) => part.trim())
+            .filter((part) => part.length > 0),
+        ),
+      ])
+      .pipe(z.array(item).min(1).max(max)),
+  );
 }
 
 /** Wrap a row schema into the standard paginated envelope. */

@@ -22,6 +22,7 @@ import type {
 } from "@headless-lms/core/types";
 import {
   communityMemberWith,
+  grantIsActive,
   holdsActiveGrant,
   opensSpaceWith,
   type CommunityStandingOf,
@@ -30,6 +31,7 @@ import { CONTENT_SETTINGS } from "../content/reach.js";
 import type { QueryDb } from "../db.js";
 import { postVisibleWith } from "../discussion/post-visible.js";
 import { eventSeen, eventTypeOf } from "../event-sight.js";
+import { grantOpensLesson } from "../lessons.js";
 import { personBadge, textArray, toDate } from "../organizations/sql.js";
 import { pageBounds, type Counted, type PageRequest } from "../page.js";
 import { covers, standingOf } from "../reach.js";
@@ -96,7 +98,7 @@ function viewerOf(scope: NotificationsScope, ports: AutomationsQueryPorts): View
   return {
     org: sql`${scope.orgId}`,
     viewer: sql`${scope.viewerId}`,
-    standing: standingOf(scope.communities),
+    standing: standingOf(scope.communities, scope),
     scope,
     ports,
   };
@@ -105,10 +107,6 @@ function viewerOf(scope: NotificationsScope, ports: AutomationsQueryPorts): View
 function activityTitle(activity: SQL): SQL<string> {
   return sql<string>`case when jsonb_typeof(${activity}.settings -> 'title') = 'string'
     then ${activity}.settings ->> 'title' else '' end`;
-}
-
-function activityPublished(activity: SQL): SQL {
-  return sql`coalesce(${activity}.settings -> 'published' <> 'false'::jsonb, true)`;
 }
 
 function postShown(v: Viewer, post: SQL): SQL {
@@ -172,11 +170,7 @@ function itemOf(v: Viewer, type: SQL, id: SQL): SQL {
       where ${type} = 'activity' and it_activity.org_id = ${org} and it_activity.id = ${id}
         and (
           ${covers(scope.courses.reads, sql`it_activity.course_id`)}
-          or (
-            it_held.status = 'published'
-            and ${activityPublished(sql`it_activity`)}
-            and ${grantOpens(sql`it_held.id`)}
-          )
+          or ${grantOpensLesson(org, viewer, sql`it_held`, sql`it_activity`)}
         )
       union all
       select it_download.title, null
@@ -207,9 +201,11 @@ function itemOf(v: Viewer, type: SQL, id: SQL): SQL {
         and (
           ${scope.bundles ? sql`true` : sql`false`}
           or exists (
-            select 1 from bundle_items it_bundled
-            where it_bundled.org_id = it_bundle.org_id and it_bundled.bundle_id = it_bundle.id
-              and ${grantOpens(sql`it_bundled.content_id`)}
+            select 1 from entitlements it_bundle_grant
+            where it_bundle_grant.org_id = it_bundle.org_id
+              and it_bundle_grant.org_user_id = ${viewer}
+              and it_bundle_grant.bundle_id = it_bundle.id
+              and ${grantIsActive(sql`it_bundle_grant`)}
           )
         )
       union all
@@ -239,6 +235,9 @@ function itemOf(v: Viewer, type: SQL, id: SQL): SQL {
         on it_comment.post_id is null
         and it_lesson.org_id = it_comment.org_id
         and it_lesson.id = it_comment.activity_id
+      left join courses it_lesson_course
+        on it_lesson_course.org_id = it_lesson.org_id
+        and it_lesson_course.id = it_lesson.course_id
       where ${type} = 'comment' and it_comment.org_id = ${org} and it_comment.id = ${id}
         and (
           it_comment.status = 'published'
@@ -259,7 +258,7 @@ function itemOf(v: Viewer, type: SQL, id: SQL): SQL {
             it_lesson.id is not null
             and (
               ${covers(scope.courses.reads, sql`it_lesson.course_id`)}
-              or ${grantOpens(sql`it_lesson.course_id`)}
+              or ${grantOpensLesson(org, viewer, sql`it_lesson_course`, sql`it_lesson`)}
             )
           )
         )

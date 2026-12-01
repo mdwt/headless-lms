@@ -385,20 +385,38 @@ function store(
       }
       return assignments.splice(i, 1)[0]!;
     },
-    countHolders: async (orgId, key, level) => {
-      if (level === undefined) {
-        const assigned = new Set(
-          assignments.filter((a) => a.roleKey === key).map((a) => a.orgUserId),
-        );
-        const invited = [...invites.values()].filter(
-          (i) => i.orgId === orgId && i.roleKey === key && i.status === 'pending',
-        );
-        return assigned.size + invited.length;
+    pendingInviteEmails: async (orgId, key) => [
+      ...new Set(
+        [...invites.values()]
+          .filter((i) => i.orgId === orgId && i.roleKey === key && i.status === 'pending')
+          .map((i) => i.email.toLowerCase()),
+      ),
+    ],
+    countHolders: async (orgId, key, level, invitees) => {
+      const holders = new Set(
+        assignments
+          .filter(
+            (a) =>
+              a.roleKey === key &&
+              (level === undefined ||
+                (level === 'org' ? a.contentId === null : a.contentType === level)),
+          )
+          .map((a) => a.orgUserId),
+      );
+      if (level === undefined || level === 'org') {
+        for (const invite of invites.values()) {
+          if (invite.orgId !== orgId || invite.roleKey !== key || invite.status !== 'pending') {
+            continue;
+          }
+          const email = invite.email.toLowerCase();
+          const known = invitees.find((invitee) => invitee.email === email);
+          const orgUser = known
+            ? [...orgUsers.values()].find((ou) => ou.orgId === orgId && ou.userId === known.userId)
+            : undefined;
+          holders.add(orgUser?.id ?? `invite:${email}`);
+        }
       }
-      return assignments.filter(
-        (a) =>
-          a.roleKey === key && (level === 'org' ? a.contentId === null : a.contentType === level),
-      ).length;
+      return holders.size;
     },
     ownerOrgUserId: async () => assignments.find((a) => a.roleKey === OWNER_KEY)?.orgUserId ?? null,
     roleKeyUsage: async () => {
@@ -886,6 +904,56 @@ describe('roles', () => {
     await w.service.cancelInvite(ivy.id, owner);
     await w.service.deleteRole(coach, owner);
     expect(w.storedRoles.some((r) => r.key === coach)).toBe(false);
+  });
+
+  it('counts a person once when they hold the role on an item and on a pending invite', async () => {
+    const owner = await w.actor(s.sarah.orgUser.id);
+    const coach = await w.service.createRole(
+      { base: 'instructor', name: 'Coach', levels: ['org', 'course'] },
+      owner,
+    );
+    await w.service.assignRole(s.james.orgUser.id, 'crs_1', coach, owner);
+    await w.service.createInvite(
+      { email: 'james@example.com', roleKey: coach, sendEmail: false },
+      owner,
+      s.sarah.person.id,
+    );
+    await w.service.createInvite(
+      { email: 'ivy@example.com', roleKey: coach, sendEmail: false },
+      owner,
+      s.sarah.person.id,
+    );
+    w.escapes.length = 0;
+    await expect(w.service.deleteRole(coach, owner)).rejects.toThrow(/held by 2 people/);
+    expect(w.escapes).toEqual([]);
+    await w.service.cancelInvite(w.findByEmail('ivy@example.com').id, owner);
+    await expect(w.service.deleteRole(coach, owner)).rejects.toThrow(/held by 1 person/);
+    await w.service.unassignRole(s.james.orgUser.id, 'crs_1', owner);
+    await expect(w.service.deleteRole(coach, owner)).rejects.toThrow(/held by 1 person/);
+    await w.service.cancelInvite(s.james.orgUser.id, owner);
+    await w.service.deleteRole(coach, owner);
+    expect(w.storedRoles.some((r) => r.key === coach)).toBe(false);
+  });
+
+  it('refuses removing the org level while a pending invite carries the role', async () => {
+    const owner = await w.actor(s.sarah.orgUser.id);
+    const coach = await w.service.createRole(
+      { base: 'instructor', name: 'Coach', levels: ['org', 'course'] },
+      owner,
+    );
+    await w.service.createInvite(
+      { email: 'ivy@example.com', roleKey: coach, sendEmail: false },
+      owner,
+      s.sarah.person.id,
+    );
+    w.escapes.length = 0;
+    const refusal = w.service.updateRole(coach, { levels: ['course'] }, owner);
+    await expect(refusal).rejects.toBeInstanceOf(OrganizationRuleError);
+    await expect(refusal).rejects.toThrow(/given on the organization/);
+    expect(w.escapes).toEqual([]);
+    await w.service.cancelInvite(w.findByEmail('ivy@example.com').id, owner);
+    await w.service.updateRole(coach, { levels: ['course'] }, owner);
+    expect(w.storedRoles.find((r) => r.key === coach)?.levels).toEqual(['course']);
   });
 
   it('refuses deleting a deployment role, and resets one', async () => {

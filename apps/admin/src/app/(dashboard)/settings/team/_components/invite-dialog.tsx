@@ -32,12 +32,21 @@ export function InviteDialog({
   open,
   onOpenChange,
   roles,
+  email = "",
+  roleKey,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   roles: OrgRole[];
+  email?: string;
+  roleKey?: string;
 }) {
-  const initialRole = (roles.find((r) => r.permissions.length > 0) ?? roles[0])?.key ?? "";
+  const initialRole =
+    (
+      roles.find((r) => r.key === roleKey) ??
+      roles.find((r) => r.permissions.length > 0) ??
+      roles[0]
+    )?.key ?? "";
   const [pending, startTransition] = useTransition();
   const {
     register,
@@ -47,13 +56,13 @@ export function InviteDialog({
     formState: { errors },
   } = useForm<InviteValues>({
     resolver: zodResolver(schema),
-    defaultValues: { email: "", roleKey: initialRole },
+    defaultValues: { email, roleKey: initialRole },
   });
 
   // Reset the form each time the sheet is (re)opened.
   useEffect(() => {
-    if (open) reset({ email: "", roleKey: initialRole });
-  }, [open, reset, initialRole]);
+    if (open) reset({ email, roleKey: initialRole });
+  }, [open, reset, initialRole, email]);
 
   const onSubmit = handleSubmit((values) => {
     startTransition(async () => {

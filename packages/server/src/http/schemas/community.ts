@@ -24,7 +24,7 @@ import type {
   CommunityMembersQuery as DomainCommunityMembersQuery,
   SpaceMembersQuery as DomainSpaceMembersQuery,
 } from '@headless-lms/core/types';
-import { ListQuery, PageQuery, manyOf, paginated, type Matches } from './shared.js';
+import { ListQuery, PageQuery, manyOf, paginated, queryBoolean, type Matches } from './shared.js';
 
 export const CommunityListItem = communityListItemSchema;
 export const CommunityDetail = communityDetailSchema;
@@ -43,7 +43,7 @@ export const CommunitiesQuery = ListQuery.extend({
   status: communityStatusSchema
     .optional()
     .describe(
-      'Keeps communities with this status. A draft is only ever returned to a caller who holds `communities:read` or `communities:moderate` on it.',
+      'Keeps communities with this status. A draft is only ever returned to a caller who holds `communities:read` on it.',
     ),
 });
 type _CommunitiesQueryMatches = Matches<DomainCommunitiesQuery, z.infer<typeof CommunitiesQuery>>;
@@ -69,7 +69,6 @@ export const SpaceLinkBody = z
 
 export const CommunityIdParam = z.object({ communityId: z.string() });
 export const CommunitySpaceParam = z.object({ communityId: z.string(), spaceId: z.string() });
-export const SpaceIdParam = z.object({ spaceId: z.string() });
 export const SpaceLinkParam = CommunitySpaceParam.extend({ linkId: z.string() });
 export const SpaceMemberParam = CommunitySpaceParam.extend({ orgUserId: z.string() });
 
@@ -88,8 +87,7 @@ export const CommunityMembersQuery = PageQuery.extend({
     .describe(
       'Sort key, with `-` in front for descending; `name` when absent. `name`: the display name. `firstName`: first name, then last name. `lastName`: last name, then first name. People without the value come last in both directions.',
     ),
-  team: z
-    .stringbool()
+  team: queryBoolean()
     .optional()
     .describe(
       '`true` keeps the people shown as team in the community. `false` keeps everyone else.',

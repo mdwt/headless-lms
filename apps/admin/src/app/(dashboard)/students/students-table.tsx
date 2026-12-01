@@ -17,7 +17,11 @@ import { fullName } from "@/lib/format";
 
 import { studentColumns } from "./_components/student-columns";
 import { AddStudentDialog } from "./_components/add-student-dialog";
-import { removePersonAction, resendInviteAction } from "../settings/team/actions";
+import {
+  inviteMemberAction,
+  removePersonAction,
+  resendInviteAction,
+} from "../settings/team/actions";
 import { SetRoleDialog } from "../settings/team/_components/set-role-dialog";
 import { UNREACHABLE } from "@/lib/api/refusal";
 
@@ -60,11 +64,15 @@ function StudentsTableInner({
     const student = toDelete;
     startTransition(async () => {
       try {
-        await removePersonAction(student.id);
+        const refusal = await removePersonAction(student.id);
+        if (refusal) {
+          toast.error("Couldn't remove student", { description: refusal.refused });
+          return;
+        }
         toast.success("Removed from org");
         setToDelete(null);
-      } catch (e) {
-        toast.error("Couldn't remove student", { description: (e as Error).message });
+      } catch {
+        toast.error("Couldn't remove student", { description: UNREACHABLE });
       }
     });
   }, [toDelete]);
@@ -84,6 +92,19 @@ function StudentsTableInner({
     });
   }, []);
 
+  const invite = useCallback((student: Person) => {
+    if (!student.email) return;
+    const email = student.email;
+    startTransition(async () => {
+      try {
+        await inviteMemberAction({ email });
+        toast.success("Invitation sent", { description: email });
+      } catch (e) {
+        toast.error("Couldn't send invite", { description: (e as Error).message });
+      }
+    });
+  }, []);
+
   const canSetRole = canWrite && orgRoles.length > 0;
   const canRemove = permissions.has("people:delete");
   const columns = useMemo(
@@ -92,9 +113,10 @@ function StudentsTableInner({
         onView: goToStudent,
         onSetRole: canSetRole ? setRoleTarget : undefined,
         onResend: canWrite ? resend : undefined,
+        onInvite: canWrite ? invite : undefined,
         onRemove: canRemove ? setToDelete : undefined,
       }),
-    [goToStudent, canSetRole, canWrite, canRemove, resend],
+    [goToStudent, canSetRole, canWrite, canRemove, resend, invite],
   );
 
   return (

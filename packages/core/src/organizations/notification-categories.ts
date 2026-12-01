@@ -48,11 +48,7 @@ export class OrgNotificationCategories implements NotificationCategoryService {
     );
   }
 
-  async replace(
-    scopeId: string,
-    categories: NotificationCategory[],
-    actor: Actor,
-  ): Promise<void> {
+  async replace(scopeId: string, categories: NotificationCategory[], actor: Actor): Promise<void> {
     actor.permissions.require('notification_categories:write');
     this.assertOrg(scopeId, actor);
     const configured = this.channels.list();
@@ -78,11 +74,6 @@ export class OrgNotificationCategories implements NotificationCategoryService {
       orgId: actor.orgId,
       orgUserId: actor.id,
     });
-  }
-
-  defaults(actor: Actor): NotificationCategory[] {
-    actor.permissions.require('notification_categories:read');
-    return this.types.defaults('org');
   }
 
   private assertOrg(scopeId: string, actor: Actor): void {

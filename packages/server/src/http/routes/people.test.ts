@@ -214,15 +214,40 @@ describe('people routes', () => {
     ]);
   });
 
-  it.each(['status=archived', 'sort=shoeSize', 'team=maybe', 'pageSize=500', 'status='])(
-    'answers 400 to %s',
-    async (query) => {
-      const res = await app.inject({ method: 'GET', url: `${PEOPLE}?${query}` });
+  it('takes repeated values that also hold commas', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: `${PEOPLE}?status=active,invited&status=active&orgRole=member&orgRole=admin,%20instructor`,
+    });
 
-      expect(res.statusCode).toBe(400);
-      expect(calls).toEqual([]);
-    },
-  );
+    expect(res.statusCode).toBe(200);
+    expect(calls).toEqual([
+      [
+        'listPeople',
+        {
+          page: 1,
+          pageSize: 20,
+          status: ['active', 'invited'],
+          orgRole: ['member', 'admin', 'instructor'],
+        },
+        SCOPE,
+      ],
+    ]);
+  });
+
+  it.each([
+    'status=archived',
+    'status=active,archived&status=invited',
+    'sort=shoeSize',
+    'team=maybe',
+    'pageSize=500',
+    'status=',
+  ])('answers 400 to %s', async (query) => {
+    const res = await app.inject({ method: 'GET', url: `${PEOPLE}?${query}` });
+
+    expect(res.statusCode).toBe(400);
+    expect(calls).toEqual([]);
+  });
 
   it('opens one person, and answers 404 for an unknown id', async () => {
     const found = await app.inject({ method: 'GET', url: `${PEOPLE}/ou_james` });

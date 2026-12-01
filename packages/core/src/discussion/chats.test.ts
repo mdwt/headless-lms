@@ -12,6 +12,7 @@ import type { DmSettings } from '../content/index.js';
 import { actorWith } from '../organizations/index.js';
 import type { MemberImageReader } from '../assets/index.js';
 import { ChatServiceImpl } from './chats.js';
+import { discussionEvents } from './events.js';
 import { activeSubscription } from './subscriptions.js';
 import type {
   AuthorPermissionReader,
@@ -21,13 +22,7 @@ import type {
   SendMessageInput,
 } from './ports.js';
 import type { ChatHub } from './live.js';
-import type {
-  Chat,
-  ChatUser,
-  Message,
-  MessageFlag,
-  Subscription,
-} from '../types/index.js';
+import type { Chat, ChatUser, Message, MessageFlag, Subscription } from '../types/index.js';
 import { discussionRepository } from './testing.js';
 
 function mentionStore() {
@@ -464,16 +459,20 @@ function harness(options?: {
         )
       ) {
         blocks.push({ communityId, blocker, blocked });
+        return true;
       }
+      return false;
     },
     async unblockMember(_orgId, communityId, blocker, blocked) {
       const index = blocks.findIndex(
         (row) =>
           row.communityId === communityId && row.blocker === blocker && row.blocked === blocked,
       );
-      if (index >= 0) {
-        blocks.splice(index, 1);
+      if (index < 0) {
+        return false;
       }
+      blocks.splice(index, 1);
+      return true;
     },
     async isBlocked(_orgId, communityId, a, b) {
       queries.isBlocked += 1;
@@ -519,13 +518,16 @@ function harness(options?: {
       return { ...flag };
     },
     async resolveMessageFlags(orgId, messageId, resolved) {
+      let count = 0;
       for (const flag of flags) {
         if (flag.orgId === orgId && flag.messageId === messageId && !flag.resolvedAt) {
           flag.resolvedAt = resolved.resolvedAt;
           flag.resolvedBy = resolved.resolvedBy;
           flag.resolution = resolved.resolution;
+          count += 1;
         }
       }
+      return count;
     },
     async resolveOpenFlagsForChat(orgId, chatId, resolved) {
       const ids = new Set(
@@ -999,7 +1001,15 @@ describe('chats', () => {
     );
     const before = calls.length;
     await svc.block(COMMUNITY, other.id, member);
-    expect(calls).toHaveLength(before);
+    await svc.block(COMMUNITY, other.id, member);
+    expect(calls.slice(before).flat()).toEqual([
+      expect.objectContaining({
+        type: 'discussion.member.blocked',
+        data: { communityId: COMMUNITY, orgUserId: member.id, blockedOrgUserId: other.id },
+        metadata: { actorId: member.id },
+      }),
+    ]);
+    expect(discussionEvents.memberBlocked.publicData).toBeUndefined();
     expect(chats.find((row) => row.id === chat.id)?.status).toBe('open');
     await expect(svc.send(chat.id, messageInput('Hey'), other)).rejects.toThrow(
       'You cannot send in this chat',
@@ -1019,8 +1029,17 @@ describe('chats', () => {
       'You cannot send in this chat',
     );
     await svc.send(elsewhere.id, messageInput('Still here'), member);
+    const unblocking = calls.length;
     await svc.unblock(COMMUNITY, other.id, member);
-    expect(calls.at(-1)?.map((event) => event.type)).toEqual(['discussion.message.sent']);
+    await svc.unblock(COMMUNITY, other.id, member);
+    expect(calls.slice(unblocking).flat()).toEqual([
+      expect.objectContaining({
+        type: 'discussion.member.unblocked',
+        data: { communityId: COMMUNITY, orgUserId: member.id, blockedOrgUserId: other.id },
+        metadata: { actorId: member.id },
+      }),
+    ]);
+    expect(discussionEvents.memberUnblocked.publicData).toBeUndefined();
     await svc.send(chat.id, messageInput('Back'), member);
   });
 
@@ -1130,9 +1149,25 @@ describe('chats', () => {
     const messageId = String(dataOf(calls[0]![1]!).id);
     await svc.flagMessage(messageId, 'spam', other);
     expect(calls.at(-1)?.map((event) => event.type)).toEqual(['discussion.message.reported']);
+    const resolving = calls.length;
     await svc.resolveMessageFlags(messageId, 'dismissed', staff);
     expect(flags[0]?.resolution).toBe('dismissed');
-    expect(calls.at(-1)?.map((event) => event.type)).toEqual(['discussion.message.reported']);
+    expect(calls.slice(resolving).flat()).toEqual([
+      expect.objectContaining({
+        type: 'discussion.message.flags.resolved',
+        data: {
+          messageId,
+          chatId: chat.id,
+          communityId: COMMUNITY,
+          resolution: 'dismissed',
+          resolvedBy: staff.id,
+          resolvedAt: flags[0]?.resolvedAt,
+        },
+        metadata: { actorId: staff.id },
+      }),
+    ]);
+    await svc.resolveMessageFlags(messageId, 'dismissed', staff);
+    expect(calls).toHaveLength(resolving + 1);
     await expect(svc.resolveMessageFlags(messageId, 'dismissed', member)).rejects.toThrow(
       'You need communities:moderate',
     );

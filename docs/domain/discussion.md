@@ -277,7 +277,9 @@ post references it.
 Moderating a community needs `communities:moderate` on it: reviewing,
 approving, removing, restoring, pinning and locking posts and comments,
 deleting messages and reading the attachments of flagged messages, locking
-chats, managing space members and join requests, and resolving flags. A person is team in a
+chats, managing space members and join requests, and resolving flags. The
+permission counts only for a member of the community; to a holder who is not a
+member, the community and everything in it read as not existing. A person is team in a
 community when their role there, or their org role, is a team role; the
 community's DM settings say whom team and members may message.
 
@@ -286,16 +288,23 @@ Events, in addition to the comment events: `discussion.post.created`, `discussio
 `discussion.chat.updated`, `discussion.chat.participant.added`, `discussion.message.sent`, `discussion.message.updated`,
 `discussion.message.deleted`, `discussion.message.reported`, `discussion.post.reaction.added`,
 `discussion.message.reaction.added`, `discussion.chat.read`, `discussion.message.reactions.changed`,
-`discussion.chat.muted`, `discussion.post.flags.resolved` and `discussion.digest.due`. A publish names everyone a post or
+`discussion.chat.muted`, `discussion.post.flags.resolved`, `discussion.message.flags.resolved`,
+`discussion.member.blocked`, `discussion.member.unblocked` and `discussion.digest.due`. A publish names everyone a post or
 message mentions, an edit only the people it newly mentions, and a reaction
 event fires for a person's first reaction of a kind. `discussion.chat.read` fires when a
 participant's read mark moves forward, `discussion.message.reactions.changed` whenever a
 member's reaction on a message changes or is withdrawn, and `discussion.chat.muted` when
 a member mutes a chat or clears the mute. These three are a member's own state
-and have no public form: they are not automation triggers or webhook events. `discussion.digest.due` fires when a
-community's digest schedule comes round. `discussion.post.flags.resolved` fires when a
-moderator dismisses a post's open flags, or removes the post and its open flags are
-resolved as removed. A transition the row does not store,
+and have no public form: they are not automation triggers or webhook events.
+`discussion.post.flags.resolved` fires when a moderator dismisses a post's open flags, or
+removes the post and its open flags are resolved as removed.
+`discussion.message.flags.resolved` fires when a moderator dismisses a message's
+open flags, naming the message, its chat and community, and who resolved them.
+`discussion.member.blocked` and `discussion.member.unblocked` fire when a block
+between two people in a community is made or lifted; they have no public form
+either, so the blocked person is never told. Each of these fires only when
+something changed. `discussion.digest.due` fires when a
+community's digest schedule comes round. A transition the row does not store,
 such as the status a post had before it published, is
 `metadata.previousStatus`. A comment on a post is created published, so of the
 publishing events it emits `discussion.comment.created` only.

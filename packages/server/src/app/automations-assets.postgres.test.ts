@@ -279,8 +279,18 @@ describe.skipIf(!url)(
           updatedAt: expect.any(String),
         });
 
-        expect((await call(sarah, 'GET', '/api/automations')).json()).toEqual([created.json()]);
-        expect((await call(sarah, 'GET', '/api/automations/webhooks')).json()).toEqual([shown]);
+        expect((await call(sarah, 'GET', '/api/automations')).json()).toEqual({
+          rows: [created.json()],
+          total: 1,
+          page: 1,
+          pageSize: 20,
+        });
+        expect((await call(sarah, 'GET', '/api/automations/webhooks')).json()).toEqual({
+          rows: [shown],
+          total: 1,
+          page: 1,
+          pageSize: 20,
+        });
         expect((await call(sarah, 'GET', `/api/automations/webhooks/${webhook}`)).json()).toEqual(
           shown,
         );

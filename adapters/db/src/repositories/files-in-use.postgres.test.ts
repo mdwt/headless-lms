@@ -47,6 +47,7 @@ describe.skipIf(!url)("files in use, read by the context that holds each referen
     spaceBackground: genId("asset"),
     spaceIcon: genId("asset"),
     postCover: genId("asset"),
+    bodyImage: genId("asset"),
     attachment: genId("asset"),
     photo: genId("asset"),
     unused: genId("asset"),
@@ -168,6 +169,18 @@ describe.skipIf(!url)("files in use, read by the context that holds each referen
       [org, genId("post"), community, space, sarah, file.postCover],
     );
     await pool.query(
+      `insert into posts (org_id, id, community_id, space_id, org_user_id, title, body, status)
+       values ($1, $2, $3, $4, $5, 'Glazes', $6, 'pending')`,
+      [
+        org,
+        genId("post"),
+        community,
+        space,
+        sarah,
+        `Before firing ![kiln](asset:${file.bodyImage}) and not ${file.unused}_draft`,
+      ],
+    );
+    await pool.query(
       "insert into chats (org_id, id, community_id, kind) values ($1, $2, $3, 'group')",
       [org, chat, community],
     );
@@ -225,9 +238,9 @@ describe.skipIf(!url)("files in use, read by the context that holds each referen
     expect(await content.assetsInUse(otherOrg, all())).toEqual([]);
   });
 
-  it("discussion names post covers and message attachments", async () => {
+  it("discussion names post covers, the files post bodies show and message attachments", async () => {
     expect(new Set(await discussion.assetsInUse(org, all()))).toEqual(
-      new Set([file.postCover, file.attachment]),
+      new Set([file.postCover, file.bodyImage, file.attachment]),
     );
     expect(await discussion.assetsInUse(otherOrg, all())).toEqual([]);
   });

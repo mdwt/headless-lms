@@ -7,11 +7,12 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import {
   AutomationDetail,
   AutomationIdParam,
-  AutomationList,
   AutomationRunDetail,
   AutomationRunParams,
   AutomationRunsPage,
   AutomationRunsQuery,
+  AutomationsPage,
+  AutomationsQuery,
   AvailableAction,
   AvailableTriggers,
   CreateAutomationBody,
@@ -36,10 +37,11 @@ export async function automationsRoutes(app: FastifyInstance, container: Contain
       tags,
       summary: "List the organization's workflows",
       description:
-        'Requires `automations:read`; 403 without it. Returns every workflow of the organization with its triggers, ordered actions, filter and enabled flag, newest first. The list is not paged and takes no filter. Webhooks are not in it; they are read at `/api/automations/webhooks`.',
-      response: { 200: AutomationList, ...refusals(403) },
+        'Requires `automations:read`; 403 without it. Returns a page of the workflows of the organization, each with its triggers, ordered actions, filter and enabled flag. Filters: `search` (name, description, triggers and action types), `enabled` and `trigger`. Sorted by `sort`, newest first when absent. Webhooks are not in it; they are read at `/api/automations/webhooks`. 400 when a parameter is invalid.',
+      querystring: AutomationsQuery,
+      response: { 200: AutomationsPage, ...refusals(400, 403) },
     },
-    handler: async (req) => queries.listAutomations(await resolveActor(container, req)),
+    handler: async (req) => queries.listAutomations(req.query, await resolveActor(container, req)),
   });
 
   // Before `/api/automations/:id` — otherwise `:id` would swallow these path segments.
@@ -51,7 +53,8 @@ export async function automationsRoutes(app: FastifyInstance, container: Contain
       operationId: 'listAutomationActions',
       tags,
       summary: 'List the actions automations can use',
-      description: 'Requires `automations:read`.',
+      description:
+        'Requires `automations:read`; 403 without it. Returns every action a workflow step can use: the built-in actions first, then the actions of each integration this deployment supports, whether or not the organization has connected it. Each has its `type`, a one-line description, the JSON Schema of its input and its `source`. A step that names an integration action runs only while the organization has an active connection to it. Not paged and takes no filter.',
       response: { 200: z.array(AvailableAction), ...refusals(403) },
     },
     handler: async (req) => {
@@ -68,7 +71,8 @@ export async function automationsRoutes(app: FastifyInstance, container: Contain
       operationId: 'listAutomationTriggers',
       tags,
       summary: 'List the domain events automations can react to',
-      description: 'Requires `automations:read`.',
+      description:
+        'Requires `automations:read`; 403 without it. Returns every domain event a workflow or webhook can react to: each event that has a public form, with its type, label, category and description, in catalog order. Events with no public form, such as a member marking a chat read, are not listed. A workflow can also run on a `schedule:` trigger, which is not in this list. Not paged and takes no filter.',
       response: { 200: AvailableTriggers, ...refusals(403) },
     },
     handler: async (req) => {

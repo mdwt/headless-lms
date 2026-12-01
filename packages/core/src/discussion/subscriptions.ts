@@ -76,8 +76,13 @@ export class SubscriptionServiceImpl implements SubscriptionService {
     await this.write(this.repo, actor.orgId, actor, 'post', postId, input);
   }
 
-  async setSpace(spaceId: string, input: MuteInput, actor: Actor): Promise<void> {
-    if (!(await this.access.canOpenSpace(spaceId, actor))) {
+  async setSpace(
+    communityId: string,
+    spaceId: string,
+    input: MuteInput,
+    actor: Actor,
+  ): Promise<void> {
+    if (!(await this.access.canOpenSpace(communityId, spaceId, actor))) {
       throw new NotFoundError('Space', spaceId);
     }
     await this.write(this.repo, actor.orgId, actor, 'space', spaceId, input);
@@ -122,7 +127,9 @@ export class SubscriptionServiceImpl implements SubscriptionService {
     if (itemIds.length === 0) {
       return {};
     }
-    const rows = await this.repo.subscriptionsForViewer(orgId, orgUserId, itemType, [...new Set(itemIds)]);
+    const rows = await this.repo.subscriptionsForViewer(orgId, orgUserId, itemType, [
+      ...new Set(itemIds),
+    ]);
     return Object.fromEntries(
       rows.flatMap((row) => {
         const view = activeSubscription(row, at);

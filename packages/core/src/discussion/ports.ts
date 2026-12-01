@@ -101,7 +101,7 @@ export interface OpenableSpace {
 
 export interface CommunityAccess {
   isCommunityMember(communityId: string, actor: Actor): Promise<boolean>;
-  canOpenSpace(spaceId: string, actor: Actor): Promise<boolean>;
+  canOpenSpace(communityId: string, spaceId: string, actor: Actor): Promise<boolean>;
   canOpen(space: OpenableSpace, actor: Actor): Promise<boolean>;
   openSpaceIds(communityId: string, actor: Actor): Promise<string[]>;
   communityMembersAmong(
@@ -254,13 +254,13 @@ export interface DiscussionRepository {
     communityId: string,
     blockerOrgUserId: string,
     blockedOrgUserId: string,
-  ): Promise<void>;
+  ): Promise<boolean>;
   unblockMember(
     orgId: string,
     communityId: string,
     blockerOrgUserId: string,
     blockedOrgUserId: string,
-  ): Promise<void>;
+  ): Promise<boolean>;
   isBlocked(orgId: string, communityId: string, a: string, b: string): Promise<boolean>;
   anyBlockedAmong(orgId: string, communityId: string, orgUserIds: string[]): Promise<boolean>;
   insertMessageFlag(orgId: string, flag: MessageFlag): Promise<MessageFlag | null>;
@@ -270,7 +270,7 @@ export interface DiscussionRepository {
     orgId: string,
     messageId: string,
     resolved: { resolvedAt: Date; resolvedBy: string; resolution: MessageFlagResolution },
-  ): Promise<void>;
+  ): Promise<number>;
   resolveOpenFlagsForChat(
     orgId: string,
     chatId: string,
@@ -541,7 +541,7 @@ export type MuteInput = Exclude<SubscriptionInput, { state: 'following' }>;
 
 export interface SubscriptionService {
   setPost(postId: string, input: SubscriptionInput, actor: Actor): Promise<void>;
-  setSpace(spaceId: string, input: MuteInput, actor: Actor): Promise<void>;
+  setSpace(communityId: string, spaceId: string, input: MuteInput, actor: Actor): Promise<void>;
   setChat(chatId: string, input: MuteInput, actor: Actor): Promise<void>;
   viewerSubscriptions(
     orgId: string,

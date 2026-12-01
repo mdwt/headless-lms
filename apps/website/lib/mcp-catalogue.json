@@ -716,7 +716,7 @@
         },
         {
           "name": "granted",
-          "type": "string",
+          "type": "boolean",
           "required": false,
           "description": "`true` keeps the published courses an active grant opens to the caller, directly or through a bundle. `false` keeps the others the caller can see."
         }
@@ -983,7 +983,7 @@
         },
         {
           "name": "granted",
-          "type": "string",
+          "type": "boolean",
           "required": false,
           "description": "`true` keeps the published downloads an active grant opens to the caller, directly or through a bundle. `false` keeps the others the caller can see."
         }
@@ -1459,7 +1459,7 @@
         },
         {
           "name": "attending",
-          "type": "string",
+          "type": "boolean",
           "required": false,
           "description": "`true` keeps the events an active grant opens to the caller, `false` the ones none does."
         }
@@ -2079,7 +2079,7 @@
       "fields": [
         {
           "name": "grantable",
-          "type": "string",
+          "type": "boolean",
           "required": false,
           "description": "`true` keeps the roles whose every permission the caller holds on the organization or on any content item: the roles the caller can put on an API key. Member, which holds no permission, is always kept."
         }
@@ -2277,7 +2277,7 @@
         },
         {
           "name": "team",
-          "type": "string",
+          "type": "boolean",
           "required": false,
           "description": "`true` keeps people who hold an org role other than Member or a role on any content item, or are invited to one. `false` keeps everyone else."
         },
@@ -2652,22 +2652,96 @@
     {
       "name": "list_automations",
       "title": "List workflows",
-      "description": "Every workflow of the organization, newest first, each with its triggers, ordered actions, filter and enabled state. Webhooks are not in this list; use list_webhooks. Needs automations:read.",
+      "description": "Page through the workflows of the organization, each with its triggers, ordered actions, filter and enabled state. Search the name, description, triggers and action types; filter by enabled and by trigger; sort by name, trigger, steps, createdAt or updatedAt, with - in front for descending; newest first by default. Webhooks are not in this list; use list_webhooks. Needs automations:read.",
       "group": "Workflows and webhooks",
       "kind": "read",
       "idempotent": true,
       "openWorld": false,
-      "fields": []
+      "fields": [
+        {
+          "name": "page",
+          "type": "integer",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "pageSize",
+          "type": "integer",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "search",
+          "type": "string",
+          "required": false,
+          "description": "Keeps workflows whose name, description, a trigger or the type of an action contains this text, ignoring case."
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "required": false,
+          "description": "`true` keeps enabled workflows, `false` disabled ones."
+        },
+        {
+          "name": "trigger",
+          "type": "string | string[]",
+          "required": false,
+          "description": "Keeps workflows with at least one of these triggers: an event type or a `schedule:` trigger. Repeat the parameter or separate the values with commas."
+        },
+        {
+          "name": "sort",
+          "type": "\"name\" | \"-name\" | \"trigger\" | \"-trigger\" | \"steps\" | \"-steps\" | \"createdAt\" | \"-createdAt\" | \"updatedAt\" | \"-updatedAt\"",
+          "required": false,
+          "description": "Sort key, with `-` in front for descending; `-createdAt` when absent. `name`: the name, ignoring case. `trigger`: the first trigger, ignoring case. `steps`: how many actions. `createdAt` and `updatedAt`: that time."
+        }
+      ]
     },
     {
       "name": "list_webhooks",
       "title": "List webhooks",
-      "description": "Every webhook of the organization, newest first, each with its URL, subscribed events, description and enabled state. Signing secrets are not included. Needs automations:read.",
+      "description": "Page through the webhooks of the organization, each with its URL, subscribed events, description and enabled state. Search the URL, description and events; filter by enabled and by event; sort by url, events, createdAt or updatedAt, with - in front for descending; newest first by default. Signing secrets are not included. Needs automations:read.",
       "group": "Workflows and webhooks",
       "kind": "read",
       "idempotent": true,
       "openWorld": false,
-      "fields": []
+      "fields": [
+        {
+          "name": "page",
+          "type": "integer",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "pageSize",
+          "type": "integer",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "search",
+          "type": "string",
+          "required": false,
+          "description": "Keeps webhooks whose URL, description or a subscribed event contains this text, ignoring case."
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "required": false,
+          "description": "`true` keeps enabled webhooks, `false` disabled ones."
+        },
+        {
+          "name": "event",
+          "type": "string | string[]",
+          "required": false,
+          "description": "Keeps webhooks subscribed to at least one of these event types. Repeat the parameter or separate the values with commas."
+        },
+        {
+          "name": "sort",
+          "type": "\"url\" | \"-url\" | \"events\" | \"-events\" | \"createdAt\" | \"-createdAt\" | \"updatedAt\" | \"-updatedAt\"",
+          "required": false,
+          "description": "Sort key, with `-` in front for descending; `-createdAt` when absent. `url`: the URL, ignoring case. `events`: how many events it is subscribed to. `createdAt` and `updatedAt`: that time."
+        }
+      ]
     },
     {
       "name": "get_webhook",
@@ -2960,7 +3034,7 @@
         },
         {
           "name": "flagged",
-          "type": "string",
+          "type": "boolean",
           "required": false,
           "description": "`true` keeps comments with at least one open flag, `false` keeps comments with none."
         },
@@ -3125,7 +3199,7 @@
     {
       "name": "list_communities",
       "title": "List communities",
-      "description": "Search and page through the communities the caller sees: every community they hold communities:read or communities:moderate on, drafts included, and the published communities a grant opens to them. Each row has the status, the direct-message and digest settings, the member count, the space count and whether the caller is a member. Filter by status, search by title or description. Sort by title, slug, status, createdAt or updatedAt, with - in front for descending; -createdAt by default.",
+      "description": "Search and page through the communities the caller sees: every community they hold communities:read on, drafts included, and the published communities a grant opens to them. communities:moderate counts only inside a community the caller is a member of. Each row has the status, the direct-message and digest settings, the member count, the space count and whether the caller is a member. Filter by status, search by title or description. Sort by title, slug, status, createdAt or updatedAt, with - in front for descending; -createdAt by default.",
       "group": "Communities",
       "kind": "read",
       "idempotent": true,
@@ -3159,7 +3233,7 @@
           "name": "status",
           "type": "\"draft\" | \"published\"",
           "required": false,
-          "description": "Keeps communities with this status. A draft is only ever returned to a caller who holds `communities:read` or `communities:moderate` on it."
+          "description": "Keeps communities with this status. A draft is only ever returned to a caller who holds `communities:read` on it."
         }
       ]
     },
@@ -3645,7 +3719,7 @@
         },
         {
           "name": "team",
-          "type": "string",
+          "type": "boolean",
           "required": false,
           "description": "`true` keeps the people shown as team in the community. `false` keeps everyone else."
         },
@@ -3666,7 +3740,7 @@
     {
       "name": "list_space_members",
       "title": "List space members",
-      "description": "Page through the placements of a space: each with its status (requested, invited, active or revoked), source, dates and the person joined in, and counts per status. A holder of communities:moderate on the community sees every placement; anyone else who can open the space sees active members only. People who open every space through their role are not listed. Filter by status, search by name (and email with people:read), sort by createdAt, updatedAt or name, with - in front for descending.",
+      "description": "Page through the placements of a space: each with its status (requested, invited, active or revoked), source, dates and the person joined in, and counts per status. A member of the community who holds communities:moderate on it sees every placement; anyone else who can open the space sees active members only. People who open every space through their role are not listed. Filter by status, search by name (and email with people:read), sort by createdAt, updatedAt or name, with - in front for descending.",
       "group": "Community members",
       "kind": "read",
       "idempotent": true,
@@ -3955,7 +4029,7 @@
         },
         {
           "name": "bookmarked",
-          "type": "string",
+          "type": "boolean",
           "required": false,
           "description": "`true` keeps the posts the caller bookmarked, `false` the ones they did not. Omit for both."
         },
@@ -3967,7 +4041,7 @@
         },
         {
           "name": "flagged",
-          "type": "string",
+          "type": "boolean",
           "required": false,
           "description": "`true` keeps the posts with at least one open flag, `false` the ones with none. Requires `communities:moderate` on the community; 403 otherwise."
         }
@@ -4067,7 +4141,7 @@
     {
       "name": "dismiss_message_flags",
       "title": "Dismiss message flags",
-      "description": "Resolve every open flag on a chat message as dismissed and leave the message up. Needs communities:moderate on the message's community. Returns the message as the chats read it afterwards, with its open flags.",
+      "description": "Resolve every open flag on a chat message as dismissed and leave the message up. Needs communities:moderate on the message's community. Returns the message as it reads afterwards, which a moderator can read without being in the chat; its flags list is empty.",
       "group": "Community moderation",
       "kind": "write",
       "idempotent": true,

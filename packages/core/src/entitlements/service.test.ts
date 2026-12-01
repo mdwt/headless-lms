@@ -579,12 +579,12 @@ describe('community access', () => {
 
   it('refuses a space to someone the repository does not know', async () => {
     const { svc } = build(fakeRepo({ listGrantTargets: vi.fn().mockResolvedValue([]) }));
-    await expect(svc.canOpenSpace('spc_1', student)).resolves.toBe(false);
+    await expect(svc.canOpenSpace('cmy_1', 'spc_1', student)).resolves.toBe(false);
   });
 
   it('reads the space in the organization of the actor', async () => {
     const { svc, content } = build();
-    await svc.canOpenSpace('spc_1', student);
+    await svc.canOpenSpace('cmy_1', 'spc_1', student);
     expect(content.lookupSpace).toHaveBeenCalledWith('org-1', 'spc_1');
   });
 
@@ -607,9 +607,9 @@ describe('community access', () => {
         lookupSpaces: vi.fn().mockResolvedValue([open, joined, hidden]),
       }),
     );
-    await expect(svc.canOpenSpace('spc_open', student)).resolves.toBe(true);
-    await expect(svc.canOpenSpace('spc_joined', student)).resolves.toBe(true);
-    await expect(svc.canOpenSpace('spc_hidden', student)).resolves.toBe(false);
+    await expect(svc.canOpenSpace('cmy_1', 'spc_open', student)).resolves.toBe(true);
+    await expect(svc.canOpenSpace('cmy_1', 'spc_joined', student)).resolves.toBe(true);
+    await expect(svc.canOpenSpace('cmy_1', 'spc_hidden', student)).resolves.toBe(false);
     await expect(svc.openSpaceIds('cmy_1', student)).resolves.toEqual(['spc_open', 'spc_joined']);
   });
 
@@ -619,19 +619,20 @@ describe('community access', () => {
       fakeRepo(),
       fakeContent({ lookupSpaces: vi.fn().mockResolvedValue([SPACE, hidden]) }),
     );
-    await expect(svc.canOpenSpace('spc_1', moderator)).resolves.toBe(true);
+    await expect(svc.canOpenSpace('cmy_1', 'spc_1', moderator)).resolves.toBe(true);
     await expect(svc.openSpaceIds('cmy_1', moderator)).resolves.toEqual(['spc_1', 'spc_hidden']);
   });
 
   it('refuses a moderator who holds no grant', async () => {
     const { svc } = build(fakeRepo({ hasCommunityAccess: vi.fn().mockResolvedValue(false) }));
-    await expect(svc.canOpenSpace('spc_1', moderator)).resolves.toBe(false);
+    await expect(svc.canOpenSpace('cmy_1', 'spc_1', moderator)).resolves.toBe(false);
     await expect(svc.openSpaceIds('cmy_1', moderator)).resolves.toEqual([]);
   });
 
   it('lets a holder of communities:read open every space without a grant or a place', async () => {
     const { svc } = build(fakeRepo({ hasCommunityAccess: vi.fn().mockResolvedValue(false) }));
-    await expect(svc.canOpenSpace('spc_1', owner)).resolves.toBe(true);
+    await expect(svc.canOpenSpace('cmy_1', 'spc_1', owner)).resolves.toBe(true);
+    await expect(svc.canOpenSpace('cmy_other', 'spc_1', owner)).resolves.toBe(false);
     await expect(svc.openSpaceIds('cmy_1', owner)).resolves.toEqual(['spc_1']);
   });
 });
@@ -1163,7 +1164,7 @@ describe('open spaces', () => {
       findSpaceMember: vi.fn().mockResolvedValue({ ...MEMBER, status: 'revoked' }),
     });
     const { svc } = build(repo, fakeContent({ lookupSpace: vi.fn().mockResolvedValue(open) }));
-    await expect(svc.canOpenSpace('spc_1', student)).resolves.toBe(true);
+    await expect(svc.canOpenSpace('cmy_1', 'spc_1', student)).resolves.toBe(true);
   });
 });
 

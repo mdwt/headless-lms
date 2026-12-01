@@ -4,7 +4,11 @@
 // by @headless-lms/core/schemas; route-local schemas define endpoint-only
 // concerns such as params and pagination envelopes.
 import { z } from 'zod';
-import type { AutomationRunsQuery as DomainAutomationRunsQuery } from '@headless-lms/core/types';
+import type {
+  AutomationRunsQuery as DomainAutomationRunsQuery,
+  AutomationsQuery as DomainAutomationsQuery,
+  WebhooksQuery as DomainWebhooksQuery,
+} from '@headless-lms/core/types';
 import {
   automationActionSchema,
   automationDetailSchema,
@@ -13,6 +17,7 @@ import {
   automationRunListItemSchema,
   automationRunSortSchema,
   automationRunStatusSchema,
+  automationSortSchema,
   automationTriggerSchema,
   availableActionSchema,
   availableTriggersSchema,
@@ -24,8 +29,9 @@ import {
   webhookDetailSchema,
   webhookListItemSchema,
   webhookSecretSchema,
+  webhookSortSchema,
 } from '@headless-lms/core/schemas';
-import { PageQuery, paginated, type Matches } from './shared.js';
+import { PageQuery, manyOf, paginated, queryBoolean, type Matches } from './shared.js';
 
 /** One step of an automation: which action, and its input per that action's inputSchema. */
 export const AutomationAction = automationActionSchema;
@@ -38,7 +44,36 @@ export type AutomationTrigger = z.infer<typeof AutomationTrigger>;
 export const AutomationListItem = automationListItemSchema;
 export type AutomationListItem = z.infer<typeof AutomationListItem>;
 
-export const AutomationList = z.array(AutomationListItem);
+export const AutomationsQuery = z.object({
+  page: PageQuery.shape.page,
+  pageSize: PageQuery.shape.pageSize,
+  search: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .describe(
+      'Keeps workflows whose name, description, a trigger or the type of an action contains this text, ignoring case.',
+    ),
+  enabled: queryBoolean()
+    .optional()
+    .describe('`true` keeps enabled workflows, `false` disabled ones.'),
+  trigger: manyOf(automationTriggerSchema)
+    .optional()
+    .describe(
+      'Keeps workflows with at least one of these triggers: an event type or a `schedule:` trigger. Repeat the parameter or separate the values with commas.',
+    ),
+  sort: automationSortSchema
+    .optional()
+    .describe(
+      'Sort key, with `-` in front for descending; `-createdAt` when absent. `name`: the name, ignoring case. `trigger`: the first trigger, ignoring case. `steps`: how many actions. `createdAt` and `updatedAt`: that time.',
+    ),
+});
+export type AutomationsQuery = z.infer<typeof AutomationsQuery>;
+type _AutomationsQueryMatches = Matches<DomainAutomationsQuery, AutomationsQuery>;
+
+export const AutomationsPage = paginated(AutomationListItem);
+export type AutomationsPage = z.infer<typeof AutomationsPage>;
 
 export const AutomationDetail = automationDetailSchema;
 export type AutomationDetail = z.infer<typeof AutomationDetail>;
@@ -99,7 +134,36 @@ export type AutomationRunsPage = z.infer<typeof AutomationRunsPage>;
 export const WebhookListItem = webhookListItemSchema;
 export type WebhookListItem = z.infer<typeof WebhookListItem>;
 
-export const WebhookList = z.array(WebhookListItem);
+export const WebhooksQuery = z.object({
+  page: PageQuery.shape.page,
+  pageSize: PageQuery.shape.pageSize,
+  search: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .describe(
+      'Keeps webhooks whose URL, description or a subscribed event contains this text, ignoring case.',
+    ),
+  enabled: queryBoolean()
+    .optional()
+    .describe('`true` keeps enabled webhooks, `false` disabled ones.'),
+  event: manyOf(automationTriggerSchema)
+    .optional()
+    .describe(
+      'Keeps webhooks subscribed to at least one of these event types. Repeat the parameter or separate the values with commas.',
+    ),
+  sort: webhookSortSchema
+    .optional()
+    .describe(
+      'Sort key, with `-` in front for descending; `-createdAt` when absent. `url`: the URL, ignoring case. `events`: how many events it is subscribed to. `createdAt` and `updatedAt`: that time.',
+    ),
+});
+export type WebhooksQuery = z.infer<typeof WebhooksQuery>;
+type _WebhooksQueryMatches = Matches<DomainWebhooksQuery, WebhooksQuery>;
+
+export const WebhooksPage = paginated(WebhookListItem);
+export type WebhooksPage = z.infer<typeof WebhooksPage>;
 
 export const WebhookDetail = webhookDetailSchema;
 export type WebhookDetail = z.infer<typeof WebhookDetail>;

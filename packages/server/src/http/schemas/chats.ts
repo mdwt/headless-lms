@@ -16,7 +16,7 @@ import {
   messageFlagSchema,
   messageListItemSchema,
 } from '@headless-lms/core/schemas';
-import { PageQuery, paginated, type Matches } from './shared.js';
+import { PageQuery, paginated, queryBoolean, type Matches } from './shared.js';
 
 export const ChatListItem = chatListItemSchema;
 export type ChatListItem = z.infer<typeof ChatListItem>;
@@ -29,8 +29,7 @@ export type ChatsPage = z.infer<typeof ChatsPage>;
 type _ChatsPageMatches = Matches<DomainChatsPage, ChatsPage>;
 
 export const ChatsQuery = PageQuery.extend({
-  requests: z
-    .stringbool()
+  requests: queryBoolean()
     .optional()
     .describe(
       '`true` for only the pending message requests to you, `false` for every other chat. Omit it for all of them.',

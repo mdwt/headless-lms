@@ -44,7 +44,7 @@ interface JsonSchemaProperty {
  *  integration's listing action, or explain why that's not possible. */
 export interface RemoteOptionsSource {
   /** Invoke the named action on the integration's connection. */
-  load?: (action: string) => Promise<Record<string, unknown>>;
+  load?: (action: string) => Promise<unknown>;
   /** Shown instead of the select when there is no active connection (or the load fails). */
   unavailable?: ReactNode;
 }
@@ -52,6 +52,10 @@ export interface RemoteOptionsSource {
 interface JsonSchemaObject {
   properties?: Record<string, JsonSchemaProperty>;
   required?: string[];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** "botToken" → "Bot token", "statementDescriptor" → "Statement descriptor". */
@@ -209,7 +213,7 @@ function RemoteOptionsSelect({
     load(action)
       .then((output) => {
         if (!alive) return;
-        const rows = output[items];
+        const rows = isRecord(output) ? output[items] : undefined;
         const options = Array.isArray(rows)
           ? rows
               .map((row) => ({

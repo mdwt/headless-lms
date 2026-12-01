@@ -136,9 +136,12 @@ const container = {
         getOrgNotificationCategories: organizationsQueryAccess.getOrgNotificationCategories,
       } as typeof organizationsQueryAccess,
     ),
-    content: guardQueries(contentPort as unknown as ContentQueries, {
-      getCommunityNotificationCategories: contentQueryAccess.getCommunityNotificationCategories,
-    } as typeof contentQueryAccess),
+    content: guardQueries(
+      contentPort as unknown as ContentQueries,
+      {
+        getCommunityNotificationCategories: contentQueryAccess.getCommunityNotificationCategories,
+      } as typeof contentQueryAccess,
+    ),
   },
 } as unknown as Container;
 

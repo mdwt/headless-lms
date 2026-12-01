@@ -500,11 +500,7 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     return saved;
   }
 
-  async setReaction(
-    messageId: string,
-    emoji: ReactionEmoji | null,
-    actor: Actor,
-  ): Promise<void> {
+  async setReaction(messageId: string, emoji: ReactionEmoji | null, actor: Actor): Promise<void> {
     const orgId = actor.orgId;
     const message = await this.mustMessage(this.repo, orgId, messageId);
     await this.requireActor(actor, message.communityId);
@@ -590,9 +586,18 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     await this.requireSettings(orgId, communityId);
     await this.requireActor(actor, communityId);
     await this.requirePerson(orgId, communityId, orgUserId);
-    await this.uow.run(async ({ discussion }) => {
+    await this.uow.run(async ({ discussion, outbox }) => {
       await discussion.lockDirectPair(orgId, communityId, actor.id, orgUserId);
-      await discussion.blockMember(orgId, communityId, actor.id, orgUserId);
+      if (!(await discussion.blockMember(orgId, communityId, actor.id, orgUserId))) {
+        return;
+      }
+      await outbox.append([
+        discussionEvents.memberBlocked.make({
+          orgId,
+          data: { communityId, orgUserId: actor.id, blockedOrgUserId: orgUserId },
+          metadata: this.meta(actor),
+        }),
+      ]);
     });
     this.logger.info('user blocked', { orgId, communityId, actorId: actor.id });
   }
@@ -604,9 +609,18 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     }
     await this.requireSettings(orgId, communityId);
     await this.requireActor(actor, communityId);
-    await this.uow.run(async ({ discussion }) => {
+    await this.uow.run(async ({ discussion, outbox }) => {
       await discussion.lockDirectPair(orgId, communityId, actor.id, orgUserId);
-      await discussion.unblockMember(orgId, communityId, actor.id, orgUserId);
+      if (!(await discussion.unblockMember(orgId, communityId, actor.id, orgUserId))) {
+        return;
+      }
+      await outbox.append([
+        discussionEvents.memberUnblocked.make({
+          orgId,
+          data: { communityId, orgUserId: actor.id, blockedOrgUserId: orgUserId },
+          metadata: this.meta(actor),
+        }),
+      ]);
     });
     this.logger.info('user unblocked', { orgId, communityId, actorId: actor.id });
   }
@@ -660,10 +674,30 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     const message = await this.mustMessage(this.repo, orgId, messageId);
     this.requireModerator(actor, message.communityId, 'resolve message flags');
     await this.requireActor(actor, message.communityId);
-    await this.repo.resolveMessageFlags(orgId, messageId, {
-      resolvedAt: new Date(),
-      resolvedBy: actor.id,
-      resolution,
+    const resolvedAt = new Date();
+    await this.uow.run(async ({ discussion, outbox }) => {
+      const resolved = await discussion.resolveMessageFlags(orgId, messageId, {
+        resolvedAt,
+        resolvedBy: actor.id,
+        resolution,
+      });
+      if (resolved === 0) {
+        return;
+      }
+      await outbox.append([
+        discussionEvents.messageFlagsResolved.make({
+          orgId,
+          data: {
+            messageId,
+            chatId: message.chatId,
+            communityId: message.communityId,
+            resolution,
+            resolvedBy: actor.id,
+            resolvedAt,
+          },
+          metadata: this.meta(actor),
+        }),
+      ]);
     });
     this.logger.info('message flags resolved', {
       orgId,

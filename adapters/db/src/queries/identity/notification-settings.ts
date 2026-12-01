@@ -83,7 +83,7 @@ export async function getCommunityNotificationSettings(
 ): Promise<CommunityNotificationSettings> {
   const org = sql`${scope.orgId}`;
   const viewer = sql`${scope.viewerId}`;
-  const standing = standingOf(scope.communities);
+  const standing = standingOf(scope.communities, scope);
   const result = await db.execute<CommunitySettingsRecord>(sql`
     select st.value -> 'notificationCategories' as categories,
       st.value -> 'digest' as digest,

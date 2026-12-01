@@ -17,7 +17,14 @@ import {
   postsSortSchema,
 } from '@headless-lms/core/schemas';
 import { CommentView } from './discussion.js';
-import { DateTimeInput, PageQuery, manyOf, paginated, type Matches } from './shared.js';
+import {
+  DateTimeInput,
+  PageQuery,
+  manyOf,
+  paginated,
+  queryBoolean,
+  type Matches,
+} from './shared.js';
 
 export const PostListItem = postListItemSchema;
 export type PostListItem = z.infer<typeof PostListItem>;
@@ -51,8 +58,7 @@ export const PostsQuery = PageQuery.extend({
     .describe(
       "Keeps the posts by one person: `me` for the caller, or an org user id. With `me` the list holds the caller's drafts, scheduled, pending and removed posts as well as the published ones.",
     ),
-  bookmarked: z
-    .stringbool()
+  bookmarked: queryBoolean()
     .optional()
     .describe(
       '`true` keeps the posts the caller bookmarked, `false` the ones they did not. Omit for both.',
@@ -62,8 +68,7 @@ export const PostsQuery = PageQuery.extend({
     .describe(
       'Keeps the posts in one of these statuses. Repeat the parameter or separate the values with commas. Omit for every status the caller may see. `published` is open to every reader of the space; `pending` and `removed` to the author and to holders of `communities:moderate` on the community; `draft` and `scheduled` to the author only. A status the caller may not see keeps no post of other people.',
     ),
-  flagged: z
-    .stringbool()
+  flagged: queryBoolean()
     .optional()
     .describe(
       '`true` keeps the posts with at least one open flag, `false` the ones with none. Requires `communities:moderate` on the community; 403 otherwise.',

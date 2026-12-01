@@ -436,7 +436,6 @@ export async function buildContainer(
     uow: identityUoW,
     mailer,
     images: assets,
-    fileUrls,
     sessions: () => {
       if (!orgAdminRef.current) {
         throw new Error('sessions not initialised');
@@ -760,7 +759,7 @@ export async function buildContainer(
     ),
     progress: guardQueries<ProgressQueries>(new DrizzleProgressQueries(db), progressQueryAccess),
     reporting: guardQueries<ReportingQueries>(
-      new DrizzleReportingQueries(db),
+      new DrizzleReportingQueries(db, { roles: orgRoleSet(options?.roles) }),
       reportingQueryAccess,
     ),
   };

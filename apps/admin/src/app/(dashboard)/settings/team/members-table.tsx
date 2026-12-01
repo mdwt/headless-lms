@@ -60,8 +60,14 @@ function MembersTableInner({
 
   const [isPending, startTransition] = useTransition();
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [invitee, setInvitee] = useState<{ email: string; roleKey?: string }>({ email: "" });
   const [removeTarget, setRemoveTarget] = useState<Person | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Person | null>(null);
+
+  const openInvite = useCallback(() => {
+    setInvitee({ email: "" });
+    setInviteOpen(true);
+  }, []);
 
   const orgRoles = useMemo(() => givableOrgRoles(roles), [roles]);
   const teamKeys = useMemo(() => teamRoleKeys(roles), [roles]);
@@ -123,11 +129,15 @@ function MembersTableInner({
     const member = removeTarget;
     startTransition(async () => {
       try {
-        await removePersonAction(member.id);
+        const refusal = await removePersonAction(member.id);
+        if (refusal) {
+          toast.error("Couldn't remove member", { description: refusal.refused });
+          return;
+        }
         toast.success("Member removed");
         setRemoveTarget(null);
-      } catch (e) {
-        toast.error("Couldn't remove member", { description: (e as Error).message });
+      } catch {
+        toast.error("Couldn't remove member", { description: UNREACHABLE });
       }
     });
   }, [removeTarget]);
@@ -145,6 +155,10 @@ function MembersTableInner({
         onChangeRole,
         onResend,
         onCancelInvite: setCancelTarget,
+        onInviteAgain: (member: Person) => {
+          setInvitee({ email: member.email ?? "", roleKey: member.orgRole.key });
+          setInviteOpen(true);
+        },
       }),
     [canSetRole, canWrite, canRemove, user.email, orgRoles, teamKeys, onChangeRole, onResend],
   );
@@ -176,7 +190,7 @@ function MembersTableInner({
         ]}
         toolbarActions={
           canInvite ? (
-            <Button variant="primary" size="sm" onClick={() => setInviteOpen(true)}>
+            <Button variant="primary" size="sm" onClick={() => openInvite()}>
               <UserPlus />
               Invite member
             </Button>
@@ -186,7 +200,7 @@ function MembersTableInner({
         emptyDescription="Invite teammates to help manage courses and students."
         emptyAction={
           canInvite ? (
-            <Button variant="primary" onClick={() => setInviteOpen(true)}>
+            <Button variant="primary" onClick={() => openInvite()}>
               <UserPlus />
               Invite member
             </Button>
@@ -195,7 +209,13 @@ function MembersTableInner({
       />
 
       {canInvite ? (
-        <InviteDialog open={inviteOpen} onOpenChange={setInviteOpen} roles={orgRoles} />
+        <InviteDialog
+          open={inviteOpen}
+          onOpenChange={setInviteOpen}
+          roles={orgRoles}
+          email={invitee.email}
+          roleKey={invitee.roleKey}
+        />
       ) : null}
 
       <ConfirmDialog

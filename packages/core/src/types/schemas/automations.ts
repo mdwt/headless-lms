@@ -143,6 +143,56 @@ export const automationRunsQuerySchema = z
   .strict();
 export type AutomationRunsQuery = z.infer<typeof automationRunsQuerySchema>;
 
+export const automationSortSchema = z.enum([
+  'name',
+  '-name',
+  'trigger',
+  '-trigger',
+  'steps',
+  '-steps',
+  'createdAt',
+  '-createdAt',
+  'updatedAt',
+  '-updatedAt',
+]);
+export type AutomationSort = z.infer<typeof automationSortSchema>;
+
+export const automationsQuerySchema = z
+  .object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    search: z.string().optional(),
+    enabled: z.boolean().optional(),
+    trigger: z.array(automationTriggerSchema).optional(),
+    sort: automationSortSchema.optional(),
+  })
+  .strict();
+export type AutomationsQuery = z.infer<typeof automationsQuerySchema>;
+
+export const webhookSortSchema = z.enum([
+  'url',
+  '-url',
+  'events',
+  '-events',
+  'createdAt',
+  '-createdAt',
+  'updatedAt',
+  '-updatedAt',
+]);
+export type WebhookSort = z.infer<typeof webhookSortSchema>;
+
+export const webhooksQuerySchema = z
+  .object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    search: z.string().optional(),
+    enabled: z.boolean().optional(),
+    event: z.array(automationTriggerSchema).optional(),
+    sort: webhookSortSchema.optional(),
+  })
+  .strict();
+export type WebhooksQuery = z.infer<typeof webhooksQuerySchema>;
+
 export const automationActionResultSchema = z
   .object({
     index: z.number().int().min(0),
@@ -242,10 +292,22 @@ export type AutomationRunDetail = z.infer<typeof automationRunDetailSchema>;
 
 export const availableActionSchema = z
   .object({
-    type: z.string().trim().min(1),
-    description: z.string(),
-    inputSchema: jsonRecordSchema,
-    source: z.string(),
+    type: z
+      .string()
+      .trim()
+      .min(1)
+      .describe(
+        "The action type a workflow step names, such as `sendEmail`. An integration's actions are `integrationId.actionId`, such as `slack.postToChannel`.",
+      ),
+    description: z.string().describe('One line on what the action does.'),
+    inputSchema: jsonRecordSchema.describe(
+      "Free-form JSON: the JSON Schema of the step's `input`.",
+    ),
+    source: z
+      .string()
+      .describe(
+        '`system` for a built-in action, otherwise the id of the integration that adds it.',
+      ),
   })
   .strict();
 export type AvailableAction = z.infer<typeof availableActionSchema>;
@@ -253,16 +315,27 @@ export type AvailableActions = AvailableAction[];
 
 export const availableTriggersSchema = z
   .object({
-    triggers: z.array(
-      z
-        .object({
-          type: z.string().trim().min(1),
-          label: z.string().min(1),
-          category: z.string().min(1),
-          description: z.string(),
-        })
-        .strict(),
-    ),
+    triggers: z
+      .array(
+        z
+          .object({
+            type: z
+              .string()
+              .trim()
+              .min(1)
+              .describe(
+                'The event type a workflow or webhook names, such as `entitlement.created`.',
+              ),
+            label: z.string().min(1).describe('A short name for the event.'),
+            category: z
+              .string()
+              .min(1)
+              .describe('The group the event is listed under, such as `Access` or `Discussion`.'),
+            description: z.string().describe('What happened when the event fires.'),
+          })
+          .strict(),
+      )
+      .describe('Every event with a public form, grouped by category in catalog order.'),
   })
   .strict();
 export type AvailableTriggers = z.infer<typeof availableTriggersSchema>;

@@ -7,6 +7,7 @@ import { RowActions } from "@/components/data-table/row-actions";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { NameAvatar } from "@/components/ui/avatar";
 import { personLines, relativeTime } from "@/lib/format";
+import { inviteState } from "@/lib/invite-state";
 import { ItemRoleBadges } from "@/components/status-badge";
 import type { Person } from "@/lib/api/types";
 
@@ -21,11 +22,13 @@ export function studentColumns({
   onView,
   onSetRole,
   onResend,
+  onInvite,
   onRemove,
 }: {
   onView: (id: string) => void;
   onSetRole?: (student: Person) => void;
   onResend?: (student: Person) => void;
+  onInvite?: (student: Person) => void;
   onRemove?: (student: Person) => void;
 }): ColumnDef<Person, unknown>[] {
   return [
@@ -96,9 +99,14 @@ export function studentColumns({
             {onSetRole ? (
               <DropdownMenuItem onClick={() => onSetRole(row.original)}>Set role</DropdownMenuItem>
             ) : null}
-            {onResend && row.original.status === "invited" ? (
+            {onResend && inviteState(row.original) === "invited" ? (
               <DropdownMenuItem onClick={() => onResend(row.original)}>
                 Resend invite
+              </DropdownMenuItem>
+            ) : null}
+            {onInvite && inviteState(row.original) === "not_invited" && row.original.email ? (
+              <DropdownMenuItem onClick={() => onInvite(row.original)}>
+                Send invite
               </DropdownMenuItem>
             ) : null}
             {onRemove ? (

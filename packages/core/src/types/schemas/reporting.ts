@@ -22,7 +22,7 @@ export const communityAnalyticsSchema = z
   .object({
     communityId: idSchema,
     memberCount: count().describe(
-      'People an active grant opens the community to now, through a grant to it or to a bundle that holds it. Each person counts once. Someone who reads the community through a role and holds no grant is not counted.',
+      'The members of the community, as `listCommunityMembers` counts them: the people an active grant opens the published community to, directly or through a bundle, and the people who hold `communities:read` on it. Each person counts once.',
     ),
     activeMembers: count().describe(
       'People who wrote a post, a comment or a chat message in the community in the last 30 days, whatever its status now. Each person counts once.',
@@ -34,11 +34,11 @@ export const communityAnalyticsSchema = z
       "Flags ever raised on the community's posts, comments and chat messages, resolved or not.",
     ),
     flagsResolved: count().describe('Of those flags, the ones that are resolved.'),
-    grantsLapsed: count().describe(
-      'Grants that open the community, to it or to a bundle that holds it now, that are expired: not revoked and past `expiresAt`.',
+    lapsedGrantHolders: count().describe(
+      'People who had a grant that opens the community, to it or to a bundle that holds it now, expire in the last 30 days: not revoked, with `expiresAt` in that window and past. Each person counts once, however many of their grants expired.',
     ),
-    grantsRenewed: count().describe(
-      'People who hold such an expired grant and can open the community now through another, active grant. Each person counts once.',
+    renewedGrantHolders: count().describe(
+      'Of the people in `lapsedGrantHolders`, those who hold an active grant that opens the community now. Each person counts once.',
     ),
   })
   .strict();

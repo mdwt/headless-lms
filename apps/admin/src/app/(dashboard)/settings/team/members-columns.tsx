@@ -15,6 +15,7 @@ import { ItemRoleBadges, MemberStatusBadge, RoleBadge } from "@/components/statu
 import { ColumnHeader } from "@/components/data-table/column-header";
 import { RowActions } from "@/components/data-table/row-actions";
 import { fullName, personLines, relativeTime } from "@/lib/format";
+import { inviteState } from "@/lib/invite-state";
 import type { OrgRole, Person } from "@/lib/api/types";
 
 function RoleCell({
@@ -65,6 +66,7 @@ export function memberColumns({
   onChangeRole,
   onResend,
   onCancelInvite,
+  onInviteAgain,
 }: {
   canSetRole: boolean;
   canInvite: boolean;
@@ -78,6 +80,7 @@ export function memberColumns({
   onChangeRole: (member: Person, roleKey: string) => void;
   onResend: (member: Person) => void;
   onCancelInvite: (member: Person) => void;
+  onInviteAgain: (member: Person) => void;
 }): ColumnDef<Person, unknown>[] {
   const isSelf = (m: Person) => m.email?.toLowerCase() === currentUserEmail.toLowerCase();
   return [
@@ -130,7 +133,7 @@ export function memberColumns({
       id: "status",
       accessorKey: "status",
       header: ({ column }) => <ColumnHeader column={column} title="Status" />,
-      cell: ({ row }) => <MemberStatusBadge status={row.original.status} />,
+      cell: ({ row }) => <MemberStatusBadge state={inviteState(row.original)} />,
     },
     {
       id: "joinedAt",
@@ -144,7 +147,7 @@ export function memberColumns({
       header: ({ column }) => <ColumnHeader column={column} title="Invited" />,
       cell: ({ row }) => (
         <span className="text-ink-3">
-          {row.original.status === "invited" ? relativeTime(row.original.invitedAt) : "—"}
+          {inviteState(row.original) === "invited" ? relativeTime(row.original.invitedAt) : "—"}
         </span>
       ),
     },
@@ -156,9 +159,11 @@ export function memberColumns({
       meta: { align: "right" },
       cell: ({ row }) => {
         const m = row.original;
-        const invited = m.status === "invited" && canInvite;
+        const state = inviteState(m);
+        const invited = state === "invited" && canInvite;
+        const invitable = state === "not_invited" && canInvite && m.email !== null;
         const removable = canRemove && !m.isOwner && !isSelf(m);
-        if (!invited && !removable) return null;
+        if (!invited && !invitable && !removable) return null;
         return (
           <RowActions label={`Actions for ${fullName(m)}`}>
             {invited ? (
@@ -169,7 +174,10 @@ export function memberColumns({
                 </DropdownMenuItem>
               </>
             ) : null}
-            {invited && removable ? <DropdownMenuSeparator /> : null}
+            {invitable ? (
+              <DropdownMenuItem onSelect={() => onInviteAgain(m)}>Invite again</DropdownMenuItem>
+            ) : null}
+            {(invited || invitable) && removable ? <DropdownMenuSeparator /> : null}
             {removable ? (
               <DropdownMenuItem
                 variant="danger"

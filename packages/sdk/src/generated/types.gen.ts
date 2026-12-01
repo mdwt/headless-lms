@@ -335,7 +335,7 @@ export type ListRolesData = {
     /**
      * `true` keeps the roles whose every permission the caller holds on the organization or on any content item: the roles the caller can put on an API key. Member, which holds no permission, is always kept.
      */
-    grantable?: string;
+    grantable?: boolean;
   };
   url: "/api/organizations/roles";
 };
@@ -1277,7 +1277,7 @@ export type ListPeopleData = {
     /**
      * `true` keeps people who hold an org role other than Member or a role on any content item, or are invited to one. `false` keeps everyone else.
      */
-    team?: string;
+    team?: boolean;
     /**
      * The id of a course, download, community or event. Keeps people no active grant opens it to, directly or through a bundle.
      */
@@ -1357,11 +1357,11 @@ export type ListPeopleResponses = {
        */
       image: string | null;
       /**
-       * `invited` until the person accepts their invite, `active` from then on.
+       * `invited` until the person accepts an invite, `active` from then on. An invited person whose invite was cancelled stays `invited`, with `invitedAt` null, while they hold a grant or a role on a content item; they can join only on a new invite.
        */
       status: "invited" | "active";
       /**
-       * When the person joined the organization. Null for an invited person.
+       * When the person became active in the organization: when they accepted their invite, or when they were added already active. Null for an invited person.
        */
       joinedAt: string | null;
       /**
@@ -1591,11 +1591,11 @@ export type GetPersonResponses = {
      */
     image: string | null;
     /**
-     * `invited` until the person accepts their invite, `active` from then on.
+     * `invited` until the person accepts an invite, `active` from then on. An invited person whose invite was cancelled stays `invited`, with `invitedAt` null, while they hold a grant or a role on a content item; they can join only on a new invite.
      */
     status: "invited" | "active";
     /**
-     * When the person joined the organization. Null for an invited person.
+     * When the person became active in the organization: when they accepted their invite, or when they were added already active. Null for an invited person.
      */
     joinedAt: string | null;
     /**
@@ -1755,11 +1755,11 @@ export type SetOrgRoleResponses = {
      */
     image: string | null;
     /**
-     * `invited` until the person accepts their invite, `active` from then on.
+     * `invited` until the person accepts an invite, `active` from then on. An invited person whose invite was cancelled stays `invited`, with `invitedAt` null, while they hold a grant or a role on a content item; they can join only on a new invite.
      */
     status: "invited" | "active";
     /**
-     * When the person joined the organization. Null for an invited person.
+     * When the person became active in the organization: when they accepted their invite, or when they were added already active. Null for an invited person.
      */
     joinedAt: string | null;
     /**
@@ -1910,11 +1910,11 @@ export type UnassignRoleResponses = {
      */
     image: string | null;
     /**
-     * `invited` until the person accepts their invite, `active` from then on.
+     * `invited` until the person accepts an invite, `active` from then on. An invited person whose invite was cancelled stays `invited`, with `invitedAt` null, while they hold a grant or a role on a content item; they can join only on a new invite.
      */
     status: "invited" | "active";
     /**
-     * When the person joined the organization. Null for an invited person.
+     * When the person became active in the organization: when they accepted their invite, or when they were added already active. Null for an invited person.
      */
     joinedAt: string | null;
     /**
@@ -2075,11 +2075,11 @@ export type AssignRoleResponses = {
      */
     image: string | null;
     /**
-     * `invited` until the person accepts their invite, `active` from then on.
+     * `invited` until the person accepts an invite, `active` from then on. An invited person whose invite was cancelled stays `invited`, with `invitedAt` null, while they hold a grant or a role on a content item; they can join only on a new invite.
      */
     status: "invited" | "active";
     /**
-     * When the person joined the organization. Null for an invited person.
+     * When the person became active in the organization: when they accepted their invite, or when they were added already active. Null for an invited person.
      */
     joinedAt: string | null;
     /**
@@ -2353,11 +2353,11 @@ export type CreateInviteResponses = {
      */
     image: string | null;
     /**
-     * `invited` until the person accepts their invite, `active` from then on.
+     * `invited` until the person accepts an invite, `active` from then on. An invited person whose invite was cancelled stays `invited`, with `invitedAt` null, while they hold a grant or a role on a content item; they can join only on a new invite.
      */
     status: "invited" | "active";
     /**
-     * When the person joined the organization. Null for an invited person.
+     * When the person became active in the organization: when they accepted their invite, or when they were added already active. Null for an invited person.
      */
     joinedAt: string | null;
     /**
@@ -3671,7 +3671,7 @@ export type ListCoursesData = {
     /**
      * `true` keeps the published courses an active grant opens to the caller, directly or through a bundle. `false` keeps the others the caller can see.
      */
-    granted?: string;
+    granted?: boolean;
   };
   url: "/api/courses";
 };
@@ -4361,7 +4361,7 @@ export type ListCommunitiesData = {
       | "updatedAt"
       | "-updatedAt";
     /**
-     * Keeps communities with this status. A draft is only ever returned to a caller who holds `communities:read` or `communities:moderate` on it.
+     * Keeps communities with this status. A draft is only ever returned to a caller who holds `communities:read` on it.
      */
     status?: "draft" | "published";
   };
@@ -4425,7 +4425,7 @@ export type ListCommunitiesResponses = {
       slug: string;
       description: string;
       /**
-       * `draft`: only holders of `communities:read` or `communities:moderate` on it see it. `published`: its members see it
+       * `draft`: only holders of `communities:read` on it see it. `published`: its members see it
        */
       status: "draft" | "published";
       thumbnailAssetId: string | null;
@@ -4470,7 +4470,7 @@ export type ListCommunitiesResponses = {
        */
       spaceCount: number;
       /**
-       * Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. False for a caller who sees it only through `communities:moderate`
+       * Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. Only members see a community, so a returned community has it true
        */
       member: boolean;
     }>;
@@ -4562,7 +4562,7 @@ export type CreateCommunityResponses = {
     slug: string;
     description: string;
     /**
-     * `draft`: only holders of `communities:read` or `communities:moderate` on it see it. `published`: its members see it
+     * `draft`: only holders of `communities:read` on it see it. `published`: its members see it
      */
     status: "draft" | "published";
     thumbnailAssetId: string | null;
@@ -4607,7 +4607,7 @@ export type CreateCommunityResponses = {
      */
     spaceCount: number;
     /**
-     * Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. False for a caller who sees it only through `communities:moderate`
+     * Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. Only members see a community, so a returned community has it true
      */
     member: boolean;
   };
@@ -4756,7 +4756,7 @@ export type GetCommunityResponses = {
     slug: string;
     description: string;
     /**
-     * `draft`: only holders of `communities:read` or `communities:moderate` on it see it. `published`: its members see it
+     * `draft`: only holders of `communities:read` on it see it. `published`: its members see it
      */
     status: "draft" | "published";
     thumbnailAssetId: string | null;
@@ -4801,7 +4801,7 @@ export type GetCommunityResponses = {
      */
     spaceCount: number;
     /**
-     * Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. False for a caller who sees it only through `communities:moderate`
+     * Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. Only members see a community, so a returned community has it true
      */
     member: boolean;
   };
@@ -4934,7 +4934,7 @@ export type UpdateCommunityResponses = {
     slug: string;
     description: string;
     /**
-     * `draft`: only holders of `communities:read` or `communities:moderate` on it see it. `published`: its members see it
+     * `draft`: only holders of `communities:read` on it see it. `published`: its members see it
      */
     status: "draft" | "published";
     thumbnailAssetId: string | null;
@@ -4979,7 +4979,7 @@ export type UpdateCommunityResponses = {
      */
     spaceCount: number;
     /**
-     * Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. False for a caller who sees it only through `communities:moderate`
+     * Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. Only members see a community, so a returned community has it true
      */
     member: boolean;
   };
@@ -5397,7 +5397,7 @@ export type GetCommunityAnalyticsResponses = {
   200: {
     communityId: string;
     /**
-     * People an active grant opens the community to now, through a grant to it or to a bundle that holds it. Each person counts once. Someone who reads the community through a role and holds no grant is not counted.
+     * The members of the community, as `listCommunityMembers` counts them: the people an active grant opens the published community to, directly or through a bundle, and the people who hold `communities:read` on it. Each person counts once.
      */
     memberCount: number;
     /**
@@ -5417,13 +5417,13 @@ export type GetCommunityAnalyticsResponses = {
      */
     flagsResolved: number;
     /**
-     * Grants that open the community, to it or to a bundle that holds it now, that are expired: not revoked and past `expiresAt`.
+     * People who had a grant that opens the community, to it or to a bundle that holds it now, expire in the last 30 days: not revoked, with `expiresAt` in that window and past. Each person counts once, however many of their grants expired.
      */
-    grantsLapsed: number;
+    lapsedGrantHolders: number;
     /**
-     * People who hold such an expired grant and can open the community now through another, active grant. Each person counts once.
+     * Of the people in `lapsedGrantHolders`, those who hold an active grant that opens the community now. Each person counts once.
      */
-    grantsRenewed: number;
+    renewedGrantHolders: number;
   };
 };
 
@@ -5562,13 +5562,13 @@ export type ListSpacesResponses = {
       title: string;
     }>;
     /**
-     * For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
+     * For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
      */
     memberCount: number;
     /**
      * The status of the caller's place in the space. `requested`: they asked to join and no one has answered. `invited`: they may accept or refuse. `active`: they are a member of the space. `revoked`: their place was taken away or they left. Null when they hold no place
      */
-    standing: "requested" | "invited" | "active" | "revoked";
+    standing: "requested" | "invited" | "active" | "revoked" | null;
     /**
      * True when the caller cannot open the space: they are not a member of the community, or the space is `by_request` or `by_invite` and they neither hold an active place nor open every space
      */
@@ -5746,13 +5746,13 @@ export type CreateSpaceResponses = {
       title: string;
     }>;
     /**
-     * For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
+     * For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
      */
     memberCount: number;
     /**
      * The status of the caller's place in the space. `requested`: they asked to join and no one has answered. `invited`: they may accept or refuse. `active`: they are a member of the space. `revoked`: their place was taken away or they left. Null when they hold no place
      */
-    standing: "requested" | "invited" | "active" | "revoked";
+    standing: "requested" | "invited" | "active" | "revoked" | null;
     /**
      * True when the caller cannot open the space: they are not a member of the community, or the space is `by_request` or `by_invite` and they neither hold an active place nor open every space
      */
@@ -5921,13 +5921,13 @@ export type ReorderSpacesResponses = {
       title: string;
     }>;
     /**
-     * For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
+     * For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
      */
     memberCount: number;
     /**
      * The status of the caller's place in the space. `requested`: they asked to join and no one has answered. `invited`: they may accept or refuse. `active`: they are a member of the space. `revoked`: their place was taken away or they left. Null when they hold no place
      */
-    standing: "requested" | "invited" | "active" | "revoked";
+    standing: "requested" | "invited" | "active" | "revoked" | null;
     /**
      * True when the caller cannot open the space: they are not a member of the community, or the space is `by_request` or `by_invite` and they neither hold an active place nor open every space
      */
@@ -6153,13 +6153,13 @@ export type GetSpaceResponses = {
       title: string;
     }>;
     /**
-     * For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
+     * For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
      */
     memberCount: number;
     /**
      * The status of the caller's place in the space. `requested`: they asked to join and no one has answered. `invited`: they may accept or refuse. `active`: they are a member of the space. `revoked`: their place was taken away or they left. Null when they hold no place
      */
-    standing: "requested" | "invited" | "active" | "revoked";
+    standing: "requested" | "invited" | "active" | "revoked" | null;
     /**
      * True when the caller cannot open the space: they are not a member of the community, or the space is `by_request` or `by_invite` and they neither hold an active place nor open every space
      */
@@ -6355,13 +6355,13 @@ export type UpdateSpaceResponses = {
       title: string;
     }>;
     /**
-     * For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
+     * For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
      */
     memberCount: number;
     /**
      * The status of the caller's place in the space. `requested`: they asked to join and no one has answered. `invited`: they may accept or refuse. `active`: they are a member of the space. `revoked`: their place was taken away or they left. Null when they hold no place
      */
-    standing: "requested" | "invited" | "active" | "revoked";
+    standing: "requested" | "invited" | "active" | "revoked" | null;
     /**
      * True when the caller cannot open the space: they are not a member of the community, or the space is `by_request` or `by_invite` and they neither hold an active place nor open every space
      */
@@ -6537,13 +6537,13 @@ export type SetSpaceTopicsResponses = {
       title: string;
     }>;
     /**
-     * For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
+     * For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
      */
     memberCount: number;
     /**
      * The status of the caller's place in the space. `requested`: they asked to join and no one has answered. `invited`: they may accept or refuse. `active`: they are a member of the space. `revoked`: their place was taken away or they left. Null when they hold no place
      */
-    standing: "requested" | "invited" | "active" | "revoked";
+    standing: "requested" | "invited" | "active" | "revoked" | null;
     /**
      * True when the caller cannot open the space: they are not a member of the community, or the space is `by_request` or `by_invite` and they neither hold an active place nor open every space
      */
@@ -6566,6 +6566,86 @@ export type SetSpaceTopicsResponses = {
 };
 
 export type SetSpaceTopicsResponse = SetSpaceTopicsResponses[keyof SetSpaceTopicsResponses];
+
+export type SetSpaceSubscriptionData = {
+  body:
+    | {
+        state: "muted";
+        /**
+         * When the mute ends. Omit or null to mute until you change it
+         */
+        mutedUntil?: string | null;
+      }
+    | {
+        state: "none";
+      };
+  path: {
+    communityId: string;
+    spaceId: string;
+  };
+  query?: never;
+  url: "/api/communities/{communityId}/spaces/{spaceId}/subscription";
+};
+
+export type SetSpaceSubscriptionErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type SetSpaceSubscriptionError =
+  SetSpaceSubscriptionErrors[keyof SetSpaceSubscriptionErrors];
+
+export type SetSpaceSubscriptionResponses = {
+  /**
+   * Default Response
+   */
+  204: unknown;
+};
 
 export type AddSpaceLinkData = {
   body: {
@@ -6713,13 +6793,13 @@ export type AddSpaceLinkResponses = {
       title: string;
     }>;
     /**
-     * For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
+     * For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
      */
     memberCount: number;
     /**
      * The status of the caller's place in the space. `requested`: they asked to join and no one has answered. `invited`: they may accept or refuse. `active`: they are a member of the space. `revoked`: their place was taken away or they left. Null when they hold no place
      */
-    standing: "requested" | "invited" | "active" | "revoked";
+    standing: "requested" | "invited" | "active" | "revoked" | null;
     /**
      * True when the caller cannot open the space: they are not a member of the community, or the space is `by_request` or `by_invite` and they neither hold an active place nor open every space
      */
@@ -6877,13 +6957,13 @@ export type RemoveSpaceLinkResponses = {
       title: string;
     }>;
     /**
-     * For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
+     * For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
      */
     memberCount: number;
     /**
      * The status of the caller's place in the space. `requested`: they asked to join and no one has answered. `invited`: they may accept or refuse. `active`: they are a member of the space. `revoked`: their place was taken away or they left. Null when they hold no place
      */
-    standing: "requested" | "invited" | "active" | "revoked";
+    standing: "requested" | "invited" | "active" | "revoked" | null;
     /**
      * True when the caller cannot open the space: they are not a member of the community, or the space is `by_request` or `by_invite` and they neither hold an active place nor open every space
      */
@@ -7053,13 +7133,13 @@ export type ReorderSpaceLinksResponses = {
       title: string;
     }>;
     /**
-     * For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
+     * For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
      */
     memberCount: number;
     /**
      * The status of the caller's place in the space. `requested`: they asked to join and no one has answered. `invited`: they may accept or refuse. `active`: they are a member of the space. `revoked`: their place was taken away or they left. Null when they hold no place
      */
-    standing: "requested" | "invited" | "active" | "revoked";
+    standing: "requested" | "invited" | "active" | "revoked" | null;
     /**
      * True when the caller cannot open the space: they are not a member of the community, or the space is `by_request` or `by_invite` and they neither hold an active place nor open every space
      */
@@ -7103,7 +7183,7 @@ export type ListCommunityMembersData = {
     /**
      * `true` keeps the people shown as team in the community. `false` keeps everyone else.
      */
-    team?: string;
+    team?: boolean;
     /**
      * The id of a space. Keeps the people who can still be placed in it: they do not open every space, and they have no request, invitation or membership in it. A removed placement does not count.
      */
@@ -8519,7 +8599,7 @@ export type ListDownloadsData = {
     /**
      * `true` keeps the published downloads an active grant opens to the caller, directly or through a bundle. `false` keeps the others the caller can see.
      */
-    granted?: string;
+    granted?: boolean;
   };
   url: "/api/downloads";
 };
@@ -9807,7 +9887,7 @@ export type ListEventsData = {
     /**
      * `true` keeps the events an active grant opens to the caller, `false` the ones none does.
      */
-    attending?: string;
+    attending?: boolean;
   };
   url: "/api/events";
 };
@@ -12930,6 +13010,9 @@ export type GetMemberProfileResponses = {
      * The public URL of the profile photo. Null when `imageAssetId` is.
      */
     imageUrl: string | null;
+    /**
+     * Free-form JSON the client keeps on the profile. An empty object until something is saved.
+     */
     extra: JsonValue;
     /**
      * When the profile was first saved. Null before that.
@@ -12962,7 +13045,10 @@ export type UpdateMemberProfileData = {
      * A ready image you uploaded in this organization as a member upload (`requestUpload` with `source: member`); null clears the photo
      */
     imageAssetId?: string | null;
-    extra?: JsonValueInput;
+    /**
+     * Free-form JSON, at most 16 KB once serialized
+     */
+    extra?: JsonValueInput | null;
   };
   path?: never;
   query?: never;
@@ -13050,6 +13136,9 @@ export type UpdateMemberProfileResponses = {
      * The public URL of the profile photo. Null when `imageAssetId` is.
      */
     imageUrl: string | null;
+    /**
+     * Free-form JSON the client keeps on the profile. An empty object until something is saved.
+     */
     extra: JsonValue;
     /**
      * When the profile was first saved. Null before that.
@@ -13064,85 +13153,6 @@ export type UpdateMemberProfileResponses = {
 
 export type UpdateMemberProfileResponse =
   UpdateMemberProfileResponses[keyof UpdateMemberProfileResponses];
-
-export type SetSpaceSubscriptionData = {
-  body:
-    | {
-        state: "muted";
-        /**
-         * When the mute ends. Omit or null to mute until you change it
-         */
-        mutedUntil?: string | null;
-      }
-    | {
-        state: "none";
-      };
-  path: {
-    spaceId: string;
-  };
-  query?: never;
-  url: "/api/member/spaces/{spaceId}/subscription";
-};
-
-export type SetSpaceSubscriptionErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type SetSpaceSubscriptionError =
-  SetSpaceSubscriptionErrors[keyof SetSpaceSubscriptionErrors];
-
-export type SetSpaceSubscriptionResponses = {
-  /**
-   * Default Response
-   */
-  204: unknown;
-};
 
 export type ReportProgressData = {
   body: {
@@ -13361,7 +13371,7 @@ export type ListMemberNotificationsData = {
     /**
      * With `communityId`, `true` adds the org list (notifications in no community); not with `scope`
      */
-    includeOrg?: string;
+    includeOrg?: boolean;
     /**
      * One or more category keys, comma separated
      */
@@ -13377,7 +13387,7 @@ export type ListMemberNotificationsData = {
     /**
      * `true` for unread notifications only
      */
-    unread?: string;
+    unread?: boolean;
   };
   url: "/api/member/notifications";
 };
@@ -13975,7 +13985,7 @@ export type MarkAllMemberNotificationsReadData = {
     /**
      * With `communityId`, `true` adds the org list (notifications in no community); not with `scope`
      */
-    includeOrg?: string;
+    includeOrg?: boolean;
     /**
      * One or more category keys, comma separated
      */
@@ -13991,7 +14001,7 @@ export type MarkAllMemberNotificationsReadData = {
     /**
      * `true` for unread notifications only
      */
-    unread?: string;
+    unread?: boolean;
   };
   url: "/api/member/notifications/read";
 };
@@ -14714,7 +14724,7 @@ export type ListMemberDevicesResponses = {
     /**
      * The APNs environment of an `apns` device. Null for other providers and when not sent.
      */
-    environment: "production" | "sandbox";
+    environment: "production" | "sandbox" | null;
     /**
      * When the device last registered. A device not seen for 30 days receives no push until it registers again.
      */
@@ -14851,7 +14861,7 @@ export type RegisterMemberDeviceResponses = {
     /**
      * The APNs environment of an `apns` device. Null for other providers and when not sent.
      */
-    environment: "production" | "sandbox";
+    environment: "production" | "sandbox" | null;
     /**
      * When the device last registered. A device not seen for 30 days receives no push until it registers again.
      */
@@ -15013,7 +15023,7 @@ export type ListCommentsData = {
     /**
      * `true` keeps comments with at least one open flag, `false` keeps comments with none.
      */
-    flagged?: string;
+    flagged?: boolean;
     /**
      * Keeps comments on the activities of this course.
      */
@@ -20984,11 +20994,55 @@ export type RevokeEntitlementResponse =
 export type ListAutomationsData = {
   body?: never;
   path?: never;
-  query?: never;
+  query?: {
+    page?: number;
+    pageSize?: number;
+    /**
+     * Keeps workflows whose name, description, a trigger or the type of an action contains this text, ignoring case.
+     */
+    search?: string;
+    /**
+     * `true` keeps enabled workflows, `false` disabled ones.
+     */
+    enabled?: boolean;
+    /**
+     * Keeps workflows with at least one of these triggers: an event type or a `schedule:` trigger. Repeat the parameter or separate the values with commas.
+     */
+    trigger?: string | Array<string>;
+    /**
+     * Sort key, with `-` in front for descending; `-createdAt` when absent. `name`: the name, ignoring case. `trigger`: the first trigger, ignoring case. `steps`: how many actions. `createdAt` and `updatedAt`: that time.
+     */
+    sort?:
+      | "name"
+      | "-name"
+      | "trigger"
+      | "-trigger"
+      | "steps"
+      | "-steps"
+      | "createdAt"
+      | "-createdAt"
+      | "updatedAt"
+      | "-updatedAt";
+  };
   url: "/api/automations";
 };
 
 export type ListAutomationsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
   /**
    * Default Response
    */
@@ -21021,49 +21075,54 @@ export type ListAutomationsResponses = {
   /**
    * Default Response
    */
-  200: Array<{
-    /**
-     * The organization the workflow belongs to.
-     */
-    orgId: string;
-    id: string;
-    name: string;
-    /**
-     * Null when none was given.
-     */
-    description: string | null;
-    /**
-     * What starts the workflow: event types such as `entitlement.created`, and schedules written as `schedule:` followed by a cron expression.
-     */
-    triggers: Array<string>;
-    /**
-     * The steps of the workflow, run in this order.
-     */
-    actions: Array<{
+  200: {
+    rows: Array<{
       /**
-       * The action type: a built-in one such as `sendEmail`, or `<integrationId>.<actionId>` for an action of an integration.
+       * The organization the workflow belongs to.
        */
-      type: string;
+      orgId: string;
+      id: string;
+      name: string;
       /**
-       * Free-form JSON: the settings of this step, in the shape the input schema of its action type declares.
+       * Null when none was given.
        */
-      input: {
+      description: string | null;
+      /**
+       * What starts the workflow: event types such as `entitlement.created`, and schedules written as `schedule:` followed by a cron expression.
+       */
+      triggers: Array<string>;
+      /**
+       * The steps of the workflow, run in this order.
+       */
+      actions: Array<{
+        /**
+         * The action type: a built-in one such as `sendEmail`, or `<integrationId>.<actionId>` for an action of an integration.
+         */
+        type: string;
+        /**
+         * Free-form JSON: the settings of this step, in the shape the input schema of its action type declares.
+         */
+        input: {
+          [key: string]: JsonValue;
+        };
+      }>;
+      /**
+       * A disabled workflow starts no runs.
+       */
+      enabled: boolean;
+      /**
+       * Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null runs it for every event of its triggers.
+       */
+      filter: {
         [key: string]: JsonValue;
-      };
+      } | null;
+      createdAt: string;
+      updatedAt: string;
     }>;
-    /**
-     * A disabled workflow starts no runs.
-     */
-    enabled: boolean;
-    /**
-     * Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null runs it for every event of its triggers.
-     */
-    filter: {
-      [key: string]: JsonValue;
-    } | null;
-    createdAt: string;
-    updatedAt: string;
-  }>;
+    total: number;
+    page: number;
+    pageSize: number;
+  };
 };
 
 export type ListAutomationsResponse = ListAutomationsResponses[keyof ListAutomationsResponses];
@@ -21234,11 +21293,23 @@ export type ListAutomationActionsResponses = {
    * Default Response
    */
   200: Array<{
+    /**
+     * The action type a workflow step names, such as `sendEmail`. An integration's actions are `integrationId.actionId`, such as `slack.postToChannel`.
+     */
     type: string;
+    /**
+     * One line on what the action does.
+     */
     description: string;
+    /**
+     * Free-form JSON: the JSON Schema of the step's `input`.
+     */
     inputSchema: {
       [key: string]: JsonValue;
     };
+    /**
+     * `system` for a built-in action, otherwise the id of the integration that adds it.
+     */
     source: string;
   }>;
 };
@@ -21288,10 +21359,25 @@ export type ListAutomationTriggersResponses = {
    * Default Response
    */
   200: {
+    /**
+     * Every event with a public form, grouped by category in catalog order.
+     */
     triggers: Array<{
+      /**
+       * The event type a workflow or webhook names, such as `entitlement.created`.
+       */
       type: string;
+      /**
+       * A short name for the event.
+       */
       label: string;
+      /**
+       * The group the event is listed under, such as `Access` or `Discussion`.
+       */
       category: string;
+      /**
+       * What happened when the event fires.
+       */
       description: string;
     }>;
   };
@@ -21754,6 +21840,9 @@ export type ListAutomationRunsResponses = {
          * When the event happened.
          */
         occurredAt: string;
+        /**
+         * Free-form JSON: the fields a webhook delivery of this event type carries. Null when the event type has no public fields or the stored event does not fit them.
+         */
         data: JsonValue;
       };
       /**
@@ -21918,6 +22007,9 @@ export type RerunAutomationRunResponses = {
        * When the event happened.
        */
       occurredAt: string;
+      /**
+       * Free-form JSON: the fields a webhook delivery of this event type carries. Null when the event type has no public fields or the stored event does not fit them.
+       */
       data: JsonValue;
     };
     /**
@@ -21962,11 +22054,53 @@ export type RerunAutomationRunResponse =
 export type ListWebhooksData = {
   body?: never;
   path?: never;
-  query?: never;
+  query?: {
+    page?: number;
+    pageSize?: number;
+    /**
+     * Keeps webhooks whose URL, description or a subscribed event contains this text, ignoring case.
+     */
+    search?: string;
+    /**
+     * `true` keeps enabled webhooks, `false` disabled ones.
+     */
+    enabled?: boolean;
+    /**
+     * Keeps webhooks subscribed to at least one of these event types. Repeat the parameter or separate the values with commas.
+     */
+    event?: string | Array<string>;
+    /**
+     * Sort key, with `-` in front for descending; `-createdAt` when absent. `url`: the URL, ignoring case. `events`: how many events it is subscribed to. `createdAt` and `updatedAt`: that time.
+     */
+    sort?:
+      | "url"
+      | "-url"
+      | "events"
+      | "-events"
+      | "createdAt"
+      | "-createdAt"
+      | "updatedAt"
+      | "-updatedAt";
+  };
   url: "/api/automations/webhooks";
 };
 
 export type ListWebhooksErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
   /**
    * Default Response
    */
@@ -21999,34 +22133,39 @@ export type ListWebhooksResponses = {
   /**
    * Default Response
    */
-  200: Array<{
-    /**
-     * The organization the webhook belongs to.
-     */
-    orgId: string;
-    /**
-     * The webhook id. Its deliveries are the automation runs of this id.
-     */
-    id: string;
-    /**
-     * The address each subscribed event is POSTed to.
-     */
-    url: string;
-    /**
-     * The event types delivered to `url`, such as `entitlement.created`.
-     */
-    events: Array<string>;
-    /**
-     * Null when none was given.
-     */
-    description: string | null;
-    /**
-     * A disabled webhook receives no deliveries.
-     */
-    enabled: boolean;
-    createdAt: string;
-    updatedAt: string;
-  }>;
+  200: {
+    rows: Array<{
+      /**
+       * The organization the webhook belongs to.
+       */
+      orgId: string;
+      /**
+       * The webhook id. Its deliveries are the automation runs of this id.
+       */
+      id: string;
+      /**
+       * The address each subscribed event is POSTed to.
+       */
+      url: string;
+      /**
+       * The event types delivered to `url`, such as `entitlement.created`.
+       */
+      events: Array<string>;
+      /**
+       * Null when none was given.
+       */
+      description: string | null;
+      /**
+       * A disabled webhook receives no deliveries.
+       */
+      enabled: boolean;
+      createdAt: string;
+      updatedAt: string;
+    }>;
+    total: number;
+    page: number;
+    pageSize: number;
+  };
 };
 
 export type ListWebhooksResponse = ListWebhooksResponses[keyof ListWebhooksResponses];
@@ -23712,19 +23851,43 @@ export type ListAvailableIntegrationsResponses = {
    * Default Response
    */
   200: Array<{
+    /**
+     * The integration id, such as `slack`.
+     */
     id: string;
+    /**
+     * Free-form: the JSON Schema of the configuration a connection takes.
+     */
     configSchema: {
       [key: string]: unknown;
     };
+    /**
+     * Free-form: the JSON Schema of the secrets a connection needs, for rendering a form. Secrets are not checked against it.
+     */
     secretsSchema: {
       [key: string]: unknown;
     };
+    /**
+     * The actions a connection to the integration can be invoked with. May be empty.
+     */
     actions: Array<{
+      /**
+       * The action id within the integration, such as `postToChannel`.
+       */
       id: string;
+      /**
+       * One line on what invoking the action does.
+       */
       description: string;
+      /**
+       * Free-form: the JSON Schema of the input the action takes.
+       */
       inputSchema: {
         [key: string]: unknown;
       };
+      /**
+       * Free-form: the JSON Schema of the output the action resolves with.
+       */
       outputSchema: {
         [key: string]: unknown;
       };
@@ -24305,8 +24468,11 @@ export type ReconnectIntegrationResponse =
 
 export type InvokeConnectionActionData = {
   body: {
+    /**
+     * Free-form JSON: the input of the action, in the shape its input schema declares. Empty when absent.
+     */
     input?: {
-      [key: string]: unknown;
+      [key: string]: JsonValueInput;
     };
   };
   path: {
@@ -24383,9 +24549,10 @@ export type InvokeConnectionActionResponses = {
    * Default Response
    */
   200: {
-    output: {
-      [key: string]: unknown;
-    };
+    /**
+     * Free-form: whatever the action resolved with, in the shape its output schema declares.
+     */
+    output: unknown;
   };
 };
 
@@ -25085,7 +25252,7 @@ export type ListPostsData = {
     /**
      * `true` keeps the posts the caller bookmarked, `false` the ones they did not. Omit for both.
      */
-    bookmarked?: string;
+    bookmarked?: boolean;
     /**
      * Keeps the posts in one of these statuses. Repeat the parameter or separate the values with commas. Omit for every status the caller may see. `published` is open to every reader of the space; `pending` and `removed` to the author and to holders of `communities:moderate` on the community; `draft` and `scheduled` to the author only. A status the caller may not see keeps no post of other people.
      */
@@ -25093,7 +25260,7 @@ export type ListPostsData = {
     /**
      * `true` keeps the posts with at least one open flag, `false` the ones with none. Requires `communities:moderate` on the community; 403 otherwise.
      */
-    flagged?: string;
+    flagged?: boolean;
   };
   url: "/api/communities/{communityId}/posts";
 };
@@ -25225,6 +25392,9 @@ export type ListPostsResponses = {
        * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
        */
       body: string;
+      /**
+       * Free-form JSON the author stored with the post.
+       */
       extra: JsonValue;
       /**
        * The cover image. Null when the post has none.
@@ -25401,7 +25571,10 @@ export type CreatePostData = {
      * One of the space's topics, or null to put the post under no topic.
      */
     topicId: string | null;
-    extra?: JsonValueInput;
+    /**
+     * Free-form JSON, at most 16 KB once serialized
+     */
+    extra?: JsonValueInput | null;
     /**
      * A ready image the caller uploaded through `requestUpload` with `source: member`, or null for no cover.
      */
@@ -25563,6 +25736,9 @@ export type CreatePostResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -25859,6 +26035,9 @@ export type GetPostResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -26034,7 +26213,10 @@ export type UpdatePostData = {
      * One of the space's topics, or null to put the post under no topic.
      */
     topicId?: string | null;
-    extra?: JsonValueInput;
+    /**
+     * Free-form JSON, at most 16 KB once serialized
+     */
+    extra?: JsonValueInput | null;
     /**
      * A ready image the caller uploaded through `requestUpload` with `source: member`, or null to remove the cover.
      */
@@ -26181,6 +26363,9 @@ export type UpdatePostResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -26485,6 +26670,9 @@ export type SubmitPostResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -26808,6 +26996,9 @@ export type SchedulePostResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -27112,6 +27303,9 @@ export type UnschedulePostResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -27416,6 +27610,9 @@ export type ApprovePostResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -27720,6 +27917,9 @@ export type RemovePostResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -28024,6 +28224,9 @@ export type RestorePostResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -28328,6 +28531,9 @@ export type PinPostResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -28632,6 +28838,9 @@ export type UnpinPostResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -28936,6 +29145,9 @@ export type ClosePostCommentsResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -29241,6 +29453,9 @@ export type OpenPostCommentsResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -29551,6 +29766,9 @@ export type SetPostReactionPolicyResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -29848,6 +30066,9 @@ export type ClearPostReactionResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -30150,6 +30371,9 @@ export type SetPostReactionResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -30668,6 +30892,9 @@ export type FlagPostResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -30969,6 +31196,9 @@ export type ResolvePostFlagsResponses = {
      * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
     body: string;
+    /**
+     * Free-form JSON the author stored with the post.
+     */
     extra: JsonValue;
     /**
      * The cover image. Null when the post has none.
@@ -31659,7 +31889,7 @@ export type ListChatsData = {
     /**
      * `true` for only the pending message requests to you, `false` for every other chat. Omit it for all of them.
      */
-    requests?: string;
+    requests?: boolean;
     /**
      * An org user id. Keeps only your direct chat with that person, so the page has one row or none.
      */

@@ -806,7 +806,7 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "boolean"
             },
             "in": "query",
             "name": "grantable",
@@ -2799,7 +2799,7 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "boolean"
             },
             "in": "query",
             "name": "team",
@@ -2861,11 +2861,11 @@
                               "invited",
                               "active"
                             ],
-                            "description": "`invited` until the person accepts their invite, `active` from then on."
+                            "description": "`invited` until the person accepts an invite, `active` from then on. An invited person whose invite was cancelled stays `invited`, with `invitedAt` null, while they hold a grant or a role on a content item; they can join only on a new invite."
                           },
                           "joinedAt": {
                             "nullable": true,
-                            "description": "When the person joined the organization. Null for an invited person.",
+                            "description": "When the person became active in the organization: when they accepted their invite, or when they were added already active. Null for an invited person.",
                             "type": "string",
                             "format": "date-time"
                           },
@@ -3186,11 +3186,11 @@
                         "invited",
                         "active"
                       ],
-                      "description": "`invited` until the person accepts their invite, `active` from then on."
+                      "description": "`invited` until the person accepts an invite, `active` from then on. An invited person whose invite was cancelled stays `invited`, with `invitedAt` null, while they hold a grant or a role on a content item; they can join only on a new invite."
                     },
                     "joinedAt": {
                       "nullable": true,
-                      "description": "When the person joined the organization. Null for an invited person.",
+                      "description": "When the person became active in the organization: when they accepted their invite, or when they were added already active. Null for an invited person.",
                       "type": "string",
                       "format": "date-time"
                     },
@@ -3730,11 +3730,11 @@
                         "invited",
                         "active"
                       ],
-                      "description": "`invited` until the person accepts their invite, `active` from then on."
+                      "description": "`invited` until the person accepts an invite, `active` from then on. An invited person whose invite was cancelled stays `invited`, with `invitedAt` null, while they hold a grant or a role on a content item; they can join only on a new invite."
                     },
                     "joinedAt": {
                       "nullable": true,
-                      "description": "When the person joined the organization. Null for an invited person.",
+                      "description": "When the person became active in the organization: when they accepted their invite, or when they were added already active. Null for an invited person.",
                       "type": "string",
                       "format": "date-time"
                     },
@@ -4109,11 +4109,11 @@
                         "invited",
                         "active"
                       ],
-                      "description": "`invited` until the person accepts their invite, `active` from then on."
+                      "description": "`invited` until the person accepts an invite, `active` from then on. An invited person whose invite was cancelled stays `invited`, with `invitedAt` null, while they hold a grant or a role on a content item; they can join only on a new invite."
                     },
                     "joinedAt": {
                       "nullable": true,
-                      "description": "When the person joined the organization. Null for an invited person.",
+                      "description": "When the person became active in the organization: when they accepted their invite, or when they were added already active. Null for an invited person.",
                       "type": "string",
                       "format": "date-time"
                     },
@@ -4465,11 +4465,11 @@
                         "invited",
                         "active"
                       ],
-                      "description": "`invited` until the person accepts their invite, `active` from then on."
+                      "description": "`invited` until the person accepts an invite, `active` from then on. An invited person whose invite was cancelled stays `invited`, with `invitedAt` null, while they hold a grant or a role on a content item; they can join only on a new invite."
                     },
                     "joinedAt": {
                       "nullable": true,
-                      "description": "When the person joined the organization. Null for an invited person.",
+                      "description": "When the person became active in the organization: when they accepted their invite, or when they were added already active. Null for an invited person.",
                       "type": "string",
                       "format": "date-time"
                     },
@@ -5094,11 +5094,11 @@
                         "invited",
                         "active"
                       ],
-                      "description": "`invited` until the person accepts their invite, `active` from then on."
+                      "description": "`invited` until the person accepts an invite, `active` from then on. An invited person whose invite was cancelled stays `invited`, with `invitedAt` null, while they hold a grant or a role on a content item; they can join only on a new invite."
                     },
                     "joinedAt": {
                       "nullable": true,
-                      "description": "When the person joined the organization. Null for an invited person.",
+                      "description": "When the person became active in the organization: when they accepted their invite, or when they were added already active. Null for an invited person.",
                       "type": "string",
                       "format": "date-time"
                     },
@@ -8419,7 +8419,7 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "boolean"
             },
             "in": "query",
             "name": "granted",
@@ -10050,7 +10050,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "Needs no permission. A caller sees a community they hold `communities:read` or `communities:moderate` on in any status, and a published community an active grant opens to them. Every other community is left out. Each row is the community with its settings, its cover URL, `memberCount`, `spaceCount` and `member` for the caller. Filters: `search` (title or description contains) and `status`. Sort: `title`, `slug`, `status`, `createdAt` or `updatedAt`, with `-` in front for descending; `-createdAt` when absent. 400 for a query value outside these.",
+        "description": "Needs no permission. A caller sees a community they are a member of: one they hold `communities:read` on, in any status, and a published community an active grant opens to them. `communities:moderate` counts only inside a community the caller is a member of. Every other community is left out. Each row is the community with its settings, its cover URL, `memberCount`, `spaceCount` and `member` for the caller. Filters: `search` (title or description contains) and `status`. Sort: `title`, `slug`, `status`, `createdAt` or `updatedAt`, with `-` in front for descending; `-createdAt` when absent. 400 for a query value outside these.",
         "parameters": [
           {
             "schema": {
@@ -10116,7 +10116,7 @@
             "in": "query",
             "name": "status",
             "required": false,
-            "description": "Keeps communities with this status. A draft is only ever returned to a caller who holds `communities:read` or `communities:moderate` on it."
+            "description": "Keeps communities with this status. A draft is only ever returned to a caller who holds `communities:read` on it."
           }
         ],
         "responses": {
@@ -10161,7 +10161,7 @@
                               "draft",
                               "published"
                             ],
-                            "description": "`draft`: only holders of `communities:read` or `communities:moderate` on it see it. `published`: its members see it"
+                            "description": "`draft`: only holders of `communities:read` on it see it. `published`: its members see it"
                           },
                           "thumbnailAssetId": {
                             "nullable": true,
@@ -10279,7 +10279,7 @@
                           },
                           "member": {
                             "type": "boolean",
-                            "description": "Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. False for a caller who sees it only through `communities:moderate`"
+                            "description": "Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. Only members see a community, so a returned community has it true"
                           }
                         },
                         "required": [
@@ -10522,7 +10522,7 @@
                         "draft",
                         "published"
                       ],
-                      "description": "`draft`: only holders of `communities:read` or `communities:moderate` on it see it. `published`: its members see it"
+                      "description": "`draft`: only holders of `communities:read` on it see it. `published`: its members see it"
                     },
                     "thumbnailAssetId": {
                       "nullable": true,
@@ -10640,7 +10640,7 @@
                     },
                     "member": {
                       "type": "boolean",
-                      "description": "Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. False for a caller who sees it only through `communities:moderate`"
+                      "description": "Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. Only members see a community, so a returned community has it true"
                     }
                   },
                   "required": [
@@ -10820,7 +10820,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "Needs no permission. A caller sees a community they hold `communities:read` or `communities:moderate` on in any status, and a published community an active grant opens to them. Returns the community with its settings, its cover URL, `memberCount`, `spaceCount` and `member` for the caller. 404 when the community does not exist or the caller does not see it.",
+        "description": "Needs no permission. A caller sees a community they are a member of: one they hold `communities:read` on, in any status, and a published community an active grant opens to them. `communities:moderate` counts only inside a community the caller is a member of. Returns the community with its settings, its cover URL, `memberCount`, `spaceCount` and `member` for the caller. 404 when the community does not exist or the caller does not see it.",
         "parameters": [
           {
             "schema": {
@@ -10868,7 +10868,7 @@
                         "draft",
                         "published"
                       ],
-                      "description": "`draft`: only holders of `communities:read` or `communities:moderate` on it see it. `published`: its members see it"
+                      "description": "`draft`: only holders of `communities:read` on it see it. `published`: its members see it"
                     },
                     "thumbnailAssetId": {
                       "nullable": true,
@@ -10986,7 +10986,7 @@
                     },
                     "member": {
                       "type": "boolean",
-                      "description": "Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. False for a caller who sees it only through `communities:moderate`"
+                      "description": "Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. Only members see a community, so a returned community has it true"
                     }
                   },
                   "required": [
@@ -11316,7 +11316,7 @@
                         "draft",
                         "published"
                       ],
-                      "description": "`draft`: only holders of `communities:read` or `communities:moderate` on it see it. `published`: its members see it"
+                      "description": "`draft`: only holders of `communities:read` on it see it. `published`: its members see it"
                     },
                     "thumbnailAssetId": {
                       "nullable": true,
@@ -11434,7 +11434,7 @@
                     },
                     "member": {
                       "type": "boolean",
-                      "description": "Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. False for a caller who sees it only through `communities:moderate`"
+                      "description": "Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. Only members see a community, so a returned community has it true"
                     }
                   },
                   "required": [
@@ -12730,7 +12730,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "People an active grant opens the community to now, through a grant to it or to a bundle that holds it. Each person counts once. Someone who reads the community through a role and holds no grant is not counted."
+                      "description": "The members of the community, as `listCommunityMembers` counts them: the people an active grant opens the published community to, directly or through a bundle, and the people who hold `communities:read` on it. Each person counts once."
                     },
                     "activeMembers": {
                       "type": "integer",
@@ -12756,17 +12756,17 @@
                       "maximum": 9007199254740991,
                       "description": "Of those flags, the ones that are resolved."
                     },
-                    "grantsLapsed": {
+                    "lapsedGrantHolders": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "Grants that open the community, to it or to a bundle that holds it now, that are expired: not revoked and past `expiresAt`."
+                      "description": "People who had a grant that opens the community, to it or to a bundle that holds it now, expire in the last 30 days: not revoked, with `expiresAt` in that window and past. Each person counts once, however many of their grants expired."
                     },
-                    "grantsRenewed": {
+                    "renewedGrantHolders": {
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "People who hold such an expired grant and can open the community now through another, active grant. Each person counts once."
+                      "description": "Of the people in `lapsedGrantHolders`, those who hold an active grant that opens the community now. Each person counts once."
                     }
                   },
                   "required": [
@@ -12776,8 +12776,8 @@
                     "messagesSent",
                     "flagsRaised",
                     "flagsResolved",
-                    "grantsLapsed",
-                    "grantsRenewed"
+                    "lapsedGrantHolders",
+                    "renewedGrantHolders"
                   ],
                   "additionalProperties": false
                 }
@@ -13173,7 +13173,7 @@
                         "type": "integer",
                         "minimum": 0,
                         "maximum": 9007199254740991,
-                        "description": "For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
+                        "description": "For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
                       },
                       "standing": {
                         "nullable": true,
@@ -13183,7 +13183,8 @@
                           "requested",
                           "invited",
                           "active",
-                          "revoked"
+                          "revoked",
+                          null
                         ]
                       },
                       "locked": {
@@ -13695,7 +13696,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
+                      "description": "For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
                     },
                     "standing": {
                       "nullable": true,
@@ -13705,7 +13706,8 @@
                         "requested",
                         "invited",
                         "active",
-                        "revoked"
+                        "revoked",
+                        null
                       ]
                     },
                     "locked": {
@@ -14188,7 +14190,7 @@
                         "type": "integer",
                         "minimum": 0,
                         "maximum": 9007199254740991,
-                        "description": "For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
+                        "description": "For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
                       },
                       "standing": {
                         "nullable": true,
@@ -14198,7 +14200,8 @@
                           "requested",
                           "invited",
                           "active",
-                          "revoked"
+                          "revoked",
+                          null
                         ]
                       },
                       "locked": {
@@ -14687,7 +14690,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
+                      "description": "For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
                     },
                     "standing": {
                       "nullable": true,
@@ -14697,7 +14700,8 @@
                         "requested",
                         "invited",
                         "active",
-                        "revoked"
+                        "revoked",
+                        null
                       ]
                     },
                     "locked": {
@@ -15230,7 +15234,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
+                      "description": "For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
                     },
                     "standing": {
                       "nullable": true,
@@ -15240,7 +15244,8 @@
                         "requested",
                         "invited",
                         "active",
-                        "revoked"
+                        "revoked",
+                        null
                       ]
                     },
                     "locked": {
@@ -15949,7 +15954,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
+                      "description": "For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
                     },
                     "standing": {
                       "nullable": true,
@@ -15959,7 +15964,8 @@
                         "requested",
                         "invited",
                         "active",
-                        "revoked"
+                        "revoked",
+                        null
                       ]
                     },
                     "locked": {
@@ -16148,6 +16154,239 @@
             }
           },
           "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/communities/{communityId}/spaces/{spaceId}/subscription": {
+      "put": {
+        "operationId": "setSpaceSubscription",
+        "summary": "Mute a space, or clear your mute",
+        "tags": [
+          "Communities"
+        ],
+        "description": "For anyone who can open the space (404 otherwise, and when the space is not in the community). `muted` stops the space's activity notifying the caller, until `mutedUntil` when given; mentions, actions on the caller and moderation work still notify. `none` clears the mute. The `subscription` field of the space shows the result. 400 when the body is invalid. 403 when the caller is not an active person of the organization.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "muted"
+                        ]
+                      },
+                      "mutedUntil": {
+                        "description": "When the mute ends. Omit or null to mute until you change it",
+                        "nullable": true,
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                      }
+                    },
+                    "required": [
+                      "state"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Mute it: its activity stops notifying you, except mentions and actions on you"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "state": {
+                        "type": "string",
+                        "enum": [
+                          "none"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "state"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Neither follow nor mute it"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "communityId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "spaceId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -16468,7 +16707,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
+                      "description": "For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
                     },
                     "standing": {
                       "nullable": true,
@@ -16478,7 +16717,8 @@
                         "requested",
                         "invited",
                         "active",
-                        "revoked"
+                        "revoked",
+                        null
                       ]
                     },
                     "locked": {
@@ -16726,7 +16966,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "Requires `communities:write` on the community (403 otherwise). Removes the link; the linked content itself is untouched, and a link the space does not have changes nothing. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 404 when the space is not in the community.",
+        "description": "Requires `communities:write` on the community (403 otherwise). Removes the link; the linked content itself is untouched. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 404 when the space is not in the community or has no such link.",
         "parameters": [
           {
             "schema": {
@@ -16974,7 +17214,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
+                      "description": "For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
                     },
                     "standing": {
                       "nullable": true,
@@ -16984,7 +17224,8 @@
                         "requested",
                         "invited",
                         "active",
-                        "revoked"
+                        "revoked",
+                        null
                       ]
                     },
                     "locked": {
@@ -17473,7 +17714,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
+                      "description": "For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
                     },
                     "standing": {
                       "nullable": true,
@@ -17483,7 +17724,8 @@
                         "requested",
                         "invited",
                         "active",
-                        "revoked"
+                        "revoked",
+                        null
                       ]
                     },
                     "locked": {
@@ -17731,7 +17973,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "For a caller who holds `communities:read` or `communities:moderate` on the community, or is a member of it; anyone else gets 404, as for a community that does not exist. A member is a person an active grant opens the published community to, directly or through a bundle, or who holds `communities:read` on it. Each row is one person with their name, display name, headline, bio and photo, whether they are shown as team in the community and under which role name, and whether they open every space. `email` is filled for a caller who holds `people:read` and null for everyone else. An invited person is listed without their profile. Filters: `search`, `team`, `notInSpace` and `excluding`. Sorted by `sort`, by display name when absent, and paged.",
+        "description": "For a member of the community; anyone else gets 404, as for a community that does not exist, a holder of `communities:moderate` who is not a member included. A member is a person an active grant opens the published community to, directly or through a bundle, or who holds `communities:read` on it. Each row is one person with their name, display name, headline, bio and photo, whether they are shown as team in the community and under which role name, and whether they open every space. `email` is filled for a caller who holds `people:read` and null for everyone else. An invited person is listed without their profile. Filters: `search`, `team`, `notInSpace` and `excluding`. Sorted by `sort`, by display name when absent, and paged.",
         "parameters": [
           {
             "schema": {
@@ -17784,7 +18026,7 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "boolean"
             },
             "in": "query",
             "name": "team",
@@ -18097,7 +18339,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "For a caller who can open the space or holds `communities:moderate` on its community; anyone else gets 404, as for a space the community does not have. Each row is one placement with its status, source and dates, and the person joined in: name, display name, headline, bio, photo, and whether they are shown as team and under which role name. A caller with `communities:moderate` sees every placement, removed ones included; any other caller sees `active` placements only. `email` is filled for a caller who holds `people:read` and null for everyone else. People who open every space of the community are not listed. `counts` gives the placements per status among those the caller may see and `search` matches, whatever `status` is. Filters: `status` and `search`. Sorted by `sort`, oldest placement first when absent, and paged.",
+        "description": "For a caller who can open the space; anyone else gets 404, as for a space the community does not have. `communities:moderate` counts only for a member of the community. Each row is one placement with its status, source and dates, and the person joined in: name, display name, headline, bio, photo, and whether they are shown as team and under which role name. A member with `communities:moderate` sees every placement, removed ones included; any other caller sees `active` placements only. `email` is filled for a caller who holds `people:read` and null for everyone else. People who open every space of the community are not listed. `counts` gives the placements per status among those the caller may see and `search` matches, whatever `status` is. Filters: `status` and `search`. Sorted by `sort`, oldest placement first when absent, and paged.",
         "parameters": [
           {
             "schema": {
@@ -21159,7 +21401,7 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "boolean"
             },
             "in": "query",
             "name": "granted",
@@ -23408,7 +23650,7 @@
         "tags": [
           "Content"
         ],
-        "description": "Requires `downloads:write` on the download (403 otherwise). Sets the name the download shows the file under; null shows the filename again. Emits `content.download.asset.renamed`. Returns the download with its files, as `getDownload` reads it. 404 when the download does not exist.",
+        "description": "Requires `downloads:write` on the download (403 otherwise). Sets the name the download shows the file under; null shows the filename again. Emits `content.download.asset.renamed`. Returns the download with its files, as `getDownload` reads it. 404 when the download does not exist or the file is not in it.",
         "requestBody": {
           "required": true,
           "content": {
@@ -23762,7 +24004,7 @@
         "tags": [
           "Content"
         ],
-        "description": "Requires `downloads:write` on the download (403 otherwise). Takes the file out of the download; the library file itself is kept. Emits `content.download.asset.removed`. Returns the download with its files, as `getDownload` reads it. 404 when the download does not exist.",
+        "description": "Requires `downloads:write` on the download (403 otherwise). Takes the file out of the download; the library file itself is kept. Emits `content.download.asset.removed`. Returns the download with its files, as `getDownload` reads it. 404 when the download does not exist or the file is not in it.",
         "parameters": [
           {
             "schema": {
@@ -24196,7 +24438,7 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "boolean"
             },
             "in": "query",
             "name": "attending",
@@ -28725,7 +28967,7 @@
         "tags": [
           "Events"
         ],
-        "description": "Requires `events:write` on the event (403 otherwise). Sets the name the file shows under in this event; null shows the filename, and `content.event.asset.renamed` is emitted. The library file keeps its name, and a file that is not attached changes nothing. Returns the event as `getEvent` does. 404 when the event does not exist.",
+        "description": "Requires `events:write` on the event (403 otherwise). Sets the name the file shows under in this event; null shows the filename, and `content.event.asset.renamed` is emitted. The library file keeps its name. Returns the event as `getEvent` does. 404 when the event does not exist or the file is not attached to it.",
         "requestBody": {
           "required": true,
           "content": {
@@ -29291,7 +29533,7 @@
         "tags": [
           "Events"
         ],
-        "description": "Requires `events:write` on the event (403 otherwise). Takes the file off the event and emits `content.event.asset.removed`; the library file itself stays, and a file that is not attached changes nothing. Returns the event as `getEvent` does. 404 when the event does not exist.",
+        "description": "Requires `events:write` on the event (403 otherwise). Takes the file off the event and emits `content.event.asset.removed`; the library file itself stays. Returns the event as `getEvent` does. 404 when the event does not exist or the file is not attached to it.",
         "parameters": [
           {
             "schema": {
@@ -32130,7 +32372,12 @@
                       "type": "string"
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the client keeps on the profile. An empty object until something is saved.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "createdAt": {
                       "nullable": true,
@@ -32279,7 +32526,36 @@
                   "extra": {
                     "allOf": [
                       {
-                        "$ref": "#/components/schemas/JsonValueInput"
+                        "description": "Free-form JSON, at most 16 KB once serialized",
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/components/schemas/JsonValueInput"
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": {
+                              "$ref": "#/components/schemas/JsonValueInput"
+                            }
+                          }
+                        ],
+                        "nullable": true,
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/JsonValueInput"
+                          }
+                        ]
                       }
                     ]
                   }
@@ -32329,7 +32605,12 @@
                       "type": "string"
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the client keeps on the profile. An empty object until something is saved.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "createdAt": {
                       "nullable": true,
@@ -32357,231 +32638,6 @@
                   ],
                   "additionalProperties": false
                 }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "issues": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "path": {
-                            "type": "string",
-                            "description": "Where in the request, such as `body.topics[1].name`"
-                          },
-                          "message": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "path",
-                          "message"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/member/spaces/{spaceId}/subscription": {
-      "put": {
-        "operationId": "setSpaceSubscription",
-        "summary": "Mute a space, or clear your mute",
-        "tags": [
-          "Communities"
-        ],
-        "description": "For anyone who can open the space. `muted` stops its activity notifying you, until `mutedUntil` when given; mentions, actions on you and moderation work still notify. `none` clears the mute.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "oneOf": [
-                  {
-                    "type": "object",
-                    "properties": {
-                      "state": {
-                        "type": "string",
-                        "enum": [
-                          "muted"
-                        ]
-                      },
-                      "mutedUntil": {
-                        "description": "When the mute ends. Omit or null to mute until you change it",
-                        "nullable": true,
-                        "type": "string",
-                        "format": "date-time",
-                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
-                      }
-                    },
-                    "required": [
-                      "state"
-                    ],
-                    "additionalProperties": false,
-                    "description": "Mute it: its activity stops notifying you, except mentions and actions on you"
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "state": {
-                        "type": "string",
-                        "enum": [
-                          "none"
-                        ]
-                      }
-                    },
-                    "required": [
-                      "state"
-                    ],
-                    "additionalProperties": false,
-                    "description": "Neither follow nor mute it"
-                  }
-                ]
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "spaceId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {}
               }
             }
           },
@@ -33293,7 +33349,7 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "boolean"
             },
             "in": "query",
             "name": "includeOrg",
@@ -33332,7 +33388,7 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "boolean"
             },
             "in": "query",
             "name": "unread",
@@ -34563,7 +34619,7 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "boolean"
             },
             "in": "query",
             "name": "includeOrg",
@@ -34602,7 +34658,7 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "boolean"
             },
             "in": "query",
             "name": "unread",
@@ -36231,7 +36287,8 @@
                         "type": "string",
                         "enum": [
                           "production",
-                          "sandbox"
+                          "sandbox",
+                          null
                         ]
                       },
                       "lastSeenAt": {
@@ -36455,7 +36512,8 @@
                       "type": "string",
                       "enum": [
                         "production",
-                        "sandbox"
+                        "sandbox",
+                        null
                       ]
                     },
                     "lastSeenAt": {
@@ -37007,7 +37065,7 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "boolean"
             },
             "in": "query",
             "name": "flagged",
@@ -49469,102 +49527,260 @@
         "tags": [
           "Automations"
         ],
-        "description": "Requires `automations:read`; 403 without it. Returns every workflow of the organization with its triggers, ordered actions, filter and enabled flag, newest first. The list is not paged and takes no filter. Webhooks are not in it; they are read at `/api/automations/webhooks`.",
+        "description": "Requires `automations:read`; 403 without it. Returns a page of the workflows of the organization, each with its triggers, ordered actions, filter and enabled flag. Filters: `search` (name, description, triggers and action types), `enabled` and `trigger`. Sorted by `sort`, newest first when absent. Webhooks are not in it; they are read at `/api/automations/webhooks`. 400 when a parameter is invalid.",
+        "parameters": [
+          {
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "page",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "in": "query",
+            "name": "pageSize",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "description": "Keeps workflows whose name, description, a trigger or the type of an action contains this text, ignoring case."
+          },
+          {
+            "schema": {
+              "type": "boolean"
+            },
+            "in": "query",
+            "name": "enabled",
+            "required": false,
+            "description": "`true` keeps enabled workflows, `false` disabled ones."
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              ]
+            },
+            "in": "query",
+            "name": "trigger",
+            "required": false,
+            "description": "Keeps workflows with at least one of these triggers: an event type or a `schedule:` trigger. Repeat the parameter or separate the values with commas."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "-name",
+                "trigger",
+                "-trigger",
+                "steps",
+                "-steps",
+                "createdAt",
+                "-createdAt",
+                "updatedAt",
+                "-updatedAt"
+              ]
+            },
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "description": "Sort key, with `-` in front for descending; `-createdAt` when absent. `name`: the name, ignoring case. `trigger`: the first trigger, ignoring case. `steps`: how many actions. `createdAt` and `updatedAt`: that time."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Default Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "orgId": {
-                        "type": "string",
-                        "minLength": 1,
-                        "description": "The organization the workflow belongs to."
-                      },
-                      "id": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "name": {
-                        "type": "string"
-                      },
-                      "description": {
-                        "nullable": true,
-                        "description": "Null when none was given.",
-                        "type": "string"
-                      },
-                      "triggers": {
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "description": "What starts the workflow: event types such as `entitlement.created`, and schedules written as `schedule:` followed by a cron expression."
-                      },
-                      "actions": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "type": {
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "orgId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The organization the workflow belongs to."
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "nullable": true,
+                            "description": "Null when none was given.",
+                            "type": "string"
+                          },
+                          "triggers": {
+                            "type": "array",
+                            "items": {
                               "type": "string",
-                              "description": "The action type: a built-in one such as `sendEmail`, or `<integrationId>.<actionId>` for an action of an integration."
+                              "minLength": 1
                             },
-                            "input": {
+                            "description": "What starts the workflow: event types such as `entitlement.created`, and schedules written as `schedule:` followed by a cron expression."
+                          },
+                          "actions": {
+                            "type": "array",
+                            "items": {
                               "type": "object",
-                              "additionalProperties": {
-                                "$ref": "#/components/schemas/JsonValue"
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "description": "The action type: a built-in one such as `sendEmail`, or `<integrationId>.<actionId>` for an action of an integration."
+                                },
+                                "input": {
+                                  "type": "object",
+                                  "additionalProperties": {
+                                    "$ref": "#/components/schemas/JsonValue"
+                                  },
+                                  "description": "Free-form JSON: the settings of this step, in the shape the input schema of its action type declares."
+                                }
                               },
-                              "description": "Free-form JSON: the settings of this step, in the shape the input schema of its action type declares."
+                              "required": [
+                                "type",
+                                "input"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "The steps of the workflow, run in this order."
+                          },
+                          "enabled": {
+                            "type": "boolean",
+                            "description": "A disabled workflow starts no runs."
+                          },
+                          "filter": {
+                            "nullable": true,
+                            "description": "Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null runs it for every event of its triggers.",
+                            "type": "object",
+                            "additionalProperties": {
+                              "$ref": "#/components/schemas/JsonValue"
                             }
                           },
-                          "required": [
-                            "type",
-                            "input"
-                          ],
-                          "additionalProperties": false
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
                         },
-                        "description": "The steps of the workflow, run in this order."
-                      },
-                      "enabled": {
-                        "type": "boolean",
-                        "description": "A disabled workflow starts no runs."
-                      },
-                      "filter": {
-                        "nullable": true,
-                        "description": "Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null runs it for every event of its triggers.",
-                        "type": "object",
-                        "additionalProperties": {
-                          "$ref": "#/components/schemas/JsonValue"
-                        }
-                      },
-                      "createdAt": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "updatedAt": {
-                        "type": "string",
-                        "format": "date-time"
+                        "required": [
+                          "orgId",
+                          "id",
+                          "name",
+                          "description",
+                          "triggers",
+                          "actions",
+                          "enabled",
+                          "filter",
+                          "createdAt",
+                          "updatedAt"
+                        ],
+                        "additionalProperties": false
                       }
                     },
-                    "required": [
-                      "orgId",
-                      "id",
-                      "name",
-                      "description",
-                      "triggers",
-                      "actions",
-                      "enabled",
-                      "filter",
-                      "createdAt",
-                      "updatedAt"
-                    ],
-                    "additionalProperties": false
-                  }
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -49947,7 +50163,7 @@
         "tags": [
           "Automations"
         ],
-        "description": "Requires `automations:read`.",
+        "description": "Requires `automations:read`; 403 without it. Returns every action a workflow step can use: the built-in actions first, then the actions of each integration this deployment supports, whether or not the organization has connected it. Each has its `type`, a one-line description, the JSON Schema of its input and its `source`. A step that names an integration action runs only while the organization has an active connection to it. Not paged and takes no filter.",
         "responses": {
           "200": {
             "description": "Default Response",
@@ -49960,19 +50176,23 @@
                     "properties": {
                       "type": {
                         "type": "string",
-                        "minLength": 1
+                        "minLength": 1,
+                        "description": "The action type a workflow step names, such as `sendEmail`. An integration's actions are `integrationId.actionId`, such as `slack.postToChannel`."
                       },
                       "description": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "One line on what the action does."
                       },
                       "inputSchema": {
                         "type": "object",
                         "additionalProperties": {
                           "$ref": "#/components/schemas/JsonValue"
-                        }
+                        },
+                        "description": "Free-form JSON: the JSON Schema of the step's `input`."
                       },
                       "source": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "`system` for a built-in action, otherwise the id of the integration that adds it."
                       }
                     },
                     "required": [
@@ -50072,7 +50292,7 @@
         "tags": [
           "Automations"
         ],
-        "description": "Requires `automations:read`.",
+        "description": "Requires `automations:read`; 403 without it. Returns every domain event a workflow or webhook can react to: each event that has a public form, with its type, label, category and description, in catalog order. Events with no public form, such as a member marking a chat read, are not listed. A workflow can also run on a `schedule:` trigger, which is not in this list. Not paged and takes no filter.",
         "responses": {
           "200": {
             "description": "Default Response",
@@ -50088,18 +50308,22 @@
                         "properties": {
                           "type": {
                             "type": "string",
-                            "minLength": 1
+                            "minLength": 1,
+                            "description": "The event type a workflow or webhook names, such as `entitlement.created`."
                           },
                           "label": {
                             "type": "string",
-                            "minLength": 1
+                            "minLength": 1,
+                            "description": "A short name for the event."
                           },
                           "category": {
                             "type": "string",
-                            "minLength": 1
+                            "minLength": 1,
+                            "description": "The group the event is listed under, such as `Access` or `Discussion`."
                           },
                           "description": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "What happened when the event fires."
                           }
                         },
                         "required": [
@@ -50109,7 +50333,8 @@
                           "description"
                         ],
                         "additionalProperties": false
-                      }
+                      },
+                      "description": "Every event with a public form, grouped by category in catalog order."
                     }
                   },
                   "required": [
@@ -51150,7 +51375,12 @@
                                 "description": "When the event happened."
                               },
                               "data": {
-                                "$ref": "#/components/schemas/JsonValue"
+                                "description": "Free-form JSON: the fields a webhook delivery of this event type carries. Null when the event type has no public fields or the stored event does not fit them.",
+                                "allOf": [
+                                  {
+                                    "$ref": "#/components/schemas/JsonValue"
+                                  }
+                                ]
                               }
                             },
                             "required": [
@@ -51490,7 +51720,12 @@
                           "description": "When the event happened."
                         },
                         "data": {
-                          "$ref": "#/components/schemas/JsonValue"
+                          "description": "Free-form JSON: the fields a webhook delivery of this event type carries. Null when the event type has no public fields or the stored event does not fit them.",
+                          "allOf": [
+                            {
+                              "$ref": "#/components/schemas/JsonValue"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -51774,69 +52009,225 @@
         "tags": [
           "Automations"
         ],
-        "description": "Requires `automations:read`; 403 without it. Returns every webhook of the organization with its URL, subscribed events, description and enabled flag, newest first. The list is not paged and takes no filter. Signing secrets are not included.",
+        "description": "Requires `automations:read`; 403 without it. Returns a page of the webhooks of the organization, each with its URL, subscribed events, description and enabled flag. Filters: `search` (URL, description and events), `enabled` and `event`. Sorted by `sort`, newest first when absent. Signing secrets are not included. 400 when a parameter is invalid.",
+        "parameters": [
+          {
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "page",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "in": "query",
+            "name": "pageSize",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "description": "Keeps webhooks whose URL, description or a subscribed event contains this text, ignoring case."
+          },
+          {
+            "schema": {
+              "type": "boolean"
+            },
+            "in": "query",
+            "name": "enabled",
+            "required": false,
+            "description": "`true` keeps enabled webhooks, `false` disabled ones."
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              ]
+            },
+            "in": "query",
+            "name": "event",
+            "required": false,
+            "description": "Keeps webhooks subscribed to at least one of these event types. Repeat the parameter or separate the values with commas."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "url",
+                "-url",
+                "events",
+                "-events",
+                "createdAt",
+                "-createdAt",
+                "updatedAt",
+                "-updatedAt"
+              ]
+            },
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "description": "Sort key, with `-` in front for descending; `-createdAt` when absent. `url`: the URL, ignoring case. `events`: how many events it is subscribed to. `createdAt` and `updatedAt`: that time."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Default Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "orgId": {
-                        "type": "string",
-                        "minLength": 1,
-                        "description": "The organization the webhook belongs to."
-                      },
-                      "id": {
-                        "type": "string",
-                        "minLength": 1,
-                        "description": "The webhook id. Its deliveries are the automation runs of this id."
-                      },
-                      "url": {
-                        "type": "string",
-                        "description": "The address each subscribed event is POSTed to."
-                      },
-                      "events": {
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "minLength": 1
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "orgId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The organization the webhook belongs to."
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The webhook id. Its deliveries are the automation runs of this id."
+                          },
+                          "url": {
+                            "type": "string",
+                            "description": "The address each subscribed event is POSTed to."
+                          },
+                          "events": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "description": "The event types delivered to `url`, such as `entitlement.created`."
+                          },
+                          "description": {
+                            "nullable": true,
+                            "description": "Null when none was given.",
+                            "type": "string"
+                          },
+                          "enabled": {
+                            "type": "boolean",
+                            "description": "A disabled webhook receives no deliveries."
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
                         },
-                        "description": "The event types delivered to `url`, such as `entitlement.created`."
-                      },
-                      "description": {
-                        "nullable": true,
-                        "description": "Null when none was given.",
-                        "type": "string"
-                      },
-                      "enabled": {
-                        "type": "boolean",
-                        "description": "A disabled webhook receives no deliveries."
-                      },
-                      "createdAt": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "updatedAt": {
-                        "type": "string",
-                        "format": "date-time"
+                        "required": [
+                          "orgId",
+                          "id",
+                          "url",
+                          "events",
+                          "description",
+                          "enabled",
+                          "createdAt",
+                          "updatedAt"
+                        ],
+                        "additionalProperties": false
                       }
                     },
-                    "required": [
-                      "orgId",
-                      "id",
-                      "url",
-                      "events",
-                      "description",
-                      "enabled",
-                      "createdAt",
-                      "updatedAt"
-                    ],
-                    "additionalProperties": false
-                  }
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -55763,7 +56154,7 @@
         "tags": [
           "Integrations"
         ],
-        "description": "Requires `integrations:read`. Each with the JSON Schemas of its config, its secrets and its actions.",
+        "description": "Requires `integrations:read`; 403 without it. Returns every integration this deployment supports, whether or not the organization has connected it, each with the JSON Schemas of its config and its secrets, and its actions with the JSON Schemas of their input and output. Not paged and takes no filter.",
         "responses": {
           "200": {
             "description": "Default Response",
@@ -55775,15 +56166,18 @@
                     "type": "object",
                     "properties": {
                       "id": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "The integration id, such as `slack`."
                       },
                       "configSchema": {
                         "type": "object",
-                        "additionalProperties": {}
+                        "additionalProperties": {},
+                        "description": "Free-form: the JSON Schema of the configuration a connection takes."
                       },
                       "secretsSchema": {
                         "type": "object",
-                        "additionalProperties": {}
+                        "additionalProperties": {},
+                        "description": "Free-form: the JSON Schema of the secrets a connection needs, for rendering a form. Secrets are not checked against it."
                       },
                       "actions": {
                         "type": "array",
@@ -55791,18 +56185,22 @@
                           "type": "object",
                           "properties": {
                             "id": {
-                              "type": "string"
+                              "type": "string",
+                              "description": "The action id within the integration, such as `postToChannel`."
                             },
                             "description": {
-                              "type": "string"
+                              "type": "string",
+                              "description": "One line on what invoking the action does."
                             },
                             "inputSchema": {
                               "type": "object",
-                              "additionalProperties": {}
+                              "additionalProperties": {},
+                              "description": "Free-form: the JSON Schema of the input the action takes."
                             },
                             "outputSchema": {
                               "type": "object",
-                              "additionalProperties": {}
+                              "additionalProperties": {},
+                              "description": "Free-form: the JSON Schema of the output the action resolves with."
                             }
                           },
                           "required": [
@@ -55812,7 +56210,8 @@
                             "outputSchema"
                           ],
                           "additionalProperties": false
-                        }
+                        },
+                        "description": "The actions a connection to the integration can be invoked with. May be empty."
                       }
                     },
                     "required": [
@@ -57193,7 +57592,7 @@
         "tags": [
           "Integrations"
         ],
-        "description": "Requires `integrations:write`. Runs the action, such as a listing that feeds a picker, with `input` checked against its input schema. 400 when the action fails or rejects the input; 404 when the connection or action does not exist; 409 when the connection is inactive.",
+        "description": "Requires `integrations:write`; 403 without it. Runs the action, such as a listing that feeds a picker, with `input` checked against its input schema, using the stored secrets and configuration of the connection. Returns what the action resolved with as `output`. 400 when the action fails or rejects the input; 404 when the connection or action does not exist; 409 when the connection is inactive.",
         "requestBody": {
           "required": true,
           "content": {
@@ -57202,8 +57601,11 @@
                 "type": "object",
                 "properties": {
                   "input": {
+                    "description": "Free-form JSON: the input of the action, in the shape its input schema declares. Empty when absent.",
                     "type": "object",
-                    "additionalProperties": {}
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/JsonValueInput"
+                    }
                   }
                 }
               }
@@ -57237,8 +57639,7 @@
                   "type": "object",
                   "properties": {
                     "output": {
-                      "type": "object",
-                      "additionalProperties": {}
+                      "description": "Free-form: whatever the action resolved with, in the shape its output schema declares."
                     }
                   },
                   "required": [
@@ -58860,7 +59261,7 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "boolean"
             },
             "in": "query",
             "name": "bookmarked",
@@ -58897,7 +59298,7 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "boolean"
             },
             "in": "query",
             "name": "flagged",
@@ -59050,7 +59451,12 @@
                             "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                           },
                           "extra": {
-                            "$ref": "#/components/schemas/JsonValue"
+                            "description": "Free-form JSON the author stored with the post.",
+                            "allOf": [
+                              {
+                                "$ref": "#/components/schemas/JsonValue"
+                              }
+                            ]
                           },
                           "coverAssetId": {
                             "nullable": true,
@@ -59569,7 +59975,36 @@
                     "default": {},
                     "allOf": [
                       {
-                        "$ref": "#/components/schemas/JsonValueInput"
+                        "description": "Free-form JSON, at most 16 KB once serialized",
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/components/schemas/JsonValueInput"
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": {
+                              "$ref": "#/components/schemas/JsonValueInput"
+                            }
+                          }
+                        ],
+                        "nullable": true,
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/JsonValueInput"
+                          }
+                        ]
                       }
                     ]
                   },
@@ -59759,7 +60194,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -60400,7 +60840,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -60891,7 +61336,36 @@
                   "extra": {
                     "allOf": [
                       {
-                        "$ref": "#/components/schemas/JsonValueInput"
+                        "description": "Free-form JSON, at most 16 KB once serialized",
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/components/schemas/JsonValueInput"
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": {
+                              "$ref": "#/components/schemas/JsonValueInput"
+                            }
+                          }
+                        ],
+                        "nullable": true,
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/JsonValueInput"
+                          }
+                        ]
                       }
                     ]
                   },
@@ -61051,7 +61525,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -61685,7 +62164,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -62341,7 +62825,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -63007,7 +63496,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -63641,7 +64135,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -64275,7 +64774,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -64909,7 +65413,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -65543,7 +66052,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -66177,7 +66691,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -66811,7 +67330,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -67445,7 +67969,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -68099,7 +68628,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -68755,7 +69289,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -69362,7 +69901,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -70582,7 +71126,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -71214,7 +71763,12 @@
                       "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
                     },
                     "extra": {
-                      "$ref": "#/components/schemas/JsonValue"
+                      "description": "Free-form JSON the author stored with the post.",
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JsonValue"
+                        }
+                      ]
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -72729,7 +73283,7 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "boolean"
             },
             "in": "query",
             "name": "requests",
@@ -75504,7 +76058,7 @@
         "tags": [
           "Chats"
         ],
-        "description": "For a member of the community: a person with an active grant that opens it while it is published, or who holds `communities:read` on it. Records your block of another member of the community. While it stands, a message from either of you to the other is refused there (403 on send), in a direct chat and in a group chat you share, and neither of you can start a chat with the other. The chats you already share keep their status and their messages. Blocking the same person again changes nothing. Emits no event. 400 when you name yourself. 403 when you or the other person is not a member. 404 when the community does not exist.",
+        "description": "For a member of the community: a person with an active grant that opens it while it is published, or who holds `communities:read` on it. Records your block of another member of the community. While it stands, a message from either of you to the other is refused there (403 on send), in a direct chat and in a group chat you share, and neither of you can start a chat with the other. The chats you already share keep their status and their messages. Blocking the same person again changes nothing. A new block emits `discussion.member.blocked`, which has no public form: it is no automation trigger or webhook event, and the blocked person is not told. 400 when you name yourself. 403 when you or the other person is not a member. 404 when the community does not exist.",
         "parameters": [
           {
             "schema": {
@@ -75686,7 +76240,7 @@
         "tags": [
           "Chats"
         ],
-        "description": "For a member of the community: a person with an active grant that opens it while it is published, or who holds `communities:read` on it. Deletes your block of the person in the community; a block they made of you stays. Messages between you are accepted again once neither block stands. The chats you share are not changed, so a locked chat stays locked. Unblocking a person you did not block changes nothing. Emits no event. 400 when you name yourself. 403 when you are not a member. 404 when the community does not exist.",
+        "description": "For a member of the community: a person with an active grant that opens it while it is published, or who holds `communities:read` on it. Deletes your block of the person in the community; a block they made of you stays. Messages between you are accepted again once neither block stands. The chats you share are not changed, so a locked chat stays locked. Unblocking a person you did not block changes nothing. Lifting a block emits `discussion.member.unblocked`, which has no public form. 400 when you name yourself. 403 when you are not a member. 404 when the community does not exist.",
         "parameters": [
           {
             "schema": {
@@ -81896,7 +82450,7 @@
         "tags": [
           "Chats"
         ],
-        "description": "Requires `communities:moderate` on the message's community and being a member of it; 403 otherwise. Resolves every open flag on the message as `dismissed` and leaves the message up. Emits no event. Returns the message as `getMessage` reads it afterwards, which a moderator can read without being in the chat; its `flags` is empty. 400 when the body is invalid. 404 when the message does not exist.",
+        "description": "Requires `communities:moderate` on the message's community and being a member of it; 403 otherwise. Resolves every open flag on the message as `dismissed` and leaves the message up. Emits `discussion.message.flags.resolved` when there was an open flag; with none, nothing changes and no event follows. Returns the message as `getMessage` reads it afterwards, which a moderator can read without being in the chat; its `flags` is empty. 400 when the body is invalid. 404 when the message does not exist.",
         "requestBody": {
           "required": true,
           "content": {

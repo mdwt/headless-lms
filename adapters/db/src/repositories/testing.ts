@@ -27,7 +27,6 @@ export function organizationsOn(
       outbox: new DrizzleOutboxAppender(tx),
     })),
     images: { ownsImage: async () => true, syncPublicImages: async () => {} },
-    fileUrls,
     sessions: () => ({ confirmEmail: async () => {} }),
   });
   const repo = new DrizzleOrganizationsRepository(db);

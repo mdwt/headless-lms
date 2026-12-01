@@ -17,7 +17,8 @@ _openapi:
           of you stays. Messages between you are accepted again once neither
           block stands. The chats you share are not changed, so a locked chat
           stays locked. Unblocking a person you did not block changes nothing.
-          Emits no event. 400 when you name yourself. 403 when you are not a
+          Lifting a block emits `discussion.member.unblocked`, which has no
+          public form. 400 when you name yourself. 403 when you are not a
           member. 404 when the community does not exist.'
 ---
 

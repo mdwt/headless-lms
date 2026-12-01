@@ -45,7 +45,7 @@ export async function searchOwnershipCandidatesAction(
       search: search || undefined,
       sort: "name",
       status: "active",
-      team: "true",
+      team: true,
     },
     await authHeaders(),
   );
@@ -59,7 +59,10 @@ function revalidatePeople() {
   revalidatePath("/students");
 }
 
-export async function inviteMemberAction(input: { email: string; roleKey: string }): Promise<void> {
+export async function inviteMemberAction(input: {
+  email: string;
+  roleKey?: string;
+}): Promise<void> {
   await People.createInvite(input, await authHeaders());
   revalidatePeople();
 }
@@ -96,9 +99,11 @@ export async function cancelInviteAction(orgUserId: string): Promise<void> {
   revalidatePeople();
 }
 
-export async function removePersonAction(orgUserId: string): Promise<void> {
-  await People.removePerson({ orgUserId }, await authHeaders());
-  revalidatePeople();
+export async function removePersonAction(orgUserId: string): Promise<Refusal | null> {
+  return refusable(async () => {
+    await People.removePerson({ orgUserId }, await authHeaders());
+    revalidatePeople();
+  });
 }
 
 export async function transferOwnershipAction(input: {

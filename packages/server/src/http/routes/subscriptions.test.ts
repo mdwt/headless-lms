@@ -3,14 +3,14 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { NotFoundError } from '@headless-lms/core/shared/errors';
 import { actorWith } from '@headless-lms/core/organizations';
-import type { Container } from '../../../app/container.js';
-import { registerAuth } from '../../plugins/auth.js';
-import { errorHandler } from '../../plugins/error-handler.js';
-import { mcpEndpoints } from '../../../app/mcp-endpoints.js';
-import { chatRoutes } from '../chats.js';
-import { memberCommunityRoutes } from './community.js';
-import { postsRoutes } from '../posts.js';
-import { resolvedCaller } from '../../test-caller.js';
+import type { Container } from '../../app/container.js';
+import { registerAuth } from '../plugins/auth.js';
+import { errorHandler } from '../plugins/error-handler.js';
+import { mcpEndpoints } from '../../app/mcp-endpoints.js';
+import { chatRoutes } from './chats.js';
+import { communitiesRoutes } from './communities.js';
+import { postsRoutes } from './posts.js';
+import { resolvedCaller } from '../test-caller.js';
 
 const ORG = { id: 'org_1', name: 'Acme', slug: 'acme', externalId: 'org_1' };
 const USER = { id: 'usr_1', externalId: 'usr_1' };
@@ -48,7 +48,7 @@ const container = {
   identity: {
     getUserByExternalId: async () => USER,
   },
-  queries: { chats: {} },
+  queries: { chats: {}, content: {} },
   subscriptions: {
     setPost: record('setPost'),
     setSpace: record('setSpace'),
@@ -66,7 +66,7 @@ beforeAll(async () => {
   registerAuth(app, container);
   app.addHook('onRequest', app.requireOrgSession);
   await postsRoutes(app, container);
-  await memberCommunityRoutes(app, container);
+  await communitiesRoutes(app, container);
   await chatRoutes(app, container);
   await app.ready();
 });
@@ -79,7 +79,7 @@ function last(method: string) {
   return calls.filter((call) => call.method === method).at(-1)?.args;
 }
 
-describe('member subscription routes', () => {
+describe('subscription routes', () => {
   it('follows, mutes until a time, and clears a post', async () => {
     for (const payload of [
       { state: 'following' },
@@ -103,7 +103,7 @@ describe('member subscription routes', () => {
   it('mutes a space and a chat, and refuses to follow either', async () => {
     const space = await app.inject({
       method: 'PUT',
-      url: '/api/member/spaces/spc_1/subscription',
+      url: '/api/communities/cmy_1/spaces/spc_1/subscription',
       payload: { state: 'muted' },
     });
     const chat = await app.inject({
@@ -112,10 +112,13 @@ describe('member subscription routes', () => {
       payload: { state: 'none' },
     });
     expect([space.statusCode, chat.statusCode]).toEqual([204, 204]);
-    expect(last('setSpace')).toEqual(['spc_1', { state: 'muted' }, ACTOR]);
+    expect(last('setSpace')).toEqual(['cmy_1', 'spc_1', { state: 'muted' }, ACTOR]);
     expect(last('setChat')).toEqual(['cht_1', { state: 'none' }, ACTOR]);
     const before = calls.length;
-    for (const url of ['/api/member/spaces/spc_1/subscription', '/api/chats/cht_1/subscription']) {
+    for (const url of [
+      '/api/communities/cmy_1/spaces/spc_1/subscription',
+      '/api/chats/cht_1/subscription',
+    ]) {
       const res = await app.inject({ method: 'PUT', url, payload: { state: 'following' } });
       expect(res.statusCode).toBe(400);
     }
@@ -134,7 +137,7 @@ describe('member subscription routes', () => {
   it('answers 404 for an item the person cannot open', async () => {
     const res = await app.inject({
       method: 'PUT',
-      url: '/api/member/spaces/missing/subscription',
+      url: '/api/communities/missing/spaces/spc_1/subscription',
       payload: { state: 'muted' },
     });
     expect(res.statusCode).toBe(404);
@@ -147,6 +150,7 @@ describe('member subscription routes', () => {
       ['POST', '/api/member/chats/cht_1/mute'],
       ['POST', '/api/member/chats/cht_1/unmute'],
       ['PUT', '/api/member/chats/cht_1/subscription'],
+      ['PUT', '/api/member/spaces/spc_1/subscription'],
     ] as const) {
       expect((await app.inject({ method, url })).statusCode).toBe(404);
     }

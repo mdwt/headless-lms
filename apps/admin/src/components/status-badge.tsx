@@ -6,9 +6,9 @@ import type {
   EntitlementStatus,
   EventStatus,
   IntegrationStatus,
-  PersonStatus,
   ItemRole,
 } from "@/lib/api/types";
+import type { InviteState } from "@/lib/invite-state";
 import { cn } from "@/lib/utils";
 
 const DOT: Record<string, string> = {
@@ -68,8 +68,15 @@ export function EntitlementStatusBadge({ status }: { status: EntitlementStatus }
   );
 }
 
-export function MemberStatusBadge({ status }: { status: PersonStatus }) {
-  return status === "active" ? (
+export function MemberStatusBadge({ state }: { state: InviteState }) {
+  if (state === "not_invited") {
+    return (
+      <StatusBadge variant="neutral" dot>
+        Not invited
+      </StatusBadge>
+    );
+  }
+  return state === "active" ? (
     <StatusBadge variant="success" dot>
       Active
     </StatusBadge>

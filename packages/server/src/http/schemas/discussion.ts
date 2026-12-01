@@ -12,7 +12,7 @@ import {
   idSchema,
 } from '@headless-lms/core/schemas';
 import { z } from 'zod';
-import { DateTimeInput, ListQuery, type Matches, paginated } from './shared.js';
+import { DateTimeInput, ListQuery, queryBoolean, type Matches, paginated } from './shared.js';
 
 export const CommentStatus = commentStatusSchema;
 export type CommentStatus = z.infer<typeof CommentStatus>;
@@ -177,8 +177,7 @@ export const CommentsQuery = ListQuery.extend({
       'Sort key, with `-` in front for descending; `-createdAt` when absent. `createdAt`: when the comment was written. `updatedAt`: when it last changed. `status`: `pending`, then `published`, then `removed`. `title`: the title of the activity or post the comment is on, ignoring case. Comments that tie are ordered by id.',
     ),
   status: CommentStatus.optional().describe('Keeps comments in this status.'),
-  flagged: z
-    .stringbool()
+  flagged: queryBoolean()
     .optional()
     .describe(
       '`true` keeps comments with at least one open flag, `false` keeps comments with none.',

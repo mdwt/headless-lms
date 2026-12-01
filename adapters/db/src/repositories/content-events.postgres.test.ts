@@ -124,10 +124,32 @@ describe.skipIf(!url)("DrizzleContentRepository events on Postgres", () => {
     expect((await repo.removeEventAsset(org, event.id, handout)).map((l) => l.assetId)).toEqual([
       slides,
     ]);
+    await expect(repo.removeEventAsset(org, event.id, handout)).rejects.toThrow(NotFoundError);
+    await expect(repo.renameEventAsset(org, event.id, handout, "Gone")).rejects.toThrow(
+      NotFoundError,
+    );
     await expect(repo.listEventAssets(org, "evn_missing")).resolves.toEqual([]);
     await expect(repo.addEventAsset(org, "evn_missing", { assetId: slides })).rejects.toThrow(
       NotFoundError,
     );
+  });
+
+  it("renames and removes a download's files, and answers not found for a file it does not have", async () => {
+    const download = await repo.createDownload(org, { title: "Worksheets" }, genId("download"));
+
+    await repo.addDownloadAsset(org, download.id, { assetId: slides });
+    await repo.renameDownloadAsset(org, download.id, slides, "Slides");
+    expect((await repo.listDownloadAssets(org, download.id)).map((l) => l.displayName)).toEqual([
+      "Slides",
+    ]);
+    await expect(repo.renameDownloadAsset(org, download.id, handout, "Gone")).rejects.toThrow(
+      NotFoundError,
+    );
+    await expect(repo.removeDownloadAsset(org, download.id, handout)).rejects.toThrow(
+      NotFoundError,
+    );
+    expect(await repo.removeDownloadAsset(org, download.id, slides)).toEqual([]);
+    await expect(repo.removeDownloadAsset(org, download.id, slides)).rejects.toThrow(NotFoundError);
   });
 
   it("deletes an event through the registry and its file links with it, keeping the files", async () => {
@@ -168,5 +190,14 @@ describe.skipIf(!url)("DrizzleContentRepository events on Postgres", () => {
       coverAssetId: null,
       iconAssetId: null,
     });
+  });
+
+  it("answers not found when the space has no such link to remove", async () => {
+    const community = await repo.createCommunity(org, { title: "Potters" }, genId("community"));
+    const space = await repo.createSpace(org, community.id, { name: "Wheel" });
+
+    await expect(repo.removeSpaceLink(org, space.id, genId("spaceLink"))).rejects.toThrow(
+      NotFoundError,
+    );
   });
 });
