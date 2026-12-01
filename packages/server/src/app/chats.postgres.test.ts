@@ -266,7 +266,11 @@ describe.skipIf(!url)('chats and messages, end to end on Postgres', () => {
     const reacted = await call(james, 'PUT', `/api/messages/${ids.hola}/reaction`, {
       emoji: '👍',
     });
-    expect(reacted.json()).toEqual({ reactions: { '👍': 1 }, viewerReaction: '👍' });
+    expect(reacted.json()).toMatchObject({
+      id: ids.hola,
+      reactions: { '👍': 1 },
+      viewerReaction: '👍',
+    });
     const muted = await call(emma, 'PUT', `/api/chats/${ids.chat}/subscription`, {
       state: 'muted',
     });
