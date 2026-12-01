@@ -141,7 +141,7 @@ const READ_EXCEPTIONS = [
   { method: "GET", url: "/api/access/api-keys", reason: AUTH_PROVIDER },
   {
     method: "GET",
-    url: "/api/automations/webhooks/:id/secret",
+    url: "/api/automations/webhooks/:webhookId/secret",
     reason: `reveals a webhook secret: ${AUTH_PROVIDER}`,
   },
   {
@@ -176,7 +176,7 @@ const WRITE_EXCEPTIONS = [
   },
   {
     method: "POST",
-    url: "/api/automations/webhooks/:id/secret/rotate",
+    url: "/api/automations/webhooks/:webhookId/secret/rotate",
     reason: `returns the new secret once: ${AUTH_PROVIDER}`,
   },
   {
@@ -202,7 +202,7 @@ const WRITE_EXCEPTIONS = [
   },
   {
     method: "POST",
-    url: "/api/integrations/:id/actions/:actionId",
+    url: "/api/integrations/:integrationId/actions/:actionId",
     reason: "returns what the integration's action answered, not a stored resource",
   },
   {
