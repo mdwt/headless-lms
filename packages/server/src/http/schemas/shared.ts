@@ -83,9 +83,15 @@ export const ListQuery = z.object({
 export type ListQuery = z.infer<typeof ListQuery>;
 
 /** A filter that keeps several values: repeat the parameter, or separate the values with commas. */
+function splitEach(value: unknown): unknown {
+  return Array.isArray(value)
+    ? value.flatMap((part) => (typeof part === 'string' ? part.split(',') : [part]))
+    : value;
+}
+
 export function manyOf<T extends z.ZodType<string, string>>(item: T, max = 20) {
   return z
-    .union([z.string().max(2000), z.array(item).max(max)])
+    .union([z.string().max(2000), z.preprocess(splitEach, z.array(item).max(max))])
     .transform((value) => [
       ...new Set(
         (Array.isArray(value) ? value : value.split(','))
