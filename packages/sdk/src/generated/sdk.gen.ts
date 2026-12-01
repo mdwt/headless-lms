@@ -2313,8 +2313,8 @@ export class Content {
         | "-progress"
         | "lastActivityAt"
         | "-lastActivityAt";
-      status?: "draft" | "published";
-      category?: string;
+      status?: string | Array<"draft" | "published">;
+      category?: Array<string>;
       granted?: boolean;
       permitted?: boolean;
       progress?: "not_started" | "in_progress" | "completed";
@@ -2533,8 +2533,8 @@ export class Content {
         | "-createdAt"
         | "updatedAt"
         | "-updatedAt";
-      status?: "draft" | "published";
-      category?: string;
+      status?: string | Array<"draft" | "published">;
+      category?: Array<string>;
       granted?: boolean;
       permitted?: boolean;
     },
@@ -3531,7 +3531,7 @@ export class Communities {
         | "-createdAt"
         | "updatedAt"
         | "-updatedAt";
-      status?: "draft" | "published";
+      status?: string | Array<"draft" | "published">;
       permitted?: boolean;
     },
     options?: Options<never, ThrowOnError>,
@@ -4670,10 +4670,10 @@ export class Events {
       pageSize?: number;
       search?: string;
       sort?: "startsAt" | "-startsAt" | "title" | "-title";
-      status?: "draft" | "published" | "canceled";
+      status?: string | Array<"draft" | "published" | "canceled">;
       from?: string;
       to?: string;
-      when?: "upcoming" | "past";
+      when?: string | Array<"upcoming" | "past">;
       attending?: boolean;
       permitted?: boolean;
     },
@@ -6718,8 +6718,8 @@ export class Entitlements {
         | "-email"
         | "contentTitle"
         | "-contentTitle";
-      status?: "active" | "expired" | "revoked";
-      source?: string;
+      status?: string | Array<"active" | "expired" | "revoked">;
+      source?: string | Array<string>;
       orgUserId?: string;
       contentId?: string;
       bundleId?: string;
@@ -7226,7 +7226,7 @@ export class Automations {
       automationId: string;
       page?: number;
       pageSize?: number;
-      status?: "running" | "completed" | "failed";
+      status?: string | Array<"running" | "completed" | "failed">;
       sort?: "startedAt" | "-startedAt" | "finishedAt" | "-finishedAt" | "status" | "-status";
     },
     options?: Options<never, ThrowOnError>,

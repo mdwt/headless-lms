@@ -158,12 +158,18 @@ describe('community routes', () => {
   it('lists communities through the query with the filters read from the query string', async () => {
     const res = await app.inject({
       method: 'GET',
-      url: '/api/communities?search=cohort&status=published&sort=-updatedAt&page=2&pageSize=5',
+      url: '/api/communities?search=cohort&status=published&status=draft&sort=-updatedAt&page=2&pageSize=5',
     });
 
     expect(res.statusCode).toBe(200);
     expect(queries.listCommunities).toHaveBeenCalledWith(
-      { page: 2, pageSize: 5, search: 'cohort', status: 'published', sort: '-updatedAt' },
+      {
+        page: 2,
+        pageSize: 5,
+        search: 'cohort',
+        status: ['published', 'draft'],
+        sort: '-updatedAt',
+      },
       JAMES,
     );
     expect(res.json().rows[0]).toMatchObject({ id: 'cmy_1', memberCount: 3 });

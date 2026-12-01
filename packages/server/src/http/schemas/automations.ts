@@ -120,9 +120,11 @@ export type AutomationRunDetail = z.infer<typeof AutomationRunDetail>;
 export const AutomationRunsQuery = z.strictObject({
   page: PageQuery.shape.page,
   pageSize: PageQuery.shape.pageSize,
-  status: AutomationRunStatus.optional().describe(
-    'Keeps runs with this status: `running`, `completed` or `failed`.',
-  ),
+  status: manyOf(AutomationRunStatus)
+    .optional()
+    .describe(
+      'Keeps runs with one of these statuses: `running`, `completed` or `failed`. Repeat the parameter or separate the values with commas.',
+    ),
   sort: automationRunSortSchema
     .optional()
     .describe(

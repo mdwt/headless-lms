@@ -120,7 +120,11 @@ const cases: ToolCase[] = [
       OWNER,
     ],
     returns: ENTITLEMENT,
-    reads: { service: 'queries.entitlements.getEntitlement', expected: ['ent_1', OWNER], returns: GRANT },
+    reads: {
+      service: 'queries.entitlements.getEntitlement',
+      expected: ['ent_1', OWNER],
+      returns: GRANT,
+    },
   },
   {
     tool: 'revoke_access',

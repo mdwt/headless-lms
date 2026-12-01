@@ -244,7 +244,7 @@ describe('grant list route', () => {
   it('passes every filter, the search and the sort to the query', async () => {
     await app.inject({
       method: 'GET',
-      url: '/api/entitlements?search=%20ja%20&sort=-contentTitle&status=expired&source=manual&orgUserId=ou_james&bundleId=bnd_1&type=course&page=2&pageSize=5',
+      url: '/api/entitlements?search=%20ja%20&sort=-contentTitle&status=expired&status=revoked&source=manual,self&orgUserId=ou_james&bundleId=bnd_1&type=course&page=2&pageSize=5',
     });
 
     expect(calls).toEqual([
@@ -255,8 +255,8 @@ describe('grant list route', () => {
           pageSize: 5,
           search: 'ja',
           sort: '-contentTitle',
-          status: 'expired',
-          source: 'manual',
+          status: ['expired', 'revoked'],
+          source: ['manual', 'self'],
           orgUserId: 'ou_james',
           bundleId: 'bnd_1',
           type: 'course',

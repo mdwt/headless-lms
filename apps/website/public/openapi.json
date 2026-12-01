@@ -8469,26 +8469,43 @@
           },
           {
             "schema": {
-              "type": "string",
-              "enum": [
-                "draft",
-                "published"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "published"
+                    ]
+                  }
+                }
               ]
             },
             "in": "query",
             "name": "status",
             "required": false,
-            "description": "Keeps courses with this status."
+            "description": "Keeps courses with one of these statuses. Repeat the parameter or separate the values with commas."
           },
           {
             "schema": {
-              "type": "string",
-              "maxLength": 100
+              "minItems": 1,
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 100
+              }
             },
             "in": "query",
             "name": "category",
             "required": false,
-            "description": "Keeps courses in exactly this category."
+            "description": "Keeps courses in exactly one of these categories. Repeat the parameter to keep several; a comma is part of a category."
           },
           {
             "schema": {
@@ -10236,16 +10253,28 @@
           },
           {
             "schema": {
-              "type": "string",
-              "enum": [
-                "draft",
-                "published"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "published"
+                    ]
+                  }
+                }
               ]
             },
             "in": "query",
             "name": "status",
             "required": false,
-            "description": "Keeps communities with this status. A draft is only ever returned to a caller who holds `communities:read` on it."
+            "description": "Keeps communities with one of these statuses. Repeat the parameter or separate the values with commas. A draft is only ever returned to a caller who holds `communities:read` on it."
           },
           {
             "schema": {
@@ -21364,26 +21393,43 @@
           },
           {
             "schema": {
-              "type": "string",
-              "enum": [
-                "draft",
-                "published"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "published"
+                    ]
+                  }
+                }
               ]
             },
             "in": "query",
             "name": "status",
             "required": false,
-            "description": "Keeps downloads with this status."
+            "description": "Keeps downloads with one of these statuses. Repeat the parameter or separate the values with commas."
           },
           {
             "schema": {
-              "type": "string",
-              "maxLength": 100
+              "minItems": 1,
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 100
+              }
             },
             "in": "query",
             "name": "category",
             "required": false,
-            "description": "Keeps downloads in exactly this category."
+            "description": "Keeps downloads in exactly one of these categories. Repeat the parameter to keep several; a comma is part of a category."
           },
           {
             "schema": {
@@ -24388,17 +24434,29 @@
           },
           {
             "schema": {
-              "type": "string",
-              "enum": [
-                "draft",
-                "published",
-                "canceled"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "published",
+                      "canceled"
+                    ]
+                  }
+                }
               ]
             },
             "in": "query",
             "name": "status",
             "required": false,
-            "description": "Keeps events with this status. A draft is only ever returned to a caller who holds `events:read` on it."
+            "description": "Keeps events with one of these statuses. Repeat the parameter or separate the values with commas. A draft is only ever returned to a caller who holds `events:read` on it."
           },
           {
             "schema": {
@@ -24424,16 +24482,28 @@
           },
           {
             "schema": {
-              "type": "string",
-              "enum": [
-                "upcoming",
-                "past"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "upcoming",
+                      "past"
+                    ]
+                  }
+                }
               ]
             },
             "in": "query",
             "name": "when",
             "required": false,
-            "description": "`upcoming` keeps events that have not ended yet, `past` those that have. Both when absent."
+            "description": "`upcoming` keeps events that have not ended yet, `past` those that have. Repeat the parameter or separate the values with commas; both when absent."
           },
           {
             "schema": {
@@ -46850,26 +46920,52 @@
           },
           {
             "schema": {
-              "type": "string",
-              "enum": [
-                "active",
-                "expired",
-                "revoked"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "expired",
+                      "revoked"
+                    ],
+                    "description": "The status of a grant as it reads now. `revoked`: the grant was revoked. `expired`: it was not revoked and `expiresAt` has passed. `active`: neither."
+                  }
+                }
               ]
             },
             "in": "query",
             "name": "status",
             "required": false,
-            "description": "Keeps grants with this status as it reads now: `active`, `expired` or `revoked`."
+            "description": "Keeps grants with one of these statuses as they read now: `active`, `expired` or `revoked`. Repeat the parameter or separate the values with commas."
           },
           {
             "schema": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 100
+                  }
+                }
+              ]
             },
             "in": "query",
             "name": "source",
             "required": false,
-            "description": "Keeps grants with exactly this source, such as `manual`, `self` or `automation`."
+            "description": "Keeps grants with exactly one of these sources, such as `manual`, `self` or `automation`. Repeat the parameter or separate the values with commas."
           },
           {
             "schema": {
@@ -49926,17 +50022,29 @@
           },
           {
             "schema": {
-              "type": "string",
-              "enum": [
-                "running",
-                "completed",
-                "failed"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "running",
+                      "completed",
+                      "failed"
+                    ]
+                  }
+                }
               ]
             },
             "in": "query",
             "name": "status",
             "required": false,
-            "description": "Keeps runs with this status: `running`, `completed` or `failed`."
+            "description": "Keeps runs with one of these statuses: `running`, `completed` or `failed`. Repeat the parameter or separate the values with commas."
           },
           {
             "schema": {

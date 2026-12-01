@@ -22,7 +22,7 @@ import { covers, holdsActiveGrant, openItems } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { eventSeen, eventTypeOf } from "../event-sight.js";
 import { personBadge } from "../organizations/sql.js";
-import { toDate } from "../../sql/values.js";
+import { textArray, toDate } from "../../sql/values.js";
 import { pagedSelect, toPage, type Counted, type PageRequest } from "../page.js";
 import { imageUrl } from "./images.js";
 import type { ContentQueryPorts } from "../content.js";
@@ -98,8 +98,8 @@ function conditionsOf(filter: EventsFilter): SQL[] {
   if (search) {
     conditions.push(contains(sql`s.title`, search));
   }
-  if (filter.status) {
-    conditions.push(sql`s.status = ${filter.status}`);
+  if (filter.status?.length) {
+    conditions.push(sql`s.status = any(${textArray(filter.status)})`);
   }
   if (filter.from) {
     conditions.push(sql`s.ends_at > ${filter.from.toISOString()}::timestamptz`);
@@ -107,10 +107,12 @@ function conditionsOf(filter: EventsFilter): SQL[] {
   if (filter.to) {
     conditions.push(sql`s.starts_at < ${filter.to.toISOString()}::timestamptz`);
   }
-  if (filter.when === "upcoming") {
+  const upcoming = filter.when?.includes("upcoming") ?? false;
+  const past = filter.when?.includes("past") ?? false;
+  if (upcoming && !past) {
     conditions.push(sql`s.ends_at > now()`);
   }
-  if (filter.when === "past") {
+  if (past && !upcoming) {
     conditions.push(sql`s.ends_at <= now()`);
   }
   if (filter.attending !== undefined) {

@@ -214,8 +214,8 @@ export class DrizzleAutomationsQueries implements AutomationsQueries {
       sql`r.automation_id = ${automationId}`,
       sql`r.trigger = any(${textArray(scope.triggers)})`,
     ];
-    if (query.status) {
-      conditions.push(sql`r.status = ${query.status}`);
+    if (query.status?.length) {
+      conditions.push(sql`r.status = any(${textArray(query.status)})`);
     }
     return this.readRuns(scope.orgId, conditions, runOrder(query.sort), query);
   }

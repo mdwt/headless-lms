@@ -704,15 +704,15 @@
         },
         {
           "name": "status",
-          "type": "\"draft\" | \"published\"",
+          "type": "string | \"draft\" | \"published\"[]",
           "required": false,
-          "description": "Keeps courses with this status."
+          "description": "Keeps courses with one of these statuses. Repeat the parameter or separate the values with commas."
         },
         {
           "name": "category",
-          "type": "string",
+          "type": "string[]",
           "required": false,
-          "description": "Keeps courses in exactly this category."
+          "description": "Keeps courses in exactly one of these categories. Repeat the parameter to keep several; a comma is part of a category."
         },
         {
           "name": "granted",
@@ -971,15 +971,15 @@
         },
         {
           "name": "status",
-          "type": "\"draft\" | \"published\"",
+          "type": "string | \"draft\" | \"published\"[]",
           "required": false,
-          "description": "Keeps downloads with this status."
+          "description": "Keeps downloads with one of these statuses. Repeat the parameter or separate the values with commas."
         },
         {
           "name": "category",
-          "type": "string",
+          "type": "string[]",
           "required": false,
-          "description": "Keeps downloads in exactly this category."
+          "description": "Keeps downloads in exactly one of these categories. Repeat the parameter to keep several; a comma is part of a category."
         },
         {
           "name": "granted",
@@ -1441,9 +1441,9 @@
         },
         {
           "name": "status",
-          "type": "\"draft\" | \"published\" | \"canceled\"",
+          "type": "string | \"draft\" | \"published\" | \"canceled\"[]",
           "required": false,
-          "description": "Keeps events with this status. A draft is only ever returned to a caller who holds `events:read` on it."
+          "description": "Keeps events with one of these statuses. Repeat the parameter or separate the values with commas. A draft is only ever returned to a caller who holds `events:read` on it."
         },
         {
           "name": "from",
@@ -1459,9 +1459,9 @@
         },
         {
           "name": "when",
-          "type": "\"upcoming\" | \"past\"",
+          "type": "string | \"upcoming\" | \"past\"[]",
           "required": false,
-          "description": "`upcoming` keeps events that have not ended yet, `past` those that have. Both when absent."
+          "description": "`upcoming` keeps events that have not ended yet, `past` those that have. Repeat the parameter or separate the values with commas; both when absent."
         },
         {
           "name": "attending",
@@ -1843,15 +1843,15 @@
         },
         {
           "name": "status",
-          "type": "\"active\" | \"expired\" | \"revoked\"",
+          "type": "string | \"active\" | \"expired\" | \"revoked\"[]",
           "required": false,
-          "description": "Keeps grants with this status as it reads now: `active`, `expired` or `revoked`."
+          "description": "Keeps grants with one of these statuses as they read now: `active`, `expired` or `revoked`. Repeat the parameter or separate the values with commas."
         },
         {
           "name": "source",
-          "type": "string",
+          "type": "string | string[]",
           "required": false,
-          "description": "Keeps grants with exactly this source, such as `manual`, `self` or `automation`."
+          "description": "Keeps grants with exactly one of these sources, such as `manual`, `self` or `automation`. Repeat the parameter or separate the values with commas."
         },
         {
           "name": "orgUserId",
@@ -2830,9 +2830,9 @@
         },
         {
           "name": "status",
-          "type": "\"running\" | \"completed\" | \"failed\"",
+          "type": "string | \"running\" | \"completed\" | \"failed\"[]",
           "required": false,
-          "description": "Keeps runs with this status: `running`, `completed` or `failed`."
+          "description": "Keeps runs with one of these statuses: `running`, `completed` or `failed`. Repeat the parameter or separate the values with commas."
         },
         {
           "name": "sort",
@@ -3283,9 +3283,9 @@
         },
         {
           "name": "status",
-          "type": "\"draft\" | \"published\"",
+          "type": "string | \"draft\" | \"published\"[]",
           "required": false,
-          "description": "Keeps communities with this status. A draft is only ever returned to a caller who holds `communities:read` on it."
+          "description": "Keeps communities with one of these statuses. Repeat the parameter or separate the values with commas. A draft is only ever returned to a caller who holds `communities:read` on it."
         },
         {
           "name": "permitted",

@@ -62,7 +62,7 @@ const cases: ToolCase[] = [
     tool: 'list_communities',
     args: { status: 'published', sort: '-updatedAt' },
     service: 'queries.content.listCommunities',
-    expected: [{ page: 1, pageSize: 20, status: 'published', sort: '-updatedAt' }, OWNER],
+    expected: [{ page: 1, pageSize: 20, status: ['published'], sort: '-updatedAt' }, OWNER],
     returns: { rows: [COMMUNITY], total: 1, page: 1, pageSize: 20 },
   },
   {

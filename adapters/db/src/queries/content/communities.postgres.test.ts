@@ -409,7 +409,10 @@ describe.skipIf(!url)("community and space queries on Postgres", () => {
     });
 
     it("filters by status and search, sorts and pages", async () => {
-      expect(titles((await list(reader, { status: "draft" })).rows)).toEqual(["Autumn cohort"]);
+      expect(titles((await list(reader, { status: ["draft"] })).rows)).toEqual(["Autumn cohort"]);
+      expect((await list(reader, { status: ["draft", "published"] })).total).toBe(
+        (await list(reader)).total,
+      );
       expect(titles((await list(reader, { search: "COHORT" })).rows)).toEqual([
         "Autumn cohort",
         "Spring cohort",

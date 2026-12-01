@@ -56,7 +56,7 @@ export const communitiesQuerySchema = z
     pageSize: z.number().int().min(1),
     search: z.string().optional(),
     sort: communitySortSchema.optional(),
-    status: communityStatusSchema.optional(),
+    status: z.array(communityStatusSchema).optional(),
     permitted: z.boolean().optional(),
   })
   .strict();

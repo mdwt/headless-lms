@@ -76,11 +76,11 @@ function conditionsOf(query: EntitlementsQuery): SQL[] {
       or ${contains(sql`g.target_title`, search)}
     )`);
   }
-  if (query.status) {
-    conditions.push(sql`g.status = ${query.status}`);
+  if (query.status?.length) {
+    conditions.push(sql`g.status = any(${textArray(query.status)})`);
   }
-  if (query.source) {
-    conditions.push(sql`g.source = ${query.source}`);
+  if (query.source?.length) {
+    conditions.push(sql`g.source = any(${textArray(query.source)})`);
   }
   if (query.orgUserId) {
     conditions.push(sql`g.org_user_id = ${query.orgUserId}`);

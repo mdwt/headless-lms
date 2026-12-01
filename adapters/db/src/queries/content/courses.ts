@@ -15,7 +15,7 @@ import type {
 import { contains } from "../../sql/contains.js";
 import { covers } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { toDate } from "../../sql/values.js";
+import { textArray, toDate } from "../../sql/values.js";
 import { pagedSelect, toPage, type Counted, type PageRequest } from "../page.js";
 import { opensByGrant, seesItem, sortOf } from "./catalog.js";
 import { courseProgressOf } from "../progress/sql.js";
@@ -72,11 +72,11 @@ function conditionsOf(scope: ReadScope, filter: CourseFilter): SQL[] {
   if (filter.id !== undefined) {
     conditions.push(sql`c.id = ${filter.id}`);
   }
-  if (filter.status) {
-    conditions.push(sql`c.status = ${filter.status}`);
+  if (filter.status?.length) {
+    conditions.push(sql`c.status = any(${textArray(filter.status)})`);
   }
-  if (filter.category) {
-    conditions.push(sql`c.category = ${filter.category}`);
+  if (filter.category?.length) {
+    conditions.push(sql`c.category = any(${textArray(filter.category)})`);
   }
   if (search) {
     conditions.push(

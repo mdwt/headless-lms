@@ -137,7 +137,7 @@ export const automationRunsQuerySchema = z
   .object({
     page: z.number().int().min(1),
     pageSize: z.number().int().min(1),
-    status: automationRunStatusSchema.optional(),
+    status: z.array(automationRunStatusSchema).optional(),
     sort: automationRunSortSchema.optional(),
   })
   .strict();

@@ -12,7 +12,7 @@ import type {
 import { contains } from "../../sql/contains.js";
 import { covers, openItems } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { toDate } from "../../sql/values.js";
+import { textArray, toDate } from "../../sql/values.js";
 import { pagedSelect, toPage, type Counted, type PageRequest } from "../page.js";
 import { opensByGrant, seesItem, sortOf } from "./catalog.js";
 import { imageUrl } from "./images.js";
@@ -61,11 +61,11 @@ function conditionsOf(scope: ReadScope, filter: DownloadFilter): SQL[] {
   if (filter.id !== undefined) {
     conditions.push(sql`d.id = ${filter.id}`);
   }
-  if (filter.status) {
-    conditions.push(sql`d.status = ${filter.status}`);
+  if (filter.status?.length) {
+    conditions.push(sql`d.status = any(${textArray(filter.status)})`);
   }
-  if (filter.category) {
-    conditions.push(sql`d.category = ${filter.category}`);
+  if (filter.category?.length) {
+    conditions.push(sql`d.category = any(${textArray(filter.category)})`);
   }
   if (search) {
     conditions.push(

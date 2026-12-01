@@ -15,7 +15,7 @@ import {
   grantStatusSchema,
   idSchema,
 } from '@headless-lms/core/schemas';
-import { DateTimeInput, ListQuery, paginated, type Matches } from './shared.js';
+import { DateTimeInput, ListQuery, manyOf, paginated, type Matches } from './shared.js';
 
 export const GrantStatus = grantStatusSchema;
 export type GrantStatus = z.infer<typeof GrantStatus>;
@@ -40,13 +40,16 @@ export const EntitlementsQuery = ListQuery.extend({
     .describe(
       "Sort key, with `-` in front for descending; `-grantedAt` when absent. `grantedAt`: when the grant was made. `expiresAt`: when it ends; grants that never expire come last ascending and first descending. `status`: `active`, `expired`, `revoked`. `source`: the source text. `firstName`, `lastName`, `email`: the holder, grants whose holder has none last. `contentTitle`: the title of what the grant is to, a bundle's name included.",
     ),
-  status: GrantStatus.optional().describe(
-    'Keeps grants with this status as it reads now: `active`, `expired` or `revoked`.',
-  ),
-  source: z
-    .string()
+  status: manyOf(GrantStatus)
     .optional()
-    .describe('Keeps grants with exactly this source, such as `manual`, `self` or `automation`.'),
+    .describe(
+      'Keeps grants with one of these statuses as they read now: `active`, `expired` or `revoked`. Repeat the parameter or separate the values with commas.',
+    ),
+  source: manyOf(z.string().max(100))
+    .optional()
+    .describe(
+      'Keeps grants with exactly one of these sources, such as `manual`, `self` or `automation`. Repeat the parameter or separate the values with commas.',
+    ),
   orgUserId: idSchema.optional().describe('Keeps the grants made to this person.'),
   contentId: idSchema
     .optional()

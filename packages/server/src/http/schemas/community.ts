@@ -41,10 +41,10 @@ export const CommunitiesQuery = ListQuery.extend({
     .describe(
       'Sort key, with `-` in front for descending; `-createdAt` when absent. `title`, `slug` and `status` sort by that text, `createdAt` and `updatedAt` by that time.',
     ),
-  status: communityStatusSchema
+  status: manyOf(communityStatusSchema)
     .optional()
     .describe(
-      'Keeps communities with this status. A draft is only ever returned to a caller who holds `communities:read` on it.',
+      'Keeps communities with one of these statuses. Repeat the parameter or separate the values with commas. A draft is only ever returned to a caller who holds `communities:read` on it.',
     ),
   permitted: queryBoolean()
     .optional()

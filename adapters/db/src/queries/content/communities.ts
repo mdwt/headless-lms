@@ -15,7 +15,7 @@ import type {
 import { contains } from "../../sql/contains.js";
 import { communityMember, personStanding, viewerStanding } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { toDate } from "../../sql/values.js";
+import { textArray, toDate } from "../../sql/values.js";
 import { pagedSelect, toPage, type Counted, type PageRequest } from "../page.js";
 import { imageUrl } from "./images.js";
 import type { ContentQueryPorts } from "../content.js";
@@ -71,8 +71,8 @@ function conditionsOf(filter: CommunitiesFilter): SQL[] {
       sql`(${contains(sql`s.title`, search)} or ${contains(sql`s.description`, search)})`,
     );
   }
-  if (filter.status) {
-    conditions.push(sql`s.status = ${filter.status}`);
+  if (filter.status?.length) {
+    conditions.push(sql`s.status = any(${textArray(filter.status)})`);
   }
   if (filter.permitted !== undefined) {
     conditions.push(filter.permitted ? sql`s.reads` : sql`not s.reads`);

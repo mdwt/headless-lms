@@ -131,7 +131,7 @@ describe('event routes', () => {
   it('lists events through the query with every filter read from the query string', async () => {
     const res = await app.inject({
       method: 'GET',
-      url: '/api/events?search=call&status=published&when=past&attending=true&sort=-startsAt&from=2026-05-01T00:00:00Z&to=2026-06-01T00:00:00Z&page=2&pageSize=5',
+      url: '/api/events?search=call&status=published,canceled&when=past&attending=true&sort=-startsAt&from=2026-05-01T00:00:00Z&to=2026-06-01T00:00:00Z&page=2&pageSize=5',
     });
 
     expect(res.statusCode).toBe(200);
@@ -140,8 +140,8 @@ describe('event routes', () => {
         page: 2,
         pageSize: 5,
         search: 'call',
-        status: 'published',
-        when: 'past',
+        status: ['published', 'canceled'],
+        when: ['past'],
         attending: true,
         sort: '-startsAt',
         from: new Date('2026-05-01T00:00:00Z'),

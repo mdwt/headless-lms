@@ -332,7 +332,7 @@ describe('content list route', () => {
 describe('course routes', () => {
   it('lists courses with the filters of the query and what the caller reads', async () => {
     const res = await get(
-      '/api/courses?search=%20span%20&status=published&category=Language&granted=true&sort=-title&page=2&pageSize=5',
+      '/api/courses?search=%20span%20&status=published&category=Language&category=Arts,%20crafts&granted=true&sort=-title&page=2&pageSize=5',
     );
 
     expect(res.statusCode).toBe(200);
@@ -344,8 +344,8 @@ describe('course routes', () => {
           page: 2,
           pageSize: 5,
           search: 'span',
-          status: 'published',
-          category: 'Language',
+          status: ['published'],
+          category: ['Language', 'Arts, crafts'],
           granted: true,
           sort: '-title',
         },

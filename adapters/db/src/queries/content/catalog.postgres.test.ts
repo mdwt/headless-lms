@@ -515,12 +515,16 @@ describe.skipIf(!url)("content queries on Postgres", () => {
     });
 
     it("filters by status, category, search and grant", async () => {
-      expect(titles((await listCourses(admin, { status: "draft" })).rows)).toEqual([
+      expect(titles((await listCourses(admin, { status: ["draft"] })).rows)).toEqual([
         "Advanced Spanish",
       ]);
-      expect(titles((await listCourses(admin, { category: "Food" })).rows)).toEqual([
+      expect(titles((await listCourses(admin, { category: ["Food"] })).rows)).toEqual([
         "Cooking with Emma",
       ]);
+      const allStatuses = await listCourses(admin, { status: ["draft", "published"] });
+      expect(allStatuses.total).toBe((await listCourses(admin)).total);
+      const twoCategories = await listCourses(admin, { category: ["Food", "Missing"] });
+      expect(titles(twoCategories.rows)).toEqual(["Cooking with Emma"]);
       expect(titles((await listCourses(admin, { search: "SPANISH", sort: "title" })).rows)).toEqual(
         ["Advanced Spanish", "Spanish Basics", "spanish grammar"],
       );
@@ -769,11 +773,11 @@ describe.skipIf(!url)("content queries on Postgres", () => {
     });
 
     it("filters, sorts and pages in the database", async () => {
-      expect(titles((await listDownloads(admin, { status: "draft" })).rows)).toEqual([
+      expect(titles((await listDownloads(admin, { status: ["draft"] })).rows)).toEqual([
         "Unfinished kit",
       ]);
       expect(
-        titles((await listDownloads(admin, { category: "Kits", sort: "title" })).rows),
+        titles((await listDownloads(admin, { category: ["Kits"], sort: "title" })).rows),
       ).toEqual(["Starter kit", "Unfinished kit"]);
       expect(titles((await listDownloads(admin, { search: "NOTES" })).rows)).toEqual([
         "class notes",

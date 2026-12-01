@@ -11,10 +11,8 @@ import type { ListParams } from "./types";
 /**
  * Map the dashboard table's params onto the SDK's typed query.
  *
- * Two intentional narrowings vs. the table's capabilities: the API takes a
- * single `sort` field (`-field` for desc), so only the primary sort column is
- * sent; and faceted filters are single-valued server-side, so the first
- * selected value per facet is applied.
+ * The API takes a single `sort` field (`-field` for desc), so only the primary
+ * sort column is sent. Every selected value of a facet is sent.
  */
 export function toQuery(params: ListParams, facetKeys: readonly string[]): Record<string, unknown> {
   const sort = params.sort?.[0];
@@ -26,7 +24,7 @@ export function toQuery(params: ListParams, facetKeys: readonly string[]): Recor
   };
   for (const key of facetKeys) {
     const values = params.filters?.[key];
-    if (values?.length) q[key] = values[0];
+    if (values?.length) q[key] = values;
   }
   return q;
 }
@@ -52,12 +50,23 @@ export function assetsQuery(params: ListParams): AssetsQuery {
 const EXPIRING_SOON = "soon";
 const EXPIRING_SOON_DAYS = 14;
 
+export function knownValues<Value extends string>(
+  params: ListParams,
+  key: string,
+  known: readonly Value[],
+): Value[] | undefined {
+  const values = (params.filters?.[key] ?? []).flatMap((value) =>
+    known.filter((candidate) => candidate === value),
+  );
+  return values.length ? values : undefined;
+}
+
 export function entitlementsQuery(params: ListParams, now: number): Record<string, unknown> {
   const query = toQuery(params, ["status", "source"]);
   const soon = params.filters?.expiresAt?.includes(EXPIRING_SOON) ?? false;
   return {
     ...query,
-    status: query.status ?? (soon ? "active" : undefined),
+    status: query.status ?? (soon ? ["active"] : undefined),
     expiresBefore: soon ? new Date(now + EXPIRING_SOON_DAYS * 86_400_000).toISOString() : undefined,
   };
 }

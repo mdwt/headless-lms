@@ -41,7 +41,7 @@ import {
   Roles,
 } from "@headless-lms/sdk";
 
-import { assetsQuery, entitlementsQuery, toQuery } from "./shared";
+import { assetsQuery, entitlementsQuery, knownValues, toQuery } from "./shared";
 import { authHeaders } from "./server-call";
 import { ApiError } from "./http";
 import type {
@@ -95,10 +95,6 @@ import type {
 } from "./types";
 import type { PermissionDefinition } from "@/lib/permissions";
 import { withMentionNames } from "@/lib/format";
-
-function eventWhen(filter: string | undefined): "upcoming" | "past" | undefined {
-  return filter === "upcoming" || filter === "past" ? filter : undefined;
-}
 
 const EXCERPT_LENGTH = 600;
 
@@ -211,6 +207,9 @@ function commentsQuery(params: ListParams): CommentsQuery {
   };
 }
 
+const EVENT_STATUSES = ["draft", "published", "canceled"] as const;
+const EVENT_WHEN = ["upcoming", "past"] as const;
+
 const RUN_SORTS = ["startedAt", "finishedAt", "status"] as const;
 const RUN_STATUSES = ["running", "completed", "failed"] as const;
 
@@ -222,12 +221,11 @@ type AutomationRunsQuery = Omit<
 function runsQuery(params: ListParams): AutomationRunsQuery {
   const sort = params.sort?.[0];
   const key = sort ? RUN_SORTS.find((known) => known === sort.id) : undefined;
-  const status = params.filters?.status?.[0];
   return {
     page: params.page,
     pageSize: params.pageSize,
     sort: key && sort ? (sort.desc ? `-${key}` : key) : undefined,
-    status: RUN_STATUSES.find((known) => known === status),
+    status: knownValues(params, "status", RUN_STATUSES),
   };
 }
 
@@ -353,7 +351,6 @@ const reads = {
   // events
   async listEvents(params: ListParams): Promise<Paginated<EventListItem>> {
     const sort = params.sort?.[0];
-    const status = params.filters?.status?.[0];
     return await Events.listEvents(
       {
         page: params.page,
@@ -362,11 +359,8 @@ const reads = {
         sort: sort
           ? (`${sort.desc ? "-" : ""}${sort.id === "title" ? "title" : "startsAt"}` as const)
           : undefined,
-        status:
-          status === "draft" || status === "published" || status === "canceled"
-            ? status
-            : undefined,
-        when: eventWhen(params.filters?.startsAt?.[0]),
+        status: knownValues(params, "status", EVENT_STATUSES),
+        when: knownValues(params, "startsAt", EVENT_WHEN),
         permitted: true,
       },
       await authHeaders(),

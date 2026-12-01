@@ -436,7 +436,7 @@ describe.skipIf(!url)("automations queries on Postgres", () => {
     });
 
     it("filters by status", async () => {
-      const failed = await listRuns({ status: "failed" });
+      const failed = await listRuns({ status: ["failed"] });
 
       expect(failed.total).toBe(2);
       expect(failed.rows.map((row) => row.id)).toEqual([runs[3], runs[1]]);
@@ -503,12 +503,13 @@ describe.skipIf(!url)("automations queries on Postgres", () => {
         NotFoundError,
       );
       expect(await queries.getAutomationRun(delivery!.id, runScope)).toEqual(delivery);
+      expect((await listRuns({ status: ["failed", "running"] })).total).toBe(3);
     });
   });
 
   describe("getAutomationRun", () => {
     it("reads one run in the shape of a list row", async () => {
-      const page = await listRuns({ status: "running" });
+      const page = await listRuns({ status: ["running"] });
       const found = await queries.getAutomationRun(runs[4]!, runScope);
 
       expect(found).toEqual(page.rows[0]);

@@ -3780,13 +3780,13 @@ export type ListCoursesData = {
       | "lastActivityAt"
       | "-lastActivityAt";
     /**
-     * Keeps courses with this status.
+     * Keeps courses with one of these statuses. Repeat the parameter or separate the values with commas.
      */
-    status?: "draft" | "published";
+    status?: string | Array<"draft" | "published">;
     /**
-     * Keeps courses in exactly this category.
+     * Keeps courses in exactly one of these categories. Repeat the parameter to keep several; a comma is part of a category.
      */
-    category?: string;
+    category?: Array<string>;
     /**
      * `true` keeps the published courses an active grant opens to the caller, directly or through a bundle. `false` keeps the others the caller can see.
      */
@@ -4519,9 +4519,9 @@ export type ListCommunitiesData = {
       | "updatedAt"
       | "-updatedAt";
     /**
-     * Keeps communities with this status. A draft is only ever returned to a caller who holds `communities:read` on it.
+     * Keeps communities with one of these statuses. Repeat the parameter or separate the values with commas. A draft is only ever returned to a caller who holds `communities:read` on it.
      */
-    status?: "draft" | "published";
+    status?: string | Array<"draft" | "published">;
     /**
      * `true` keeps the communities the caller holds `communities:read` on. `false` keeps the ones the caller is a member of only through a grant.
      */
@@ -8799,13 +8799,13 @@ export type ListDownloadsData = {
       | "updatedAt"
       | "-updatedAt";
     /**
-     * Keeps downloads with this status.
+     * Keeps downloads with one of these statuses. Repeat the parameter or separate the values with commas.
      */
-    status?: "draft" | "published";
+    status?: string | Array<"draft" | "published">;
     /**
-     * Keeps downloads in exactly this category.
+     * Keeps downloads in exactly one of these categories. Repeat the parameter to keep several; a comma is part of a category.
      */
-    category?: string;
+    category?: Array<string>;
     /**
      * `true` keeps the published downloads an active grant opens to the caller, directly or through a bundle. `false` keeps the others the caller can see.
      */
@@ -10116,9 +10116,9 @@ export type ListEventsData = {
      */
     sort?: "startsAt" | "-startsAt" | "title" | "-title";
     /**
-     * Keeps events with this status. A draft is only ever returned to a caller who holds `events:read` on it.
+     * Keeps events with one of these statuses. Repeat the parameter or separate the values with commas. A draft is only ever returned to a caller who holds `events:read` on it.
      */
-    status?: "draft" | "published" | "canceled";
+    status?: string | Array<"draft" | "published" | "canceled">;
     /**
      * Keeps events that end after this time.
      */
@@ -10128,9 +10128,9 @@ export type ListEventsData = {
      */
     to?: string;
     /**
-     * `upcoming` keeps events that have not ended yet, `past` those that have. Both when absent.
+     * `upcoming` keeps events that have not ended yet, `past` those that have. Repeat the parameter or separate the values with commas; both when absent.
      */
-    when?: "upcoming" | "past";
+    when?: string | Array<"upcoming" | "past">;
     /**
      * `true` keeps the events an active grant opens to the caller, `false` the ones none does.
      */
@@ -19965,13 +19965,13 @@ export type ListEntitlementsData = {
       | "contentTitle"
       | "-contentTitle";
     /**
-     * Keeps grants with this status as it reads now: `active`, `expired` or `revoked`.
+     * Keeps grants with one of these statuses as they read now: `active`, `expired` or `revoked`. Repeat the parameter or separate the values with commas.
      */
-    status?: "active" | "expired" | "revoked";
+    status?: string | Array<"active" | "expired" | "revoked">;
     /**
-     * Keeps grants with exactly this source, such as `manual`, `self` or `automation`.
+     * Keeps grants with exactly one of these sources, such as `manual`, `self` or `automation`. Repeat the parameter or separate the values with commas.
      */
-    source?: string;
+    source?: string | Array<string>;
     /**
      * Keeps the grants made to this person.
      */
@@ -21306,9 +21306,9 @@ export type ListAutomationRunsData = {
      */
     pageSize?: number;
     /**
-     * Keeps runs with this status: `running`, `completed` or `failed`.
+     * Keeps runs with one of these statuses: `running`, `completed` or `failed`. Repeat the parameter or separate the values with commas.
      */
-    status?: "running" | "completed" | "failed";
+    status?: string | Array<"running" | "completed" | "failed">;
     /**
      * Sort key, with `-` in front for descending; `-startedAt` when absent. `startedAt`: when the run started. `finishedAt`: when it finished, running runs last. `status`: the status in alphabetical order, latest start first within one status.
      */

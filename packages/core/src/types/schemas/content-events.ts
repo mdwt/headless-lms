@@ -78,10 +78,10 @@ export const eventsQuerySchema = z
     pageSize: z.number().int().min(1),
     search: z.string().optional(),
     sort: eventSortSchema.optional(),
-    status: eventStatusSchema.optional(),
+    status: z.array(eventStatusSchema).optional(),
     from: z.coerce.date().optional(),
     to: z.coerce.date().optional(),
-    when: eventWhenSchema.optional(),
+    when: z.array(eventWhenSchema).optional(),
     attending: z.boolean().optional(),
     permitted: z.boolean().optional(),
   })

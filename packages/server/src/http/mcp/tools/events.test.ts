@@ -61,16 +61,19 @@ const cases: ToolCase[] = [
     args: { status: 'published', from: '2026-05-01T00:00:00Z' },
     service: 'queries.content.listEvents',
     expected: [
-      { page: 1, pageSize: 20, status: 'published', from: new Date('2026-05-01T00:00:00Z') },
+      { page: 1, pageSize: 20, status: ['published'], from: new Date('2026-05-01T00:00:00Z') },
       OWNER,
     ],
     returns: { rows: [ROW], total: 1, page: 1, pageSize: 20 },
   },
   {
     tool: 'list_events',
-    args: { when: 'past', attending: 'true', sort: '-startsAt' },
+    args: { when: ['past', 'upcoming'], attending: 'true', sort: '-startsAt' },
     service: 'queries.content.listEvents',
-    expected: [{ page: 1, pageSize: 20, when: 'past', attending: true, sort: '-startsAt' }, OWNER],
+    expected: [
+      { page: 1, pageSize: 20, when: ['past', 'upcoming'], attending: true, sort: '-startsAt' },
+      OWNER,
+    ],
     returns: { rows: [], total: 0, page: 1, pageSize: 20 },
   },
   {

@@ -133,7 +133,11 @@ const cases: ToolCase[] = [
     tool: 'list_automation_runs',
     args: { automationId: 'aut_1', status: 'completed', sort: '-finishedAt' },
     service: 'queries.automations.listAutomationRuns',
-    expected: ['aut_1', { page: 1, pageSize: 20, status: 'completed', sort: '-finishedAt' }, OWNER],
+    expected: [
+      'aut_1',
+      { page: 1, pageSize: 20, status: ['completed'], sort: '-finishedAt' },
+      OWNER,
+    ],
     returns: { rows: [RUN], total: 1, page: 1, pageSize: 20 },
   },
   {

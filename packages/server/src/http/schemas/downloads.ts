@@ -14,7 +14,7 @@ import {
   reorderDownloadAssetsInputSchema,
   idSchema,
 } from '@headless-lms/core/schemas';
-import { ListQuery, paginated, queryBoolean, type Matches } from './shared.js';
+import { ListQuery, manyOf, paginated, queryBoolean, repeatedOf, type Matches } from './shared.js';
 
 export const DownloadStatus = downloadStatusSchema;
 export type DownloadStatus = z.infer<typeof DownloadStatus>;
@@ -61,13 +61,16 @@ export const DownloadsQuery = ListQuery.extend({
     .describe(
       'Sort key, with `-` in front for descending; `-createdAt` when absent. `title` and `category` sort by that text ignoring case, `slug` and `status` by that value, `createdAt` and `updatedAt` by that date.',
     ),
-  status: DownloadStatus.optional().describe('Keeps downloads with this status.'),
-  category: z
-    .string()
-    .trim()
-    .max(100)
+  status: manyOf(DownloadStatus)
     .optional()
-    .describe('Keeps downloads in exactly this category.'),
+    .describe(
+      'Keeps downloads with one of these statuses. Repeat the parameter or separate the values with commas.',
+    ),
+  category: repeatedOf(z.string().trim().max(100))
+    .optional()
+    .describe(
+      'Keeps downloads in exactly one of these categories. Repeat the parameter to keep several; a comma is part of a category.',
+    ),
   granted: queryBoolean()
     .optional()
     .describe(

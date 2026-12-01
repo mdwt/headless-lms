@@ -331,11 +331,14 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
         ["ruby", "revoked"],
       ]);
       expect(all.rows[3]?.revokedAt).toEqual(new Date("2020-05-06T12:00:00Z"));
-      expect(shown((await course({ status: "expired" })).rows)).toEqual([
+      expect(shown((await course({ status: ["expired"] })).rows)).toEqual([
         ["emma", "Wheel Throwing"],
       ]);
-      expect((await list({ status: "revoked" })).total).toBe(3);
-      expect((await list({ status: "active", orgUserId: people.oliver })).total).toBe(0);
+      expect((await list({ status: ["revoked"] })).total).toBe(3);
+      expect((await list({ status: ["revoked", "expired"] })).total).toBe(
+        3 + (await list({ status: ["expired"] })).total,
+      );
+      expect((await list({ status: ["active"], orgUserId: people.oliver })).total).toBe(0);
     });
 
     it("filters by person, content item, bundle, target type and source", async () => {
@@ -348,11 +351,14 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
       ]);
       expect(shown((await list({ type: "download" })).rows)).toEqual([["emma", "Glaze Recipes"]]);
       expect((await list({ type: "event" })).total).toBe(4);
-      expect(shown((await list({ source: "checkout", sort: "grantedAt" })).rows)).toEqual([
+      expect(shown((await list({ source: ["checkout"], sort: "grantedAt" })).rows)).toEqual([
         ["james", "Studio Pass"],
         ["sarah", "Open Studio Night"],
       ]);
-      expect((await list({ source: "self", type: "event" })).total).toBe(2);
+      expect((await list({ source: ["self"], type: "event" })).total).toBe(2);
+      expect((await list({ source: ["checkout", "self"] })).total).toBe(
+        (await list({ source: ["checkout"] })).total + (await list({ source: ["self"] })).total,
+      );
     });
 
     it("keeps the grants that end by a time, leaving out the ones that never expire", async () => {
@@ -360,13 +366,13 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
       const ending = await list({ expiresBefore: by });
 
       expect(ending.total).toBeGreaterThan(0);
-      expect(ending.total).toBe((await list({ status: "expired" })).total);
+      expect(ending.total).toBe((await list({ status: ["expired"] })).total);
       for (const row of ending.rows) {
         expect(row.expiresAt).not.toBeNull();
         expect(row.expiresAt!.getTime()).toBeLessThanOrEqual(by.getTime());
       }
       expect((await list({ expiresBefore: new Date("2020-01-01T00:00:00Z") })).total).toBe(0);
-      expect((await list({ status: "active", expiresBefore: by })).total).toBe(0);
+      expect((await list({ status: ["active"], expiresBefore: by })).total).toBe(0);
     });
 
     it("searches the holder's name and email and the title of what the grant opens", async () => {

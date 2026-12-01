@@ -145,6 +145,17 @@ export function manyOf<T extends z.ZodType<string, string>>(item: T, max = 20) {
   );
 }
 
+export function repeatedOf<T extends z.ZodType<string, string>>(item: T, max = 20) {
+  return z.preprocess(
+    (value) => (typeof value === 'string' ? [value] : value),
+    z
+      .array(item)
+      .min(1)
+      .max(max)
+      .transform((values) => [...new Set(values)]),
+  );
+}
+
 /** Wrap a row schema into the standard paginated envelope. */
 export function paginated<T extends z.ZodTypeAny>(row: T) {
   return z.object({

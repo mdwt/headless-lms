@@ -17,7 +17,7 @@ import {
   courseStatusSchema,
   idSchema,
 } from '@headless-lms/core/schemas';
-import { ListQuery, paginated, queryBoolean, type Matches } from './shared.js';
+import { ListQuery, manyOf, paginated, queryBoolean, repeatedOf, type Matches } from './shared.js';
 
 export const CourseStatus = courseStatusSchema;
 export type CourseStatus = z.infer<typeof CourseStatus>;
@@ -70,13 +70,16 @@ export const CoursesQuery = ListQuery.extend({
     .describe(
       "Sort key, with `-` in front for descending; `-createdAt` when absent. `title` and `category` sort by that text ignoring case, `slug` and `status` by that value, `createdAt` and `updatedAt` by that date. `progress` sorts by the caller's `progress.percent` and `lastActivityAt` by the caller's `progress.lastActivityAt`; courses without that value come last in both directions.",
     ),
-  status: CourseStatus.optional().describe('Keeps courses with this status.'),
-  category: z
-    .string()
-    .trim()
-    .max(100)
+  status: manyOf(CourseStatus)
     .optional()
-    .describe('Keeps courses in exactly this category.'),
+    .describe(
+      'Keeps courses with one of these statuses. Repeat the parameter or separate the values with commas.',
+    ),
+  category: repeatedOf(z.string().trim().max(100))
+    .optional()
+    .describe(
+      'Keeps courses in exactly one of these categories. Repeat the parameter to keep several; a comma is part of a category.',
+    ),
   granted: queryBoolean()
     .optional()
     .describe(

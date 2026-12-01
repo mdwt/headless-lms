@@ -138,7 +138,9 @@ describe('tool registry', () => {
       const declared = TOOLS.find((entry) => entry.name === tool.name)?.output;
       if (declared) {
         expect(tool.outputSchema?.type, tool.name).toBe('object');
-        expect(Object.keys(tool.outputSchema?.properties ?? {}).length, tool.name).toBeGreaterThan(0);
+        expect(Object.keys(tool.outputSchema?.properties ?? {}).length, tool.name).toBeGreaterThan(
+          0,
+        );
       } else {
         expect(tool.outputSchema, tool.name).toBeUndefined();
       }

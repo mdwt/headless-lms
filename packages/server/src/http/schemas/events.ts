@@ -21,6 +21,7 @@ import {
   DateTimeInput,
   ListQuery,
   PageQuery,
+  manyOf,
   paginated,
   queryBoolean,
   type Matches,
@@ -82,15 +83,17 @@ export const EventsQuery = ListQuery.extend({
     .describe(
       'Sort key, with `-` in front for descending; `startsAt` when absent. `startsAt`: the start time, earliest first. `title`: the title.',
     ),
-  status: EventStatus.optional().describe(
-    'Keeps events with this status. A draft is only ever returned to a caller who holds `events:read` on it.',
-  ),
-  from: DateTimeInput.optional().describe('Keeps events that end after this time.'),
-  to: DateTimeInput.optional().describe('Keeps events that start before this time.'),
-  when: eventWhenSchema
+  status: manyOf(EventStatus)
     .optional()
     .describe(
-      '`upcoming` keeps events that have not ended yet, `past` those that have. Both when absent.',
+      'Keeps events with one of these statuses. Repeat the parameter or separate the values with commas. A draft is only ever returned to a caller who holds `events:read` on it.',
+    ),
+  from: DateTimeInput.optional().describe('Keeps events that end after this time.'),
+  to: DateTimeInput.optional().describe('Keeps events that start before this time.'),
+  when: manyOf(eventWhenSchema)
+    .optional()
+    .describe(
+      '`upcoming` keeps events that have not ended yet, `past` those that have. Repeat the parameter or separate the values with commas; both when absent.',
     ),
   attending: queryBoolean()
     .optional()

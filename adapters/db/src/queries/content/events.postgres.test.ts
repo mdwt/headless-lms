@@ -429,8 +429,14 @@ describe.skipIf(!url)("event queries on Postgres", () => {
 
     it("filters by search, status, range, when and attending", async () => {
       expect(titles((await list(reader, { search: "CALL" })).rows)).toEqual(["Welcome call"]);
-      expect(titles((await list(reader, { status: "canceled" })).rows)).toEqual(["book club"]);
-      expect(titles((await list(member(people.oliver), { status: "draft" })).rows)).toEqual([]);
+      expect(titles((await list(reader, { status: ["canceled"] })).rows)).toEqual(["book club"]);
+      expect((await list(reader, { status: ["canceled", "published", "draft"] })).total).toBe(
+        (await list(reader)).total,
+      );
+      expect((await list(reader, { when: ["upcoming", "past"] })).total).toBe(
+        (await list(reader)).total,
+      );
+      expect(titles((await list(member(people.oliver), { status: ["draft"] })).rows)).toEqual([]);
       expect(
         titles(
           (
@@ -441,11 +447,11 @@ describe.skipIf(!url)("event queries on Postgres", () => {
           ).rows,
         ),
       ).toEqual(["Conversation practice", "Grammar workshop"]);
-      expect(titles((await list(reader, { when: "past" })).rows)).toEqual([
+      expect(titles((await list(reader, { when: ["past"] })).rows)).toEqual([
         "Welcome call",
         "Office hours",
       ]);
-      expect(titles((await list(reader, { when: "upcoming" })).rows)).toEqual([
+      expect(titles((await list(reader, { when: ["upcoming"] })).rows)).toEqual([
         "Conversation practice",
         "Grammar workshop",
         "book club",
