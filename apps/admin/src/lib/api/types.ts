@@ -32,7 +32,6 @@ import type {
   ListAutomationActionsResponse,
   ListAutomationRunsResponse,
   ListAutomationTriggersResponse,
-  ListApiKeyRolesResponse,
   ListApiKeysResponse,
   ListAppsResponse,
   ListAvailableIntegrationsResponse,
@@ -43,7 +42,7 @@ import type {
   ListCommunityMembersResponse,
   ListCourseLearnersData,
   ListCourseLearnersResponse,
-  ListCommunitySpaceRosterResponse,
+  ListCommunitySpaceMembersResponse,
   ListCommunitySpacesResponse,
   ListNotificationTypesResponse,
   ListCoursesResponse,
@@ -67,7 +66,6 @@ import type {
 export type ConnectedApp = ListConnectedAppsResponse[number];
 export type OrgApp = ListAppsResponse[number];
 export type ApiKeySummary = ListApiKeysResponse[number];
-export type ApiKeyRole = ListApiKeyRolesResponse[number];
 
 export type Course = GetCourseResponse;
 export type CourseStatus = Course["status"];
@@ -238,10 +236,9 @@ export type SpaceSettings = Space["settings"];
 export type SpaceTopic = Space["topics"][number];
 export type SpaceLinkRow = Space["links"][number];
 
-export type SpaceRosterPage = ListCommunitySpaceRosterResponse;
-export type SpaceRosterEntry = SpaceRosterPage["rows"][number];
-export type SpaceMemberStatus = SpaceRosterEntry["status"];
-export type SpaceRosterCounts = SpaceRosterPage["counts"];
+export type SpaceMembersPage = ListCommunitySpaceMembersResponse;
+export type SpaceMember = SpaceMembersPage["rows"][number];
+export type SpaceMemberStatus = SpaceMember["status"];
 
 export type MessageQueueEntry = GetCommunityMessageQueueResponse["entries"][number];
 

@@ -1,9 +1,9 @@
 import type {
-  GetMemberViewerResponse,
+  GetMyPermissionsResponse,
   ListActivityCommentsResponse,
   GetMemberCourseResponse,
   GetMemberDownloadResponse,
-  GetMemberOrgResponse,
+  GetOrganizationResponse,
   ListMemberCoursesResponse,
   ListMemberDownloadsResponse,
   ListMemberActivitiesResponse,
@@ -11,8 +11,8 @@ import type {
 } from "@headless-lms/sdk";
 
 export type Course = GetMemberCourseResponse;
-/** The portal org's public identity (branding). */
-export type Org = GetMemberOrgResponse;
+/** The organization of the session. */
+export type Org = GetOrganizationResponse;
 export type CourseSummary = ListMemberCoursesResponse[number];
 export type Module = ListMemberModulesResponse[number];
 export type Activity = ListMemberActivitiesResponse[number];
@@ -24,8 +24,8 @@ export type CommentView = ActivityComments["comments"][number];
 export type CommentAuthor = CommentView["author"];
 export type ReactionEmoji = NonNullable<CommentView["viewerReaction"]>;
 export type ReactionCounts = CommentView["reactions"];
-/** Who the caller is inside the session's org. */
-export type Viewer = GetMemberViewerResponse;
+/** Who the caller is inside the session's org, and what they may do. */
+export type Viewer = GetMyPermissionsResponse;
 export type Download = ListMemberDownloadsResponse[number];
 export type DownloadDetail = GetMemberDownloadResponse;
 export type DownloadAsset = DownloadDetail["assets"][number];
