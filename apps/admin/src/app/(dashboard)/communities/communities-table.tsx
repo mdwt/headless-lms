@@ -166,7 +166,8 @@ function CommunitiesTableInner({
             <>
               This permanently deletes{" "}
               <span className="font-medium text-ink">{toDelete.title}</span>, its spaces, and
-              everything members posted in them. This can&apos;t be undone.
+              everything members posted in them. Everyone with access to it, directly or through a
+              bundle, loses it. This can&apos;t be undone.
             </>
           ) : null
         }

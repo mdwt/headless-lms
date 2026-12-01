@@ -117,8 +117,9 @@ export function DownloadHeader({ download }: { download: DownloadDetail }) {
         title="Delete download?"
         description={
           <>
-            This permanently deletes <span className="font-medium text-ink">{download.title}</span>,
-            along with its files. This can&apos;t be undone.
+            This permanently deletes <span className="font-medium text-ink">{download.title}</span>.
+            Everyone with access to it, directly or through a bundle, loses it. Its files stay in
+            the media library. This can&apos;t be undone.
           </>
         }
         confirmLabel="Delete download"

@@ -113,7 +113,8 @@ export function CourseHeaderActions({
         description={
           <>
             This permanently deletes <span className="font-medium text-ink">{title}</span>, along
-            with its modules and lessons. This can&apos;t be undone.
+            with its modules and lessons. Everyone with access to it, directly or through a bundle,
+            loses it. This can&apos;t be undone.
           </>
         }
         confirmLabel="Delete course"

@@ -204,7 +204,8 @@ function CoursesTableInner({
             <>
               This permanently deletes{" "}
               <span className="font-medium text-ink">{toDelete.title}</span>, along with its modules
-              and lessons. This can&apos;t be undone.
+              and lessons. Everyone with access to it, directly or through a bundle, loses it. This
+              can&apos;t be undone.
             </>
           ) : null
         }

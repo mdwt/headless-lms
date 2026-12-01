@@ -148,7 +148,8 @@ export function CommunityHeader({
         description={
           <>
             This permanently deletes <span className="font-medium text-ink">{title}</span>, its
-            spaces, and everything members posted in them. This can&apos;t be undone.
+            spaces, and everything members posted in them. Everyone with access to it, directly or
+            through a bundle, loses it. This can&apos;t be undone.
           </>
         }
         confirmLabel="Delete community"

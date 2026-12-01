@@ -144,8 +144,9 @@ function BundlesTableInner({
         description={
           toDelete ? (
             <>
-              This permanently deletes <span className="font-medium text-ink">{toDelete.name}</span>
-              . The content it contains is not affected.
+              This permanently deletes <span className="font-medium text-ink">{toDelete.name}</span>{" "}
+              and the grants made to it, so everyone with access through it loses that access. The
+              content it contains is kept. This can&apos;t be undone.
             </>
           ) : null
         }

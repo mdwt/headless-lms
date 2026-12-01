@@ -189,7 +189,8 @@ function DownloadsTableInner({
           toDelete ? (
             <>
               This permanently deletes{" "}
-              <span className="font-medium text-ink">{toDelete.title}</span>, along with its files.
+              <span className="font-medium text-ink">{toDelete.title}</span>. Everyone with access
+              to it, directly or through a bundle, loses it. Its files stay in the media library.
               This can&apos;t be undone.
             </>
           ) : null
