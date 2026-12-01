@@ -672,7 +672,7 @@
     {
       "name": "list_courses",
       "title": "List courses",
-      "description": "Search and page through the courses, each with its status and settings. Filter by status or category.",
+      "description": "Search and page through the courses the caller can see: the ones they hold courses:read on, drafts included, and the published ones an active grant opens to them. Each course has its status, settings, cover URL, number of lessons and, when a grant to it is held by the caller, their own progress. Filter by search, status, category or granted; sort by title, slug, status, category, createdAt or updatedAt.",
       "group": "Courses",
       "kind": "read",
       "idempotent": true,
@@ -694,32 +694,38 @@
           "name": "search",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "Keeps courses whose title or category contains this text, ignoring case."
         },
         {
           "name": "sort",
-          "type": "string",
+          "type": "\"title\" | \"-title\" | \"slug\" | \"-slug\" | \"status\" | \"-status\" | \"category\" | \"-category\" | \"createdAt\" | \"-createdAt\" | \"updatedAt\" | \"-updatedAt\"",
           "required": false,
-          "description": null
+          "description": "Sort key, with `-` in front for descending; `-createdAt` when absent. `title` and `category` sort by that text ignoring case, `slug` and `status` by that value, `createdAt` and `updatedAt` by that date."
         },
         {
           "name": "status",
           "type": "\"draft\" | \"published\"",
           "required": false,
-          "description": null
+          "description": "Keeps courses with this status."
         },
         {
           "name": "category",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "Keeps courses in exactly this category."
+        },
+        {
+          "name": "granted",
+          "type": "string",
+          "required": false,
+          "description": "`true` keeps the published courses an active grant opens to the caller, directly or through a bundle. `false` keeps the others the caller can see."
         }
       ]
     },
     {
       "name": "list_modules",
       "title": "List modules",
-      "description": "The modules of a course, in order.",
+      "description": "The modules of a course in order, each with its activities in order: id, position, title, content format and whether it is published. Draft activities are left out without courses:read on the course.",
       "group": "Courses",
       "kind": "read",
       "idempotent": true,
@@ -736,7 +742,7 @@
     {
       "name": "create_course",
       "title": "Create course",
-      "description": "Create a draft course. Publish it with update_course.",
+      "description": "Create a draft course. Needs courses:write on the org. Publish it with update_course. Returns the course as list_courses shows it.",
       "group": "Courses",
       "kind": "write",
       "idempotent": false,
@@ -765,7 +771,7 @@
     {
       "name": "update_course",
       "title": "Update course",
-      "description": "Change a course title, description, category or cover image, or publish and unpublish it with status. Fields left out stay as they are.",
+      "description": "Change a course title, description, category, cover image or settings, or publish and unpublish it with status. Needs courses:write on the course. Fields and settings left out stay as they are. Returns the course as list_courses shows it.",
       "group": "Courses",
       "kind": "write",
       "idempotent": true,
@@ -799,49 +805,26 @@
           "name": "status",
           "type": "\"draft\" | \"published\"",
           "required": false,
-          "description": null
+          "description": "`published` publishes the course, `draft` unpublishes it."
         },
         {
           "name": "thumbnailAssetId",
           "type": "string | null",
           "required": false,
-          "description": null
-        }
-      ]
-    },
-    {
-      "name": "update_course_settings",
-      "title": "Update course settings",
-      "description": "Change course settings such as transcript downloads and comments. Settings left out stay as they are.",
-      "group": "Courses",
-      "kind": "write",
-      "idempotent": true,
-      "openWorld": false,
-      "fields": [
-        {
-          "name": "courseId",
-          "type": "string",
-          "required": true,
-          "description": null
+          "description": "A ready library image to use as the cover; null clears it."
         },
         {
-          "name": "transcriptDownloads",
-          "type": "boolean",
-          "required": false,
-          "description": null
-        },
-        {
-          "name": "comments",
+          "name": "settings",
           "type": "object",
           "required": false,
-          "description": null
+          "description": "Merged into the current settings; settings left out keep their value."
         }
       ]
     },
     {
       "name": "create_module",
       "title": "Create module",
-      "description": "Add a module at the end of a course. Returns the course modules in order.",
+      "description": "Add a module at the end of a course. Needs courses:write on the course. Returns the course modules as list_modules shows them.",
       "group": "Courses",
       "kind": "write",
       "idempotent": false,
@@ -864,7 +847,7 @@
     {
       "name": "rename_module",
       "title": "Rename module",
-      "description": "Rename a module. Returns the course modules in order.",
+      "description": "Rename a module. Needs courses:write on the course. Returns the course modules as list_modules shows them.",
       "group": "Courses",
       "kind": "write",
       "idempotent": true,
@@ -893,7 +876,7 @@
     {
       "name": "reorder_modules",
       "title": "Reorder modules",
-      "description": "Set the module order of a course. Pass every module id of the course in the new order.",
+      "description": "Set the module order of a course. Pass every module id of the course in the new order. Needs courses:write on the course. Returns the course modules as list_modules shows them.",
       "group": "Courses",
       "kind": "write",
       "idempotent": true,
@@ -916,7 +899,7 @@
     {
       "name": "delete_course",
       "title": "Delete course",
-      "description": "Permanently delete a course with its modules and activities.",
+      "description": "Permanently delete a course with its modules and activities. Needs courses:delete on the course.",
       "group": "Courses",
       "kind": "destructive",
       "idempotent": true,
@@ -933,7 +916,7 @@
     {
       "name": "delete_module",
       "title": "Delete module",
-      "description": "Permanently delete a module with its activities. Returns the remaining modules in order.",
+      "description": "Permanently delete a module with its activities. Needs courses:write on the course. Returns the remaining modules as list_modules shows them.",
       "group": "Courses",
       "kind": "destructive",
       "idempotent": true,
@@ -956,7 +939,7 @@
     {
       "name": "list_downloads",
       "title": "List downloads",
-      "description": "Search and page through downloads: file collections a student can be granted. Filter by status or category.",
+      "description": "Search and page through downloads, the file collections a student can be granted: the ones the caller holds downloads:read on, drafts included, and the published ones an active grant opens to them. Each download has its status, cover URL, number of files and their size together. Filter by search, status, category or granted; sort by title, slug, status, category, createdAt or updatedAt.",
       "group": "Downloads, bundles and media",
       "kind": "read",
       "idempotent": true,
@@ -978,32 +961,38 @@
           "name": "search",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "Keeps downloads whose title or category contains this text, ignoring case."
         },
         {
           "name": "sort",
-          "type": "string",
+          "type": "\"title\" | \"-title\" | \"slug\" | \"-slug\" | \"status\" | \"-status\" | \"category\" | \"-category\" | \"createdAt\" | \"-createdAt\" | \"updatedAt\" | \"-updatedAt\"",
           "required": false,
-          "description": null
+          "description": "Sort key, with `-` in front for descending; `-createdAt` when absent. `title` and `category` sort by that text ignoring case, `slug` and `status` by that value, `createdAt` and `updatedAt` by that date."
         },
         {
           "name": "status",
           "type": "\"draft\" | \"published\"",
           "required": false,
-          "description": null
+          "description": "Keeps downloads with this status."
         },
         {
           "name": "category",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "Keeps downloads in exactly this category."
+        },
+        {
+          "name": "granted",
+          "type": "string",
+          "required": false,
+          "description": "`true` keeps the published downloads an active grant opens to the caller, directly or through a bundle. `false` keeps the others the caller can see."
         }
       ]
     },
     {
-      "name": "list_download_files",
-      "title": "List download files",
-      "description": "The files of a download, in order, with their display names.",
+      "name": "get_download",
+      "title": "Get download",
+      "description": "One download with its files in order: display name, filename, size, media type and a signed link for each. accessCount is the number of people who hold an active grant to it, or null without access:read.",
       "group": "Downloads, bundles and media",
       "kind": "read",
       "idempotent": true,
@@ -1020,7 +1009,7 @@
     {
       "name": "create_download",
       "title": "Create download",
-      "description": "Create a draft download. Add files with add_download_file and publish it with update_download.",
+      "description": "Create a draft download. Needs downloads:write on the org. Add files with add_download_file and publish it with update_download. Returns the download as get_download shows it.",
       "group": "Downloads, bundles and media",
       "kind": "write",
       "idempotent": false,
@@ -1049,7 +1038,7 @@
     {
       "name": "update_download",
       "title": "Update download",
-      "description": "Change a download title, description, category or cover image, or publish and unpublish it with status. Fields left out stay as they are.",
+      "description": "Change a download title, description, category or cover image, or publish and unpublish it with status. Needs downloads:write on the download. Fields left out stay as they are. Returns the download as get_download shows it.",
       "group": "Downloads, bundles and media",
       "kind": "write",
       "idempotent": true,
@@ -1083,20 +1072,20 @@
           "name": "status",
           "type": "\"draft\" | \"published\"",
           "required": false,
-          "description": null
+          "description": "`published` publishes the download, `draft` unpublishes it."
         },
         {
           "name": "thumbnailAssetId",
           "type": "string | null",
           "required": false,
-          "description": null
+          "description": "A ready library image to use as the cover; null clears it."
         }
       ]
     },
     {
       "name": "add_download_file",
       "title": "Add file to download",
-      "description": "Add an uploaded file to the end of a download. Find file ids with list_media.",
+      "description": "Add an uploaded file to the end of a download. Find file ids with list_media. Needs downloads:write on the download. Returns the download as get_download shows it.",
       "group": "Downloads, bundles and media",
       "kind": "write",
       "idempotent": false,
@@ -1106,7 +1095,7 @@
           "name": "assetId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "A ready library file."
         },
         {
           "name": "downloadId",
@@ -1118,14 +1107,14 @@
           "name": "displayName",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "The name the download shows the file under; the filename when absent."
         }
       ]
     },
     {
       "name": "rename_download_file",
       "title": "Rename download file",
-      "description": "Set the name a file shows under in a download. null shows the file name.",
+      "description": "Set the name a file shows under in a download. null shows the file name. Needs downloads:write on the download. Returns the download as get_download shows it.",
       "group": "Downloads, bundles and media",
       "kind": "write",
       "idempotent": true,
@@ -1135,7 +1124,7 @@
           "name": "displayName",
           "type": "string | null",
           "required": true,
-          "description": null
+          "description": "Null shows the filename again."
         },
         {
           "name": "downloadId",
@@ -1154,7 +1143,7 @@
     {
       "name": "reorder_download_files",
       "title": "Reorder download files",
-      "description": "Set the file order of a download. Pass every file id of the download in the new order.",
+      "description": "Set the file order of a download. Pass every file id of the download in the new order. Needs downloads:write on the download. Returns the download as get_download shows it.",
       "group": "Downloads, bundles and media",
       "kind": "write",
       "idempotent": true,
@@ -1164,7 +1153,7 @@
           "name": "assetIds",
           "type": "string[]",
           "required": true,
-          "description": null
+          "description": "Every file of the download, once each, in the new order."
         },
         {
           "name": "downloadId",
@@ -1177,7 +1166,7 @@
     {
       "name": "remove_download_file",
       "title": "Remove file from download",
-      "description": "Take a file out of a download. The uploaded file itself is kept.",
+      "description": "Take a file out of a download. The uploaded file itself is kept. Needs downloads:write on the download. Returns the download as get_download shows it.",
       "group": "Downloads, bundles and media",
       "kind": "destructive",
       "idempotent": true,
@@ -1200,7 +1189,7 @@
     {
       "name": "delete_download",
       "title": "Delete download",
-      "description": "Permanently delete a download. The uploaded files are kept.",
+      "description": "Permanently delete a download. The uploaded files are kept. Needs downloads:delete on the download.",
       "group": "Downloads, bundles and media",
       "kind": "destructive",
       "idempotent": true,
@@ -1217,7 +1206,7 @@
     {
       "name": "list_bundles",
       "title": "List bundles",
-      "description": "Search and page through bundles: sets of courses, downloads, communities and events granted together.",
+      "description": "Search and page through bundles: sets of courses, downloads, communities and events granted together. Each bundle has its items with their id, type and title. Needs bundles:read. Sort by name, createdAt or updatedAt.",
       "group": "Downloads, bundles and media",
       "kind": "read",
       "idempotent": true,
@@ -1239,37 +1228,20 @@
           "name": "search",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "Keeps bundles whose name contains this text, ignoring case."
         },
         {
           "name": "sort",
-          "type": "string",
+          "type": "\"name\" | \"-name\" | \"createdAt\" | \"-createdAt\" | \"updatedAt\" | \"-updatedAt\"",
           "required": false,
-          "description": null
-        }
-      ]
-    },
-    {
-      "name": "list_bundle_items",
-      "title": "List bundle items",
-      "description": "The courses, downloads, communities and events in a bundle.",
-      "group": "Downloads, bundles and media",
-      "kind": "read",
-      "idempotent": true,
-      "openWorld": false,
-      "fields": [
-        {
-          "name": "bundleId",
-          "type": "string",
-          "required": true,
-          "description": null
+          "description": "Sort key, with `-` in front for descending; `-createdAt` when absent. `name` sorts by the name ignoring case, `createdAt` and `updatedAt` by that date."
         }
       ]
     },
     {
       "name": "create_bundle",
       "title": "Create bundle",
-      "description": "Create a bundle, optionally with the course, download, community and event ids it starts with.",
+      "description": "Create a bundle, optionally with the course, download, community and event ids it starts with. Needs bundles:write. Returns the bundle as list_bundles shows it.",
       "group": "Downloads, bundles and media",
       "kind": "write",
       "idempotent": false,
@@ -1285,14 +1257,14 @@
           "name": "contentIds",
           "type": "string[]",
           "required": false,
-          "description": null
+          "description": "The courses, downloads, communities and events the bundle starts with."
         }
       ]
     },
     {
       "name": "rename_bundle",
       "title": "Rename bundle",
-      "description": "Rename a bundle.",
+      "description": "Rename a bundle. Needs bundles:write. Returns the bundle as list_bundles shows it.",
       "group": "Downloads, bundles and media",
       "kind": "write",
       "idempotent": true,
@@ -1315,7 +1287,7 @@
     {
       "name": "add_bundle_item",
       "title": "Add to bundle",
-      "description": "Add a course, download, community or event to a bundle. Returns the bundle items.",
+      "description": "Add a course, download, community or event to a bundle. Needs bundles:write. Returns the bundle as list_bundles shows it.",
       "group": "Downloads, bundles and media",
       "kind": "write",
       "idempotent": false,
@@ -1325,7 +1297,7 @@
           "name": "contentId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "A course, download, community or event of the organization."
         },
         {
           "name": "bundleId",
@@ -1338,7 +1310,7 @@
     {
       "name": "remove_bundle_item",
       "title": "Remove from bundle",
-      "description": "Take a course, download, community or event out of a bundle. Returns the remaining items.",
+      "description": "Take a course, download, community or event out of a bundle. Needs bundles:write. Returns the bundle as list_bundles shows it.",
       "group": "Downloads, bundles and media",
       "kind": "destructive",
       "idempotent": true,
@@ -1361,7 +1333,7 @@
     {
       "name": "delete_bundle",
       "title": "Delete bundle",
-      "description": "Permanently delete a bundle. Its courses, downloads, communities and events are kept.",
+      "description": "Permanently delete a bundle. Its courses, downloads, communities and events are kept. Needs bundles:delete.",
       "group": "Downloads, bundles and media",
       "kind": "destructive",
       "idempotent": true,
