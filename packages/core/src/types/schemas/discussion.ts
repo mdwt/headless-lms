@@ -196,7 +196,7 @@ export const commentViewSchema = z
     mentions: z
       .array(mentionViewSchema)
       .describe(
-        'The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment.',
+        'The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment, unless the caller moderates where the comment is.',
       ),
     flags: z
       .array(flagViewSchema)
