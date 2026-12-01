@@ -132,9 +132,9 @@ export function fakeRepo() {
         ),
       ].sort();
     },
-    async updateComment(orgId, id, patch) {
+    async updateComment(orgId, id, patch, status) {
       const c = comments.find((x) => x.orgId === orgId && x.id === id);
-      if (!c) {
+      if (!c || (status !== undefined && c.status !== status)) {
         return null;
       }
       Object.assign(c, patch);
@@ -605,6 +605,34 @@ describe('edit, remove, restore, approve', () => {
     await service.remove(c, staff);
     expect(appended.filter((e) => e.type === 'discussion.comment.removed')).toHaveLength(1);
     expect(row(c).removedBy).toBe(learner.id);
+  });
+
+  it('removes, restores and approves a comment once when two moderators act at the same time', async () => {
+    const { service, settings, appended } = await openCourse();
+    await setSettings(settings, 'c1', { requireReview: true });
+    const c = await say(service, 'a1');
+    const approvals = await Promise.allSettled([
+      service.approve(c, staff),
+      service.approve(c, staff),
+    ]);
+    expect(approvals.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+    await Promise.all([service.remove(c, staff), service.remove(c, staff)]);
+    await Promise.all([service.restore(c, staff), service.restore(c, staff)]);
+    expect(
+      appended
+        .map((event) => event.type)
+        .filter((type) =>
+          [
+            'discussion.comment.published',
+            'discussion.comment.removed',
+            'discussion.comment.restored',
+          ].includes(type),
+        ),
+    ).toEqual([
+      'discussion.comment.published',
+      'discussion.comment.removed',
+      'discussion.comment.restored',
+    ]);
   });
 
   it('reads who can open the lesson before the transaction when a comment with mentions is approved', async () => {

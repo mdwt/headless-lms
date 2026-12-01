@@ -61,8 +61,9 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     orgId: string,
     id: string,
     patch: Partial<Pick<Comment, "body" | "status" | "removedBy" | "updatedAt">>,
+    status?: Comment["status"],
   ): Promise<Comment | null> {
-    return commentQueries.updateComment(this.db, orgId, id, patch);
+    return commentQueries.updateComment(this.db, orgId, id, patch, status);
   }
 
   setCommentReaction(

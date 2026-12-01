@@ -124,6 +124,7 @@ export interface DiscussionRepository {
     orgId: string,
     id: string,
     patch: Partial<Pick<Comment, 'body' | 'status' | 'removedBy' | 'updatedAt'>>,
+    status?: Comment['status'],
   ): Promise<Comment | null>;
   setCommentReaction(
     orgId: string,
