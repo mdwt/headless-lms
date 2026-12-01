@@ -1,5 +1,5 @@
 ---
-description: "POST /api/uploads. Register a file you are about to upload and get a presigned upload URL. Headless LMS Assets API reference."
+description: "POST /api/assets. Register a file you are about to upload and get a presigned upload URL. Headless LMS Assets API reference."
 title: Register a file you are about to upload and get a presigned upload URL
 full: true
 _openapi:
@@ -35,7 +35,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/uploads","method":"post"}]} showDescription />
+      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/assets","method":"post"}]} showDescription />
     </>
   );
 }

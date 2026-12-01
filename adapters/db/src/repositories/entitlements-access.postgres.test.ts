@@ -329,14 +329,14 @@ describe.skipIf(!url)("access resolution on Postgres", () => {
     });
 
     const refused = await deleting
-      .addSpaceMember(items.community, doomed, people.sarah, system)
+      .addSpaceMember(doomed, people.sarah, system)
       .catch((err: unknown) => err);
 
     expect(refused).toBeInstanceOf(NotFoundError);
     expect((refused as NotFoundError).message).toBe(new NotFoundError("Space", doomed).message);
-    await expect(
-      deleting.addSpaceMember(items.community, doomed, people.sarah, system),
-    ).rejects.toThrow(new NotFoundError("Space", doomed).message);
+    await expect(deleting.addSpaceMember(doomed, people.sarah, system)).rejects.toThrow(
+      new NotFoundError("Space", doomed).message,
+    );
     const { rows } = await pool.query(
       "select 1 from space_members where org_id = $1 and space_id = $2",
       [org, doomed],
@@ -370,9 +370,7 @@ describe.skipIf(!url)("access resolution on Postgres", () => {
   it("gives the last place in a capped space to one of two concurrent approvals", async () => {
     const slow = serviceOn(true);
     const results = await Promise.allSettled(
-      [people.james, people.oliver].map((orgUserId) =>
-        slow.approve(items.community, space, orgUserId, system),
-      ),
+      [people.james, people.oliver].map((orgUserId) => slow.approve(space, orgUserId, system)),
     );
     expect(results.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"]);
     const refused = results.find((result) => result.status === "rejected");

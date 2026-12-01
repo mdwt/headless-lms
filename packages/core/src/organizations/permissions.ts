@@ -139,7 +139,8 @@ export const PERMISSIONS = {
   'access:read': {
     group: 'access',
     label: 'See access',
-    description: "See grants, including a community's roster of grant holders.",
+    description:
+      'See grants. With people:read, see every grant of the organization with its holder.',
     about: 'org',
   },
   'access:write': {
@@ -222,7 +223,8 @@ export const PERMISSIONS = {
   'progress:read': {
     group: 'courses',
     label: 'See learners and progress',
-    description: "See the course's learners, their progress and the course's analytics.",
+    description:
+      "See the course's learners with their emails, their progress, the grants to the course with their holders, and the course's analytics.",
     about: 'course',
   },
   'downloads:read': {
@@ -251,7 +253,7 @@ export const PERMISSIONS = {
     group: 'communities',
     label: 'See communities',
     description:
-      'See the community, its spaces, notification categories and analytics in the admin app; be a member of it without a grant, unpublished included, open every space in it and see its thumbnail while unpublished.',
+      'See the community, its spaces and notification categories in the admin app; be a member of it without a grant, unpublished included, open every space in it and see its thumbnail while unpublished.',
     about: 'community',
   },
   'communities:write': {
@@ -273,14 +275,14 @@ export const PERMISSIONS = {
     group: 'communities',
     label: 'Moderate communities',
     description:
-      "See the review queue, pending and removed posts, held comments and their titles; open every space; approve, remove, restore, pin and lock posts and comments; turn comments and reactions on and off; delete any message, see deleted messages, read reported attachments, lock chats, see the message queue; see every space member and locked spaces' rosters; invite, add, approve, decline and remove space members; resolve reports; be notified of reviews, reports and join requests. The holder's own posts publish without review.",
+      "See the review queue, pending and removed posts, held comments and their titles; open every space; approve, remove, restore, pin and lock posts and comments; turn comments and reactions on and off; delete any message, see deleted messages, read reported attachments, lock chats, see the message queue; see every space member and locked spaces' rosters; invite, add, approve, decline and remove space members; resolve reports; be notified of reviews, reports and join requests; see the community's members, the grants to it with their holders, and its analytics. The holder's own posts publish without review.",
     about: 'community',
   },
   'events:read': {
     group: 'events',
     label: 'See events',
     description:
-      'See the event in the admin app, drafts and canceled included; open it without a grant; see its attendees and analytics.',
+      'See the event in the admin app, drafts and canceled included; open it without a grant; see its attendees with their emails, the grants to it with their holders, and its analytics.',
     about: 'event',
   },
   'events:write': {

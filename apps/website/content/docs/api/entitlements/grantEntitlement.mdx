@@ -16,13 +16,15 @@ _openapi:
           published event to themselves, which is how a member registers. Name
           exactly one of `contentId` and `bundleId`. Returns the grant as it is
           listed by `listEntitlements`, with status 201: its status, the
-          holder's name, email and photo, and its target. The holder's details
-          are null unless the caller holds `people:read`, the grant is their
-          own, or they hold `events:write` on the event or `progress:read` on
-          the course it is to. A bundle grant opens whatever the bundle holds,
-          now and later. Granting again makes a revoked or expired grant active
-          with the new expiry and emits `entitlement.created`. Granting to
-          someone who already holds the grant sets the new expiry and emits
+          holder's name, email and photo, and its target. The grant is read back
+          as `getGrant` reads it: the caller sees it with `access:read` and
+          `people:read`, when it is their own, or with the item's people
+          permission (`progress:read` on a course, `events:read` on an event,
+          `communities:moderate` on a community); any other caller gets 404
+          after the grant is made. A bundle grant opens whatever the bundle
+          holds, now and later. Granting again makes a revoked or expired grant
+          active with the new expiry and emits `entitlement.created`. Granting
+          to someone who already holds the grant sets the new expiry and emits
           `entitlement.updated`, and changes nothing when the expiry is the
           same. The grant's source is `self` when a person grants to themselves,
           `automation` when a workflow grants, `manual` otherwise. Registering

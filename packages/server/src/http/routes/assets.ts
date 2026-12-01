@@ -24,7 +24,7 @@ export async function assetsRoutes(app: FastifyInstance, container: Container): 
 
   r.route({
     method: 'POST',
-    url: '/api/uploads',
+    url: '/api/assets',
     schema: {
       operationId: 'requestUpload',
       tags,

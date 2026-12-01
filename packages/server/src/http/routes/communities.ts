@@ -188,7 +188,7 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
       tags,
       summary: "A community's membership, activity and moderation figures",
       description:
-        'Requires `communities:read` on the community or the organization; 403 without it. Returns seven counts for one community: the people an active grant opens it to, the people who wrote a post, a comment or a chat message in the last 30 days, the chat messages ever sent, the flags ever raised and how many of them are resolved, the expired grants that open it, and the people with such an expired grant who can open it now through another grant. There is no filter and no sort. Per-post comment counts are on each post, not here. 404 when the organization has no community with that id.',
+        'Requires `communities:moderate` on the community or the organization, the permission that covers the people of a community; 403 without it. Returns seven counts for one community: the people an active grant opens it to, the people who wrote a post, a comment or a chat message in the last 30 days, the chat messages ever sent, the flags ever raised and how many of them are resolved, the expired grants that open it, and the people with such an expired grant who can open it now through another grant. There is no filter and no sort. Per-post comment counts are on each post, not here. 404 when the organization has no community with that id.',
       params: CommunityIdParam,
       response: { 200: CommunityAnalytics, ...refusals(403, 404) },
     },

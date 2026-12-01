@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 const TABS: { segment: string; label: string; icon: LucideIcon; needs: Permission[] }[] = [
   { segment: "content", label: "Content", icon: Layers, needs: ["courses:read"] },
   { segment: "analytics", label: "Analytics", icon: BarChart3, needs: ["progress:read"] },
-  { segment: "access", label: "Access", icon: KeyRound, needs: ["access:read", "progress:read"] },
+  { segment: "access", label: "Access", icon: KeyRound, needs: ["progress:read"] },
   { segment: "discussion", label: "Comments", icon: MessagesSquare, needs: ["courses:moderate"] },
   { segment: "people", label: "People", icon: UserCog, needs: ["people:read"] },
   { segment: "settings", label: "Settings", icon: Settings2, needs: ["courses:write"] },

@@ -226,27 +226,26 @@ export async function searchSpaceCandidatesAction(
   communityId: string,
   spaceId: string,
   search: string,
-): Promise<{ id: string; name: string; email: string | null }[]> {
+): Promise<{ id: string; name: string }[]> {
   const page = await Communities.listCommunityMembers(
     { communityId, page: 1, pageSize: 20, search: search || undefined, notInSpace: spaceId },
     await authHeaders(),
   );
-  return page.rows.map((m) => ({ id: m.orgUserId, ...personLines(m, "Member") }));
+  return page.rows.map((m) => ({ id: m.orgUserId, name: personLines(m, "Member").name }));
 }
 
 export async function moveSpaceMemberAction(
-  communityId: string,
   spaceId: string,
   orgUserId: string,
   move: SpaceMemberMove,
 ): Promise<void> {
   const headers = await authHeaders();
-  const params = { communityId, spaceId, orgUserId };
-  if (move === "add") await Communities.addCommunitySpaceMember(params, headers);
-  else if (move === "invite") await Communities.inviteCommunitySpaceMember(params, headers);
-  else if (move === "approve") await Communities.approveCommunitySpaceRequest(params, headers);
-  else if (move === "decline") await Communities.declineCommunitySpaceRequest(params, headers);
-  else await Communities.removeCommunitySpaceMember(params, headers);
+  const params = { spaceId, orgUserId };
+  if (move === "add") await Communities.addSpaceMember(params, headers);
+  else if (move === "invite") await Communities.inviteSpaceMember(params, headers);
+  else if (move === "approve") await Communities.approveSpaceRequest(params, headers);
+  else if (move === "decline") await Communities.declineSpaceRequest(params, headers);
+  else await Communities.removeSpaceMember(params, headers);
   revalidateCommunity();
 }
 

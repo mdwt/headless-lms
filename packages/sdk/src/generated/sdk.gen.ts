@@ -21,20 +21,20 @@ import type {
   AddBundleItemResponses,
   AddChatParticipantErrors,
   AddChatParticipantResponses,
-  AddCommunitySpaceMemberErrors,
-  AddCommunitySpaceMemberResponses,
   AddDownloadAssetErrors,
   AddDownloadAssetResponses,
   AddEventAssetErrors,
   AddEventAssetResponses,
   AddSpaceLinkErrors,
   AddSpaceLinkResponses,
+  AddSpaceMemberErrors,
+  AddSpaceMemberResponses,
   ApproveCommentErrors,
   ApproveCommentResponses,
-  ApproveCommunitySpaceRequestErrors,
-  ApproveCommunitySpaceRequestResponses,
   ApprovePostErrors,
   ApprovePostResponses,
+  ApproveSpaceRequestErrors,
+  ApproveSpaceRequestResponses,
   AssignRoleErrors,
   AssignRoleResponses,
   BlockMemberErrors,
@@ -99,8 +99,8 @@ import type {
   CreateSpaceResponses,
   CreateWebhookErrors,
   CreateWebhookResponses,
-  DeclineCommunitySpaceRequestErrors,
-  DeclineCommunitySpaceRequestResponses,
+  DeclineSpaceRequestErrors,
+  DeclineSpaceRequestResponses,
   DeleteActivityErrors,
   DeleteActivityResponses,
   DeleteApiKeyErrors,
@@ -151,6 +151,8 @@ import type {
   GetAssetResponses,
   GetAutomationErrors,
   GetAutomationResponses,
+  GetAutomationRunErrors,
+  GetAutomationRunResponses,
   GetBundleErrors,
   GetBundleResponses,
   GetChatErrors,
@@ -217,8 +219,8 @@ import type {
   GetWebhookSecretResponses,
   GrantEntitlementErrors,
   GrantEntitlementResponses,
-  InviteCommunitySpaceMemberErrors,
-  InviteCommunitySpaceMemberResponses,
+  InviteSpaceMemberErrors,
+  InviteSpaceMemberResponses,
   InvokeConnectionActionErrors,
   InvokeConnectionActionResponses,
   JsonValueInput,
@@ -256,8 +258,6 @@ import type {
   ListCommunitiesResponses,
   ListCommunityMembersErrors,
   ListCommunityMembersResponses,
-  ListCommunitySpaceMembersErrors,
-  ListCommunitySpaceMembersResponses,
   ListConnectedAppsErrors,
   ListConnectedAppsResponses,
   ListConnectionsErrors,
@@ -304,6 +304,8 @@ import type {
   ListRoleHoldersResponses,
   ListRolesErrors,
   ListRolesResponses,
+  ListSpaceMembersErrors,
+  ListSpaceMembersResponses,
   ListSpacesErrors,
   ListSpacesResponses,
   ListWebhooksErrors,
@@ -330,8 +332,6 @@ import type {
   RemoveBundleItemResponses,
   RemoveCommentErrors,
   RemoveCommentResponses,
-  RemoveCommunitySpaceMemberErrors,
-  RemoveCommunitySpaceMemberResponses,
   RemoveDownloadAssetErrors,
   RemoveDownloadAssetResponses,
   RemoveEventAssetErrors,
@@ -344,6 +344,8 @@ import type {
   RemovePostResponses,
   RemoveSpaceLinkErrors,
   RemoveSpaceLinkResponses,
+  RemoveSpaceMemberErrors,
+  RemoveSpaceMemberResponses,
   RenameDownloadAssetErrors,
   RenameDownloadAssetResponses,
   RenameEventAssetErrors,
@@ -646,7 +648,7 @@ export class Roles {
   /**
    * The organization's roles
    *
-   * Requires `roles:read`; 403 without it. With `grantable=true`, `api_keys:write` is enough instead: the list then keeps the roles whose every permission the caller holds on the organization or on any content item, the roles the caller can put on an API key. Returns the roles of the organization, not paged: the deployment's roles in their order, then the roles the organization added, oldest first. Each role is resolved with the organization's changes to its name, description, levels, team flag and permissions, and carries `holders`, the number of people who hold it as their org role, on their pending invite or on a content item, each counted once.
+   * Requires `roles:read`; 403 without it. With `grantable=true`, requires `api_keys:write` instead and a signed-in person (403 for an API key or app token, the same refusal as `createApiKey`): the list then keeps the roles whose every permission the caller holds on the organization or on any content item, the roles the caller can put on an API key. Returns the roles of the organization, not paged: the deployment's roles in their order, then the roles the organization added, oldest first. Each role is resolved with the organization's changes to its name, description, levels, team flag and permissions, and carries `holders`, the number of people who hold it as their org role, on their pending invite or on a content item, each counted once.
    */
   public static listRoles<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -722,7 +724,7 @@ export class Roles {
   /**
    * Delete a role the organization added
    *
-   * Requires `roles:delete`. Refused while anyone holds it (409, with the count).
+   * Requires `roles:delete`; 403 without it. Deletes a role the organization added and emits `organization.role.deleted`. 409 for a deployment role, which can be reset but not deleted, while the role is on an API key, and while anyone holds it as their org role, on a pending invite or on a content item (with the count). 404 when the organization has no role with this key.
    */
   public static deleteRole<ThrowOnError extends boolean = false>(
     parameters: {
@@ -855,8 +857,6 @@ export class People {
       sort?:
         | "name"
         | "-name"
-        | "firstName"
-        | "-firstName"
         | "lastName"
         | "-lastName"
         | "email"
@@ -915,7 +915,7 @@ export class People {
   /**
    * Remove a person from the organization
    *
-   * Requires `people:delete`. Needs every permission the person holds, where they hold it. Deletes their org user and their roles, cancels their pending invite (emitting `organization.invite.canceled`), emits `organization.user.deleted`, and revokes their API keys and connected apps here. Their grants, progress, reactions, flags, follows, chat places, notifications, notification settings and devices in the organization are deleted with them; the posts, comments and messages they wrote stay with a null author, and every record of them removing a post or comment, or starting or locking a chat, is set to null. The owner can't be removed (409).
+   * Requires `people:delete`. Needs every permission the person holds, where they hold it. Deletes their org user and their roles, cancels their pending invite (emitting `organization.invite.canceled`), emits `organization.user.deleted`, and revokes their API keys and connected apps here. Their grants, progress, reactions, flags, follows, chat places, notifications, notification settings and devices in the organization are deleted with them; the posts, comments and messages they wrote stay with a null author, and every record of them removing a post or comment, or starting or locking a chat, is set to null. The owner can't be removed (409). 403 also when the caller is the person, or lacks a permission the person holds. 404 when the organization has no such person.
    */
   public static removePerson<ThrowOnError extends boolean = false>(
     parameters: {
@@ -1085,7 +1085,7 @@ export class People {
   /**
    * The people with a role on a content item
    *
-   * Requires `people:read`; 403 without it. Returns a page of the people who hold a role on one course, download, community or event, oldest assignment first. Each row joins the holder's name, email and profile photo and the name the organization uses for the role, and on a community says whether the holder can open it. Of an invited holder it shows only the email on the organization's own invite. People who reach the item through their org role alone are not listed. The page is empty for an id the organization has no content item with. 400 when a query parameter is invalid.
+   * Requires `people:read`; 403 without it. Returns a page of the people who hold a role on one course, download, community or event, oldest assignment first. Each row joins the holder's name, email and profile photo and the name the organization uses for the role, and on a community says whether the holder can open it. Of an invited holder it shows only the email on the organization's own invite. People who reach the item through their org role alone are not listed. 404 when the organization has no content item with that id. 400 when a query parameter is invalid.
    */
   public static listRoleHolders<ThrowOnError extends boolean = false>(
     parameters: {
@@ -1123,7 +1123,7 @@ export class People {
   /**
    * Invite a person with an org role
    *
-   * Requires `people:write`. The person is created by this call and returned as `getPerson` reads them, invited, with status 201, so access and item roles can be given before they accept. Needs every permission the role holds; never `owner` (409). `domain` is the domain the invite link opens and must be one of the organization's apps (409). An emailed invite for a role with no permissions needs a domain to open: the one named, or else the app that serves courses (409 when there is neither).
+   * Requires `people:write`; 403 without it. 400 when the body is not valid, such as an email that is not an address or an empty name. 404 when the role does not exist. The person is created by this call and returned as `getPerson` reads them, invited, with status 201, so access and item roles can be given before they accept. Needs every permission the role holds; never `owner` (409). `domain` is the domain the invite link opens and must be one of the organization's apps (409). An emailed invite for a role with no permissions needs a domain to open: the one named, or else the app that serves courses (409 when there is neither).
    */
   public static createInvite<ThrowOnError extends boolean = false>(
     parameters: {
@@ -1172,7 +1172,7 @@ export class People {
   /**
    * Resend a person's pending invite
    *
-   * Requires `people:write`. Issues a new link and a new expiry, the resender becomes the inviter, and `organization.invite.updated` is emitted. `domain` is the domain the invite link opens and must be one of the organization's apps (409). An invite for a role with no permissions needs a domain to open: the one named, or else the app that serves courses (409 when there is neither).
+   * Requires `people:write`. Issues a new link and a new expiry, the resender becomes the inviter, and `organization.invite.updated` is emitted. `domain` is the domain the invite link opens and must be one of the organization's apps (409). An invite for a role with no permissions needs a domain to open: the one named, or else the app that serves courses (409 when there is neither). 403 when the caller lacks a permission of the invite's role. 404 when the organization has no such person or the person has no pending invite.
    */
   public static resendInvite<ThrowOnError extends boolean = false>(
     parameters: {
@@ -1208,7 +1208,7 @@ export class People {
   /**
    * Cancel a person's pending invite
    *
-   * Requires `people:write`. Someone still invited who holds no access and no item role is removed with it.
+   * Requires `people:write`; 403 without it, or when the caller lacks a permission of the invite's role. Cancels the pending invite and emits `organization.invite.canceled`. Someone still invited who holds no access and no item role is removed with it, emitting `organization.user.deleted`. 404 when the organization has no such person or the person has no pending invite.
    */
   public static cancelInvite<ThrowOnError extends boolean = false>(
     parameters: {
@@ -1719,7 +1719,7 @@ export class Notifications {
   /**
    * Mark one of your notifications read
    *
-   * For any member of the organization. Marks the notification read and emits `automation.notifications.read`. Marking a read notification keeps its first read time. 404 when it is not yours.
+   * For any member of the organization. Marks the notification read and emits `automation.notifications.read`. Marking a read notification keeps its first read time. It acts on any in-app notification of yours, also one in a community you can no longer open, which the list and `getMemberNotification` leave out. 404 when it is not yours.
    */
   public static markMemberNotificationRead<ThrowOnError extends boolean = false>(
     parameters: {
@@ -1752,7 +1752,7 @@ export class Notifications {
   /**
    * Mark your notifications matching the filters read
    *
-   * For any member of the organization. Takes the filters of the list in the query string, `includeOrg` included; with none, marks every notification read. Emits `automation.notifications.read` with the count when it marked any. 400 when the request has a body.
+   * For any member of the organization. Takes the filters of the list in the query string, `includeOrg` included; with none, marks every notification read. The filters are the ones the list applies, and the command also marks notifications in communities you can no longer open, which the list leaves out. Emits `automation.notifications.read` with the count when it marked any. 400 when the request has a body.
    */
   public static markAllMemberNotificationsRead<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -2101,7 +2101,7 @@ export class Apps {
   /**
    * The organization's apps
    *
-   * Requires `organizations:read`. An app is a frontend the organization runs on a domain; it serves courses, the community, or both. Links in emails, invites and calendar files use the domain of the app that serves what the link is about.
+   * Requires `organizations:read`. An app is a frontend the organization runs on a domain; it serves courses, the community, or both. Links in emails, invites and calendar files use the domain of the app that serves what the link is about. Returns every app, not paged: apps that serve courses first, then by id.
    */
   public static listApps<ThrowOnError extends boolean = false>(
     options?: Options<never, ThrowOnError>,
@@ -2165,7 +2165,7 @@ export class Apps {
   /**
    * Delete an app
    *
-   * Requires `organizations:write`. Deletes the app and emits `organization.app.deleted`. Its domain stops reaching the organization, and frees up for another app.
+   * Requires `organizations:write`. Deletes the app and emits `organization.app.deleted`. Its domain stops reaching the organization, and frees up for another app. 403 without the permission. 404 when the organization has no app with this id.
    */
   public static deleteApp<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3767,7 +3767,7 @@ export class Communities {
   /**
    * A community's membership, activity and moderation figures
    *
-   * Requires `communities:read` on the community or the organization; 403 without it. Returns seven counts for one community: the people an active grant opens it to, the people who wrote a post, a comment or a chat message in the last 30 days, the chat messages ever sent, the flags ever raised and how many of them are resolved, the expired grants that open it, and the people with such an expired grant who can open it now through another grant. There is no filter and no sort. Per-post comment counts are on each post, not here. 404 when the organization has no community with that id.
+   * Requires `communities:moderate` on the community or the organization, the permission that covers the people of a community; 403 without it. Returns seven counts for one community: the people an active grant opens it to, the people who wrote a post, a comment or a chat message in the last 30 days, the chat messages ever sent, the flags ever raised and how many of them are resolved, the expired grants that open it, and the people with such an expired grant who can open it now through another grant. There is no filter and no sort. Per-post comment counts are on each post, not here. 404 when the organization has no community with that id.
    */
   public static getCommunityAnalytics<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4283,7 +4283,7 @@ export class Communities {
   /**
    * List the members of a community
    *
-   * For a member of the community; anyone else gets 404, as for a community that does not exist, a holder of `communities:moderate` who is not a member included. A member is a person an active grant opens the published community to, directly or through a bundle, or who holds `communities:read` on it. Each row is one person with their name, display name, headline, bio and photo, whether they are shown as team in the community and under which role name, and whether they open every space. `email` is filled for a caller who holds `people:read` and null for everyone else. An invited person is listed without their profile. Filters: `search`, `team`, `notInSpace` and `excluding`. Sorted by `sort`, by display name when absent, and paged.
+   * For a member of the community; anyone else gets 404, as for a community that does not exist, a holder of `communities:moderate` who is not a member included. A member is a person an active grant opens the published community to, directly or through a bundle, or who holds `communities:read` on it. Each row is one person with their name, display name, headline, bio and photo, whether they are shown as team in the community and under which role name, and whether they open every space. There is no email: the email of a person is read through the people and grant reads. An invited person is listed without their profile. Filters: `search`, `team`, `notInSpace` and `excluding`. Sorted by `sort`, by display name when absent, and paged.
    */
   public static listCommunityMembers<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4336,11 +4336,10 @@ export class Communities {
   /**
    * List the members, requests and invitations of a space
    *
-   * For a caller who can open the space; anyone else gets 404, as for a space the community does not have. `communities:moderate` counts only for a member of the community. Each row is one placement with its status, source and dates, and the person joined in: name, display name, headline, bio, photo, and whether they are shown as team and under which role name. A member with `communities:moderate` sees every placement, removed ones included; any other caller sees `active` placements only. `email` is filled for a caller who holds `people:read` and null for everyone else. People who open every space of the community are not listed. `counts` gives the placements per status among those the caller may see and `search` matches, whatever `status` is. Filters: `status` and `search`. Sorted by `sort`, oldest placement first when absent, and paged.
+   * For a caller who can open the space; anyone else gets 404, as for a space that does not exist. `communities:moderate` counts only for a member of the community. Each row is one placement with its status, source and dates, and the person joined in: name, display name, headline, bio, photo, and whether they are shown as team and under which role name. A member with `communities:moderate` sees every placement, removed ones included; any other caller sees `active` placements only. There is no email: the email of a person is read through the people and grant reads. Placements of a person who no longer holds an active grant to the community are left out while `active`. People who open every space of the community are not listed. `counts` gives the placements per status among those the caller may see and `search` matches, whatever `status` is. Filters: `status` and `search`. Sorted by `sort`, oldest placement first when absent, and paged.
    */
-  public static listCommunitySpaceMembers<ThrowOnError extends boolean = false>(
+  public static listSpaceMembers<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
       page?: number;
       pageSize?: number;
@@ -4349,18 +4348,12 @@ export class Communities {
       status?: "requested" | "invited" | "active" | "revoked";
     },
     options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    ListCommunitySpaceMembersResponses,
-    ListCommunitySpaceMembersErrors,
-    ThrowOnError,
-    "data"
-  > {
+  ): RequestResult<ListSpaceMembersResponses, ListSpaceMembersErrors, ThrowOnError, "data"> {
     const params = buildClientParams(
       [parameters],
       [
         {
           args: [
-            { in: "path", key: "communityId" },
             { in: "path", key: "spaceId" },
             { in: "query", key: "page" },
             { in: "query", key: "pageSize" },
@@ -4372,13 +4365,13 @@ export class Communities {
       ],
     );
     return (options?.client ?? client).get<
-      ListCommunitySpaceMembersResponses,
-      ListCommunitySpaceMembersErrors,
+      ListSpaceMembersResponses,
+      ListSpaceMembersErrors,
       ThrowOnError,
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/members",
+      url: "/api/spaces/{spaceId}/members",
       ...options,
       ...params,
     });
@@ -4387,27 +4380,20 @@ export class Communities {
   /**
    * Add a person to a space
    *
-   * Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Places a member of the community straight into the space as an `active` member, with no request or invitation, and emits `entitlement.space_member.created`. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when the community has no such space. 409 when the space is open to all members, the person already has a place in it, or the space is full.
+   * Requires `communities:moderate` on the community of the space, held by a member of it; 403 otherwise. Places a member of the community straight into the space as an `active` member, with no request or invitation, and emits `entitlement.space_member.created`. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when there is no such space. 409 when the space is open to all members, the person already has a place in it, or the space is full.
    */
-  public static addCommunitySpaceMember<ThrowOnError extends boolean = false>(
+  public static addSpaceMember<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
       orgUserId: string;
     },
     options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    AddCommunitySpaceMemberResponses,
-    AddCommunitySpaceMemberErrors,
-    ThrowOnError,
-    "data"
-  > {
+  ): RequestResult<AddSpaceMemberResponses, AddSpaceMemberErrors, ThrowOnError, "data"> {
     const params = buildClientParams(
       [parameters],
       [
         {
           args: [
-            { in: "path", key: "communityId" },
             { in: "path", key: "spaceId" },
             { in: "body", key: "orgUserId" },
           ],
@@ -4415,13 +4401,13 @@ export class Communities {
       ],
     );
     return (options?.client ?? client).post<
-      AddCommunitySpaceMemberResponses,
-      AddCommunitySpaceMemberErrors,
+      AddSpaceMemberResponses,
+      AddSpaceMemberErrors,
       ThrowOnError,
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/members",
+      url: "/api/spaces/{spaceId}/members",
       ...options,
       ...params,
       headers: {
@@ -4435,27 +4421,20 @@ export class Communities {
   /**
    * Invite a person into a space
    *
-   * Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Makes an `invited` placement for a member of the community in a `by_invite` space and emits `entitlement.space_member.created`; the person becomes a member when they accept. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when the community has no such space. 409 when the space is not `by_invite` or the person already has a place in it.
+   * Requires `communities:moderate` on the community of the space, held by a member of it; 403 otherwise. Makes an `invited` placement for a member of the community in a `by_invite` space and emits `entitlement.space_member.created`; the person becomes a member when they accept. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when there is no such space. 409 when the space is not `by_invite` or the person already has a place in it.
    */
-  public static inviteCommunitySpaceMember<ThrowOnError extends boolean = false>(
+  public static inviteSpaceMember<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
       orgUserId: string;
     },
     options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    InviteCommunitySpaceMemberResponses,
-    InviteCommunitySpaceMemberErrors,
-    ThrowOnError,
-    "data"
-  > {
+  ): RequestResult<InviteSpaceMemberResponses, InviteSpaceMemberErrors, ThrowOnError, "data"> {
     const params = buildClientParams(
       [parameters],
       [
         {
           args: [
-            { in: "path", key: "communityId" },
             { in: "path", key: "spaceId" },
             { in: "body", key: "orgUserId" },
           ],
@@ -4463,13 +4442,13 @@ export class Communities {
       ],
     );
     return (options?.client ?? client).post<
-      InviteCommunitySpaceMemberResponses,
-      InviteCommunitySpaceMemberErrors,
+      InviteSpaceMemberResponses,
+      InviteSpaceMemberErrors,
       ThrowOnError,
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/invites",
+      url: "/api/spaces/{spaceId}/invites",
       ...options,
       ...params,
       headers: {
@@ -4483,27 +4462,20 @@ export class Communities {
   /**
    * Approve a person's request to join a space
    *
-   * Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Changes the person's `requested` placement to `active` and emits `entitlement.space_member.updated`. Returns the placement as the member list shows it. 403 when the person opens every space or is no longer a member of the community. 404 when the community has no such space or the person has no open request. 409 when the space is not `by_request`, the person is already a member, or the space is full.
+   * Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Changes the person's `requested` placement to `active` and emits `entitlement.space_member.updated`. Returns the placement as the member list shows it. 403 when the person opens every space or is no longer a member of the community. 404 when there is no such space or the person has no open request. 409 when the space is not `by_request`, the person is already a member, or the space is full.
    */
-  public static approveCommunitySpaceRequest<ThrowOnError extends boolean = false>(
+  public static approveSpaceRequest<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
       orgUserId: string;
     },
     options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    ApproveCommunitySpaceRequestResponses,
-    ApproveCommunitySpaceRequestErrors,
-    ThrowOnError,
-    "data"
-  > {
+  ): RequestResult<ApproveSpaceRequestResponses, ApproveSpaceRequestErrors, ThrowOnError, "data"> {
     const params = buildClientParams(
       [parameters],
       [
         {
           args: [
-            { in: "path", key: "communityId" },
             { in: "path", key: "spaceId" },
             { in: "path", key: "orgUserId" },
           ],
@@ -4511,13 +4483,13 @@ export class Communities {
       ],
     );
     return (options?.client ?? client).post<
-      ApproveCommunitySpaceRequestResponses,
-      ApproveCommunitySpaceRequestErrors,
+      ApproveSpaceRequestResponses,
+      ApproveSpaceRequestErrors,
       ThrowOnError,
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/members/{orgUserId}/approve",
+      url: "/api/spaces/{spaceId}/members/{orgUserId}/approve",
       ...options,
       ...params,
     });
@@ -4526,27 +4498,20 @@ export class Communities {
   /**
    * Decline a person's request to join a space
    *
-   * Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Deletes the person's `requested` placement and emits `entitlement.space_member.deleted`; the person can ask again. Returns nothing. 404 when the community has no such space or the person has no open request. 409 when the person is already a member.
+   * Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Deletes the person's `requested` placement and emits `entitlement.space_member.deleted`; the person can ask again. Returns nothing. 404 when there is no such space or the person has no open request. 409 when the person is already a member.
    */
-  public static declineCommunitySpaceRequest<ThrowOnError extends boolean = false>(
+  public static declineSpaceRequest<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
       orgUserId: string;
     },
     options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    DeclineCommunitySpaceRequestResponses,
-    DeclineCommunitySpaceRequestErrors,
-    ThrowOnError,
-    "data"
-  > {
+  ): RequestResult<DeclineSpaceRequestResponses, DeclineSpaceRequestErrors, ThrowOnError, "data"> {
     const params = buildClientParams(
       [parameters],
       [
         {
           args: [
-            { in: "path", key: "communityId" },
             { in: "path", key: "spaceId" },
             { in: "path", key: "orgUserId" },
           ],
@@ -4554,13 +4519,13 @@ export class Communities {
       ],
     );
     return (options?.client ?? client).post<
-      DeclineCommunitySpaceRequestResponses,
-      DeclineCommunitySpaceRequestErrors,
+      DeclineSpaceRequestResponses,
+      DeclineSpaceRequestErrors,
       ThrowOnError,
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/members/{orgUserId}/decline",
+      url: "/api/spaces/{spaceId}/members/{orgUserId}/decline",
       ...options,
       ...params,
     });
@@ -4569,27 +4534,20 @@ export class Communities {
   /**
    * Remove a person from a space
    *
-   * Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Changes the person's placement to `revoked`, whether it was a membership, a request or an invitation, and emits `entitlement.space_member.updated`. Their access to the community stays. Returns the placement as the member list shows it. 404 when the community has no such space or the person has no placement in it. 409 when the space is open to all members or the placement is already revoked.
+   * Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Changes the person's placement to `revoked`, whether it was a membership, a request or an invitation, and emits `entitlement.space_member.updated`. Their access to the community stays. Returns the placement as the member list shows it. 404 when there is no such space or the person has no placement in it. 409 when the space is open to all members or the placement is already revoked.
    */
-  public static removeCommunitySpaceMember<ThrowOnError extends boolean = false>(
+  public static removeSpaceMember<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
       orgUserId: string;
     },
     options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    RemoveCommunitySpaceMemberResponses,
-    RemoveCommunitySpaceMemberErrors,
-    ThrowOnError,
-    "data"
-  > {
+  ): RequestResult<RemoveSpaceMemberResponses, RemoveSpaceMemberErrors, ThrowOnError, "data"> {
     const params = buildClientParams(
       [parameters],
       [
         {
           args: [
-            { in: "path", key: "communityId" },
             { in: "path", key: "spaceId" },
             { in: "path", key: "orgUserId" },
           ],
@@ -4597,13 +4555,13 @@ export class Communities {
       ],
     );
     return (options?.client ?? client).post<
-      RemoveCommunitySpaceMemberResponses,
-      RemoveCommunitySpaceMemberErrors,
+      RemoveSpaceMemberResponses,
+      RemoveSpaceMemberErrors,
       ThrowOnError,
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/members/{orgUserId}/remove",
+      url: "/api/spaces/{spaceId}/members/{orgUserId}/remove",
       ...options,
       ...params,
     });
@@ -4612,11 +4570,10 @@ export class Communities {
   /**
    * Ask to join a space
    *
-   * For a member of the community who does not open every space; 403 for anyone else. Makes a `requested` placement for the caller in a `by_request` space, for a moderator to approve or decline, and emits `entitlement.space_member.created`. Returns the new placement as the member list shows it. 404 when the community has no such space, or it is a `by_invite` space the caller is not invited to. 409 when the space is not `by_request` or the caller already has a place in it.
+   * For a member of the community who does not open every space; 403 for anyone else. Makes a `requested` placement for the caller in a `by_request` space, for a moderator to approve or decline, and emits `entitlement.space_member.created`. Returns the new placement as the member list shows it. 404 when there is no such space, or it is a `by_invite` space the caller is not invited to. 409 when the space is not `by_request` or the caller already has a place in it.
    */
   public static requestSpaceMembership<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
     },
     options?: Options<never, ThrowOnError>,
@@ -4626,17 +4583,7 @@ export class Communities {
     ThrowOnError,
     "data"
   > {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "spaceId" },
-          ],
-        },
-      ],
-    );
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "spaceId" }] }]);
     return (options?.client ?? client).post<
       RequestSpaceMembershipResponses,
       RequestSpaceMembershipErrors,
@@ -4644,7 +4591,7 @@ export class Communities {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/requests",
+      url: "/api/spaces/{spaceId}/requests",
       ...options,
       ...params,
     });
@@ -4653,26 +4600,15 @@ export class Communities {
   /**
    * Accept your invitation to a space
    *
-   * For a member of the community who does not open every space; 403 for anyone else. Changes the caller's `invited` placement to `active` and emits `entitlement.space_member.updated`. Returns the placement as the member list shows it. 404 when the community has no such space, or it is a `by_invite` space the caller has no placement in. 409 when the space is not `by_invite`, the caller has no open invitation or is already a member, or the space is full.
+   * For a member of the community who does not open every space; 403 for anyone else. Changes the caller's `invited` placement to `active` and emits `entitlement.space_member.updated`. Returns the placement as the member list shows it. 404 when there is no such space, or it is a `by_invite` space the caller has no placement in. 409 when the space is not `by_invite`, the caller has no open invitation or is already a member, or the space is full.
    */
   public static acceptSpaceInvite<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<AcceptSpaceInviteResponses, AcceptSpaceInviteErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "spaceId" },
-          ],
-        },
-      ],
-    );
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "spaceId" }] }]);
     return (options?.client ?? client).post<
       AcceptSpaceInviteResponses,
       AcceptSpaceInviteErrors,
@@ -4680,7 +4616,7 @@ export class Communities {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/accept",
+      url: "/api/spaces/{spaceId}/accept",
       ...options,
       ...params,
     });
@@ -4689,26 +4625,15 @@ export class Communities {
   /**
    * Refuse your invitation to a space
    *
-   * For a member of the community who does not open every space; 403 for anyone else. Deletes the caller's `invited` placement and emits `entitlement.space_member.deleted`. Returns nothing. 404 when the community has no such space, or it is a `by_invite` space the caller has no placement in. 409 when the caller has no open invitation or is already a member.
+   * For a member of the community who does not open every space; 403 for anyone else. Deletes the caller's `invited` placement and emits `entitlement.space_member.deleted`. Returns nothing. 404 when there is no such space, or it is a `by_invite` space the caller has no placement in. 409 when the caller has no open invitation or is already a member.
    */
   public static refuseSpaceInvite<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<RefuseSpaceInviteResponses, RefuseSpaceInviteErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "spaceId" },
-          ],
-        },
-      ],
-    );
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "spaceId" }] }]);
     return (options?.client ?? client).post<
       RefuseSpaceInviteResponses,
       RefuseSpaceInviteErrors,
@@ -4716,7 +4641,7 @@ export class Communities {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/refuse",
+      url: "/api/spaces/{spaceId}/refuse",
       ...options,
       ...params,
     });
@@ -4725,26 +4650,15 @@ export class Communities {
   /**
    * Leave a space
    *
-   * For a member of the community who does not open every space; 403 for anyone else. Deletes the caller's `active` placement and emits `entitlement.space_member.deleted`. Their access to the community stays. Returns nothing. 404 when the community has no such space, or it is a `by_invite` space the caller has no placement in. 409 when the caller is not a member of the space.
+   * For a member of the community who does not open every space; 403 for anyone else. Deletes the caller's `active` placement and emits `entitlement.space_member.deleted`. Their access to the community stays. Returns nothing. 404 when there is no such space, or it is a `by_invite` space the caller has no placement in. 409 when the caller is not a member of the space.
    */
   public static leaveSpace<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<LeaveSpaceResponses, LeaveSpaceErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "spaceId" },
-          ],
-        },
-      ],
-    );
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "spaceId" }] }]);
     return (options?.client ?? client).post<
       LeaveSpaceResponses,
       LeaveSpaceErrors,
@@ -4752,7 +4666,7 @@ export class Communities {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/departure",
+      url: "/api/spaces/{spaceId}/departure",
       ...options,
       ...params,
     });
@@ -5332,7 +5246,7 @@ export class Events {
   /**
    * List an event's attendees
    *
-   * Requires `events:read` on the event or the org; 403 without it. Returns a page of the people who can open the event now, each once: those with an active grant to the event, and those with an active grant to a bundle that holds it. Each row has the person's name and photo, `source` and `grantedAt`. `source` is read from the grant to the event itself (`self`, `automation`, or `manual` for anything else) and is `bundle` for someone who attends only through a bundle. Sorted by `grantedAt`, oldest first; there is no other sort and no filter. Add an attendee with `POST /api/entitlements` and remove one with `POST /api/entitlements/revoke`. 400 when a parameter is invalid. 404 when the organization has no event with that id.
+   * Requires `events:read` on the event or the org; 403 without it. Returns a page of the people who can open the event now, each once: those with an active grant to the event, and those with an active grant to a bundle that holds it. Each row has the person's name, email and photo, `source` and `grantedAt`; an invited person shows only the email of the organization's invite. `source` is read from the grant to the event itself (`self`, `automation`, or `manual` for anything else) and is `bundle` for someone who attends only through a bundle. Sorted by `grantedAt`, oldest first; there is no other sort and no filter. Add an attendee with `POST /api/entitlements` and remove one with `POST /api/entitlements/revoke`. 400 when a parameter is invalid. 404 when the organization has no event with that id.
    */
   public static listEventAttendees<ThrowOnError extends boolean = false>(
     parameters: {
@@ -6837,7 +6751,7 @@ export class Entitlements {
   /**
    * List grants
    *
-   * Requires `access:read`, which lists every grant of the organization. Without it, a caller who holds `progress:read` on the item named in `contentId` gets the grants to that item when it is a course, and an empty page when it is not; any other caller gets 403. Returns a page of grants, each with its status as it reads now (`active`, `expired` or `revoked`), the holder's name, email and photo, and `target`: the type, id and title of the content item or bundle the grant is to. The holder's name, email and photo are null unless the caller holds `people:read`, or `progress:read` on the course named in `contentId`; an invited holder shows only the email of the organization's invite. Filters: `search` (holder name or email, or the target's title), `status`, `source`, `orgUserId`, `contentId` (grants to that item, not to a bundle that holds it), `bundleId` and `type` (grants to a content item of that type). Sort keys, each with `-` for descending: `grantedAt`, `expiresAt`, `status`, `source`, `firstName`, `lastName`, `email` and `contentTitle`; `-grantedAt` when absent. 400 when a parameter is invalid.
+   * Requires `access:read` and `people:read`, which list every grant of the organization with its holder. Without them, a caller who holds the item's people permission on the item named in `contentId` (`progress:read` on a course, `events:read` on an event, `communities:moderate` on a community) gets the grants to that item; 404 when the item is not of a type the caller holds that permission for. Any other caller gets 403. Returns a page of grants, each with its status as it reads now (`active`, `expired` or `revoked`), the holder's name, email and photo, and `target`: the type, id and title of the content item or bundle the grant is to. An invited holder shows only the email of the organization's invite. Filters: `search` (holder name or email, or the target's title), `status`, `source`, `orgUserId`, `contentId` (grants to that item, not to a bundle that holds it), `bundleId` and `type` (grants to a content item of that type). Sort keys, each with `-` for descending: `grantedAt`, `expiresAt`, `status`, `source`, `firstName`, `lastName`, `email` and `contentTitle`; `-grantedAt` when absent. 400 when a parameter is invalid.
    */
   public static listEntitlements<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -6905,7 +6819,7 @@ export class Entitlements {
   /**
    * Grant a person access to content or a bundle
    *
-   * Requires `access:write`; 403 without it. For an event, `events:write` on the event is enough, and a person needs no permission to grant a published event to themselves, which is how a member registers. Name exactly one of `contentId` and `bundleId`. Returns the grant as it is listed by `listEntitlements`, with status 201: its status, the holder's name, email and photo, and its target. The holder's details are null unless the caller holds `people:read`, the grant is their own, or they hold `events:write` on the event or `progress:read` on the course it is to. A bundle grant opens whatever the bundle holds, now and later. Granting again makes a revoked or expired grant active with the new expiry and emits `entitlement.created`. Granting to someone who already holds the grant sets the new expiry and emits `entitlement.updated`, and changes nothing when the expiry is the same. The grant's source is `self` when a person grants to themselves, `automation` when a workflow grants, `manual` otherwise. Registering yourself for an event (`orgUserId` is the caller): the event must be `public`, published and not started, with a place left when it has a capacity; the grant never expires. 403 when the event is `private`. 404 when the event is not published. 409 `already_registered` when the caller already attends, directly or through a bundle, `started` when it has started, `full` when no place is left. Adding someone else to an event: the event must be published and not ended, with a place left when it has a capacity. 409 `not_published`, `ended` or `full` otherwise; adding someone who already holds the grant changes nothing. Every grant to an event counts against its capacity, and a grant to a bundle that holds the event is not checked against it. 400 when the body is invalid. 404 when the content item or the person does not exist.
+   * Requires `access:write`; 403 without it. For an event, `events:write` on the event is enough, and a person needs no permission to grant a published event to themselves, which is how a member registers. Name exactly one of `contentId` and `bundleId`. Returns the grant as it is listed by `listEntitlements`, with status 201: its status, the holder's name, email and photo, and its target. The grant is read back as `getGrant` reads it: the caller sees it with `access:read` and `people:read`, when it is their own, or with the item's people permission (`progress:read` on a course, `events:read` on an event, `communities:moderate` on a community); any other caller gets 404 after the grant is made. A bundle grant opens whatever the bundle holds, now and later. Granting again makes a revoked or expired grant active with the new expiry and emits `entitlement.created`. Granting to someone who already holds the grant sets the new expiry and emits `entitlement.updated`, and changes nothing when the expiry is the same. The grant's source is `self` when a person grants to themselves, `automation` when a workflow grants, `manual` otherwise. Registering yourself for an event (`orgUserId` is the caller): the event must be `public`, published and not started, with a place left when it has a capacity; the grant never expires. 403 when the event is `private`. 404 when the event is not published. 409 `already_registered` when the caller already attends, directly or through a bundle, `started` when it has started, `full` when no place is left. Adding someone else to an event: the event must be published and not ended, with a place left when it has a capacity. 409 `not_published`, `ended` or `full` otherwise; adding someone who already holds the grant changes nothing. Every grant to an event counts against its capacity, and a grant to a bundle that holds the event is not checked against it. 400 when the body is invalid. 404 when the content item or the person does not exist.
    */
   public static grantEntitlement<ThrowOnError extends boolean = false>(
     parameters: {
@@ -6950,7 +6864,7 @@ export class Entitlements {
   /**
    * Grants made per day over a trailing window
    *
-   * Without `contentId`: requires `analytics:read`, 403 without it. With `contentId`: requires `progress:read` on that item, 403 without it. Returns one point per calendar day in UTC for the last `days` days, today included, oldest first, days without a grant included with a count of 0. A point counts the organization's grants whose `grantedAt` falls on that day: every grant, to a content item or a bundle, whatever its status now. A grant that was revoked or expired and made active again counts on the day it was made active again, not on the day it was first made. With `contentId`, a point counts only the grants that open that item: grants to the item, and grants to a bundle that holds it now. A person who holds both counts twice. 400 when a parameter is invalid. 404 when the organization has no content item with that id.
+   * Without `contentId`: requires `analytics:read`, 403 without it. With `contentId`: requires the item's people permission on it (`progress:read` on a course, `events:read` on an event, `communities:moderate` on a community), 403 without any of them. Returns one point per calendar day in UTC for the last `days` days, today included, oldest first, days without a grant included with a count of 0. A point counts the organization's grants whose `grantedAt` falls on that day: every grant, to a content item or a bundle, whatever its status now. A grant that was revoked or expired and made active again counts on the day it was made active again, not on the day it was first made. With `contentId`, a point counts only the grants that open that item: grants to the item, and grants to a bundle that holds it now. A person who holds both counts twice. 400 when a parameter is invalid. 404 when the organization has no content item with that id, or the item is not of a type the caller holds the people permission for.
    */
   public static listEnrollmentSeries<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -6991,7 +6905,7 @@ export class Entitlements {
   /**
    * Revoke a person's grant to content or a bundle
    *
-   * Requires `access:write`; 403 without it. For an event, `events:write` on the event is enough, and a person needs no permission to revoke their own grant to an event, which is how a member cancels a registration and frees the place. Name exactly one of `contentId` and `bundleId`. Revokes the person's grant to that item or bundle, sets its `revokedAt` and emits `entitlement.deleted`. Returns the revoked grant as it is listed by `listEntitlements`, with the holder's details shown under the same rules as for granting. Access the person has through another grant stays: revoking a grant to an event leaves a person who also holds a bundle with the event attending. Granting again makes the grant active. 400 when the body is invalid. 404 when the content item does not exist, and when the person has no active grant to that item or bundle.
+   * Requires `access:write`; 403 without it. For an event, `events:write` on the event is enough, and a person needs no permission to revoke their own grant to an event, which is how a member cancels a registration and frees the place. Name exactly one of `contentId` and `bundleId`. Revokes the person's grant to that item or bundle, sets its `revokedAt` and emits `entitlement.deleted`. Returns the revoked grant as it is listed by `listEntitlements`, read back under the same rules as for granting. Access the person has through another grant stays: revoking a grant to an event leaves a person who also holds a bundle with the event attending. Granting again makes the grant active. 400 when the body is invalid. 404 when the content item does not exist, and when the person has no active grant to that item or bundle.
    */
   public static revokeEntitlement<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7142,7 +7056,7 @@ export class Automations {
   /**
    * Create a workflow
    *
-   * Requires `automations:write`; 403 without it, and 403 when an action is `grantAccess` and the caller lacks `access:write`. Creates an enabled workflow, emits `automation.created` and registers its schedules. Returns the workflow as `getAutomation` reads it. 400 when the body is invalid, a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available.
+   * Requires `automations:write`; 403 without it, 403 when an action is `grantAccess` and the caller lacks `access:write`, and 403 when the caller lacks the read permission of an event trigger, as for a webhook. Creates an enabled workflow, emits `automation.created` and registers its schedules. Returns the workflow as `getAutomation` reads it. 400 when the body is invalid, a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available.
    */
   public static createAutomation<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7296,7 +7210,7 @@ export class Automations {
   /**
    * Update a workflow
    *
-   * Requires `automations:write`; 403 without it, and 403 when an action is `grantAccess` and the caller lacks `access:write`. Changes only the fields sent and registers its schedules again. Emits `automation.enabled` or `automation.disabled` when only `enabled` is sent, `automation.updated` otherwise. Returns the workflow as `getAutomation` reads it afterwards. 400 when the body is invalid, a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available. 404 when the organization has no automation with that id. 409 when the id is a webhook, which changes through the webhook endpoints.
+   * Requires `automations:write`; 403 without it, 403 when an action is `grantAccess` and the caller lacks `access:write`, and 403 when the caller lacks the read permission of an event trigger, as for a webhook. Changes only the fields sent and registers its schedules again. Emits `automation.enabled` or `automation.disabled` when only `enabled` is sent, `automation.updated` otherwise. Returns the workflow as `getAutomation` reads it afterwards. 400 when the body is invalid, a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available. 404 when the organization has no automation with that id. 409 when the id is a webhook, which changes through the webhook endpoints.
    */
   public static updateAutomation<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7354,7 +7268,7 @@ export class Automations {
   /**
    * List the runs of a workflow or the deliveries of a webhook
    *
-   * Requires `automations:read`; 403 without it. Returns a page of the runs of one workflow, or of the deliveries of one webhook, each with its status, the result of every action and the event that started it. The event carries the fields a webhook delivery of that event would. `status` keeps runs with that status. `sort` lists the sort keys; the default is latest start first. Runs stay after their automation is deleted, so an unknown id answers an empty page, not 404. 400 when a query parameter is invalid.
+   * Requires `automations:read`; 403 without it. Returns a page of the runs of one workflow, or of the deliveries of one webhook, each with its status, the result of every action and the event that started it. The event carries the fields a webhook delivery of that event would. Runs of an event the caller may not read are left out: each event needs its read permission, as when creating a webhook (for example `people:read` for `organization.*` and `identity.*` events, `access:read` for `entitlement.*` events, `media:read` for `asset.*` events). `status` keeps runs with that status. `sort` lists the sort keys; the default is latest start first. Runs stay after their automation is deleted, so an unknown id answers an empty page, not 404. 400 when a query parameter is invalid.
    */
   public static listAutomationRuns<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7394,28 +7308,42 @@ export class Automations {
   }
 
   /**
+   * Get a run of a workflow or a delivery of a webhook
+   *
+   * Requires `automations:read`; 403 without it. Returns one run in the shape of a row of the runs list: its status, the result of every action and the event that started it, with the fields a webhook delivery of that event would carry. 404 when the organization has no run with that id, and when the caller lacks the read permission of the run's event (for example `people:read` for `organization.*` and `identity.*` events, `access:read` for `entitlement.*` events, `media:read` for `asset.*` events).
+   */
+  public static getAutomationRun<ThrowOnError extends boolean = false>(
+    parameters: {
+      runId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<GetAutomationRunResponses, GetAutomationRunErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "runId" }] }]);
+    return (options?.client ?? client).get<
+      GetAutomationRunResponses,
+      GetAutomationRunErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/automations/runs/{runId}",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
    * Run a finished run again
    *
-   * Requires `automations:write`; 403 without it, and 403 when an action is `grantAccess` and the caller lacks `access:write`. Puts the run back to running, emits `automation.run.started` and dispatches it with its original event and the automation's current actions; the new outcome replaces the run's previous one. For a webhook this resends the delivery to its current URL. Returns the run as a row of the runs list reads it afterwards. 404 when the run or its automation does not exist. 409 when the run is still running.
+   * Requires `automations:write`; 403 without it, 403 when an action is `grantAccess` and the caller lacks `access:write`, and 403 when the caller lacks the read permission of the run's event. Puts the run back to running, emits `automation.run.started` and dispatches it with its original event and the automation's current actions; the new outcome replaces the run's previous one. For a webhook this resends the delivery to its current URL. Returns the run as `getAutomationRun` reads it afterwards. 404 when the run or its automation does not exist. 409 when the run is still running.
    */
   public static rerunAutomationRun<ThrowOnError extends boolean = false>(
     parameters: {
-      id: string;
       runId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<RerunAutomationRunResponses, RerunAutomationRunErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "id" },
-            { in: "path", key: "runId" },
-          ],
-        },
-      ],
-    );
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "runId" }] }]);
     return (options?.client ?? client).post<
       RerunAutomationRunResponses,
       RerunAutomationRunErrors,
@@ -7423,7 +7351,7 @@ export class Automations {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/automations/{id}/runs/{runId}/rerun",
+      url: "/api/automations/runs/{runId}/rerun",
       ...options,
       ...params,
     });
@@ -7527,7 +7455,7 @@ export class Automations {
   /**
    * Delete a webhook and its signing secret
    *
-   * Requires `automations:delete`. Its delivery history is kept.
+   * Requires `automations:delete`; 403 without it. Deletes the webhook and its signing secret and emits `automation.deleted`. Its delivery history is kept. 404 when the organization has no webhook with that id; a workflow's id answers 404 too.
    */
   public static deleteWebhook<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7624,7 +7552,7 @@ export class Automations {
   /**
    * Reveal a webhook's signing secret
    *
-   * Requires `automations:write`.
+   * Requires `automations:write`; 403 without it. Returns the webhook's current signing secret, the key that signs every delivery. Changes nothing. 404 when the organization has no webhook with that id; a workflow's id answers 404 too.
    */
   public static getWebhookSecret<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7649,7 +7577,7 @@ export class Automations {
   /**
    * Replace a webhook's signing secret
    *
-   * Requires `automations:write`. The old secret stops working immediately.
+   * Requires `automations:write`; 403 without it. Generates a new signing secret, stores it in place of the old one and returns it; the old secret stops working immediately, so the next delivery is signed with the new one. 404 when the organization has no webhook with that id; a workflow's id answers 404 too.
    */
   public static rotateWebhookSecret<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7696,76 +7624,6 @@ export class Reporting {
 
 export class Assets {
   /**
-   * Register a file you are about to upload and get a presigned upload URL
-   *
-   * Registers a pending asset, emits `asset.created` and returns the asset as `getAsset` reads it, with the presigned request that stores its bytes. Send the file to `uploadUrl`, then confirm the asset. Who may upload what: a library file (`source` absent or `library`) needs `media:write`, or, when `contentId` names a course, download, community or event, the write permission of that item (`courses:write`, `downloads:write`, `communities:write`, `events:write`); 403 without one. A member upload (`source: member`) needs no permission: any active member of the organization registers a file of their own, of any type. A raster image (PNG, JPEG, GIF, WebP, AVIF) can be their profile photo, a post cover or a message attachment, and any upload can be shown in the body of their post. Only the uploader can confirm it or attach it. 400 when the body is invalid or `contentId` comes with `source: member`. 404 when `contentId` is not a content item of the organization.
-   */
-  public static requestUpload<ThrowOnError extends boolean = false>(
-    parameters: {
-      filename: string;
-      contentType: string;
-      source?: "library" | "member";
-      contentId?: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<RequestUploadResponses, RequestUploadErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "body", key: "filename" },
-            { in: "body", key: "contentType" },
-            { in: "body", key: "source" },
-            { in: "body", key: "contentId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      RequestUploadResponses,
-      RequestUploadErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/uploads",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Confirm an upload completed
-   *
-   * Reads the stored size and content type, makes a pending asset `ready` and emits `asset.ready`. A ready asset is returned unchanged, and so is a pending one whose file has not arrived yet. Returns the asset as `getAsset` reads it afterwards. Who may confirm what: a library file needs `media:read`, or the write permission of the content item it was uploaded for; 403 without one. A member upload is confirmed only by its uploader, with no permission: its file moves where the upload URL no longer reaches, and a file whose stored type differs from the declared one, or that is over its size limit (`MEMBER_IMAGE_MAX_BYTES` for images, `MEMBER_FILE_MAX_BYTES` for any other file), is deleted and answered with 400. For a member upload of someone else, 403 with `media:read` and 404 without. 404 when the organization has no asset with that id.
-   */
-  public static confirmAsset<ThrowOnError extends boolean = false>(
-    parameters: {
-      id: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ConfirmAssetResponses, ConfirmAssetErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
-    return (options?.client ?? client).post<
-      ConfirmAssetResponses,
-      ConfirmAssetErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/assets/{id}/confirm",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
    * Browse the organization's uploaded files
    *
    * Returns a page of assets, each with its media class, size, status, uploader, the content item it was uploaded for and signed links to a ready library file. With `media:read` it lists the whole library, or with `source: member` people's own uploads. Without `media:read` it needs `contentId` and lists the library files uploaded for that course, download, community or event to a caller who holds its write permission; a member's own upload is never listed through that permission. 403 when `contentId` is absent, `source` is `member`, or the caller holds no content write permission at all. 404 when the caller holds a content write permission but not the one of that item: an item of another type, another item, or none with that id. The filters `search`, `kind`, `source` and `contentId` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is newest first. 400 when a query parameter is invalid.
@@ -7806,6 +7664,76 @@ export class Assets {
     >({
       responseStyle: "data",
       url: "/api/assets",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Register a file you are about to upload and get a presigned upload URL
+   *
+   * Registers a pending asset, emits `asset.created` and returns the asset as `getAsset` reads it, with the presigned request that stores its bytes. Send the file to `uploadUrl`, then confirm the asset. Who may upload what: a library file (`source` absent or `library`) needs `media:write`, or, when `contentId` names a course, download, community or event, the write permission of that item (`courses:write`, `downloads:write`, `communities:write`, `events:write`); 403 without one. A member upload (`source: member`) needs no permission: any active member of the organization registers a file of their own, of any type. A raster image (PNG, JPEG, GIF, WebP, AVIF) can be their profile photo, a post cover or a message attachment, and any upload can be shown in the body of their post. Only the uploader can confirm it or attach it. 400 when the body is invalid or `contentId` comes with `source: member`. 404 when `contentId` is not a content item of the organization.
+   */
+  public static requestUpload<ThrowOnError extends boolean = false>(
+    parameters: {
+      filename: string;
+      contentType: string;
+      source?: "library" | "member";
+      contentId?: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<RequestUploadResponses, RequestUploadErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "body", key: "filename" },
+            { in: "body", key: "contentType" },
+            { in: "body", key: "source" },
+            { in: "body", key: "contentId" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).post<
+      RequestUploadResponses,
+      RequestUploadErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/assets",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
+   * Confirm an upload completed
+   *
+   * Reads the stored size and content type, makes a pending asset `ready` and emits `asset.ready`. A ready asset is returned unchanged, and so is a pending one whose file has not arrived yet. Returns the asset as `getAsset` reads it afterwards. Who may confirm what: a library file needs `media:read`, or the write permission of the content item it was uploaded for; 403 without one. A member upload is confirmed only by its uploader, with no permission: its file moves where the upload URL no longer reaches, and a file whose stored type differs from the declared one, or that is over its size limit (`MEMBER_IMAGE_MAX_BYTES` for images, `MEMBER_FILE_MAX_BYTES` for any other file), is deleted and answered with 400. For a member upload of someone else, 403 with `media:read` and 404 without. 404 when the organization has no asset with that id.
+   */
+  public static confirmAsset<ThrowOnError extends boolean = false>(
+    parameters: {
+      id: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<ConfirmAssetResponses, ConfirmAssetErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
+    return (options?.client ?? client).post<
+      ConfirmAssetResponses,
+      ConfirmAssetErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/assets/{id}/confirm",
       ...options,
       ...params,
     });
@@ -7955,7 +7883,7 @@ export class Integrations {
   /**
    * Disconnect an integration
    *
-   * Requires `integrations:delete`. Destroys its stored secrets.
+   * Requires `integrations:delete`; 403 without it. Deletes the connection, destroys its stored secrets and emits `integration.connection.removed`; workflow steps that use its actions stop running until the integration is connected again. 404 when the organization has no connection with that id.
    */
   public static disconnectIntegration<ThrowOnError extends boolean = false>(
     parameters: {

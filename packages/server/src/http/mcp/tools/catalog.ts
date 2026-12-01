@@ -83,7 +83,7 @@ export const catalogTools: Tool[] = [
     name: 'add_download_file',
     title: 'Add file to download',
     description:
-      'Add an uploaded file to the end of a download. Find file ids with list_media. Needs downloads:write on the download. Returns the download as get_download shows it.',
+      'Add an uploaded file to the end of a download. Find file ids with list_assets. Needs downloads:write on the download. Returns the download as get_download shows it.',
     kind: 'write',
     idempotent: false,
     openWorld: false,
@@ -237,8 +237,8 @@ export const catalogTools: Tool[] = [
       container.content.deleteBundle(bundleId, caller.actor),
   }),
   defineTool({
-    name: 'list_media',
-    title: 'List media',
+    name: 'list_assets',
+    title: 'List assets',
     description:
       "Search and page through the organization's uploaded files, to use in downloads and events or as cover images of courses, downloads, communities and events. Each file comes with its media class, size, status, the content item it was uploaded for and signed links to a ready file. Filter by search (filename), kind (image, video, audio or document), source (library, the default, or member) or contentId. Sort by filename, size or createdAt, with - in front for descending; newest first by default. Needs media:read, or with contentId the write permission of that content item. Uploading is done in the admin app.",
     kind: 'read',

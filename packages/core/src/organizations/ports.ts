@@ -102,6 +102,8 @@ export interface OrganizationService {
   getOrgUser(orgId: string, userId: string): Promise<OrgUser | null>;
   getOrgUserById(orgId: string, id: string): Promise<OrgUser | null>;
   getOrgUsersByIds(orgId: string, ids: string[]): Promise<OrgUser[]>;
+  /** The names active org users show under, by the People rule. Invited people and people with no name are left out. */
+  displayNames(orgId: string, orgUserIds: string[]): Promise<Record<string, string>>;
   getOrgUsersByUserIds(orgId: string, userIds: string[]): Promise<OrgUser[]>;
   orgIds(): Promise<string[]>;
 

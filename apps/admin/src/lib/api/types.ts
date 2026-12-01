@@ -38,7 +38,7 @@ import type {
   ListCommunityMembersResponse,
   ListCourseLearnersData,
   ListCourseLearnersResponse,
-  ListCommunitySpaceMembersResponse,
+  ListSpaceMembersResponse,
   ListNotificationTypesResponse,
   ListCoursesResponse,
   ListDownloadsResponse,
@@ -229,7 +229,7 @@ export type SpaceSettings = NonNullable<Space["settings"]>;
 export type SpaceTopic = Space["topics"][number];
 export type SpaceLinkRow = Space["links"][number];
 
-export type SpaceMembersPage = ListCommunitySpaceMembersResponse;
+export type SpaceMembersPage = ListSpaceMembersResponse;
 export type SpaceMember = SpaceMembersPage["rows"][number];
 export type SpaceMemberStatus = SpaceMember["status"];
 

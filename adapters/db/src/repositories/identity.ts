@@ -89,6 +89,22 @@ export class DrizzleIdentityRepository implements IdentityRepository {
     return row ?? null;
   }
 
+  async findDisplayNames(userIds: string[]): Promise<Record<string, string>> {
+    const result = await this.db.execute<{ id: string; name: string }>(sql`
+      select u.id,
+        coalesce(
+          nullif(regexp_replace(up.display_name, '^\\s+|\\s+$', '', 'g'), ''),
+          nullif(concat_ws(' ', nullif(u.first_name, ''), nullif(u.last_name, '')), '')
+        ) as name
+      from users u
+      left join user_profiles up on up.user_id = u.id
+      where u.id = any(${sql.param(userIds)}::text[])
+    `);
+    return Object.fromEntries(
+      result.rows.flatMap((row) => (row.name === null ? [] : [[row.id, row.name]])),
+    );
+  }
+
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]> {
     return assetsInUse(this.db, orgId, assetIds);
   }

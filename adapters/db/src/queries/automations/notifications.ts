@@ -28,11 +28,12 @@ import {
   type CommunityStandingOf,
 } from "../access.js";
 import { CONTENT_SETTINGS } from "../content/reach.js";
+import { notificationFilter } from "../../repositories/automations/notification-filter.js";
 import type { QueryDb } from "../db.js";
 import { postVisibleWith } from "../discussion/post-visible.js";
 import { eventSeen, eventTypeOf } from "../event-sight.js";
 import { grantOpensLesson } from "../lessons.js";
-import { personBadge, textArray, toDate } from "../organizations/sql.js";
+import { personBadge, toDate } from "../organizations/sql.js";
 import { pageBounds, type Counted, type PageRequest } from "../page.js";
 import { covers, standingOf } from "../reach.js";
 
@@ -281,33 +282,16 @@ function itemOf(v: Viewer, type: SQL, id: SQL): SQL {
 }
 
 function filterOf(filter: NotificationFilter): SQL[] {
-  const conditions: SQL[] = [];
-  if (filter.scope === "org") {
-    conditions.push(sql`n.community_id is null`);
-  }
-  if (filter.scope === "community") {
-    conditions.push(sql`n.community_id is not null`);
-  }
-  if (filter.communityId !== undefined) {
-    conditions.push(
-      filter.includeOrg
-        ? sql`(n.community_id = ${filter.communityId} or n.community_id is null)`
-        : sql`n.community_id = ${filter.communityId}`,
-    );
-  }
-  if (filter.category && filter.category.length > 0) {
-    conditions.push(sql`n.category = any(${textArray(filter.category)})`);
-  }
-  if (filter.reason && filter.reason.length > 0) {
-    conditions.push(sql`n.reasons && ${textArray(filter.reason)}`);
-  }
-  if (filter.type && filter.type.length > 0) {
-    conditions.push(sql`n.type = any(${textArray(filter.type)})`);
-  }
-  if (filter.unread === true) {
-    conditions.push(sql`n.read_at is null`);
-  }
-  return conditions;
+  return notificationFilter(
+    {
+      communityId: sql`n.community_id`,
+      category: sql`n.category`,
+      reasons: sql`n.reasons`,
+      type: sql`n.type`,
+      readAt: sql`n.read_at`,
+    },
+    filter,
+  );
 }
 
 function visibleTo(v: Viewer): SQL {

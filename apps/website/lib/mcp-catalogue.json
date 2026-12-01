@@ -271,7 +271,7 @@
       "resource": "access",
       "action": "read",
       "label": "See access",
-      "description": "See grants, including a community's roster of grant holders.",
+      "description": "See grants. With people:read, see every grant of the organization with its holder.",
       "about": "org",
       "implies": [],
       "roles": [
@@ -458,7 +458,7 @@
       "resource": "progress",
       "action": "read",
       "label": "See learners and progress",
-      "description": "See the course's learners, their progress and the course's analytics.",
+      "description": "See the course's learners with their emails, their progress, the grants to the course with their holders, and the course's analytics.",
       "about": "course",
       "implies": [],
       "roles": [
@@ -519,7 +519,7 @@
       "resource": "communities",
       "action": "read",
       "label": "See communities",
-      "description": "See the community, its spaces, notification categories and analytics in the admin app; be a member of it without a grant, unpublished included, open every space in it and see its thumbnail while unpublished.",
+      "description": "See the community, its spaces and notification categories in the admin app; be a member of it without a grant, unpublished included, open every space in it and see its thumbnail while unpublished.",
       "about": "community",
       "implies": [],
       "roles": [
@@ -565,7 +565,7 @@
       "resource": "communities",
       "action": "moderate",
       "label": "Moderate communities",
-      "description": "See the review queue, pending and removed posts, held comments and their titles; open every space; approve, remove, restore, pin and lock posts and comments; turn comments and reactions on and off; delete any message, see deleted messages, read reported attachments, lock chats, see the message queue; see every space member and locked spaces' rosters; invite, add, approve, decline and remove space members; resolve reports; be notified of reviews, reports and join requests. The holder's own posts publish without review.",
+      "description": "See the review queue, pending and removed posts, held comments and their titles; open every space; approve, remove, restore, pin and lock posts and comments; turn comments and reactions on and off; delete any message, see deleted messages, read reported attachments, lock chats, see the message queue; see every space member and locked spaces' rosters; invite, add, approve, decline and remove space members; resolve reports; be notified of reviews, reports and join requests; see the community's members, the grants to it with their holders, and its analytics. The holder's own posts publish without review.",
       "about": "community",
       "implies": [],
       "roles": [
@@ -580,7 +580,7 @@
       "resource": "events",
       "action": "read",
       "label": "See events",
-      "description": "See the event in the admin app, drafts and canceled included; open it without a grant; see its attendees and analytics.",
+      "description": "See the event in the admin app, drafts and canceled included; open it without a grant; see its attendees with their emails, the grants to it with their holders, and its analytics.",
       "about": "event",
       "implies": [],
       "roles": [
@@ -1085,7 +1085,7 @@
     {
       "name": "add_download_file",
       "title": "Add file to download",
-      "description": "Add an uploaded file to the end of a download. Find file ids with list_media. Needs downloads:write on the download. Returns the download as get_download shows it.",
+      "description": "Add an uploaded file to the end of a download. Find file ids with list_assets. Needs downloads:write on the download. Returns the download as get_download shows it.",
       "group": "Downloads, bundles and media",
       "kind": "write",
       "idempotent": false,
@@ -1348,8 +1348,8 @@
       ]
     },
     {
-      "name": "list_media",
-      "title": "List media",
+      "name": "list_assets",
+      "title": "List assets",
       "description": "Search and page through the organization's uploaded files, to use in downloads and events or as cover images of courses, downloads, communities and events. Each file comes with its media class, size, status, the content item it was uploaded for and signed links to a ready file. Filter by search (filename), kind (image, video, audio or document), source (library, the default, or member) or contentId. Sort by filename, size or createdAt, with - in front for descending; newest first by default. Needs media:read, or with contentId the write permission of that content item. Uploading is done in the admin app.",
       "group": "Downloads, bundles and media",
       "kind": "read",
@@ -1649,7 +1649,7 @@
     {
       "name": "list_event_attendees",
       "title": "List event attendees",
-      "description": "Page through the people who can open an event now, through a grant to it or to a bundle that holds it, by grant date. Each attendee comes with their name, photo, grant date and source: self, automation or manual from the grant to the event itself, bundle for someone who attends only through a bundle. Add an attendee with grant_access and remove one with revoke_access. Needs events:read on the event.",
+      "description": "Page through the people who can open an event now, through a grant to it or to a bundle that holds it, by grant date. Each attendee comes with their name, email, photo, grant date and source: self, automation or manual from the grant to the event itself, bundle for someone who attends only through a bundle. Add an attendee with grant_access and remove one with revoke_access. Needs events:read on the event.",
       "group": "Events",
       "kind": "read",
       "idempotent": true,
@@ -1695,7 +1695,7 @@
     {
       "name": "add_event_file",
       "title": "Add file to event",
-      "description": "Attach an uploaded file to the end of an event. Needs events:write on the event. Find file ids with list_media. The files of an event are on get_event. Returns the event as get_event reads it afterwards.",
+      "description": "Attach an uploaded file to the end of an event. Needs events:write on the event. Find file ids with list_assets. The files of an event are on get_event. Returns the event as get_event reads it afterwards.",
       "group": "Events",
       "kind": "write",
       "idempotent": false,
@@ -1799,7 +1799,7 @@
     {
       "name": "list_access",
       "title": "List access",
-      "description": "Search and page through grants: who has access to what. Each grant comes with its status now (active, expired or revoked), source and dates, the holder's name, email and photo, and target: the type, id and title of the course, download, community, event or bundle it is to. Search by holder name or email or by the target's title. Filter by orgUserId, contentId (grants to that item, not to a bundle that holds it), bundleId, type, status or source. Sort by grantedAt, expiresAt, status, source, firstName, lastName, email or contentTitle, with - in front for descending; newest first by default. Needs access:read, or progress:read on the course named in contentId; holder names need people:read or that progress:read.",
+      "description": "Search and page through grants: who has access to what. Each grant comes with its status now (active, expired or revoked), source and dates, the holder's name, email and photo, and target: the type, id and title of the course, download, community, event or bundle it is to. Search by holder name or email or by the target's title. Filter by orgUserId, contentId (grants to that item, not to a bundle that holds it), bundleId, type, status or source. Sort by grantedAt, expiresAt, status, source, firstName, lastName, email or contentTitle, with - in front for descending; newest first by default. Needs access:read and people:read; without them, the item's people permission on the item named in contentId (progress:read on a course, events:read on an event, communities:moderate on a community) opens the grants to that item.",
       "group": "Students, access and analytics",
       "kind": "read",
       "idempotent": true,
@@ -1821,13 +1821,13 @@
           "name": "search",
           "type": "string",
           "required": false,
-          "description": "Keeps grants whose holder's first name, last name, full name or email, or the title of what the grant is to, contains this text, ignoring case. An invited holder matches only on the email of the organization's invite. Holders are not searched for a caller who may not see people."
+          "description": "Keeps grants whose holder's first name, last name, full name or email, or the title of what the grant is to, contains this text, ignoring case. An invited holder matches only on the email of the organization's invite."
         },
         {
           "name": "sort",
           "type": "\"grantedAt\" | \"-grantedAt\" | \"expiresAt\" | \"-expiresAt\" | \"status\" | \"-status\" | \"source\" | \"-source\" | \"firstName\" | \"-firstName\" | \"lastName\" | \"-lastName\" | \"email\" | \"-email\" | \"contentTitle\" | \"-contentTitle\"",
           "required": false,
-          "description": "Sort key, with `-` in front for descending; `-grantedAt` when absent. `grantedAt`: when the grant was made. `expiresAt`: when it ends; grants that never expire come last ascending and first descending. `status`: `active`, `expired`, `revoked`. `source`: the source text. `firstName`, `lastName`, `email`: the holder, grants whose holder has none last; by `grantedAt` for a caller who may not see people. `contentTitle`: the title of what the grant is to, a bundle's name included."
+          "description": "Sort key, with `-` in front for descending; `-grantedAt` when absent. `grantedAt`: when the grant was made. `expiresAt`: when it ends; grants that never expire come last ascending and first descending. `status`: `active`, `expired`, `revoked`. `source`: the source text. `firstName`, `lastName`, `email`: the holder, grants whose holder has none last. `contentTitle`: the title of what the grant is to, a bundle's name included."
         },
         {
           "name": "status",
@@ -1944,7 +1944,7 @@
     {
       "name": "get_enrollment_trend",
       "title": "Get enrollment trend",
-      "description": "Grants made per day for the last days (default 30, at most 365), one point per UTC day, days without a grant included. Without contentId: every grant of the organization, which needs analytics:read. With contentId: only the grants that open that course, download, community or event, to it or to a bundle that holds it, which needs progress:read on it. A grant made active again counts on that day.",
+      "description": "Grants made per day for the last days (default 30, at most 365), one point per UTC day, days without a grant included. Without contentId: every grant of the organization, which needs analytics:read. With contentId: only the grants that open that course, download, community or event, to it or to a bundle that holds it, which needs the people permission of that item: progress:read on a course, events:read on an event, communities:moderate on a community (a download is refused). A grant made active again counts on that day.",
       "group": "Students, access and analytics",
       "kind": "read",
       "idempotent": true,
@@ -2071,7 +2071,7 @@
     {
       "name": "list_roles",
       "title": "List roles",
-      "description": "Every role of the organization, the deployment's roles first and then the ones the organization added, each with its levels, team flag, permissions and how many people hold it. Needs roles:read. With grantable true, keeps the roles whose every permission you hold, the roles you can put on an API key; api_keys:write is then enough.",
+      "description": "Every role of the organization, the deployment's roles first and then the ones the organization added, each with its levels, team flag, permissions and how many people hold it. Needs roles:read. With grantable true, keeps the roles whose every permission you hold, the roles you can put on an API key; that needs api_keys:write and is refused to API keys and app tokens.",
       "group": "Organization, roles and team",
       "kind": "read",
       "idempotent": true,
@@ -2081,7 +2081,7 @@
           "name": "grantable",
           "type": "boolean",
           "required": false,
-          "description": "`true` keeps the roles whose every permission the caller holds on the organization or on any content item: the roles the caller can put on an API key. Member, which holds no permission, is always kept."
+          "description": "`true` keeps the roles whose every permission the caller holds on the organization or on any content item: the roles the caller can put on an API key. Member, which holds no permission, is always kept. Needs `api_keys:write` and a signed-in person, not an API key or app token."
         }
       ]
     },
@@ -2233,7 +2233,7 @@
     {
       "name": "list_people",
       "title": "List people",
-      "description": "Search and page through everyone in the organization, active and invited. Each person comes with their name, email, status, org role, the roles they hold on content items with each item's title, the number of grants made to them, their average course progress and when they were last active; an invited person shows only the email and role on their invite. Filter by status, by orgRole (role keys, member included), by team (true: holds an org role other than Member or a role on an item; false: everyone else) or by withoutAccessTo (a content id no active grant opens to them). Sort by name, firstName, lastName, email, role, status, joinedAt, invitedAt, entitlementCount, avgProgress or lastActiveAt, with - in front for descending. Needs people:read.",
+      "description": "Search and page through everyone in the organization, active and invited. Each person comes with their name, email, status, org role, the roles they hold on content items with each item's title, the number of grants made to them, their average course progress and when they were last active; an invited person shows only the email and role on their invite. Filter by status, by orgRole (role keys, member included), by team (true: their org role or a role they hold on an item has the team flag set; false: everyone else) or by withoutAccessTo (a content id no active grant opens to them). Sort by name, lastName, email, role, status, joinedAt, invitedAt, entitlementCount, avgProgress or lastActiveAt, with - in front for descending. Needs people:read.",
       "group": "Organization, roles and team",
       "kind": "read",
       "idempotent": true,
@@ -2259,9 +2259,9 @@
         },
         {
           "name": "sort",
-          "type": "\"name\" | \"-name\" | \"firstName\" | \"-firstName\" | \"lastName\" | \"-lastName\" | \"email\" | \"-email\" | \"role\" | \"-role\" | \"status\" | \"-status\" | \"joinedAt\" | \"-joinedAt\" | \"invitedAt\" | \"-invitedAt\" | \"entitlementCount\" | \"-entitlementCount\" | \"avgProgress\" | \"-avgProgress\" | \"lastActiveAt\" | \"-lastActiveAt\"",
+          "type": "\"name\" | \"-name\" | \"lastName\" | \"-lastName\" | \"email\" | \"-email\" | \"role\" | \"-role\" | \"status\" | \"-status\" | \"joinedAt\" | \"-joinedAt\" | \"invitedAt\" | \"-invitedAt\" | \"entitlementCount\" | \"-entitlementCount\" | \"avgProgress\" | \"-avgProgress\" | \"lastActiveAt\" | \"-lastActiveAt\"",
           "required": false,
-          "description": "Sort key, with `-` in front for descending; `name` when absent. `name` and `firstName`: first name, then last name. `lastName`: last name, then first name. `email`: email. With these four, invited people come after everyone else, by email. `role`: the name of the org role. `status`: active before invited. `joinedAt`, `invitedAt`, `lastActiveAt`: that date, people without one last. `entitlementCount`, `avgProgress`: that figure."
+          "description": "Sort key, with `-` in front for descending; `name` when absent. `name`: first name, then last name. `lastName`: last name, then first name. `email`: email. With these three, invited people come after everyone else, by email. `role`: the name of the org role. `status`: active before invited. `joinedAt`, `invitedAt`, `lastActiveAt`: that date, people without one last. `entitlementCount`, `avgProgress`: that figure."
         },
         {
           "name": "status",
@@ -2279,7 +2279,7 @@
           "name": "team",
           "type": "boolean",
           "required": false,
-          "description": "`true` keeps people who hold an org role other than Member or a role on any content item, or are invited to one. `false` keeps everyone else."
+          "description": "`true` keeps people whose org role, or a role they hold on any content item, is marked as team (the role's `team` flag); for an invited person the org role is the one on their pending invite. `false` keeps everyone else."
         },
         {
           "name": "withoutAccessTo",
@@ -2309,7 +2309,7 @@
     {
       "name": "list_role_holders",
       "title": "List role holders",
-      "description": "Page through the people who hold a role on one course, download, community or event, oldest assignment first. Each holder comes with their name, email and the name of the role, and on a community with whether they can open it. Needs people:read.",
+      "description": "Page through the people who hold a role on one course, download, community or event, oldest assignment first. Each holder comes with their name, email and the name of the role, and on a community with whether they can open it. Needs people:read. Fails when the organization has no such content item.",
       "group": "Organization, roles and team",
       "kind": "read",
       "idempotent": true,
@@ -2697,6 +2697,23 @@
       ]
     },
     {
+      "name": "get_automation",
+      "title": "Get workflow",
+      "description": "One workflow by its id, in the shape of a list_automations row: its triggers, ordered actions, filter and enabled state. A webhook id is not found; use get_webhook. Needs automations:read.",
+      "group": "Workflows and webhooks",
+      "kind": "read",
+      "idempotent": true,
+      "openWorld": false,
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true,
+          "description": "The id of the workflow or webhook."
+        }
+      ]
+    },
+    {
       "name": "list_webhooks",
       "title": "List webhooks",
       "description": "Page through the webhooks of the organization, each with its URL, subscribed events, description and enabled state. Search the URL, description and events; filter by enabled and by event; sort by url, events, createdAt or updatedAt, with - in front for descending; newest first by default. Signing secrets are not included. Needs automations:read.",
@@ -2763,7 +2780,7 @@
     {
       "name": "list_automation_runs",
       "title": "List workflow runs and webhook deliveries",
-      "description": "Page through the runs of one workflow or the deliveries of one webhook, latest start first, each with its status, every action result and the trigger event as a webhook would receive it. Filter by status (running, completed or failed). Sort by startedAt, finishedAt or status, with - in front for descending. An unknown id gives an empty page. Needs automations:read.",
+      "description": "Page through the runs of one workflow or the deliveries of one webhook, latest start first, each with its status, every action result and the trigger event as a webhook would receive it. Filter by status (running, completed or failed). Sort by startedAt, finishedAt or status, with - in front for descending. An unknown id gives an empty page. Runs of an event you may not read are left out; each event needs the permission a webhook on it needs, such as people:read for organization and identity events or access:read for entitlement events. Needs automations:read.",
       "group": "Workflows and webhooks",
       "kind": "read",
       "idempotent": true,
@@ -2802,9 +2819,26 @@
       ]
     },
     {
+      "name": "get_automation_run",
+      "title": "Get workflow run or webhook delivery",
+      "description": "One run of a workflow or delivery of a webhook by its run id, in the shape of a list_automation_runs row. Not found when the run does not exist or you may not read its event. Needs automations:read.",
+      "group": "Workflows and webhooks",
+      "kind": "read",
+      "idempotent": true,
+      "openWorld": false,
+      "fields": [
+        {
+          "name": "runId",
+          "type": "string",
+          "required": true,
+          "description": "The id of the run."
+        }
+      ]
+    },
+    {
       "name": "create_automation",
       "title": "Create workflow",
-      "description": "Create a workflow from triggers and ordered actions. Use list_automation_triggers and list_automation_actions for valid values. Returns the workflow as get_automation reads it.",
+      "description": "Create a workflow from triggers and ordered actions. Use list_automation_triggers and list_automation_actions for valid values. Each event trigger needs the read permission a webhook on it needs. Returns the workflow as get_automation reads it.",
       "group": "Workflows and webhooks",
       "kind": "write",
       "idempotent": false,
@@ -2898,18 +2932,12 @@
     {
       "name": "rerun_automation_run",
       "title": "Re-run workflow or webhook run",
-      "description": "Run a finished workflow or webhook run again with its original trigger event, using the automation's current actions. Emails and webhook deliveries are sent again. The new outcome replaces the run's previous one. A run still in progress can't be re-run. Returns the run as a list_automation_runs row reads it afterwards.",
+      "description": "Run a finished workflow or webhook run again with its original trigger event, using the automation's current actions. Emails and webhook deliveries are sent again. The new outcome replaces the run's previous one. A run still in progress can't be re-run. Needs automations:write and the read permission of the run's event. Returns the run as get_automation_run reads it afterwards.",
       "group": "Workflows and webhooks",
       "kind": "write",
       "idempotent": false,
       "openWorld": true,
       "fields": [
-        {
-          "name": "id",
-          "type": "string",
-          "required": true,
-          "description": "The id of the workflow or webhook the run belongs to."
-        },
         {
           "name": "runId",
           "type": "string",
@@ -3320,7 +3348,7 @@
     {
       "name": "update_community",
       "title": "Update community",
-      "description": "Change a community title, description or cover image, publish and unpublish it with status, or change its settings: who may message whom from now on, and when the digest goes out. Needs communities:write on the community. The cover must be a ready image from list_media; null clears it. Fields and settings left out stay as they are. Returns the community as get_community reads it afterwards.",
+      "description": "Change a community title, description or cover image, publish and unpublish it with status, or change its settings: who may message whom from now on, and when the digest goes out. Needs communities:write on the community. The cover must be a ready image from list_assets; null clears it. Fields and settings left out stay as they are. Returns the community as get_community reads it afterwards.",
       "group": "Communities",
       "kind": "write",
       "idempotent": true,
@@ -3414,7 +3442,7 @@
     {
       "name": "update_space",
       "title": "Update space",
-      "description": "Change a space name, description, access rule, capacity, settings, cover, background or icon. Needs communities:write on the community. settings merges into the current settings. Each image must be a ready image from list_media; null clears it. Fields left out stay as they are. Returns the space as get_space reads it afterwards.",
+      "description": "Change a space name, description, access rule, capacity, settings, cover, background or icon. Needs communities:write on the community. settings merges into the current settings. Each image must be a ready image from list_assets; null clears it. Fields left out stay as they are. Returns the space as get_space reads it afterwards.",
       "group": "Communities",
       "kind": "write",
       "idempotent": true,
@@ -3664,7 +3692,7 @@
     {
       "name": "get_community_analytics",
       "title": "Get community analytics",
-      "description": "Seven counts for one community: the people an active grant opens it to, the people who wrote a post, a comment or a chat message in the last 30 days, the chat messages ever sent, the flags ever raised and how many are resolved, the expired grants that open it, and the people with such a grant who can open it now through another one. Needs communities:read on the community.",
+      "description": "Seven counts for one community: the people an active grant opens it to, the people who wrote a post, a comment or a chat message in the last 30 days, the chat messages ever sent, the flags ever raised and how many are resolved, the expired grants that open it, and the people with such a grant who can open it now through another one. Needs communities:moderate on the community.",
       "group": "Communities",
       "kind": "read",
       "idempotent": true,
@@ -3681,7 +3709,7 @@
     {
       "name": "list_community_members",
       "title": "List community members",
-      "description": "Page through the members of a community: everyone an active grant opens the published community to, directly or through a bundle, and everyone who holds communities:read on it. Each person comes with their name, display name, headline, bio, photo, whether they are team there and under which role name, and whether they open every space; the email only with people:read. Search by name (and email with people:read), filter by team (true or false), by notInSpace (a space id: people who can still be placed in it) or leave out ids with excluding. Sort by name, firstName or lastName, with - in front for descending. For a holder of communities:read or communities:moderate on the community, or a member of it.",
+      "description": "Page through the members of a community: everyone an active grant opens the published community to, directly or through a bundle, and everyone who holds communities:read on it. Each person comes with their name, display name, headline, bio, photo, whether they are team there and under which role name, and whether they open every space; no email. Search by name, filter by team (true or false), by notInSpace (a space id: people who can still be placed in it) or leave out ids with excluding. Sort by name, firstName or lastName, with - in front for descending. For a holder of communities:read or communities:moderate on the community, or a member of it.",
       "group": "Community members",
       "kind": "read",
       "idempotent": true,
@@ -3709,7 +3737,7 @@
           "name": "search",
           "type": "string",
           "required": false,
-          "description": "Keeps people whose first name, last name, full name or display name contains this text, ignoring case. For a caller who holds `people:read`, the email is searched too. An invited person matches on the email only."
+          "description": "Keeps people whose first name, last name, full name or display name contains this text, ignoring case. Emails are not searched, so an invited person, who has no name here yet, never matches."
         },
         {
           "name": "sort",
@@ -3740,18 +3768,12 @@
     {
       "name": "list_space_members",
       "title": "List space members",
-      "description": "Page through the placements of a space: each with its status (requested, invited, active or revoked), source, dates and the person joined in, and counts per status. A member of the community who holds communities:moderate on it sees every placement; anyone else who can open the space sees active members only. People who open every space through their role are not listed. Filter by status, search by name (and email with people:read), sort by createdAt, updatedAt or name, with - in front for descending.",
+      "description": "Page through the placements of a space: each with its status (requested, invited, active or revoked), source, dates and the person joined in, and counts per status. A member of the community who holds communities:moderate on it sees every placement; anyone else who can open the space sees active members only. People who open every space through their role are not listed, nor active placements of people who no longer hold the community. No email. Filter by status, search by name, sort by createdAt, updatedAt or name, with - in front for descending.",
       "group": "Community members",
       "kind": "read",
       "idempotent": true,
       "openWorld": false,
       "fields": [
-        {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
         {
           "name": "spaceId",
           "type": "string",
@@ -3774,7 +3796,7 @@
           "name": "search",
           "type": "string",
           "required": false,
-          "description": "Keeps placements whose person has a first name, last name, full name or display name that contains this text, ignoring case. For a caller who holds `people:read`, the email is searched too."
+          "description": "Keeps placements whose person has a first name, last name, full name or display name that contains this text, ignoring case. Emails are not searched."
         },
         {
           "name": "sort",
@@ -3806,12 +3828,6 @@
           "description": null
         },
         {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
-        {
           "name": "spaceId",
           "type": "string",
           "required": true,
@@ -3835,12 +3851,6 @@
           "description": null
         },
         {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
-        {
           "name": "spaceId",
           "type": "string",
           "required": true,
@@ -3857,12 +3867,6 @@
       "idempotent": true,
       "openWorld": false,
       "fields": [
-        {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
         {
           "name": "spaceId",
           "type": "string",
@@ -3887,12 +3891,6 @@
       "openWorld": false,
       "fields": [
         {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
-        {
           "name": "spaceId",
           "type": "string",
           "required": true,
@@ -3915,12 +3913,6 @@
       "idempotent": true,
       "openWorld": false,
       "fields": [
-        {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
         {
           "name": "spaceId",
           "type": "string",

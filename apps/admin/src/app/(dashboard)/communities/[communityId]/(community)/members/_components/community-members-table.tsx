@@ -26,7 +26,6 @@ const columns: ColumnDef<CommunityMember, unknown>[] = [
           <NameAvatar name={person.name} image={member.image} className="size-8" />
           <div className="flex min-w-0 flex-col">
             <span className="truncate font-medium text-ink">{person.name}</span>
-            {person.email ? <span className="truncate text-ink-4">{person.email}</span> : null}
           </div>
         </div>
       );
@@ -87,7 +86,7 @@ function CommunityMembersTableInner({
         isError={false}
         refetch={() => router.refresh()}
         getRowId={(m) => m.orgUserId}
-        searchPlaceholder="Search by name or email…"
+        searchPlaceholder="Search by name…"
         emptyTitle="No members yet"
         emptyDescription="People appear here once they're granted the community, on its own or in a bundle."
       />

@@ -19,7 +19,6 @@ import {
   DrizzleChatsQueries,
   DrizzleContentQueries,
   DrizzleEntitlementsQueries,
-  DrizzleNotificationTexts,
   DrizzleOrganizationsRepository,
   DrizzleOutboxAppender,
   DrizzleOutboxStore,
@@ -800,7 +799,6 @@ export async function buildContainer(
 
   // Emails triggered by row-shaped events resolve their recipient and content
   // details at send time — the event carries ids only.
-  const notificationTexts = new DrizzleNotificationTexts(db, orgRoleSet(options?.roles));
   const lookups: MailerLookups = mailerLookups({ content, organizations, identity });
   const wired = communityMailReads({
     content,
@@ -811,7 +809,6 @@ export async function buildContainer(
     discussion,
     chats,
     bodies,
-    texts: notificationTexts,
   });
   const recipientReads = notificationReads({
     content,
@@ -822,7 +819,6 @@ export async function buildContainer(
     discussion,
     chats,
     bodies,
-    texts: notificationTexts,
     settings: notificationSettings,
   });
   const notificationProcessor = new NotificationProcessor({

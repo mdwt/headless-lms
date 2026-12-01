@@ -47,7 +47,7 @@ export interface PageEditorProps {
   onChange?: (config: unknown) => void;
   /**
    * Host-provided media upload, wired to the host's own media API (for the
-   * LMS admin: POST /api/uploads → presigned PUT → confirm). Editors that
+   * LMS admin: POST /api/assets → presigned PUT → confirm). Editors that
    * support media call this and embed the returned URL; when absent, editors
    * may fall back to non-persistent local previews.
    */

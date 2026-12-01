@@ -110,6 +110,10 @@ function assertCatalogTriggers(triggers: string[], schedules: boolean): void {
   }
 }
 
+function eventTriggers(triggers: readonly string[]): string[] {
+  return triggers.filter((trigger) => !trigger.startsWith('schedule:'));
+}
+
 const REMOVED_ACTIONS = new Set([
   'notify',
   'publishDuePosts',
@@ -473,6 +477,7 @@ export class AutomationsServiceImpl implements AutomationsService, AutomationExe
     assertCatalogTriggers(input.triggers, true);
     assertAuthorableActions(input.actions);
     assertGrantsAllowed(actor, input.actions);
+    assertReadsEvents(actor, eventTriggers(input.triggers));
     const automation = await this.uow.run(async ({ automations, outbox }) => {
       const created = await automations.insert(orgId, {
         ...input,
@@ -496,6 +501,7 @@ export class AutomationsServiceImpl implements AutomationsService, AutomationExe
     const orgId = actor.orgId;
     if (input.triggers !== undefined) {
       assertCatalogTriggers(input.triggers, true);
+      assertReadsEvents(actor, eventTriggers(input.triggers));
     }
     if (input.actions !== undefined) {
       assertAuthorableActions(input.actions);
@@ -551,18 +557,20 @@ export class AutomationsServiceImpl implements AutomationsService, AutomationExe
     await this.reconcileSchedules(orgId);
   }
 
-  async rerun(automationId: string, runId: string, actor: Actor): Promise<AutomationRun> {
+  async rerun(runId: string, actor: Actor): Promise<AutomationRun> {
     actor.permissions.require('automations:write');
     const orgId = actor.orgId;
     const existing = await this.repo.findRunById(orgId, runId);
-    if (!existing || existing.automationId !== automationId) {
+    if (!existing) {
       throw new NotFoundError('Automation run', runId);
     }
+    const automationId = existing.automationId;
     const automation = await this.repo.findById(orgId, automationId);
     if (!automation) {
       throw new NotFoundError('Automation', automationId);
     }
     assertGrantsAllowed(actor, automation.actions);
+    assertReadsEvents(actor, [existing.trigger]);
     const run = await this.uow.run(async ({ automations, outbox }) => {
       const restarted = await automations.restartRun(orgId, runId, new Date());
       if (!restarted) {

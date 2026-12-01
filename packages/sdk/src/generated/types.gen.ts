@@ -333,7 +333,7 @@ export type ListRolesData = {
   path?: never;
   query?: {
     /**
-     * `true` keeps the roles whose every permission the caller holds on the organization or on any content item: the roles the caller can put on an API key. Member, which holds no permission, is always kept.
+     * `true` keeps the roles whose every permission the caller holds on the organization or on any content item: the roles the caller can put on an API key. Member, which holds no permission, is always kept. Needs `api_keys:write` and a signed-in person, not an API key or app token.
      */
     grantable?: boolean;
   };
@@ -1241,13 +1241,11 @@ export type ListPeopleData = {
      */
     search?: string;
     /**
-     * Sort key, with `-` in front for descending; `name` when absent. `name` and `firstName`: first name, then last name. `lastName`: last name, then first name. `email`: email. With these four, invited people come after everyone else, by email. `role`: the name of the org role. `status`: active before invited. `joinedAt`, `invitedAt`, `lastActiveAt`: that date, people without one last. `entitlementCount`, `avgProgress`: that figure.
+     * Sort key, with `-` in front for descending; `name` when absent. `name`: first name, then last name. `lastName`: last name, then first name. `email`: email. With these three, invited people come after everyone else, by email. `role`: the name of the org role. `status`: active before invited. `joinedAt`, `invitedAt`, `lastActiveAt`: that date, people without one last. `entitlementCount`, `avgProgress`: that figure.
      */
     sort?:
       | "name"
       | "-name"
-      | "firstName"
-      | "-firstName"
       | "lastName"
       | "-lastName"
       | "email"
@@ -1275,7 +1273,7 @@ export type ListPeopleData = {
      */
     orgRole?: string | Array<string>;
     /**
-     * `true` keeps people who hold an org role other than Member or a role on any content item, or are invited to one. `false` keeps everyone else.
+     * `true` keeps people whose org role, or a role they hold on any content item, is marked as team (the role's `team` flag); for an invited person the org role is the one on their pending invite. `false` keeps everyone else.
      */
     team?: boolean;
     /**
@@ -2182,6 +2180,14 @@ export type ListRoleHoldersErrors = {
    * Default Response
    */
   403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
     error: string;
     message?: string;
     requestId?: string;
@@ -7173,7 +7179,7 @@ export type ListCommunityMembersData = {
     page?: number;
     pageSize?: number;
     /**
-     * Keeps people whose first name, last name, full name or display name contains this text, ignoring case. For a caller who holds `people:read`, the email is searched too. An invited person matches on the email only.
+     * Keeps people whose first name, last name, full name or display name contains this text, ignoring case. Emails are not searched, so an invited person, who has no name here yet, never matches.
      */
     search?: string;
     /**
@@ -7284,10 +7290,6 @@ export type ListCommunityMembersResponses = {
        */
       image: string | null;
       /**
-       * The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.
-       */
-      email: string | null;
-      /**
        * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
        */
       team: boolean;
@@ -7309,17 +7311,16 @@ export type ListCommunityMembersResponses = {
 export type ListCommunityMembersResponse =
   ListCommunityMembersResponses[keyof ListCommunityMembersResponses];
 
-export type ListCommunitySpaceMembersData = {
+export type ListSpaceMembersData = {
   body?: never;
   path: {
-    communityId: string;
     spaceId: string;
   };
   query?: {
     page?: number;
     pageSize?: number;
     /**
-     * Keeps placements whose person has a first name, last name, full name or display name that contains this text, ignoring case. For a caller who holds `people:read`, the email is searched too.
+     * Keeps placements whose person has a first name, last name, full name or display name that contains this text, ignoring case. Emails are not searched.
      */
     search?: string;
     /**
@@ -7331,10 +7332,10 @@ export type ListCommunitySpaceMembersData = {
      */
     status?: "requested" | "invited" | "active" | "revoked";
   };
-  url: "/api/communities/{communityId}/spaces/{spaceId}/members";
+  url: "/api/spaces/{spaceId}/members";
 };
 
-export type ListCommunitySpaceMembersErrors = {
+export type ListSpaceMembersErrors = {
   /**
    * Default Response
    */
@@ -7384,10 +7385,9 @@ export type ListCommunitySpaceMembersErrors = {
   };
 };
 
-export type ListCommunitySpaceMembersError =
-  ListCommunitySpaceMembersErrors[keyof ListCommunitySpaceMembersErrors];
+export type ListSpaceMembersError = ListSpaceMembersErrors[keyof ListSpaceMembersErrors];
 
-export type ListCommunitySpaceMembersResponses = {
+export type ListSpaceMembersResponses = {
   /**
    * Default Response
    */
@@ -7425,10 +7425,6 @@ export type ListCommunitySpaceMembersResponses = {
        * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
-      /**
-       * The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.
-       */
-      email: string | null;
       /**
        * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
        */
@@ -7469,22 +7465,20 @@ export type ListCommunitySpaceMembersResponses = {
   };
 };
 
-export type ListCommunitySpaceMembersResponse =
-  ListCommunitySpaceMembersResponses[keyof ListCommunitySpaceMembersResponses];
+export type ListSpaceMembersResponse = ListSpaceMembersResponses[keyof ListSpaceMembersResponses];
 
-export type AddCommunitySpaceMemberData = {
+export type AddSpaceMemberData = {
   body: {
     orgUserId: string;
   };
   path: {
-    communityId: string;
     spaceId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/members";
+  url: "/api/spaces/{spaceId}/members";
 };
 
-export type AddCommunitySpaceMemberErrors = {
+export type AddSpaceMemberErrors = {
   /**
    * Default Response
    */
@@ -7542,10 +7536,9 @@ export type AddCommunitySpaceMemberErrors = {
   };
 };
 
-export type AddCommunitySpaceMemberError =
-  AddCommunitySpaceMemberErrors[keyof AddCommunitySpaceMemberErrors];
+export type AddSpaceMemberError = AddSpaceMemberErrors[keyof AddSpaceMemberErrors];
 
-export type AddCommunitySpaceMemberResponses = {
+export type AddSpaceMemberResponses = {
   /**
    * Default Response
    */
@@ -7583,10 +7576,6 @@ export type AddCommunitySpaceMemberResponses = {
      */
     image: string | null;
     /**
-     * The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.
-     */
-    email: string | null;
-    /**
      * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
      */
     team: boolean;
@@ -7613,22 +7602,20 @@ export type AddCommunitySpaceMemberResponses = {
   };
 };
 
-export type AddCommunitySpaceMemberResponse =
-  AddCommunitySpaceMemberResponses[keyof AddCommunitySpaceMemberResponses];
+export type AddSpaceMemberResponse = AddSpaceMemberResponses[keyof AddSpaceMemberResponses];
 
-export type InviteCommunitySpaceMemberData = {
+export type InviteSpaceMemberData = {
   body: {
     orgUserId: string;
   };
   path: {
-    communityId: string;
     spaceId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/invites";
+  url: "/api/spaces/{spaceId}/invites";
 };
 
-export type InviteCommunitySpaceMemberErrors = {
+export type InviteSpaceMemberErrors = {
   /**
    * Default Response
    */
@@ -7686,10 +7673,9 @@ export type InviteCommunitySpaceMemberErrors = {
   };
 };
 
-export type InviteCommunitySpaceMemberError =
-  InviteCommunitySpaceMemberErrors[keyof InviteCommunitySpaceMemberErrors];
+export type InviteSpaceMemberError = InviteSpaceMemberErrors[keyof InviteSpaceMemberErrors];
 
-export type InviteCommunitySpaceMemberResponses = {
+export type InviteSpaceMemberResponses = {
   /**
    * Default Response
    */
@@ -7727,10 +7713,6 @@ export type InviteCommunitySpaceMemberResponses = {
      */
     image: string | null;
     /**
-     * The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.
-     */
-    email: string | null;
-    /**
      * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
      */
     team: boolean;
@@ -7757,21 +7739,20 @@ export type InviteCommunitySpaceMemberResponses = {
   };
 };
 
-export type InviteCommunitySpaceMemberResponse =
-  InviteCommunitySpaceMemberResponses[keyof InviteCommunitySpaceMemberResponses];
+export type InviteSpaceMemberResponse =
+  InviteSpaceMemberResponses[keyof InviteSpaceMemberResponses];
 
-export type ApproveCommunitySpaceRequestData = {
+export type ApproveSpaceRequestData = {
   body?: never;
   path: {
-    communityId: string;
     spaceId: string;
     orgUserId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/members/{orgUserId}/approve";
+  url: "/api/spaces/{spaceId}/members/{orgUserId}/approve";
 };
 
-export type ApproveCommunitySpaceRequestErrors = {
+export type ApproveSpaceRequestErrors = {
   /**
    * Default Response
    */
@@ -7829,10 +7810,9 @@ export type ApproveCommunitySpaceRequestErrors = {
   };
 };
 
-export type ApproveCommunitySpaceRequestError =
-  ApproveCommunitySpaceRequestErrors[keyof ApproveCommunitySpaceRequestErrors];
+export type ApproveSpaceRequestError = ApproveSpaceRequestErrors[keyof ApproveSpaceRequestErrors];
 
-export type ApproveCommunitySpaceRequestResponses = {
+export type ApproveSpaceRequestResponses = {
   /**
    * Default Response
    */
@@ -7870,10 +7850,6 @@ export type ApproveCommunitySpaceRequestResponses = {
      */
     image: string | null;
     /**
-     * The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.
-     */
-    email: string | null;
-    /**
      * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
      */
     team: boolean;
@@ -7900,21 +7876,20 @@ export type ApproveCommunitySpaceRequestResponses = {
   };
 };
 
-export type ApproveCommunitySpaceRequestResponse =
-  ApproveCommunitySpaceRequestResponses[keyof ApproveCommunitySpaceRequestResponses];
+export type ApproveSpaceRequestResponse =
+  ApproveSpaceRequestResponses[keyof ApproveSpaceRequestResponses];
 
-export type DeclineCommunitySpaceRequestData = {
+export type DeclineSpaceRequestData = {
   body?: never;
   path: {
-    communityId: string;
     spaceId: string;
     orgUserId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/members/{orgUserId}/decline";
+  url: "/api/spaces/{spaceId}/members/{orgUserId}/decline";
 };
 
-export type DeclineCommunitySpaceRequestErrors = {
+export type DeclineSpaceRequestErrors = {
   /**
    * Default Response
    */
@@ -7972,28 +7947,26 @@ export type DeclineCommunitySpaceRequestErrors = {
   };
 };
 
-export type DeclineCommunitySpaceRequestError =
-  DeclineCommunitySpaceRequestErrors[keyof DeclineCommunitySpaceRequestErrors];
+export type DeclineSpaceRequestError = DeclineSpaceRequestErrors[keyof DeclineSpaceRequestErrors];
 
-export type DeclineCommunitySpaceRequestResponses = {
+export type DeclineSpaceRequestResponses = {
   /**
    * Default Response
    */
   204: unknown;
 };
 
-export type RemoveCommunitySpaceMemberData = {
+export type RemoveSpaceMemberData = {
   body?: never;
   path: {
-    communityId: string;
     spaceId: string;
     orgUserId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/members/{orgUserId}/remove";
+  url: "/api/spaces/{spaceId}/members/{orgUserId}/remove";
 };
 
-export type RemoveCommunitySpaceMemberErrors = {
+export type RemoveSpaceMemberErrors = {
   /**
    * Default Response
    */
@@ -8051,10 +8024,9 @@ export type RemoveCommunitySpaceMemberErrors = {
   };
 };
 
-export type RemoveCommunitySpaceMemberError =
-  RemoveCommunitySpaceMemberErrors[keyof RemoveCommunitySpaceMemberErrors];
+export type RemoveSpaceMemberError = RemoveSpaceMemberErrors[keyof RemoveSpaceMemberErrors];
 
-export type RemoveCommunitySpaceMemberResponses = {
+export type RemoveSpaceMemberResponses = {
   /**
    * Default Response
    */
@@ -8092,10 +8064,6 @@ export type RemoveCommunitySpaceMemberResponses = {
      */
     image: string | null;
     /**
-     * The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.
-     */
-    email: string | null;
-    /**
      * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
      */
     team: boolean;
@@ -8122,17 +8090,16 @@ export type RemoveCommunitySpaceMemberResponses = {
   };
 };
 
-export type RemoveCommunitySpaceMemberResponse =
-  RemoveCommunitySpaceMemberResponses[keyof RemoveCommunitySpaceMemberResponses];
+export type RemoveSpaceMemberResponse =
+  RemoveSpaceMemberResponses[keyof RemoveSpaceMemberResponses];
 
 export type RequestSpaceMembershipData = {
   body?: never;
   path: {
-    communityId: string;
     spaceId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/requests";
+  url: "/api/spaces/{spaceId}/requests";
 };
 
 export type RequestSpaceMembershipErrors = {
@@ -8234,10 +8201,6 @@ export type RequestSpaceMembershipResponses = {
      */
     image: string | null;
     /**
-     * The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.
-     */
-    email: string | null;
-    /**
      * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
      */
     team: boolean;
@@ -8270,11 +8233,10 @@ export type RequestSpaceMembershipResponse =
 export type AcceptSpaceInviteData = {
   body?: never;
   path: {
-    communityId: string;
     spaceId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/accept";
+  url: "/api/spaces/{spaceId}/accept";
 };
 
 export type AcceptSpaceInviteErrors = {
@@ -8375,10 +8337,6 @@ export type AcceptSpaceInviteResponses = {
      */
     image: string | null;
     /**
-     * The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.
-     */
-    email: string | null;
-    /**
      * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
      */
     team: boolean;
@@ -8411,11 +8369,10 @@ export type AcceptSpaceInviteResponse =
 export type RefuseSpaceInviteData = {
   body?: never;
   path: {
-    communityId: string;
     spaceId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/refuse";
+  url: "/api/spaces/{spaceId}/refuse";
 };
 
 export type RefuseSpaceInviteErrors = {
@@ -8488,11 +8445,10 @@ export type RefuseSpaceInviteResponses = {
 export type LeaveSpaceData = {
   body?: never;
   path: {
-    communityId: string;
     spaceId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/departure";
+  url: "/api/spaces/{spaceId}/departure";
 };
 
 export type LeaveSpaceErrors = {
@@ -12182,6 +12138,10 @@ export type ListEventAttendeesResponses = {
        * The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.
        */
       name: string;
+      /**
+       * The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.
+       */
+      email: string | null;
       /**
        * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
@@ -19604,11 +19564,11 @@ export type ListEntitlementsData = {
     page?: number;
     pageSize?: number;
     /**
-     * Keeps grants whose holder's first name, last name, full name or email, or the title of what the grant is to, contains this text, ignoring case. An invited holder matches only on the email of the organization's invite. Holders are not searched for a caller who may not see people.
+     * Keeps grants whose holder's first name, last name, full name or email, or the title of what the grant is to, contains this text, ignoring case. An invited holder matches only on the email of the organization's invite.
      */
     search?: string;
     /**
-     * Sort key, with `-` in front for descending; `-grantedAt` when absent. `grantedAt`: when the grant was made. `expiresAt`: when it ends; grants that never expire come last ascending and first descending. `status`: `active`, `expired`, `revoked`. `source`: the source text. `firstName`, `lastName`, `email`: the holder, grants whose holder has none last; by `grantedAt` for a caller who may not see people. `contentTitle`: the title of what the grant is to, a bundle's name included.
+     * Sort key, with `-` in front for descending; `-grantedAt` when absent. `grantedAt`: when the grant was made. `expiresAt`: when it ends; grants that never expire come last ascending and first descending. `status`: `active`, `expired`, `revoked`. `source`: the source text. `firstName`, `lastName`, `email`: the holder, grants whose holder has none last. `contentTitle`: the title of what the grant is to, a bundle's name included.
      */
     sort?:
       | "grantedAt"
@@ -19745,19 +19705,19 @@ export type ListEntitlementsResponses = {
       createdAt: string;
       updatedAt: string;
       /**
-       * Null for an invited person, when not set, and when the caller may not see people.
+       * Null for an invited person and when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person, when not set, and when the caller may not see people.
+       * Null for an invited person and when not set.
        */
       lastName: string | null;
       /**
-       * The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone, and when the caller may not see people.
+       * The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.
        */
       email: string | null;
       /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person, when no photo is set, and when the caller may not see people.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
@@ -19915,19 +19875,19 @@ export type GrantEntitlementResponses = {
     createdAt: string;
     updatedAt: string;
     /**
-     * Null for an invited person, when not set, and when the caller may not see people.
+     * Null for an invited person and when not set.
      */
     firstName: string | null;
     /**
-     * Null for an invited person, when not set, and when the caller may not see people.
+     * Null for an invited person and when not set.
      */
     lastName: string | null;
     /**
-     * The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone, and when the caller may not see people.
+     * The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.
      */
     email: string | null;
     /**
-     * The public URL of the profile photo the person set in this organization. Null for an invited person, when no photo is set, and when the caller may not see people.
+     * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
      */
     image: string | null;
     /**
@@ -20157,19 +20117,19 @@ export type RevokeEntitlementResponses = {
     createdAt: string;
     updatedAt: string;
     /**
-     * Null for an invited person, when not set, and when the caller may not see people.
+     * Null for an invited person and when not set.
      */
     firstName: string | null;
     /**
-     * Null for an invited person, when not set, and when the caller may not see people.
+     * Null for an invited person and when not set.
      */
     lastName: string | null;
     /**
-     * The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone, and when the caller may not see people.
+     * The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.
      */
     email: string | null;
     /**
-     * The public URL of the profile photo the person set in this organization. Null for an invited person, when no photo is set, and when the caller may not see people.
+     * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
      */
     image: string | null;
     /**
@@ -21092,20 +21052,166 @@ export type ListAutomationRunsResponses = {
 export type ListAutomationRunsResponse =
   ListAutomationRunsResponses[keyof ListAutomationRunsResponses];
 
-export type RerunAutomationRunData = {
+export type GetAutomationRunData = {
   body?: never;
   path: {
-    /**
-     * The id of the workflow or webhook the run belongs to.
-     */
-    id: string;
     /**
      * The id of the run.
      */
     runId: string;
   };
   query?: never;
-  url: "/api/automations/{id}/runs/{runId}/rerun";
+  url: "/api/automations/runs/{runId}";
+};
+
+export type GetAutomationRunErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type GetAutomationRunError = GetAutomationRunErrors[keyof GetAutomationRunErrors];
+
+export type GetAutomationRunResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The organization the run belongs to.
+     */
+    orgId: string;
+    id: string;
+    /**
+     * The workflow or webhook that ran. Its runs stay after it is deleted.
+     */
+    automationId: string;
+    /**
+     * The event type that started the run.
+     */
+    trigger: string;
+    /**
+     * The id of the event that started the run.
+     */
+    eventId: string;
+    /**
+     * The event that started the run, as a webhook delivery of it carries it. Its `data` is free-form JSON: the public fields of that event type, or null when the type has none or the stored event does not fit them.
+     */
+    event: {
+      /**
+       * The event type, such as `entitlement.created`.
+       */
+      type: string;
+      /**
+       * The version of the event type.
+       */
+      version: number;
+      /**
+       * The event id. A webhook delivery carries it as `webhook-id`.
+       */
+      id: string;
+      orgId: string;
+      /**
+       * When the event happened.
+       */
+      occurredAt: string;
+      /**
+       * Free-form JSON: the fields a webhook delivery of this event type carries. Null when the event type has no public fields or the stored event does not fit them.
+       */
+      data: JsonValue;
+    };
+    /**
+     * `running` until every action finished; `completed` when all of them succeeded, `failed` otherwise.
+     */
+    status: "running" | "completed" | "failed";
+    /**
+     * One result per action that ran, in order. Empty while the run is running.
+     */
+    actionResults: Array<{
+      /**
+       * The position of the action in the workflow, from 0.
+       */
+      index: number;
+      /**
+       * The action type that ran.
+       */
+      type: string;
+      status: "completed" | "failed";
+      /**
+       * Why the action failed, or which recipients a completed action could not deliver to. Absent when nothing went wrong.
+       */
+      error?: string;
+      /**
+       * The org user ids the action delivered to. Absent when it had no recipients.
+       */
+      recipients?: Array<string>;
+    }>;
+    startedAt: string;
+    /**
+     * Null while the run is running.
+     */
+    finishedAt: string | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+};
+
+export type GetAutomationRunResponse = GetAutomationRunResponses[keyof GetAutomationRunResponses];
+
+export type RerunAutomationRunData = {
+  body?: never;
+  path: {
+    /**
+     * The id of the run.
+     */
+    runId: string;
+  };
+  query?: never;
+  url: "/api/automations/runs/{runId}/rerun";
 };
 
 export type RerunAutomationRunErrors = {
@@ -22193,11 +22299,11 @@ export type ListCourseLearnersResponses = {
        */
       id: string;
       /**
-       * Null for an invited person, when not set.
+       * Null for an invited person and when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person, when not set.
+       * Null for an invited person and when not set.
        */
       lastName: string | null;
       /**
@@ -22205,7 +22311,7 @@ export type ListCourseLearnersResponses = {
        */
       email: string | null;
       /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person, when no photo is set.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
@@ -22392,6 +22498,150 @@ export type GetPersonProgressResponses = {
 export type GetPersonProgressResponse =
   GetPersonProgressResponses[keyof GetPersonProgressResponses];
 
+export type ListAssetsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    page?: number;
+    pageSize?: number;
+    /**
+     * Keeps files whose filename contains this text, ignoring case.
+     */
+    search?: string;
+    /**
+     * Sort key, with `-` in front for descending; `-createdAt` when absent. `filename`: the filename, ignoring case. `size`: the stored size in bytes. `createdAt`: when the upload was registered.
+     */
+    sort?: "filename" | "-filename" | "size" | "-size" | "createdAt" | "-createdAt";
+    /**
+     * Keeps files of this media class: `image`, `video`, `audio` or `document`.
+     */
+    kind?: "image" | "video" | "audio" | "document";
+    /**
+     * `library` lists the organization's media, `member` lists people's own uploads. `library` when absent.
+     */
+    source?: "library" | "member";
+    /**
+     * The id of a course, download, community or event. Keeps the files uploaded for that item.
+     */
+    contentId?: string;
+  };
+  url: "/api/assets";
+};
+
+export type ListAssetsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type ListAssetsError = ListAssetsErrors[keyof ListAssetsErrors];
+
+export type ListAssetsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    rows: Array<{
+      /**
+       * The organization the file belongs to.
+       */
+      orgId: string;
+      id: string;
+      /**
+       * The media class, derived by the server from the content type. A member upload is an `image` only when it is PNG, JPEG, GIF, WebP or AVIF.
+       */
+      kind: "image" | "video" | "audio" | "document";
+      /**
+       * Where the file came from: `library` is the organization's media, `member` is a person's own upload.
+       */
+      source: "library" | "member";
+      /**
+       * The name the file was uploaded under.
+       */
+      filename: string;
+      /**
+       * The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed.
+       */
+      contentType: string;
+      /**
+       * The stored size in bytes. 0 while pending.
+       */
+      size: number;
+      /**
+       * `pending` from registering the upload until it is confirmed, `ready` afterwards.
+       */
+      status: "pending" | "ready";
+      /**
+       * The org user id of the person who registered the upload.
+       */
+      uploadedBy: string;
+      /**
+       * The course, download, community or event the file was uploaded for. Null for a library file uploaded for none and for every member upload.
+       */
+      contentId: string | null;
+      /**
+       * A short-lived signed URL that shows the file: of a ready library file, and of a ready member upload when its uploader reads it. Null while pending, and for a member upload read by anyone else, which is served with what it is attached to.
+       */
+      url: string | null;
+      /**
+       * A short-lived signed URL that downloads a ready library file under its filename. Null while pending and for every member upload.
+       */
+      downloadUrl: string | null;
+      createdAt: string;
+      updatedAt: string;
+    }>;
+    total: number;
+    page: number;
+    pageSize: number;
+  };
+};
+
+export type ListAssetsResponse = ListAssetsResponses[keyof ListAssetsResponses];
+
 export type RequestUploadData = {
   body: {
     /**
@@ -22413,7 +22663,7 @@ export type RequestUploadData = {
   };
   path?: never;
   query?: never;
-  url: "/api/uploads";
+  url: "/api/assets";
 };
 
 export type RequestUploadErrors = {
@@ -22668,150 +22918,6 @@ export type ConfirmAssetResponses = {
 };
 
 export type ConfirmAssetResponse = ConfirmAssetResponses[keyof ConfirmAssetResponses];
-
-export type ListAssetsData = {
-  body?: never;
-  path?: never;
-  query?: {
-    page?: number;
-    pageSize?: number;
-    /**
-     * Keeps files whose filename contains this text, ignoring case.
-     */
-    search?: string;
-    /**
-     * Sort key, with `-` in front for descending; `-createdAt` when absent. `filename`: the filename, ignoring case. `size`: the stored size in bytes. `createdAt`: when the upload was registered.
-     */
-    sort?: "filename" | "-filename" | "size" | "-size" | "createdAt" | "-createdAt";
-    /**
-     * Keeps files of this media class: `image`, `video`, `audio` or `document`.
-     */
-    kind?: "image" | "video" | "audio" | "document";
-    /**
-     * `library` lists the organization's media, `member` lists people's own uploads. `library` when absent.
-     */
-    source?: "library" | "member";
-    /**
-     * The id of a course, download, community or event. Keeps the files uploaded for that item.
-     */
-    contentId?: string;
-  };
-  url: "/api/assets";
-};
-
-export type ListAssetsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListAssetsError = ListAssetsErrors[keyof ListAssetsErrors];
-
-export type ListAssetsResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    rows: Array<{
-      /**
-       * The organization the file belongs to.
-       */
-      orgId: string;
-      id: string;
-      /**
-       * The media class, derived by the server from the content type. A member upload is an `image` only when it is PNG, JPEG, GIF, WebP or AVIF.
-       */
-      kind: "image" | "video" | "audio" | "document";
-      /**
-       * Where the file came from: `library` is the organization's media, `member` is a person's own upload.
-       */
-      source: "library" | "member";
-      /**
-       * The name the file was uploaded under.
-       */
-      filename: string;
-      /**
-       * The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed.
-       */
-      contentType: string;
-      /**
-       * The stored size in bytes. 0 while pending.
-       */
-      size: number;
-      /**
-       * `pending` from registering the upload until it is confirmed, `ready` afterwards.
-       */
-      status: "pending" | "ready";
-      /**
-       * The org user id of the person who registered the upload.
-       */
-      uploadedBy: string;
-      /**
-       * The course, download, community or event the file was uploaded for. Null for a library file uploaded for none and for every member upload.
-       */
-      contentId: string | null;
-      /**
-       * A short-lived signed URL that shows the file: of a ready library file, and of a ready member upload when its uploader reads it. Null while pending, and for a member upload read by anyone else, which is served with what it is attached to.
-       */
-      url: string | null;
-      /**
-       * A short-lived signed URL that downloads a ready library file under its filename. Null while pending and for every member upload.
-       */
-      downloadUrl: string | null;
-      createdAt: string;
-      updatedAt: string;
-    }>;
-    total: number;
-    page: number;
-    pageSize: number;
-  };
-};
-
-export type ListAssetsResponse = ListAssetsResponses[keyof ListAssetsResponses];
 
 export type DeleteAssetData = {
   body?: never;
@@ -23680,7 +23786,13 @@ export type InvokeConnectionActionData = {
     };
   };
   path: {
+    /**
+     * The id of the connection.
+     */
     id: string;
+    /**
+     * The id of one of the actions the connected integration declares.
+     */
     actionId: string;
   };
   query?: never;

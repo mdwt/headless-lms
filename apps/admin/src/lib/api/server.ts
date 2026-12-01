@@ -471,13 +471,11 @@ const reads = {
     );
   },
   async spaceMembers(
-    communityId: string,
     spaceId: string,
     query: { status: SpaceMemberStatus; page: number; pageSize: number; search?: string },
   ): Promise<SpaceMembersPage> {
-    return await Communities.listCommunitySpaceMembers(
+    return await Communities.listSpaceMembers(
       {
-        communityId,
         spaceId,
         status: query.status,
         page: query.page,

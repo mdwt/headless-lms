@@ -16,7 +16,7 @@ import type { MailerLookups } from '../../shared/mailer.js';
 import type { BodyParser } from '../../shared/ports.js';
 import type { ContentType } from '../../types/index.js';
 import type { CommunityMailReads, GrantWriter } from '../community-mail.js';
-import type { NotificationReads, NotificationTexts } from '../ports.js';
+import type { NotificationReads } from '../ports.js';
 
 const CONTENT_TYPES: ContentType[] = ['course', 'download', 'community', 'event'];
 
@@ -31,7 +31,7 @@ async function titleOf(
 }
 
 export type CommunityMailDeps = {
-  content: Pick<ContentService, 'lookupSpace' | 'listContentTitles'>;
+  content: Pick<ContentService, 'lookupSpace' | 'lookupSpaces' | 'listContentTitles'>;
   entitlements: Pick<
     EntitlementsService,
     | 'communitiesOpenedBy'
@@ -41,17 +41,17 @@ export type CommunityMailDeps = {
     | 'countActiveSpaceMembers'
     | 'communityIdsOpenedFor'
     | 'grant'
+    | 'openSpacesFor'
   >;
   organizations: Pick<
     OrganizationService,
-    'getById' | 'actorFor' | 'systemActor' | 'holders' | 'findRole'
+    'getById' | 'actorFor' | 'systemActor' | 'holders' | 'findRole' | 'displayNames'
   >;
   posts: Pick<PostService, 'find'>;
   subscriptions: Pick<SubscriptionService, 'followerIds' | 'itemSubscriptions'>;
   discussion: Pick<DiscussionService, 'getComment'>;
   chats: Pick<ChatService, 'chatSummary' | 'latestMessageBody' | 'isBlocked'>;
   bodies: BodyParser;
-  texts: NotificationTexts;
 };
 
 export type NotificationReadsDeps = CommunityMailDeps & {
@@ -115,8 +115,14 @@ export function communityMailReads(deps: CommunityMailDeps): {
         ? { name: space.name, communityId: space.communityId, capacity: space.capacity }
         : null;
     },
-    openSpaceNames: (orgId, orgUserId, communityId) =>
-      deps.texts.openSpaceNames(orgId, orgUserId, communityId),
+    async openSpaceNames(orgId, orgUserId, communityId) {
+      const person = await deps.organizations.actorFor(orgId, orgUserId);
+      if (!person) {
+        return [];
+      }
+      const spaces = await deps.entitlements.openSpacesFor(communityId, person);
+      return spaces.map((space) => space.name);
+    },
     communitiesOpenedBy: (orgId, grant) => deps.entitlements.communitiesOpenedBy(orgId, grant),
     communityMembersAmong: (orgId, communityId, ids) =>
       deps.entitlements.communityMembersAmong(orgId, communityId, ids),
@@ -147,7 +153,9 @@ export function communityMailReads(deps: CommunityMailDeps): {
       if (orgUserId === null) {
         return UNNAMED_MEMBER;
       }
-      return (await deps.texts.displayNames(orgId, [orgUserId]))[orgUserId] ?? UNNAMED_MEMBER;
+      return (
+        (await deps.organizations.displayNames(orgId, [orgUserId]))[orgUserId] ?? UNNAMED_MEMBER
+      );
     },
     postText: (body) => deps.bodies.parse(body).text,
     followerIds: (orgId, postId) => deps.subscriptions.followerIds(orgId, postId),
@@ -270,12 +278,16 @@ export function notificationReads(deps: NotificationReadsDeps): NotificationRead
     },
     async postsPublished(orgId, communityId, from, to) {
       const posts = await deps.posts.publishedBetween(orgId, communityId, from, to);
-      const [authorNames, spaceNames] = await Promise.all([
-        deps.texts.displayNames(orgId, [
-          ...new Set(posts.flatMap((post) => (post.orgUserId ? [post.orgUserId] : []))),
-        ]),
-        deps.texts.spaceNames(orgId, [...new Set(posts.map((post) => post.spaceId))]),
+      const [authorNames, spaces] = await Promise.all([
+        deps.organizations.displayNames(
+          orgId,
+          posts.flatMap((post) => (post.orgUserId ? [post.orgUserId] : [])),
+        ),
+        posts.length > 0 ? deps.content.lookupSpaces(orgId, communityId) : [],
       ]);
+      const spaceNames: Record<string, string> = Object.fromEntries(
+        spaces.map((space) => [space.id, space.name]),
+      );
       return posts.map((post) => ({
         postId: post.postId,
         spaceId: post.spaceId,

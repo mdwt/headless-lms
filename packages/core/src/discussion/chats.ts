@@ -854,7 +854,7 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
   }
 
   private async requireSettings(orgId: string, communityId: string): Promise<DmSettings> {
-    const settings = await this.content.getDmSettings(communityId, this.authors.systemActor(orgId));
+    const settings = await this.content.getDmSettings(orgId, communityId);
     if (!settings) {
       throw new NotFoundError('Community', communityId);
     }

@@ -102,6 +102,27 @@ function resolvedRole(defaults: readonly RoleDefinition[], orgId: SQL, roleKey: 
   )`;
 }
 
+export function holdsTeamRole(
+  defaults: readonly RoleDefinition[],
+  orgId: SQL,
+  orgUserId: SQL,
+  orgRoleKey: SQL,
+): SQL {
+  return sql`(
+    coalesce((select tr_org.team from ${resolvedRole(defaults, orgId, orgRoleKey)} tr_org), false)
+    or exists (
+      select 1
+      from role_assignments tr_held
+      cross join lateral ${resolvedRole(defaults, sql`tr_held.org_id`, sql`tr_held.role_key`)} tr_role
+      where tr_held.org_id = ${orgId}
+        and tr_held.org_user_id = ${orgUserId}
+        and tr_held.content_id is not null
+        and tr_held.content_type = any(tr_role.levels)
+        and tr_role.team
+    )
+  )`;
+}
+
 export function holdsPermission(
   defaults: readonly RoleDefinition[],
   permission: Permission,

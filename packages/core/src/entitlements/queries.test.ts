@@ -30,14 +30,8 @@ const communityEntries: [string, (actor: Actor) => unknown][] = [
     'listCommunityMembers',
     (actor) => entitlementsQueryAccess.listCommunityMembers(actor, 'cmy_1', page),
   ],
-  [
-    'listSpaceMembers',
-    (actor) => entitlementsQueryAccess.listSpaceMembers(actor, 'cmy_1', 'spc_1', page),
-  ],
-  [
-    'getSpaceMember',
-    (actor) => entitlementsQueryAccess.getSpaceMember(actor, 'cmy_1', 'spc_1', 'ou_james'),
-  ],
+  ['listSpaceMembers', (actor) => entitlementsQueryAccess.listSpaceMembers(actor, 'spc_1', page)],
+  ['getSpaceMember', (actor) => entitlementsQueryAccess.getSpaceMember(actor, 'spc_1', 'ou_james')],
 ];
 
 describe('entitlementsQueryAccess', () => {
@@ -53,11 +47,10 @@ describe('entitlementsQueryAccess', () => {
         ...base,
         reads: { org: false, content: [] },
         moderates: { org: false, content: [] },
-        people: false,
       });
     });
 
-    it('passes where the caller reads and moderates communities, and whether they may see people', () => {
+    it('passes where the caller reads and moderates communities', () => {
       const moderator = actorWith({
         ...who,
         org: ['people:read'],
@@ -69,13 +62,11 @@ describe('entitlementsQueryAccess', () => {
         ...base,
         reads: { org: false, content: ['cmy_2'] },
         moderates: { org: false, content: ['cmy_1'] },
-        people: true,
       });
       expect(scopeOf(reader)).toEqual({
         ...base,
         reads: { org: true, content: [] },
         moderates: { org: false, content: [] },
-        people: false,
       });
     });
   });
@@ -85,85 +76,88 @@ describe('entitlementsQueryAccess', () => {
   });
 
   describe('getGrant', () => {
-    it('refuses nobody and passes what lets the caller see a grant and its holder', () => {
+    it('refuses nobody and passes what lets the caller see a grant', () => {
       const staff = actorWith({ ...who, org: ['access:read', 'people:read'] });
       const host = actorWith({
         ...who,
-        content: { evn_1: ['events:write'], crs_1: ['progress:read'] },
+        content: {
+          evn_1: ['events:read'],
+          crs_1: ['progress:read'],
+          cmy_1: ['communities:moderate'],
+        },
       });
 
       expect(entitlementsQueryAccess.getGrant(actorWith(who), 'ent_1')).toEqual({
         ...base,
         everyGrant: false,
-        people: false,
-        events: { org: false, content: [] },
-        courses: { org: false, content: [] },
+        items: {
+          course: { org: false, content: [] },
+          event: { org: false, content: [] },
+          community: { org: false, content: [] },
+        },
       });
       expect(entitlementsQueryAccess.getGrant(staff, 'ent_1')).toMatchObject({
         everyGrant: true,
-        people: true,
       });
+      expect(
+        entitlementsQueryAccess.getGrant(actorWith({ ...who, org: ['access:read'] }), 'ent_1'),
+      ).toMatchObject({ everyGrant: false });
       expect(entitlementsQueryAccess.getGrant(host, 'ent_1')).toMatchObject({
-        events: { org: false, content: ['evn_1'] },
-        courses: { org: false, content: ['crs_1'] },
+        items: {
+          course: { org: false, content: ['crs_1'] },
+          event: { org: false, content: ['evn_1'] },
+          community: { org: false, content: ['cmy_1'] },
+        },
       });
     });
   });
 
   describe('listGrants', () => {
-    it('opens every grant with access:read, with people only for people:read', () => {
-      const reader = actorWith({ ...who, org: ['access:read'] });
+    it('opens every grant with access:read and people:read together', () => {
       const staff = actorWith({ ...who, org: ['access:read', 'people:read'] });
 
-      expect(entitlementsQueryAccess.listGrants(reader, page)).toEqual({
+      expect(entitlementsQueryAccess.listGrants(staff, page)).toEqual({ ...base, item: null });
+      expect(entitlementsQueryAccess.listGrants(staff, { ...page, contentId: 'crs_1' })).toEqual({
         ...base,
-        everyGrant: true,
-        people: false,
-        course: null,
+        item: null,
       });
-      expect(entitlementsQueryAccess.listGrants(staff, page)).toEqual({
-        ...base,
-        everyGrant: true,
-        people: true,
-        course: null,
-      });
-    });
-
-    it('opens the grants to one item to a caller who holds progress:read on it', () => {
-      const instructor = actorWith({ ...who, content: { crs_1: ['progress:read'] } });
-
-      expect(
-        entitlementsQueryAccess.listGrants(instructor, { ...page, contentId: 'crs_1' }),
-      ).toEqual({ ...base, everyGrant: false, people: false, course: 'crs_1' });
       expect(() =>
-        entitlementsQueryAccess.listGrants(instructor, { ...page, contentId: 'crs_2' }),
-      ).toThrow('You need access:read, or progress:read on this course, to see who holds it');
-      expect(() => entitlementsQueryAccess.listGrants(instructor, page)).toThrow(
-        'You need access:read',
-      );
+        entitlementsQueryAccess.listGrants(actorWith({ ...who, org: ['access:read'] }), page),
+      ).toThrow('You need access:read and people:read');
     });
 
-    it('names the item for a reader of every grant who holds progress:read on it', () => {
-      const reader = actorWith({
+    it("opens the grants to one item with that item's people permission", () => {
+      const holder = actorWith({
         ...who,
-        org: ['access:read'],
-        content: { crs_1: ['progress:read'] },
+        content: {
+          crs_1: ['progress:read'],
+          evn_1: ['events:read'],
+          cmy_1: ['communities:moderate'],
+        },
       });
 
-      expect(entitlementsQueryAccess.listGrants(reader, { ...page, contentId: 'crs_1' })).toEqual({
+      expect(entitlementsQueryAccess.listGrants(holder, { ...page, contentId: 'crs_1' })).toEqual({
         ...base,
-        everyGrant: true,
-        people: false,
-        course: 'crs_1',
+        item: { id: 'crs_1', types: ['course'] },
       });
-      expect(
-        entitlementsQueryAccess.listGrants(reader, { ...page, contentId: 'crs_2' }),
-      ).toMatchObject({ everyGrant: true, course: null });
+      expect(entitlementsQueryAccess.listGrants(holder, { ...page, contentId: 'evn_1' })).toEqual({
+        ...base,
+        item: { id: 'evn_1', types: ['event'] },
+      });
+      expect(entitlementsQueryAccess.listGrants(holder, { ...page, contentId: 'cmy_1' })).toEqual({
+        ...base,
+        item: { id: 'cmy_1', types: ['community'] },
+      });
+      expect(() =>
+        entitlementsQueryAccess.listGrants(holder, { ...page, contentId: 'crs_2' }),
+      ).toThrow(ForbiddenError);
+      expect(() => entitlementsQueryAccess.listGrants(holder, page)).toThrow(ForbiddenError);
     });
 
-    it('does not open grants through people:read alone', () => {
+    it('does not open grants to a download through its read permission', () => {
+      const reader = actorWith({ ...who, content: { dwn_1: ['downloads:read'] } });
       expect(() =>
-        entitlementsQueryAccess.listGrants(actorWith({ org: ['people:read'] }), page),
+        entitlementsQueryAccess.listGrants(reader, { ...page, contentId: 'dwn_1' }),
       ).toThrow(ForbiddenError);
     });
   });
@@ -204,22 +198,31 @@ describe('entitlementsQueryAccess', () => {
     ).toThrow(ForbiddenError);
   });
 
-  it('listEnrollmentSeries needs analytics:read for the organization and progress:read for one item', () => {
+  it("listEnrollmentSeries needs analytics:read for the organization and the item's people permission for one item", () => {
     const analyst = actorWith({ ...who, org: ['analytics:read'] });
-    const instructor = actorWith({ ...who, content: { crs_1: ['progress:read'] } });
+    const holder = actorWith({
+      ...who,
+      content: { crs_1: ['progress:read'], evn_1: ['events:read'] },
+    });
 
-    expect(entitlementsQueryAccess.listEnrollmentSeries(analyst, { days: 30 })).toEqual(base);
+    expect(entitlementsQueryAccess.listEnrollmentSeries(analyst, { days: 30 })).toEqual({
+      ...base,
+      item: null,
+    });
     expect(
-      entitlementsQueryAccess.listEnrollmentSeries(instructor, { days: 7, contentId: 'crs_1' }),
-    ).toEqual(base);
-    expect(() => entitlementsQueryAccess.listEnrollmentSeries(instructor, { days: 30 })).toThrow(
+      entitlementsQueryAccess.listEnrollmentSeries(holder, { days: 7, contentId: 'crs_1' }),
+    ).toEqual({ ...base, item: { id: 'crs_1', types: ['course'] } });
+    expect(
+      entitlementsQueryAccess.listEnrollmentSeries(holder, { days: 7, contentId: 'evn_1' }),
+    ).toEqual({ ...base, item: { id: 'evn_1', types: ['event'] } });
+    expect(() => entitlementsQueryAccess.listEnrollmentSeries(holder, { days: 30 })).toThrow(
       ForbiddenError,
     );
     expect(() =>
       entitlementsQueryAccess.listEnrollmentSeries(analyst, { days: 30, contentId: 'crs_1' }),
     ).toThrow(ForbiddenError);
     expect(() =>
-      entitlementsQueryAccess.listEnrollmentSeries(instructor, { days: 30, contentId: 'crs_2' }),
+      entitlementsQueryAccess.listEnrollmentSeries(holder, { days: 30, contentId: 'crs_2' }),
     ).toThrow(ForbiddenError);
   });
 

@@ -1,4 +1,4 @@
-import { and, arrayOverlaps, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
 import type { NewDelivery, NewNotification } from "@headless-lms/core/automations";
 import type {
   Delivery,
@@ -8,6 +8,7 @@ import type {
 } from "@headless-lms/core/types";
 import type { DbExecutor } from "../../client.js";
 import { notificationDeliveries, notifications } from "../../schema/automations.js";
+import { notificationFilter } from "./notification-filter.js";
 
 const n = notifications;
 const d = notificationDeliveries;
@@ -52,30 +53,21 @@ function toDelivery(row: DeliveryRow): Delivery {
 }
 
 function listed(orgId: string, userId: string, filter: NotificationFilter): SQL[] {
-  const conditions: SQL[] = [eq(n.orgId, orgId), eq(n.userId, userId), eq(n.inApp, true)];
-  if (filter.scope === "org") {
-    conditions.push(isNull(n.communityId));
-  }
-  if (filter.scope === "community") {
-    conditions.push(isNotNull(n.communityId));
-  }
-  if (filter.communityId !== undefined) {
-    const community = eq(n.communityId, filter.communityId);
-    conditions.push(filter.includeOrg ? or(community, isNull(n.communityId))! : community);
-  }
-  if (filter.category && filter.category.length > 0) {
-    conditions.push(inArray(n.category, filter.category));
-  }
-  if (filter.reason && filter.reason.length > 0) {
-    conditions.push(arrayOverlaps(n.reasons, filter.reason));
-  }
-  if (filter.type && filter.type.length > 0) {
-    conditions.push(inArray(n.type, filter.type));
-  }
-  if (filter.unread === true) {
-    conditions.push(isNull(n.readAt));
-  }
-  return conditions;
+  return [
+    eq(n.orgId, orgId),
+    eq(n.userId, userId),
+    eq(n.inApp, true),
+    ...notificationFilter(
+      {
+        communityId: sql`${n.communityId}`,
+        category: sql`${n.category}`,
+        reasons: sql`${n.reasons}`,
+        type: sql`${n.type}`,
+        readAt: sql`${n.readAt}`,
+      },
+      filter,
+    ),
+  ];
 }
 
 export async function insertNotifications(

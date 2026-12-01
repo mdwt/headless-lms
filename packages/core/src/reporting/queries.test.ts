@@ -24,9 +24,9 @@ describe('reportingQueryAccess', () => {
     ).toThrow(ForbiddenError);
   });
 
-  it('getCommunityAnalytics needs communities:read on the community or the org', () => {
-    const host = actorWith({ ...who, content: { cmy_1: ['communities:read'] } });
-    const staff = actorWith({ ...who, org: ['communities:read'] });
+  it('getCommunityAnalytics needs communities:moderate on the community or the org', () => {
+    const host = actorWith({ ...who, content: { cmy_1: ['communities:moderate'] } });
+    const staff = actorWith({ ...who, org: ['communities:moderate'] });
 
     expect(reportingQueryAccess.getCommunityAnalytics(host, 'cmy_1')).toEqual(base);
     expect(reportingQueryAccess.getCommunityAnalytics(staff, 'cmy_2')).toEqual(base);
@@ -34,5 +34,11 @@ describe('reportingQueryAccess', () => {
     expect(() => reportingQueryAccess.getCommunityAnalytics(actorWith(who), 'cmy_1')).toThrow(
       ForbiddenError,
     );
+    expect(() =>
+      reportingQueryAccess.getCommunityAnalytics(
+        actorWith({ ...who, org: ['communities:read'] }),
+        'cmy_1',
+      ),
+    ).toThrow(ForbiddenError);
   });
 });

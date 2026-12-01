@@ -165,7 +165,7 @@ export async function integrationsRoutes(
       operationId: 'disconnectIntegration',
       tags,
       summary: 'Disconnect an integration',
-      description: `Requires \`integrations:delete\`. Destroys its stored secrets.`,
+      description: `Requires \`integrations:delete\`; 403 without it. Deletes the connection, destroys its stored secrets and emits \`integration.connection.removed\`; workflow steps that use its actions stop running until the integration is connected again. 404 when the organization has no connection with that id.`,
       params: ConnectionIdParam,
       response: { 204: z.void(), ...refusals(403, 404) },
     },

@@ -120,7 +120,7 @@ describe.skipIf(!url)(
       });
 
     async function upload(as: Person, body: Record<string, unknown>, size: number) {
-      const res = await call(as, 'POST', '/api/uploads', body);
+      const res = await call(as, 'POST', '/api/assets', body);
       expect(res.statusCode).toBe(201);
       const ticket = res.json() as Ticket;
       stored.set(ticket.uploadUrl.replace('https://storage.test/put/', ''), {
@@ -395,7 +395,11 @@ describe.skipIf(!url)(
           (await call(sarah, 'GET', `/api/automations/${workflow}/runs`)).json(),
         ).toMatchObject({ rows: [], total: 0 });
 
-        const again = await call(sarah, 'POST', `${runs}/${body.rows[0]!.id}/rerun`);
+        const one = await call(sarah, 'GET', `/api/automations/runs/${body.rows[0]!.id}`);
+        expect(one.statusCode).toBe(200);
+        expect(one.json()).toEqual(body.rows[0]);
+
+        const again = await call(sarah, 'POST', `/api/automations/runs/${body.rows[0]!.id}/rerun`);
         expect(again.statusCode).toBe(200);
         expect(again.json()).toMatchObject({ id: body.rows[0]!.id, status: 'completed' });
         expect(delivered).toHaveLength(2);
@@ -403,7 +407,15 @@ describe.skipIf(!url)(
           total: 1,
           rows: [again.json()],
         });
-        expect((await call(sarah, 'POST', `${runs}/run_missing/rerun`)).statusCode).toBe(404);
+        expect(
+          (await call(sarah, 'POST', '/api/automations/runs/run_missing/rerun')).statusCode,
+        ).toBe(404);
+        expect((await call(sarah, 'GET', '/api/automations/runs/run_missing')).statusCode).toBe(
+          404,
+        );
+        expect((await call(sarah, 'POST', `${runs}/${body.rows[0]!.id}/rerun`)).statusCode).toBe(
+          404,
+        );
       });
 
       it('refuses a member every workflow and webhook read', async () => {
@@ -512,12 +524,12 @@ describe.skipIf(!url)(
       });
 
       it('lets a member upload a file of their own on the same routes, and nothing else', async () => {
-        const refused = await call(james, 'POST', '/api/uploads', {
+        const refused = await call(james, 'POST', '/api/assets', {
           filename: 'intro.mp4',
           contentType: 'video/mp4',
         });
         expect(refused.statusCode).toBe(403);
-        const forItem = await call(james, 'POST', '/api/uploads', {
+        const forItem = await call(james, 'POST', '/api/assets', {
           filename: 'me.png',
           contentType: 'image/png',
           source: 'member',

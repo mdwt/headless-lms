@@ -37,7 +37,7 @@ const SCOPE = { orgId: ORG.id, viewerId: orgUser.id };
 const who = { id: orgUser.id, orgId: ORG.id };
 const STAFF = actorWith({
   ...who,
-  org: ['people:read', 'analytics:read', 'progress:read', 'communities:read'],
+  org: ['people:read', 'analytics:read', 'progress:read', 'communities:moderate'],
 });
 const MEMBER = actorWith(who);
 const STARTED = new Date('2026-10-01T09:00:00.000Z');
@@ -332,8 +332,8 @@ describe('overview route', () => {
 });
 
 describe('community analytics route', () => {
-  it('returns the seven counts to a communities:read holder on it', async () => {
-    actor = actorWith({ ...who, content: { cmy_1: ['communities:read'] } });
+  it('returns the seven counts to a communities:moderate holder on it', async () => {
+    actor = actorWith({ ...who, content: { cmy_1: ['communities:moderate'] } });
     const own = await get('/api/communities/cmy_1/analytics');
     const other = await get('/api/communities/cmy_2/analytics');
 

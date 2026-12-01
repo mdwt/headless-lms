@@ -139,6 +139,7 @@ const cases: ToolCase[] = [
         {
           orgUserId: 'ou_emma',
           name: 'Emma Stone',
+          email: 'emma@example.com',
           avatarUrl: null,
           source: 'bundle',
           grantedAt: new Date('2026-05-01T09:00:00.000Z'),

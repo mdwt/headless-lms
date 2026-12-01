@@ -3,6 +3,7 @@ import { ForbiddenError } from '../shared/errors.js';
 import type { PermissionReach, QueryAccess, QueryScope } from '../shared/queries.js';
 import type {
   CommunityMemberListItem,
+  ContentType,
   CommunityMembersQuery,
   CourseLearnersPage,
   CourseLearnersQuery,
@@ -14,28 +15,39 @@ import type {
   EventAttendee,
   EventAttendeesQuery,
   Page,
+  Permission,
   SpaceMemberDetail,
   SpaceMembersPage,
   SpaceMembersQuery,
 } from '../types/index.js';
 
+export interface ItemPeople {
+  id: string;
+  types: ContentType[];
+}
+
 export interface GrantsScope extends QueryScope {
-  everyGrant: boolean;
-  people: boolean;
-  course: string | null;
+  item: ItemPeople | null;
+}
+
+export interface ItemPeopleReach {
+  course: PermissionReach;
+  event: PermissionReach;
+  community: PermissionReach;
 }
 
 export interface GrantScope extends QueryScope {
   everyGrant: boolean;
-  people: boolean;
-  events: PermissionReach;
-  courses: PermissionReach;
+  items: ItemPeopleReach;
+}
+
+export interface EnrollmentSeriesScope extends QueryScope {
+  item: ItemPeople | null;
 }
 
 export interface CommunityPeopleScope extends QueryScope {
   reads: PermissionReach;
   moderates: PermissionReach;
-  people: boolean;
 }
 
 export interface EntitlementsQueries {
@@ -51,20 +63,21 @@ export interface EntitlementsQueries {
     query: CourseLearnersQuery,
     scope: QueryScope,
   ): Promise<CourseLearnersPage>;
-  listEnrollmentSeries(query: EnrollmentSeriesQuery, scope: QueryScope): Promise<EnrollmentPoint[]>;
+  listEnrollmentSeries(
+    query: EnrollmentSeriesQuery,
+    scope: EnrollmentSeriesScope,
+  ): Promise<EnrollmentPoint[]>;
   listCommunityMembers(
     communityId: string,
     query: CommunityMembersQuery,
     scope: CommunityPeopleScope,
   ): Promise<Page<CommunityMemberListItem>>;
   listSpaceMembers(
-    communityId: string,
     spaceId: string,
     query: SpaceMembersQuery,
     scope: CommunityPeopleScope,
   ): Promise<SpaceMembersPage>;
   getSpaceMember(
-    communityId: string,
     spaceId: string,
     orgUserId: string,
     scope: CommunityPeopleScope,
@@ -81,37 +94,51 @@ function communityPeopleScope(actor: Actor): CommunityPeopleScope {
     ...scopeOf(actor),
     reads: actor.permissions.where('communities:read'),
     moderates: actor.permissions.where('communities:moderate'),
-    people: actor.permissions.has('people:read'),
   };
+}
+
+const ITEM_PEOPLE: Record<keyof ItemPeopleReach, Permission> = {
+  course: 'progress:read',
+  event: 'events:read',
+  community: 'communities:moderate',
+};
+
+const ITEM_TYPES = Object.keys(ITEM_PEOPLE) as (keyof ItemPeopleReach)[];
+
+function itemPeople(actor: Actor, contentId: string): ItemPeople {
+  return {
+    id: contentId,
+    types: ITEM_TYPES.filter((type) => actor.permissions.has(ITEM_PEOPLE[type], contentId)),
+  };
+}
+
+function seesEveryGrant(actor: Actor): boolean {
+  return actor.permissions.has('access:read') && actor.permissions.has('people:read');
 }
 
 export const entitlementsQueryAccess: QueryAccess<EntitlementsQueries> = {
   listGrants: (actor, query) => {
-    const everyGrant = actor.permissions.has('access:read');
-    const course =
-      query.contentId !== undefined && actor.permissions.has('progress:read', query.contentId)
-        ? query.contentId
-        : null;
-    if (!everyGrant && course === null) {
+    if (seesEveryGrant(actor)) {
+      return { ...scopeOf(actor), item: null };
+    }
+    const item = query.contentId === undefined ? null : itemPeople(actor, query.contentId);
+    if (!item || item.types.length === 0) {
       throw new ForbiddenError(
         query.contentId === undefined
-          ? 'You need access:read'
-          : 'You need access:read, or progress:read on this course, to see who holds it',
+          ? 'You need access:read and people:read'
+          : "You need access:read and people:read, or the item's people permission: progress:read on a course, events:read on an event, communities:moderate on a community",
       );
     }
-    return {
-      ...scopeOf(actor),
-      everyGrant,
-      people: actor.permissions.has('people:read'),
-      course,
-    };
+    return { ...scopeOf(actor), item };
   },
   getGrant: (actor) => ({
     ...scopeOf(actor),
-    everyGrant: actor.permissions.has('access:read'),
-    people: actor.permissions.has('people:read'),
-    events: actor.permissions.where('events:write'),
-    courses: actor.permissions.where('progress:read'),
+    everyGrant: seesEveryGrant(actor),
+    items: {
+      course: actor.permissions.where(ITEM_PEOPLE.course),
+      event: actor.permissions.where(ITEM_PEOPLE.event),
+      community: actor.permissions.where(ITEM_PEOPLE.community),
+    },
   }),
   listEventAttendees: (actor, eventId) => {
     actor.permissions.require('events:read', eventId);
@@ -124,10 +151,15 @@ export const entitlementsQueryAccess: QueryAccess<EntitlementsQueries> = {
   listEnrollmentSeries: (actor, query) => {
     if (query.contentId === undefined) {
       actor.permissions.require('analytics:read');
-    } else {
-      actor.permissions.require('progress:read', query.contentId);
+      return { ...scopeOf(actor), item: null };
     }
-    return scopeOf(actor);
+    const item = itemPeople(actor, query.contentId);
+    if (item.types.length === 0) {
+      throw new ForbiddenError(
+        "You need the item's people permission: progress:read on a course, events:read on an event, communities:moderate on a community",
+      );
+    }
+    return { ...scopeOf(actor), item };
   },
   listCommunityMembers: communityPeopleScope,
   listSpaceMembers: communityPeopleScope,

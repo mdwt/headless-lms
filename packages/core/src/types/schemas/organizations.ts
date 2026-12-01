@@ -212,8 +212,6 @@ export type PersonDetail = z.infer<typeof personDetailSchema>;
 export const peopleSortSchema = z.enum([
   'name',
   '-name',
-  'firstName',
-  '-firstName',
   'lastName',
   '-lastName',
   'email',

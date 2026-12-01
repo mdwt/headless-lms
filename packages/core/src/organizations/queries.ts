@@ -1,5 +1,4 @@
 import type { Actor } from '../shared/actor.js';
-import { ForbiddenError } from '../shared/errors.js';
 import type { QueryAccess, QueryScope } from '../shared/queries.js';
 import type {
   AppListItem,
@@ -15,7 +14,7 @@ import type {
   RoleHoldersQuery,
   RolesQuery,
 } from '../types/index.js';
-import { ALL_PERMISSIONS } from './permissions.js';
+import { apiKeyPermissions } from './api-key-permissions.js';
 
 export interface RolesScope extends QueryScope {
   grantable: Permission[] | null;
@@ -59,15 +58,7 @@ export const organizationsQueryAccess: QueryAccess<OrganizationsQueries> = {
       actor.permissions.require('roles:read');
       return { ...scopeOf(actor), grantable: null };
     }
-    if (!actor.permissions.has('roles:read') && !actor.permissions.has('api_keys:write')) {
-      throw new ForbiddenError(
-        'You need roles:read, or api_keys:write to list the roles you can put on an API key',
-      );
-    }
-    return {
-      ...scopeOf(actor),
-      grantable: ALL_PERMISSIONS.filter((permission) => actor.permissions.anywhere(permission)),
-    };
+    return { ...scopeOf(actor), grantable: apiKeyPermissions(actor) };
   },
   getRole: (actor) => {
     actor.permissions.require('roles:read');

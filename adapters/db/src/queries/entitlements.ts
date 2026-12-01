@@ -1,5 +1,6 @@
 import type {
   CommunityPeopleScope,
+  EnrollmentSeriesScope,
   EntitlementsQueries,
   GrantScope,
   GrantsScope,
@@ -65,7 +66,7 @@ export class DrizzleEntitlementsQueries implements EntitlementsQueries {
 
   listEnrollmentSeries(
     query: EnrollmentSeriesQuery,
-    scope: QueryScope,
+    scope: EnrollmentSeriesScope,
   ): Promise<EnrollmentPoint[]> {
     return listEnrollmentSeries(this.db, query, scope);
   }
@@ -79,21 +80,19 @@ export class DrizzleEntitlementsQueries implements EntitlementsQueries {
   }
 
   listSpaceMembers(
-    communityId: string,
     spaceId: string,
     query: SpaceMembersQuery,
     scope: CommunityPeopleScope,
   ): Promise<SpaceMembersPage> {
-    return listSpaceMembers(this.db, this.ports, communityId, spaceId, query, scope);
+    return listSpaceMembers(this.db, this.ports, spaceId, query, scope);
   }
 
   getSpaceMember(
-    communityId: string,
     spaceId: string,
     orgUserId: string,
     scope: CommunityPeopleScope,
   ): Promise<SpaceMemberDetail> {
-    return getSpaceMember(this.db, this.ports, communityId, spaceId, orgUserId, scope);
+    return getSpaceMember(this.db, this.ports, spaceId, orgUserId, scope);
   }
 
   getEventAnalytics(eventId: string, scope: QueryScope): Promise<EventAnalytics> {
