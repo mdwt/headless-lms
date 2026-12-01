@@ -1,4 +1,5 @@
 ---
+"@headless-lms/adapter-defaults": patch
 "@headless-lms/core": patch
 "@headless-lms/server": patch
 "@headless-lms/sdk": patch
@@ -11,3 +12,4 @@ Fixes found by the end-to-end verification of the people, access, assets, automa
 - `resetRole` answers 404 for a key the organization has no role with, as its description says; it answered 409 "Only a deployment role can be reset".
 - `listPeople`, `listEntitlements`, `listEnrollmentSeries`, `listAutomations`, `listAutomationRuns`, `listWebhooks`, `listAssets`, `getPlatformOrganization` and `resendInvite` answer 400 for a query parameter they do not declare, as the notification list already did. A misspelt filter was ignored and the unfiltered list returned.
 - The `people:read` description names what it opens on the people reads: each person's grant count, average course progress and last activity, the exact `email` lookup, the `withoutAccessTo` filter and a person's progress across courses.
+- Each log line of a request carries `reqId` once. Lines logged through the request's own logger carried it twice, as two keys of one JSON object.
