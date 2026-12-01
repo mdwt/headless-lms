@@ -161,11 +161,11 @@ import type {
   GetAutomationResponses,
   GetBundleErrors,
   GetBundleResponses,
+  GetChatErrors,
+  GetChatResponses,
   GetCommunityAnalyticsErrors,
   GetCommunityAnalyticsResponses,
   GetCommunityErrors,
-  GetCommunityMessageQueueErrors,
-  GetCommunityMessageQueueResponses,
   GetCommunityNotificationCategoriesErrors,
   GetCommunityNotificationCategoriesResponses,
   GetCommunityQueueErrors,
@@ -195,10 +195,6 @@ import type {
   GetEventResponses,
   GetInviteErrors,
   GetInviteResponses,
-  GetMemberChatErrors,
-  GetMemberChatResponses,
-  GetMemberChatUnreadErrors,
-  GetMemberChatUnreadResponses,
   GetMemberCommunityDirectoryErrors,
   GetMemberCommunityDirectoryResponses,
   GetMemberCommunityHomeErrors,
@@ -209,8 +205,6 @@ import type {
   GetMemberCourseProgressErrors,
   GetMemberCourseProgressResponses,
   GetMemberCourseResponses,
-  GetMemberDirectChatErrors,
-  GetMemberDirectChatResponses,
   GetMemberDownloadErrors,
   GetMemberDownloadResponses,
   GetMemberEventErrors,
@@ -300,8 +294,8 @@ import type {
   ListBundleItemsResponses,
   ListBundlesErrors,
   ListBundlesResponses,
-  ListChatMessagesErrors,
-  ListChatMessagesResponses,
+  ListChatsErrors,
+  ListChatsResponses,
   ListCommentsErrors,
   ListCommentsResponses,
   ListCommunitiesErrors,
@@ -338,8 +332,6 @@ import type {
   ListEventsResponses,
   ListMemberActivitiesErrors,
   ListMemberActivitiesResponses,
-  ListMemberChatsErrors,
-  ListMemberChatsResponses,
   ListMemberCoursesErrors,
   ListMemberCoursesResponses,
   ListMemberDevicesErrors,
@@ -352,6 +344,8 @@ import type {
   ListMemberModulesResponses,
   ListMemberNotificationsErrors,
   ListMemberNotificationsResponses,
+  ListMessagesErrors,
+  ListMessagesResponses,
   ListModulesErrors,
   ListModulesResponses,
   ListNotificationChannelsErrors,
@@ -372,8 +366,8 @@ import type {
   ListRolesResponses,
   ListWebhooksErrors,
   ListWebhooksResponses,
-  LockCommunityChatErrors,
-  LockCommunityChatResponses,
+  LockChatErrors,
+  LockChatResponses,
   MarkAllMemberNotificationsReadErrors,
   MarkAllMemberNotificationsReadResponses,
   MarkChatReadErrors,
@@ -468,10 +462,10 @@ import type {
   ResolveCommentFlagsResponses,
   ResolveCommunityCommentFlagsErrors,
   ResolveCommunityCommentFlagsResponses,
-  ResolveCommunityMessageFlagsErrors,
-  ResolveCommunityMessageFlagsResponses,
   ResolveCommunityPostFlagsErrors,
   ResolveCommunityPostFlagsResponses,
+  ResolveMessageFlagsErrors,
+  ResolveMessageFlagsResponses,
   RestoreCommunityCommentErrors,
   RestoreCommunityCommentResponses,
   RestoreCommunityPostErrors,
@@ -516,9 +510,9 @@ import type {
   StartDirectChatResponses,
   StartGroupChatErrors,
   StartGroupChatResponses,
-  StreamMemberChatEventsErrors,
-  StreamMemberChatEventsResponse,
-  StreamMemberChatEventsResponses,
+  StreamChatEventsErrors,
+  StreamChatEventsResponse,
+  StreamChatEventsResponses,
   SubmitPostErrors,
   SubmitPostResponses,
   TransferOwnershipErrors,
@@ -529,8 +523,8 @@ import type {
   UnblockMemberResponses,
   UnbookmarkPostErrors,
   UnbookmarkPostResponses,
-  UnlockCommunityChatErrors,
-  UnlockCommunityChatResponses,
+  UnlockChatErrors,
+  UnlockChatResponses,
   UnpinPostErrors,
   UnpinPostResponses,
   UnpublishCommunityErrors,
@@ -4283,39 +4277,6 @@ export class Communities {
   }
 
   /**
-   * Open message flags in a community
-   *
-   * Requires `communities:moderate`. The messages in the community's chats with open flags, with the flags and the chat each is in. Holds at most the 100 oldest open flags; working the queue brings in the next ones.
-   */
-  public static getCommunityMessageQueue<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    GetCommunityMessageQueueResponses,
-    GetCommunityMessageQueueErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams(
-      [parameters],
-      [{ args: [{ in: "path", key: "communityId" }] }],
-    );
-    return (options?.client ?? client).get<
-      GetCommunityMessageQueueResponses,
-      GetCommunityMessageQueueErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/communities/{communityId}/message-queue",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
    * List the spaces in a community
    *
    * Requires one of `communities:read`, `communities:moderate`. Every space in order, with its topics and links.
@@ -5476,126 +5437,6 @@ export class Communities {
         ...options?.headers,
         ...params.headers,
       },
-    });
-  }
-
-  /**
-   * Dismiss the open flags on a message
-   *
-   * Requires `communities:moderate`. Closes every open flag on the message and leaves it up.
-   */
-  public static resolveCommunityMessageFlags<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      messageId: string;
-      resolution: "dismissed";
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    ResolveCommunityMessageFlagsResponses,
-    ResolveCommunityMessageFlagsErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "messageId" },
-            { in: "body", key: "resolution" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      ResolveCommunityMessageFlagsResponses,
-      ResolveCommunityMessageFlagsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/communities/{communityId}/messages/{messageId}/flags/resolve",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Lock a chat
-   *
-   * Requires `communities:moderate`. Nobody can send or edit messages until it is unlocked; its open message flags are resolved as `locked`. Locking a locked chat returns it unchanged.
-   */
-  public static lockCommunityChat<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      chatId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<LockCommunityChatResponses, LockCommunityChatErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "chatId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      LockCommunityChatResponses,
-      LockCommunityChatErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/communities/{communityId}/chats/{chatId}/lock",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Unlock a chat
-   *
-   * Requires `communities:moderate`. Lets participants send messages again. Unlocking an unlocked chat returns it unchanged.
-   */
-  public static unlockCommunityChat<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      chatId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<UnlockCommunityChatResponses, UnlockCommunityChatErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "chatId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      UnlockCommunityChatResponses,
-      UnlockCommunityChatErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/communities/{communityId}/chats/{chatId}/unlock",
-      ...options,
-      ...params,
     });
   }
 
@@ -7598,794 +7439,6 @@ export class Posts {
         ...options?.headers,
         ...params.headers,
       },
-    });
-  }
-}
-
-export class Chats {
-  /**
-   * List your chats in a community
-   *
-   * For a member of the community. Every chat you are in, with your unread count and its last message. `requests=true` lists only the pending message requests to you, `requests=false` everything else.
-   */
-  public static listMemberChats<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      page?: number;
-      pageSize?: number;
-      requests?: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ListMemberChatsResponses, ListMemberChatsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "query", key: "page" },
-            { in: "query", key: "pageSize" },
-            { in: "query", key: "requests" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).get<
-      ListMemberChatsResponses,
-      ListMemberChatsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/communities/{communityId}/chats",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Stream your chat events in a community
-   *
-   * Any active member of the organization. For a member of the community. A server-sent event stream of the changes to the chats you are in. It starts with `ready` and your `unread`; load your chats on `ready` and on `resync`. A `: ping` comment every 25 s keeps it open. It ends with `closed` when the server shuts down. 503 when this server has no live delivery.
-   */
-  public static streamMemberChatEvents<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-    },
-    options?: Options<never, ThrowOnError, StreamMemberChatEventsResponse>,
-  ): Promise<ServerSentEventsResult<StreamMemberChatEventsResponses>> {
-    const params = buildClientParams(
-      [parameters],
-      [{ args: [{ in: "path", key: "communityId" }] }],
-    );
-    return (options?.client ?? client).sse.get<
-      StreamMemberChatEventsResponses,
-      StreamMemberChatEventsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/communities/{communityId}/chats/events",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Your unread chat total in a community
-   *
-   * Any active member of the organization. For a member of the community. `unread` counts the unread messages in your chats that are neither muted nor requests to you, plus your pending requests; `requests` is the number of pending requests to you.
-   */
-  public static getMemberChatUnread<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetMemberChatUnreadResponses, GetMemberChatUnreadErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [{ args: [{ in: "path", key: "communityId" }] }],
-    );
-    return (options?.client ?? client).get<
-      GetMemberChatUnreadResponses,
-      GetMemberChatUnreadErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/communities/{communityId}/chats/unread",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Your direct chat with a person
-   *
-   * Any active member of the organization. For a member of the community. Your direct chat with the person while you are in it; 404 when there is none.
-   */
-  public static getMemberDirectChat<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      orgUserId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetMemberDirectChatResponses, GetMemberDirectChatErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "orgUserId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).get<
-      GetMemberDirectChatResponses,
-      GetMemberDirectChatErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/communities/{communityId}/chats/direct/{orgUserId}",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Read one of your chats
-   *
-   * Any active member of the organization. For a participant of the chat. The chat as it appears in your chat list.
-   */
-  public static getMemberChat<ThrowOnError extends boolean = false>(
-    parameters: {
-      chatId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetMemberChatResponses, GetMemberChatErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "chatId" }] }]);
-    return (options?.client ?? client).get<
-      GetMemberChatResponses,
-      GetMemberChatErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/chats/{chatId}",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Tell the chat you are typing
-   *
-   * Any active member of the organization. For a participant while the chat is open and not locked (403 otherwise). The others see you typing for 5 s; a repeat within 2 s is dropped.
-   */
-  public static sendChatTyping<ThrowOnError extends boolean = false>(
-    parameters: {
-      chatId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<SendChatTypingResponses, SendChatTypingErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "chatId" }] }]);
-    return (options?.client ?? client).post<
-      SendChatTypingResponses,
-      SendChatTypingErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/chats/{chatId}/typing",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Start a direct chat, or return the one that already exists
-   *
-   * For a member of the community, within its direct-message settings (403 otherwise). With the community set so a first message is a request, a new chat starts `pending` until the other person accepts it. 409 when you message yourself, send attachments without a body, or start a request without a message.
-   */
-  public static startDirectChat<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      orgUserId: string;
-      body: string | null;
-      assetIds?: Array<string>;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<StartDirectChatResponses, StartDirectChatErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "body", key: "communityId" },
-            { in: "body", key: "orgUserId" },
-            { in: "body", key: "body" },
-            { in: "body", key: "assetIds" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      StartDirectChatResponses,
-      StartDirectChatErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/chats/direct",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Start a group chat
-   *
-   * For a member of the community while group chats are on (403 otherwise). Everyone named must hold the community and be someone you may message. 409 when fewer than two others are named or the group would exceed the community's group size.
-   */
-  public static startGroupChat<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      orgUserIds: Array<string>;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<StartGroupChatResponses, StartGroupChatErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "body", key: "communityId" },
-            { in: "body", key: "orgUserIds" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      StartGroupChatResponses,
-      StartGroupChatErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/chats/group",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Add a person to a group chat you are in
-   *
-   * For a participant of a group chat. 409 when the chat is direct, the person is already in it, or it is full.
-   */
-  public static addChatParticipant<ThrowOnError extends boolean = false>(
-    parameters: {
-      chatId: string;
-      orgUserId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<AddChatParticipantResponses, AddChatParticipantErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "chatId" },
-            { in: "body", key: "orgUserId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      AddChatParticipantResponses,
-      AddChatParticipantErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/chats/{chatId}/participants",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Leave a chat
-   *
-   * For a participant. The chat stays for the others.
-   */
-  public static leaveChat<ThrowOnError extends boolean = false>(
-    parameters: {
-      chatId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<LeaveChatResponses, LeaveChatErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "chatId" }] }]);
-    return (options?.client ?? client).post<
-      LeaveChatResponses,
-      LeaveChatErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/chats/{chatId}/leave",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Accept a message request
-   *
-   * For the person the request was sent to. The chat opens for both sides. 409 when the chat is not a pending request.
-   */
-  public static acceptChat<ThrowOnError extends boolean = false>(
-    parameters: {
-      chatId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<AcceptChatResponses, AcceptChatErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "chatId" }] }]);
-    return (options?.client ?? client).post<
-      AcceptChatResponses,
-      AcceptChatErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/chats/{chatId}/accept",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Read the messages in a chat, newest first
-   *
-   * For a participant of the chat.
-   */
-  public static listChatMessages<ThrowOnError extends boolean = false>(
-    parameters: {
-      chatId: string;
-      page?: number;
-      pageSize?: number;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ListChatMessagesResponses, ListChatMessagesErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "chatId" },
-            { in: "query", key: "page" },
-            { in: "query", key: "pageSize" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).get<
-      ListChatMessagesResponses,
-      ListChatMessagesErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/chats/{chatId}/messages",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Send a message
-   *
-   * For a participant while the chat is open and not locked, and nobody in it has blocked the other (403 otherwise). A request's sender cannot send more until it is accepted. Sending again with the same `clientId` returns the message already sent.
-   */
-  public static sendChatMessage<ThrowOnError extends boolean = false>(
-    parameters: {
-      chatId: string;
-      body: string;
-      replyToId?: string | null;
-      assetIds?: Array<string>;
-      clientId?: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<SendChatMessageResponses, SendChatMessageErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "chatId" },
-            { in: "body", key: "body" },
-            { in: "body", key: "replyToId" },
-            { in: "body", key: "assetIds" },
-            { in: "body", key: "clientId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      SendChatMessageResponses,
-      SendChatMessageErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/chats/{chatId}/messages",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Delete your message, or one in a community you moderate
-   *
-   * For the sender, or a moderator of the community. The message stays in the history, marked deleted. 409 when it is already deleted.
-   */
-  public static deleteChatMessage<ThrowOnError extends boolean = false>(
-    parameters: {
-      messageId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<DeleteChatMessageResponses, DeleteChatMessageErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "messageId" }] }]);
-    return (options?.client ?? client).delete<
-      DeleteChatMessageResponses,
-      DeleteChatMessageErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/messages/{messageId}",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Edit your own message
-   *
-   * Sender only, while the chat is open and not locked. 409 when the message is deleted.
-   */
-  public static editChatMessage<ThrowOnError extends boolean = false>(
-    parameters: {
-      messageId: string;
-      body: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<EditChatMessageResponses, EditChatMessageErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "messageId" },
-            { in: "body", key: "body" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).patch<
-      EditChatMessageResponses,
-      EditChatMessageErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/messages/{messageId}",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Withdraw your reaction from a message
-   *
-   * For a participant of the chat. Returns the new counts.
-   */
-  public static clearMessageReaction<ThrowOnError extends boolean = false>(
-    parameters: {
-      messageId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    ClearMessageReactionResponses,
-    ClearMessageReactionErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "messageId" }] }]);
-    return (options?.client ?? client).delete<
-      ClearMessageReactionResponses,
-      ClearMessageReactionErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/messages/{messageId}/reaction",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Set your reaction on a message
-   *
-   * For a participant of the chat. Replaces any reaction you already had and returns the new counts.
-   */
-  public static setMessageReaction<ThrowOnError extends boolean = false>(
-    parameters: {
-      messageId: string;
-      emoji: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<SetMessageReactionResponses, SetMessageReactionErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "messageId" },
-            { in: "body", key: "emoji" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).put<
-      SetMessageReactionResponses,
-      SetMessageReactionErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/messages/{messageId}/reaction",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Flag a message for the moderators
-   *
-   * For a participant of the chat. Flagging it again while your flag is open returns that flag.
-   */
-  public static flagMessage<ThrowOnError extends boolean = false>(
-    parameters: {
-      messageId: string;
-      reason: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<FlagMessageResponses, FlagMessageErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "messageId" },
-            { in: "body", key: "reason" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      FlagMessageResponses,
-      FlagMessageErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/messages/{messageId}/flags",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Mark a chat read up to a message
-   *
-   * For a participant. The message must be in the chat (404 otherwise).
-   */
-  public static markChatRead<ThrowOnError extends boolean = false>(
-    parameters: {
-      chatId: string;
-      messageId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<MarkChatReadResponses, MarkChatReadErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "chatId" },
-            { in: "body", key: "messageId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      MarkChatReadResponses,
-      MarkChatReadErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/chats/{chatId}/read",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Mute a chat, or clear your mute
-   *
-   * For a participant. `muted` stops its messages notifying you, until `mutedUntil` when given; a mention still notifies you. `none` clears the mute.
-   */
-  public static setChatSubscription<ThrowOnError extends boolean = false>(
-    parameters: {
-      chatId: string;
-      body:
-        | {
-            state: "muted";
-            /**
-             * When the mute ends. Omit or null to mute until you change it
-             */
-            mutedUntil?: string | null;
-          }
-        | {
-            state: "none";
-          };
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<SetChatSubscriptionResponses, SetChatSubscriptionErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "chatId" },
-            { key: "body", map: "body" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).put<
-      SetChatSubscriptionResponses,
-      SetChatSubscriptionErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/chats/{chatId}/subscription",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Unblock a person in a community
-   *
-   * For a member of the community. A direct chat closed by the block reopens unless a moderator locked it. 409 when you unblock yourself.
-   */
-  public static unblockMember<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      orgUserId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<UnblockMemberResponses, UnblockMemberErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "orgUserId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).delete<
-      UnblockMemberResponses,
-      UnblockMemberErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/communities/{communityId}/blocks/{orgUserId}",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Block a person in a community
-   *
-   * For a member of the community. Neither of you can message the other there; a direct chat between you closes. Blocking twice is harmless. 409 when you block yourself.
-   */
-  public static blockMember<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      orgUserId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<BlockMemberResponses, BlockMemberErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "orgUserId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).put<
-      BlockMemberResponses,
-      BlockMemberErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/communities/{communityId}/blocks/{orgUserId}",
-      ...options,
-      ...params,
     });
   }
 }
@@ -10614,6 +9667,818 @@ export class Access {
       url: "/api/access/api-keys/{id}",
       ...options,
       ...params,
+    });
+  }
+}
+
+export class Chats {
+  /**
+   * Your chats in a community
+   *
+   * For a member of the community: a person with an active grant that opens it while it is published, or who holds `communities:read` on it. Anyone else gets 404, as for a community that does not exist. Returns a page of the chats you are in now, one row per chat: the chat with its participants (name, profile photo and team role on the community), its last message, your unread count, your read mark, your mute while it applies and whether it is a message request to you. The body of a deleted last message is empty unless you hold `communities:moderate` on the community. The page also carries your totals for the whole community, whatever the filters and the page: `unread` and `requests`. `requests=true` keeps only the pending message requests to you and `requests=false` every other chat; `with` keeps only your direct chat with one person. The filters are combined and apply before paging. The list has one order, most recently changed first. 400 when a query parameter is invalid. 403 when you are not an active person of the organization.
+   */
+  public static listChats<ThrowOnError extends boolean = false>(
+    parameters: {
+      communityId: string;
+      page?: number;
+      pageSize?: number;
+      requests?: string;
+      with?: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<ListChatsResponses, ListChatsErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "communityId" },
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "requests" },
+            { in: "query", key: "with" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).get<
+      ListChatsResponses,
+      ListChatsErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/communities/{communityId}/chats",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Stream your chat events in a community
+   *
+   * For a member of the community: a person with an active grant that opens it while it is published, or who holds `communities:read` on it. Anyone else gets 403, and 404 when the community does not exist. A server-sent event stream of the changes to the chats you are in. It starts with `ready` and your `unread` totals; load your chats on `ready` and on `resync`. `chat.updated` carries the chat as `getChat` returns it to you, and `message.created` and `message.updated` carry the message as `listMessages` returns it to you. `chat.state` carries your unread count, read mark and mute in one chat, and `chat.removed` a chat you are no longer in. A `: ping` comment every 25 s keeps the stream open. It ends with `closed` when the server shuts down. 503 when this server has no live delivery.
+   */
+  public static streamChatEvents<ThrowOnError extends boolean = false>(
+    parameters: {
+      communityId: string;
+    },
+    options?: Options<never, ThrowOnError, StreamChatEventsResponse>,
+  ): Promise<ServerSentEventsResult<StreamChatEventsResponses>> {
+    const params = buildClientParams(
+      [parameters],
+      [{ args: [{ in: "path", key: "communityId" }] }],
+    );
+    return (options?.client ?? client).sse.get<
+      StreamChatEventsResponses,
+      StreamChatEventsErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/communities/{communityId}/chats/events",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Start a direct chat, or return the one that already exists
+   *
+   * For a member of the community: a person with an active grant that opens it while it is published, or who holds `communities:read` on it. Starts your direct chat with another member of the community, or finds the one the two of you already have; a body is sent into it as a message, and you rejoin it if you had left. A new chat starts `pending`, as a message request, when the community is set so a first message is a request and neither of you is team there; otherwise it starts `open`. Emits `discussion.chat.created` for a new chat, `discussion.chat.updated` when you rejoin, and `discussion.message.sent` for the message. Returns the chat as `getChat` reads it afterwards. 400 when the body is invalid, when you name yourself, when attachments come without a message, or when a new request has no message. 403 when you or the other person is not a member, when direct messages are off, when the community's settings do not let you message that person, when one of you blocked the other, or when the existing chat is locked or is your own request still waiting. 404 when the community does not exist or an attachment is not an image you uploaded. 409 when the chat changed while the message was being sent.
+   */
+  public static startDirectChat<ThrowOnError extends boolean = false>(
+    parameters: {
+      communityId: string;
+      orgUserId: string;
+      body: string | null;
+      assetIds?: Array<string>;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<StartDirectChatResponses, StartDirectChatErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "communityId" },
+            { in: "body", key: "orgUserId" },
+            { in: "body", key: "body" },
+            { in: "body", key: "assetIds" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).post<
+      StartDirectChatResponses,
+      StartDirectChatErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/communities/{communityId}/chats/direct",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
+   * Start a group chat
+   *
+   * For a member of the community: a person with an active grant that opens it while it is published, or who holds `communities:read` on it. Starts an open group chat with you and the people named, and emits `discussion.chat.created` and one `discussion.chat.participant.added` for each of them. Returns the chat as `getChat` reads it afterwards. 400 when the body is invalid or fewer than two other people are named. 403 when you or one of them is not a member, when direct messages or group chats are off, when the community's settings do not let you message one of them, or when any two of the people blocked each other. 404 when the community does not exist. 409 when the group would exceed the community's group size.
+   */
+  public static startGroupChat<ThrowOnError extends boolean = false>(
+    parameters: {
+      communityId: string;
+      orgUserIds: Array<string>;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<StartGroupChatResponses, StartGroupChatErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "communityId" },
+            { in: "body", key: "orgUserIds" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).post<
+      StartGroupChatResponses,
+      StartGroupChatErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/communities/{communityId}/chats/group",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
+   * Unblock a person in a community
+   *
+   * For a member of the community: a person with an active grant that opens it while it is published, or who holds `communities:read` on it. Deletes your block of the person in the community; a block they made of you stays. Messages between you are accepted again once neither block stands. The chats you share are not changed, so a locked chat stays locked. Unblocking a person you did not block changes nothing. Emits no event. 400 when you name yourself. 403 when you are not a member. 404 when the community does not exist.
+   */
+  public static unblockMember<ThrowOnError extends boolean = false>(
+    parameters: {
+      communityId: string;
+      orgUserId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<UnblockMemberResponses, UnblockMemberErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "communityId" },
+            { in: "path", key: "orgUserId" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).delete<
+      UnblockMemberResponses,
+      UnblockMemberErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/communities/{communityId}/blocks/{orgUserId}",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Block a person in a community
+   *
+   * For a member of the community: a person with an active grant that opens it while it is published, or who holds `communities:read` on it. Records your block of another member of the community. While it stands, a message from either of you to the other is refused there (403 on send), in a direct chat and in a group chat you share, and neither of you can start a chat with the other. The chats you already share keep their status and their messages. Blocking the same person again changes nothing. Emits no event. 400 when you name yourself. 403 when you or the other person is not a member. 404 when the community does not exist.
+   */
+  public static blockMember<ThrowOnError extends boolean = false>(
+    parameters: {
+      communityId: string;
+      orgUserId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<BlockMemberResponses, BlockMemberErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "communityId" },
+            { in: "path", key: "orgUserId" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).put<
+      BlockMemberResponses,
+      BlockMemberErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/communities/{communityId}/blocks/{orgUserId}",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * One of your chats
+   *
+   * For a person who is in the chat now and is a member of its community. Anyone else gets 404, a moderator of the community included, as for a chat that does not exist. Returns one chat in the shape of a row of `listChats`: the chat with its participants (name, profile photo and team role on the community), its last message, your unread count, your read mark, your mute while it applies and whether it is a message request to you. 403 when you are not an active person of the organization.
+   */
+  public static getChat<ThrowOnError extends boolean = false>(
+    parameters: {
+      chatId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<GetChatResponses, GetChatErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "chatId" }] }]);
+    return (options?.client ?? client).get<GetChatResponses, GetChatErrors, ThrowOnError, "data">({
+      responseStyle: "data",
+      url: "/api/chats/{chatId}",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Add a person to a group chat you are in
+   *
+   * For a person who is in the chat now and is a member of its community. Adds another member of the community to the group chat, or brings back one who left, and emits `discussion.chat.participant.added`. Returns the chat as `getChat` reads it afterwards. 400 when the body is invalid. 403 when you are not in the chat, when you or the person is not a member, when direct messages or group chats are off, when the community's settings do not let you message the person, or when the person and someone in the chat blocked each other. 404 when the chat does not exist. 409 when the chat is a direct chat, when the person is already in it, or when it is full.
+   */
+  public static addChatParticipant<ThrowOnError extends boolean = false>(
+    parameters: {
+      chatId: string;
+      orgUserId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<AddChatParticipantResponses, AddChatParticipantErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "chatId" },
+            { in: "body", key: "orgUserId" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).post<
+      AddChatParticipantResponses,
+      AddChatParticipantErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/chats/{chatId}/participants",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
+   * Leave a chat
+   *
+   * For a person who is in the chat now and is a member of its community. Takes you out of the chat, which stays for the others with its messages, and emits `discussion.chat.updated`. The chat no longer appears in your list and `getChat` answers 404 for it. 403 when you are not in the chat or not a member of its community. 404 when the chat does not exist.
+   */
+  public static leaveChat<ThrowOnError extends boolean = false>(
+    parameters: {
+      chatId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<LeaveChatResponses, LeaveChatErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "chatId" }] }]);
+    return (options?.client ?? client).post<
+      LeaveChatResponses,
+      LeaveChatErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/chats/{chatId}/leave",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Accept a message request
+   *
+   * For the person a message request was sent to. Opens the pending direct chat for both people and emits `discussion.chat.updated`. Returns the chat as `getChat` reads it afterwards. 403 when you started the request, are not in the chat or are not a member of its community. 404 when the chat does not exist. 409 when the chat is not a pending request.
+   */
+  public static acceptChat<ThrowOnError extends boolean = false>(
+    parameters: {
+      chatId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<AcceptChatResponses, AcceptChatErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "chatId" }] }]);
+    return (options?.client ?? client).post<
+      AcceptChatResponses,
+      AcceptChatErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/chats/{chatId}/accept",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Tell the chat you are typing
+   *
+   * For a person who is in the chat now and is a member of its community. Sends a `typing` event to the other participants' event streams that lasts 5 s; a repeat within 2 s is dropped. Nothing is stored and no domain event is emitted, and nothing is sent when this server has no live delivery. 403 when you are not in the chat, are not a member of its community, or the chat is locked. 404 when the chat does not exist.
+   */
+  public static sendChatTyping<ThrowOnError extends boolean = false>(
+    parameters: {
+      chatId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<SendChatTypingResponses, SendChatTypingErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "chatId" }] }]);
+    return (options?.client ?? client).post<
+      SendChatTypingResponses,
+      SendChatTypingErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/chats/{chatId}/typing",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * The messages in a chat
+   *
+   * For a person who is in the chat now and is a member of its community. Anyone else gets 404, a moderator of the community included, as for a chat that does not exist. Returns a page of the chat's messages, deleted ones included, each as the message with its sender (name, profile photo and team role on the community), signed links to its ready attachments, the reaction counts with your own reaction, and the people it mentions by name. A deleted message has an empty body and no attachments unless you hold `communities:moderate` on the community. There are no filters, and the list has one order, newest first. 400 when a query parameter is invalid. 403 when you are not an active person of the organization.
+   */
+  public static listMessages<ThrowOnError extends boolean = false>(
+    parameters: {
+      chatId: string;
+      page?: number;
+      pageSize?: number;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<ListMessagesResponses, ListMessagesErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "chatId" },
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).get<
+      ListMessagesResponses,
+      ListMessagesErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/chats/{chatId}/messages",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Send a message
+   *
+   * For a person who is in the chat now and is a member of its community. Writes the message with its attachments, records the participants it mentions and emits `discussion.message.sent`; a reply to a message request opens the chat and also emits `discussion.chat.updated`. Sending again with the same `clientId` writes nothing and returns the message already sent. Returns the message with its sender (name, profile photo and team role on the community), signed links to its ready attachments, the reaction counts with your own reaction, and the people it mentions by name, as `listMessages` reads it afterwards. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community, when direct messages are off, when the chat is locked, when it is your own request still waiting, when the community's settings do not let you message the other people, or when you and a recipient blocked each other. 404 when the chat does not exist, when an attachment is not an image you uploaded, or when `replyToId` is not a message of this chat. 409 when someone joined the chat while the message was being sent; send it again.
+   */
+  public static sendChatMessage<ThrowOnError extends boolean = false>(
+    parameters: {
+      chatId: string;
+      body: string;
+      replyToId?: string | null;
+      assetIds?: Array<string>;
+      clientId?: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<SendChatMessageResponses, SendChatMessageErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "chatId" },
+            { in: "body", key: "body" },
+            { in: "body", key: "replyToId" },
+            { in: "body", key: "assetIds" },
+            { in: "body", key: "clientId" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).post<
+      SendChatMessageResponses,
+      SendChatMessageErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/chats/{chatId}/messages",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
+   * Mark a chat read up to a message
+   *
+   * For a person who is in the chat now and is a member of its community. Moves your read mark in the chat to the message and emits `discussion.chat.read`. The mark only moves forward: naming a message older than the mark changes nothing and emits nothing. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community. 404 when the chat does not exist or the message is not in it.
+   */
+  public static markChatRead<ThrowOnError extends boolean = false>(
+    parameters: {
+      chatId: string;
+      messageId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<MarkChatReadResponses, MarkChatReadErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "chatId" },
+            { in: "body", key: "messageId" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).post<
+      MarkChatReadResponses,
+      MarkChatReadErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/chats/{chatId}/read",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
+   * Mute a chat, or clear your mute
+   *
+   * For a person who is in the chat now and is a member of its community. `muted` stops the chat's messages notifying you and leaves its unread messages out of your unread total, until `mutedUntil` when one is given; a mention still notifies you. `none` clears the mute. Emits `discussion.chat.muted`. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community. 404 when the chat does not exist.
+   */
+  public static setChatSubscription<ThrowOnError extends boolean = false>(
+    parameters: {
+      chatId: string;
+      body:
+        | {
+            state: "muted";
+            /**
+             * When the mute ends. Omit or null to mute until you change it
+             */
+            mutedUntil?: string | null;
+          }
+        | {
+            state: "none";
+          };
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<SetChatSubscriptionResponses, SetChatSubscriptionErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "chatId" },
+            { key: "body", map: "body" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).put<
+      SetChatSubscriptionResponses,
+      SetChatSubscriptionErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/chats/{chatId}/subscription",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
+   * Lock a chat
+   *
+   * Requires `communities:moderate` on the chat's community and being a member of it; 403 otherwise. Stops everyone sending, editing and typing in the chat until it is unlocked, resolves the open flags on its messages as `locked`, and emits `discussion.chat.updated`. Locking a locked chat changes nothing. 404 when the chat does not exist.
+   */
+  public static lockChat<ThrowOnError extends boolean = false>(
+    parameters: {
+      chatId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<LockChatResponses, LockChatErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "chatId" }] }]);
+    return (options?.client ?? client).post<
+      LockChatResponses,
+      LockChatErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/chats/{chatId}/lock",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Unlock a chat
+   *
+   * Requires `communities:moderate` on the chat's community and being a member of it; 403 otherwise. Lets the participants send and edit messages again and emits `discussion.chat.updated`. Flags resolved by the lock stay resolved. Unlocking a chat that is not locked changes nothing. 404 when the chat does not exist.
+   */
+  public static unlockChat<ThrowOnError extends boolean = false>(
+    parameters: {
+      chatId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<UnlockChatResponses, UnlockChatErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "chatId" }] }]);
+    return (options?.client ?? client).post<
+      UnlockChatResponses,
+      UnlockChatErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/chats/{chatId}/unlock",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Delete your message, or one in a community you moderate
+   *
+   * For the sender while they are in the chat and it is not locked, or for a holder of `communities:moderate` on the community, in the chat or not; both must be members of the community. Marks the message deleted and keeps it in the history, removes its mentions, resolves its open flags as `deleted` and emits `discussion.message.deleted`. Returns the message as `listMessages` reads it afterwards: with an empty body and no attachments for the sender, in full for a moderator. 403 when you are neither, or are not a member of the community. 404 when the message does not exist. 409 when it is already deleted.
+   */
+  public static deleteChatMessage<ThrowOnError extends boolean = false>(
+    parameters: {
+      messageId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<DeleteChatMessageResponses, DeleteChatMessageErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "messageId" }] }]);
+    return (options?.client ?? client).delete<
+      DeleteChatMessageResponses,
+      DeleteChatMessageErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/messages/{messageId}",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Edit your own message
+   *
+   * For the sender, while they are in the chat and a member of its community. Replaces the body, sets `editedAt`, records the participants it now mentions and emits `discussion.message.updated` naming the newly mentioned ones. A body equal to the current one changes nothing and emits nothing. Returns the message with its sender (name, profile photo and team role on the community), signed links to its ready attachments, the reaction counts with your own reaction, and the people it mentions by name, as `listMessages` reads it afterwards. 400 when the body is invalid. 403 when the message is not yours, when you are not in the chat or not a member of its community, or when the chat is locked. 404 when the message does not exist. 409 when the message is deleted.
+   */
+  public static editChatMessage<ThrowOnError extends boolean = false>(
+    parameters: {
+      messageId: string;
+      body: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<EditChatMessageResponses, EditChatMessageErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "messageId" },
+            { in: "body", key: "body" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).patch<
+      EditChatMessageResponses,
+      EditChatMessageErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/messages/{messageId}",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
+   * Withdraw your reaction from a message
+   *
+   * For a person who is in the chat now and is a member of its community. Deletes your reaction on the message and emits `discussion.message.reactions.changed`; without a reaction it changes nothing. Returns the message's reaction counts. 403 when you are not in the chat or not a member of its community. 404 when the message does not exist.
+   */
+  public static clearMessageReaction<ThrowOnError extends boolean = false>(
+    parameters: {
+      messageId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<
+    ClearMessageReactionResponses,
+    ClearMessageReactionErrors,
+    ThrowOnError,
+    "data"
+  > {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "messageId" }] }]);
+    return (options?.client ?? client).delete<
+      ClearMessageReactionResponses,
+      ClearMessageReactionErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/messages/{messageId}/reaction",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Set your reaction on a message
+   *
+   * For a person who is in the chat now and is a member of its community. Sets your one reaction on the message, in place of any you had. Emits `discussion.message.reactions.changed` when it changed, and `discussion.message.reaction.added` when you had none before. Returns the message's reaction counts and your own reaction. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community. 404 when the message does not exist.
+   */
+  public static setMessageReaction<ThrowOnError extends boolean = false>(
+    parameters: {
+      messageId: string;
+      emoji: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<SetMessageReactionResponses, SetMessageReactionErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "messageId" },
+            { in: "body", key: "emoji" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).put<
+      SetMessageReactionResponses,
+      SetMessageReactionErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/messages/{messageId}/reaction",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
+   * Flag a message for the moderators
+   *
+   * For a person who is in the chat now and is a member of its community. Records your flag on the message with its reason and emits `discussion.message.reported`. Each person has one flag per message: flagging it again returns the flag you already made, open or resolved, unchanged, and emits nothing. Returns the flag. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community. 404 when the message does not exist.
+   */
+  public static flagMessage<ThrowOnError extends boolean = false>(
+    parameters: {
+      messageId: string;
+      reason: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<FlagMessageResponses, FlagMessageErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "messageId" },
+            { in: "body", key: "reason" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).post<
+      FlagMessageResponses,
+      FlagMessageErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/messages/{messageId}/flags",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
+   * Dismiss the open flags on a message
+   *
+   * Requires `communities:moderate` on the message's community and being a member of it; 403 otherwise. Resolves every open flag on the message as `dismissed` and leaves the message up. Emits no event. 400 when the body is invalid. 404 when the message does not exist.
+   */
+  public static resolveMessageFlags<ThrowOnError extends boolean = false>(
+    parameters: {
+      messageId: string;
+      resolution: "dismissed";
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<ResolveMessageFlagsResponses, ResolveMessageFlagsErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "messageId" },
+            { in: "body", key: "resolution" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).post<
+      ResolveMessageFlagsResponses,
+      ResolveMessageFlagsErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/messages/{messageId}/flags/resolve",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
     });
   }
 }

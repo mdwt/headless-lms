@@ -1,5 +1,5 @@
 ---
-description: "PATCH /api/member/messages/{messageId}. Edit your own message. Headless LMS Chats API reference."
+description: "PATCH /api/messages/{messageId}. Edit your own message. Headless LMS Chats API reference."
 title: Edit your own message
 full: true
 _openapi:
@@ -11,7 +11,17 @@ _openapi:
   structuredData:
     headings: []
     contents:
-      - content: Sender only, while the chat is open and not locked. 409 when the
+      - content: For the sender, while they are in the chat and a member of its
+          community. Replaces the body, sets `editedAt`, records the
+          participants it now mentions and emits `discussion.message.updated`
+          naming the newly mentioned ones. A body equal to the current one
+          changes nothing and emits nothing. Returns the message with its sender
+          (name, profile photo and team role on the community), signed links to
+          its ready attachments, the reaction counts with your own reaction, and
+          the people it mentions by name, as `listMessages` reads it afterwards.
+          400 when the body is invalid. 403 when the message is not yours, when
+          you are not in the chat or not a member of its community, or when the
+          chat is locked. 404 when the message does not exist. 409 when the
           message is deleted.
 ---
 
@@ -22,7 +32,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/member/messages/{messageId}","method":"patch"}]} showDescription />
+      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/messages/{messageId}","method":"patch"}]} showDescription />
     </>
   );
 }

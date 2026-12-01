@@ -13,7 +13,6 @@
     "events",
     "profile",
     "posts",
-    "chats",
     "progress",
     "discussion",
     "assets",
@@ -22,6 +21,7 @@
     "reporting",
     "integrations",
     "access",
+    "chats",
     "platform"
   ]
 }
