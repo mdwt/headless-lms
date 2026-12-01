@@ -103,7 +103,7 @@ function readScope(actor: Actor, permission: Permission): ReadScope {
 const CONTENT_READERS: Record<ContentType, readonly Permission[]> = {
   course: ['courses:read'],
   download: ['downloads:read'],
-  community: ['communities:read', 'communities:moderate'],
+  community: ['communities:read'],
   event: ['events:read'],
 };
 

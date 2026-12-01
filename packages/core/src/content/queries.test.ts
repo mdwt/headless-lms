@@ -123,13 +123,23 @@ describe('contentQueryAccess', () => {
       const moderator = actorWith({
         id: 'ou_emma',
         orgId: 'org_acme',
-        content: { cmy_1: ['communities:moderate'], crs_1: ['courses:read'] },
+        content: {
+          cmy_1: ['communities:moderate'],
+          cmy_2: ['communities:read'],
+          crs_1: ['courses:read'],
+        },
       });
 
       expect(contentQueryAccess.listContent(moderator, PAGE).types).toEqual([
         { type: 'course', reads: { org: false, content: ['crs_1'] } },
-        { type: 'community', reads: { org: false, content: ['cmy_1'] } },
+        { type: 'community', reads: { org: false, content: ['cmy_2'] } },
       ]);
+      expect(() =>
+        contentQueryAccess.listContent(
+          actorWith({ orgId: 'org_acme', content: { cmy_1: ['communities:moderate'] } }),
+          { ...PAGE, type: ['community'] },
+        ),
+      ).toThrow(ForbiddenError);
       expect(
         contentQueryAccess.listContent(james, { ...PAGE, type: ['course', 'course'] }).types,
       ).toEqual([{ type: 'course', reads: { org: false, content: ['crs_1'] } }]);
