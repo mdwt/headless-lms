@@ -162,7 +162,7 @@ function fakeRepo(
 
 function inviteContent(): ContentReader {
   return fakeContent({
-    getSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'by_invite' }),
+    lookupSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'by_invite' }),
   });
 }
 
@@ -189,9 +189,9 @@ function fakeContent(over?: Partial<ContentReader>): ContentReader {
         })),
       ),
     ),
-    getSpace: vi.fn().mockResolvedValue(SPACE),
+    lookupSpace: vi.fn().mockResolvedValue(SPACE),
     listSpaces: vi.fn().mockResolvedValue([SPACE]),
-    getEvent: vi.fn().mockResolvedValue(EVENT),
+    lookupEvent: vi.fn().mockResolvedValue(EVENT),
     ...over,
   };
 }
@@ -603,10 +603,10 @@ describe('community access', () => {
     await expect(svc.canOpenSpace('spc_1', student)).resolves.toBe(false);
   });
 
-  it('reads the space as the system actor', async () => {
+  it('reads the space in the organization of the actor', async () => {
     const { svc, content } = build();
     await svc.canOpenSpace('spc_1', student);
-    expect(content.getSpace).toHaveBeenCalledWith('spc_1', SYSTEM);
+    expect(content.lookupSpace).toHaveBeenCalledWith('org-1', 'spc_1');
   });
 
   it('lets a member open an all-members space and a space they have joined', async () => {
@@ -622,7 +622,7 @@ describe('community access', () => {
     const { svc } = build(
       repo,
       fakeContent({
-        getSpace: vi.fn(async (id: string) =>
+        lookupSpace: vi.fn(async (_orgId: string, id: string) =>
           id === 'spc_hidden' ? hidden : id === 'spc_joined' ? joined : open,
         ),
         listSpaces: vi.fn().mockResolvedValue([open, joined, hidden]),
@@ -673,7 +673,7 @@ describe('space members', () => {
     );
     const repo = fakeRepo({ listSpaceMembers });
     const content = fakeContent({
-      getSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'all_members' }),
+      lookupSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'all_members' }),
     });
     const { svc } = build(repo, content);
     const page = { page: 1, pageSize: 20 };
@@ -731,21 +731,27 @@ describe('space members', () => {
   it('refuses a request for an all-members space or a by-invite space', async () => {
     const all = build(
       fakeRepo(),
-      fakeContent({ getSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'all_members' }) }),
+      fakeContent({
+        lookupSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'all_members' }),
+      }),
     );
     await expect(all.svc.requestJoin('cmy_1', 'spc_1', student)).rejects.toThrow(
       'An all-members space has no space members',
     );
     const hidden = build(
       fakeRepo(),
-      fakeContent({ getSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'by_invite' }) }),
+      fakeContent({
+        lookupSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'by_invite' }),
+      }),
     );
     await expect(hidden.svc.requestJoin('cmy_1', 'spc_1', student)).rejects.toBeInstanceOf(
       NotFoundError,
     );
     const invited = build(
       fakeRepo({ findSpaceMember: vi.fn().mockResolvedValue({ ...MEMBER, status: 'invited' }) }),
-      fakeContent({ getSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'by_invite' }) }),
+      fakeContent({
+        lookupSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'by_invite' }),
+      }),
     );
     await expect(invited.svc.requestJoin('cmy_1', 'spc_1', student)).rejects.toThrow(
       'This space is by invitation',
@@ -754,7 +760,10 @@ describe('space members', () => {
 
   it('answers every space-member path on a hidden by-invite space as a missing space', async () => {
     const { svc } = build(fakeRepo(), inviteContent());
-    const missing = build(fakeRepo(), fakeContent({ getSpace: vi.fn().mockResolvedValue(null) }));
+    const missing = build(
+      fakeRepo(),
+      fakeContent({ lookupSpace: vi.fn().mockResolvedValue(null) }),
+    );
     const paths = (service: typeof svc) => [
       service.requestJoin('cmy_1', 'spc_1', student),
       service.accept('cmy_1', 'spc_1', student),
@@ -829,7 +838,7 @@ describe('space members', () => {
     const { svc, appended } = build(
       repo,
       fakeContent({
-        getSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'by_invite', capacity: 2 }),
+        lookupSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'by_invite', capacity: 2 }),
       }),
     );
     await expect(svc.accept('cmy_1', 'spc_1', student)).rejects.toThrow('This space is full');
@@ -900,7 +909,7 @@ describe('space members', () => {
       findSpaceMember: vi.fn().mockResolvedValue({ ...MEMBER, status: 'active' }),
     });
     const allMembers = { ...SPACE, accessRule: 'all_members' as const, capacity: null };
-    const before = build(repo, fakeContent({ getSpace: vi.fn().mockResolvedValue(allMembers) }));
+    const before = build(repo, fakeContent({ lookupSpace: vi.fn().mockResolvedValue(allMembers) }));
     await expect(before.svc.remove('cmy_1', 'spc_1', 'ou_member', owner)).rejects.toBeInstanceOf(
       ConflictError,
     );
@@ -932,7 +941,7 @@ describe('space members', () => {
     let inTx = false;
     const reads: boolean[] = [];
     const content = fakeContent({
-      getSpace: vi.fn().mockResolvedValue({ ...SPACE, capacity: 5 }),
+      lookupSpace: vi.fn().mockResolvedValue({ ...SPACE, capacity: 5 }),
       listCommunitiesWithBundles: vi.fn(async () => {
         reads.push(inTx);
         return [
@@ -1213,17 +1222,17 @@ describe('open spaces', () => {
     const repo = fakeRepo({
       findSpaceMember: vi.fn().mockResolvedValue({ ...MEMBER, status: 'revoked' }),
     });
-    const { svc } = build(repo, fakeContent({ getSpace: vi.fn().mockResolvedValue(open) }));
+    const { svc } = build(repo, fakeContent({ lookupSpace: vi.fn().mockResolvedValue(open) }));
     await expect(svc.canOpenSpace('spc_1', student)).resolves.toBe(true);
   });
 
   it('loads the space once when listing its members', async () => {
     const content = fakeContent({
-      getSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'all_members' }),
+      lookupSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'all_members' }),
     });
     const { svc } = build(fakeRepo(), content);
     await svc.listSpaceMembers('cmy_1', 'spc_1', { page: 1, pageSize: 20 }, student);
-    expect(content.getSpace).toHaveBeenCalledTimes(1);
+    expect(content.lookupSpace).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -1863,12 +1872,11 @@ describe('holders passed to the repository', () => {
 });
 
 describe('a learner with a grant', () => {
-  it('requests a place in a space, with every internal read passing the system actor', async () => {
-    const { svc, content, permissions } = build();
+  it('requests a place in a space, reading the space in the organization of the actor', async () => {
+    const { svc, content } = build();
     const row = await svc.requestJoin('cmy_1', 'spc_1', student);
     expect(row).toMatchObject({ orgUserId: 'ou_member', status: 'requested' });
-    expect(content.getSpace).toHaveBeenCalledWith('spc_1', SYSTEM);
-    expect(permissions.systemActor).toHaveBeenCalledWith('org-1');
+    expect(content.lookupSpace).toHaveBeenCalledWith('org-1', 'spc_1');
   });
 });
 
@@ -1902,7 +1910,7 @@ describe('grants to an event', () => {
     over: Partial<Omit<Event, 'settings'>> & { settings?: Partial<Event['settings']> } = {},
   ) {
     return fakeContent({
-      getEvent: vi.fn().mockResolvedValue({
+      lookupEvent: vi.fn().mockResolvedValue({
         ...EVENT,
         ...over,
         settings: { ...EVENT.settings, ...over.settings },
@@ -1914,7 +1922,7 @@ describe('grants to an event', () => {
     it('grants a public event to the caller with source self and no expiry, as the actor', async () => {
       const { svc, repo, content, appended } = build(eventRepo());
       const grant = await svc.grant({ ...register, expiresAt: new Date('2099-01-01') }, james);
-      expect(content.getEvent).toHaveBeenCalledWith('evn_1', SYSTEM);
+      expect(content.lookupEvent).toHaveBeenCalledWith('org-1', 'evn_1');
       expect(repo.insert).toHaveBeenCalledWith('org-1', {
         orgUserId: 'ou_james',
         contentId: 'evn_1',
@@ -1937,6 +1945,17 @@ describe('grants to an event', () => {
         await expect(svc.grant(register, james)).rejects.toBeInstanceOf(NotFoundError);
         expect(append).not.toHaveBeenCalled();
       }
+    });
+
+    it('answers 404 for an event that does not exist', async () => {
+      const { svc, repo, append } = build(
+        eventRepo(),
+        fakeContent({ lookupEvent: vi.fn().mockResolvedValue(null) }),
+      );
+      await expect(svc.grant(register, james)).rejects.toBeInstanceOf(NotFoundError);
+      await expect(svc.grant(addEmma, sarah)).rejects.toBeInstanceOf(NotFoundError);
+      expect(repo.insert).not.toHaveBeenCalled();
+      expect(append).not.toHaveBeenCalled();
     });
 
     it('answers 404 on the event routes for an id that is no event', async () => {
@@ -2122,7 +2141,7 @@ describe('grants to an event', () => {
       const { svc, content, append } = build(eventRepo());
       await expect(svc.grant(addEmma, james)).rejects.toBeInstanceOf(ForbiddenError);
       await expect(svc.grant(addEmma, other)).rejects.toBeInstanceOf(ForbiddenError);
-      expect(content.getEvent).not.toHaveBeenCalled();
+      expect(content.lookupEvent).not.toHaveBeenCalled();
       expect(append).not.toHaveBeenCalled();
     });
 

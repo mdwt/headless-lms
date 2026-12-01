@@ -75,9 +75,9 @@ export interface ContentReader extends Pick<
   ContentServicePort,
   'contentTypeOf' | 'listContentTitles' | 'findBundleItems' | 'listCommunitiesWithBundles'
 > {
-  getSpace(spaceId: string, actor: Actor): Promise<Space | null>;
+  lookupSpace(orgId: string, spaceId: string): Promise<Space | null>;
   listSpaces(communityId: string, actor: Actor): Promise<Space[]>;
-  getEvent(eventId: string, actor: Actor): Promise<Event>;
+  lookupEvent(orgId: string, eventId: string): Promise<Event | null>;
 }
 
 export type PeopleReader = Pick<OrganizationService, 'getOrgUserProfilesByIds' | 'listOrgUserIds'>;

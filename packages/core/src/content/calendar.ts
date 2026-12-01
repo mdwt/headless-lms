@@ -1,4 +1,4 @@
-import type { Event } from '../../content/index.js';
+import type { EventCalendarEntry, EventLocation } from '../types/index.js';
 
 function stamp(date: Date): string {
   return date
@@ -41,8 +41,8 @@ function fold(line: string): string {
   return parts.join('\r\n ');
 }
 
-function where(event: Event): string | null {
-  const venue = event.location.venue;
+function where(location: EventLocation): string | null {
+  const venue = location.venue;
   if (venue) {
     const address = venue.address;
     const lines = address
@@ -57,13 +57,10 @@ function where(event: Event): string | null {
       : [];
     return [venue.name, ...lines].filter((part): part is string => Boolean(part)).join(', ');
   }
-  return event.location.online?.url ?? null;
+  return location.online?.url ?? null;
 }
 
-export function eventCalendar(
-  event: Event,
-  options: { pageUrl?: string; withLocation: boolean; now: Date },
-): string {
+export function eventCalendar(event: EventCalendarEntry, now: Date): string {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -72,19 +69,20 @@ export function eventCalendar(
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',
     `UID:${event.id}`,
-    `DTSTAMP:${stamp(options.now)}`,
+    `DTSTAMP:${stamp(now)}`,
     `DTSTART:${stamp(event.startsAt)}`,
     `DTEND:${stamp(event.endsAt)}`,
     `SUMMARY:${text(event.title)}`,
   ];
-  if (options.pageUrl) {
-    lines.push(`DESCRIPTION:${text(options.pageUrl)}`, `URL:${options.pageUrl}`);
+  if (event.appDomain) {
+    const pageUrl = `${event.appDomain}/events/${encodeURIComponent(event.id)}`;
+    lines.push(`DESCRIPTION:${text(pageUrl)}`, `URL:${pageUrl}`);
   }
   if (event.status === 'canceled') {
     lines.push('STATUS:CANCELLED');
   }
-  if (options.withLocation) {
-    const location = where(event);
+  if (event.location) {
+    const location = where(event.location);
     if (location) {
       lines.push(`LOCATION:${text(location)}`);
     }

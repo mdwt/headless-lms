@@ -309,7 +309,10 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     if (!self) {
       this.requireAttendeeManager(actor, eventId);
     }
-    const event = await this.content.getEvent(eventId, this.system(orgId));
+    const event = await this.content.lookupEvent(orgId, eventId);
+    if (!event) {
+      throw new NotFoundError('Event', eventId);
+    }
     const now = new Date();
     if (self) {
       await this.assertCanRegister(event, actor, now);
@@ -468,7 +471,7 @@ export class EntitlementsServiceImpl implements EntitlementsService {
   }
 
   async canOpenSpace(spaceId: string, actor: Actor): Promise<boolean> {
-    const space = await this.content.getSpace(spaceId, this.system(actor.orgId));
+    const space = await this.content.lookupSpace(actor.orgId, spaceId);
     if (!space) {
       return false;
     }
@@ -538,7 +541,7 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     if (orgUserIds.length === 0) {
       return [];
     }
-    const space = await this.content.getSpace(spaceId, this.system(orgId));
+    const space = await this.content.lookupSpace(orgId, spaceId);
     if (!space) {
       return [];
     }
@@ -560,7 +563,7 @@ export class EntitlementsServiceImpl implements EntitlementsService {
   }
 
   async spaceOpeners(orgId: string, spaceId: string): Promise<string[]> {
-    const space = await this.content.getSpace(spaceId, this.system(orgId));
+    const space = await this.content.lookupSpace(orgId, spaceId);
     if (!space) {
       return [];
     }
@@ -621,7 +624,7 @@ export class EntitlementsServiceImpl implements EntitlementsService {
   }
 
   async countActiveSpaceMembers(orgId: string, spaceId: string): Promise<number> {
-    const space = await this.content.getSpace(spaceId, this.system(orgId));
+    const space = await this.content.lookupSpace(orgId, spaceId);
     if (!space) {
       return 0;
     }
@@ -1045,7 +1048,7 @@ export class EntitlementsServiceImpl implements EntitlementsService {
   }
 
   private async requireSpaceIn(orgId: string, communityId: string, spaceId: string) {
-    const space = await this.content.getSpace(spaceId, this.system(orgId));
+    const space = await this.content.lookupSpace(orgId, spaceId);
     if (!space || space.communityId !== communityId) {
       this.logger.warn('space members rejected — space not found', {
         orgId,

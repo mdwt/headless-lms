@@ -15,7 +15,7 @@ function deps(over: Partial<CommunityMailDeps> = {}): CommunityMailDeps {
   return {
     content: {
       findCommunity: reject,
-      getSpace: reject,
+      lookupSpace: reject,
       listCommunitiesById: reject,
       findCourse: reject,
       findDownload: reject,
@@ -226,11 +226,11 @@ describe('communityMail', () => {
 
   it('reads content titles as the system actor', async () => {
     const getCommunity = vi.fn(async () => ({ title: 'Spring cohort' }) as never);
-    const getSpace = vi.fn(
+    const lookupSpace = vi.fn(
       async () => ({ name: 'Practice', communityId: 'cmy_1', capacity: null }) as never,
     );
     const { mail } = communityMail(
-      deps({ content: content({ findCommunity: getCommunity, getSpace }) }),
+      deps({ content: content({ findCommunity: getCommunity, lookupSpace }) }),
     );
 
     await expect(mail.communityTitle('org_1', 'cmy_1')).resolves.toBe('Spring cohort');
@@ -240,7 +240,7 @@ describe('communityMail', () => {
       capacity: null,
     });
     expect(getCommunity).toHaveBeenCalledWith('cmy_1', SYSTEM);
-    expect(getSpace).toHaveBeenCalledWith('spc_1', SYSTEM);
+    expect(lookupSpace).toHaveBeenCalledWith('org_1', 'spc_1');
   });
 
   it('names the content item or bundle', async () => {

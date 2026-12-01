@@ -81,9 +81,9 @@ describe.skipIf(!url)("grant list on Postgres", () => {
         findBundleItems: (orgId, query) => content.findBundleItems(orgId, query),
         listCommunitiesWithBundles: (orgIds, query) =>
           content.listCommunitiesWithBundles(orgIds, query),
-        getSpace: unused,
+        lookupSpace: unused,
         listSpaces: unused,
-        getEvent: unused,
+        lookupEvent: unused,
       },
       people: organizations,
       permissions: organizations,

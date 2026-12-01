@@ -1,16 +1,16 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import { eventCalendar } from '@headless-lms/core/content';
 import {
   AddEventAsset,
   AddEventAttendee,
   CreateEvent,
-  Event,
   EventAnalytics,
   EventAttendeesPage,
   EventAssetParams,
   EventAttendeeParams,
-  EventFile,
+  EventDetail,
   EventIdParam,
   EventsPage,
   EventsQuery,
@@ -23,9 +23,14 @@ import {
 import type { Container } from '../../app/container.js';
 import { resolveActor } from '../scope.js';
 
+const SEES = `A caller sees an event they hold \`events:read\` on in any status, a published or canceled event an active grant opens to them, and a published \`public\` event.`;
+const WITHHELD = `\`location\` is null and \`files\` is empty for a caller who neither attends nor holds \`events:read\` on the event; \`recording\` is null for them, and for an attendee until the event has ended with \`settings.replay\` on; \`settings.notifications\` is null without \`events:read\`.`;
+const RETURNS = `Returns the event as \`getEvent\` does.`;
+
 export async function eventsRoutes(app: FastifyInstance, container: Container): Promise<void> {
   const r = app.withTypeProvider<ZodTypeProvider>();
   const content = container.content;
+  const queries = container.queries.content;
 
   r.route({
     method: 'GET',
@@ -35,14 +40,11 @@ export async function eventsRoutes(app: FastifyInstance, container: Container): 
       operationId: 'listEvents',
       tags: ['Events'],
       summary: 'List events',
-      description: `Requires \`events:read\`. Every event the caller holds \`events:read\` on, drafts and canceled included. \`from\` and \`to\` keep the events that overlap the range.`,
+      description: `Needs no permission. ${SEES} Every other event is left out. Each row is the event with its cover URL, \`attendeeCount\`, \`placesLeft\`, the first 10 attendees with name and photo, and \`attending\` for the caller; the attached files are on \`getEvent\` only. ${WITHHELD} Filters: \`search\` (title contains), \`status\`, \`from\` and \`to\` (the events that overlap the range), \`when\` (\`upcoming\` or \`past\`) and \`attending\`. Sort: \`startsAt\` (default, earliest first) or \`title\`, with \`-\` in front for descending. 400 for a query value outside these.`,
       querystring: EventsQuery,
       response: { 200: EventsPage, ...refusals(400, 403) },
     },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return content.listEvents(req.query, actor);
-    },
+    handler: async (req) => queries.listEvents(req.query, await resolveActor(container, req)),
   });
 
   r.route({
@@ -53,13 +55,36 @@ export async function eventsRoutes(app: FastifyInstance, container: Container): 
       operationId: 'getEvent',
       tags: ['Events'],
       summary: 'Get an event',
-      description: 'Requires `events:read`.',
+      description: `Needs no permission. ${SEES} Returns the event with its cover URL, \`attendeeCount\`, \`placesLeft\`, the first 10 attendees with name and photo, \`attending\` for the caller, and the attached files in order, each with a signed download link. ${WITHHELD} 404 when the event does not exist or the caller does not see it.`,
       params: EventIdParam,
-      response: { 200: Event, ...refusals(403, 404) },
+      response: { 200: EventDetail, ...refusals(403, 404) },
     },
-    handler: async (req) => {
+    handler: async (req) =>
+      queries.getEvent(req.params.eventId, await resolveActor(container, req)),
+  });
+
+  r.route({
+    method: 'GET',
+    url: '/api/events/:eventId/calendar',
+    preHandler: app.requireOrgSession,
+    schema: {
+      operationId: 'getEventCalendar',
+      tags: ['Events'],
+      summary: 'Download an event as a calendar file',
+      description: `Needs no permission. ${SEES} Returns an iCalendar file with one VEVENT: the title, the start and end, and the address of the event page when the organization has an app that serves events. The venue or the meeting link is included when \`getEvent\` returns \`location\` to the caller. A canceled event carries \`STATUS:CANCELLED\`. 404 when the event does not exist or the caller does not see it.`,
+      params: EventIdParam,
+      response: {
+        200: z.string().describe('`text/calendar`, one VEVENT'),
+        ...refusals(403, 404),
+      },
+    },
+    handler: async (req, reply) => {
       const actor = await resolveActor(container, req);
-      return content.getEvent(req.params.eventId, actor);
+      const entry = await queries.getEventCalendarEntry(req.params.eventId, actor);
+      return reply
+        .header('content-type', 'text/calendar; charset=utf-8')
+        .header('content-disposition', `attachment; filename="${req.params.eventId}.ics"`)
+        .send(eventCalendar(entry, new Date()));
     },
   });
 
@@ -71,14 +96,14 @@ export async function eventsRoutes(app: FastifyInstance, container: Container): 
       operationId: 'createEvent',
       tags: ['Events'],
       summary: 'Create an event',
-      description: `Requires \`events:write\`. The event starts as a draft. 400 when it ends before it starts.`,
+      description: `Requires \`events:write\` on the org (403 otherwise). Creates the event as a draft with the settings sent; a setting left out takes its default. Emits \`content.event.created\`. ${RETURNS} 400 when the body is invalid or the event ends before it starts.`,
       body: CreateEvent,
-      response: { 201: Event, ...refusals(400, 403) },
+      response: { 201: EventDetail, ...refusals(400, 403) },
     },
     handler: async (req, reply) => {
       const actor = await resolveActor(container, req);
-      const event = await content.createEvent(req.body, actor);
-      return reply.code(201).send(event);
+      const eventId = await content.createEvent(req.body, actor);
+      return reply.code(201).send(await queries.getEvent(eventId, actor));
     },
   });
 
@@ -90,14 +115,15 @@ export async function eventsRoutes(app: FastifyInstance, container: Container): 
       operationId: 'updateEvent',
       tags: ['Events'],
       summary: 'Update an event',
-      description: `Requires \`events:write\`. Changes only the fields sent; \`status\` publishes or unpublishes it. \`thumbnailAssetId\` must be a ready library image (409 \`conflict\` otherwise); null clears it. A file it does not already use must be uploaded for it, or the caller needs \`media:read\` (403 otherwise). 409 \`canceled\` when the event is canceled.`,
+      description: `Requires \`events:write\` on the event (403 otherwise). Changes only the fields sent; \`status\` publishes or unpublishes it, and \`settings\` merges into the current settings. \`thumbnailAssetId\` must be a ready library image; null clears it. Emits \`content.event.updated\` with the previous status, type and times; publishing or moving a published event schedules its reminders a day and an hour before the start, and unpublishing cancels them. ${RETURNS} 400 when the body is invalid or the event would end before it starts. 403 also when \`thumbnailAssetId\` names a file that was not uploaded for the event and the caller lacks \`media:read\`. 404 when the event does not exist. 409 \`canceled\` when the event is canceled; 409 \`conflict\` when \`thumbnailAssetId\` is not a ready library file.`,
       params: EventIdParam,
       body: UpdateEvent,
-      response: { 200: Event, ...refusals(400, 403, 404, 409) },
+      response: { 200: EventDetail, ...refusals(400, 403, 404, 409) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return content.updateEvent(req.params.eventId, req.body, actor);
+      await content.updateEvent(req.params.eventId, req.body, actor);
+      return queries.getEvent(req.params.eventId, actor);
     },
   });
 
@@ -109,13 +135,14 @@ export async function eventsRoutes(app: FastifyInstance, container: Container): 
       operationId: 'cancelEvent',
       tags: ['Events'],
       summary: 'Cancel an event',
-      description: `Requires \`events:write\`. Canceling is final. 409 \`canceled\` when it is already canceled.`,
+      description: `Requires \`events:write\` on the event (403 otherwise). Sets the status to \`canceled\`, which is final, and cancels its reminders. Emits \`content.event.updated\`, from which its attendees are notified. ${RETURNS} 404 when the event does not exist. 409 \`canceled\` when it is already canceled.`,
       params: EventIdParam,
-      response: { 200: Event, ...refusals(403, 404, 409) },
+      response: { 200: EventDetail, ...refusals(403, 404, 409) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return content.cancelEvent(req.params.eventId, actor);
+      await content.cancelEvent(req.params.eventId, actor);
+      return queries.getEvent(req.params.eventId, actor);
     },
   });
 
@@ -127,7 +154,7 @@ export async function eventsRoutes(app: FastifyInstance, container: Container): 
       operationId: 'deleteEvent',
       tags: ['Events'],
       summary: 'Delete an event',
-      description: `Requires \`events:delete\`. Its attendees lose it; its library files survive.`,
+      description: `Requires \`events:delete\` on the event (403 otherwise). Deletes the event with its settings and cancels its reminders. Its attendees lose it, links to it from spaces go with it, and the library files it used stay. Emits \`content.event.deleted\`. 404 when the event does not exist.`,
       params: EventIdParam,
       response: { 204: z.void(), ...refusals(403, 404) },
     },
@@ -139,24 +166,6 @@ export async function eventsRoutes(app: FastifyInstance, container: Container): 
   });
 
   r.route({
-    method: 'GET',
-    url: '/api/events/:eventId/assets',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'listEventAssets',
-      tags: ['Events'],
-      summary: "List an event's files in order",
-      description: 'Requires `events:read`.',
-      params: EventIdParam,
-      response: { 200: z.array(EventFile), ...refusals(403, 404) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return content.listEventAssets(req.params.eventId, actor);
-    },
-  });
-
-  r.route({
     method: 'POST',
     url: '/api/events/:eventId/assets',
     preHandler: app.requireOrgSession,
@@ -164,14 +173,15 @@ export async function eventsRoutes(app: FastifyInstance, container: Container): 
       operationId: 'addEventAsset',
       tags: ['Events'],
       summary: 'Attach a file to an event',
-      description: `Requires \`events:write\`. Added last. 409 when the file is not a ready library file or is already attached. A file not uploaded for the event needs \`media:read\` (403 otherwise). Returns the event's files.`,
+      description: `Requires \`events:write\` on the event (403 otherwise). Attaches the file after the event's other files. ${RETURNS} 403 also when the file was not uploaded for the event and the caller lacks \`media:read\`. 404 when the event does not exist. 409 when the file is not a ready library file or is already attached.`,
       params: EventIdParam,
       body: AddEventAsset,
-      response: { 200: z.array(EventFile), ...refusals(403, 404, 409) },
+      response: { 200: EventDetail, ...refusals(400, 403, 404, 409) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return content.addEventAsset(req.params.eventId, req.body, actor);
+      await content.addEventAsset(req.params.eventId, req.body, actor);
+      return queries.getEvent(req.params.eventId, actor);
     },
   });
 
@@ -183,14 +193,15 @@ export async function eventsRoutes(app: FastifyInstance, container: Container): 
       operationId: 'reorderEventAssets',
       tags: ['Events'],
       summary: "Reorder an event's files",
-      description: `Requires \`events:write\`. Send every attached file id exactly once (409 otherwise). Returns the event's files.`,
+      description: `Requires \`events:write\` on the event (403 otherwise). Sets the order of the attached files to the order of \`assetIds\`. ${RETURNS} 404 when the event does not exist. 409 when \`assetIds\` is not every attached file exactly once.`,
       params: EventIdParam,
       body: ReorderEventAssets,
-      response: { 200: z.array(EventFile), ...refusals(403, 404, 409) },
+      response: { 200: EventDetail, ...refusals(400, 403, 404, 409) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return content.reorderEventAssets(req.params.eventId, req.body.assetIds, actor);
+      await content.reorderEventAssets(req.params.eventId, req.body.assetIds, actor);
+      return queries.getEvent(req.params.eventId, actor);
     },
   });
 
@@ -202,19 +213,20 @@ export async function eventsRoutes(app: FastifyInstance, container: Container): 
       operationId: 'renameEventAsset',
       tags: ['Events'],
       summary: "Set a file's display name within an event",
-      description: `Requires \`events:write\`. Null falls back to the filename. Returns the event's files.`,
+      description: `Requires \`events:write\` on the event (403 otherwise). Sets the name the file shows under in this event; null shows the filename. The library file keeps its name, and a file that is not attached changes nothing. ${RETURNS} 404 when the event does not exist.`,
       params: EventAssetParams,
       body: RenameEventAsset,
-      response: { 200: z.array(EventFile), ...refusals(403, 404) },
+      response: { 200: EventDetail, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return content.renameEventAsset(
+      await content.renameEventAsset(
         req.params.eventId,
         req.params.assetId,
         req.body.displayName,
         actor,
       );
+      return queries.getEvent(req.params.eventId, actor);
     },
   });
 
@@ -226,13 +238,14 @@ export async function eventsRoutes(app: FastifyInstance, container: Container): 
       operationId: 'removeEventAsset',
       tags: ['Events'],
       summary: 'Remove a file from an event',
-      description: `Requires \`events:write\`. The library file itself survives. Returns the event's files.`,
+      description: `Requires \`events:write\` on the event (403 otherwise). Takes the file off the event; the library file itself stays, and a file that is not attached changes nothing. ${RETURNS} 404 when the event does not exist.`,
       params: EventAssetParams,
-      response: { 200: z.array(EventFile), ...refusals(403, 404) },
+      response: { 200: EventDetail, ...refusals(403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return content.removeEventAsset(req.params.eventId, req.params.assetId, actor);
+      await content.removeEventAsset(req.params.eventId, req.params.assetId, actor);
+      return queries.getEvent(req.params.eventId, actor);
     },
   });
 

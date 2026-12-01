@@ -11,17 +11,6 @@ export interface EventAttendeeRow {
 
 export type EventFaceRow = Pick<EventAttendeeRow, 'orgUserId'>;
 
-export interface EventFaces {
-  total: number;
-  rows: EventFaceRow[];
-}
-
-export interface EventReader {
-  orgUserId: string;
-  readAll: boolean;
-  readIds: string[];
-}
-
 export async function peopleById(
   people: Pick<OrganizationService, 'getOrgUserProfilesByIds'>,
   orgId: string,

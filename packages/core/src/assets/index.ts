@@ -22,8 +22,13 @@ export type {
   OrgDirectory,
   ReadyFile,
 } from './ports.js';
-export { createFileUrls, publicImageKey, publicImagePrefix } from './file-urls.js';
-export type { FileUrls } from './file-urls.js';
+export {
+  createFileUrls,
+  createSignedFileUrls,
+  publicImageKey,
+  publicImagePrefix,
+} from './file-urls.js';
+export type { FileUrls, SignedFileUrls } from './file-urls.js';
 export type { AssetCreated, AssetDeleted, AssetEvent, AssetReady } from './events.js';
 export type {
   Asset,

@@ -159,13 +159,14 @@ describe.skipIf(!url)("settings and topics kept by the context that owns them", 
     ).rejects.toThrow(ConflictError);
     expect(await discussion.topicsInUse(org, space, [usedTopic, freeTopic])).toEqual([usedTopic]);
 
-    const view = await service.setSpaceTopics(
+    await service.setSpaceTopics(
       community,
       space,
       { topics: [{ id: usedTopic, name: "Wins" }] },
       owner,
     );
-    expect(view.topics.map((topic) => topic.id)).toEqual([usedTopic]);
+    const stored = await content.findSpace(org, space);
+    expect(stored?.topics.map((topic) => topic.id)).toEqual([usedTopic]);
   });
 
   it("refuses through the posts foreign key when a post takes the topic after discussion was asked", async () => {
@@ -219,14 +220,15 @@ describe.skipIf(!url)("settings and topics kept by the context that owns them", 
       );
       const owner = actorWith({ owner: true, orgId: org, id: sarah });
 
-      const view = await oneService.setSpaceTopics(
+      await oneService.setSpaceTopics(
         community,
         lonelySpace,
         { topics: [{ name: "Kept" }] },
         owner,
       );
 
-      expect(view.topics.map((topic) => topic.name)).toEqual(["Kept"]);
+      const stored = await content.findSpace(org, lonelySpace);
+      expect(stored?.topics.map((topic) => topic.name)).toEqual(["Kept"]);
     } finally {
       await single.end();
     }

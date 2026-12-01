@@ -251,9 +251,9 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
       findBundleItems: (orgId, query) => content.findBundleItems(orgId, query),
       listCommunitiesWithBundles: (orgIds, query) =>
         content.listCommunitiesWithBundles(orgIds, query),
-      getSpace: (spaceId, actor) => content.findSpace(actor.orgId, spaceId),
+      lookupSpace: (orgId, spaceId) => content.findSpace(orgId, spaceId),
       listSpaces: (communityId, actor) => content.listSpaces(actor.orgId, communityId),
-      getEvent: async () => {
+      lookupEvent: async () => {
         throw new Error("not used");
       },
     };

@@ -14,12 +14,6 @@ import { resolvedCaller } from '../../test-caller.js';
 
 const ORG = { id: 'org_1', name: 'Acme', slug: 'acme', externalId: 'org_1' };
 const JAMES = actorWith({ id: 'ou_james', orgId: ORG.id });
-const ICS = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n';
-
-const member = {
-  listEvents: vi.fn(async () => ({ rows: [], total: 0, page: 1, pageSize: 20 })),
-  eventCalendar: vi.fn(async () => ICS),
-};
 const entitlements = {
   grant: vi.fn(async () => {
     throw new NotFoundError('Event', 'crs_1');
@@ -51,8 +45,9 @@ const container = {
   },
   identity: { getUserByExternalId: async () => ({ id: 'usr_1' }) },
   requestContext: { set: () => {} },
-  reporting: { member },
+  reporting: { member: {} },
   content: {},
+  queries: { content: {} },
   entitlements,
 } as unknown as Container;
 
@@ -79,27 +74,6 @@ beforeEach(() => {
 });
 
 describe('member event routes', () => {
-  it('serves the calendar file as text/calendar, unchanged', async () => {
-    const res = await app.inject({ method: 'GET', url: '/api/member/events/evn_1/calendar' });
-    expect(res.statusCode).toBe(200);
-    expect(res.headers['content-type']).toBe('text/calendar; charset=utf-8');
-    expect(res.headers['content-disposition']).toBe('attachment; filename="evn_1.ics"');
-    expect(res.body).toBe(ICS);
-    expect(member.eventCalendar).toHaveBeenCalledWith('evn_1', JAMES);
-  });
-
-  it('reads when and attending from the query', async () => {
-    const res = await app.inject({
-      method: 'GET',
-      url: '/api/member/events?when=past&attending=true',
-    });
-    expect(res.statusCode).toBe(200);
-    expect(member.listEvents).toHaveBeenCalledWith(
-      { page: 1, pageSize: 20, when: 'past', attending: true },
-      JAMES,
-    );
-  });
-
   it('asks for an event on every attendee route, so another id answers 404', async () => {
     const calls = [
       {
