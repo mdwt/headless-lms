@@ -23,6 +23,7 @@ function deps(over: Partial<CommunityMailDeps> = {}): CommunityMailDeps {
   return {
     content: {
       lookupSpace: reject,
+      lookupSpaces: reject,
       listContentTitles: reject,
     },
     entitlements: {
@@ -33,6 +34,7 @@ function deps(over: Partial<CommunityMailDeps> = {}): CommunityMailDeps {
       countActiveSpaceMembers: reject,
       communityIdsOpenedFor: reject,
       grant: reject,
+      openSpacesFor: reject,
     },
     organizations: {
       getById: reject,
@@ -40,13 +42,13 @@ function deps(over: Partial<CommunityMailDeps> = {}): CommunityMailDeps {
       systemActor: () => SYSTEM,
       holders: reject,
       findRole: reject,
+      displayNames: reject,
     },
     posts: { find: reject },
     subscriptions: { followerIds: reject, itemSubscriptions: reject },
     discussion: { getComment: reject },
     chats: { chatSummary: reject, latestMessageBody: reject, isBlocked: reject },
     bodies: { parse: (body: string) => ({ text: body, mentions: [], assetIds: [] }) },
-    texts: { displayNames: reject, spaceNames: reject, openSpaceNames: reject },
     ...over,
   };
 }
@@ -68,14 +70,34 @@ function entitlements(
 }
 
 describe('communityMail', () => {
-  it('reads the names of the spaces a person opens in one read', async () => {
-    const openSpaceNames = vi.fn(async () => ['SaaS founders']);
-    const { mail } = communityMail(deps({ texts: { ...deps().texts, openSpaceNames } }));
+  it('reads the names of the spaces a person opens from entitlements, as that person', async () => {
+    const openSpacesFor = vi.fn(async () => [{ id: 'spc_1', name: 'SaaS founders' }] as never);
+    const actorFor = vi.fn(async () => SARAH);
+    const { mail } = communityMail(
+      deps({
+        organizations: organizations({ actorFor }),
+        entitlements: entitlements({ openSpacesFor }),
+      }),
+    );
 
     await expect(mail.openSpaceNames('org_1', 'ou_sarah', 'cmy_1')).resolves.toEqual([
       'SaaS founders',
     ]);
-    expect(openSpaceNames).toHaveBeenCalledWith('org_1', 'ou_sarah', 'cmy_1');
+    expect(actorFor).toHaveBeenCalledWith('org_1', 'ou_sarah');
+    expect(openSpacesFor).toHaveBeenCalledWith('cmy_1', SARAH);
+  });
+
+  it('opens no space to a person who is not an active org user', async () => {
+    const openSpacesFor = vi.fn(reject);
+    const { mail } = communityMail(
+      deps({
+        organizations: organizations({ actorFor: async () => null }),
+        entitlements: entitlements({ openSpacesFor }),
+      }),
+    );
+
+    await expect(mail.openSpaceNames('org_1', 'ou_gone', 'cmy_1')).resolves.toEqual([]);
+    expect(openSpacesFor).not.toHaveBeenCalled();
   });
 
   it('names an org user from one names read, and as a member when it has no name', async () => {
@@ -83,7 +105,7 @@ describe('communityMail', () => {
       async (_orgId: string, ids: string[]): Promise<Record<string, string>> =>
         ids.includes('ou_sarah') ? { ou_sarah: 'Sarah' } : {},
     );
-    const { mail } = communityMail(deps({ texts: { ...deps().texts, displayNames } }));
+    const { mail } = communityMail(deps({ organizations: organizations({ displayNames }) }));
 
     await expect(mail.displayName('org_1', 'ou_sarah')).resolves.toBe('Sarah');
     await expect(mail.displayName('org_1', 'ou_gone')).resolves.toBe('A member');

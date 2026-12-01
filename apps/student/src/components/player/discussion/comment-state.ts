@@ -1,12 +1,7 @@
 // Everything about an activity's comments that is not React: grouping,
-// permissions and the optimistic transitions. Kept separate so the rules are
+// permissions and the state transitions. Kept separate so the rules are
 // testable without a renderer, the way lib/video-tracking.ts is.
-import type {
-  ActivityCommentsPage,
-  CommentAuthor,
-  CommentsConfig,
-  CommentView,
-} from "@/lib/api/types";
+import type { ActivityCommentsPage, CommentsConfig, CommentView } from "@/lib/api/types";
 
 export const COMMENTS_PAGE_SIZE = 20;
 
@@ -38,9 +33,7 @@ export type CommentsAction =
   | { kind: "failed"; message: string }
   | { kind: "inserted"; comment: CommentView }
   | { kind: "replaced"; id: string; comment: CommentView }
-  | { kind: "removed"; id: string; by: CommentAuthor }
-  /** Rollback: put back the snapshot taken before an optimistic change. */
-  | { kind: "restored"; comments: CommentView[] };
+  | { kind: "reloaded"; views: ActivityCommentsPage[] };
 
 function mapOne(
   comments: CommentView[],
@@ -84,20 +77,22 @@ export function commentsReducer(
       return { ...state, comments: [...state.comments, action.comment], error: null };
     case "replaced":
       return { ...state, comments: mapOne(state.comments, action.id, () => action.comment) };
-    case "removed":
-      // Mark rather than delete: a root with replies must stay as a placeholder,
-      // and groupComments decides whether it is still shown.
+    case "reloaded": {
+      const last = action.views.at(-1);
+      if (!last) return state;
+      const seen = new Set<string>();
+      const comments = action.views
+        .flatMap((view) => view.rows)
+        .filter((c) => !seen.has(c.id) && seen.add(c.id));
       return {
-        ...state,
-        comments: mapOne(state.comments, action.id, (c) => ({
-          ...c,
-          status: "removed",
-          body: null,
-          removedBy: action.by,
-        })),
+        status: last.config.enabled ? "ready" : "off",
+        config: last.config,
+        comments,
+        page: last.page,
+        total: last.total,
+        error: null,
       };
-    case "restored":
-      return { ...state, comments: action.comments };
+    }
   }
 }
 
@@ -106,24 +101,15 @@ export interface CommentNode {
   replies: CommentView[];
 }
 
-/**
- * Roots with their replies. Mirrors the server's placeholder rule so an
- * optimistic removal behaves the same before the next fetch: a removed root
- * survives only while a visible reply hangs off it, and a removed reply is
- * never shown, because replies nest one level and hold nothing in place.
- */
 export function groupComments(comments: CommentView[]): CommentNode[] {
-  const roots = comments.filter((c) => c.parentId === null);
-  const rootIds = new Set(roots.map((r) => r.id));
   const byParent = new Map<string, CommentView[]>();
   for (const c of comments) {
-    if (c.parentId === null || c.status === "removed" || !rootIds.has(c.parentId)) {
-      continue;
+    if (c.parentId !== null) {
+      byParent.set(c.parentId, [...(byParent.get(c.parentId) ?? []), c]);
     }
-    byParent.set(c.parentId, [...(byParent.get(c.parentId) ?? []), c]);
   }
-  return roots
-    .filter((c) => c.status !== "removed" || (byParent.get(c.id)?.length ?? 0) > 0)
+  return comments
+    .filter((c) => c.parentId === null)
     .map((comment) => ({ comment, replies: byParent.get(comment.id) ?? [] }));
 }
 

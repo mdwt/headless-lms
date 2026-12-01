@@ -12,6 +12,7 @@ import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type {
   ActivityCommentsPage,
   CommentActivity,
+  CommentModerationItem,
   CommentPost,
   CommentsPage,
   CommentsSort,
@@ -46,12 +47,10 @@ type CommentRecord = {
   activity: CommentActivity | null;
   post: CommentPost | null;
   author: PersonBadgeRecord | null;
-  author_email: string | null;
   remover: PersonBadgeRecord | null;
   reactions: ReactionCounts;
   viewer_reaction: string | null;
   mentions: MentionView[];
-  flags: FlagRecord[] | null;
   created_at: Date | string;
   updated_at: Date | string;
 };
@@ -67,6 +66,8 @@ type ActivityThreadRecord = ThreadRecord & {
 
 type ModerationRecord = Counted &
   CommentRecord & {
+    body: string;
+    flags: FlagRecord[];
     count_pending: number;
     count_published: number;
     count_removed: number;
@@ -150,14 +151,14 @@ function readable(scope: CommentsScope, comment: SQL): SQL {
   )`;
 }
 
-function shaped(ports: CommentsQueryPorts, scope: CommentsScope) {
+function shaped(ports: CommentsQueryPorts, scope: CommentsScope, moderation = false) {
   const defaults = ports.roles.defaults;
   const orgId = sql`${scope.orgId}`;
   const badgeOf = (orgUserId: SQL) => personBadge(defaults, orgId, orgUserId, sql`l.item_id`);
   return {
     columns: sql`
       l.id, l.parent_id, l.status, l.created_at, l.updated_at,
-      case when l.status <> 'removed' or l.moderates then l.body end as body,
+      ${moderation ? sql`l.body` : sql`case when l.status <> 'removed' then l.body end`} as body,
       case when l.activity_id is not null then jsonb_build_object(
         'id', l.activity_id, 'title', l.activity_title,
         'courseId', l.course_id, 'courseTitle', l.course_title
@@ -167,17 +168,14 @@ function shaped(ports: CommentsQueryPorts, scope: CommentsScope) {
         'spaceId', l.space_id, 'communityId', l.community_id
       ) end as post,
       case when author.id is not null then to_jsonb(author) end as author,
-      writer.email as author_email,
       case when remover.id is not null then to_jsonb(remover) end as remover,
       coalesce(reacted.counts, '{}'::jsonb) as reactions,
       reacted.viewer as viewer_reaction,
-      coalesce(mentioned.people, '[]'::jsonb) as mentions,
-      case when l.moderates then coalesce(flagged.open, '[]'::jsonb) end as flags`,
+      coalesce(mentioned.people, '[]'::jsonb) as mentions
+      ${moderation ? sql`, coalesce(flagged.open, '[]'::jsonb) as flags` : sql``}`,
     joins: sql`
       left join lateral ${badgeOf(sql`l.org_user_id`)} author on true
       left join lateral ${badgeOf(sql`l.removed_by`)} remover on true
-      left join person writer
-        on writer.id = l.org_user_id and l.activity_id is not null and l.moderates
       left join lateral (
         select jsonb_object_agg(tally.emoji, tally.total) as counts,
           max(tally.emoji) filter (where tally.mine) as viewer
@@ -200,8 +198,10 @@ function shaped(ports: CommentsQueryPorts, scope: CommentsScope) {
         from mentions m
         join lateral ${personBadge(defaults, orgId, sql`m.org_user_id`, sql`null`)} named on true
         where m.org_id = l.org_id and m.item_type = 'comment' and m.item_id = l.id
-      ) mentioned on l.status <> 'removed' or l.moderates
-      left join lateral (
+      ) mentioned on ${moderation ? sql`true` : sql`l.status <> 'removed'`}
+      ${
+        moderation
+          ? sql`left join lateral (
         select jsonb_agg(
           jsonb_build_object(
             'id', f.id, 'reason', f.reason, 'createdAt', f.created_at,
@@ -212,7 +212,9 @@ function shaped(ports: CommentsQueryPorts, scope: CommentsScope) {
         from comment_flags f
         join lateral ${badgeOf(sql`f.org_user_id`)} reporter on true
         where f.org_id = l.org_id and f.comment_id = l.id and f.resolved_at is null
-      ) flagged on l.moderates`,
+      ) flagged on true`
+          : sql``
+      }`,
   };
 }
 
@@ -223,16 +225,26 @@ function toView(ports: CommentsQueryPorts, orgId: string, row: CommentRecord): C
     activity: row.activity,
     post: row.post,
     author: row.author ? toAuthor(orgId, row.author, ports.fileUrls) : null,
-    authorEmail: row.author_email,
     body: row.body,
     status: row.status,
     removedBy: row.remover ? toAuthor(orgId, row.remover, ports.fileUrls) : null,
     reactions: row.reactions,
     viewerReaction: row.viewer_reaction,
     mentions: row.mentions,
-    flags: row.flags?.map((flag) => toFlagView(orgId, flag, ports.fileUrls)) ?? null,
     createdAt: toDate(row.created_at),
     updatedAt: toDate(row.updated_at),
+  };
+}
+
+function toModerationItem(
+  ports: CommentsQueryPorts,
+  orgId: string,
+  row: ModerationRecord,
+): CommentModerationItem {
+  return {
+    ...toView(ports, orgId, row),
+    body: row.body,
+    flags: row.flags.map((flag) => toFlagView(orgId, flag, ports.fileUrls)),
   };
 }
 
@@ -359,7 +371,7 @@ async function listComments(
   query: ListCommentsQuery,
   scope: CommentsScope,
 ): Promise<CommentsPage> {
-  const { columns, joins } = shaped(ports, scope);
+  const { columns, joins } = shaped(ports, scope, true);
   const within: SQL[] = [sql`l.moderates`];
   const search = query.search?.trim();
   if (query.courseId) {
@@ -424,7 +436,7 @@ async function listComments(
   `);
   const [first] = result.rows;
   return {
-    ...toPage(result.rows, query, (row) => toView(ports, scope.orgId, row)),
+    ...toPage(result.rows, query, (row) => toModerationItem(ports, scope.orgId, row)),
     counts: {
       pending: first?.count_pending ?? 0,
       published: first?.count_published ?? 0,

@@ -14,7 +14,7 @@ export interface PostsQueries {
 
 export const postsQueryAccess: QueryAccess<PostsQueries> = {
   listPosts: (actor, communityId, query) => {
-    if (query.flagged !== undefined) {
+    if (query.flagged !== undefined || query.sort?.replace(/^-/, '') === 'flaggedAt') {
       actor.permissions.require('communities:moderate', communityId);
     }
     return communityScope(actor);

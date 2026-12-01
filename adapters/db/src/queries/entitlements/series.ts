@@ -34,7 +34,7 @@ export async function listEnrollmentSeries(
               select 1 from content_items ci
               where ci.org_id = ${orgId}
                 and ci.id = ${contentId}
-                ${scope.types === "all" ? sql`` : sql`and ci.type = any(${textArray(scope.types)})`}
+                and ci.type = any(${textArray(scope.item?.types ?? [])})
             )`
       } as found
     ) item

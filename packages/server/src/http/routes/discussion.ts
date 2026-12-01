@@ -21,9 +21,9 @@ import type { Container } from '../../app/container.js';
 import { resolveActor } from '../scope.js';
 
 const COMMENT =
-  'the comment as `getComment` reads it afterwards: its author with their badge, the activity or post it is on, reaction counts with your own reaction, the people it mentions and, when you moderate it, its open flags';
+  'the comment as `getComment` reads it afterwards: its author with their badge, the activity or post it is on, reaction counts with your own reaction and the people it mentions; a removed comment comes without its body';
 const REACH =
-  '404 when the organization has no such comment, or it is on a post you cannot see. 403 when it is on an activity of a course you cannot open.';
+  '404 when the organization has no such comment, when it is on a post you cannot see or on an activity whose course you cannot open (an unpublished course or activity opens only to `courses:read`), or when it awaits review and you are neither its author nor a moderator of it.';
 const MODERATOR =
   'Needs `courses:moderate` on the course for a comment on an activity, or `communities:moderate` on the community for a comment on a post; 403 without it.';
 
@@ -41,7 +41,7 @@ export async function discussionRoutes(app: FastifyInstance, container: Containe
       tags,
       summary: 'List the comments you moderate',
       description:
-        "Requires `courses:moderate` or `communities:moderate`, on the organization or on at least one course or community; 403 without either. Returns a page of the comments on the activities of the courses you hold `courses:moderate` on and on the posts you can see in the communities you hold `communities:moderate` on, in every status. Each row joins the author with their badge, the activity and course or the post, space and community the comment is on, the reaction counts with your own reaction, the people it mentions and its open flags with who raised each. A removed comment keeps its body here, and a comment on an activity carries the author's email. The filters `search`, `status`, `flagged`, `courseId`, `communityId`, `activityId` and `orgUserId` are combined and apply before paging. `sort` lists the sort keys; the default is `-createdAt`, newest first. `counts` holds the totals per status and with an open flag. 400 when a query parameter is invalid.",
+        'Requires `courses:moderate` or `communities:moderate`, on the organization or on at least one course or community; 403 without either. Returns a page of the comments on the activities of the courses you hold `courses:moderate` on and on the posts you can see in the communities you hold `communities:moderate` on, in every status. Each row joins the author with their badge, the activity and course or the post, space and community the comment is on, the reaction counts with your own reaction, the people it mentions and its open flags with who raised each, oldest first. A removed comment keeps its body and mentions here; this list is where a moderator reads them. The filters `search`, `status`, `flagged`, `courseId`, `communityId`, `activityId` and `orgUserId` are combined and apply before paging. `sort` lists the sort keys; the default is `-createdAt`, newest first. `counts` holds the totals per status and with an open flag. 400 when a query parameter is invalid.',
       querystring: CommentsQuery,
       response: { 200: CommentsPage, ...refusals(400, 403) },
     },
@@ -56,7 +56,7 @@ export async function discussionRoutes(app: FastifyInstance, container: Containe
       tags,
       summary: "List an activity's comments",
       description:
-        "For anyone who can open the activity's course: through an active grant, or with `courses:read` on it. 404 when the organization has no such activity or you cannot open its course. Returns a page of comment threads with `config`, the activity's resolved comment settings. Rows come in thread order: top-level comments oldest first, each followed by its replies oldest first; a reply names its top-level comment in `parentId`. `page` and `pageSize` count top-level comments, as does `total`. Each row joins the author with their badge on the course, the activity and course, the reaction counts with your own reaction, and the people it mentions. A comment awaiting review is listed for its author and for holders of `courses:moderate` on the course only. A removed top-level comment is listed without its body while it has a reply you can see, and not at all otherwise; a removed reply is not listed. The page is empty while `config.enabled` is false. 400 when a query parameter is invalid. 403 when you have not accepted your invitation to the organization.",
+        "For anyone who can open the activity: with `courses:read` on its course, or through an active grant when the course and the activity are published. 404 when the organization has no such activity or you cannot open it. Returns a page of comment threads with `config`, the activity's resolved comment settings. Rows come in thread order: top-level comments oldest first, each followed by its replies oldest first; a reply names its top-level comment in `parentId`. `page` and `pageSize` count top-level comments, as does `total`. Each row joins the author with their badge on the course, the activity and course, the reaction counts with your own reaction, and the people it mentions. A comment awaiting review is listed for its author and for holders of `courses:moderate` on the course only. A removed top-level comment is listed without its body while it has a reply you can see, and not at all otherwise; a removed reply is not listed. The page is empty while `config.enabled` is false. 400 when a query parameter is invalid. 403 when you have not accepted your invitation to the organization.",
       params: DiscussionActivityParam,
       querystring: CommentThreadsQuery,
       response: { 200: ActivityCommentsPage, ...refusals(400, 403, 404) },
@@ -76,7 +76,7 @@ export async function discussionRoutes(app: FastifyInstance, container: Containe
       operationId: 'createActivityComment',
       tags,
       summary: 'Comment on an activity',
-      description: `For anyone who can open the activity's course: through an active grant, or with \`courses:read\` on it. Creates a top-level comment, or a reply when \`parentId\` is given, and emits \`discussion.comment.created\`. The comment is created \`pending\` when the course requires review and you do not hold \`courses:moderate\` on it, and \`published\` otherwise. Returns ${COMMENT}. 400 when the body is invalid. 403 when you cannot open the course, when discussion is off for the activity, when replies are off for the course, or when \`parentId\` names a reply or a comment that is not published. 404 when the organization has no such activity, or \`parentId\` names no comment on it.`,
+      description: `For anyone who can open the activity: with \`courses:read\` on its course, or through an active grant when the course and the activity are published. Creates a top-level comment, or a reply when \`parentId\` is given, and emits \`discussion.comment.created\`. The comment is created \`pending\` when the course requires review and you do not hold \`courses:moderate\` on it, and \`published\` otherwise. Returns ${COMMENT}. 400 when the body is invalid. 403 when discussion is off for the activity, when replies are off for the course, or when \`parentId\` names a reply or a comment that is not published. 404 when the organization has no such activity, when you cannot open it, or when \`parentId\` names no comment on it.`,
       params: DiscussionActivityParam,
       body: CreateComment,
       response: { 201: CommentView, ...refusals(400, 403, 404) },
@@ -247,7 +247,7 @@ export async function discussionRoutes(app: FastifyInstance, container: Containe
       operationId: 'flagComment',
       tags,
       summary: 'Flag a comment for the moderators',
-      description: `For anyone who can read the comment. Records your flag with its reason and emits \`discussion.comment.reported\`; the comment's status does not change. A person has one flag per comment: flagging it again changes nothing and emits nothing. Returns ${COMMENT}; \`flags\` is null unless you moderate it. 400 when the body is invalid. 403 when discussion is off for the activity. ${REACH}`,
+      description: `For anyone who can read the comment. Records your flag with its reason and emits \`discussion.comment.reported\`; the comment's status does not change. A person has one flag per comment: flagging it again changes nothing and emits nothing. Returns ${COMMENT}. A moderator reads the flags through \`listComments\` or \`listFlags\`. 400 when the body is invalid. 403 when discussion is off for the activity. ${REACH}`,
       params: CommentIdParam,
       body: FlagComment,
       response: { 200: CommentView, ...refusals(400, 403, 404) },

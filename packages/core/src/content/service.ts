@@ -400,6 +400,13 @@ export class ContentService
   lookupActivity(orgId: string, activityId: string): Promise<Activity | null> {
     return this.repo.findActivity(orgId, activityId);
   }
+  async lessonPublished(orgId: string, activityId: string): Promise<boolean> {
+    const activity = await this.repo.findActivity(orgId, activityId);
+    if (!activity || !isPublishedActivity(activity.settings)) {
+      return false;
+    }
+    return (await this.repo.findCourseById(orgId, activity.courseId))?.status === 'published';
+  }
   async findActivityCourseStructure(
     activityId: string,
     actor: Actor,
@@ -1248,9 +1255,8 @@ export class ContentService
     return this.repo.listSpaces(orgId, communityId);
   }
 
-  async getDmSettings(communityId: string, actor: Actor): Promise<DmSettings | null> {
-    this.require(actor, 'communities:read', communityId);
-    const community = await this.repo.findCommunityById(actor.orgId, communityId);
+  async getDmSettings(orgId: string, communityId: string): Promise<DmSettings | null> {
+    const community = await this.repo.findCommunityById(orgId, communityId);
     return community?.settings.dm ?? null;
   }
 

@@ -5,7 +5,7 @@ import {
   CommunityAnalytics,
   CommunityDetail,
   CommunityIdParam,
-  SpaceParam,
+  SpaceIdParam,
   CreateCommunity,
   CreateSpace,
   OrderedIds,
@@ -71,7 +71,7 @@ export const communityTools: Tool[] = [
     kind: 'read',
     idempotent: true,
     openWorld: false,
-    input: SpaceParam,
+    input: SpaceIdParam,
     output: SpaceListItem,
     call: ({ spaceId }, { container, caller }) =>
       container.queries.content.getSpace(spaceId, caller.actor),
@@ -93,7 +93,7 @@ export const communityTools: Tool[] = [
   defineTool({
     name: 'update_community',
     title: 'Update community',
-    description: `Change a community title, description or cover image, publish and unpublish it with status, or change its settings: who may message whom from now on, and when the digest goes out. Needs communities:write on the community. The cover must be a ready image from list_media; null clears it. Fields and settings left out stay as they are. ${RETURNS_COMMUNITY}`,
+    description: `Change a community title, description or cover image, publish and unpublish it with status, or change its settings: who may message whom from now on, and when the digest goes out. Needs communities:write on the community. The cover must be a ready image from list_assets; null clears it. Fields and settings left out stay as they are. ${RETURNS_COMMUNITY}`,
     kind: 'write',
     idempotent: true,
     openWorld: false,
@@ -121,11 +121,11 @@ export const communityTools: Tool[] = [
   defineTool({
     name: 'update_space',
     title: 'Update space',
-    description: `Change a space name, description, access rule, capacity, settings, cover, background or icon. Needs communities:write on the community. settings merges into the current settings. Each image must be a ready image from list_media; null clears it. Fields left out stay as they are. ${RETURNS_SPACE}`,
+    description: `Change a space name, description, access rule, capacity, settings, cover, background or icon. Needs communities:write on the community. settings merges into the current settings. Each image must be a ready image from list_assets; null clears it. Fields left out stay as they are. ${RETURNS_SPACE}`,
     kind: 'write',
     idempotent: true,
     openWorld: false,
-    input: UpdateSpace.extend(SpaceParam.shape),
+    input: UpdateSpace.extend(SpaceIdParam.shape),
     output: SpaceListItem,
     call: async ({ spaceId, ...input }, { container, caller }) => {
       await container.content.updateSpace(spaceId, input, caller.actor);
@@ -154,7 +154,7 @@ export const communityTools: Tool[] = [
     kind: 'write',
     idempotent: true,
     openWorld: false,
-    input: SetSpaceTopics.extend(SpaceParam.shape),
+    input: SetSpaceTopics.extend(SpaceIdParam.shape),
     output: SpaceListItem,
     call: async ({ spaceId, ...input }, { container, caller }) => {
       await container.content.setSpaceTopics(spaceId, input, caller.actor);
@@ -168,7 +168,7 @@ export const communityTools: Tool[] = [
     kind: 'write',
     idempotent: false,
     openWorld: false,
-    input: SpaceLinkBody.extend(SpaceParam.shape),
+    input: SpaceLinkBody.extend(SpaceIdParam.shape),
     output: SpaceListItem,
     call: async ({ spaceId, contentId }, { container, caller }) => {
       await container.content.addSpaceLink(spaceId, contentId, caller.actor);
@@ -182,7 +182,7 @@ export const communityTools: Tool[] = [
     kind: 'write',
     idempotent: true,
     openWorld: false,
-    input: OrderedIds.extend(SpaceParam.shape),
+    input: OrderedIds.extend(SpaceIdParam.shape),
     output: SpaceListItem,
     call: async ({ spaceId, ids }, { container, caller }) => {
       await container.content.reorderSpaceLinks(spaceId, ids, caller.actor);
@@ -210,7 +210,7 @@ export const communityTools: Tool[] = [
     kind: 'destructive',
     idempotent: true,
     openWorld: false,
-    input: SpaceParam,
+    input: SpaceIdParam,
     call: ({ spaceId }, { container, caller }) =>
       container.content.deleteSpace(spaceId, caller.actor),
   }),
@@ -230,7 +230,7 @@ export const communityTools: Tool[] = [
     name: 'get_community_analytics',
     title: 'Get community analytics',
     description:
-      'Seven counts for one community: the people an active grant opens it to, the people who wrote a post, a comment or a chat message in the last 30 days, the chat messages ever sent, the flags ever raised and how many are resolved, the expired grants that open it, and the people with such a grant who can open it now through another one. Needs communities:read on the community.',
+      'Seven counts for one community: the people an active grant opens it to, the people who wrote a post, a comment or a chat message in the last 30 days, the chat messages ever sent, the flags ever raised and how many are resolved, the expired grants that open it, and the people with such a grant who can open it now through another one. Needs communities:moderate on the community.',
     kind: 'read',
     idempotent: true,
     openWorld: false,

@@ -11,7 +11,6 @@ const PERSON = {
   headline: null,
   bio: null,
   image: null,
-  email: null,
   team: false,
   roleName: null,
 };

@@ -44,12 +44,6 @@ export interface NotificationCategories {
   listFor(orgId: string, communityId: string | null): Promise<NotificationCategory[]>;
 }
 
-export interface NotificationTexts {
-  displayNames(orgId: string, orgUserIds: string[]): Promise<Record<string, string>>;
-  spaceNames(orgId: string, spaceIds: string[]): Promise<Record<string, string>>;
-  openSpaceNames(orgId: string, orgUserId: string, communityId: string): Promise<string[]>;
-}
-
 export interface NotificationReads extends Omit<CommunityMailReads, 'recentMessageRecipients'> {
   threadParticipants(orgId: string, item: SubjectRef): Promise<string[]>;
   mutedAmong(orgId: string, item: SubjectRef, orgUserIds: string[], at: Date): Promise<string[]>;
@@ -146,7 +140,7 @@ export interface AutomationsService {
   create(input: CreateAutomationInput, actor: Actor): Promise<Automation>;
   update(id: string, input: UpdateAutomationInput, actor: Actor): Promise<Automation>;
   delete(id: string, actor: Actor): Promise<void>;
-  rerun(automationId: string, runId: string, actor: Actor): Promise<AutomationRun>;
+  rerun(runId: string, actor: Actor): Promise<AutomationRun>;
   createWebhook(input: CreateWebhookInput, actor: Actor): Promise<CreatedWebhookSecret>;
   updateWebhook(id: string, input: UpdateWebhookInput, actor: Actor): Promise<void>;
   deleteWebhook(id: string, actor: Actor): Promise<void>;

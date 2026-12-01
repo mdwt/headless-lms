@@ -245,6 +245,7 @@ function fakeContent(
   activityCourse: Map<string, string>,
   activitySettings: Map<string, unknown>,
   courseSettings = new Map<string, Partial<CourseSettings>>(),
+  draftCourses = new Set<string>(),
 ): ActivityGetter {
   return {
     async getCourseSettings(_orgId, courseId) {
@@ -255,6 +256,11 @@ function fakeContent(
       return courseId
         ? ({ id: activityId, courseId, settings: activitySettings.get(activityId) ?? {} } as never)
         : null;
+    },
+    async lessonPublished(_orgId, activityId) {
+      const courseId = activityCourse.get(activityId);
+      const settings = activitySettings.get(activityId) as { published?: boolean } | undefined;
+      return courseId !== undefined && !draftCourses.has(courseId) && settings?.published !== false;
     },
   };
 }
@@ -331,10 +337,14 @@ export function makeService(fake = fakeRepo(), gate = fakeAccess(), options: Har
     });
   const { settings, rows } = fakeSettings();
   const activitySettings = new Map<string, unknown>();
+  const draftCourses = new Set<string>();
   const service = new DiscussionServiceImpl({
     repo: discussionRepository(fake.repo, mentions.repo),
     access: outsideTx('access', gate.access),
-    content: outsideTx('content', fakeContent(fake.activityCourse, activitySettings, settings)),
+    content: outsideTx(
+      'content',
+      fakeContent(fake.activityCourse, activitySettings, settings, draftCourses),
+    ),
     posts: outsideTx('posts', {
       visible: async () => {
         throw new Error('no post');
@@ -354,6 +364,7 @@ export function makeService(fake = fakeRepo(), gate = fakeAccess(), options: Har
     settings,
     settingsRows: rows,
     activitySettings,
+    draftCourses,
     bar: gate.bar,
     batches,
     ...fake,
@@ -474,7 +485,26 @@ describe('post', () => {
   it('refuses to post for a learner without access to the course', async () => {
     const s = await openCourse();
     s.bar(learner.id, 'c1');
-    await expect(say(s.service, 'a1')).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(say(s.service, 'a1')).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('refuses a grant holder on an unpublished lesson or a draft course, as the comment list does', async () => {
+    const s = await openCourse();
+    const posted = await say(s.service, 'a1');
+    s.activitySettings.set('a1', { published: false });
+    await expect(say(s.service, 'a1')).rejects.toBeInstanceOf(NotFoundError);
+    await expect(s.service.setReaction(posted, '👍', other)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(s.service.flag(posted, 'spam', other)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(s.service.edit(posted, 'changed', learner)).rejects.toBeInstanceOf(NotFoundError);
+    s.activitySettings.delete('a1');
+    s.draftCourses.add('c1');
+    await expect(say(s.service, 'a1')).rejects.toBeInstanceOf(NotFoundError);
+    await expect(s.service.flag(posted, 'spam', other)).rejects.toBeInstanceOf(NotFoundError);
+    const reader = person({ id: 'ou_draft_reader', content: { c1: ['courses:read'] } });
+    await expect(say(s.service, 'a1', reader)).resolves.toEqual(expect.any(String));
+    expect(s.appended.filter((event) => event.type === 'discussion.comment.created')).toHaveLength(
+      2,
+    );
   });
 
   it('lets a course moderator post without a grant', async () => {
@@ -1120,12 +1150,12 @@ describe('course access', () => {
     bar(readerElsewhere.id, 'c1');
     bar(learner.id, 'c1');
     const posted = await say(service, 'a1', reader);
-    await expect(say(service, 'a1', readerElsewhere)).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(say(service, 'a1', learner)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(say(service, 'a1', readerElsewhere)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(say(service, 'a1', learner)).rejects.toBeInstanceOf(NotFoundError);
     await expect(service.setReaction(posted, '👍', reader)).resolves.toBeUndefined();
     for (const actor of [readerElsewhere, learner]) {
-      await expect(service.setReaction(posted, '👍', actor)).rejects.toBeInstanceOf(ForbiddenError);
-      await expect(service.flag(posted, 'spam', actor)).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(service.setReaction(posted, '👍', actor)).rejects.toBeInstanceOf(NotFoundError);
+      await expect(service.flag(posted, 'spam', actor)).rejects.toBeInstanceOf(NotFoundError);
     }
   });
 });
@@ -1144,6 +1174,9 @@ describe('a learner with a grant', () => {
         async lookupActivity(orgId, activityId) {
           readers.push(orgId);
           return { id: activityId, courseId: 'c1', settings: {} } as never;
+        },
+        async lessonPublished() {
+          return true;
         },
         async getCourseSettings(_orgId, courseId) {
           return (settings.get(courseId) as CourseSettings | undefined) ?? null;
@@ -1184,12 +1217,26 @@ describe('lesson comment moderation is courses:moderate on the comment’s cours
     const { service, settings, row } = await openCourse();
     await setSettings(settings, 'c1', { requireReview: true });
     const c = await say(service, 'a1');
-    await expect(service.approve(c, elsewhere)).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(service.approve(c, other)).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(service.approve(c, communityMod)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(service.approve(c, elsewhere)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(service.approve(c, other)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(service.approve(c, communityMod)).rejects.toBeInstanceOf(NotFoundError);
     expect(row(c).status).toBe('pending');
     await service.approve(c, staff);
     expect(row(c).status).toBe('published');
+  });
+
+  it('serves a pending comment only to its author and moderators, so nobody else flags or reacts to it', async () => {
+    const { service, settings, flags, reactions, appended } = await openCourse();
+    await setSettings(settings, 'c1', { requireReview: true });
+    const c = await say(service, 'a1');
+    await expect(service.flag(c, 'spam', other)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(service.setReaction(c, '👍', other)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(service.remove(c, other)).rejects.toBeInstanceOf(NotFoundError);
+    expect(flags).toHaveLength(0);
+    expect(reactions).toHaveLength(0);
+    expect(appended.map((event) => event.type)).toEqual(['discussion.comment.created']);
+    await expect(service.setReaction(c, '👍', learner)).resolves.toBeUndefined();
+    await expect(service.flag(c, 'spam', staff)).resolves.toMatchObject({ commentId: c });
   });
 
   it('restores only for a moderator of the course', async () => {

@@ -28,6 +28,8 @@ import type {
   AvailableAction,
   IntegrationConnection,
 } from "@/lib/api/types";
+import { usePermissions } from "@/lib/auth/permissions-context";
+
 import { invokeConnectionActionAction } from "../actions";
 import { actionLabel, type AutomationDraft, type EditorSelection } from "./draft";
 
@@ -121,6 +123,7 @@ function ActionPanel({
 }: ConfigPanelProps & { index: number; action: AutomationAction }) {
   const def = defs.get(action.type);
   const count = draft.actions.length;
+  const canInvoke = usePermissions().has("integrations:write");
 
   const connection = useMemo(
     () =>
@@ -143,11 +146,14 @@ function ActionPanel({
       </>
     );
     if (!connection) return { unavailable };
+    if (!canInvoke) {
+      return { unavailable: <>Picking from a list needs permission to use integrations.</> };
+    }
     return {
       load: (actionId: string) => invokeConnectionActionAction(connection.id, actionId),
       unavailable,
     };
-  }, [connection, def?.source]);
+  }, [canInvoke, connection, def?.source]);
 
   const groups = useMemo(() => {
     const bySource = new Map<string, AvailableAction[]>();

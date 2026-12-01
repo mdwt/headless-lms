@@ -9,6 +9,8 @@ export type {
   EntitlementsQueries,
   GrantScope,
   GrantsScope,
+  ItemPeople,
+  ItemPeopleReach,
 } from './queries.js';
 export { GRANTS_EXPIRE_JOB, entitlementsJobs, entitlementsRecurringJobs } from './jobs.js';
 export type {

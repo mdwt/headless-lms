@@ -19,10 +19,10 @@ _openapi:
           Each row joins the author with their badge, the activity and course or
           the post, space and community the comment is on, the reaction counts
           with your own reaction, the people it mentions and its open flags with
-          who raised each. A removed comment keeps its body here, and a comment
-          on an activity carries the author's email. The filters `search`,
-          `status`, `flagged`, `courseId`, `communityId`, `activityId` and
-          `orgUserId` are combined and apply before paging. `sort` lists the
+          who raised each, oldest first. A removed comment keeps its body and
+          mentions here; this list is where a moderator reads them. The filters
+          `search`, `status`, `flagged`, `courseId`, `communityId`, `activityId`
+          and `orgUserId` are combined and apply before paging. `sort` lists the
           sort keys; the default is `-createdAt`, newest first. `counts` holds
           the totals per status and with an open flag. 400 when a query
           parameter is invalid.

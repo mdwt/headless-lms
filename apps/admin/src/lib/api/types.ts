@@ -37,7 +37,7 @@ import type {
   ListCommunityMembersResponse,
   ListCourseLearnersData,
   ListCourseLearnersResponse,
-  ListCommunitySpaceMembersResponse,
+  ListSpaceMembersResponse,
   ListNotificationTypesResponse,
   ListCoursesResponse,
   ListDownloadsResponse,
@@ -195,7 +195,7 @@ export type AssetsPage = ListAssetsResponse;
 
 export type CommentsPage = ListCommentsResponse;
 export type CommentView = CommentsPage["rows"][number];
-export type CommentFlag = NonNullable<CommentView["flags"]>[number];
+export type CommentFlag = CommentView["flags"][number];
 export type CommentStatus = CommentView["status"];
 /** A course's comment settings. Not a resource of its own: they ride on the
  *  course payload, so read and write both go through course settings. */
@@ -215,11 +215,11 @@ export type SpaceSettings = NonNullable<Space["settings"]>;
 export type SpaceTopic = Space["topics"][number];
 export type SpaceLinkRow = Space["links"][number];
 
-export type SpaceMembersPage = ListCommunitySpaceMembersResponse;
+export type SpaceMembersPage = ListSpaceMembersResponse;
 export type SpaceMember = SpaceMembersPage["rows"][number];
 export type SpaceMemberStatus = SpaceMember["status"];
 
-export type ModerationFlag = ListFlagsResponse["rows"][number];
+export type FlaggedItem = ListFlagsResponse["rows"][number];
 
 export interface QueuePerson {
   firstName: string | null;
@@ -251,18 +251,17 @@ export interface MessageQueueEntry {
   chat: { id: string; kind: "direct" | "group"; locked: boolean; participantCount: number };
 }
 
+export interface QueuePage<T> {
+  items: T[];
+  total: number;
+  page: number;
+}
+
 export interface CommunityModeration {
-  pending: QueueEntry[];
-  flaggedPosts: QueueEntry[];
-  flaggedComments: QueueEntry[];
-  messages: MessageQueueEntry[];
-  totals: {
-    pending: number;
-    flaggedPosts: number;
-    flaggedComments: number;
-    flaggedMessages: number;
-  };
-  limit: number;
+  pending: QueuePage<QueueEntry>;
+  flaggedPosts: QueuePage<QueueEntry>;
+  flaggedComments: QueuePage<QueueEntry>;
+  flaggedMessages: QueuePage<MessageQueueEntry>;
 }
 
 // --- auth / session (not part of the resource API) -------------------------

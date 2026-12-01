@@ -1,5 +1,5 @@
 ---
-description: "POST /api/automations/{automationId}/runs/{runId}/rerun. Run a finished run again. Headless LMS Automations API reference."
+description: "POST /api/automations/runs/{runId}/rerun. Run a finished run again. Headless LMS Automations API reference."
 title: Run a finished run again
 full: true
 _openapi:
@@ -11,12 +11,13 @@ _openapi:
   structuredData:
     headings: []
     contents:
-      - content: Requires `automations:write`; 403 without it, and 403 when an action is
-          `grantAccess` and the caller lacks `access:write`. Puts the run back
+      - content: Requires `automations:write`; 403 without it, 403 when an action is
+          `grantAccess` and the caller lacks `access:write`, and 403 when the
+          caller lacks the read permission of the run's event. Puts the run back
           to running, emits `automation.run.started` and dispatches it with its
           original event and the automation's current actions; the new outcome
           replaces the run's previous one. For a webhook this resends the
-          delivery to its current URL. Returns the run as a row of the runs list
+          delivery to its current URL. Returns the run as `getAutomationRun`
           reads it afterwards. 404 when the run or its automation does not
           exist. 409 when the run is still running.
 ---
@@ -28,7 +29,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/automations/{automationId}/runs/{runId}/rerun","method":"post"}]} showDescription />
+      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/automations/runs/{runId}/rerun","method":"post"}]} showDescription />
     </>
   );
 }

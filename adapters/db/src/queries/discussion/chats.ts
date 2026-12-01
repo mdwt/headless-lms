@@ -22,12 +22,12 @@ import {
   subscriptionLapsed,
   unreadMessages,
   unreadToward,
-} from "../../repositories/discussion/chats.js";
+} from "../../sql/discussion.js";
 import { communityMemberWith } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { personBadge, toDate, type PersonBadgeRecord } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
-import { badgeJson, toAuthor, toFlagView, type FlagRecord } from "./badge.js";
+import { toAuthor } from "./badge.js";
 import { standingOf } from "../reach.js";
 
 export interface ChatsQueryPorts {
@@ -193,11 +193,7 @@ async function readChats(
       select json_build_object(
           'id', sent.id,
           'orgUserId', sent.org_user_id,
-          'body', case
-            when sent.deleted_at is not null and not ${standing(sql`paged.community_id`).moderates}
-              then ''
-            else sent.body
-          end,
+          'body', case when sent.deleted_at is not null then '' else sent.body end,
           'createdAt', sent.created_at,
           'deletedAt', sent.deleted_at
         ) as message
@@ -207,7 +203,7 @@ async function readChats(
       limit 1
     ) latest on true
     left join lateral (
-      select json_agg(row_to_json(badge) order by badge.id) as participants
+      select json_agg(row_to_json(badge) order by badge.id collate "C") as participants
       from chat_users present
       join lateral ${personBadge(
         defaults,
@@ -284,7 +280,6 @@ type MessageRecord = Counted & {
   reactions: ReactionCounts;
   viewer_reaction: string | null;
   mentions: MentionRecord[];
-  flags: FlagRecord[] | null;
 };
 
 type MessageTarget = { chatId: string } | { messageId: string };
@@ -321,10 +316,10 @@ async function readMessages(
           select held.chat_id from messages held
           where held.org_id = ${orgId} and held.id = ${target.messageId}
         ) and (${participates} or ${moderates})`;
-  const hidden = sql`(paged.deleted_at is not null and not paged.sees_deleted)`;
+  const hidden = sql`(paged.deleted_at is not null)`;
   const result = await db.execute<MessageRecord>(sql`
     with chat as (
-      select c.id, c.community_id, ${moderates} as sees_deleted
+      select c.id, c.community_id
       from chats c
       where c.org_id = ${orgId}
         and ${chat}
@@ -332,8 +327,7 @@ async function readMessages(
     ),
     matched as (
       select m.id, m.community_id, m.chat_id, m.org_user_id, m.body, m.reply_to_id,
-        m.client_id, m.edited_at, m.deleted_at, m.created_at, m.updated_at,
-        chat.sees_deleted
+        m.client_id, m.edited_at, m.deleted_at, m.created_at, m.updated_at
       from messages m
       join chat on chat.id = m.chat_id
       where m.org_id = ${orgId}
@@ -355,15 +349,7 @@ async function readMessages(
       coalesce(files.attachments, '[]'::json) as attachments,
       coalesce(reacted.reactions, '{}'::json) as reactions,
       own.emoji as viewer_reaction,
-      coalesce(named.mentions, '[]'::json) as mentions,
-      case when paged.sees_deleted then coalesce((
-        select json_agg(json_build_object(
-            'id', flag.id, 'reason', flag.reason, 'createdAt', flag.created_at,
-            'reporter', ${badgeJson(defaults, org, sql`flag.org_user_id`, sql`paged.community_id`)})
-          order by flag.created_at, flag.id)
-        from message_flags flag
-        where flag.org_id = ${orgId} and flag.message_id = paged.id and flag.resolved_at is null
-      ), '[]'::json) end as flags
+      coalesce(named.mentions, '[]'::json) as mentions
     from (
       select
         (select count(*)::int from matched) as total,
@@ -444,7 +430,6 @@ async function readMessages(
       reactions: row.reactions,
       viewerReaction: row.viewer_reaction,
       mentions: row.mentions,
-      flags: row.flags?.map((flag) => toFlagView(orgId, flag, ports.fileUrls)) ?? null,
     })),
     visible: first?.visible ?? false,
   };

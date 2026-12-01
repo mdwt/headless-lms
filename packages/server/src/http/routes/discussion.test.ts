@@ -6,7 +6,7 @@ import { actorWith } from '@headless-lms/core/organizations';
 import type { Actor } from '@headless-lms/core/shared/actor';
 import { NotFoundError } from '@headless-lms/core/shared/errors';
 import { guardQueries } from '@headless-lms/core/shared/queries';
-import type { CommentView } from '@headless-lms/core/types';
+import type { CommentModerationItem, CommentView } from '@headless-lms/core/types';
 import type { Container } from '../../app/container.js';
 import { mcpEndpoints } from '../../app/mcp-endpoints.js';
 import { registerAuth } from '../plugins/auth.js';
@@ -59,13 +59,23 @@ const COMMENT: CommentView = {
   activity: { id: 'act_1', title: 'Greetings', courseId: 'crs_1', courseTitle: 'Spanish Basics' },
   post: null,
   author: JAMES,
-  authorEmail: 'james@example.com',
   body: 'When do we use usted?',
   status: 'published',
   removedBy: null,
   reactions: { '👍': 2 },
   viewerReaction: '👍',
   mentions: [{ orgUserId: 'ou_emma', name: 'Emma Stone' }],
+  createdAt: AT,
+  updatedAt: AT,
+};
+const SHOWN = {
+  ...COMMENT,
+  createdAt: AT.toISOString(),
+  updatedAt: AT.toISOString(),
+};
+const MODERATED: CommentModerationItem = {
+  ...COMMENT,
+  body: 'When do we use usted?',
   flags: [
     {
       id: 'crp_1',
@@ -74,14 +84,11 @@ const COMMENT: CommentView = {
       createdAt: AT,
     },
   ],
-  createdAt: AT,
-  updatedAt: AT,
 };
-const SHOWN = {
-  ...COMMENT,
-  flags: COMMENT.flags?.map((flag) => ({ ...flag, createdAt: AT.toISOString() })),
-  createdAt: AT.toISOString(),
-  updatedAt: AT.toISOString(),
+const SHOWN_MODERATED = {
+  ...SHOWN,
+  body: MODERATED.body,
+  flags: MODERATED.flags.map((flag) => ({ ...flag, createdAt: AT.toISOString() })),
 };
 const CONFIG = { enabled: true, threaded: true, requireReview: false, reactions: true };
 const COUNTS = { pending: 0, published: 1, removed: 0, flagged: 1 };
@@ -106,7 +113,7 @@ const port: CommentsQueries = {
   listComments: async (query, scope) => {
     calls.push(['listComments', query, scope]);
     return {
-      rows: [COMMENT],
+      rows: [MODERATED],
       total: 1,
       page: query.page,
       pageSize: query.pageSize,
@@ -214,7 +221,13 @@ describe('comment lists', () => {
     });
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ rows: [SHOWN], total: 1, page: 3, pageSize: 10, counts: COUNTS });
+    expect(res.json()).toEqual({
+      rows: [SHOWN_MODERATED],
+      total: 1,
+      page: 3,
+      pageSize: 10,
+      counts: COUNTS,
+    });
     expect(calls).toEqual([
       [
         'listComments',

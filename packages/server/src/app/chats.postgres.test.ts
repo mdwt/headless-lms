@@ -200,7 +200,7 @@ describe.skipIf(!url)('chats and messages, end to end on Postgres', () => {
       [
         [ids.james, true, 'Moderator'],
         [ids.emma, true, 'Instructor'],
-      ].sort(([a], [b]) => String(a).localeCompare(String(b))),
+      ].sort(([a], [b]) => (String(a) < String(b) ? -1 : 1)),
     );
     expect(chat.participants.find((person) => person.id === ids.emma)).toMatchObject({
       firstName: 'Emma',
@@ -295,7 +295,7 @@ describe.skipIf(!url)('chats and messages, end to end on Postgres', () => {
     });
   });
 
-  it('answers a delete with the message as the caller reads it, body and all for a moderator', async () => {
+  it('answers a delete with the message as every caller reads it: blanked, a moderator included', async () => {
     const edited = await call(emma, 'PATCH', `/api/messages/${ids.hola}`, { body: 'Hola, James' });
     expect(edited.statusCode).toBe(200);
     expect(MessageDetail.parse(edited.json())).toMatchObject({ body: 'Hola, James' });
@@ -309,13 +309,14 @@ describe.skipIf(!url)('chats and messages, end to end on Postgres', () => {
     const forEmma = (await messagesOf(emma)).rows.find((row) => row.id === ids.hola);
     const forJames = (await messagesOf(james)).rows.find((row) => row.id === ids.hola);
     expect(forEmma?.body).toBe('');
-    expect(forJames?.body).toBe('Hola, James');
+    expect(forJames?.body).toBe('');
 
     const byModerator = await call(sarah, 'DELETE', `/api/messages/${ids.gracias}`);
     expect(byModerator.statusCode).toBe(200);
     expect(MessageDetail.parse(byModerator.json())).toMatchObject({
       id: ids.gracias,
-      body: `Gracias <@${ids.emma}>`,
+      body: '',
+      attachments: [],
       mentions: [],
     });
   });

@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+
 import { serverApi } from "@/lib/api/server";
 import { requirePermission } from "@/lib/auth/server-permissions";
 import { parseListParams } from "@/lib/table/parse-list-params";
@@ -15,6 +17,7 @@ export default async function DownloadAccessTab({
 }) {
   const { downloadId } = await params;
   const { permissions } = await requirePermission("access:read");
+  if (!permissions.has("people:read")) notFound();
   const canGrant = permissions.has("access:write") && permissions.has("people:read");
   const listParams = parseListParams(await searchParams, { pageSize: 20, initialSort: [] });
 

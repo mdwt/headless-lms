@@ -77,6 +77,8 @@ export interface SessionAdmin {
 // Inbound port (use cases the service exposes).
 export interface IdentityService extends UserProvisioner, UserResolver, UserEditor {
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
+  /** The name each person shows under: their display name, else their first and last name. People with neither are left out. */
+  displayNames(userIds: string[]): Promise<Record<string, string>>;
   updateProfile(patch: UpdateProfileInput, actor: MemberActor): Promise<void>;
 }
 
@@ -88,6 +90,7 @@ export interface IdentityRepository {
   findUserByExternalId(externalId: string): Promise<User | null>;
   findUserByEmail(email: string): Promise<User | null>;
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
+  findDisplayNames(userIds: string[]): Promise<Record<string, string>>;
   findProfile(userId: string): Promise<UserProfile | null>;
   upsertProfile(userId: string, patch: ProfilePatch): Promise<UserProfile>;
   findSettings(

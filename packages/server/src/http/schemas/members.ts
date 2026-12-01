@@ -36,7 +36,7 @@ export const PeopleQuery = ListQuery.extend({
   sort: peopleSortSchema
     .optional()
     .describe(
-      'Sort key, with `-` in front for descending; `name` when absent. `name` and `firstName`: first name, then last name. `lastName`: last name, then first name. `email`: email. With these four, invited people come after everyone else, by email. `role`: the name of the org role. `status`: active before invited. `joinedAt`, `invitedAt`, `lastActiveAt`: that date, people without one last. `entitlementCount`, `avgProgress`: that figure.',
+      'Sort key, with `-` in front for descending; `name` when absent. `name`: first name, then last name. `lastName`: last name, then first name. `email`: email. With these three, invited people come after everyone else, by email. `role`: the name of the org role. `status`: active before invited. `joinedAt`, `invitedAt`, `lastActiveAt`: that date, people without one last. `entitlementCount`, `avgProgress`: that figure.',
     ),
   status: manyOf(orgUserStatusSchema)
     .optional()
@@ -51,7 +51,7 @@ export const PeopleQuery = ListQuery.extend({
   team: queryBoolean()
     .optional()
     .describe(
-      '`true` keeps people who hold an org role other than Member or a role on any content item, or are invited to one. `false` keeps everyone else.',
+      "`true` keeps people whose org role, or a role they hold on any content item, is marked as team (the role's `team` flag); for an invited person the org role is the one on their pending invite. `false` keeps everyone else.",
     ),
   withoutAccessTo: idSchema
     .optional()
@@ -88,7 +88,7 @@ export const RolesQuery = z
     grantable: queryBoolean()
       .optional()
       .describe(
-        '`true` keeps the roles whose every permission the caller holds on the organization or on any content item: the roles the caller can put on an API key. Member, which holds no permission, is always kept.',
+        '`true` keeps the roles whose every permission the caller holds on the organization or on any content item: the roles the caller can put on an API key. Member, which holds no permission, is always kept. Needs `api_keys:write` and a signed-in person, not an API key or app token.',
       ),
   })
   .strict();

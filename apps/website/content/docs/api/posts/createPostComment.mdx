@@ -15,8 +15,8 @@ _openapi:
           comment, or a reply when `parentId` is given, and emits
           `discussion.comment.created`. Returns the comment as `getComment`
           reads it afterwards: its author with their badge, the activity or post
-          it is on, reaction counts with your own reaction, the people it
-          mentions and, when you moderate it, its open flags. 400 when the body
+          it is on, reaction counts with your own reaction and the people it
+          mentions; a removed comment comes without its body. 400 when the body
           is invalid. 403 when comments are closed on the post, or when
           `parentId` names a reply or a comment that is not published. 404 when
           the organization has no such post, you cannot see it, or `parentId`

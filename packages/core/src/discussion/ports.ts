@@ -85,12 +85,13 @@ export interface ContentAccessReader {
 
 export interface ActivityGetter {
   lookupActivity(orgId: string, activityId: string): Promise<Activity | null>;
+  lessonPublished(orgId: string, activityId: string): Promise<boolean>;
   getCourseSettings(orgId: string, courseId: string): Promise<CourseSettings | null>;
 }
 
 export interface SpaceReader {
   lookupSpace(orgId: string, spaceId: string): Promise<SpaceAggregate | null>;
-  getDmSettings(communityId: string, actor: Actor): Promise<DmSettings | null>;
+  getDmSettings(orgId: string, communityId: string): Promise<DmSettings | null>;
 }
 
 export interface OpenableSpace {

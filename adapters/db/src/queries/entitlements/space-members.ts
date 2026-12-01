@@ -11,10 +11,10 @@ import type {
   SpaceMembersPage,
   SpaceMembersQuery,
 } from "@headless-lms/core/types";
-import { opensEverySpace, opensSpaceWith } from "../access.js";
+import { holdsCommunityGrant, opensEverySpace, opensSpaceWith } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { standingOf } from "../reach.js";
-import { personCtes, toDate } from "../organizations/sql.js";
+import { toDate } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
 import {
   communityPerson,
@@ -50,6 +50,10 @@ function orderOf(sort: SpaceMemberSort | undefined): SQL {
   }
 }
 
+function seated(org: SQL): SQL {
+  return sql`(sm.status <> 'active' or ${holdsCommunityGrant(org, sql`sm.org_user_id`, sql`sm.community_id`)})`;
+}
+
 function toSpaceMember(
   ports: EntitlementsQueryPorts,
   orgId: string,
@@ -81,8 +85,7 @@ export async function listSpaceMembers(
   )`;
   const search = query.search?.trim();
   const result = await db.execute<SpaceMemberRecord>(sql`
-    with ${personCtes(orgId)},
-    viewer as (
+    with viewer as (
       select exists (
         select 1 from spaces s
         where s.org_id = ${orgId}
@@ -94,11 +97,12 @@ export async function listSpaceMembers(
       select sm.id, sm.status, sm.source, sm.created_at, sm.updated_at, cp.*
       from space_members sm
       cross join viewer v
-      join lateral ${communityPerson(defaults, orgId, sql`sm.org_user_id`, sql`sm.community_id`, scope.people)} cp on true
+      join lateral ${communityPerson(defaults, orgId, sql`sm.org_user_id`, sql`sm.community_id`)} cp on true
       where sm.org_id = ${orgId}
         and sm.space_id = ${spaceId}
         and v.found
         and (${standingOf(scope, scope)(sql`sm.community_id`).moderates} or sm.status = 'active')
+        and ${seated(org)}
         and not ${opensEverySpace(defaults, org, sql`sm.org_user_id`, sql`sm.community_id`)}
     ),
     searched as (
@@ -119,7 +123,7 @@ export async function listSpaceMembers(
       v.found, paged.ordinal as position,
       m.id, m.status, m.source, m.created_at, m.updated_at,
       m.org_user_id, m.first_name, m.last_name, m.display_name, m.headline, m.bio,
-      m.image_asset_id, m.email, m.team, m.role_name
+      m.image_asset_id, m.team, m.role_name
     from (select count(*)::int as total from matched) counted
     cross join (
       select (count(*) filter (where s.status = 'requested'))::int as requested,
@@ -167,15 +171,15 @@ export async function getSpaceMember(
     )
   )`;
   const result = await db.execute<PlacementRecord>(sql`
-    with ${personCtes(orgId)}
     select sm.id, sm.status, sm.source, sm.created_at, sm.updated_at,
       cp.org_user_id, cp.first_name, cp.last_name, cp.display_name, cp.headline, cp.bio,
-      cp.image_asset_id, cp.email, cp.team, cp.role_name
+      cp.image_asset_id, cp.team, cp.role_name
     from space_members sm
-    join lateral ${communityPerson(defaults, orgId, sql`sm.org_user_id`, sql`sm.community_id`, scope.people)} cp on true
+    join lateral ${communityPerson(defaults, orgId, sql`sm.org_user_id`, sql`sm.community_id`)} cp on true
     where sm.org_id = ${orgId}
       and sm.space_id = ${spaceId}
       and sm.org_user_id = ${orgUserId}
+      and ${seated(sql`${orgId}`)}
       and ${sees}
     limit 1
   `);

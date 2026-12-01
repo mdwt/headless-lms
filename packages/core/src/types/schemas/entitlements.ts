@@ -39,25 +39,22 @@ export const entitlementSchema = z
 export type Entitlement = z.output<typeof entitlementSchema>;
 export type EntitlementInput = z.input<typeof entitlementSchema>;
 
-function holderFields(withheld: boolean) {
-  const also = withheld ? ', and when the caller may not see people' : '';
-  return {
-    firstName: z.string().nullable().describe(`Null for an invited person, when not set${also}.`),
-    lastName: z.string().nullable().describe(`Null for an invited person, when not set${also}.`),
-    email: z
-      .string()
-      .nullable()
-      .describe(
-        `The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone${also}.`,
-      ),
-    image: z
-      .string()
-      .nullable()
-      .describe(
-        `The public URL of the profile photo the person set in this organization. Null for an invited person, when no photo is set${also}.`,
-      ),
-  };
-}
+const holderFields = {
+  firstName: z.string().nullable().describe('Null for an invited person and when not set.'),
+  lastName: z.string().nullable().describe('Null for an invited person and when not set.'),
+  email: z
+    .string()
+    .nullable()
+    .describe(
+      "The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
+    ),
+  image: z
+    .string()
+    .nullable()
+    .describe(
+      'The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.',
+    ),
+};
 
 export const entitlementTargetTypeSchema = z.enum([...contentTypeSchema.options, 'bundle']);
 export type EntitlementTargetType = z.infer<typeof entitlementTargetTypeSchema>;
@@ -93,7 +90,7 @@ export const entitlementListItemSchema = z
     revokedAt: z.coerce.date().nullable().describe('When it was revoked; null unless revoked.'),
     createdAt: z.coerce.date(),
     updatedAt: z.coerce.date(),
-    ...holderFields(true),
+    ...holderFields,
     target: entitlementTargetSchema.describe('What the grant opens.'),
   })
   .strict();
@@ -139,7 +136,7 @@ export type EntitlementsQuery = z.infer<typeof entitlementsQuerySchema>;
 export const courseLearnerSchema = z
   .object({
     id: idSchema.describe('The org user id of the learner.'),
-    ...holderFields(false),
+    ...holderFields,
     status: grantStatusSchema.describe(
       'The status of the grant that opens the course to them. Of several grants, the active one is shown before an expired one, and an expired one before a revoked one.',
     ),
@@ -308,12 +305,6 @@ const communityPersonFields = {
     .nullable()
     .describe(
       'The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.',
-    ),
-  email: z
-    .string()
-    .nullable()
-    .describe(
-      "The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
     ),
   team: z
     .boolean()

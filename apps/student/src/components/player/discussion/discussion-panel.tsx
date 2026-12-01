@@ -105,7 +105,7 @@ export function DiscussionPanel({
                 viewerName={viewerName}
                 onReply={(body) => panel.post(body, comment.id)}
                 onEdit={(body) => panel.edit(comment.id, body)}
-                onRemove={() => panel.remove(comment.id, comment.author)}
+                onRemove={() => panel.remove(comment.id)}
                 onReact={(emoji) => panel.react(comment.id, emoji)}
                 onReport={async (reason) => {
                   try {
@@ -127,7 +127,7 @@ export function DiscussionPanel({
                           viewerName={viewerName}
                           isReply
                           onEdit={(body) => panel.edit(reply.id, body)}
-                          onRemove={() => panel.remove(reply.id, reply.author)}
+                          onRemove={() => panel.remove(reply.id)}
                           onReact={(emoji) => panel.react(reply.id, emoji)}
                           onReport={async (reason) => {
                             try {

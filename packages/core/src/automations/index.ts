@@ -1,7 +1,7 @@
 // automations context — public surface. Re-export only what other contexts may use.
 export { AutomationsServiceImpl } from './service.js';
 export { automationsQueryAccess } from './queries.js';
-export type { AutomationsQueries, NotificationsScope } from './queries.js';
+export type { AutomationsQueries, NotificationsScope, RunsScope } from './queries.js';
 export { publicRunEvent } from './run-event.js';
 export { cronMatches } from './schedule.js';
 export { NotificationsServiceImpl } from './notifications/service.js';
@@ -75,7 +75,6 @@ export type {
   ChatDebounce,
   NotificationCategories,
   NotificationReads,
-  NotificationTexts,
   RecipientRule,
   NotificationsService,
   WebhookRequest,

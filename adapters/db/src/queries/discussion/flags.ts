@@ -1,6 +1,11 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { AssetLinks, FileUrls } from "@headless-lms/core/assets";
-import type { CommunityScope, FlagsPage, FlagsQueries } from "@headless-lms/core/discussion";
+import {
+  UNNAMED,
+  type CommunityScope,
+  type FlagsPage,
+  type FlagsQueries,
+} from "@headless-lms/core/discussion";
 import type { OrgRoleSet } from "@headless-lms/core/organizations";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type {
@@ -8,15 +13,16 @@ import type {
   CommentStatus,
   FlagCounts,
   FlagItemType,
-  FlagListItem,
+  FlaggedItem,
   FlagsQuery,
+  MentionView,
   PostStatus,
 } from "@headless-lms/core/types";
 import { communityMemberWith } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { toDate, type PersonBadgeRecord } from "../organizations/sql.js";
+import { personBadge, toDate, type PersonBadgeRecord } from "../organizations/sql.js";
 import { pageBounds, type Counted } from "../page.js";
-import { badgeJson, toAuthor } from "./badge.js";
+import { badgeJson, toAuthor, toFlagView, type FlagRecord } from "./badge.js";
 import { postVisibleWith } from "./post-visible.js";
 import { standingOf } from "../reach.js";
 import { communityExists } from "./standing.js";
@@ -32,13 +38,12 @@ interface AttachmentRecord {
   key: string;
 }
 
-type FlagRecord = Counted & {
+type FlaggedRecord = Counted & {
   found: boolean;
   counts: Partial<Record<FlagItemType, number>>;
-  id: string;
-  reason: string;
-  created_at: Date | string;
-  reporter: PersonBadgeRecord;
+  flags: FlagRecord[];
+  flagged_at: Date | string;
+  mentions: MentionView[];
   item_id: string;
   body: string;
   item_created_at: Date | string;
@@ -70,21 +75,20 @@ type FlagRecord = Counted & {
       }
   );
 
-async function toFlag(
+async function toFlaggedItem(
   ports: FlagsQueryPorts,
   orgId: string,
-  row: FlagRecord,
-): Promise<FlagListItem> {
+  row: FlaggedRecord,
+): Promise<FlaggedItem> {
   const flag = {
-    id: row.id,
-    reporter: toAuthor(orgId, row.reporter, ports.fileUrls),
-    reason: row.reason,
-    createdAt: toDate(row.created_at),
+    flags: row.flags.map((one) => toFlagView(orgId, one, ports.fileUrls)),
+    flaggedAt: toDate(row.flagged_at),
   };
   const item = {
     id: row.item_id,
     body: row.body,
     author: row.author ? toAuthor(orgId, row.author, ports.fileUrls) : null,
+    mentions: row.mentions,
     createdAt: toDate(row.item_created_at),
   };
   switch (row.type) {
@@ -147,7 +151,14 @@ export class DrizzleFlagsQueries implements FlagsQueries {
     const badgeOf = (orgUserId: SQL) => badgeJson(defaults, orgId, orgUserId, community);
     const standing = standingOf(scope.communities, scope);
     const visible = (post: SQL) => postVisibleWith(standing, orgId, sql`${scope.viewerId}`, post);
-    const result = await this.db.execute<FlagRecord>(sql`
+    const narrowed: SQL[] = [];
+    if (query.type !== undefined) {
+      narrowed.push(sql`i.type = ${query.type}`);
+    }
+    if (query.itemId !== undefined) {
+      narrowed.push(sql`i.item_id = ${query.itemId}`);
+    }
+    const result = await this.db.execute<FlaggedRecord>(sql`
       with flag as (
         select 'post'::text as type, pf.id, pf.org_user_id as reporter_id, pf.reason,
           pf.created_at, pf.post_id as item_id, fp.space_id
@@ -169,18 +180,22 @@ export class DrizzleFlagsQueries implements FlagsQueries {
         from message_flags mf
         where mf.org_id = ${orgId} and mf.community_id = ${community} and mf.resolved_at is null
       ),
+      item as (
+        select f.type, f.item_id, f.space_id, min(f.created_at) as flagged_at
+        from flag f
+        group by f.type, f.item_id, f.space_id
+      ),
       scoped as (
-        select f.* from flag f
-        ${query.spaceId === undefined ? sql`` : sql`where f.space_id = ${query.spaceId}`}
+        select i.* from item i
+        ${query.spaceId === undefined ? sql`` : sql`where i.space_id = ${query.spaceId}`}
       ),
       matched as (
-        select f.*, min(f.created_at) over (partition by f.type, f.item_id) as first_at
-        from scoped f
-        ${query.type === undefined ? sql`` : sql`where f.type = ${query.type}`}
+        select i.* from scoped i
+        ${narrowed.length > 0 ? sql`where ${sql.join(narrowed, sql` and `)}` : sql``}
       ),
       paged as (
         select m.*,
-          (row_number() over (order by m.first_at, m.item_id, m.created_at, m.id))::int as ordinal
+          (row_number() over (order by m.flagged_at, m.type, m.item_id))::int as ordinal
         from matched m
         order by ordinal
         ${pageBounds(query)}
@@ -190,9 +205,24 @@ export class DrizzleFlagsQueries implements FlagsQueries {
           ${communityExists(orgId, community)}
           and ${communityMemberWith(standing, orgId, sql`${scope.viewerId}`, community)}
         ) as found,
-        paged.type, paged.id, paged.reason, paged.created_at,
-        ${badgeOf(sql`paged.reporter_id`)} as reporter,
-        paged.item_id,
+        paged.type, paged.item_id, paged.flagged_at,
+        (
+          select json_agg(json_build_object(
+              'id', f.id, 'reason', f.reason, 'createdAt', f.created_at,
+              'reporter', ${badgeOf(sql`f.reporter_id`)})
+            order by f.created_at, f.id)
+          from flag f
+          where f.type = paged.type and f.item_id = paged.item_id
+        ) as flags,
+        coalesce((
+          select json_agg(json_build_object(
+              'orgUserId', mn.org_user_id,
+              'name', coalesce(named.display_name, ${UNNAMED}::text))
+            order by mn.created_at, mn.org_user_id)
+          from mentions mn
+          join lateral ${personBadge(defaults, orgId, sql`mn.org_user_id`, sql`null`)} named on true
+          where mn.org_id = ${orgId} and mn.item_type = paged.type and mn.item_id = paged.item_id
+        ), '[]'::json) as mentions,
         coalesce(post.body, comment.body, message.body) as body,
         coalesce(post.created_at, comment.created_at, message.created_at) as item_created_at,
         ${badgeOf(sql`coalesce(post.org_user_id, comment.org_user_id, message.org_user_id)`)} as author,
@@ -217,9 +247,7 @@ export class DrizzleFlagsQueries implements FlagsQueries {
         select (select count(*)::int from matched) as total,
           coalesce((
             select json_object_agg(t.type, t.items)
-            from (
-              select f.type, count(distinct f.item_id)::int as items from scoped f group by f.type
-            ) t
+            from (select i.type, count(*)::int as items from scoped i group by i.type) t
           ), '{}'::json) as counts
       ) counted
       left join paged on true
@@ -240,7 +268,7 @@ export class DrizzleFlagsQueries implements FlagsQueries {
     }
     const rows = first.position !== null ? result.rows : [];
     return {
-      rows: await Promise.all(rows.map((row) => toFlag(this.ports, scope.orgId, row))),
+      rows: await Promise.all(rows.map((row) => toFlaggedItem(this.ports, scope.orgId, row))),
       total: first.total,
       counts: toCounts(first.counts),
       page: query.page,

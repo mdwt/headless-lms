@@ -4,7 +4,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { createFileUrls } from "@headless-lms/core/assets";
 import { commentsQueryAccess, type CommentsQueries } from "@headless-lms/core/discussion";
 import { actorWith, orgRoleSet } from "@headless-lms/core/organizations";
-import { commentViewSchema } from "@headless-lms/core/schemas";
+import { commentModerationItemSchema, commentViewSchema } from "@headless-lms/core/schemas";
 import type { Actor } from "@headless-lms/core/shared/actor";
 import { ForbiddenError, NotFoundError } from "@headless-lms/core/shared/errors";
 import { genId } from "@headless-lms/core/shared/id";
@@ -286,7 +286,9 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
 
   async function moderated(actor: Actor, query: Partial<ListCommentsQuery> = {}) {
     const page = await queries.listComments({ page: 1, pageSize: 50, ...query }, actor);
-    checked(page.rows);
+    for (const row of page.rows) {
+      expect(commentModerationItemSchema.parse(row)).toEqual(row);
+    }
     return page;
   }
 
@@ -518,7 +520,6 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
           team: false,
           roleName: null,
         },
-        authorEmail: null,
         body: "When do we use usted?",
         status: "published",
         removedBy: null,
@@ -528,7 +529,6 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
           { orgUserId: people.sarah, name: "Profe Sarah" },
           { orgUserId: people.emma, name: "Emma Stone" },
         ],
-        flags: null,
         createdAt: new Date(at("09:00")),
         updatedAt: new Date(at("09:00")),
       });
@@ -564,25 +564,17 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
       expect(forEmma.total).toBe(5);
     });
 
-    it("shows a moderator of the course every held comment, removed bodies and open flags", async () => {
+    it("shows a moderator of the course every held comment, and a removed one without its body, flags or email", async () => {
       const page = await threadOn(activities.greetings, as.sarah);
       const byId = new Map(page.rows.map((row) => [row.id, row]));
 
       expect(labels(page.rows)).toEqual(["c1", "c1a", "c2", "c3", "c3a", "c5", "c5a", "c6"]);
-      expect(byId.get(ids.c3)).toMatchObject({
-        body: "Buy my course",
-        mentions: [{ orgUserId: people.emma, name: "Emma Stone" }],
-        authorEmail: emailOf("james"),
-        flags: [],
-      });
-      expect(byId.get(ids.c6)?.flags).toEqual([
-        {
-          id: expect.any(String),
-          reporter: expect.objectContaining({ id: people.emma, displayName: "Emma Stone" }),
-          reason: "Off topic",
-          createdAt: new Date(at("11:00")),
-        },
-      ]);
+      expect(byId.get(ids.c3)).toMatchObject({ body: null, mentions: [] });
+      for (const row of page.rows) {
+        expect(commentViewSchema.parse(row)).toEqual(row);
+        expect(row).not.toHaveProperty("flags");
+        expect(row).not.toHaveProperty("authorEmail");
+      }
     });
 
     it("pages by top-level comment and keeps the settings on an empty page", async () => {
@@ -629,7 +621,7 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
       const page = await threadOn(activities.greetings, elsewhereModerator);
 
       expect(labels(page.rows)).toEqual(["c1", "c1a", "c3", "c3a", "c6"]);
-      expect(page.rows.find((row) => row.id === ids.c3)).toMatchObject({ body: null, flags: null });
+      expect(page.rows.find((row) => row.id === ids.c3)).toMatchObject({ body: null });
     });
 
     it("opens to a grant or courses:read on the course and to nobody else", async () => {
@@ -713,21 +705,10 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
       expect(hello).toMatchObject({
         activity: null,
         post: { id: posts.welcome, title: "Welcome", spaceId: spaces.lounge, communityId: cohort },
-        authorEmail: null,
-        flags: null,
       });
       expect(reply).toMatchObject({
         parentId: ids.p1,
         author: { id: people.liam, team: true, roleName: "Moderator" },
-      });
-    });
-
-    it("shows a moderator of the community the open flags and never an email", async () => {
-      const page = await threadUnder(posts.welcome, as.liam);
-
-      expect(page.rows[0]).toMatchObject({
-        authorEmail: null,
-        flags: [{ reason: "Rude", reporter: { id: people.noah } }],
       });
     });
 
@@ -789,21 +770,20 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
       await expect(queries.getComment(ids.n1, as.emma)).rejects.toBeInstanceOf(NotFoundError);
     });
 
-    it("serves a removed comment without its body to anyone who does not moderate it", async () => {
-      await expect(queries.getComment(ids.c4, as.james)).resolves.toMatchObject({
-        status: "removed",
-        body: null,
-        removedBy: { id: people.emma },
-      });
-      await expect(queries.getComment(ids.c4, as.sarah)).resolves.toMatchObject({
-        body: "Posted by mistake",
-      });
+    it("serves a removed comment without its body to everyone, moderators included", async () => {
+      for (const actor of [as.james, as.sarah]) {
+        await expect(queries.getComment(ids.c4, actor)).resolves.toMatchObject({
+          status: "removed",
+          body: null,
+          removedBy: { id: people.emma },
+        });
+      }
     });
 
     it("answers 404 where the caller cannot open the course or see the post", async () => {
       await expect(queries.getComment(ids.p3, as.isla)).resolves.toMatchObject({ id: ids.p3 });
       await expect(queries.getComment(ids.p2, as.noah)).resolves.toMatchObject({ id: ids.p2 });
-      await expect(queries.getComment(ids.p3, as.liam)).resolves.toMatchObject({ flags: [] });
+      await expect(queries.getComment(ids.p3, as.liam)).resolves.toMatchObject({ id: ids.p3 });
       for (const [commentId, actor] of [
         [ids.c1, as.oliver],
         [ids.g1, as.emma],
@@ -828,21 +808,30 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
       expect(page.counts).toEqual({ pending: 2, published: 5, removed: 4, flagged: 1 });
     });
 
-    it("keeps the body of a removed comment, the author's email and the open flags", async () => {
+    it("keeps the body and mentions of a removed comment and the open flags", async () => {
       const page = await moderated(as.sarah);
       const byId = new Map(page.rows.map((row) => [row.id, row]));
 
       expect(byId.get(ids.c3)).toMatchObject({
         status: "removed",
         body: "Buy my course",
-        authorEmail: emailOf("james"),
+        mentions: [{ orgUserId: people.emma, name: "Emma Stone" }],
         removedBy: { id: people.sarah },
         activity: { id: activities.greetings, title: "Greetings", courseId: courses.basics },
         flags: [],
       });
-      expect(byId.get(ids.c6)?.flags).toMatchObject([
-        { reason: "Off topic", reporter: { id: people.emma } },
+      expect(byId.get(ids.c6)?.flags).toEqual([
+        {
+          id: expect.any(String),
+          reporter: expect.objectContaining({ id: people.emma, displayName: "Emma Stone" }),
+          reason: "Off topic",
+          createdAt: new Date(at("11:00")),
+        },
       ]);
+      for (const row of page.rows) {
+        expect(commentModerationItemSchema.parse(row)).toEqual(row);
+        expect(row).not.toHaveProperty("authorEmail");
+      }
       expect(byId.get(ids.c1)).toMatchObject({
         reactions: { "👍": 2, "🎉": 1 },
         viewerReaction: "👍",
@@ -944,19 +933,20 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
       ]);
       expect(labels(community.rows)).toEqual(["p4", "p3", "p2", "p1a", "p1"]);
       expect(community.counts).toEqual({ pending: 1, published: 4, removed: 0, flagged: 1 });
-      expect(community.rows.every((row) => row.authorEmail === null)).toBe(true);
+      expect(community.rows.find((row) => row.id === ids.p1)?.flags).toMatchObject([
+        { reason: "Rude", reporter: { id: people.noah } },
+      ]);
       expect(withoutGrant).toMatchObject({ rows: [], total: 0 });
       expect(everything.total).toBe(19);
       expect(labels(oneCommunity.rows)).toEqual(["p4", "p3", "p2", "p1a", "p1"]);
     });
 
-    it("shows of an invited author only the email on the organization's invite", async () => {
+    it("shows an invited author without names or photo", async () => {
       const page = await moderated(as.courseModerator, { activityId: activities.intro });
 
       expect(page.rows).toMatchObject([
         {
           id: ids.i1,
-          authorEmail: emailOf("nina"),
           author: {
             id: people.nina,
             firstName: null,

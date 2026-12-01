@@ -16,8 +16,8 @@ _openapi:
           straight into the space as an `active` member, with no request or
           invitation, and emits `entitlement.space_member.created`. Returns the
           new placement as the member list shows it. 403 when the person opens
-          every space or is not a member of the community. 404 when the space
-          does not exist. 409 when the space is open to all members, the person
+          every space or is not a member of the community. 404 when there is no
+          such space. 409 when the space is open to all members, the person
           already has a place in it, or the space is full.
 ---
 

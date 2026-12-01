@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ForbiddenError } from '../shared/errors.js';
 import type { Actor } from '../shared/actor.js';
+import { ResolvedPermissions } from './effective-permissions.js';
+import { withImplied } from './permissions.js';
 import { organizationsQueryAccess } from './queries.js';
 import { actorWith } from './testing.js';
 
@@ -59,7 +61,7 @@ describe('organizationsQueryAccess', () => {
     });
   });
 
-  it('listRoles with the grantable filter opens to api_keys:write and passes what the caller holds anywhere', () => {
+  it('listRoles with the grantable filter needs what createApiKey needs and passes what the caller holds anywhere', () => {
     const james = actorWith({
       id: 'ou_james',
       orgId: 'org_acme',
@@ -76,9 +78,23 @@ describe('organizationsQueryAccess', () => {
     expect(() =>
       organizationsQueryAccess.listRoles(actorWith({ org: ['people:read'] }), { grantable: true }),
     ).toThrow(ForbiddenError);
-    expect(
+    expect(() =>
       organizationsQueryAccess.listRoles(actorWith({ org: ['roles:read'] }), { grantable: true }),
-    ).toMatchObject({ grantable: ['roles:read'] });
+    ).toThrow(ForbiddenError);
+    const token: Actor = {
+      ...james,
+      permissions: new ResolvedPermissions(
+        withImplied(['api_keys:write']),
+        { key: 'org_role', name: 'Org role', team: true },
+        new Map(),
+        false,
+        true,
+      ),
+    };
+    expect(token.permissions.isToken()).toBe(true);
+    expect(() => organizationsQueryAccess.listRoles(token, { grantable: true })).toThrow(
+      ForbiddenError,
+    );
   });
 
   it('getOrganization opens to every member of the organization', () => {

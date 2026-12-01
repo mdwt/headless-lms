@@ -14,7 +14,7 @@ _openapi:
       - content: For a member of the community who does not open every space; 403 for
           anyone else. Changes the caller's `invited` placement to `active` and
           emits `entitlement.space_member.updated`. Returns the placement as the
-          member list shows it. 404 when the space does not exist, or it is a
+          member list shows it. 404 when there is no such space, or it is a
           `by_invite` space the caller has no placement in. 409 when the space
           is not `by_invite`, the caller has no open invitation or is already a
           member, or the space is full.

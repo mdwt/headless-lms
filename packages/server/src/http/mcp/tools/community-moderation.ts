@@ -17,9 +17,9 @@ import { defineTool, type Tool } from '../tool.js';
 export const communityModerationTools: Tool[] = [
   defineTool({
     name: 'list_flags',
-    title: 'List flags',
+    title: 'List flagged items',
     description:
-      'Page through the open flags of a community: one row per open flag on a post, on a comment on a post or on a chat message. Each row has who raised the flag, why and when, the flagged item with its author, and the space or chat it is in. Items come in the order they were first flagged, oldest first, with all the open flags of an item next to each other. Filter by type (post, comment or message) or by spaceId. counts gives how many posts, comments and messages carry an open flag. Needs communities:moderate on the community, as a member of it.',
+      'Page through the flagged items of a community: one row per post, comment on a post or chat message with at least one open flag. Each row has every open flag on the item, oldest first, with who raised it, why and when; flaggedAt, when the oldest was raised; the item with its author and the people it mentions; and the space or chat it is in. Items come in the order they were first flagged, oldest first. Filter by type (post, comment or message), spaceId or itemId (one item). total and counts count flagged items, not flags. Needs communities:moderate on the community, as a member of it.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
@@ -32,7 +32,7 @@ export const communityModerationTools: Tool[] = [
     name: 'list_posts',
     title: 'List posts',
     description:
-      "Page through the posts of a community in the spaces the caller can open: published posts, the caller's own posts in every status and, with communities:moderate on the community, pending and removed posts. Each post comes with its space, author, reaction counts, comment count, mentions and, for a moderator, its open flags. Filter by status (status=pending lists the posts awaiting review), spaceId, topicId, author (me or an org user id), bookmarked or flagged (flagged needs communities:moderate). Sort by pinned (default), publishedAt, createdAt, bookmarkedAt or flaggedAt, with - in front for the reverse order. For a member of the community.",
+      "Page through the posts of a community in the spaces the caller can open: published posts, the caller's own posts in every status and, with communities:moderate on the community, pending and removed posts. Each post comes with its space, author, reaction counts, comment count and mentions; a moderator reads its flags through list_flags. Filter by status (status=pending lists the posts awaiting review), spaceId, topicId, author (me or an org user id), bookmarked or flagged (flagged needs communities:moderate). Sort by pinned (default), publishedAt, createdAt, bookmarkedAt or flaggedAt (needs communities:moderate), with - in front for the reverse order. For a member of the community.",
     kind: 'read',
     idempotent: true,
     openWorld: false,
@@ -118,7 +118,7 @@ export const communityModerationTools: Tool[] = [
     name: 'dismiss_message_flags',
     title: 'Dismiss message flags',
     description:
-      "Resolve every open flag on a chat message as dismissed and leave the message up. Needs communities:moderate on the message's community. Returns the message as it reads afterwards, which a moderator can read without being in the chat; its flags list is empty.",
+      "Resolve every open flag on a chat message as dismissed and leave the message up. Needs communities:moderate on the message's community. Returns the message as it reads afterwards, which a moderator can read without being in the chat.",
     kind: 'write',
     idempotent: true,
     openWorld: false,

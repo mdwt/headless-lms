@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { flagsQueryAccess, type FlagsQueries } from "@headless-lms/core/discussion";
-import { flagCountsSchema, flagListItemSchema } from "@headless-lms/core/schemas";
+import { flagCountsSchema, flaggedItemSchema } from "@headless-lms/core/schemas";
 import { ForbiddenError, NotFoundError } from "@headless-lms/core/shared/errors";
 import { genId } from "@headless-lms/core/shared/id";
 import { guardQueries, type GuardedQueries } from "@headless-lms/core/shared/queries";
@@ -191,55 +191,57 @@ describe.skipIf(!url)("flags queries on Postgres", () => {
     await fixture?.close();
   });
 
-  it("lists every open flag of the community, items in the order they were first flagged, each item's flags together", async () => {
+  it("lists every flagged item of the community once, in the order each was first flagged, with all its open flags", async () => {
     const found = await list(people.james);
-    expect(found).toMatchObject({ total: 6, page: 1, pageSize: 20 });
-    expect(found.rows.map((row) => [row.type, row.item.id, row.reason])).toEqual([
-      ["post", posts.rude, "rude"],
-      ["post", posts.rude, ""],
-      ["comment", comments.spam, "spam"],
-      ["message", messages.threat, "threat"],
-      ["comment", comments.gone, "mean"],
-      ["message", messages.deleted, "gone"],
+    expect(found).toMatchObject({ total: 5, page: 1, pageSize: 20 });
+    expect(
+      found.rows.map((row) => [row.type, row.item.id, row.flags.map((one) => one.reason)]),
+    ).toEqual([
+      ["post", posts.rude, ["rude", ""]],
+      ["comment", comments.spam, ["spam"]],
+      ["message", messages.threat, ["threat"]],
+      ["comment", comments.gone, ["mean"]],
+      ["message", messages.deleted, ["gone"]],
     ]);
     expect(found.counts).toEqual({ post: 1, comment: 2, message: 2 });
+    expect(found.rows[0]?.flaggedAt).toEqual(new Date("2026-11-10T09:00:00Z"));
   });
 
   it("returns rows and counts that parse against the schema", async () => {
     const found = await list(people.sarah);
-    expect(found.rows).toHaveLength(6);
+    expect(found.rows).toHaveLength(5);
     for (const row of found.rows) {
-      expect(flagListItemSchema.parse(row)).toEqual(row);
+      expect(flaggedItemSchema.parse(row)).toEqual(row);
     }
     expect(flagCountsSchema.parse(found.counts)).toEqual(found.counts);
   });
 
-  it("joins a flagged post with its author, its space and who flagged it", async () => {
+  it("joins a flagged post with its author, its space, its mentions and who flagged it", async () => {
+    const { pool, org } = fixture;
+    await pool.query(
+      "insert into mentions (org_id, item_type, item_id, org_user_id, created_at) values ($1, 'post', $2, $3, '2026-11-01T09:00:00Z')",
+      [org, posts.rude, people.emma],
+    );
     const [row] = (await list(people.james, { type: "post" })).rows;
+    await pool.query("delete from mentions where org_id = $1 and item_id = $2", [org, posts.rude]);
     expect(row).toMatchObject({
       type: "post",
-      reason: "rude",
-      reporter: { id: people.emma, firstName: "Emma", team: false },
+      flags: [
+        { reason: "rude", reporter: { id: people.emma, firstName: "Emma", team: false } },
+        { reason: "", reporter: { id: people.james, team: true, roleName: "Moderator" } },
+      ],
       item: {
         id: posts.rude,
         title: "Rude",
         body: "You all stink",
         status: "published",
         author: { id: people.oliver, displayName: "Oliver Reed" },
+        mentions: [{ orgUserId: people.emma, name: expect.any(String) }],
       },
       space: { id: spaces.general, name: "General" },
     });
-    expect(row?.createdAt).toEqual(new Date("2026-11-10T09:00:00Z"));
+    expect(row?.flags[0]?.createdAt).toEqual(new Date("2026-11-10T09:00:00Z"));
     expect(row?.item.createdAt).toEqual(new Date("2026-11-01T09:00:00Z"));
-  });
-
-  it("badges a reporter who is team in the community", async () => {
-    const rows = (await list(people.sarah, { type: "post" })).rows;
-    expect(rows[1]?.reporter).toMatchObject({
-      id: people.james,
-      team: true,
-      roleName: "Moderator",
-    });
   });
 
   it("joins a flagged comment with its post and space, body included when removed", async () => {
@@ -254,6 +256,7 @@ describe.skipIf(!url)("flags queries on Postgres", () => {
           body: "Buy now",
           status: "published",
           author: { id: people.oliver },
+          mentions: [],
         },
         space: { id: spaces.clinic, name: "Clinic" },
       },
@@ -292,28 +295,35 @@ describe.skipIf(!url)("flags queries on Postgres", () => {
     expect(deleted.item.deletedAt).toEqual(new Date("2026-11-04T10:00:00Z"));
   });
 
-  it("filters by type and by space, and counts flagged items past the type filter", async () => {
+  it("filters by type, by space and by item, and counts flagged items past the type and item filters", async () => {
     const byType = await list(people.james, { type: "comment" });
     expect(byType.total).toBe(2);
     expect(byType.counts).toEqual({ post: 1, comment: 2, message: 2 });
     const bySpace = await list(people.james, { spaceId: spaces.general });
     expect(bySpace.rows.map((row) => [row.type, row.item.id])).toEqual([
       ["post", posts.rude],
-      ["post", posts.rude],
       ["comment", comments.gone],
     ]);
+    expect(bySpace.total).toBe(2);
     expect(bySpace.counts).toEqual({ post: 1, comment: 1, message: 0 });
     const both = await list(people.james, { spaceId: spaces.clinic, type: "post" });
     expect(both).toMatchObject({ rows: [], total: 0 });
     expect(both.counts).toEqual({ post: 0, comment: 1, message: 0 });
+    const byItem = await list(people.james, { itemId: posts.rude });
+    expect(byItem.rows.map((row) => [row.item.id, row.flags.length])).toEqual([[posts.rude, 2]]);
+    expect(byItem.total).toBe(1);
+    expect(byItem.counts).toEqual({ post: 1, comment: 2, message: 2 });
+    expect(await list(people.james, { itemId: posts.calm })).toMatchObject({ rows: [], total: 0 });
   });
 
-  it("pages in the statement and counts every match", async () => {
-    const second = await list(people.james, { page: 2, pageSize: 4 });
+  it("pages by item, so an item's flags are never split across pages", async () => {
+    const first = await list(people.james, { page: 1, pageSize: 1 });
+    expect(first.rows.map((row) => [row.item.id, row.flags.length])).toEqual([[posts.rude, 2]]);
+    const second = await list(people.james, { page: 2, pageSize: 3 });
     expect(second.rows.map((row) => row.item.id)).toEqual([comments.gone, messages.deleted]);
-    expect(second).toMatchObject({ total: 6, page: 2, pageSize: 4 });
+    expect(second).toMatchObject({ total: 5, page: 2, pageSize: 3 });
     const beyond = await list(people.james, { page: 9, pageSize: 4 });
-    expect(beyond).toMatchObject({ rows: [], total: 6 });
+    expect(beyond).toMatchObject({ rows: [], total: 5 });
     expect(beyond.counts).toEqual({ post: 1, comment: 2, message: 2 });
   });
 
@@ -330,7 +340,7 @@ describe.skipIf(!url)("flags queries on Postgres", () => {
 
   it("keeps to the community asked for", async () => {
     const alumni = await list(people.sarah, {}, communities.alumni);
-    expect(alumni.rows.map((row) => row.reason)).toEqual(["elsewhere"]);
+    expect(alumni.rows.map((row) => row.flags.map((one) => one.reason))).toEqual([["elsewhere"]]);
     expect(alumni.counts).toEqual({ post: 1, comment: 0, message: 0 });
   });
 });

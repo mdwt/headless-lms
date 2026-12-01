@@ -41,7 +41,6 @@ const SARAH: CommunityMemberListItem = {
   headline: 'Potter',
   bio: null,
   image: null,
-  email: null,
   team: false,
   roleName: null,
   opensEverySpace: false,
@@ -60,7 +59,6 @@ const SCOPE = {
   viewerId: 'ou_emma',
   reads: { org: false, content: [] },
   moderates: { org: false, content: ['cmy_1'] },
-  people: false,
 };
 
 const unused = async () => {
@@ -308,6 +306,12 @@ describe('community moderation routes', () => {
       ['POST', '/api/member/communities/cmy_1/spaces/spc_1/accept'],
       ['POST', '/api/member/communities/cmy_1/spaces/spc_1/refuse'],
       ['POST', '/api/member/communities/cmy_1/spaces/spc_1/departure'],
+      ['GET', '/api/communities/cmy_1/spaces/spc_1/members'],
+      ['POST', '/api/communities/cmy_1/spaces/spc_1/members'],
+      ['POST', '/api/communities/cmy_1/spaces/spc_1/invites'],
+      ['POST', '/api/communities/cmy_1/spaces/spc_1/members/ou_sarah/approve'],
+      ['POST', '/api/communities/cmy_1/spaces/spc_1/requests'],
+      ['POST', '/api/communities/cmy_1/spaces/spc_1/departure'],
     ] as const) {
       expect((await app.inject({ method, url })).statusCode, url).toBe(404);
     }

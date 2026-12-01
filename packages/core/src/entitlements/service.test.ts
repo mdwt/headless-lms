@@ -642,8 +642,8 @@ describe('space members', () => {
       fakeRepo(),
       fakeContent({ lookupSpace: vi.fn().mockResolvedValue(null) }),
     );
-    await expect(svc.requestJoin('spc_missing', student)).rejects.toBeInstanceOf(NotFoundError);
-    await expect(svc.leave('spc_missing', student)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(svc.requestJoin('spc_1', student)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(svc.leave('spc_1', student)).rejects.toBeInstanceOf(NotFoundError);
     expect(repo.insertSpaceMember).not.toHaveBeenCalled();
     expect(repo.deleteSpaceMember).not.toHaveBeenCalled();
   });

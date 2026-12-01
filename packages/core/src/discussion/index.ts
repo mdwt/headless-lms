@@ -12,8 +12,8 @@ export type {
   LiveRegistration,
 } from './live.js';
 export { SubscriptionServiceImpl, activeSubscription } from './subscriptions.js';
-export { isTeam, skipsReview, teamBadge, NO_BADGE } from './rules.js';
-export type { ReviewedItem, TeamBadge } from './rules.js';
+export { isTeam, skipsReview } from './rules.js';
+export type { ReviewedItem } from './rules.js';
 export { UNNAMED, mentionTokens, nameMentions } from './mentions.js';
 export { discussionEvents } from './events.js';
 export {
@@ -76,6 +76,7 @@ export type {
   CommentsPage,
   CommentsSort,
   CommentThreadsQuery,
+  CommentModerationItem,
   CommentView,
   FlagView,
   ListCommentsQuery,

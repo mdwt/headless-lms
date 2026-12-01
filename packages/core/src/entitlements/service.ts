@@ -887,13 +887,21 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     };
   }
 
-  private async requireVisibleSpace(actor: Actor, spaceId: string) {
-    const orgId = actor.orgId;
+  private async requireSpace(orgId: string, spaceId: string) {
     const space = await this.content.lookupSpace(orgId, spaceId);
     if (!space) {
-      this.logger.warn('space members rejected — space not found', { orgId, spaceId });
+      this.logger.warn('space members rejected — space not found', {
+        orgId,
+        spaceId,
+      });
       throw new NotFoundError('Space', spaceId);
     }
+    return space;
+  }
+
+  private async requireVisibleSpace(actor: Actor, spaceId: string) {
+    const orgId = actor.orgId;
+    const space = await this.requireSpace(orgId, spaceId);
     if (seesSpace(false, space.accessRule, undefined)) {
       return space;
     }

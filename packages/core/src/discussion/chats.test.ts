@@ -619,7 +619,7 @@ function harness(options?: {
     repo: discussion,
     access: outsideTx('access', access),
     content: {
-      async getDmSettings(communityId) {
+      async getDmSettings(_orgId, communityId) {
         if (settings === null) {
           return null;
         }

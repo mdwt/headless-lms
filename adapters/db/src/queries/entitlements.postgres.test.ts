@@ -2,11 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { createFileUrls } from "@headless-lms/core/assets";
-import type {
-  EnrollmentSeriesScope,
-  GrantScope,
-  GrantsScope,
-} from "@headless-lms/core/entitlements";
+import type { GrantScope, GrantsScope } from "@headless-lms/core/entitlements";
 import { orgRoleSet } from "@headless-lms/core/organizations";
 import {
   courseLearnersPageSchema,
@@ -16,7 +12,6 @@ import {
 } from "@headless-lms/core/schemas";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import { genId } from "@headless-lms/core/shared/id";
-import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type {
   CourseLearnersQuery,
   EntitlementSort,
@@ -34,8 +29,8 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
   const elsewhere = genId("organization");
   const run = genId("user").slice(-8).toLowerCase();
   const emailOf = (name: string) => `${name}.${run}@example.com`;
-  const scope: QueryScope = { orgId: org, viewerId: "ou_viewer" };
-  const staff: GrantsScope = { ...scope, everyGrant: true, people: true, course: null };
+  const scope = { orgId: org, viewerId: "ou_viewer" };
+  const staff: GrantsScope = { ...scope, item: null };
   const people = {
     sarah: genId("orgUser"),
     james: genId("orgUser"),
@@ -471,27 +466,10 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
       expect(await list({ page: 9, pageSize: 5 })).toMatchObject({ rows: [], total: 17 });
     });
 
-    it("leaves people out of the rows, the search and the sort for a caller who may not see them", async () => {
-      const reader: GrantsScope = { ...staff, people: false };
-      const page = await list({ sort: "-email" }, reader);
-
-      expect(page.total).toBe(17);
-      expect(
-        page.rows.every((row) => !row.firstName && !row.lastName && !row.email && !row.image),
-      ).toBe(true);
-      expect((await list({ search: "park" }, reader)).total).toBe(0);
-      expect((await list({ search: "wheel" }, reader)).total).toBe(5);
-      expect(page.rows.map((row) => row.id)).toEqual(
-        (await list({ sort: "-grantedAt" }, reader)).rows.map((row) => row.id),
-      );
-    });
-
-    it("opens one course's grants, with the people, to a caller who reads its progress", async () => {
+    it("opens one item's grants, with the people, to a caller who holds the item's people permission", async () => {
       const instructor: GrantsScope = {
         ...scope,
-        everyGrant: false,
-        people: false,
-        course: items.course,
+        item: { id: items.course, types: ["course"] },
       };
       const page = await course({ sort: "grantedAt" }, instructor);
 
@@ -503,32 +481,21 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
         "Oliver",
         "Ruby",
       ]);
+      expect(page.rows[0]?.email).toBe(emailOf("james"));
       expect((await list({}, instructor)).total).toBe(5);
       expect((await list({ contentId: items.download }, instructor)).total).toBe(0);
+      const host: GrantsScope = { ...scope, item: { id: items.event, types: ["event"] } };
+      expect((await list({}, host)).rows.every((row) => row.contentId === items.event)).toBe(true);
     });
 
-    it("shows the people of a course's grants to a reader of every grant who reads its progress", async () => {
-      const reader: GrantsScope = { ...staff, people: false, course: items.course };
-
-      expect((await course({ sort: "grantedAt" }, reader)).rows[0]?.firstName).toBe("James");
-    });
-
-    it("opens nothing through progress on an item that is not a course", async () => {
-      const viewer: GrantsScope = {
-        ...scope,
-        everyGrant: false,
-        people: false,
-        course: items.download,
-      };
-      const reader: GrantsScope = { ...staff, people: false, course: items.download };
-
-      expect(await list({ contentId: items.download }, viewer)).toMatchObject({
-        rows: [],
-        total: 0,
-      });
-      expect((await list({ contentId: items.download }, reader)).rows).toMatchObject([
-        { firstName: null, email: null, target: { title: "Glaze Recipes" } },
-      ]);
+    it("answers not found when the item is not of a type the caller holds the people permission for", async () => {
+      for (const item of [
+        { id: items.download, types: ["course" as const] },
+        { id: items.event, types: ["course" as const, "community" as const] },
+        { id: genId("course"), types: ["course" as const] },
+      ]) {
+        await expect(list({}, { ...scope, item })).rejects.toBeInstanceOf(NotFoundError);
+      }
     });
 
     it("reads one organization only", async () => {
@@ -546,12 +513,16 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
 
   describe("getGrant", () => {
     const none = { org: false, content: [] };
+    const reach = (over: Partial<GrantScope["items"]> = {}): GrantScope["items"] => ({
+      course: none,
+      event: none,
+      community: none,
+      ...over,
+    });
     const as = (over: Partial<GrantScope> = {}): GrantScope => ({
       ...scope,
       everyGrant: false,
-      people: false,
-      events: none,
-      courses: none,
+      items: reach(),
       ...over,
     });
 
@@ -559,13 +530,13 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
       const [row] = (
         await queries.listGrants({ page: 1, pageSize: 1, contentId: items.event }, staff)
       ).rows;
-      const one = await queries.getGrant(row!.id, as({ everyGrant: true, people: true }));
+      const one = await queries.getGrant(row!.id, as({ everyGrant: true }));
 
       expect(entitlementListItemSchema.parse(one)).toEqual(one);
       expect(one).toEqual(row);
     });
 
-    it("shows a grant with its holder to the holder and to a writer of the event, and to nobody else", async () => {
+    it("shows a grant with its holder to the holder and to a reader of the event, and to nobody else", async () => {
       const [row] = (
         await queries.listGrants({ page: 1, pageSize: 1, contentId: items.event }, staff)
       ).rows;
@@ -573,23 +544,24 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
       const holder = await queries.getGrant(grant.id, as({ viewerId: grant.orgUserId }));
       const host = await queries.getGrant(
         grant.id,
-        as({ events: { org: false, content: [items.event] } }),
+        as({ items: reach({ event: { org: false, content: [items.event] } }) }),
       );
 
       expect(holder).toEqual(grant);
       expect(host).toEqual(grant);
-      expect(await queries.getGrant(grant.id, as({ everyGrant: true }))).toMatchObject({
-        id: grant.id,
-        firstName: null,
-        email: null,
-        image: null,
-      });
+      expect(host.email).not.toBeNull();
       await expect(queries.getGrant(grant.id, as())).rejects.toBeInstanceOf(NotFoundError);
       await expect(
-        queries.getGrant(grant.id, as({ courses: { org: true, content: [] } })),
+        queries.getGrant(grant.id, as({ items: reach({ course: { org: true, content: [] } }) })),
       ).rejects.toBeInstanceOf(NotFoundError);
       await expect(
-        queries.getGrant(grant.id, as({ events: { org: false, content: [items.course] } })),
+        queries.getGrant(grant.id, as({ items: reach({ community: { org: true, content: [] } }) })),
+      ).rejects.toBeInstanceOf(NotFoundError);
+      await expect(
+        queries.getGrant(
+          grant.id,
+          as({ items: reach({ event: { org: false, content: [items.course] } }) }),
+        ),
       ).rejects.toBeInstanceOf(NotFoundError);
     });
 
@@ -598,9 +570,9 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
         await queries.listGrants({ page: 1, pageSize: 1 }, { ...staff, orgId: elsewhere })
       ).rows;
 
-      await expect(
-        queries.getGrant(theirs!.id, as({ everyGrant: true, people: true })),
-      ).rejects.toBeInstanceOf(NotFoundError);
+      await expect(queries.getGrant(theirs!.id, as({ everyGrant: true }))).rejects.toBeInstanceOf(
+        NotFoundError,
+      );
       await expect(
         queries.getGrant(genId("entitlement"), as({ everyGrant: true })),
       ).rejects.toBeInstanceOf(NotFoundError);
@@ -641,6 +613,8 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
         ["Profe Sarah", fileUrls.publicImage(org, people.sarah, photo)],
         ["Ruby Fox", null],
       ]);
+      expect(page.rows[0]?.email).toBe(emailOf("tom"));
+      expect(page.rows[1]?.email).toBe(emailOf("james"));
     });
 
     it("reads the source and date of the grant to the event itself before a bundle's", async () => {
@@ -846,10 +820,9 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
   });
 
   describe("listEnrollmentSeries", () => {
-    const seriesScope: EnrollmentSeriesScope = { ...scope, types: "all" };
-
+    const itemScope = (id: string) => ({ ...scope, item: { id, types: ["course" as const] } });
     it("counts the grants made on each day of the window, with a point for every day", async () => {
-      const series = await queries.listEnrollmentSeries({ days: 3 }, seriesScope);
+      const series = await queries.listEnrollmentSeries({ days: 3 }, { ...scope, item: null });
 
       for (const point of series) {
         expect(enrollmentPointSchema.parse(point)).toEqual(point);
@@ -862,8 +835,8 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
     });
 
     it("reaches as far back as the days asked for", async () => {
-      const month = await queries.listEnrollmentSeries({ days: 30 }, seriesScope);
-      const longer = await queries.listEnrollmentSeries({ days: 45 }, seriesScope);
+      const month = await queries.listEnrollmentSeries({ days: 30 }, { ...scope, item: null });
+      const longer = await queries.listEnrollmentSeries({ days: 45 }, { ...scope, item: null });
       const total = (points: { count: number }[]) =>
         points.reduce((sum, point) => sum + point.count, 0);
 
@@ -871,17 +844,19 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
       expect(total(month)).toBe(3);
       expect(longer).toHaveLength(45);
       expect(total(longer)).toBe(4);
-      expect(await queries.listEnrollmentSeries({ days: 1 }, seriesScope)).toHaveLength(1);
+      expect(
+        await queries.listEnrollmentSeries({ days: 1 }, { ...scope, item: null }),
+      ).toHaveLength(1);
     });
 
     it("counts for one item the grants to it and to a bundle that holds it, whatever their status", async () => {
       const trend = await queries.listEnrollmentSeries(
         { days: 3, contentId: items.trend },
-        seriesScope,
+        itemScope(items.trend),
       );
       const course = await queries.listEnrollmentSeries(
         { days: 3, contentId: items.course },
-        seriesScope,
+        itemScope(items.course),
       );
 
       expect(trend.map((point) => point.count)).toEqual([1, 0, 2]);
@@ -893,7 +868,7 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
       try {
         const direct = await queries.listEnrollmentSeries(
           { days: 3, contentId: items.trend },
-          seriesScope,
+          itemScope(items.trend),
         );
         expect(direct.map((point) => point.count)).toEqual([1, 0, 1]);
       } finally {
@@ -904,16 +879,29 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
       }
     });
 
-    it("answers not found for an item the organization does not have", async () => {
+    it("answers not found for an item the organization does not have, or of a type the caller may not read the people of", async () => {
+      const missing = genId("course");
       await expect(
-        queries.listEnrollmentSeries({ days: 7, contentId: genId("course") }, seriesScope),
+        queries.listEnrollmentSeries({ days: 7, contentId: missing }, itemScope(missing)),
       ).rejects.toBeInstanceOf(NotFoundError);
+      await expect(
+        queries.listEnrollmentSeries(
+          { days: 7, contentId: items.download },
+          itemScope(items.download),
+        ),
+      ).rejects.toBeInstanceOf(NotFoundError);
+      expect(
+        await queries.listEnrollmentSeries(
+          { days: 7, contentId: items.event },
+          { ...scope, item: { id: items.event, types: ["event"] } },
+        ),
+      ).toHaveLength(7);
     });
 
     it("reads one organization only", async () => {
       const theirs = await queries.listEnrollmentSeries(
         { days: 2 },
-        { orgId: elsewhere, viewerId: "ou_viewer", types: "all" },
+        { orgId: elsewhere, viewerId: "ou_viewer", item: null },
       );
 
       expect(theirs.map((point) => point.count)).toEqual([0, 1]);

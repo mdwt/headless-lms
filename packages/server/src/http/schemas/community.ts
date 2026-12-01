@@ -75,10 +75,9 @@ export const SpaceLinkBody = z
   .strict();
 
 export const CommunityIdParam = z.object({ communityId: z.string() });
-export const CommunitySpaceParam = z.object({ communityId: z.string(), spaceId: z.string() });
-export const SpaceParam = z.object({ spaceId: z.string() });
-export const SpaceLinkParam = SpaceParam.extend({ linkId: z.string() });
-export const SpaceMemberParam = SpaceParam.extend({ orgUserId: z.string() });
+export const SpaceIdParam = z.object({ spaceId: z.string() });
+export const SpaceLinkParam = SpaceIdParam.extend({ linkId: z.string() });
+export const SpaceMemberParam = SpaceIdParam.extend({ orgUserId: z.string() });
 
 export const CommunityMember = communityMemberListItemSchema;
 export const CommunityMembersQuery = PageQuery.extend({
@@ -88,7 +87,7 @@ export const CommunityMembersQuery = PageQuery.extend({
     .max(200)
     .optional()
     .describe(
-      'Keeps people whose first name, last name, full name or display name contains this text, ignoring case. For a caller who holds `people:read`, the email is searched too. An invited person matches on the email only.',
+      'Keeps people whose first name, last name, full name or display name contains this text, ignoring case. Emails are not searched, so an invited person, who has no name here yet, never matches.',
     ),
   sort: communityMemberSortSchema
     .optional()
@@ -125,7 +124,7 @@ export const SpaceMembersQuery = PageQuery.extend({
     .max(200)
     .optional()
     .describe(
-      'Keeps placements whose person has a first name, last name, full name or display name that contains this text, ignoring case. For a caller who holds `people:read`, the email is searched too.',
+      'Keeps placements whose person has a first name, last name, full name or display name that contains this text, ignoring case. Emails are not searched.',
     ),
   sort: spaceMemberSortSchema
     .optional()

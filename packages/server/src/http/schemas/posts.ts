@@ -7,7 +7,7 @@ import {
   boundedJsonSchema,
   flagCountsSchema,
   flagItemTypeSchema,
-  flagListItemSchema,
+  flaggedItemSchema,
   idSchema,
   postDetailSchema,
   postFlagResolutionSchema,
@@ -41,7 +41,7 @@ export const PostsQuery = PageQuery.extend({
   sort: postsSortSchema
     .optional()
     .describe(
-      '`pinned` when absent: pinned posts first, then newest published first, posts never published last. `publishedAt`: oldest published first, posts never published last. `createdAt`: oldest created first. `bookmarkedAt`: when the caller bookmarked the post, oldest first, posts they did not bookmark last. `flaggedAt`: when the oldest open flag was raised, oldest first, posts without one last; for a caller who does not hold `communities:moderate` on the community no post has one. Put `-` in front of any of the last four for the reverse order.',
+      '`pinned` when absent: pinned posts first, then newest published first, posts never published last. `publishedAt`: oldest published first, posts never published last. `createdAt`: oldest created first. `bookmarkedAt`: when the caller bookmarked the post, oldest first, posts they did not bookmark last. `flaggedAt`: when the oldest open flag was raised, oldest first, posts without one last; requires `communities:moderate` on the community, 403 otherwise. Put `-` in front of any of the last four for the reverse order.',
     ),
   spaceId: idSchema
     .optional()
@@ -77,24 +77,36 @@ export const PostsQuery = PageQuery.extend({
 export type PostsQuery = z.infer<typeof PostsQuery>;
 type _PostsQueryMatches = Matches<DomainPostsQuery, PostsQuery>;
 
-export const FlagListItem = flagListItemSchema;
-export type FlagListItem = z.infer<typeof FlagListItem>;
+export const FlaggedItem = flaggedItemSchema;
+export type FlaggedItem = z.infer<typeof FlaggedItem>;
 
-export const FlagsPage = paginated(FlagListItem).extend({
-  counts: flagCountsSchema.describe(
-    'How many posts, comments and messages of the community carry at least one open flag. `spaceId` narrows the figures; `type` and the page do not.',
-  ),
-});
+export const FlagsPage = paginated(FlaggedItem)
+  .extend({
+    total: z
+      .number()
+      .int()
+      .min(0)
+      .describe('How many flagged items match the filters, over every page.'),
+    counts: flagCountsSchema.describe(
+      'How many posts, comments and messages of the community carry at least one open flag, counted the same way as `total`. `spaceId` narrows the figures; `type`, `itemId` and the page do not.',
+    ),
+  })
+  .describe('One row per flagged item, with every open flag on it.');
 export type FlagsPage = z.infer<typeof FlagsPage>;
 
 export const FlagsQuery = PageQuery.extend({
   type: flagItemTypeSchema
     .optional()
-    .describe('Keeps the flags on one kind of item: `post`, `comment` or `message`.'),
+    .describe('Keeps one kind of flagged item: `post`, `comment` or `message`.'),
   spaceId: idSchema
     .optional()
     .describe(
-      'Keeps the flags on posts in this space and on comments on those posts. A message is in no space, so no message flag is kept.',
+      'Keeps the flagged posts in this space and the flagged comments on those posts. A message is in no space, so no message is kept.',
+    ),
+  itemId: idSchema
+    .optional()
+    .describe(
+      'Keeps one item: the post, comment or message with this id. An item without an open flag gives an empty page.',
     ),
 }).strict();
 export type FlagsQuery = z.infer<typeof FlagsQuery>;
@@ -111,6 +123,9 @@ const PostExtra = boundedJsonSchema(16 * 1024);
 
 export const CreatePost = z
   .object({
+    spaceId: idSchema.describe(
+      'The space of the community to post in. 404 when it is not a space of this community or the caller cannot open it.',
+    ),
     title: PostTitle,
     body: PostBody,
     topicId: idSchema

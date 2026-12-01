@@ -1032,6 +1032,12 @@ export const eventAttendeeSchema = z
       .describe(
         'The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.',
       ),
+    email: z
+      .string()
+      .nullable()
+      .describe(
+        "The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
+      ),
     avatarUrl: z
       .string()
       .nullable()

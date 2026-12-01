@@ -52,6 +52,19 @@ export const automationTools: Tool[] = [
       container.queries.automations.listAutomations(input, caller.actor),
   }),
   defineTool({
+    name: 'get_automation',
+    title: 'Get workflow',
+    description:
+      'One workflow by its id, in the shape of a list_automations row: its triggers, ordered actions, filter and enabled state. A webhook id is not found; use get_webhook. Needs automations:read.',
+    kind: 'read',
+    idempotent: true,
+    openWorld: false,
+    input: AutomationIdParam,
+    output: AutomationDetail,
+    call: ({ automationId }, { container, caller }) =>
+      container.queries.automations.getAutomation(automationId, caller.actor),
+  }),
+  defineTool({
     name: 'list_webhooks',
     title: 'List webhooks',
     description:
@@ -81,7 +94,7 @@ export const automationTools: Tool[] = [
     name: 'list_automation_runs',
     title: 'List workflow runs and webhook deliveries',
     description:
-      'Page through the runs of one workflow or the deliveries of one webhook, latest start first, each with its status, every action result and the trigger event as a webhook would receive it. Filter by status (running, completed or failed). Sort by startedAt, finishedAt or status, with - in front for descending. An unknown id gives an empty page. Needs automations:read.',
+      'Page through the runs of one workflow or the deliveries of one webhook, latest start first, each with its status, every action result and the trigger event as a webhook would receive it. Filter by status (running, completed or failed). Sort by startedAt, finishedAt or status, with - in front for descending. An unknown id gives an empty page. Runs of an event you may not read are left out; each event needs the permission a webhook on it needs, such as people:read for organization and identity events or access:read for entitlement events. Needs automations:read.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
@@ -91,10 +104,23 @@ export const automationTools: Tool[] = [
       container.queries.automations.listAutomationRuns(automationId, query, caller.actor),
   }),
   defineTool({
+    name: 'get_automation_run',
+    title: 'Get workflow run or webhook delivery',
+    description:
+      'One run of a workflow or delivery of a webhook by its run id, in the shape of a list_automation_runs row. Not found when the run does not exist or you may not read its event. Needs automations:read.',
+    kind: 'read',
+    idempotent: true,
+    openWorld: false,
+    input: AutomationRunParams,
+    output: AutomationRunDetail,
+    call: ({ runId }, { container, caller }) =>
+      container.queries.automations.getAutomationRun(runId, caller.actor),
+  }),
+  defineTool({
     name: 'create_automation',
     title: 'Create workflow',
     description:
-      'Create a workflow from triggers and ordered actions. Use list_automation_triggers and list_automation_actions for valid values. Returns the workflow as get_automation reads it.',
+      'Create a workflow from triggers and ordered actions. Use list_automation_triggers and list_automation_actions for valid values. Each event trigger needs the read permission a webhook on it needs. Returns the workflow as get_automation reads it.',
     kind: 'write',
     idempotent: false,
     openWorld: false,
@@ -124,15 +150,15 @@ export const automationTools: Tool[] = [
     name: 'rerun_automation_run',
     title: 'Re-run workflow or webhook run',
     description:
-      "Run a finished workflow or webhook run again with its original trigger event, using the automation's current actions. Emails and webhook deliveries are sent again. The new outcome replaces the run's previous one. A run still in progress can't be re-run. Returns the run as a list_automation_runs row reads it afterwards.",
+      "Run a finished workflow or webhook run again with its original trigger event, using the automation's current actions. Emails and webhook deliveries are sent again. The new outcome replaces the run's previous one. A run still in progress can't be re-run. Needs automations:write and the read permission of the run's event. Returns the run as get_automation_run reads it afterwards.",
     kind: 'write',
     idempotent: false,
     openWorld: true,
     input: AutomationRunParams,
     output: AutomationRunDetail,
-    call: async ({ automationId, runId }, { container, caller }) => {
-      await container.automations.rerun(automationId, runId, caller.actor);
-      return container.queries.automations.getAutomationRun(automationId, runId, caller.actor);
+    call: async ({ runId }, { container, caller }) => {
+      await container.automations.rerun(runId, caller.actor);
+      return container.queries.automations.getAutomationRun(runId, caller.actor);
     },
   }),
   defineTool({

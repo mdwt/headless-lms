@@ -90,7 +90,7 @@ export interface ContentAssetReader {
 export interface CommunityReader {
   lookupSpace(orgId: string, spaceId: string): Promise<SpaceAggregate | null>;
   lookupSpaces(orgId: string, communityId: string): Promise<SpaceAggregate[]>;
-  getDmSettings(communityId: string, actor: Actor): Promise<DmSettings | null>;
+  getDmSettings(orgId: string, communityId: string): Promise<DmSettings | null>;
 }
 
 export interface CommunityDigest {
@@ -130,6 +130,7 @@ export interface CourseManagementService {
   deleteCourse(id: string, actor: Actor): Promise<void>;
 
   lookupActivity(orgId: string, activityId: string): Promise<Activity | null>;
+  lessonPublished(orgId: string, activityId: string): Promise<boolean>;
   findActivityCourseStructure(
     activityId: string,
     actor: Actor,

@@ -61,6 +61,19 @@ describe('postsQueryAccess', () => {
       });
     }
   });
+  it('needs communities:moderate on the community to sort by flags, either way', () => {
+    for (const sort of ['flaggedAt', '-flaggedAt'] as const) {
+      expect(() => postsQueryAccess.listPosts(member, 'cmy_1', { ...page, sort })).toThrow(
+        ForbiddenError,
+      );
+      expect(postsQueryAccess.listPosts(moderator, 'cmy_1', { ...page, sort })).toMatchObject({
+        viewerId: 'ou_james',
+      });
+    }
+    expect(postsQueryAccess.listPosts(member, 'cmy_1', { ...page, sort: '-publishedAt' })).toEqual(
+      expect.objectContaining({ viewerId: 'ou_emma' }),
+    );
+  });
 });
 
 describe('flagsQueryAccess', () => {

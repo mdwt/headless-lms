@@ -444,6 +444,14 @@ function store(
   const roles = repo;
 
   const identity = {
+    displayNames: async (userIds: string[]) =>
+      Object.fromEntries(
+        userIds.flatMap((id) => {
+          const p = people.get(id);
+          const name = [p?.firstName, p?.lastName].filter(Boolean).join(' ');
+          return name ? [[id, name]] : [];
+        }),
+      ),
     getUserById: async (id: string) => people.get(id) ?? null,
     getUserByExternalId: async (id: string) =>
       [...people.values()].find((p) => p.externalId === id) ?? null,
@@ -709,6 +717,23 @@ beforeEach(async () => {
 });
 
 const HEADERS = { cookie: 'session=1' };
+
+describe('displayNames', () => {
+  it('names active org users and leaves out invited and unknown people', async () => {
+    const owner = await w.actor(s.sarah.orgUser.id);
+    await w.service.createInvite(
+      { email: 'ivy@example.com', firstName: 'Ivy', lastName: 'Moss', sendEmail: false },
+      owner,
+      s.sarah.person.id,
+    );
+    const ivy = w.findByEmail('ivy@example.com');
+
+    const names = await w.service.displayNames(ORG, [s.james.orgUser.id, ivy!.id, 'ou_missing']);
+
+    expect(Object.keys(names)).toEqual([s.james.orgUser.id]);
+    expect(names[s.james.orgUser.id]).toBeTruthy();
+  });
+});
 
 describe('provisionOrganization', () => {
   it('makes the creator an active org user holding the owner row', async () => {

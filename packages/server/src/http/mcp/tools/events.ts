@@ -102,7 +102,7 @@ export const eventTools: Tool[] = [
     name: 'list_event_attendees',
     title: 'List event attendees',
     description:
-      'Page through the people who can open an event now, through a grant to it or to a bundle that holds it, by grant date. Each attendee comes with their name, photo, grant date and source: self, automation or manual from the grant to the event itself, bundle for someone who attends only through a bundle. Add an attendee with grant_access and remove one with revoke_access. Needs events:read on the event.',
+      'Page through the people who can open an event now, through a grant to it or to a bundle that holds it, by grant date. Each attendee comes with their name, email, photo, grant date and source: self, automation or manual from the grant to the event itself, bundle for someone who attends only through a bundle. Add an attendee with grant_access and remove one with revoke_access. Needs events:read on the event.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
@@ -127,7 +127,7 @@ export const eventTools: Tool[] = [
   defineTool({
     name: 'add_event_file',
     title: 'Add file to event',
-    description: `Attach an uploaded file to the end of an event. Needs events:write on the event. Find file ids with list_media. The files of an event are on get_event. ${RETURNS}`,
+    description: `Attach an uploaded file to the end of an event. Needs events:write on the event. Find file ids with list_assets. The files of an event are on get_event. ${RETURNS}`,
     kind: 'write',
     idempotent: false,
     openWorld: false,

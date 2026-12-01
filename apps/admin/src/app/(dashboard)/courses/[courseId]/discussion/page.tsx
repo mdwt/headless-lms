@@ -75,7 +75,7 @@ export default async function CourseCommentsTab({
                 id={comment.id}
                 authorName={authorName(comment.author)}
                 authorImage={comment.author?.image ?? null}
-                flagged={(comment.flags?.length ?? 0) > 0}
+                flagged={comment.flags.length > 0}
                 removed={comment.status === "removed"}
                 actions={
                   <RowActions
@@ -83,7 +83,7 @@ export default async function CourseCommentsTab({
                     activityId={comment.activity?.id ?? null}
                     replyTo={comment.parentId ?? comment.id}
                     status={comment.status}
-                    flagged={(comment.flags?.length ?? 0) > 0}
+                    flagged={comment.flags.length > 0}
                   />
                 }
               >

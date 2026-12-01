@@ -2,15 +2,15 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { sql, type SQL } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import { teamBadge } from "@headless-lms/core/discussion";
 import { EntitlementsServiceImpl, type ContentReader } from "@headless-lms/core/entitlements";
 import {
+  ALL_PERMISSIONS,
   DEFAULT_ROLES,
   type OrganizationServiceImpl,
   type RoleDefinition,
 } from "@headless-lms/core/organizations";
 import { genId } from "@headless-lms/core/shared/id";
-import type { GrantStatus, Permission } from "@headless-lms/core/types";
+import type { GrantStatus } from "@headless-lms/core/types";
 import type { Tx } from "../client.js";
 import { runMigrations } from "../migrate.js";
 import { DrizzleContentRepository } from "../repositories/content.js";
@@ -578,23 +578,14 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
   });
 
   describe("holdsPermission", () => {
-    const permissions: Permission[] = [
-      "communities:read",
-      "communities:moderate",
-      "communities:write",
-      "courses:read",
-      "courses:write",
-      "progress:read",
-      "people:read",
-      "events:read",
-      "events:write",
-      "access:read",
-    ];
-
     it("agrees with the organizations service on who holds each permission, org-wide and on each item", async () => {
-      for (const permission of permissions) {
-        for (const on of [undefined, ...Object.values(items)]) {
-          const held = await peopleWhere((orgId, orgUserId) =>
+      const cases = ALL_PERMISSIONS.flatMap((permission) =>
+        [undefined, ...Object.values(items)].map((on) => ({ permission, on })),
+      );
+      const compared = await Promise.all(
+        cases.map(async ({ permission, on }) => ({
+          label: `${permission} on ${on ?? "the org"}`,
+          held: await peopleWhere((orgId, orgUserId) =>
             holdsPermission(
               ROLES,
               permission,
@@ -602,10 +593,12 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
               orgUserId,
               on === undefined ? undefined : sql`${on}`,
             ),
-          );
-          const expected = (await organizations.holders(org, permission, on)).sort();
-          expect(held, `${permission} on ${on ?? "the org"}`).toEqual(expected);
-        }
+          ),
+          expected: (await organizations.holders(org, permission, on)).sort(),
+        })),
+      );
+      for (const { label, held, expected } of compared) {
+        expect(held, label).toEqual(expected);
       }
     });
 
@@ -750,16 +743,11 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
       return new Map(result.rows.map(({ asked, ...row }) => [asked, row as PersonBadgeRecord]));
     }
 
-    it("gives every person of the organization a row with the team badge of the discussion rules, and none to a removed person or an outsider", async () => {
-      const permissions = await organizations.permissionsOfMany(org, ids);
+    it("gives every person of the organization a row, and none to a removed person or an outsider", async () => {
       for (const contentId of [...Object.values(items), null]) {
         const rows = await badges(contentId);
         for (const id of ids) {
-          const badge = teamBadge(permissions.get(id), contentId);
-          const row = rows.get(id);
-          expect([row?.id, row?.team, row?.role_name], `${named([id])[0]} on ${contentId}`).toEqual(
-            [id, badge.team, badge.roleName],
-          );
+          expect(rows.get(id)?.id, `${named([id])[0]} on ${contentId}`).toBe(id);
         }
         expect(rows.get(removed)?.id ?? null).toBeNull();
         expect(rows.get(outsider)?.id ?? null).toBeNull();

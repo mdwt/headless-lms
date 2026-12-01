@@ -87,7 +87,10 @@ export const ConfigureRequest = z.object({
 });
 export type ConfigureRequest = z.infer<typeof ConfigureRequest>;
 
-export const ConnectionActionParams = z.object({ integrationId: z.string(), actionId: z.string() });
+export const ConnectionActionParams = z.object({
+  integrationId: z.string().describe('The id of the connection.'),
+  actionId: z.string().describe('The id of one of the actions the connected integration declares.'),
+});
 export type ConnectionActionParams = z.infer<typeof ConnectionActionParams>;
 
 export const InvokeActionRequest = z.object({

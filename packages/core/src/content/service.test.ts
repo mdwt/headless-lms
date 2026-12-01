@@ -1791,7 +1791,6 @@ describe('permissions', () => {
       'deleteBundle',
       'addBundleItem',
       'removeBundleItem',
-      'getDmSettings',
       'createCommunity',
       'updateCommunity',
       'deleteCommunity',

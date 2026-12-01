@@ -36,6 +36,7 @@ function fakeRepo(over?: Partial<IdentityRepository>): IdentityRepository {
     findUserByExternalId: vi.fn().mockResolvedValue(null),
     findUserByEmail: vi.fn().mockResolvedValue(null),
     assetsInUse: vi.fn().mockResolvedValue([]),
+    findDisplayNames: vi.fn().mockResolvedValue({}),
     findProfile: vi.fn().mockResolvedValue(null),
     upsertProfile: vi.fn().mockImplementation((userId, patch) =>
       Promise.resolve({

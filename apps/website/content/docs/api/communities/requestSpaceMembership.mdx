@@ -15,7 +15,7 @@ _openapi:
           anyone else. Makes a `requested` placement for the caller in a
           `by_request` space, for a moderator to approve or decline, and emits
           `entitlement.space_member.created`. Returns the new placement as the
-          member list shows it. 404 when the space does not exist, or it is a
+          member list shows it. 404 when there is no such space, or it is a
           `by_invite` space the caller is not invited to. 409 when the space is
           not `by_request` or the caller already has a place in it.
 ---

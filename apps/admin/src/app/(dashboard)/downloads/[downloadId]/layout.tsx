@@ -20,7 +20,9 @@ export default async function DownloadLayout({
   const { permissions } = await requirePermission("downloads:read", downloadId);
   const [download, grantCount] = await Promise.all([
     found(serverApi.getDownload(downloadId)),
-    permissions.has("access:read") ? serverApi.activeGrantCount(downloadId) : undefined,
+    permissions.has("access:read") && permissions.has("people:read")
+      ? serverApi.activeGrantCount(downloadId)
+      : undefined,
   ]);
 
   return (

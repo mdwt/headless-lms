@@ -113,10 +113,13 @@ export class DiscussionServiceImpl implements DiscussionService {
     return this.content.lookupActivity(orgId, activityId);
   }
 
-  private async opensCourse(actor: Actor, courseId: string): Promise<boolean> {
+  private async opensLesson(actor: Actor, activity: Activity): Promise<boolean> {
+    if (actor.permissions.has('courses:read', activity.courseId)) {
+      return true;
+    }
     return (
-      actor.permissions.has('courses:read', courseId) ||
-      this.access.hasAccess(actor.orgId, actor.id, courseId)
+      (await this.content.lessonPublished(actor.orgId, activity.id)) &&
+      (await this.access.hasAccess(actor.orgId, actor.id, activity.courseId))
     );
   }
 
@@ -125,28 +128,30 @@ export class DiscussionServiceImpl implements DiscussionService {
     if (!activity) {
       throw new NotFoundError('Activity', activityId);
     }
-    if (!(await this.opensCourse(actor, activity.courseId))) {
+    if (!(await this.opensLesson(actor, activity))) {
       this.logger.warn('activity refused — no access', {
         orgId: actor.orgId,
         activityId,
         actorId: actor.id,
       });
-      throw new ForbiddenError('You cannot open this activity');
+      throw new NotFoundError('Activity', activityId);
     }
     return activity;
   }
 
   private async courseOpeners(
     orgId: string,
-    courseId: string,
+    activity: Activity,
     orgUserIds: string[],
   ): Promise<string[]> {
     if (orgUserIds.length === 0) {
       return [];
     }
-    const [people, permissions] = await Promise.all([
+    const courseId = activity.courseId;
+    const [people, permissions, published] = await Promise.all([
       this.orgUsers.getOrgUsersByIds(orgId, orgUserIds),
       this.badgesOf(orgId, orgUserIds),
+      this.content.lessonPublished(orgId, activity.id),
     ]);
     const existing = new Set(people.map((person) => person.id));
     const opens = await Promise.all(
@@ -156,7 +161,7 @@ export class DiscussionServiceImpl implements DiscussionService {
         }
         return (
           (permissions.get(orgUserId)?.has('courses:read', courseId) ?? false) ||
-          this.access.hasAccess(orgId, orgUserId, courseId)
+          (published && this.access.hasAccess(orgId, orgUserId, courseId))
         );
       }),
     );
@@ -179,7 +184,7 @@ export class DiscussionServiceImpl implements DiscussionService {
       return post ? this.spaceOpeners(orgId, post.spaceId, orgUserIds) : [];
     }
     const activity = await this.activityOf(orgId, this.activityIdOf(comment));
-    return activity ? this.courseOpeners(orgId, activity.courseId, orgUserIds) : [];
+    return activity ? this.courseOpeners(orgId, activity, orgUserIds) : [];
   }
 
   commenterIds(
@@ -250,7 +255,7 @@ export class DiscussionServiceImpl implements DiscussionService {
       createdAt: new Date(),
       updatedAt: new Date(),
     };
-    const mentioned = await this.courseOpeners(orgId, activity.courseId, mentionTokens(body));
+    const mentioned = await this.courseOpeners(orgId, activity, mentionTokens(body));
     const saved = await this.uow.run(async (scope) => {
       const row = await scope.discussion.insertComment(orgId, comment);
       await scope.discussion.syncMentions(orgId, 'comment', row.id, mentioned, comment.createdAt);
@@ -354,21 +359,37 @@ export class DiscussionServiceImpl implements DiscussionService {
   private async whereOf(comment: Comment, actor: Actor): Promise<Where> {
     if (comment.postId) {
       const { post, space } = await this.postOfComment(actor, comment.id, comment.postId);
-      return { kind: 'post', communityId: post.communityId, post, space };
+      return this.readable(comment, actor, {
+        kind: 'post',
+        communityId: post.communityId,
+        post,
+        space,
+      });
     }
     const activity = await this.activityOf(actor.orgId, this.activityIdOf(comment));
     if (!activity) {
       throw new NotFoundError('Comment', comment.id);
     }
-    if (!(await this.opensCourse(actor, activity.courseId))) {
+    if (!(await this.opensLesson(actor, activity))) {
       this.logger.warn('comment refused — no access', {
         orgId: actor.orgId,
         commentId: comment.id,
         actorId: actor.id,
       });
-      throw new ForbiddenError('You cannot open this activity');
+      throw new NotFoundError('Comment', comment.id);
     }
-    return { kind: 'course', courseId: activity.courseId, activity };
+    return this.readable(comment, actor, { kind: 'course', courseId: activity.courseId, activity });
+  }
+
+  private readable(comment: Comment, actor: Actor, where: Where): Where {
+    if (
+      comment.status === 'pending' &&
+      comment.orgUserId !== actor.id &&
+      !this.moderates(actor, where)
+    ) {
+      throw new NotFoundError('Comment', comment.id);
+    }
+    return where;
   }
 
   private moderates(actor: Actor, where: Where): boolean {

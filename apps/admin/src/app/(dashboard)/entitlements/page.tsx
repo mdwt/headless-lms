@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+
 import { requirePermission } from "@/lib/auth/server-permissions";
 import { serverApi } from "@/lib/api/server";
 import { parseListParams } from "@/lib/table/parse-list-params";
@@ -11,6 +13,7 @@ export default async function EntitlementsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { permissions } = await requirePermission("access:read");
+  if (!permissions.has("people:read")) notFound();
   const canGrant = permissions.has("access:write") && permissions.has("people:read");
   const sp = await searchParams;
   const params = parseListParams(sp, {

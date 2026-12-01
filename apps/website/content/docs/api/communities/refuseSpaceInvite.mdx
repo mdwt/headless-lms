@@ -13,8 +13,8 @@ _openapi:
     contents:
       - content: For a member of the community who does not open every space; 403 for
           anyone else. Deletes the caller's `invited` placement and emits
-          `entitlement.space_member.deleted`. Returns nothing. 404 when the
-          space does not exist, or it is a `by_invite` space the caller has no
+          `entitlement.space_member.deleted`. Returns nothing. 404 when there is
+          no such space, or it is a `by_invite` space the caller has no
           placement in. 409 when the caller has no open invitation or is already
           a member.
 ---

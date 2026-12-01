@@ -169,7 +169,7 @@ const cases: ToolCase[] = [
     returns: undefined,
   },
   {
-    tool: 'list_media',
+    tool: 'list_assets',
     args: { kind: 'video' },
     service: 'queries.assets.listAssets',
     expected: [{ page: 1, pageSize: 20, kind: 'video' }, OWNER],
@@ -240,7 +240,7 @@ describe('download, bundle and media tools', () => {
       ['add_bundle_item', 'write', false, false],
       ['remove_bundle_item', 'destructive', true, false],
       ['delete_bundle', 'destructive', true, false],
-      ['list_media', 'read', true, false],
+      ['list_assets', 'read', true, false],
     ]);
   });
 
