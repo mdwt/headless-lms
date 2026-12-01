@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import {
   chatSchema,
-  commentReportSchema,
+  commentFlagSchema,
   commentSchema,
   idSchema,
   messageFlagSchema,
@@ -41,7 +41,7 @@ const publicComment = commentSchema
   })
   .strip();
 
-const reportedComment = commentReportSchema.extend({ communityId: idSchema.nullable() });
+const reportedComment = commentFlagSchema.extend({ communityId: idSchema.nullable() });
 const publicCommentReport = reportedComment
   .pick({
     id: true,

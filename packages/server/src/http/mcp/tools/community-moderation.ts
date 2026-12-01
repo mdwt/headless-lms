@@ -1,6 +1,5 @@
 import {
   CommunityChatParam,
-  CommunityCommentParam,
   CommunityIdParam,
   CommunityMessageParam,
   CommunityPostParam,
@@ -91,40 +90,6 @@ export const communityModerationTools: Tool[] = [
     input: CommunityPostParam,
     call: ({ communityId, postId }, { container, caller }) =>
       container.posts.restore(postId, communityId, caller.actor),
-  }),
-  defineTool({
-    name: 'dismiss_post_comment_flags',
-    title: 'Dismiss post comment flags',
-    description: 'Close every open flag on a comment on a post and leave it up.',
-    kind: 'write',
-    idempotent: true,
-    openWorld: false,
-    input: CommunityCommentParam,
-    call: ({ communityId, commentId }, { container, caller }) =>
-      container.discussion.resolveReports(commentId, { communityId }, caller.actor),
-  }),
-  defineTool({
-    name: 'remove_post_comment',
-    title: 'Remove post comment',
-    description:
-      'Hide a comment on a post and resolve its open flags as removed. restore_post_comment brings it back.',
-    kind: 'destructive',
-    idempotent: true,
-    openWorld: false,
-    input: CommunityCommentParam,
-    call: ({ communityId, commentId }, { container, caller }) =>
-      container.discussion.remove(commentId, { communityId }, caller.actor),
-  }),
-  defineTool({
-    name: 'restore_post_comment',
-    title: 'Restore post comment',
-    description: 'Publish a removed comment on a post again.',
-    kind: 'write',
-    idempotent: true,
-    openWorld: false,
-    input: CommunityCommentParam,
-    call: ({ communityId, commentId }, { container, caller }) =>
-      container.discussion.restore(commentId, { communityId }, caller.actor),
   }),
   defineTool({
     name: 'dismiss_message_flags',

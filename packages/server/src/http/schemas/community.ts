@@ -62,7 +62,6 @@ export const SpaceIdParam = z.object({ spaceId: z.string() });
 export const SpaceLinkParam = CommunitySpaceParam.extend({ linkId: z.string() });
 export const SpaceMemberParam = CommunitySpaceParam.extend({ orgUserId: z.string() });
 export const CommunityPostParam = z.object({ communityId: z.string(), postId: z.string() });
-export const CommunityCommentParam = z.object({ communityId: z.string(), commentId: z.string() });
 export const CommunityMessageParam = z.object({ communityId: z.string(), messageId: z.string() });
 export const CommunityChatParam = z.object({ communityId: z.string(), chatId: z.string() });
 

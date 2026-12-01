@@ -76,7 +76,7 @@ export type CommentReaction = z.output<typeof commentReactionSchema>;
 export const commentFlagResolutionSchema = z.enum(['dismissed', 'removed']);
 export type CommentFlagResolution = z.infer<typeof commentFlagResolutionSchema>;
 
-export const commentReportSchema = z
+export const commentFlagSchema = z
   .object({
     id: idSchema,
     orgId: idSchema,
@@ -90,8 +90,8 @@ export const commentReportSchema = z
     updatedAt: z.coerce.date(),
   })
   .strict();
-export type CommentReport = z.output<typeof commentReportSchema>;
-export type CommentReportInput = z.input<typeof commentReportSchema>;
+export type CommentFlag = z.output<typeof commentFlagSchema>;
+export type CommentFlagInput = z.input<typeof commentFlagSchema>;
 
 export const mentionItemTypeSchema = z.enum(['post', 'comment', 'message']);
 export type MentionItemType = z.infer<typeof mentionItemTypeSchema>;
@@ -115,68 +115,146 @@ export const mentionViewSchema = z
   .strict();
 export type MentionView = z.output<typeof mentionViewSchema>;
 
+export const flagViewSchema = z
+  .object({
+    id: idSchema.describe('The flag id.'),
+    reporter: commentAuthorSchema.describe('The person who raised the flag.'),
+    reason: z
+      .string()
+      .describe('What the person wrote when they raised it. Empty when they gave none.'),
+    createdAt: z.coerce.date().describe('When the flag was raised.'),
+  })
+  .strict();
+export type FlagView = z.output<typeof flagViewSchema>;
+
+export const commentActivitySchema = z
+  .object({
+    id: idSchema.describe('The activity id.'),
+    title: z.string().describe("The activity's title. Empty when it has none."),
+    courseId: idSchema.describe('The course the activity is in.'),
+    courseTitle: z.string().describe("That course's title."),
+  })
+  .strict();
+export type CommentActivity = z.output<typeof commentActivitySchema>;
+
+export const commentPostSchema = z
+  .object({
+    id: idSchema.describe('The post id.'),
+    title: z.string().describe("The post's title."),
+    spaceId: idSchema.describe('The space the post is in.'),
+    communityId: idSchema.describe('The community that space belongs to.'),
+  })
+  .strict();
+export type CommentPost = z.output<typeof commentPostSchema>;
+
 export const commentViewSchema = z
   .object({
-    id: idSchema,
-    activityId: idSchema.nullable(),
-    postId: idSchema.nullable(),
-    communityId: idSchema.nullable(),
-    parentId: idSchema.nullable(),
-    author: commentAuthorSchema,
-    body: z.string().nullable(),
-    status: commentStatusSchema,
-    removedBy: commentAuthorSchema.nullable(),
-    reactions: reactionCountsSchema,
-    viewerReaction: reactionEmojiSchema.optional(),
-    mentions: z.array(mentionViewSchema),
-    createdAt: z.coerce.date(),
-    updatedAt: z.coerce.date(),
+    id: idSchema.describe('The comment id.'),
+    parentId: idSchema
+      .nullable()
+      .describe(
+        'The top-level comment this one replies to. Null for a top-level comment. Replies nest one level.',
+      ),
+    activity: commentActivitySchema
+      .nullable()
+      .describe('The activity the comment is on, with its course. Null for a comment on a post.'),
+    post: commentPostSchema
+      .nullable()
+      .describe(
+        'The post the comment is on, with its space and community. Null for a comment on an activity.',
+      ),
+    author: commentAuthorSchema.describe(
+      "The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.",
+    ),
+    authorEmail: emailSchema
+      .nullable()
+      .describe(
+        "The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.",
+      ),
+    body: z
+      .string()
+      .nullable()
+      .describe(
+        'The text. Null for a removed comment, unless the caller moderates where the comment is.',
+      ),
+    status: commentStatusSchema.describe(
+      '`pending`: awaiting review, served to its author and to moderators only. `published`: served to everyone who can read where it is. `removed`: taken down; served without its body.',
+    ),
+    removedBy: commentAuthorSchema
+      .nullable()
+      .describe(
+        'Who removed it, the author or a moderator. Null unless the comment is removed, and when that person has left the organization.',
+      ),
+    reactions: reactionCountsSchema.describe(
+      'How many people reacted with each emoji; an emoji nobody used is absent. Empty when reactions are off where the comment is, and for a removed comment.',
+    ),
+    viewerReaction: reactionEmojiSchema
+      .nullable()
+      .describe(
+        "The caller's own reaction. Null when they have none, when reactions are off, and for a removed comment.",
+      ),
+    mentions: z
+      .array(mentionViewSchema)
+      .describe(
+        'The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment.',
+      ),
+    flags: z
+      .array(flagViewSchema)
+      .nullable()
+      .describe(
+        'The open flags on the comment, oldest first, for a caller who moderates where the comment is. Null for everyone else.',
+      ),
+    createdAt: z.coerce.date().describe('When it was written.'),
+    updatedAt: z.coerce.date().describe('When it last changed.'),
   })
   .strict();
 export type CommentView = z.output<typeof commentViewSchema>;
 
-export const commentReportSummarySchema = z
+export const commentCountsSchema = z
   .object({
-    reporter: commentAuthorSchema,
-    reason: z.string(),
-    createdAt: z.coerce.date(),
+    pending: z.number().int().min(0).describe('Comments awaiting review.'),
+    published: z.number().int().min(0).describe('Published comments.'),
+    removed: z.number().int().min(0).describe('Removed comments.'),
+    flagged: z.number().int().min(0).describe('Comments with at least one open flag.'),
   })
   .strict();
-export type CommentReportSummary = z.output<typeof commentReportSummarySchema>;
+export type CommentCounts = z.infer<typeof commentCountsSchema>;
 
-export const commentListItemSchema = z
-  .object({
-    id: idSchema,
-    parentId: idSchema.nullable(),
-    activityId: idSchema,
-    activityTitle: z.string(),
-    courseId: idSchema,
-    body: z.string(),
-    status: commentStatusSchema,
-    author: commentAuthorSchema,
-    authorEmail: emailSchema.nullable(),
-    removedBy: idSchema.nullable(),
-    reports: z.array(commentReportSummarySchema),
-    createdAt: z.coerce.date(),
-    updatedAt: z.coerce.date(),
-  })
-  .strict();
-export type CommentListItem = z.output<typeof commentListItemSchema>;
+export const commentsSortSchema = z.enum([
+  'createdAt',
+  '-createdAt',
+  'updatedAt',
+  '-updatedAt',
+  'status',
+  '-status',
+  'title',
+  '-title',
+]);
+export type CommentsSort = z.infer<typeof commentsSortSchema>;
 
 export const listCommentsQuerySchema = z
   .object({
     page: z.number().int().min(1),
     pageSize: z.number().int().min(1),
     search: z.string().optional(),
-    sort: z.string().optional(),
+    sort: commentsSortSchema.optional(),
     status: commentStatusSchema.optional(),
-    reported: z.boolean().optional(),
+    flagged: z.boolean().optional(),
     courseId: idSchema.optional(),
+    communityId: idSchema.optional(),
     activityId: idSchema.optional(),
     orgUserId: idSchema.optional(),
   })
   .strict();
 export type ListCommentsQuery = z.infer<typeof listCommentsQuerySchema>;
+
+export const commentThreadsQuerySchema = z
+  .object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+  })
+  .strict();
+export type CommentThreadsQuery = z.infer<typeof commentThreadsQuerySchema>;
 
 export const subscriptionItemTypeSchema = z.enum(['post', 'space', 'chat']);
 export type SubscriptionItemType = z.infer<typeof subscriptionItemTypeSchema>;
@@ -258,7 +336,7 @@ export const postViewSchema = postSchema
   .strict();
 export type PostView = z.output<typeof postViewSchema>;
 
-export const flaggedCommentSchema = commentReportSchema
+export const flaggedCommentSchema = commentFlagSchema
   .extend({
     comment: z
       .object({
@@ -274,7 +352,7 @@ export const flaggedCommentSchema = commentReportSchema
   .strict();
 export type FlaggedComment = z.output<typeof flaggedCommentSchema>;
 
-export const flaggedCommentViewSchema = commentReportSchema
+export const flaggedCommentViewSchema = commentFlagSchema
   .extend({
     comment: flaggedCommentSchema.shape.comment.extend({ author: commentAuthorSchema }).strict(),
   })

@@ -4,7 +4,6 @@ import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod
 import type { Container } from '../../../app/container.js';
 import { registerAuth } from '../../plugins/auth.js';
 import { errorHandler } from '../../plugins/error-handler.js';
-import { memberCommentsRoutes } from './comments.js';
 import { memberPostRoutes } from './posts.js';
 import { memberChatRoutes } from './chats.js';
 import { mcpEndpoints } from '../../../app/mcp-endpoints.js';
@@ -17,48 +16,6 @@ const ORG_USER = { id: 'ou_mod', orgId: ORG.id, userId: 'usr_1' };
 const ACTOR = actorWith({ id: ORG_USER.id, orgId: ORG.id });
 let orgUser: typeof ORG_USER | null = ORG_USER;
 const calls: { method: string; args: unknown[] }[] = [];
-
-const AT = '2026-10-29T12:00:00.000Z';
-const COMMENT = {
-  id: 'cmt_1',
-  orgId: ORG.id,
-  activityId: 'act_1',
-  postId: null,
-  communityId: null,
-  parentId: null,
-  orgUserId: 'ou_sarah',
-  body: 'Hi',
-  status: 'published',
-  removedBy: null,
-  createdAt: AT,
-  updatedAt: AT,
-};
-const COMMENT_VIEW = {
-  id: 'cmt_1',
-  activityId: 'act_1',
-  postId: null,
-  communityId: null,
-  parentId: null,
-  author: {
-    id: 'ou_sarah',
-    firstName: 'Sarah',
-    lastName: null,
-    displayName: null,
-    headline: null,
-    image: null,
-    imageAssetId: null,
-    imageUrl: null,
-    team: false,
-    roleName: null,
-  },
-  body: 'Hi',
-  status: 'published',
-  removedBy: null,
-  reactions: {},
-  mentions: [],
-  createdAt: AT,
-  updatedAt: AT,
-};
 
 function record(method: string, result: unknown) {
   return async (...args: unknown[]) => {
@@ -86,11 +43,6 @@ const container = {
     resolveCaller: async () => resolvedCaller(ORG, { id: 'usr_1' }, orgUser, ACTOR),
   },
   identity: { getUserByExternalId: async () => ({ id: 'usr_1' }) },
-  discussion: {
-    resolveReports: record('resolveReports', undefined),
-    restore: record('restoreComment', COMMENT_VIEW),
-    approve: record('approveComment', COMMENT),
-  },
   chats: { messageQueue: record('messageQueue', { entries: [] }) },
   posts: {
     spaceFeed: record('spaceFeed', { rows: [], total: 0, page: 1, pageSize: 5 }),
@@ -124,7 +76,6 @@ beforeAll(async () => {
   app.setSerializerCompiler(serializerCompiler);
   app.setErrorHandler(errorHandler);
   registerAuth(app, container);
-  await memberCommentsRoutes(app, container);
   await memberPostRoutes(app, container);
   await memberChatRoutes(app, container);
   await app.ready();
@@ -138,32 +89,7 @@ function last(method: string) {
   return calls.filter((call) => call.method === method).at(-1)?.args;
 }
 
-describe('member post and comment routes', () => {
-  it('lets a member route dismiss the flags on a comment', async () => {
-    const res = await app.inject({
-      method: 'POST',
-      url: '/api/member/comments/cmt_1/flags/resolve',
-      payload: { resolution: 'dismissed' },
-    });
-    expect(res.statusCode).toBe(204);
-    expect(last('resolveReports')).toEqual(['cmt_1', 'any', ACTOR]);
-  });
-
-  it('restores and approves a comment from the member app', async () => {
-    const restored = await app.inject({
-      method: 'POST',
-      url: '/api/member/comments/cmt_1/restore',
-    });
-    const approved = await app.inject({
-      method: 'POST',
-      url: '/api/member/comments/cmt_1/approve',
-    });
-    expect([restored.statusCode, approved.statusCode]).toEqual([200, 200]);
-    expect(restored.json()).toMatchObject({ id: 'cmt_1', author: { team: false, roleName: null } });
-    expect(last('restoreComment')).toEqual(['cmt_1', 'any', ACTOR]);
-    expect(last('approveComment')).toEqual(['cmt_1', ACTOR]);
-  });
-
+describe('member post routes', () => {
   it('passes the community of the path to the space feed', async () => {
     const feed = await app.inject({
       method: 'GET',

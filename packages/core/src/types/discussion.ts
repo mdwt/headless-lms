@@ -41,11 +41,29 @@ export type {
   CommentSettings,
   CommentsConfig,
   CommentView,
-  CommentReportSummary,
-  CommentListItem,
+  CommentActivity,
+  CommentPost,
+  CommentCounts,
+  CommentsSort,
+  CommentThreadsQuery,
+  FlagView,
   ListCommentsQuery,
 } from './schemas/discussion.js';
-import type { CommentStatus } from './schemas/discussion.js';
+import type {
+  CommentCounts,
+  CommentsConfig,
+  CommentStatus,
+  CommentView,
+} from './schemas/discussion.js';
+import type { Page } from './shared.js';
+
+export interface ActivityCommentsPage extends Page<CommentView> {
+  config: CommentsConfig;
+}
+
+export interface CommentsPage extends Page<CommentView> {
+  counts: CommentCounts;
+}
 
 export interface Comment {
   readonly id: string;
@@ -75,7 +93,7 @@ export interface CommentAuthor {
   roleName: string | null;
 }
 
-export interface CommentReport {
+export interface CommentFlag {
   readonly id: string;
   readonly orgId: string;
   readonly commentId: string;

@@ -39,20 +39,6 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
     ]);
   }
 
-  async function comment(
-    activityId: string,
-    body: string,
-    status: "pending" | "published" | "removed",
-  ): Promise<string> {
-    const id = genId("comment");
-    await pool.query(
-      `insert into comments (org_id, id, activity_id, org_user_id, body, status, removed_by)
-       values ($1, $2, $3, $4, $5, $6, $7)`,
-      [org, id, activityId, people.emma, body, status, status === "removed" ? people.oliver : null],
-    );
-    return id;
-  }
-
   async function post(spaceId: string, status: "pending" | "published"): Promise<string> {
     const id = genId("post");
     await pool.query(
@@ -195,80 +181,6 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
         await client.query("rollback");
         client.release();
       }
-    });
-  });
-
-  describe("comment counts", () => {
-    beforeAll(async () => {
-      await comment(lessons[0]!, "How wet should the clay be?", "pending");
-      await comment(lessons[0]!, "Centering tips please", "published");
-      const flagged = await comment(lessons[0]!, "Buy cheap clay here", "published");
-      await comment(lessons[1]!, "Trimming question", "removed");
-      await pool.query(
-        "insert into comment_flags (org_id, id, comment_id, org_user_id, reason) values ($1, $2, $3, $4, 'spam')",
-        [org, genId("commentReport"), flagged, people.oliver],
-      );
-    });
-
-    async function lessonTitles(courseIds?: string[]) {
-      const found = await content.listActivities(org, courseIds ? { courseIds } : {}, ["title"]);
-      return Object.fromEntries(
-        found.map((activity) => [
-          activity.id,
-          String((activity.settings as { title?: string }).title ?? ""),
-        ]),
-      );
-    }
-
-    it("count every status and the reported comments in scope, whatever status and reported are", async () => {
-      const page = await discussion.listComments(
-        org,
-        {
-          page: 1,
-          pageSize: 20,
-          courseId: course,
-          status: "removed",
-        },
-        await lessonTitles([course]),
-      );
-      expect(page.total).toBe(1);
-      expect(page.counts).toEqual({ pending: 1, published: 2, removed: 1, reported: 1 });
-      const reported = await discussion.listComments(
-        org,
-        {
-          page: 1,
-          pageSize: 20,
-          courseId: course,
-          reported: true,
-        },
-        await lessonTitles([course]),
-      );
-      expect(reported.total).toBe(1);
-      expect(reported.counts).toEqual(page.counts);
-    });
-
-    it("count only what the search and the lesson match", async () => {
-      const searched = await discussion.listComments(
-        org,
-        {
-          page: 1,
-          pageSize: 20,
-          courseId: course,
-          search: "clay",
-        },
-        await lessonTitles([course]),
-      );
-      expect(searched.counts).toEqual({ pending: 1, published: 1, removed: 0, reported: 1 });
-      const lesson = await discussion.listComments(
-        org,
-        {
-          page: 1,
-          pageSize: 20,
-          activityId: lessons[1]!,
-        },
-        await lessonTitles(),
-      );
-      expect(lesson.counts).toEqual({ pending: 0, published: 0, removed: 1, reported: 0 });
     });
   });
 

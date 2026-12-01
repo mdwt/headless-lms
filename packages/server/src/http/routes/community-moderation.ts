@@ -5,9 +5,7 @@ import type { Container } from '../../app/container.js';
 import { resolveActor } from '../scope.js';
 import {
   Chat,
-  CommentView,
   CommunityChatParam,
-  CommunityCommentParam,
   CommunityIdParam,
   CommunityMembersPage,
   CommunityMembersQuery,
@@ -17,7 +15,6 @@ import {
   OrgUserBody,
   PageQuery,
   PostView,
-  ResolveCommentFlags,
   ResolveMessageFlags,
   ResolvePostFlags,
   SpaceMember,
@@ -324,71 +321,6 @@ export async function communityModerationRoutes(
         req.params.postId,
         req.body.resolution,
         req.params.communityId,
-        actor,
-      );
-      return reply.code(204).send();
-    },
-  });
-
-  r.route({
-    method: 'POST',
-    url: '/api/communities/:communityId/comments/:commentId/remove',
-    schema: {
-      operationId: 'removeCommunityComment',
-      tags,
-      summary: 'Remove a comment on a post',
-      description: `The author can remove their own comment; anyone else needs \`communities:moderate\` on the community. Hides the comment; removing someone else's comment resolves its open flags as \`removed\`. Removing a removed comment returns it unchanged.`,
-      params: CommunityCommentParam,
-      response: { 200: CommentView, ...refusals(403, 404) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return container.discussion.remove(
-        req.params.commentId,
-        { communityId: req.params.communityId },
-        actor,
-      );
-    },
-  });
-
-  r.route({
-    method: 'POST',
-    url: '/api/communities/:communityId/comments/:commentId/restore',
-    schema: {
-      operationId: 'restoreCommunityComment',
-      tags,
-      summary: 'Restore a removed comment on a post',
-      description: `Requires one of \`courses:moderate\`, \`communities:moderate\`. Publishes the comment again. Restoring a comment that is not removed returns it unchanged.`,
-      params: CommunityCommentParam,
-      response: { 200: CommentView, ...refusals(403, 404) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return container.discussion.restore(
-        req.params.commentId,
-        { communityId: req.params.communityId },
-        actor,
-      );
-    },
-  });
-
-  r.route({
-    method: 'POST',
-    url: '/api/communities/:communityId/comments/:commentId/flags/resolve',
-    schema: {
-      operationId: 'resolveCommunityCommentFlags',
-      tags,
-      summary: 'Dismiss the open flags on a comment',
-      description: `Requires one of \`courses:moderate\`, \`communities:moderate\`. Closes every open flag on the comment and leaves it up.`,
-      params: CommunityCommentParam,
-      body: ResolveCommentFlags,
-      response: { 204: z.void(), ...refusals(403, 404) },
-    },
-    handler: async (req, reply) => {
-      const actor = await resolveActor(container, req);
-      await container.discussion.resolveReports(
-        req.params.commentId,
-        { communityId: req.params.communityId },
         actor,
       );
       return reply.code(204).send();

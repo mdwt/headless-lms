@@ -5,6 +5,6 @@ export type {
   CommentAuthor,
   CommentStatus,
   CommentReaction,
-  CommentReport,
+  CommentFlag,
   CommentSettings,
 } from '../types/index.js';

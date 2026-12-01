@@ -7,7 +7,6 @@ import type { FastifyInstance } from 'fastify';
 import type { Container } from '../../../app/container.js';
 import { memberAssetsRoutes } from './assets.js';
 import { memberChatRoutes } from './chats.js';
-import { memberCommentsRoutes } from './comments.js';
 import { memberCommunityRoutes } from './community.js';
 import { memberCoursesRoutes } from './courses.js';
 import { memberDownloadsRoutes } from './downloads.js';
@@ -28,7 +27,6 @@ export async function memberRoutes(app: FastifyInstance, container: Container): 
   await memberChatRoutes(app, container);
   await memberCoursesRoutes(app, container);
   await memberProgressRoutes(app, container);
-  await memberCommentsRoutes(app, container);
   await memberAssetsRoutes(app, container);
   await memberDownloadsRoutes(app, container);
   await memberEventsRoutes(app, container);

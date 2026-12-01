@@ -15,7 +15,7 @@ export { SubscriptionServiceImpl, activeSubscription } from './subscriptions.js'
 export { authorName, authorView } from './authors.js';
 export { isTeam, skipsReview, teamBadge, NO_BADGE } from './rules.js';
 export type { ReviewedItem, TeamBadge } from './rules.js';
-export { mentionTokens, nameMentions } from './mentions.js';
+export { UNNAMED, mentionTokens, nameMentions } from './mentions.js';
 export { DiscussionItemTitles } from './titles.js';
 export { discussionEvents } from './events.js';
 export {
@@ -29,13 +29,8 @@ export type {
   DiscussionRepository,
   DiscussionUnitOfWork,
   DiscussionWriteScope,
-  ActivityComments,
   Actor,
   AuthorProfileReader,
-  CommentReactions,
-  CommentCounts,
-  CommentsPage,
-  CommentWithin,
   ContentAccessReader,
   PostCommentInput,
   AuthorPermissionReader,
@@ -51,7 +46,6 @@ export type {
   ItemTitle,
   ItemTitles,
   PageQuery,
-  PostThreadsQuery,
   BookmarkQuery,
   PostReactions,
   MessageReactions,
@@ -85,17 +79,25 @@ export type {
   CommentAuthor,
   CommentStatus,
   CommentReaction,
-  CommentReport,
+  CommentFlag,
   CommentSettings,
 } from './model.js';
 export type {
+  ActivityCommentsPage,
+  CommentActivity,
+  CommentCounts,
+  CommentPost,
   CommentsConfig,
+  CommentsPage,
+  CommentsSort,
+  CommentThreadsQuery,
   CommentView,
-  CommentReportSummary,
-  CommentListItem,
+  FlagView,
   ListCommentsQuery,
   ReactionCounts,
   ReactionEmoji,
 } from './types.js';
+export { commentsQueryAccess } from './queries/comments.js';
+export type { CommentsQueries, CommentsScope, PermissionReach } from './queries/comments.js';
 export type { DiscussionEvent } from './events.js';
 export type { ChatLiveEvent, ChatUnreadSummary, LiveMessage } from '../types/index.js';
