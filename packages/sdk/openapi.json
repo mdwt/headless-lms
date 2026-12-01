@@ -23650,7 +23650,7 @@
         "tags": [
           "Content"
         ],
-        "description": "Requires `downloads:write` on the download (403 otherwise). Sets the name the download shows the file under; null shows the filename again. Emits `content.download.asset.renamed`. Returns the download with its files, as `getDownload` reads it. 404 when the download does not exist.",
+        "description": "Requires `downloads:write` on the download (403 otherwise). Sets the name the download shows the file under; null shows the filename again. Emits `content.download.asset.renamed`. Returns the download with its files, as `getDownload` reads it. 404 when the download does not exist or the file is not in it.",
         "requestBody": {
           "required": true,
           "content": {
@@ -24004,7 +24004,7 @@
         "tags": [
           "Content"
         ],
-        "description": "Requires `downloads:write` on the download (403 otherwise). Takes the file out of the download; the library file itself is kept. Emits `content.download.asset.removed`. Returns the download with its files, as `getDownload` reads it. 404 when the download does not exist.",
+        "description": "Requires `downloads:write` on the download (403 otherwise). Takes the file out of the download; the library file itself is kept. Emits `content.download.asset.removed`. Returns the download with its files, as `getDownload` reads it. 404 when the download does not exist or the file is not in it.",
         "parameters": [
           {
             "schema": {

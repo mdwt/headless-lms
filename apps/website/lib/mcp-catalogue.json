@@ -4141,7 +4141,7 @@
     {
       "name": "dismiss_message_flags",
       "title": "Dismiss message flags",
-      "description": "Resolve every open flag on a chat message as dismissed and leave the message up. Needs communities:moderate on the message's community. Returns the message as the chats read it afterwards, with its open flags.",
+      "description": "Resolve every open flag on a chat message as dismissed and leave the message up. Needs communities:moderate on the message's community. Returns the message as it reads afterwards, which a moderator can read without being in the chat; its flags list is empty.",
       "group": "Community moderation",
       "kind": "write",
       "idempotent": true,
