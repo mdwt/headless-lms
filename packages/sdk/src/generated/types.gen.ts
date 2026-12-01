@@ -11226,7 +11226,7 @@ export type GetEventCalendarError = GetEventCalendarErrors[keyof GetEventCalenda
 
 export type GetEventCalendarResponses = {
   /**
-   * `text/calendar`, one VEVENT
+   * An iCalendar file with one VEVENT
    */
   200: string;
 };

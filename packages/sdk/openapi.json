@@ -27056,12 +27056,12 @@
         ],
         "responses": {
           "200": {
-            "description": "`text/calendar`, one VEVENT",
+            "description": "An iCalendar file with one VEVENT",
             "content": {
-              "application/json": {
+              "text/calendar": {
                 "schema": {
                   "type": "string",
-                  "description": "`text/calendar`, one VEVENT"
+                  "description": "An iCalendar file with one VEVENT"
                 }
               }
             }

@@ -72,7 +72,12 @@ export async function eventsRoutes(app: FastifyInstance, container: Container): 
       description: `Needs no permission. ${SEES} Returns an iCalendar file with one VEVENT: the title, the start and end, and the address of the event page when the organization has an app that serves events. The venue and the meeting link are included when the event has them. A canceled event carries \`STATUS:CANCELLED\`. 404 when the event does not exist or the caller does not see it.`,
       params: EventIdParam,
       response: {
-        200: z.string().describe('`text/calendar`, one VEVENT'),
+        200: {
+          description: 'An iCalendar file with one VEVENT',
+          content: {
+            'text/calendar': { schema: z.string().describe('An iCalendar file with one VEVENT') },
+          },
+        },
         ...refusals(403, 404),
       },
     },

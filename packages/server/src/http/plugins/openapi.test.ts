@@ -179,6 +179,11 @@ describe('the OpenAPI contract', () => {
     }
   });
 
+  it('declares the event calendar file as text/calendar', () => {
+    const op = operations.find((one) => one.operationId === 'getEventCalendar')!;
+    expect(Object.keys(op.responses['200']!.content!)).toEqual(['text/calendar']);
+  });
+
   it('lists null among the values of a nullable enum', () => {
     const nullableEnums: JsonSchema[] = [];
     const visit = (value: unknown) => {
