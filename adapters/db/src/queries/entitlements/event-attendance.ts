@@ -1,6 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { EventAttendeeSource } from "@headless-lms/core/types";
-import { openItems } from "../access.js";
+import { openItemsOf } from "../access.js";
 
 export function eventAttendance(orgId: SQL, eventId: SQL): SQL {
   return sql`(
@@ -10,9 +10,8 @@ export function eventAttendance(orgId: SQL, eventId: SQL): SQL {
         min(ea_open.granted_at) filter (where ea_open.direct),
         min(ea_open.granted_at)
       ) as granted_at
-    from ${openItems(orgId)} ea_open
+    from ${openItemsOf(orgId, eventId)} ea_open
     join events ea_event on ea_event.org_id = ea_open.org_id and ea_event.id = ea_open.content_id
-    where ea_open.content_id = ${eventId}
     group by ea_open.org_user_id
   )`;
 }

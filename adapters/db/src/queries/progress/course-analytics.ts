@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type { CourseAnalytics } from "@headless-lms/core/types";
-import { openItems } from "../access.js";
+import { openItemsOf } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { activityIsPublished, courseProgressOf } from "./sql.js";
 
@@ -32,7 +32,7 @@ export async function getCourseAnalytics(
     ),
     cohort as (
       select distinct oi.org_user_id
-      from ${openItems(orgId)} oi
+      from ${openItemsOf(orgId, sql`${courseId}`)} oi
       join course on course.id = oi.content_id
     ),
     learner as (

@@ -55,6 +55,19 @@ export function openItems(orgId: SQL): SQL {
   )`;
 }
 
+export function openItemsOf(orgId: SQL, contentId: SQL): SQL {
+  return sql`(
+    select oi_grant.org_id, oi_grant.org_user_id, ${contentId}::text as content_id,
+      oi_grant.id as entitlement_id,
+      oi_grant.content_id is not null as direct,
+      oi_grant.source, oi_grant.granted_at, oi_grant.expires_at
+    from entitlements oi_grant
+    where oi_grant.org_id = ${orgId}
+      and ${grantIsActive(sql`oi_grant`)}
+      and ${grantOpensItem(orgId, sql`oi_grant`, contentId)}
+  )`;
+}
+
 export function holdsActiveGrant(orgId: SQL, orgUserId: SQL, contentId: SQL): SQL {
   return sql`exists (
     select 1 from entitlements hg_grant

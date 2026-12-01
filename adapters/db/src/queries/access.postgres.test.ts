@@ -29,6 +29,7 @@ import {
   holdsActiveGrant,
   holdsCommunityGrant,
   openItems,
+  openItemsOf,
   opensEverySpace,
   opensSpace,
   peopleStanding,
@@ -549,6 +550,25 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
       );
       expect(seen).toHaveLength(7);
     });
+    it("lists an item's openers as the organization's opened items list them for that item", async () => {
+      const rowsOf = async (from: SQL) => {
+        const result = await db.execute<Record<string, unknown>>(sql`
+          select oi.org_id, oi.org_user_id, oi.content_id, oi.entitlement_id, oi.direct,
+            oi.source, oi.granted_at, oi.expires_at
+          from ${from} oi
+          order by oi.entitlement_id
+        `);
+        return result.rows;
+      };
+
+      for (const contentId of [...Object.values(items), genId("event")]) {
+        expect(await rowsOf(openItemsOf(sql`${org}`, sql`${contentId}`))).toEqual(
+          await rowsOf(sql`(select * from ${openItems(sql`${org}`)} every where every.content_id = ${contentId})`),
+        );
+      }
+      expect(await rowsOf(openItemsOf(sql`${org}`, sql`${items.cohort}`))).not.toHaveLength(0);
+    });
+
     it("finds by an item's id the same grants that open it", async () => {
       const grantsOf = async (opens: (grant: SQL, contentId: SQL) => SQL, contentId: string) => {
         const result = await db.execute<{ id: string }>(sql`

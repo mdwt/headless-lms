@@ -10,7 +10,7 @@ import type {
   Page,
 } from "@headless-lms/core/types";
 import { contains } from "../../sql/contains.js";
-import { covers, openItems } from "../access.js";
+import { covers, openItemsOf } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { toDate } from "../../sql/values.js";
 import { pagedSelect, toPage, type Counted, type PageRequest } from "../page.js";
@@ -172,8 +172,7 @@ export async function getDownload(
       columns: sql`coalesce(listed.files, '[]'::json) as files,
         (
           select count(distinct holder.org_user_id)::int
-          from ${openItems(sql`${scope.orgId}`)} holder
-          where holder.content_id = d.id
+          from ${openItemsOf(sql`${scope.orgId}`, sql`d.id`)} holder
         ) as access_count`,
       joins: sql`left join lateral (
         select json_agg(json_build_object(
