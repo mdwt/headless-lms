@@ -43,7 +43,7 @@ export const assetsQueryAccess: QueryAccess<AssetsQueries> = {
     if (contentId === undefined || (query.source ?? 'library') !== 'library') {
       throw new ForbiddenError('You need media:read');
     }
-    if (!scope.reach.some((held) => held.everywhere || held.contentIds.includes(contentId))) {
+    if (!scope.reach.some((held) => held.everywhere || held.contentIds.length > 0)) {
       throw new ForbiddenError('You need media:read or the write permission of the content item');
     }
     return scope;

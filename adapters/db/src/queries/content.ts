@@ -29,6 +29,7 @@ import type {
   ListCoursesQuery,
   ListDownloadsQuery,
   ModuleListItem,
+  NotificationCategoryListInUse,
   Page,
   SpaceListItem,
 } from "@headless-lms/core/types";
@@ -40,6 +41,7 @@ import { getDownload, listDownloads } from "./content/downloads.js";
 import { getEvent, getEventCalendarEntry, listEvents } from "./content/events.js";
 import { getActivity, listActivities, listModules } from "./content/modules.js";
 import type { ContentQueryPorts } from "./content/reach.js";
+import { getCommunityNotificationCategories } from "./content/notification-categories.js";
 import { getSpace, listSpaces } from "./content/spaces.js";
 import type { QueryDb } from "./db.js";
 
@@ -120,5 +122,12 @@ export class DrizzleContentQueries implements ContentQueries {
 
   getSpace(communityId: string, spaceId: string, scope: SpacesScope): Promise<SpaceListItem> {
     return getSpace(this.db, this.ports, communityId, spaceId, scope);
+  }
+
+  getCommunityNotificationCategories(
+    communityId: string,
+    scope: QueryScope,
+  ): Promise<NotificationCategoryListInUse> {
+    return getCommunityNotificationCategories(this.db, this.ports, communityId, scope);
   }
 }

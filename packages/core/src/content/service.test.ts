@@ -22,7 +22,6 @@ import type {
 import type { NewDomainEvent, OutboxAppender } from '../shared/ports.js';
 import type { AssetFiles } from '../assets/index.js';
 import { actorWith } from '../organizations/index.js';
-import { createFileUrls } from '../assets/index.js';
 const AT = new Date('2026-01-01T00:00:00.000Z');
 
 function makeCourse(over: Partial<Course> = {}): Course {
@@ -56,7 +55,6 @@ function makeRepo(): ContentRepository {
     patchCourseSettings: vi.fn(),
     deleteCourse: vi.fn(),
     listCourseModules: vi.fn(),
-    listActivitiesForCourse: vi.fn(),
     listActivities: vi.fn(),
     listActivityAssetsForCourse: vi.fn().mockResolvedValue([]),
     findActivity: vi.fn(),
@@ -87,7 +85,6 @@ function makeRepo(): ContentRepository {
     addBundleItem: vi.fn(),
     removeBundleItem: vi.fn(),
     findCommunityById: vi.fn(),
-    findCommunitiesByIds: vi.fn(),
     createCommunity: vi.fn(),
     updateCommunity: vi.fn(),
     patchCommunitySettings: vi.fn(),
@@ -150,10 +147,7 @@ const libraryAssets: ContentAssetReader = library();
 
 const UNSIGNED = 'ast_unsigned';
 
-const signed = (assetId: string, saveAs?: string) =>
-  `https://signed.test/${assetId}${saveAs === undefined ? '' : `?as=${saveAs}`}`;
-
-const files: Pick<AssetFiles, 'readyFiles' | 'fileLinks' | 'syncPublicImages'> = {
+const files: Pick<AssetFiles, 'readyFiles' | 'syncPublicImages'> = {
   syncPublicImages: vi.fn(async () => {}),
   readyFiles: async (_orgId, ids) =>
     Object.fromEntries(
@@ -161,15 +155,7 @@ const files: Pick<AssetFiles, 'readyFiles' | 'fileLinks' | 'syncPublicImages'> =
         .filter((id) => id !== UNSIGNED)
         .map((id) => [id, { filename: `${id}.pdf`, contentType: 'application/pdf', size: 100 }]),
     ),
-  fileLinks: async (_orgId, requested) =>
-    Object.fromEntries(
-      requested
-        .filter(({ assetId }) => assetId !== UNSIGNED)
-        .map(({ assetId, saveAs }) => [assetId, signed(assetId, saveAs)]),
-    ),
 };
-
-const fileUrls = createFileUrls((key) => `https://cdn.test/${key}`);
 
 function fakeScheduler() {
   return {
@@ -191,7 +177,6 @@ function build(repo = makeRepo(), assets: ContentAssetReader = libraryAssets) {
     uow,
     libraryAssets: assets,
     files,
-    fileUrls,
     scheduler,
     postTopics: () => postTopics,
   });
@@ -240,19 +225,6 @@ describe('ContentServiceImpl', () => {
       'my-new-course',
     );
     expect(result).toEqual(created);
-  });
-
-  it('looks a course up in the content repository', async () => {
-    const repo = makeRepo();
-    const course = makeCourse();
-    (repo.findCourseById as ReturnType<typeof vi.fn>).mockResolvedValue(course);
-
-    const { svc, append } = build(repo);
-    const result = await svc.findCourse('c1', ownerIn('org1'));
-
-    expect(repo.findCourseById).toHaveBeenCalledWith('org1', 'c1');
-    expect(result).toEqual(course);
-    expect(append).not.toHaveBeenCalled();
   });
 
   it('merges the settings sent with a course update and returns the course with them', async () => {
@@ -773,15 +745,15 @@ describe('activities', () => {
 });
 
 describe('hierarchy reads', () => {
-  it('getActivity and getModule delegate to the content repository', async () => {
+  it('lookupActivity and lookupModule read the stored rows from the content repository', async () => {
     const repo = makeRepo();
     const activity = makeActivity({ settings: {} });
     const module = makeModule({ title: 'M1' });
     vi.mocked(repo.findActivity).mockResolvedValue(activity);
     vi.mocked(repo.findModule).mockResolvedValue(module);
     const { svc } = build(repo);
-    expect(await svc.getActivity('act1', ownerIn('o1'))).toEqual(activity);
-    expect(await svc.getModule('m1', ownerIn('o1'))).toEqual(module);
+    expect(await svc.lookupActivity('o1', 'act1')).toEqual(activity);
+    expect(await svc.lookupModule('o1', 'm1')).toEqual(module);
     expect(repo.findActivity).toHaveBeenCalledWith('o1', 'act1');
     expect(repo.findModule).toHaveBeenCalledWith('o1', 'm1');
   });
@@ -791,8 +763,8 @@ describe('hierarchy reads', () => {
     vi.mocked(repo.findActivity).mockResolvedValue(null);
     vi.mocked(repo.findModule).mockResolvedValue(null);
     const { svc } = build(repo);
-    expect(await svc.getActivity('nope', ownerIn('o1'))).toBeNull();
-    expect(await svc.getModule('nope', ownerIn('o1'))).toBeNull();
+    expect(await svc.lookupActivity('o1', 'nope')).toBeNull();
+    expect(await svc.lookupModule('o1', 'nope')).toBeNull();
   });
 });
 
@@ -892,7 +864,6 @@ describe('logging', () => {
       uow,
       libraryAssets,
       files,
-      fileUrls,
       scheduler: fakeScheduler(),
       postTopics: () => fakePostTopics(),
       logger,
@@ -925,7 +896,6 @@ describe('logging', () => {
       uow,
       libraryAssets,
       files,
-      fileUrls,
       scheduler: fakeScheduler(),
       postTopics: () => fakePostTopics(),
       logger,
@@ -958,7 +928,6 @@ describe('logging', () => {
       uow,
       libraryAssets,
       files,
-      fileUrls,
       scheduler: fakeScheduler(),
       postTopics: () => fakePostTopics(),
       logger,
@@ -1368,20 +1337,6 @@ describe('communities', () => {
     await expect(svc.communitiesWithDigest()).resolves.toEqual(rows);
   });
 
-  it('reads many communities in one repository call and asks nothing for none', async () => {
-    const repo = makeRepo();
-    const community = makeCommunity();
-    vi.mocked(repo.findCommunitiesByIds).mockResolvedValue([community]);
-    const { svc } = build(repo);
-
-    await expect(svc.listCommunitiesById([community.id], ownerIn('org1'))).resolves.toEqual([
-      community,
-    ]);
-    expect(repo.findCommunitiesByIds).toHaveBeenCalledWith('org1', [community.id]);
-    await expect(svc.listCommunitiesById([], ownerIn('org1'))).resolves.toEqual([]);
-    expect(repo.findCommunitiesByIds).toHaveBeenCalledTimes(1);
-  });
-
   it('strips settings from the public data of community created, updated and deleted', () => {
     const community = makeCommunity();
     const { settings: _settings, ...expected } = community;
@@ -1441,25 +1396,13 @@ function makeSpace(over: Partial<SpaceDetail> = {}): SpaceDetail {
 }
 
 describe('spaces', () => {
-  it('lists the spaces of a community and answers 404 for a community that does not exist', async () => {
+  it('looks up the stored spaces of a community', async () => {
     const repo = makeRepo();
-    vi.mocked(repo.findCommunityById).mockImplementation(async (_orgId, id) =>
-      id === 'cmy_1' ? makeCommunity() : null,
-    );
     vi.mocked(repo.listSpaces).mockResolvedValue([makeSpace()]);
     const { svc } = build(repo);
 
-    await expect(svc.listSpaces('cmy_1', ownerIn('org1'))).resolves.toEqual([
-      {
-        ...makeSpace(),
-        coverUrl: null,
-        backgroundUrl: null,
-        iconUrl: null,
-      },
-    ]);
+    await expect(svc.lookupSpaces('org1', 'cmy_1')).resolves.toEqual([makeSpace()]);
     expect(repo.listSpaces).toHaveBeenCalledWith('org1', 'cmy_1');
-    await expect(svc.listSpaces('cmy_other', ownerIn('org1'))).rejects.toThrow(NotFoundError);
-    expect(repo.listSpaces).toHaveBeenCalledTimes(1);
   });
 
   it('writes the topics inside the unit of work under the space lock', async () => {
@@ -1491,7 +1434,6 @@ describe('spaces', () => {
       uow,
       libraryAssets,
       files,
-      fileUrls,
       scheduler: fakeScheduler(),
       postTopics: () => fakePostTopics(),
     });
@@ -1521,7 +1463,6 @@ describe('spaces', () => {
       uow,
       libraryAssets,
       files,
-      fileUrls,
       scheduler: fakeScheduler(),
       postTopics: () => postTopics,
     });
@@ -1575,7 +1516,6 @@ describe('spaces', () => {
       uow,
       libraryAssets,
       files,
-      fileUrls,
       scheduler: fakeScheduler(),
       postTopics: () => postTopics,
     });
@@ -1675,29 +1615,6 @@ describe('spaces', () => {
 describe('space images', () => {
   const images = { coverAssetId: 'ast_cover', backgroundAssetId: null, iconAssetId: 'ast_icon' };
 
-  it('serves the images of a space in a published community publicly and in a draft one through the API', async () => {
-    const repo = makeRepo();
-    vi.mocked(repo.listSpaces).mockResolvedValue([makeSpace(images)]);
-    vi.mocked(repo.findCommunityById).mockResolvedValue(makeCommunity({ status: 'published' }));
-    const { svc } = build(repo);
-
-    expect(await svc.listSpaces('cmy_1', ownerIn('org1'))).toMatchObject([
-      {
-        coverUrl: 'https://cdn.test/public/org1/spc_1/ast_cover',
-        backgroundUrl: null,
-        iconUrl: 'https://cdn.test/public/org1/spc_1/ast_icon',
-      },
-    ]);
-    vi.mocked(repo.findCommunityById).mockResolvedValue(makeCommunity());
-    expect(await svc.listSpaces('cmy_1', ownerIn('org1'))).toMatchObject([
-      {
-        coverUrl: signed('ast_cover'),
-        backgroundUrl: null,
-        iconUrl: signed('ast_icon'),
-      },
-    ]);
-  });
-
   it('publishes the images with the community and withdraws them on unpublish and delete', async () => {
     const repo = makeRepo();
     const sync = vi.mocked(files.syncPublicImages);
@@ -1770,28 +1687,6 @@ describe('space images', () => {
 });
 
 describe('file URLs', () => {
-  it('carries the thumbnail URL on the community read', async () => {
-    const repo = makeRepo();
-    const community = makeCommunity({ thumbnailAssetId: 'ast_cmy' });
-    vi.mocked(repo.findCommunityById).mockResolvedValue(community);
-    const { svc } = build(repo);
-
-    expect((await svc.findCommunity('cmy_1', ownerIn('org1')))?.thumbnailUrl).toBe(
-      signed('ast_cmy'),
-    );
-  });
-
-  it("serves a canceled event's thumbnail as a public image", async () => {
-    const repo = makeRepo();
-    vi.mocked(repo.findEventById).mockResolvedValue(
-      makeEvent({ status: 'canceled', thumbnailAssetId: 'ast_e' }),
-    );
-    const { svc } = build(repo);
-    expect((await svc.findEvent('evn_1', ownerIn('o1')))?.thumbnailUrl).toBe(
-      'https://cdn.test/public/o1/evn_1/ast_e',
-    );
-  });
-
   it('publishes the thumbnail when an item is published and withdraws it when unpublished or deleted', async () => {
     const repo = makeRepo();
     const sync = vi.mocked(files.syncPublicImages);
@@ -1828,14 +1723,6 @@ describe('file URLs', () => {
     const { svc } = build(repo);
     await svc.cancelEvent('evn_1', ownerIn('o1'));
     expect(sync).toHaveBeenCalledWith('o1', 'evn_1', ['ast_e']);
-  });
-
-  it('leaves the thumbnail URL empty when there is no thumbnail', async () => {
-    const repo = makeRepo();
-    vi.mocked(repo.findCommunityById).mockResolvedValue(makeCommunity({ thumbnailAssetId: null }));
-    const { svc } = build(repo);
-
-    expect((await svc.findCommunity('cmy_1', ownerIn('org1')))?.thumbnailUrl).toBeNull();
   });
 });
 
@@ -1901,15 +1788,10 @@ describe('permissions', () => {
     const { svc, append } = build(repo);
     const nobody = actorWith({ orgId: 'org1' });
     const methods = [
-      'findCourse',
       'createCourse',
       'updateCourse',
       'deleteCourse',
-      'listCourseModules',
-      'listCourseActivities',
-      'getActivity',
       'findActivityCourseStructure',
-      'getModule',
       'reorderModules',
       'createModule',
       'updateModule',
@@ -1917,7 +1799,6 @@ describe('permissions', () => {
       'reorderActivities',
       'saveActivity',
       'deleteActivity',
-      'findDownload',
       'createDownload',
       'updateDownload',
       'removeDownload',
@@ -1925,7 +1806,6 @@ describe('permissions', () => {
       'removeDownloadAsset',
       'renameDownloadAsset',
       'reorderDownloadAssets',
-      'findEvent',
       'createEvent',
       'updateEvent',
       'cancelEvent',
@@ -1934,16 +1814,11 @@ describe('permissions', () => {
       'removeEventAsset',
       'renameEventAsset',
       'reorderEventAssets',
-      'findBundle',
       'createBundle',
       'updateBundle',
       'deleteBundle',
-      'listBundleItems',
       'addBundleItem',
       'removeBundleItem',
-      'findCommunity',
-      'listCommunitiesById',
-      'listSpaces',
       'getDmSettings',
       'createCommunity',
       'updateCommunity',
@@ -1977,7 +1852,6 @@ describe('permissions', () => {
     await expect(svc.createBundle({ name: 'All' }, JAMES)).rejects.toThrow(ForbiddenError);
     await expect(svc.updateBundle('bnd_1', { name: 'All' }, JAMES)).rejects.toThrow(ForbiddenError);
     await expect(svc.addBundleItem('bnd_1', 'crs_1', JAMES)).rejects.toThrow(ForbiddenError);
-    await expect(svc.findCommunity('cmy_1', JAMES)).rejects.toThrow(ForbiddenError);
     expect(repo.deleteCourse).not.toHaveBeenCalled();
     expect(repo.createBundle).not.toHaveBeenCalled();
   });
@@ -2088,66 +1962,6 @@ describe('permissions', () => {
     );
     await expect(svc.deleteCommunity('cmy_1', host)).rejects.toThrow(ForbiddenError);
     await expect(svc.createCommunity({ title: 'New' }, host)).rejects.toThrow(ForbiddenError);
-  });
-});
-
-describe('a moderator reads the community', () => {
-  const MODERATOR = actorWith({
-    orgId: 'org1',
-    id: 'ou_emma',
-    content: { cmy_1: ['communities:moderate'] },
-  });
-
-  it('refuses the community and its spaces without communities:read or communities:moderate', async () => {
-    const repo = makeRepo();
-    const { svc } = build(repo);
-    const nobody = actorWith({ orgId: 'org1' });
-
-    await expect(svc.findCommunity('cmy_1', nobody)).rejects.toThrow(ForbiddenError);
-    await expect(svc.listSpaces('cmy_1', nobody)).rejects.toThrow(ForbiddenError);
-    expect(repo.findCommunityById).not.toHaveBeenCalled();
-    expect(repo.listSpaces).not.toHaveBeenCalled();
-  });
-
-  it('reads the community and its spaces with communities:moderate on it', async () => {
-    const repo = makeRepo();
-    vi.mocked(repo.findCommunityById).mockResolvedValue(makeCommunity({ id: 'cmy_1' }));
-    vi.mocked(repo.listSpaces).mockResolvedValue([]);
-    const { svc } = build(repo);
-
-    await expect(svc.findCommunity('cmy_1', MODERATOR)).resolves.toMatchObject({ id: 'cmy_1' });
-    await expect(svc.listSpaces('cmy_1', MODERATOR)).resolves.toEqual([]);
-  });
-
-  it('refuses another community to a moderator of one', async () => {
-    const repo = makeRepo();
-    const { svc } = build(repo);
-
-    await expect(svc.findCommunity('cmy_2', MODERATOR)).rejects.toThrow(ForbiddenError);
-    await expect(svc.listSpaces('cmy_2', MODERATOR)).rejects.toThrow(ForbiddenError);
-    await expect(svc.updateCommunity('cmy_1', { title: 'Spring' }, MODERATOR)).rejects.toThrow(
-      ForbiddenError,
-    );
-    expect(repo.findCommunityById).not.toHaveBeenCalled();
-  });
-});
-
-describe('item reads', () => {
-  it('answers null for a missing item on the find reads', async () => {
-    const repo = makeRepo();
-    vi.mocked(repo.findCourseById).mockResolvedValue(null);
-    vi.mocked(repo.getDownload).mockResolvedValue(null);
-    vi.mocked(repo.findBundleById).mockResolvedValue(null);
-    vi.mocked(repo.findCommunityById).mockResolvedValue(null);
-    vi.mocked(repo.findEventById).mockResolvedValue(null);
-    const { svc } = build(repo);
-    const owner = ownerIn('org1');
-
-    await expect(svc.findCourse('crs_x', owner)).resolves.toBeNull();
-    await expect(svc.findDownload('dl_x', owner)).resolves.toBeNull();
-    await expect(svc.findBundle('bnd_x', owner)).resolves.toBeNull();
-    await expect(svc.findCommunity('cmy_x', owner)).resolves.toBeNull();
-    await expect(svc.findEvent('evn_x', owner)).resolves.toBeNull();
   });
 });
 

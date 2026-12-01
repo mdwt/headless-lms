@@ -2,6 +2,8 @@ import type { Actor } from '../shared/actor.js';
 import { ForbiddenError } from '../shared/errors.js';
 import type { QueryAccess, QueryScope } from '../shared/queries.js';
 import type {
+  AppListItem,
+  NotificationCategoryListInUse,
   OrganizationDetail,
   Page,
   PeopleQuery,
@@ -30,6 +32,9 @@ export interface OrganizationsQueries {
   listRoles(query: RolesQuery, scope: RolesScope): Promise<RoleDetail[]>;
   getRole(key: string, scope: QueryScope): Promise<RoleDetail>;
   getOrganization(scope: QueryScope): Promise<OrganizationDetail>;
+  listApps(scope: QueryScope): Promise<AppListItem[]>;
+  getOrgApp(appId: string, scope: QueryScope): Promise<AppListItem>;
+  getOrgNotificationCategories(scope: QueryScope): Promise<NotificationCategoryListInUse>;
 }
 
 function scopeOf(actor: Actor): QueryScope {
@@ -69,4 +74,16 @@ export const organizationsQueryAccess: QueryAccess<OrganizationsQueries> = {
     return scopeOf(actor);
   },
   getOrganization: (actor) => scopeOf(actor),
+  listApps: (actor) => {
+    actor.permissions.require('organizations:read');
+    return scopeOf(actor);
+  },
+  getOrgApp: (actor) => {
+    actor.permissions.require('organizations:read');
+    return scopeOf(actor);
+  },
+  getOrgNotificationCategories: (actor) => {
+    actor.permissions.require('notification_categories:read');
+    return scopeOf(actor);
+  },
 };

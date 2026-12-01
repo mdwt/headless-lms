@@ -112,7 +112,7 @@ describe.skipIf(!url)('community people and the caller, end to end on Postgres',
       sendEmail: false,
     });
     expect(invited.statusCode).toBe(201);
-    james = (invited.json() as { orgUserId: string }).orgUserId;
+    james = (invited.json() as { id: string }).id;
     const owner = await call('GET', '/api/organizations/people?status=active');
     sarah = (owner.json() as { rows: { id: string }[] }).rows[0]!.id;
     community = await created('/api/communities', { title: 'Spring cohort' });

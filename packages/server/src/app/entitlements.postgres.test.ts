@@ -115,7 +115,7 @@ describe.skipIf(!url)('grants of an organization, end to end on Postgres', () =>
       sendEmail: false,
     });
     expect(invited.statusCode).toBe(201);
-    james = (invited.json() as { orgUserId: string }).orgUserId;
+    james = (invited.json() as { id: string }).id;
     const owner = await call('GET', '/api/organizations/people?status=active');
     sarah = (owner.json() as { rows: { id: string }[] }).rows[0]!.id;
     course = await created('/api/courses', { title: 'Spanish Basics' });

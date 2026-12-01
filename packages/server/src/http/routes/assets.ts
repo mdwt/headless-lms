@@ -68,9 +68,9 @@ export async function assetsRoutes(app: FastifyInstance, container: Container): 
       tags,
       summary: "Browse the organization's uploaded files",
       description:
-        "Returns a page of assets, each with its media class, size, status, uploader, the content item it was uploaded for and signed links to a ready library file. With `media:read` it lists the whole library, or with `source: member` people's own uploads. Without `media:read` it needs `contentId` and lists the library files uploaded for that course, download, community or event to a caller who holds its write permission; 403 when `contentId` is absent, `source` is `member`, or the caller holds no write permission on that item or across the organization. The filters `search`, `kind`, `source` and `contentId` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is newest first. 400 when a query parameter is invalid.",
+        "Returns a page of assets, each with its media class, size, status, uploader, the content item it was uploaded for and signed links to a ready library file. With `media:read` it lists the whole library, or with `source: member` people's own uploads. Without `media:read` it needs `contentId` and lists the library files uploaded for that course, download, community or event to a caller who holds its write permission; a member's own upload is never listed through that permission. 403 when `contentId` is absent, `source` is `member`, or the caller holds no content write permission at all. 404 when the caller holds a content write permission but not the one of that item: an item of another type, another item, or none with that id. The filters `search`, `kind`, `source` and `contentId` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is newest first. 400 when a query parameter is invalid.",
       querystring: AssetsQuery,
-      response: { 200: AssetsPage, ...refusals(400, 403) },
+      response: { 200: AssetsPage, ...refusals(400, 403, 404) },
     },
     handler: async (req) => queries.listAssets(req.query, await resolveActor(container, req)),
   });

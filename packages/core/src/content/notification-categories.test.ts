@@ -80,7 +80,8 @@ describe('community notification categories', () => {
   it('stores a whole valid list in the community settings and serves it from then on', async () => {
     const { service, rows } = harness();
     rows.set('org_1:content:cmy_1', { dm: { mode: 'members' } });
-    await expect(service.replace('cmy_1', [replies], ADMIN)).resolves.toEqual({
+    await service.replace('cmy_1', [replies], ADMIN);
+    await expect(service.get('cmy_1', ADMIN)).resolves.toEqual({
       categories: [replies],
       source: 'stored',
     });
@@ -139,7 +140,8 @@ describe('community notification categories', () => {
       categories: [{ ...replies, channels: { inApp: on } }],
       source: 'stored',
     });
-    await expect(service.replace('cmy_1', read.categories, ADMIN)).resolves.toEqual(read);
+    await service.replace('cmy_1', read.categories, ADMIN);
+    await expect(service.get('cmy_1', ADMIN)).resolves.toEqual(read);
   });
 
   it('stores and serves channels inApp, email, push, then the rest', async () => {
@@ -153,8 +155,7 @@ describe('community notification categories', () => {
         inApp: { default: true, locked: false },
       },
     };
-    const saved = await service.replace('cmy_1', [shuffled], ADMIN);
-    expect(Object.keys(saved.categories[0]!.channels)).toEqual(['inApp', 'email', 'push', 'sms']);
+    await service.replace('cmy_1', [shuffled], ADMIN);
     const stored = rows.get('org_1:content:cmy_1')!
       .notificationCategories as NotificationCategory[];
     expect(Object.keys(stored[0]!.channels)).toEqual(['inApp', 'email', 'push', 'sms']);

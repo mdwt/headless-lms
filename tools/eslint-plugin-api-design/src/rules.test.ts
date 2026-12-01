@@ -116,10 +116,6 @@ tester.run("no-paged-repository", plugin.rules["no-paged-repository"], {
   valid: [
     "interface OrganizationsRepository { findById(orgId: string, id: string): Promise<OrgUser | null>; save(user: OrgUser): Promise<void>; }",
     "interface OrganizationsQueries { listMembers(orgId: string, query: MemberQuery): Promise<Page<MemberListItem>>; }",
-    {
-      code: "interface ContentRepository { listCourses(orgId: string): Promise<Page<Course>>; }",
-      options: [{ known: ["ContentRepository.listCourses"] }],
-    },
   ],
   invalid: [
     {
@@ -130,10 +126,246 @@ tester.run("no-paged-repository", plugin.rules["no-paged-repository"], {
       code: "interface DiscussionRepository { listComments: (orgId: string) => Promise<CommentsPage>; }",
       errors: [{ messageId: "paged", data: { name: "DiscussionRepository.listComments" } }],
     },
+  ],
+});
+
+tester.run("sql-tables with qualified names and table lists", plugin.rules["sql-tables"], {
+  valid: [
     {
-      code: "export interface ContentRepository { findCourse(orgId: string, id: string): Promise<Course | null>; }",
-      options: [{ known: ["ContentRepository.listCourses"] }],
-      errors: [{ messageId: "stale", data: { name: "ContentRepository.listCourses" } }],
+      code: "const q = sql`select x.id from unnest(${ids}) as x(id), entitlements e where e.id = x.id`;",
+      options: [{ tables, allow: ["entitlements"] }],
+    },
+    {
+      code: "const q = sql`select extract(epoch from e.granted_at) from entitlements e`;",
+      options: [{ tables, allow: ["entitlements"] }],
+    },
+    {
+      code: "const q = sql`select e.id from public.entitlements e where e.org_id = ${orgId}`;",
+      options: [{ tables, allow: ["entitlements"] }],
+    },
+  ],
+  invalid: [
+    {
+      code: "const q = sql`select u.id from public.ba_session u`;",
+      options: [{ tables, allow: ["entitlements", "organizations"] }],
+      errors: [
+        { messageId: "foreign", data: { table: "ba_session", module: "better-auth", reason: "" } },
+      ],
+    },
+    {
+      code: 'const q = sql`select u.id from "public"."ba_session" u`;',
+      options: [{ tables, allow: ["entitlements", "organizations"] }],
+      errors: [{ messageId: "foreign" }],
+    },
+    {
+      code: "const q = sql`select u.id from org_users u, ba_session s where s.user_id = u.id`;",
+      options: [{ tables, allow: ["organizations"] }],
+      errors: [
+        { messageId: "foreign", data: { table: "ba_session", module: "better-auth", reason: "" } },
+      ],
+    },
+    {
+      code: "const q = sql`select e.id from entitlements as e, courses where courses.id = e.content_id`;",
+      options: [{ tables, allow: ["entitlements"] }],
+      errors: [{ messageId: "foreign", data: { table: "courses", module: "content", reason: "" } }],
+    },
+    {
+      code: "const q = sql`select 1 from entitlements e, org_users u, public.credentials c`;",
+      options: [{ tables, allow: ["entitlements"] }],
+      errors: [{ messageId: "foreign" }, { messageId: "foreign" }],
+    },
+  ],
+});
+
+tester.run("no-writes on database receivers only", plugin.rules["no-writes"], {
+  valid: [
+    "const seen = new Set(ids); seen.delete(id);",
+    "const byId = new Map(); byId.delete(key); cache.update(row);",
+    "this.pending.delete(id);",
+    {
+      code: "await db.delete(rows);",
+      options: [{ receivers: ["queryDb"] }],
+    },
+  ],
+  invalid: [
+    {
+      code: "await this.db.delete(notifications).where(eq(notifications.id, id));",
+      errors: [{ messageId: "method", data: { method: "delete" } }],
+    },
+    {
+      code: "await db.transaction(async (t) => t).insert(notifications);",
+      errors: [{ messageId: "method", data: { method: "insert" } }],
+    },
+    {
+      code: "await queryDb.update(notifications).set({ readAt: now });",
+      options: [{ receivers: ["queryDb"] }],
+      errors: [{ messageId: "method", data: { method: "update" } }],
+    },
+  ],
+});
+
+const route = (method: string, url: string, handler: string, response = "{ 200: Thing }") =>
+  `export async function routes(app, container) {
+  const r = app.withTypeProvider();
+  const queries = container.queries.things;
+  const things = container.things;
+  r.route({ method: '${method}', url: '${url}', schema: { response: ${response} }, handler: ${handler} });
+}`;
+
+const tool = (kind: string, call: string, output = "Thing") =>
+  `export const tools = [defineTool({ name: 'a_tool', kind: '${kind}', output: ${output}, call: ${call} })];`;
+
+tester.run("get-calls-one-query", plugin.rules["get-calls-one-query"], {
+  valid: [
+    route(
+      "GET",
+      "/api/things",
+      "async (req) => queries.listThings(req.query, await resolveActor(container, req))",
+    ),
+    route(
+      "GET",
+      "/api/things/:id",
+      "async (req) => container.queries.things.getThing(req.params.id, await resolveActor(container, req))",
+    ),
+    {
+      code: route("GET", "/api/catalog", "async () => things.catalog()"),
+      options: [{ exceptions: [{ method: "GET", url: "/api/catalog", reason: "a code catalog" }] }],
+    },
+    route("POST", "/api/things", "async (req) => things.create(req.body)"),
+    tool(
+      "read",
+      "(input, { container, caller }) => container.queries.things.listThings(input, caller.actor)",
+    ),
+    tool(
+      "read",
+      "async (_input, { container, caller }) => ({ rows: await container.queries.things.listThings({}, caller.actor) })",
+    ),
+    {
+      code: tool("read", "(_input, { container }) => container.things.catalog()"),
+      options: [{ exceptions: [{ tool: "a_tool", reason: "a code catalog" }] }],
+    },
+  ],
+  invalid: [
+    {
+      code: route("GET", "/api/things", "async () => things.list()"),
+      errors: [
+        { messageId: "none", data: { endpoint: "GET /api/things" } },
+        { messageId: "service", data: { endpoint: "GET /api/things", name: "things.list" } },
+      ],
+    },
+    {
+      code: route(
+        "GET",
+        "/api/things/:id",
+        "async (req) => { const actor = await resolveActor(container, req); const [a, b] = await Promise.all([queries.getThing(req.params.id, actor), queries.listParts(req.params.id, actor)]); return { ...a, parts: b }; }",
+      ),
+      errors: [{ messageId: "many", data: { endpoint: "GET /api/things/:id", count: "2" } }],
+    },
+    {
+      code: route(
+        "GET",
+        "/api/things/:id",
+        "async (req) => { const actor = await resolveActor(container, req); const owner = await container.organizations.getById(actor.orgId); return queries.getThing(req.params.id, actor, owner); }",
+      ),
+      errors: [
+        {
+          messageId: "service",
+          data: { endpoint: "GET /api/things/:id", name: "organizations.getById" },
+        },
+      ],
+    },
+    {
+      code: route("GET", "/api/catalog", "async () => things.catalog()"),
+      options: [{ exceptions: [{ method: "GET", url: "/api/other", reason: "a code catalog" }] }],
+      errors: [{ messageId: "none" }, { messageId: "service" }],
+    },
+    {
+      code: tool("read", "(_input, { container, caller }) => container.things.list(caller.actor)"),
+      errors: [
+        { messageId: "none", data: { endpoint: "tool a_tool" } },
+        { messageId: "service", data: { endpoint: "tool a_tool", name: "things.list" } },
+      ],
+    },
+  ],
+});
+
+tester.run("command-not-query", plugin.rules["command-not-query"], {
+  valid: [
+    route(
+      "POST",
+      "/api/things",
+      "async (req, reply) => { const actor = await resolveActor(container, req); const id = await things.create(req.body, actor); return reply.code(201).send(await queries.getThing(id, actor)); }",
+      "{ 201: Thing }",
+    ),
+    route(
+      "DELETE",
+      "/api/things/:id",
+      "async (req, reply) => { await things.remove(req.params.id, await resolveActor(container, req)); return reply.code(204).send(); }",
+      "{ 204: z.void(), ...refusals(403, 404) }",
+    ),
+    {
+      code: route("POST", "/api/keys", "async (req) => things.createKey(req.body)"),
+      options: [
+        { exceptions: [{ method: "POST", url: "/api/keys", reason: "returns a secret once" }] },
+      ],
+    },
+    route("GET", "/api/things", "async () => things.list()"),
+    tool(
+      "write",
+      "async (input, { container, caller }) => { await container.things.update(input, caller.actor); return container.queries.things.getThing(input.id, caller.actor); }",
+    ),
+    tool(
+      "destructive",
+      "({ id }, { container, caller }) => container.things.remove(id, caller.actor)",
+      "undefined",
+    ),
+  ],
+  invalid: [
+    {
+      code: route(
+        "PATCH",
+        "/api/things/:id",
+        "async (req) => { const actor = await resolveActor(container, req); const before = await queries.getThing(req.params.id, actor); await things.update(before, actor); return queries.getThing(req.params.id, actor); }",
+      ),
+      errors: [
+        {
+          messageId: "queryFirst",
+          data: { endpoint: "PATCH /api/things/:id", name: "queries.things.getThing" },
+        },
+        { messageId: "manyQueries", data: { endpoint: "PATCH /api/things/:id", count: "2" } },
+      ],
+    },
+    {
+      code: route(
+        "POST",
+        "/api/things",
+        "async (req) => { const actor = await resolveActor(container, req); const id = await things.create(req.body, actor); await container.entitlements.grant({ id }, actor); return queries.getThing(id, actor); }",
+      ),
+      errors: [
+        {
+          messageId: "manyCommands",
+          data: { endpoint: "POST /api/things", name: "entitlements.grant" },
+        },
+      ],
+    },
+    {
+      code: route("POST", "/api/things", "async (req) => queries.getThing(req.body.id, req.actor)"),
+      errors: [{ messageId: "none", data: { endpoint: "POST /api/things" } }],
+    },
+    {
+      code: route(
+        "PATCH",
+        "/api/things/:id",
+        "async (req) => things.update(req.params.id, req.body)",
+      ),
+      errors: [{ messageId: "noReadBack", data: { endpoint: "PATCH /api/things/:id" } }],
+    },
+    {
+      code: tool(
+        "write",
+        "(input, { container, caller }) => container.things.create(input, caller.actor)",
+      ),
+      errors: [{ messageId: "noReadBack", data: { endpoint: "tool a_tool" } }],
     },
   ],
 });

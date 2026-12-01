@@ -11,7 +11,8 @@ _openapi:
   structuredData:
     headings: []
     contents:
-      - content: "Requires `organizations:write`. 409, with the reason as `error`:
+      - content: "Requires `organizations:write`. Returns the app as it is listed by
+          `listApps`, with status 201. 409, with the reason as `error`:
           `domain_taken` when another app has the domain, in this organization
           or any other; `domain_reserved` when the domain is the admin app's,
           the API's or another listed origin of the installation; `slug_taken`;

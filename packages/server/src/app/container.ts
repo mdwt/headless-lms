@@ -70,7 +70,7 @@ import {
 } from '@headless-lms/core/progress';
 import { reportingQueryAccess, type ReportingQueries } from '@headless-lms/core/reporting';
 import {
-  type ChatHub,
+  ChatHub,
   type ChatHubOptions,
   ChatLiveForwarder,
   ChatServiceImpl,
@@ -152,6 +152,7 @@ import { installationOrigins } from './installation-origins.js';
 import { createMailerSources } from './mailer-sources.js';
 import { Mailer, type MailerLookups } from '@headless-lms/core/shared/mailer';
 import { guardQueries, type GuardedQueries } from '@headless-lms/core/shared/queries';
+import { createNotificationCategoryLists } from '@headless-lms/core/shared/notification-categories';
 import { platformKeyCheck, type PlatformConfig, type PlatformKeyCheck } from './platform.js';
 
 import type {
@@ -396,7 +397,8 @@ export async function buildContainer(
     organization: (orgId) => organizations.getById(orgId),
     apps: (orgId) => apps.of(orgId),
     person: (address) => identity.getUserByEmail(address),
-    orgUsers: (orgId, orgUserIds) => organizations.getOrgUserProfilesByIds(orgId, orgUserIds),
+    orgUser: (orgId, orgUserId) => organizations.getOrgUserById(orgId, orgUserId),
+    user: (userId) => identity.getUserById(userId),
   });
   const mailer = new Mailer(
     templates,
@@ -417,7 +419,6 @@ export async function buildContainer(
     usage: () => [content, discussion, identity],
     memberImageMaxBytes: config.memberImageMaxBytes,
     memberFileMaxBytes: config.memberFileMaxBytes,
-    downloadLinkExpirySeconds: config.deliveryExpirySeconds,
     logger: assetsLogger,
   });
 
@@ -484,7 +485,6 @@ export async function buildContainer(
     people: identity,
     content: () => content,
     images: assets,
-    fileUrls,
     uow: organizationsUow,
     orgAdmin: () => {
       if (!orgAdminRef.current) {
@@ -514,7 +514,6 @@ export async function buildContainer(
     uow: contentUow,
     libraryAssets: assets,
     files: assets,
-    fileUrls,
     scheduler: automationEngine,
     postTopics: () => posts,
     logger: contentLogger,
@@ -633,17 +632,16 @@ export async function buildContainer(
     fileUrls,
     links: assetLinks,
   });
+  let chatHub: ChatHub | null = null;
   const chats = new ChatServiceImpl({
     repo: discussionReads,
-    queries: chatsQueries,
     access: entitlements,
     content,
     authors,
-    profiles: organizations,
     images: assets,
     uow: discussionUow,
     ...(pubsub && { pubsub }),
-    ...(options?.live && { live: options.live }),
+    hub: () => chatHub,
     logger: discussionLogger,
   });
   const discussion = new DiscussionServiceImpl({
@@ -653,7 +651,7 @@ export async function buildContainer(
     posts,
     spaces: entitlements,
     authors,
-    profiles: organizations,
+    orgUsers: organizations,
     uow: discussionUow,
     logger: discussionLogger,
   });
@@ -679,6 +677,10 @@ export async function buildContainer(
     repo: automationsRepo,
     logger: automationsLogger,
   });
+  const categoryLists = createNotificationCategoryLists(
+    notificationRegistries.types,
+    notificationRegistries.channels,
+  );
   const queries: Container['queries'] = {
     assets: guardQueries<AssetsQueries>(
       new DrizzleAssetsQueries(db, { links: assetLinks }),
@@ -703,7 +705,11 @@ export async function buildContainer(
       integrationsQueryAccess,
     ),
     organizations: guardQueries<OrganizationsQueries>(
-      new DrizzleOrganizationsQueries(db, { roles: orgRoleSet(options?.roles), fileUrls }),
+      new DrizzleOrganizationsQueries(db, {
+        roles: orgRoleSet(options?.roles),
+        fileUrls,
+        categoryLists,
+      }),
       organizationsQueryAccess,
     ),
     posts: guardQueries<PostsQueries>(
@@ -733,6 +739,7 @@ export async function buildContainer(
         roles: orgRoleSet(options?.roles),
         fileUrls,
         links: assetLinks,
+        categoryLists,
       }),
       contentQueryAccess,
     ),
@@ -746,6 +753,15 @@ export async function buildContainer(
       reportingQueryAccess,
     ),
   };
+  chatHub = pubsub
+    ? new ChatHub({
+        pubsub,
+        reads: chats,
+        views: queries.chats,
+        logger: discussionLogger,
+        ...options?.live,
+      })
+    : null;
 
   const credentialStore = new DrizzleCredentialStore(
     db,
@@ -1046,7 +1062,7 @@ export async function buildContainer(
     automationEngine,
     scheduler: automationEngine,
     pubsub,
-    chatHub: chats.hub,
+    chatHub,
     logger,
     loggerInstance,
     requestContext: requestLogContext,

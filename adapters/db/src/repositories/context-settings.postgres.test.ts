@@ -5,7 +5,6 @@ import { genId } from "@headless-lms/core/shared/id";
 import { ConflictError } from "@headless-lms/core/shared/errors";
 import { ContentService, type PostTopicReader } from "@headless-lms/core/content";
 import { actorWith } from "@headless-lms/core/organizations";
-import { createFileUrls } from "@headless-lms/core/assets";
 import { runMigrations } from "../migrate.js";
 import { DrizzleUnitOfWork } from "../unit-of-work.js";
 import { DrizzleContentRepository } from "./content.js";
@@ -47,10 +46,8 @@ describe.skipIf(!url)("settings and topics kept by the context that owns them", 
         libraryAssets: { libraryAssetsFor: async () => [] },
         files: {
           readyFiles: async () => ({}),
-          fileLinks: async () => ({}),
           syncPublicImages: async () => {},
         },
-        fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
         scheduler: { at: async () => {}, cancel: async () => {} },
         postTopics: () => postTopics,
       });

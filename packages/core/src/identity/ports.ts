@@ -74,31 +74,9 @@ export interface SessionAdmin {
   confirmEmail(authUserId: string): Promise<void>;
 }
 
-export type UserDetails = User &
-  Pick<UserProfile, 'displayName' | 'headline' | 'bio' | 'imageAssetOrgId' | 'imageAssetId'>;
-
-export type UserSort =
-  | 'firstName'
-  | '-firstName'
-  | 'lastName'
-  | '-lastName'
-  | 'email'
-  | '-email'
-  | 'displayName'
-  | '-displayName';
-
-export interface UserIdsQuery {
-  ids: string[];
-  search?: string | undefined;
-  sort?: UserSort | undefined;
-}
-
 // Inbound port (use cases the service exposes).
 export interface IdentityService extends UserProvisioner, UserResolver, UserEditor {
-  getUsersByIds(ids: string[]): Promise<UserDetails[]>;
-  listUserIds(query: UserIdsQuery): Promise<string[]>;
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
-  displayName(userId: string | null): Promise<string>;
   updateProfile(patch: UpdateProfileInput, actor: MemberActor): Promise<void>;
 }
 
@@ -109,9 +87,7 @@ export interface IdentityRepository {
   findUserById(id: string): Promise<User | null>;
   findUserByExternalId(externalId: string): Promise<User | null>;
   findUserByEmail(email: string): Promise<User | null>;
-  findUsersByIds(ids: string[]): Promise<UserDetails[]>;
   assetsInUse(orgId: string, assetIds: string[]): Promise<string[]>;
-  findUserIds(query: UserIdsQuery): Promise<string[]>;
   findProfile(userId: string): Promise<UserProfile | null>;
   upsertProfile(userId: string, patch: ProfilePatch): Promise<UserProfile>;
   findSettings(

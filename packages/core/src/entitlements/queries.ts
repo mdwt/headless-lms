@@ -25,6 +25,13 @@ export interface GrantsScope extends QueryScope {
   course: string | null;
 }
 
+export interface GrantScope extends QueryScope {
+  everyGrant: boolean;
+  people: boolean;
+  events: PermissionReach;
+  courses: PermissionReach;
+}
+
 export interface CommunityPeopleScope extends QueryScope {
   reads: PermissionReach;
   moderates: PermissionReach;
@@ -33,6 +40,7 @@ export interface CommunityPeopleScope extends QueryScope {
 
 export interface EntitlementsQueries {
   listGrants(query: EntitlementsQuery, scope: GrantsScope): Promise<Page<EntitlementListItem>>;
+  getGrant(grantId: string, scope: GrantScope): Promise<EntitlementListItem>;
   listEventAttendees(
     eventId: string,
     query: EventAttendeesQuery,
@@ -98,6 +106,13 @@ export const entitlementsQueryAccess: QueryAccess<EntitlementsQueries> = {
       course,
     };
   },
+  getGrant: (actor) => ({
+    ...scopeOf(actor),
+    everyGrant: actor.permissions.has('access:read'),
+    people: actor.permissions.has('people:read'),
+    events: actor.permissions.where('events:write'),
+    courses: actor.permissions.where('progress:read'),
+  }),
   listEventAttendees: (actor, eventId) => {
     actor.permissions.require('events:read', eventId);
     return scopeOf(actor);

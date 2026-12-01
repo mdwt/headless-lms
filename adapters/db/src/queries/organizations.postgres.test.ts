@@ -4,6 +4,8 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { createFileUrls } from "@headless-lms/core/assets";
 import { ALL_PERMISSIONS, orgRoleSet, type RolesScope } from "@headless-lms/core/organizations";
 import {
+  appListItemSchema,
+  notificationCategoryListInUseSchema,
   organizationDetailSchema,
   personDetailSchema,
   personListItemSchema,
@@ -17,6 +19,7 @@ import type { PeopleQuery, PeopleSort, Permission, PersonListItem } from "@headl
 import { runMigrations } from "../migrate.js";
 import { DrizzleProgressQueries } from "./progress.js";
 import { DrizzleOrganizationsQueries } from "./organizations.js";
+import { categoryLists, DEFAULT_CATEGORIES } from "./testing.js";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -175,6 +178,7 @@ describe.skipIf(!url)("organizations queries on Postgres", () => {
     queries = new DrizzleOrganizationsQueries(drizzle(pool), {
       roles: orgRoleSet(),
       fileUrls,
+      categoryLists,
     });
     owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
@@ -825,6 +829,100 @@ describe.skipIf(!url)("organizations queries on Postgres", () => {
       await expect(
         queries.getOrganization({ orgId: "org_missing", viewerId: "ou_viewer" }),
       ).rejects.toBeInstanceOf(NotFoundError);
+    });
+  });
+
+  describe("listApps and getOrgApp", () => {
+    it("lists the apps of the scope's organization, the course app first", async () => {
+      const run = genId("app").slice(-8).toLowerCase();
+      const app = (orgId: string, name: string, courses: boolean, community: boolean) => ({
+        orgId,
+        id: genId("app"),
+        name,
+        slug: `${name.toLowerCase().replace(/ /g, "-")}-${run}`,
+        domain: `https://${name.toLowerCase().replace(/ /g, "-")}-${run}.example.com`,
+        courses,
+        community,
+      });
+      const club = app(org, "Glaze Club", false, true);
+      const learn = app(org, "Glaze Learn", true, false);
+      const other = app(elsewhere, "Glass Learn", true, true);
+      for (const row of [club, learn, other]) {
+        await pool.query(
+          "insert into apps (org_id, id, name, slug, domain, courses, community) values ($1, $2, $3, $4, $5, $6, $7)",
+          [row.orgId, row.id, row.name, row.slug, row.domain, row.courses, row.community],
+        );
+      }
+
+      const listed = await queries.listApps(scope);
+
+      expect(listed.map((row) => appListItemSchema.parse(row))).toEqual(listed);
+      expect(listed).toEqual([
+        {
+          id: learn.id,
+          name: "Glaze Learn",
+          slug: learn.slug,
+          domain: learn.domain,
+          courses: true,
+          community: false,
+        },
+        {
+          id: club.id,
+          name: "Glaze Club",
+          slug: club.slug,
+          domain: club.domain,
+          courses: false,
+          community: true,
+        },
+      ]);
+      expect(await queries.listApps({ orgId: elsewhere, viewerId: "ou_viewer" })).toEqual([
+        expect.objectContaining({ id: other.id }),
+      ]);
+
+      const one = await queries.getOrgApp(learn.id, scope);
+      expect(appListItemSchema.parse(one)).toEqual(one);
+      expect(one).toEqual(listed[0]);
+      await expect(queries.getOrgApp(other.id, scope)).rejects.toBeInstanceOf(NotFoundError);
+      await expect(queries.getOrgApp(genId("app"), scope)).rejects.toBeInstanceOf(NotFoundError);
+    });
+  });
+
+  describe("getOrgNotificationCategories", () => {
+    it("returns the default list until one is stored, then the stored list with only configured channels", async () => {
+      const there = { orgId: elsewhere, viewerId: "ou_viewer" };
+      const before = await queries.getOrgNotificationCategories(scope);
+      expect(notificationCategoryListInUseSchema.parse(before)).toEqual(before);
+      expect(before).toEqual({ categories: DEFAULT_CATEGORIES.org, source: "default" });
+
+      const stored = [
+        {
+          key: "progress",
+          covers: [{ type: "course.completed", reasons: ["subject"] }],
+          channels: {
+            sms: { default: true, locked: false },
+            email: { default: false, locked: false },
+          },
+        },
+      ];
+      await pool.query(
+        "insert into settings (org_id, namespace, scope_id, value) values ($1, 'organizations', $1, $2)",
+        [org, JSON.stringify({ notificationCategories: stored, other: true })],
+      );
+
+      expect(await queries.getOrgNotificationCategories(scope)).toEqual({
+        categories: [
+          {
+            key: "progress",
+            covers: [{ type: "course.completed", reasons: ["subject"] }],
+            channels: { email: { default: false, locked: false } },
+          },
+        ],
+        source: "stored",
+      });
+      expect(await queries.getOrgNotificationCategories(there)).toEqual({
+        categories: DEFAULT_CATEGORIES.org,
+        source: "default",
+      });
     });
   });
 });

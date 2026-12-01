@@ -5,6 +5,7 @@
     "listEntitlements",
     "grantEntitlement",
     "listEnrollmentSeries",
-    "revokeEntitlement"
+    "revokeEntitlement",
+    "listCourseLearners"
   ]
 }

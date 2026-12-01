@@ -69,7 +69,12 @@ const cases: ToolCase[] = [
     args: { name: 'Acme', slug: 'acme' },
     service: 'organizations.updateOrganization',
     expected: [{ name: 'Acme', slug: 'acme' }, OWNER],
-    returns: { id: 'org_1', name: 'Acme', slug: 'acme', createdAt: NOW },
+    returns: undefined,
+    reads: {
+      service: 'queries.organizations.getOrganization',
+      expected: [OWNER],
+      returns: { id: 'org_1', name: 'Acme', slug: 'acme', createdAt: NOW },
+    },
     shown: { id: 'org_1', name: 'Acme', slug: 'acme', createdAt: NOW.toISOString() },
   },
   {
@@ -203,14 +208,10 @@ const cases: ToolCase[] = [
       createdAt: new Date('2026-10-30T00:00:00.000Z'),
       updatedAt: new Date('2026-10-30T00:00:00.000Z'),
     },
-    shown: {
-      id: 'inv_1',
-      orgUserId: 'ou_7',
-      email: 'sam@acme.test',
-      roleKey: 'member',
-      status: 'pending',
-      expiresAt: '2026-11-06T00:00:00.000Z',
-      createdAt: '2026-10-30T00:00:00.000Z',
+    reads: {
+      service: 'queries.organizations.getPerson',
+      expected: ['ou_7', OWNER],
+      returns: { ...PERSON, id: 'ou_7', status: 'invited' },
     },
   },
   {

@@ -17,7 +17,6 @@ import type {
   AssetsService,
   AssetsUnitOfWork,
   ContentTypeReader,
-  FileLinkRequest,
   MemberUpload,
   PendingUpload,
   ReadyFile,
@@ -86,7 +85,6 @@ export type AssetsServiceParams = {
   memberImageMaxBytes: number;
   memberFileMaxBytes: number;
   /** Lifetime of a file link, seconds, from when the read signs it. */
-  downloadLinkExpirySeconds: number;
   logger?: Logger;
 };
 
@@ -98,7 +96,6 @@ export class AssetsServiceImpl implements AssetsService {
   private readonly usage: () => AssetUsageReader[];
   private readonly memberImageMaxBytes: number;
   private readonly memberFileMaxBytes: number;
-  private readonly downloadLinkExpirySeconds: number;
   private readonly logger: Logger;
 
   constructor(params: AssetsServiceParams) {
@@ -112,14 +109,6 @@ export class AssetsServiceImpl implements AssetsService {
         `invalid memberFileMaxBytes "${params.memberFileMaxBytes}" (expected a positive integer)`,
       );
     }
-    if (
-      !Number.isSafeInteger(params.downloadLinkExpirySeconds) ||
-      params.downloadLinkExpirySeconds <= 0
-    ) {
-      throw new Error(
-        `invalid downloadLinkExpirySeconds "${params.downloadLinkExpirySeconds}" (expected a positive integer)`,
-      );
-    }
     this.storage = params.storage;
     this.repo = params.repo;
     this.uow = params.uow;
@@ -127,7 +116,6 @@ export class AssetsServiceImpl implements AssetsService {
     this.usage = params.usage;
     this.memberImageMaxBytes = params.memberImageMaxBytes;
     this.memberFileMaxBytes = params.memberFileMaxBytes;
-    this.downloadLinkExpirySeconds = params.downloadLinkExpirySeconds;
     this.logger = params.logger ?? noopLogger;
   }
 
@@ -307,33 +295,6 @@ export class AssetsServiceImpl implements AssetsService {
         { filename: asset.filename, contentType: asset.contentType, size: asset.size },
       ]),
     );
-  }
-
-  async fileLinks(
-    orgId: string,
-    files: readonly FileLinkRequest[],
-  ): Promise<Record<string, string>> {
-    const saveAs = new Map(files.map((file) => [file.assetId, file.saveAs]));
-    const ready = await this.readyAmong(orgId, [...saveAs.keys()]);
-    return this.signReady(ready, (asset) => saveAs.get(asset.id));
-  }
-
-  private async signReady(
-    assets: readonly Asset[],
-    saveAs: (asset: Asset) => string | undefined,
-  ): Promise<Record<string, string>> {
-    const links = await Promise.all(
-      assets.map(async (asset) => {
-        const filename = saveAs(asset);
-        const url = await this.storage.presignDownload({
-          key: asset.key,
-          expiresInSeconds: this.downloadLinkExpirySeconds,
-          ...(filename === undefined ? {} : { downloadFilename: filename }),
-        });
-        return [asset.id, url] as const;
-      }),
-    );
-    return Object.fromEntries(links);
   }
 
   async syncPublicImages(

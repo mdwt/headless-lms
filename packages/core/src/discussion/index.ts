@@ -12,7 +12,6 @@ export type {
   LiveRegistration,
 } from './live.js';
 export { SubscriptionServiceImpl, activeSubscription } from './subscriptions.js';
-export { authorName, authorView } from './authors.js';
 export { isTeam, skipsReview, teamBadge, NO_BADGE } from './rules.js';
 export type { ReviewedItem, TeamBadge } from './rules.js';
 export { UNNAMED, mentionTokens, nameMentions } from './mentions.js';
@@ -29,7 +28,7 @@ export type {
   DiscussionUnitOfWork,
   DiscussionWriteScope,
   Actor,
-  AuthorProfileReader,
+  OrgUserReader,
   ContentAccessReader,
   PostCommentInput,
   AuthorPermissionReader,
@@ -48,6 +47,7 @@ export type {
   StartGroupInput,
   SendMessageInput,
   ChatLiveReads,
+  ChatLiveViews,
   ChatMemberState,
   ChatMemberStates,
   ChatUnread,

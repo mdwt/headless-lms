@@ -43,6 +43,16 @@ jobs:
 
       - run: pnpm lint
 
+      - name: Check every schema change has a migration
+        run: |
+          pnpm --filter @headless-lms/adapter-db exec drizzle-kit generate
+          if [ -n "$(git status --porcelain -- adapters/db/drizzle)" ]; then
+            echo "The schema in adapters/db/src/schema has changes without a migration."
+            echo "Run: pnpm db:generate"
+            git status --porcelain -- adapters/db/drizzle
+            exit 1
+          fi
+
       - run: pnpm --filter admin --filter student lint
 
       - run: pnpm -r typecheck

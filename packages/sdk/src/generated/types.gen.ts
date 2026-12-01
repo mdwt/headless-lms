@@ -2332,16 +2332,89 @@ export type CreateInviteResponses = {
    * Default Response
    */
   201: {
+    /**
+     * The org user id: the person in this organization.
+     */
     id: string;
     /**
-     * The invited person, for granting access and item roles
+     * Null for an invited person and when not set.
      */
-    orgUserId: string;
-    email: string;
-    roleKey: string;
-    status: string;
-    expiresAt: string | null;
-    createdAt: string;
+    firstName: string | null;
+    /**
+     * Null for an invited person and when not set.
+     */
+    lastName: string | null;
+    /**
+     * The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.
+     */
+    email: string | null;
+    /**
+     * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+     */
+    image: string | null;
+    /**
+     * `invited` until the person accepts their invite, `active` from then on.
+     */
+    status: "invited" | "active";
+    /**
+     * When the person joined the organization. Null for an invited person.
+     */
+    joinedAt: string | null;
+    /**
+     * When their pending invite was made. Null without a pending invite; an active person has one while an invite to change their org role is pending.
+     */
+    invitedAt: string | null;
+    /**
+     * Their org role. Member for anyone who was given no other. For an invited person, the role on their pending invite.
+     */
+    orgRole: {
+      /**
+       * The role key, such as `member` or `instructor`.
+       */
+      key: string;
+      /**
+       * The name the organization uses for the role.
+       */
+      name: string;
+    };
+    /**
+     * Whether the person holds the owner role.
+     */
+    isOwner: boolean;
+    /**
+     * The roles they hold on content items, oldest first. Empty when they hold none.
+     */
+    items: Array<{
+      /**
+       * The course, download, community or event the role is held on.
+       */
+      contentId: string;
+      contentType: "course" | "download" | "community" | "event";
+      /**
+       * The title of that content item.
+       */
+      title: string;
+      /**
+       * The key of the role held there.
+       */
+      roleKey: string;
+      /**
+       * The name the organization uses for that role.
+       */
+      roleName: string;
+    }>;
+    /**
+     * How many grants were made to them, whatever the status of each.
+     */
+    entitlementCount: number;
+    /**
+     * 0 to 100: the mean, over the courses an active grant opens to them, of the share of published activities they completed. 0 without such a course.
+     */
+    avgProgress: number;
+    /**
+     * When their progress in any course last changed. Null when they have none.
+     */
+    lastActiveAt: string | null;
   };
 };
 
@@ -20606,9 +20679,9 @@ export type GrantEntitlementResponses = {
      */
     contentId: string | null;
     /**
-     * The stored status: `active` or `revoked`. A grant past `expiresAt` is still stored as `active`; the grant list returns it as `expired`.
+     * The status of a grant as it reads now. `revoked`: the grant was revoked. `expired`: it was not revoked and `expiresAt` has passed. `active`: neither.
      */
-    status: "active" | "revoked";
+    status: "active" | "expired" | "revoked";
     /**
      * How the grant was made: `manual` by staff or an API client, `self` by the person registering for an event, `automation` by a workflow, or the id an integration gave.
      */
@@ -20627,6 +20700,39 @@ export type GrantEntitlementResponses = {
     revokedAt: string | null;
     createdAt: string;
     updatedAt: string;
+    /**
+     * Null for an invited person, when not set, and when the caller may not see people.
+     */
+    firstName: string | null;
+    /**
+     * Null for an invited person, when not set, and when the caller may not see people.
+     */
+    lastName: string | null;
+    /**
+     * The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone, and when the caller may not see people.
+     */
+    email: string | null;
+    /**
+     * The public URL of the profile photo the person set in this organization. Null for an invited person, when no photo is set, and when the caller may not see people.
+     */
+    image: string | null;
+    /**
+     * What the grant opens.
+     */
+    target: {
+      /**
+       * What the grant is to: a content item of this type, or `bundle`.
+       */
+      type: "course" | "download" | "community" | "event" | "bundle";
+      /**
+       * The id of that content item or bundle.
+       */
+      id: string;
+      /**
+       * The title of the content item, or the name of the bundle.
+       */
+      title: string;
+    };
   };
 };
 
@@ -20815,9 +20921,9 @@ export type RevokeEntitlementResponses = {
      */
     contentId: string | null;
     /**
-     * The stored status: `active` or `revoked`. A grant past `expiresAt` is still stored as `active`; the grant list returns it as `expired`.
+     * The status of a grant as it reads now. `revoked`: the grant was revoked. `expired`: it was not revoked and `expiresAt` has passed. `active`: neither.
      */
-    status: "active" | "revoked";
+    status: "active" | "expired" | "revoked";
     /**
      * How the grant was made: `manual` by staff or an API client, `self` by the person registering for an event, `automation` by a workflow, or the id an integration gave.
      */
@@ -20836,6 +20942,39 @@ export type RevokeEntitlementResponses = {
     revokedAt: string | null;
     createdAt: string;
     updatedAt: string;
+    /**
+     * Null for an invited person, when not set, and when the caller may not see people.
+     */
+    firstName: string | null;
+    /**
+     * Null for an invited person, when not set, and when the caller may not see people.
+     */
+    lastName: string | null;
+    /**
+     * The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone, and when the caller may not see people.
+     */
+    email: string | null;
+    /**
+     * The public URL of the profile photo the person set in this organization. Null for an invited person, when no photo is set, and when the caller may not see people.
+     */
+    image: string | null;
+    /**
+     * What the grant opens.
+     */
+    target: {
+      /**
+       * What the grant is to: a content item of this type, or `bundle`.
+       */
+      type: "course" | "download" | "community" | "event" | "bundle";
+      /**
+       * The id of that content item or bundle.
+       */
+      id: string;
+      /**
+       * The title of the content item, or the name of the bundle.
+       */
+      title: string;
+    };
   };
 };
 
@@ -23245,6 +23384,14 @@ export type ListAssetsErrors = {
    * Default Response
    */
   403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
     error: string;
     message?: string;
     requestId?: string;
@@ -35020,13 +35167,181 @@ export type ClearMessageReactionResponses = {
    * Default Response
    */
   200: {
+    id: string;
+    /**
+     * The community the chat is in.
+     */
+    communityId: string;
+    chatId: string;
+    /**
+     * The org user id of the sender.
+     */
+    orgUserId: string;
+    /**
+     * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
+     */
+    body: string;
+    /**
+     * The message in the same chat this one answers. Null when it answers none.
+     */
+    replyToId: string | null;
+    /**
+     * The id the sender gave the send, to recognize a repeat. Null when none was given.
+     */
+    clientId: string | null;
+    /**
+     * When the sender last edited it. Null when never.
+     */
+    editedAt: string | null;
+    /**
+     * When it was deleted. Null for a message that is up.
+     */
+    deletedAt: string | null;
+    /**
+     * When it was sent.
+     */
+    createdAt: string;
+    /**
+     * When it last changed: sent, edited or deleted.
+     */
+    updatedAt: string;
+    /**
+     * The sender: name, profile photo and, when they are team in the community, the name of their role there.
+     */
+    sender: {
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    };
+    /**
+     * The ready images attached to the message, in the order they were attached. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
+     */
+    attachments: Array<{
+      /**
+       * The uploaded image.
+       */
+      assetId: string;
+      /**
+       * A signed link to the file. It stops working after a while; read the message again for a new one.
+       */
+      url: string;
+    }>;
+    /**
+     * How many people reacted with each emoji. An emoji nobody used is absent.
+     */
     reactions: {
       [key: string]: number;
     };
     /**
-     * Absent when you have no reaction
+     * The caller's own reaction to the message. Null when they have none.
      */
-    viewerReaction?: string;
+    viewerReaction: string | null;
+    /**
+     * The participants the body mentions, each with the name to show for their token, in the order they were first mentioned. Empty for a deleted message.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the message, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the message has no open flag.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role where the flagged item is.
+       */
+      reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
+        id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
+        firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
+        lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
+        displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
+        headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
+        image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
+        imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
+        imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
+        team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
   };
 };
 
@@ -35104,13 +35419,181 @@ export type SetMessageReactionResponses = {
    * Default Response
    */
   200: {
+    id: string;
+    /**
+     * The community the chat is in.
+     */
+    communityId: string;
+    chatId: string;
+    /**
+     * The org user id of the sender.
+     */
+    orgUserId: string;
+    /**
+     * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
+     */
+    body: string;
+    /**
+     * The message in the same chat this one answers. Null when it answers none.
+     */
+    replyToId: string | null;
+    /**
+     * The id the sender gave the send, to recognize a repeat. Null when none was given.
+     */
+    clientId: string | null;
+    /**
+     * When the sender last edited it. Null when never.
+     */
+    editedAt: string | null;
+    /**
+     * When it was deleted. Null for a message that is up.
+     */
+    deletedAt: string | null;
+    /**
+     * When it was sent.
+     */
+    createdAt: string;
+    /**
+     * When it last changed: sent, edited or deleted.
+     */
+    updatedAt: string;
+    /**
+     * The sender: name, profile photo and, when they are team in the community, the name of their role there.
+     */
+    sender: {
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    };
+    /**
+     * The ready images attached to the message, in the order they were attached. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
+     */
+    attachments: Array<{
+      /**
+       * The uploaded image.
+       */
+      assetId: string;
+      /**
+       * A signed link to the file. It stops working after a while; read the message again for a new one.
+       */
+      url: string;
+    }>;
+    /**
+     * How many people reacted with each emoji. An emoji nobody used is absent.
+     */
     reactions: {
       [key: string]: number;
     };
     /**
-     * Absent when you have no reaction
+     * The caller's own reaction to the message. Null when they have none.
      */
-    viewerReaction?: string;
+    viewerReaction: string | null;
+    /**
+     * The participants the body mentions, each with the name to show for their token, in the order they were first mentioned. Empty for a deleted message.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the message, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the message has no open flag.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role where the flagged item is.
+       */
+      reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
+        id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
+        firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
+        lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
+        displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
+        headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
+        image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
+        imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
+        imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
+        team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
   };
 };
 

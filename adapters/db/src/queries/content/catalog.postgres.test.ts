@@ -27,6 +27,7 @@ import type { ListCoursesQuery, ListDownloadsQuery } from "@headless-lms/core/ty
 import { orgRoleSet } from "@headless-lms/core/organizations";
 import { runMigrations } from "../../migrate.js";
 import { DrizzleContentQueries } from "../content.js";
+import { categoryLists } from "../testing.js";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -230,7 +231,12 @@ describe.skipIf(!url)("content queries on Postgres", () => {
   beforeAll(async () => {
     await runMigrations(url!);
     pool = new pg.Pool({ connectionString: url });
-    queries = new DrizzleContentQueries(drizzle(pool), { roles: orgRoleSet(), fileUrls, links });
+    queries = new DrizzleContentQueries(drizzle(pool), {
+      roles: orgRoleSet(),
+      fileUrls,
+      links,
+      categoryLists,
+    });
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
     for (const id of [org, elsewhere]) {

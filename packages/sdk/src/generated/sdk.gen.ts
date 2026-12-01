@@ -501,7 +501,7 @@ export class Organizations {
   /**
    * Update the active organization
    *
-   * Requires `organizations:write`. Changes its name or slug; 409 when the slug is taken. Changing the slug does not change its apps.
+   * Requires `organizations:write`. Changes its name or slug and returns the organization as `getOrganization` does; 409 when the slug is taken. Changing the slug does not change its apps.
    */
   public static updateOrganization<ThrowOnError extends boolean = false>(
     parameters: {
@@ -1123,7 +1123,7 @@ export class People {
   /**
    * Invite a person with an org role
    *
-   * Requires `people:write`. The person is created by this call and returned as `orgUserId`, so access and item roles can be given before they accept. Needs every permission the role holds; never `owner` (409). `domain` is the domain the invite link opens and must be one of the organization's apps (409). An emailed invite for a role with no permissions needs a domain to open: the one named, or else the app that serves courses (409 when there is neither).
+   * Requires `people:write`. The person is created by this call and returned as `getPerson` reads them, invited, with status 201, so access and item roles can be given before they accept. Needs every permission the role holds; never `owner` (409). `domain` is the domain the invite link opens and must be one of the organization's apps (409). An emailed invite for a role with no permissions needs a domain to open: the one named, or else the app that serves courses (409 when there is neither).
    */
   public static createInvite<ThrowOnError extends boolean = false>(
     parameters: {
@@ -1395,7 +1395,7 @@ export class Notifications {
   /**
    * Replace the organization's notification categories
    *
-   * Requires `notification_categories:write`. Stores the whole list. 422 when a key repeats, a type cannot be in the org list, a reason is not allowed for its type, a channel is not configured, or earlier categories already cover everything a category covers.
+   * Requires `notification_categories:write`. Stores the whole list and returns it as `getOrgNotificationCategories` does. 422 when a key repeats, a type cannot be in the org list, a reason is not allowed for its type, a channel is not configured, or earlier categories already cover everything a category covers.
    */
   public static replaceOrgNotificationCategories<ThrowOnError extends boolean = false>(
     parameters: {
@@ -1528,7 +1528,7 @@ export class Notifications {
   /**
    * Replace a community's notification categories
    *
-   * Requires `communities:write`. On the community. Stores the whole list for this community; other communities keep theirs. 422 when a key repeats, a type cannot be in a community list, a reason is not allowed for its type, a channel is not configured, `perSpace` is set on a type that cannot occur in a space, `spaceDefaults` appears without `perSpace` or names a channel the category does not offer, or earlier categories already cover everything a category covers.
+   * Requires `communities:write`. On the community. Stores the whole list for this community and returns it as `getCommunityNotificationCategories` does; other communities keep theirs. 422 when a key repeats, a type cannot be in a community list, a reason is not allowed for its type, a channel is not configured, `perSpace` is set on a type that cannot occur in a space, `spaceDefaults` appears without `perSpace` or names a channel the category does not offer, or earlier categories already cover everything a category covers.
    */
   public static replaceCommunityNotificationCategories<ThrowOnError extends boolean = false>(
     parameters: {
@@ -2118,7 +2118,7 @@ export class Apps {
   /**
    * Create an app
    *
-   * Requires `organizations:write`. 409, with the reason as `error`: `domain_taken` when another app has the domain, in this organization or any other; `domain_reserved` when the domain is the admin app's, the API's or another listed origin of the installation; `slug_taken`; `courses_taken` or `community_taken` when the organization already has an app that serves it. 400 when the app would serve neither, or the domain is not a bare origin: a path, a query, a username or password, a wildcard or a trailing dot is refused.
+   * Requires `organizations:write`. Returns the app as it is listed by `listApps`, with status 201. 409, with the reason as `error`: `domain_taken` when another app has the domain, in this organization or any other; `domain_reserved` when the domain is the admin app's, the API's or another listed origin of the installation; `slug_taken`; `courses_taken` or `community_taken` when the organization already has an app that serves it. 400 when the app would serve neither, or the domain is not a bare origin: a path, a query, a username or password, a wildcard or a trailing dot is refused.
    */
   public static createApp<ThrowOnError extends boolean = false>(
     parameters: {
@@ -2190,7 +2190,7 @@ export class Apps {
   /**
    * Change an app
    *
-   * Requires `organizations:write`. Changes what is sent; the next link uses the new domain, and people sign in on it from the next request. 409 and 400 for the same reasons as creating an app, 400 also when the change would leave the app serving neither.
+   * Requires `organizations:write`. Changes what is sent and returns the app as it is listed by `listApps`; the next link uses the new domain, and people sign in on it from the next request. 409 and 400 for the same reasons as creating an app, 400 also when the change would leave the app serving neither.
    */
   public static updateApp<ThrowOnError extends boolean = false>(
     parameters: {
@@ -6901,7 +6901,7 @@ export class Entitlements {
   /**
    * Grant a person access to content or a bundle
    *
-   * Requires `access:write`; 403 without it. For an event, `events:write` on the event is enough, and a person needs no permission to grant a published event to themselves, which is how a member registers. Name exactly one of `contentId` and `bundleId`. Returns the grant, with status 201. A bundle grant opens whatever the bundle holds, now and later. Granting again makes a revoked or expired grant active with the new expiry and emits `entitlement.created`. Granting to someone who already holds the grant sets the new expiry and emits `entitlement.updated`, and changes nothing when the expiry is the same. The grant's source is `self` when a person grants to themselves, `automation` when a workflow grants, `manual` otherwise. Registering yourself for an event (`orgUserId` is the caller): the event must be `public`, published and not started, with a place left when it has a capacity; the grant never expires. 403 when the event is `private`. 404 when the event is not published. 409 `already_registered` when the caller already attends, directly or through a bundle, `started` when it has started, `full` when no place is left. Adding someone else to an event: the event must be published and not ended, with a place left when it has a capacity. 409 `not_published`, `ended` or `full` otherwise; adding someone who already holds the grant changes nothing. Every grant to an event counts against its capacity, and a grant to a bundle that holds the event is not checked against it. 400 when the body is invalid. 404 when the content item or the person does not exist.
+   * Requires `access:write`; 403 without it. For an event, `events:write` on the event is enough, and a person needs no permission to grant a published event to themselves, which is how a member registers. Name exactly one of `contentId` and `bundleId`. Returns the grant as it is listed by `listEntitlements`, with status 201: its status, the holder's name, email and photo, and its target. The holder's details are null unless the caller holds `people:read`, the grant is their own, or they hold `events:write` on the event or `progress:read` on the course it is to. A bundle grant opens whatever the bundle holds, now and later. Granting again makes a revoked or expired grant active with the new expiry and emits `entitlement.created`. Granting to someone who already holds the grant sets the new expiry and emits `entitlement.updated`, and changes nothing when the expiry is the same. The grant's source is `self` when a person grants to themselves, `automation` when a workflow grants, `manual` otherwise. Registering yourself for an event (`orgUserId` is the caller): the event must be `public`, published and not started, with a place left when it has a capacity; the grant never expires. 403 when the event is `private`. 404 when the event is not published. 409 `already_registered` when the caller already attends, directly or through a bundle, `started` when it has started, `full` when no place is left. Adding someone else to an event: the event must be published and not ended, with a place left when it has a capacity. 409 `not_published`, `ended` or `full` otherwise; adding someone who already holds the grant changes nothing. Every grant to an event counts against its capacity, and a grant to a bundle that holds the event is not checked against it. 400 when the body is invalid. 404 when the content item or the person does not exist.
    */
   public static grantEntitlement<ThrowOnError extends boolean = false>(
     parameters: {
@@ -6987,7 +6987,7 @@ export class Entitlements {
   /**
    * Revoke a person's grant to content or a bundle
    *
-   * Requires `access:write`; 403 without it. For an event, `events:write` on the event is enough, and a person needs no permission to revoke their own grant to an event, which is how a member cancels a registration and frees the place. Name exactly one of `contentId` and `bundleId`. Revokes the person's grant to that item or bundle, sets its `revokedAt` and emits `entitlement.deleted`. Returns the revoked grant. Access the person has through another grant stays: revoking a grant to an event leaves a person who also holds a bundle with the event attending. Granting again makes the grant active. 400 when the body is invalid. 404 when the content item does not exist, and when the person has no active grant to that item or bundle.
+   * Requires `access:write`; 403 without it. For an event, `events:write` on the event is enough, and a person needs no permission to revoke their own grant to an event, which is how a member cancels a registration and frees the place. Name exactly one of `contentId` and `bundleId`. Revokes the person's grant to that item or bundle, sets its `revokedAt` and emits `entitlement.deleted`. Returns the revoked grant as it is listed by `listEntitlements`, with the holder's details shown under the same rules as for granting. Access the person has through another grant stays: revoking a grant to an event leaves a person who also holds a bundle with the event attending. Granting again makes the grant active. 400 when the body is invalid. 404 when the content item does not exist, and when the person has no active grant to that item or bundle.
    */
   public static revokeEntitlement<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7024,6 +7024,58 @@ export class Entitlements {
         ...options?.headers,
         ...params.headers,
       },
+    });
+  }
+
+  /**
+   * List a course's learners with their access and progress
+   *
+   * Requires `progress:read` on the course or the org; 403 without it. Names, emails and photos are shown to every caller who passes, and an invited person shows only the email of the organization's invite. Returns a page with one row per person a grant opens the course to, whether the grant is to the course or to a bundle that holds it now, and whether it is active, expired or revoked. Each row has the person, the grant shown for them (its status, source and dates; of several grants the active one before an expired one, an expired one before a revoked one) and their progress in the course: published activities, how many they completed, the percentage, their last activity and when they completed the course. `counts` has the number of learners per grant status among those `search` matches, whatever `status` is. Filters: `search` (name or email) and `status`. Sort keys, each with `-` for descending: `name`, `grantedAt`, `lastActivityAt` and `progress`; `name` when absent. 400 when a parameter is invalid. 404 when the organization has no course with that id.
+   */
+  public static listCourseLearners<ThrowOnError extends boolean = false>(
+    parameters: {
+      courseId: string;
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      status?: "active" | "expired" | "revoked";
+      sort?:
+        | "name"
+        | "-name"
+        | "grantedAt"
+        | "-grantedAt"
+        | "lastActivityAt"
+        | "-lastActivityAt"
+        | "progress"
+        | "-progress";
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<ListCourseLearnersResponses, ListCourseLearnersErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "courseId" },
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "status" },
+            { in: "query", key: "sort" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).get<
+      ListCourseLearnersResponses,
+      ListCourseLearnersErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/courses/{courseId}/learners",
+      ...options,
+      ...params,
     });
   }
 }
@@ -7570,58 +7622,6 @@ export class Reporting {
       ...options,
     });
   }
-
-  /**
-   * List a course's learners with their access and progress
-   *
-   * Requires `progress:read` on the course or the org; 403 without it. Names, emails and photos are shown to every caller who passes, and an invited person shows only the email of the organization's invite. Returns a page with one row per person a grant opens the course to, whether the grant is to the course or to a bundle that holds it now, and whether it is active, expired or revoked. Each row has the person, the grant shown for them (its status, source and dates; of several grants the active one before an expired one, an expired one before a revoked one) and their progress in the course: published activities, how many they completed, the percentage, their last activity and when they completed the course. `counts` has the number of learners per grant status among those `search` matches, whatever `status` is. Filters: `search` (name or email) and `status`. Sort keys, each with `-` for descending: `name`, `grantedAt`, `lastActivityAt` and `progress`; `name` when absent. 400 when a parameter is invalid. 404 when the organization has no course with that id.
-   */
-  public static listCourseLearners<ThrowOnError extends boolean = false>(
-    parameters: {
-      courseId: string;
-      page?: number;
-      pageSize?: number;
-      search?: string;
-      status?: "active" | "expired" | "revoked";
-      sort?:
-        | "name"
-        | "-name"
-        | "grantedAt"
-        | "-grantedAt"
-        | "lastActivityAt"
-        | "-lastActivityAt"
-        | "progress"
-        | "-progress";
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ListCourseLearnersResponses, ListCourseLearnersErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "courseId" },
-            { in: "query", key: "page" },
-            { in: "query", key: "pageSize" },
-            { in: "query", key: "search" },
-            { in: "query", key: "status" },
-            { in: "query", key: "sort" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).get<
-      ListCourseLearnersResponses,
-      ListCourseLearnersErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/courses/{courseId}/learners",
-      ...options,
-      ...params,
-    });
-  }
 }
 
 export class Assets {
@@ -7698,7 +7698,7 @@ export class Assets {
   /**
    * Browse the organization's uploaded files
    *
-   * Returns a page of assets, each with its media class, size, status, uploader, the content item it was uploaded for and signed links to a ready library file. With `media:read` it lists the whole library, or with `source: member` people's own uploads. Without `media:read` it needs `contentId` and lists the library files uploaded for that course, download, community or event to a caller who holds its write permission; 403 when `contentId` is absent, `source` is `member`, or the caller holds no write permission on that item or across the organization. The filters `search`, `kind`, `source` and `contentId` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is newest first. 400 when a query parameter is invalid.
+   * Returns a page of assets, each with its media class, size, status, uploader, the content item it was uploaded for and signed links to a ready library file. With `media:read` it lists the whole library, or with `source: member` people's own uploads. Without `media:read` it needs `contentId` and lists the library files uploaded for that course, download, community or event to a caller who holds its write permission; a member's own upload is never listed through that permission. 403 when `contentId` is absent, `source` is `member`, or the caller holds no content write permission at all. 404 when the caller holds a content write permission but not the one of that item: an item of another type, another item, or none with that id. The filters `search`, `kind`, `source` and `contentId` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is newest first. 400 when a query parameter is invalid.
    */
   public static listAssets<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -8917,7 +8917,7 @@ export class Chats {
   /**
    * Withdraw your reaction from a message
    *
-   * For a person who is in the chat now and is a member of its community. Deletes your reaction on the message and emits `discussion.message.reactions.changed`; without a reaction it changes nothing. Returns the message's reaction counts. 403 when you are not in the chat or not a member of its community. 404 when the message does not exist.
+   * For a person who is in the chat now and is a member of its community. Deletes your reaction on the message and emits `discussion.message.reactions.changed`; without a reaction it changes nothing. Returns the message with its sender (name, profile photo and team role on the community), signed links to its ready attachments, the reaction counts with your own reaction, and the people it mentions by name, as `getMessage` reads it afterwards. 403 when you are not in the chat or not a member of its community. 404 when the message does not exist.
    */
   public static clearMessageReaction<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8947,7 +8947,7 @@ export class Chats {
   /**
    * Set your reaction on a message
    *
-   * For a person who is in the chat now and is a member of its community. Sets your one reaction on the message, in place of any you had. Emits `discussion.message.reactions.changed` when it changed, and `discussion.message.reaction.added` when you had none before. Returns the message's reaction counts and your own reaction. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community. 404 when the message does not exist.
+   * For a person who is in the chat now and is a member of its community. Sets your one reaction on the message, in place of any you had. Emits `discussion.message.reactions.changed` when it changed, and `discussion.message.reaction.added` when you had none before. Returns the message with its sender (name, profile photo and team role on the community), signed links to its ready attachments, the reaction counts with your own reaction, and the people it mentions by name, as `getMessage` reads it afterwards, with its reaction counts and your own reaction. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community. 404 when the message does not exist.
    */
   public static setMessageReaction<ThrowOnError extends boolean = false>(
     parameters: {

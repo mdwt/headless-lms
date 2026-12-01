@@ -15,6 +15,7 @@ import type { CommunityMembersQuery, SpaceMembersQuery } from "@headless-lms/cor
 import { runMigrations } from "../migrate.js";
 import { DrizzleContentQueries } from "./content.js";
 import { DrizzleEntitlementsQueries } from "./entitlements.js";
+import { categoryLists } from "./testing.js";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -537,6 +538,7 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
         roles: orgRoleSet(),
         fileUrls,
         links: { sign: async (key) => key },
+        categoryLists,
       });
       const communityScope = {
         orgId: org,

@@ -86,7 +86,7 @@ describe.skipIf(!url)('chats and messages, end to end on Postgres', () => {
     const accepted = await call(jar, 'POST', '/api/organizations/invites/accept', { token });
     expect(accepted.statusCode).toBe(200);
     await call(jar, 'GET', '/api/auth/get-session?disableCookieCache=true');
-    const orgUserId = (invited.json() as { orgUserId: string }).orgUserId;
+    const orgUserId = (invited.json() as { id: string }).id;
     const granted = await call(sarah, 'POST', '/api/entitlements', {
       orgUserId,
       contentId: ids.community,
@@ -266,7 +266,11 @@ describe.skipIf(!url)('chats and messages, end to end on Postgres', () => {
     const reacted = await call(james, 'PUT', `/api/messages/${ids.hola}/reaction`, {
       emoji: '👍',
     });
-    expect(reacted.json()).toEqual({ reactions: { '👍': 1 }, viewerReaction: '👍' });
+    expect(reacted.json()).toMatchObject({
+      id: ids.hola,
+      reactions: { '👍': 1 },
+      viewerReaction: '👍',
+    });
     const muted = await call(emma, 'PUT', `/api/chats/${ids.chat}/subscription`, {
       state: 'muted',
     });

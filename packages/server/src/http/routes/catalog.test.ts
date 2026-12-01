@@ -182,6 +182,7 @@ const port: ContentQueries = {
   getCommunity: unused,
   listSpaces: unused,
   getSpace: unused,
+  getCommunityNotificationCategories: unused,
 };
 
 function command(name: string, result?: unknown) {

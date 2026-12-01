@@ -24,6 +24,7 @@ import type {
   ListCoursesQuery,
   ListDownloadsQuery,
   ModuleListItem,
+  NotificationCategoryListInUse,
   Page,
   Permission,
   SpaceListItem,
@@ -77,6 +78,10 @@ export interface ContentQueries {
   getCommunity(communityId: string, scope: CommunitiesScope): Promise<CommunityDetail>;
   listSpaces(communityId: string, scope: SpacesScope): Promise<SpaceListItem[]>;
   getSpace(communityId: string, spaceId: string, scope: SpacesScope): Promise<SpaceListItem>;
+  getCommunityNotificationCategories(
+    communityId: string,
+    scope: QueryScope,
+  ): Promise<NotificationCategoryListInUse>;
 }
 
 function scopeOf(actor: Actor): QueryScope {
@@ -168,4 +173,8 @@ export const contentQueryAccess: QueryAccess<ContentQueries> = {
   getCommunity: communitiesScope,
   listSpaces: spacesScope,
   getSpace: spacesScope,
+  getCommunityNotificationCategories: (actor, communityId) => {
+    actor.permissions.require('communities:read', communityId);
+    return scopeOf(actor);
+  },
 };

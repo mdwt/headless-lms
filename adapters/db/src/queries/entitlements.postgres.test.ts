@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { createFileUrls } from "@headless-lms/core/assets";
-import type { GrantsScope } from "@headless-lms/core/entitlements";
+import type { GrantScope, GrantsScope } from "@headless-lms/core/entitlements";
 import { orgRoleSet } from "@headless-lms/core/organizations";
 import {
   courseLearnersPageSchema,
@@ -523,6 +523,69 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
       ]);
       expect((await list({ orgUserId: outsider })).total).toBe(0);
       expect((await list({ search: "glass" })).total).toBe(0);
+    });
+  });
+
+  describe("getGrant", () => {
+    const none = { org: false, content: [] };
+    const as = (over: Partial<GrantScope> = {}): GrantScope => ({
+      ...scope,
+      everyGrant: false,
+      people: false,
+      events: none,
+      courses: none,
+      ...over,
+    });
+
+    it("returns the grant as listGrants lists it to a reader of every grant", async () => {
+      const [row] = (
+        await queries.listGrants({ page: 1, pageSize: 1, contentId: items.event }, staff)
+      ).rows;
+      const one = await queries.getGrant(row!.id, as({ everyGrant: true, people: true }));
+
+      expect(entitlementListItemSchema.parse(one)).toEqual(one);
+      expect(one).toEqual(row);
+    });
+
+    it("shows a grant with its holder to the holder and to a writer of the event, and to nobody else", async () => {
+      const [row] = (
+        await queries.listGrants({ page: 1, pageSize: 1, contentId: items.event }, staff)
+      ).rows;
+      const grant = row!;
+      const holder = await queries.getGrant(grant.id, as({ viewerId: grant.orgUserId }));
+      const host = await queries.getGrant(
+        grant.id,
+        as({ events: { org: false, content: [items.event] } }),
+      );
+
+      expect(holder).toEqual(grant);
+      expect(host).toEqual(grant);
+      expect(await queries.getGrant(grant.id, as({ everyGrant: true }))).toMatchObject({
+        id: grant.id,
+        firstName: null,
+        email: null,
+        image: null,
+      });
+      await expect(queries.getGrant(grant.id, as())).rejects.toBeInstanceOf(NotFoundError);
+      await expect(
+        queries.getGrant(grant.id, as({ courses: { org: true, content: [] } })),
+      ).rejects.toBeInstanceOf(NotFoundError);
+      await expect(
+        queries.getGrant(grant.id, as({ events: { org: false, content: [items.course] } })),
+      ).rejects.toBeInstanceOf(NotFoundError);
+    });
+
+    it("finds no grant of another organization", async () => {
+      const [theirs] = (
+        await queries.listGrants({ page: 1, pageSize: 1 }, { ...staff, orgId: elsewhere })
+      ).rows;
+
+      await expect(
+        queries.getGrant(theirs!.id, as({ everyGrant: true, people: true })),
+      ).rejects.toBeInstanceOf(NotFoundError);
+      await expect(
+        queries.getGrant(genId("entitlement"), as({ everyGrant: true })),
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 

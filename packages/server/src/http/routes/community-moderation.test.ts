@@ -68,6 +68,7 @@ const unused = async () => {
 };
 const port: EntitlementsQueries = {
   listGrants: unused,
+  getGrant: unused,
   listEventAttendees: unused,
   listCourseLearners: unused,
   listEnrollmentSeries: unused,

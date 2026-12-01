@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, notInArray } from "drizzle-orm";
+import { and, asc, eq, notInArray } from "drizzle-orm";
 import type { DbExecutor } from "../../client.js";
 import type { Logger, MentionItemType } from "@headless-lms/core/types";
 import { mentions } from "../../schema/discussion.js";
@@ -15,33 +15,6 @@ export async function mentionsOfItem(
     .where(item(orgId, itemType, itemId))
     .orderBy(asc(mentions.createdAt), asc(mentions.orgUserId));
   return rows.map((row) => row.orgUserId);
-}
-
-export async function mentionsForItems(
-  db: DbExecutor,
-  orgId: string,
-  itemType: MentionItemType,
-  itemIds: string[],
-): Promise<Record<string, string[]>> {
-  if (itemIds.length === 0) {
-    return {};
-  }
-  const rows = await db
-    .select({ itemId: mentions.itemId, orgUserId: mentions.orgUserId })
-    .from(mentions)
-    .where(
-      and(
-        eq(mentions.orgId, orgId),
-        eq(mentions.itemType, itemType),
-        inArray(mentions.itemId, itemIds),
-      ),
-    )
-    .orderBy(asc(mentions.itemId), asc(mentions.createdAt), asc(mentions.orgUserId));
-  const byItem: Record<string, string[]> = {};
-  for (const row of rows) {
-    (byItem[row.itemId] ??= []).push(row.orgUserId);
-  }
-  return byItem;
 }
 
 export async function syncMentions(

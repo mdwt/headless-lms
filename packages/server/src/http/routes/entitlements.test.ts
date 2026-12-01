@@ -114,6 +114,10 @@ const port: EntitlementsQueries = {
     calls.push(['listGrants', query, scope]);
     return { rows: [GRANT], total: 1, page: query.page, pageSize: query.pageSize };
   },
+  getGrant: async (grantId) => {
+    calls.push(['getGrant', grantId]);
+    return { ...GRANT, id: grantId, status: 'active' };
+  },
   listEventAttendees: async (eventId, query, scope) => {
     calls.push(['listEventAttendees', eventId, query, scope]);
     if (eventId !== 'evn_1') {
@@ -398,7 +402,7 @@ describe('course learners route', () => {
 });
 
 describe('grant and revoke routes', () => {
-  it('grants a content item or an event with one command and returns the grant', async () => {
+  it('grants a content item or an event with one command and reads the grant back', async () => {
     const res = await app.inject({
       method: 'POST',
       url: '/api/entitlements',
@@ -409,10 +413,11 @@ describe('grant and revoke routes', () => {
     expect(res.json()).toMatchObject({ id: 'ent_1', status: 'active' });
     expect(calls).toEqual([
       ['grant', { orgUserId: 'ou_james', contentId: 'evn_1', expiresAt: null }],
+      ['getGrant', 'ent_1'],
     ]);
   });
 
-  it('revokes with one command and returns the grant', async () => {
+  it('revokes with one command and reads the grant back', async () => {
     const res = await app.inject({
       method: 'POST',
       url: '/api/entitlements/revoke',
@@ -420,7 +425,10 @@ describe('grant and revoke routes', () => {
     });
 
     expect(res.statusCode).toBe(200);
-    expect(calls).toEqual([['revoke', { orgUserId: 'ou_james', bundleId: 'bnd_1' }]]);
+    expect(calls).toEqual([
+      ['revoke', { orgUserId: 'ou_james', bundleId: 'bnd_1' }],
+      ['getGrant', 'ent_1'],
+    ]);
   });
 
   it('refuses a body that names both a content item and a bundle', async () => {

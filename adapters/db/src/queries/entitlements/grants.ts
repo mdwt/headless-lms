@@ -1,6 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { FileUrls } from "@headless-lms/core/assets";
-import type { GrantsScope } from "@headless-lms/core/entitlements";
+import type { GrantScope, GrantsScope } from "@headless-lms/core/entitlements";
+import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type { OrgRoleSet } from "@headless-lms/core/organizations";
 import type {
   EntitlementListItem,
@@ -14,7 +15,7 @@ import { contains } from "../../repositories/contains.js";
 import { grantStatus } from "../access.js";
 import { contentTitleOf } from "../content-title.js";
 import type { QueryDb } from "../db.js";
-import { personCtes, toDate } from "../organizations/sql.js";
+import { personCtes, textArray, toDate } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
 
 export interface EntitlementsQueryPorts {
@@ -162,7 +163,15 @@ export async function listGrants(
     left join matched m on m.id = paged.id
     order by paged.ordinal
   `);
-  return toPage(result.rows, query, (row) => ({
+  return toPage(result.rows, query, (row) => toGrant(ports, orgId, row));
+}
+
+function toGrant(
+  ports: EntitlementsQueryPorts,
+  orgId: string,
+  row: Omit<GrantRecord, "total" | "position">,
+): EntitlementListItem {
+  return {
     orgId: row.org_id,
     id: row.id,
     orgUserId: row.org_user_id,
@@ -186,5 +195,59 @@ export async function listGrants(
       id: row.content_id ?? row.bundle_id ?? "",
       title: row.target_title,
     },
-  }));
+  };
+}
+
+function reaches(reach: { org: boolean; content: string[] }, contentId: SQL): SQL {
+  if (reach.org) {
+    return sql`true`;
+  }
+  return reach.content.length > 0
+    ? sql`${contentId} = any(${textArray(reach.content)})`
+    : sql`false`;
+}
+
+export async function getGrant(
+  db: QueryDb,
+  ports: EntitlementsQueryPorts,
+  grantId: string,
+  scope: GrantScope,
+): Promise<EntitlementListItem> {
+  const orgId = scope.orgId;
+  const reached = sql`(
+    (i.type = 'event' and ${reaches(scope.events, sql`e.content_id`)})
+    or (i.type = 'course' and ${reaches(scope.courses, sql`e.content_id`)})
+  )`;
+  const own = sql`e.org_user_id = ${scope.viewerId}`;
+  const seesPeople = scope.people ? sql`true` : sql`(${own} or ${reached})`;
+  const result = await db.execute<Omit<GrantRecord, "total" | "position">>(sql`
+    with ${personCtes(orgId)}
+    select e.org_id, e.id, e.org_user_id, e.bundle_id, e.content_id,
+      ${grantStatus(sql`e`)} as status,
+      e.source, e.granted_at, e.expires_at, e.revoked_at, e.created_at, e.updated_at,
+      case when ${seesPeople} then p.first_name end as first_name,
+      case when ${seesPeople} then p.last_name end as last_name,
+      case when ${seesPeople} then p.email end as email,
+      case when ${seesPeople} then p.image_asset_id end as image_asset_id,
+      coalesce(i.type, 'bundle') as target_type,
+      coalesce(
+        case
+          when e.bundle_id is not null then b.name
+          else ${contentTitleOf(sql`e.org_id`, sql`e.content_id`)}
+        end,
+        ''
+      ) as target_title
+    from entitlements e
+    left join person p on p.id = e.org_user_id
+    left join content_items i on i.org_id = e.org_id and i.id = e.content_id
+    left join bundles b on b.org_id = e.org_id and b.id = e.bundle_id
+    where e.org_id = ${orgId}
+      and e.id = ${grantId}
+      and (${scope.everyGrant ? sql`true` : sql`false`} or ${own} or ${reached})
+  `);
+  const [row] = result.rows;
+  if (!row) {
+    throw new NotFoundError("Entitlement", grantId);
+  }
+  return toGrant(ports, orgId, row);
 }

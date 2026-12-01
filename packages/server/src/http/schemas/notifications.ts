@@ -4,6 +4,7 @@ import {
   notificationCategoryKeySchema,
   notificationChannelKeySchema,
   notificationCategoryListSchema,
+  notificationCategoryListInUseSchema,
   notificationCategorySchema,
   notificationDetailSchema,
   notificationListItemSchema,
@@ -121,12 +122,7 @@ export const NotificationUnreadCounts = notificationUnreadCountsSchema;
 
 export const NotificationCategory = notificationCategorySchema;
 
-export const NotificationCategoryList = z.object({
-  categories: z.array(NotificationCategory),
-  source: z
-    .enum(['default', 'stored'])
-    .describe('`default` while the list in use is the server default, `stored` once one is saved'),
-});
+export const NotificationCategoryList = notificationCategoryListInUseSchema;
 
 export const ReplaceNotificationCategories = z
   .object({
