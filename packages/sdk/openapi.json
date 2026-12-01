@@ -666,7 +666,7 @@
         "tags": [
           "Roles"
         ],
-        "description": "Requires `roles:read`. Each role with its levels, permissions and the number of people who hold it.",
+        "description": "Requires `roles:read`. Each role with its levels, permissions and the number of people who hold it: as their org role, on their pending invite, or on a content item.",
         "responses": {
           "200": {
             "description": "Default Response",
@@ -777,7 +777,8 @@
                       "holders": {
                         "type": "integer",
                         "minimum": -9007199254740991,
-                        "maximum": 9007199254740991
+                        "maximum": 9007199254740991,
+                        "description": "The people who hold it: as their org role, on their pending invite, or on a content item."
                       },
                       "givable": {
                         "type": "boolean",
@@ -1060,7 +1061,8 @@
                     "holders": {
                       "type": "integer",
                       "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "maximum": 9007199254740991,
+                      "description": "The people who hold it: as their org role, on their pending invite, or on a content item."
                     },
                     "givable": {
                       "type": "boolean",
@@ -1360,7 +1362,8 @@
                     "holders": {
                       "type": "integer",
                       "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "maximum": 9007199254740991,
+                      "description": "The people who hold it: as their org role, on their pending invite, or on a content item."
                     },
                     "givable": {
                       "type": "boolean",
@@ -1712,7 +1715,8 @@
                     "holders": {
                       "type": "integer",
                       "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "maximum": 9007199254740991,
+                      "description": "The people who hold it: as their org role, on their pending invite, or on a content item."
                     },
                     "givable": {
                       "type": "boolean",
@@ -2235,7 +2239,8 @@
                     "holders": {
                       "type": "integer",
                       "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "maximum": 9007199254740991,
+                      "description": "The people who hold it: as their org role, on their pending invite, or on a content item."
                     },
                     "givable": {
                       "type": "boolean",
@@ -2436,12 +2441,12 @@
     },
     "/api/organizations/people": {
       "get": {
-        "operationId": "listTeam",
-        "summary": "The organization's team",
+        "operationId": "listPeople",
+        "summary": "The organization's people",
         "tags": [
           "People"
         ],
-        "description": "Requires `people:read`. Everyone with an org role other than Member or a role on a content item, invited people included. An invited person shows only the email on the organization's invite; their name and avatar are null until they accept. Search matches names and emails, and an invited person only by that email. Invited people sort after everyone else.",
+        "description": "Requires `people:read`. Everyone in the organization, invited people included, each with their org role, the roles they hold on content items, how many grants they hold, their average course progress and when they were last active. An invited person shows only the email and the role on the organization's invite; their name and photo are null until they accept. Search matches names and emails, and an invited person only by that email.",
         "parameters": [
           {
             "schema": {
@@ -2476,31 +2481,98 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "name",
+                "-name",
+                "firstName",
+                "-firstName",
+                "lastName",
+                "-lastName",
+                "email",
+                "-email",
+                "role",
+                "-role",
+                "status",
+                "-status",
+                "joinedAt",
+                "-joinedAt",
+                "invitedAt",
+                "-invitedAt",
+                "entitlementCount",
+                "-entitlementCount",
+                "avgProgress",
+                "-avgProgress",
+                "lastActiveAt",
+                "-lastActiveAt"
+              ]
             },
             "in": "query",
             "name": "sort",
-            "required": false
+            "required": false,
+            "description": "Sort field, `-` for descending. Defaults to name. By a name or email, invited people come after everyone named."
           },
           {
             "schema": {
-              "type": "string"
-            },
-            "in": "query",
-            "name": "roleKey",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "active",
-                "invited"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                }
               ]
             },
             "in": "query",
             "name": "status",
-            "required": false
+            "required": false,
+            "description": "Only people with one of these statuses. Repeat the parameter or separate with commas."
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                }
+              ]
+            },
+            "in": "query",
+            "name": "orgRole",
+            "required": false,
+            "description": "Only people whose org role is one of these role keys, `member` included; for an invited person, the role on their pending invite. Repeat the parameter or separate with commas."
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "team",
+            "required": false,
+            "description": "`true`: only people who hold an org role other than Member or a role on a content item, or are invited to one. `false`: everyone else."
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "withoutAccessTo",
+            "required": false,
+            "description": "A content id: only people no active grant opens it to, for a grant picker."
           }
         ],
         "responses": {
@@ -2517,7 +2589,8 @@
                         "type": "object",
                         "properties": {
                           "id": {
-                            "type": "string"
+                            "type": "string",
+                            "minLength": 1
                           },
                           "firstName": {
                             "nullable": true,
@@ -2534,7 +2607,27 @@
                           },
                           "image": {
                             "nullable": true,
+                            "description": "The profile photo the person set; null when invited.",
                             "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "invited",
+                              "active"
+                            ]
+                          },
+                          "joinedAt": {
+                            "nullable": true,
+                            "description": "Null until the person accepts their invite.",
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "invitedAt": {
+                            "nullable": true,
+                            "description": "When their pending invite was made.",
+                            "type": "string",
+                            "format": "date-time"
                           },
                           "orgRole": {
                             "type": "object",
@@ -2550,7 +2643,8 @@
                               "key",
                               "name"
                             ],
-                            "additionalProperties": false
+                            "additionalProperties": false,
+                            "description": "Their org role by the name the organization uses; for an invited person, the role on their pending invite."
                           },
                           "isOwner": {
                             "type": "boolean"
@@ -2561,7 +2655,8 @@
                               "type": "object",
                               "properties": {
                                 "contentId": {
-                                  "type": "string"
+                                  "type": "string",
+                                  "minLength": 1
                                 },
                                 "contentType": {
                                   "type": "string",
@@ -2590,22 +2685,26 @@
                                 "roleName"
                               ],
                               "additionalProperties": false
-                            }
+                            },
+                            "description": "The roles they hold on content items."
                           },
-                          "status": {
+                          "entitlementCount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "The grants made to them, whatever their status."
+                          },
+                          "avgProgress": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "0-100, the mean over the courses they can open of the share they completed."
+                          },
+                          "lastActiveAt": {
+                            "nullable": true,
+                            "description": "Their newest progress in any course.",
                             "type": "string",
-                            "enum": [
-                              "active",
-                              "invited"
-                            ]
-                          },
-                          "joinedAt": {
-                            "nullable": true,
-                            "type": "string"
-                          },
-                          "invitedAt": {
-                            "nullable": true,
-                            "type": "string"
+                            "format": "date-time"
                           }
                         },
                         "required": [
@@ -2614,12 +2713,15 @@
                           "lastName",
                           "email",
                           "image",
+                          "status",
+                          "joinedAt",
+                          "invitedAt",
                           "orgRole",
                           "isOwner",
                           "items",
-                          "status",
-                          "joinedAt",
-                          "invitedAt"
+                          "entitlementCount",
+                          "avgProgress",
+                          "lastActiveAt"
                         ],
                         "additionalProperties": false
                       }
@@ -2774,14 +2876,14 @@
         }
       }
     },
-    "/api/organizations/people/{orgUserId}/roles": {
+    "/api/organizations/people/{orgUserId}": {
       "get": {
-        "operationId": "listPersonRoles",
-        "summary": "A person's roles",
+        "operationId": "getPerson",
+        "summary": "A person in the organization",
         "tags": [
           "People"
         ],
-        "description": "Requires `people:read`. Their org role and every role they hold on a content item.",
+        "description": "Requires `people:read`. Opens for any person in the organization, whatever their roles, with their org role and every role they hold on a content item.",
         "parameters": [
           {
             "schema": {
@@ -2798,43 +2900,144 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "orgUserId": {
-                        "type": "string"
-                      },
-                      "roleKey": {
-                        "type": "string"
-                      },
-                      "roleName": {
-                        "type": "string"
-                      },
-                      "contentId": {
-                        "nullable": true,
-                        "type": "string"
-                      },
-                      "contentType": {
-                        "nullable": true,
-                        "type": "string",
-                        "enum": [
-                          "course",
-                          "download",
-                          "community",
-                          "event"
-                        ]
-                      }
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
                     },
-                    "required": [
-                      "orgUserId",
-                      "roleKey",
-                      "roleName",
-                      "contentId",
-                      "contentType"
-                    ],
-                    "additionalProperties": false
-                  }
+                    "firstName": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "lastName": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "email": {
+                      "nullable": true,
+                      "description": "An invited person's email is the one on the organization's own invite.",
+                      "type": "string"
+                    },
+                    "image": {
+                      "nullable": true,
+                      "description": "The profile photo the person set; null when invited.",
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "invited",
+                        "active"
+                      ]
+                    },
+                    "joinedAt": {
+                      "nullable": true,
+                      "description": "Null until the person accepts their invite.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "invitedAt": {
+                      "nullable": true,
+                      "description": "When their pending invite was made.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "orgRole": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "name"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Their org role by the name the organization uses; for an invited person, the role on their pending invite."
+                    },
+                    "isOwner": {
+                      "type": "boolean"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "contentId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "contentType": {
+                            "type": "string",
+                            "enum": [
+                              "course",
+                              "download",
+                              "community",
+                              "event"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "roleKey": {
+                            "type": "string"
+                          },
+                          "roleName": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "contentId",
+                          "contentType",
+                          "title",
+                          "roleKey",
+                          "roleName"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The roles they hold on content items."
+                    },
+                    "entitlementCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The grants made to them, whatever their status."
+                    },
+                    "avgProgress": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "0-100, the mean over the courses they can open of the share they completed."
+                    },
+                    "lastActiveAt": {
+                      "nullable": true,
+                      "description": "Their newest progress in any course.",
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "firstName",
+                    "lastName",
+                    "email",
+                    "image",
+                    "status",
+                    "joinedAt",
+                    "invitedAt",
+                    "orgRole",
+                    "isOwner",
+                    "items",
+                    "entitlementCount",
+                    "avgProgress",
+                    "lastActiveAt"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -2934,6 +3137,229 @@
               }
             }
           },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removePerson",
+        "summary": "Remove a person from the organization",
+        "tags": [
+          "People"
+        ],
+        "description": "Requires `people:delete`. Needs every permission the person holds, where they hold it. Revokes their API keys and connected apps here. The owner can't be removed (409); neither can someone whose posts must be kept (409).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "orgUserId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "500": {
             "description": "Default Response",
             "content": {
@@ -3007,43 +3433,144 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "orgUserId": {
-                        "type": "string"
-                      },
-                      "roleKey": {
-                        "type": "string"
-                      },
-                      "roleName": {
-                        "type": "string"
-                      },
-                      "contentId": {
-                        "nullable": true,
-                        "type": "string"
-                      },
-                      "contentType": {
-                        "nullable": true,
-                        "type": "string",
-                        "enum": [
-                          "course",
-                          "download",
-                          "community",
-                          "event"
-                        ]
-                      }
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
                     },
-                    "required": [
-                      "orgUserId",
-                      "roleKey",
-                      "roleName",
-                      "contentId",
-                      "contentType"
-                    ],
-                    "additionalProperties": false
-                  }
+                    "firstName": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "lastName": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "email": {
+                      "nullable": true,
+                      "description": "An invited person's email is the one on the organization's own invite.",
+                      "type": "string"
+                    },
+                    "image": {
+                      "nullable": true,
+                      "description": "The profile photo the person set; null when invited.",
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "invited",
+                        "active"
+                      ]
+                    },
+                    "joinedAt": {
+                      "nullable": true,
+                      "description": "Null until the person accepts their invite.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "invitedAt": {
+                      "nullable": true,
+                      "description": "When their pending invite was made.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "orgRole": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "name"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Their org role by the name the organization uses; for an invited person, the role on their pending invite."
+                    },
+                    "isOwner": {
+                      "type": "boolean"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "contentId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "contentType": {
+                            "type": "string",
+                            "enum": [
+                              "course",
+                              "download",
+                              "community",
+                              "event"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "roleKey": {
+                            "type": "string"
+                          },
+                          "roleName": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "contentId",
+                          "contentType",
+                          "title",
+                          "roleKey",
+                          "roleName"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The roles they hold on content items."
+                    },
+                    "entitlementCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The grants made to them, whatever their status."
+                    },
+                    "avgProgress": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "0-100, the mean over the courses they can open of the share they completed."
+                    },
+                    "lastActiveAt": {
+                      "nullable": true,
+                      "description": "Their newest progress in any course.",
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "firstName",
+                    "lastName",
+                    "email",
+                    "image",
+                    "status",
+                    "joinedAt",
+                    "invitedAt",
+                    "orgRole",
+                    "isOwner",
+                    "items",
+                    "entitlementCount",
+                    "avgProgress",
+                    "lastActiveAt"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -3274,43 +3801,144 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "orgUserId": {
-                        "type": "string"
-                      },
-                      "roleKey": {
-                        "type": "string"
-                      },
-                      "roleName": {
-                        "type": "string"
-                      },
-                      "contentId": {
-                        "nullable": true,
-                        "type": "string"
-                      },
-                      "contentType": {
-                        "nullable": true,
-                        "type": "string",
-                        "enum": [
-                          "course",
-                          "download",
-                          "community",
-                          "event"
-                        ]
-                      }
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
                     },
-                    "required": [
-                      "orgUserId",
-                      "roleKey",
-                      "roleName",
-                      "contentId",
-                      "contentType"
-                    ],
-                    "additionalProperties": false
-                  }
+                    "firstName": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "lastName": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "email": {
+                      "nullable": true,
+                      "description": "An invited person's email is the one on the organization's own invite.",
+                      "type": "string"
+                    },
+                    "image": {
+                      "nullable": true,
+                      "description": "The profile photo the person set; null when invited.",
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "invited",
+                        "active"
+                      ]
+                    },
+                    "joinedAt": {
+                      "nullable": true,
+                      "description": "Null until the person accepts their invite.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "invitedAt": {
+                      "nullable": true,
+                      "description": "When their pending invite was made.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "orgRole": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "name"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Their org role by the name the organization uses; for an invited person, the role on their pending invite."
+                    },
+                    "isOwner": {
+                      "type": "boolean"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "contentId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "contentType": {
+                            "type": "string",
+                            "enum": [
+                              "course",
+                              "download",
+                              "community",
+                              "event"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "roleKey": {
+                            "type": "string"
+                          },
+                          "roleName": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "contentId",
+                          "contentType",
+                          "title",
+                          "roleKey",
+                          "roleName"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The roles they hold on content items."
+                    },
+                    "entitlementCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The grants made to them, whatever their status."
+                    },
+                    "avgProgress": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "0-100, the mean over the courses they can open of the share they completed."
+                    },
+                    "lastActiveAt": {
+                      "nullable": true,
+                      "description": "Their newest progress in any course.",
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "firstName",
+                    "lastName",
+                    "email",
+                    "image",
+                    "status",
+                    "joinedAt",
+                    "invitedAt",
+                    "orgRole",
+                    "isOwner",
+                    "items",
+                    "entitlementCount",
+                    "avgProgress",
+                    "lastActiveAt"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -3518,43 +4146,144 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "orgUserId": {
-                        "type": "string"
-                      },
-                      "roleKey": {
-                        "type": "string"
-                      },
-                      "roleName": {
-                        "type": "string"
-                      },
-                      "contentId": {
-                        "nullable": true,
-                        "type": "string"
-                      },
-                      "contentType": {
-                        "nullable": true,
-                        "type": "string",
-                        "enum": [
-                          "course",
-                          "download",
-                          "community",
-                          "event"
-                        ]
-                      }
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
                     },
-                    "required": [
-                      "orgUserId",
-                      "roleKey",
-                      "roleName",
-                      "contentId",
-                      "contentType"
-                    ],
-                    "additionalProperties": false
-                  }
+                    "firstName": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "lastName": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "email": {
+                      "nullable": true,
+                      "description": "An invited person's email is the one on the organization's own invite.",
+                      "type": "string"
+                    },
+                    "image": {
+                      "nullable": true,
+                      "description": "The profile photo the person set; null when invited.",
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "invited",
+                        "active"
+                      ]
+                    },
+                    "joinedAt": {
+                      "nullable": true,
+                      "description": "Null until the person accepts their invite.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "invitedAt": {
+                      "nullable": true,
+                      "description": "When their pending invite was made.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "orgRole": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "name"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Their org role by the name the organization uses; for an invited person, the role on their pending invite."
+                    },
+                    "isOwner": {
+                      "type": "boolean"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "contentId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "contentType": {
+                            "type": "string",
+                            "enum": [
+                              "course",
+                              "download",
+                              "community",
+                              "event"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "roleKey": {
+                            "type": "string"
+                          },
+                          "roleName": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "contentId",
+                          "contentType",
+                          "title",
+                          "roleKey",
+                          "roleName"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The roles they hold on content items."
+                    },
+                    "entitlementCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The grants made to them, whatever their status."
+                    },
+                    "avgProgress": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "0-100, the mean over the courses they can open of the share they completed."
+                    },
+                    "lastActiveAt": {
+                      "nullable": true,
+                      "description": "Their newest progress in any course.",
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "firstName",
+                    "lastName",
+                    "email",
+                    "image",
+                    "status",
+                    "joinedAt",
+                    "invitedAt",
+                    "orgRole",
+                    "isOwner",
+                    "items",
+                    "entitlementCount",
+                    "avgProgress",
+                    "lastActiveAt"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -3709,13 +4438,35 @@
     },
     "/api/organizations/content/{contentId}/roles": {
       "get": {
-        "operationId": "listRolesOn",
+        "operationId": "listRoleHolders",
         "summary": "The people with a role on a content item",
         "tags": [
           "People"
         ],
-        "description": "Requires `people:read`. Each holder comes with their name, email and avatar, and on a community with whether they can open it. An invited holder shows only the email on the organization's invite.",
+        "description": "Requires `people:read`. Each holder comes with their name, email and photo, and on a community with whether they can open it. An invited holder shows only the email on the organization's invite. Oldest assignment first.",
         "parameters": [
+          {
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "page",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "in": "query",
+            "name": "pageSize",
+            "required": false
+          },
           {
             "schema": {
               "type": "string"
@@ -3731,69 +4482,97 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "orgUserId": {
-                        "type": "string"
-                      },
-                      "roleKey": {
-                        "type": "string"
-                      },
-                      "roleName": {
-                        "type": "string"
-                      },
-                      "contentId": {
-                        "nullable": true,
-                        "type": "string"
-                      },
-                      "contentType": {
-                        "nullable": true,
-                        "type": "string",
-                        "enum": [
-                          "course",
-                          "download",
-                          "community",
-                          "event"
-                        ]
-                      },
-                      "firstName": {
-                        "nullable": true,
-                        "type": "string"
-                      },
-                      "lastName": {
-                        "nullable": true,
-                        "type": "string"
-                      },
-                      "email": {
-                        "nullable": true,
-                        "type": "string"
-                      },
-                      "image": {
-                        "nullable": true,
-                        "type": "string"
-                      },
-                      "communityMember": {
-                        "nullable": true,
-                        "description": "On a community, whether the holder can open it; null on other content.",
-                        "type": "boolean"
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "orgUserId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "roleKey": {
+                            "type": "string"
+                          },
+                          "roleName": {
+                            "type": "string"
+                          },
+                          "contentId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "contentType": {
+                            "type": "string",
+                            "enum": [
+                              "course",
+                              "download",
+                              "community",
+                              "event"
+                            ]
+                          },
+                          "firstName": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "lastName": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "email": {
+                            "nullable": true,
+                            "description": "An invited person's email is the one on the organization's own invite.",
+                            "type": "string"
+                          },
+                          "image": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "communityMember": {
+                            "nullable": true,
+                            "description": "On a community, whether the holder can open it; null on other content.",
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "orgUserId",
+                          "roleKey",
+                          "roleName",
+                          "contentId",
+                          "contentType",
+                          "firstName",
+                          "lastName",
+                          "email",
+                          "image",
+                          "communityMember"
+                        ],
+                        "additionalProperties": false
                       }
                     },
-                    "required": [
-                      "orgUserId",
-                      "roleKey",
-                      "roleName",
-                      "contentId",
-                      "contentType",
-                      "firstName",
-                      "lastName",
-                      "email",
-                      "image",
-                      "communityMember"
-                    ],
-                    "additionalProperties": false
-                  }
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -3869,206 +4648,6 @@
             }
           },
           "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/organizations/people/{orgUserId}": {
-      "delete": {
-        "operationId": "removePerson",
-        "summary": "Remove a person from the organization",
-        "tags": [
-          "People"
-        ],
-        "description": "Requires `people:delete`. Needs every permission the person holds, where they hold it. Revokes their API keys and connected apps here. The owner can't be removed (409); neither can someone whose posts must be kept (409).",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "orgUserId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "issues": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "path": {
-                            "type": "string",
-                            "description": "Where in the request, such as `body.topics[1].name`"
-                          },
-                          "message": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "path",
-                          "message"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "409": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -70394,860 +70973,6 @@
         }
       }
     },
-    "/api/students": {
-      "get": {
-        "operationId": "listStudents",
-        "summary": "List students",
-        "tags": [
-          "People"
-        ],
-        "description": "Requires `people:read`. People whose org role is Member, invited ones included, with the roles they hold on content items.",
-        "parameters": [
-          {
-            "schema": {
-              "default": 1,
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "in": "query",
-            "name": "page",
-            "required": false
-          },
-          {
-            "schema": {
-              "default": 20,
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100
-            },
-            "in": "query",
-            "name": "pageSize",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 200
-            },
-            "in": "query",
-            "name": "search",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "query",
-            "name": "sort",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "query",
-            "name": "withoutAccessTo",
-            "required": false,
-            "description": "Only students without active access to this content, for a grant picker."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "rows": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "firstName": {
-                            "nullable": true,
-                            "type": "string"
-                          },
-                          "lastName": {
-                            "nullable": true,
-                            "type": "string"
-                          },
-                          "email": {
-                            "nullable": true,
-                            "description": "An invited person's email is the one on the organization's own invite.",
-                            "type": "string"
-                          },
-                          "image": {
-                            "nullable": true,
-                            "type": "string"
-                          },
-                          "entitlementCount": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          },
-                          "avgProgress": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          },
-                          "status": {
-                            "type": "string",
-                            "enum": [
-                              "invited",
-                              "active"
-                            ]
-                          },
-                          "joinedAt": {
-                            "type": "string"
-                          },
-                          "lastActiveAt": {
-                            "nullable": true,
-                            "type": "string"
-                          },
-                          "items": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "contentId": {
-                                  "type": "string"
-                                },
-                                "contentType": {
-                                  "type": "string",
-                                  "enum": [
-                                    "course",
-                                    "download",
-                                    "community",
-                                    "event"
-                                  ]
-                                },
-                                "title": {
-                                  "type": "string"
-                                },
-                                "roleKey": {
-                                  "type": "string"
-                                },
-                                "roleName": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "contentId",
-                                "contentType",
-                                "title",
-                                "roleKey",
-                                "roleName"
-                              ],
-                              "additionalProperties": false
-                            },
-                            "description": "The roles they hold on content items."
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "firstName",
-                          "lastName",
-                          "email",
-                          "image",
-                          "entitlementCount",
-                          "avgProgress",
-                          "status",
-                          "joinedAt",
-                          "lastActiveAt",
-                          "items"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "total": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "page": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "pageSize": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    }
-                  },
-                  "required": [
-                    "rows",
-                    "total",
-                    "page",
-                    "pageSize"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "issues": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "path": {
-                            "type": "string",
-                            "description": "Where in the request, such as `body.topics[1].name`"
-                          },
-                          "message": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "path",
-                          "message"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/students/{id}": {
-      "get": {
-        "operationId": "getStudent",
-        "summary": "A person's learner record",
-        "tags": [
-          "People"
-        ],
-        "description": "Requires `people:read`. Opens for any person in the organization, whatever their roles.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "firstName": {
-                      "nullable": true,
-                      "type": "string"
-                    },
-                    "lastName": {
-                      "nullable": true,
-                      "type": "string"
-                    },
-                    "email": {
-                      "nullable": true,
-                      "description": "An invited person's email is the one on the organization's own invite.",
-                      "type": "string"
-                    },
-                    "image": {
-                      "nullable": true,
-                      "type": "string"
-                    },
-                    "entitlementCount": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "avgProgress": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "invited",
-                        "active"
-                      ]
-                    },
-                    "joinedAt": {
-                      "type": "string"
-                    },
-                    "lastActiveAt": {
-                      "nullable": true,
-                      "type": "string"
-                    },
-                    "items": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "contentId": {
-                            "type": "string"
-                          },
-                          "contentType": {
-                            "type": "string",
-                            "enum": [
-                              "course",
-                              "download",
-                              "community",
-                              "event"
-                            ]
-                          },
-                          "title": {
-                            "type": "string"
-                          },
-                          "roleKey": {
-                            "type": "string"
-                          },
-                          "roleName": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "contentId",
-                          "contentType",
-                          "title",
-                          "roleKey",
-                          "roleName"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "description": "The roles they hold on content items."
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "firstName",
-                    "lastName",
-                    "email",
-                    "image",
-                    "entitlementCount",
-                    "avgProgress",
-                    "status",
-                    "joinedAt",
-                    "lastActiveAt",
-                    "items"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "issues": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "path": {
-                            "type": "string",
-                            "description": "Where in the request, such as `body.topics[1].name`"
-                          },
-                          "message": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "path",
-                          "message"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/students/{id}/analytics": {
-      "get": {
-        "operationId": "getStudentAnalytics",
-        "summary": "A person's progress across courses",
-        "tags": [
-          "Reporting"
-        ],
-        "description": "Requires `people:read`. Per-course progress and completion.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "enrolled": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "started": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "completed": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "avgProgress": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "courses": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "courseId": {
-                            "type": "string"
-                          },
-                          "title": {
-                            "type": "string"
-                          },
-                          "totalActivities": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          },
-                          "completedActivities": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          },
-                          "progress": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
-                          },
-                          "startedAt": {
-                            "nullable": true,
-                            "type": "string"
-                          },
-                          "lastActivityAt": {
-                            "nullable": true,
-                            "type": "string"
-                          },
-                          "completedAt": {
-                            "nullable": true,
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "courseId",
-                          "title",
-                          "totalActivities",
-                          "completedActivities",
-                          "progress",
-                          "startedAt",
-                          "lastActivityAt",
-                          "completedAt"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "enrolled",
-                    "started",
-                    "completed",
-                    "avgProgress",
-                    "courses"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "issues": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "path": {
-                            "type": "string",
-                            "description": "Where in the request, such as `body.topics[1].name`"
-                          },
-                          "message": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "path",
-                          "message"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/entitlements": {
       "get": {
         "operationId": "listEntitlements",
@@ -76909,6 +76634,265 @@
                     "page",
                     "pageSize",
                     "counts"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/students/{id}/analytics": {
+      "get": {
+        "operationId": "getStudentAnalytics",
+        "summary": "A person's progress across courses",
+        "tags": [
+          "Reporting"
+        ],
+        "description": "Requires `people:read`. Per-course progress and completion.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enrolled": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "started": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "completed": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "avgProgress": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "courses": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "courseId": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "totalActivities": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "completedActivities": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "progress": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "startedAt": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "lastActivityAt": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "completedAt": {
+                            "nullable": true,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "courseId",
+                          "title",
+                          "totalActivities",
+                          "completedActivities",
+                          "progress",
+                          "startedAt",
+                          "lastActivityAt",
+                          "completedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "enrolled",
+                    "started",
+                    "completed",
+                    "avgProgress",
+                    "courses"
                   ],
                   "additionalProperties": false
                 }

@@ -6,7 +6,7 @@ import { SectionHead } from "@/components/landing/section-head";
 import { MiniCard, Tile } from "@/components/landing/tile";
 
 const sdkSnippet = `import {
-  Content, Organizations, configureSdk,
+  Content, People, configureSdk,
 } from "@headless-lms/sdk"
 
 configureSdk({ baseUrl: "https://lms.acme.dev" })
@@ -16,7 +16,7 @@ const course = await Content.createCourse({
 })
 
 const { rows: [student] } =
-  await Organizations.listStudents({ search: "ada" })`;
+  await People.listPeople({ search: "ada" })`;
 
 const entitlementSnippet = `await Entitlements.grantEntitlement({
   orgUserId: student.id,

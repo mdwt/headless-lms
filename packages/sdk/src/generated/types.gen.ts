@@ -337,6 +337,9 @@ export type ListRolesResponses = {
     system: boolean;
     added: boolean;
     customized: boolean;
+    /**
+     * The people who hold it: as their org role, on their pending invite, or on a content item.
+     */
     holders: number;
     /**
      * Whether the role can be given. False for the owner role, which moves only by transfer.
@@ -474,6 +477,9 @@ export type CreateRoleResponses = {
     system: boolean;
     added: boolean;
     customized: boolean;
+    /**
+     * The people who hold it: as their org role, on their pending invite, or on a content item.
+     */
     holders: number;
     /**
      * Whether the role can be given. False for the owner role, which moves only by transfer.
@@ -680,6 +686,9 @@ export type GetRoleResponses = {
     system: boolean;
     added: boolean;
     customized: boolean;
+    /**
+     * The people who hold it: as their org role, on their pending invite, or on a content item.
+     */
     holders: number;
     /**
      * Whether the role can be given. False for the owner role, which moves only by transfer.
@@ -826,6 +835,9 @@ export type UpdateRoleResponses = {
     system: boolean;
     added: boolean;
     customized: boolean;
+    /**
+     * The people who hold it: as their org role, on their pending invite, or on a content item.
+     */
     holders: number;
     /**
      * Whether the role can be given. False for the owner role, which moves only by transfer.
@@ -964,6 +976,9 @@ export type ResetRoleResponses = {
     system: boolean;
     added: boolean;
     customized: boolean;
+    /**
+     * The people who hold it: as their org role, on their pending invite, or on a content item.
+     */
     holders: number;
     /**
      * Whether the role can be given. False for the owner role, which moves only by transfer.
@@ -974,21 +989,60 @@ export type ResetRoleResponses = {
 
 export type ResetRoleResponse = ResetRoleResponses[keyof ResetRoleResponses];
 
-export type ListTeamData = {
+export type ListPeopleData = {
   body?: never;
   path?: never;
   query?: {
     page?: number;
     pageSize?: number;
     search?: string;
-    sort?: string;
-    roleKey?: string;
-    status?: "active" | "invited";
+    /**
+     * Sort field, `-` for descending. Defaults to name. By a name or email, invited people come after everyone named.
+     */
+    sort?:
+      | "name"
+      | "-name"
+      | "firstName"
+      | "-firstName"
+      | "lastName"
+      | "-lastName"
+      | "email"
+      | "-email"
+      | "role"
+      | "-role"
+      | "status"
+      | "-status"
+      | "joinedAt"
+      | "-joinedAt"
+      | "invitedAt"
+      | "-invitedAt"
+      | "entitlementCount"
+      | "-entitlementCount"
+      | "avgProgress"
+      | "-avgProgress"
+      | "lastActiveAt"
+      | "-lastActiveAt";
+    /**
+     * Only people with one of these statuses. Repeat the parameter or separate with commas.
+     */
+    status?: string | Array<string>;
+    /**
+     * Only people whose org role is one of these role keys, `member` included; for an invited person, the role on their pending invite. Repeat the parameter or separate with commas.
+     */
+    orgRole?: string | Array<string>;
+    /**
+     * `true`: only people who hold an org role other than Member or a role on a content item, or are invited to one. `false`: everyone else.
+     */
+    team?: string;
+    /**
+     * A content id: only people no active grant opens it to, for a grant picker.
+     */
+    withoutAccessTo?: string;
   };
   url: "/api/organizations/people";
 };
 
-export type ListTeamErrors = {
+export type ListPeopleErrors = {
   /**
    * Default Response
    */
@@ -1030,9 +1084,9 @@ export type ListTeamErrors = {
   };
 };
 
-export type ListTeamError = ListTeamErrors[keyof ListTeamErrors];
+export type ListPeopleError = ListPeopleErrors[keyof ListPeopleErrors];
 
-export type ListTeamResponses = {
+export type ListPeopleResponses = {
   /**
    * Default Response
    */
@@ -1045,12 +1099,30 @@ export type ListTeamResponses = {
        * An invited person's email is the one on the organization's own invite.
        */
       email: string | null;
+      /**
+       * The profile photo the person set; null when invited.
+       */
       image: string | null;
+      status: "invited" | "active";
+      /**
+       * Null until the person accepts their invite.
+       */
+      joinedAt: string | null;
+      /**
+       * When their pending invite was made.
+       */
+      invitedAt: string | null;
+      /**
+       * Their org role by the name the organization uses; for an invited person, the role on their pending invite.
+       */
       orgRole: {
         key: string;
         name: string;
       };
       isOwner: boolean;
+      /**
+       * The roles they hold on content items.
+       */
       items: Array<{
         contentId: string;
         contentType: "course" | "download" | "community" | "event";
@@ -1058,9 +1130,18 @@ export type ListTeamResponses = {
         roleKey: string;
         roleName: string;
       }>;
-      status: "active" | "invited";
-      joinedAt: string | null;
-      invitedAt: string | null;
+      /**
+       * The grants made to them, whatever their status.
+       */
+      entitlementCount: number;
+      /**
+       * 0-100, the mean over the courses they can open of the share they completed.
+       */
+      avgProgress: number;
+      /**
+       * Their newest progress in any course.
+       */
+      lastActiveAt: string | null;
     }>;
     total: number;
     page: number;
@@ -1068,18 +1149,18 @@ export type ListTeamResponses = {
   };
 };
 
-export type ListTeamResponse = ListTeamResponses[keyof ListTeamResponses];
+export type ListPeopleResponse = ListPeopleResponses[keyof ListPeopleResponses];
 
-export type ListPersonRolesData = {
+export type RemovePersonData = {
   body?: never;
   path: {
     orgUserId: string;
   };
   query?: never;
-  url: "/api/organizations/people/{orgUserId}/roles";
+  url: "/api/organizations/people/{orgUserId}";
 };
 
-export type ListPersonRolesErrors = {
+export type RemovePersonErrors = {
   /**
    * Default Response
    */
@@ -1114,6 +1195,22 @@ export type ListPersonRolesErrors = {
   /**
    * Default Response
    */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
   500: {
     error: string;
     message?: string;
@@ -1121,22 +1218,135 @@ export type ListPersonRolesErrors = {
   };
 };
 
-export type ListPersonRolesError = ListPersonRolesErrors[keyof ListPersonRolesErrors];
+export type RemovePersonError = RemovePersonErrors[keyof RemovePersonErrors];
 
-export type ListPersonRolesResponses = {
+export type RemovePersonResponses = {
   /**
    * Default Response
    */
-  200: Array<{
-    orgUserId: string;
-    roleKey: string;
-    roleName: string;
-    contentId: string | null;
-    contentType: "course" | "download" | "community" | "event";
-  }>;
+  204: unknown;
 };
 
-export type ListPersonRolesResponse = ListPersonRolesResponses[keyof ListPersonRolesResponses];
+export type GetPersonData = {
+  body?: never;
+  path: {
+    orgUserId: string;
+  };
+  query?: never;
+  url: "/api/organizations/people/{orgUserId}";
+};
+
+export type GetPersonErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type GetPersonError = GetPersonErrors[keyof GetPersonErrors];
+
+export type GetPersonResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    id: string;
+    firstName: string | null;
+    lastName: string | null;
+    /**
+     * An invited person's email is the one on the organization's own invite.
+     */
+    email: string | null;
+    /**
+     * The profile photo the person set; null when invited.
+     */
+    image: string | null;
+    status: "invited" | "active";
+    /**
+     * Null until the person accepts their invite.
+     */
+    joinedAt: string | null;
+    /**
+     * When their pending invite was made.
+     */
+    invitedAt: string | null;
+    /**
+     * Their org role by the name the organization uses; for an invited person, the role on their pending invite.
+     */
+    orgRole: {
+      key: string;
+      name: string;
+    };
+    isOwner: boolean;
+    /**
+     * The roles they hold on content items.
+     */
+    items: Array<{
+      contentId: string;
+      contentType: "course" | "download" | "community" | "event";
+      title: string;
+      roleKey: string;
+      roleName: string;
+    }>;
+    /**
+     * The grants made to them, whatever their status.
+     */
+    entitlementCount: number;
+    /**
+     * 0-100, the mean over the courses they can open of the share they completed.
+     */
+    avgProgress: number;
+    /**
+     * Their newest progress in any course.
+     */
+    lastActiveAt: string | null;
+  };
+};
+
+export type GetPersonResponse = GetPersonResponses[keyof GetPersonResponses];
 
 export type SetOrgRoleData = {
   body: {
@@ -1213,13 +1423,58 @@ export type SetOrgRoleResponses = {
   /**
    * Default Response
    */
-  200: Array<{
-    orgUserId: string;
-    roleKey: string;
-    roleName: string;
-    contentId: string | null;
-    contentType: "course" | "download" | "community" | "event";
-  }>;
+  200: {
+    id: string;
+    firstName: string | null;
+    lastName: string | null;
+    /**
+     * An invited person's email is the one on the organization's own invite.
+     */
+    email: string | null;
+    /**
+     * The profile photo the person set; null when invited.
+     */
+    image: string | null;
+    status: "invited" | "active";
+    /**
+     * Null until the person accepts their invite.
+     */
+    joinedAt: string | null;
+    /**
+     * When their pending invite was made.
+     */
+    invitedAt: string | null;
+    /**
+     * Their org role by the name the organization uses; for an invited person, the role on their pending invite.
+     */
+    orgRole: {
+      key: string;
+      name: string;
+    };
+    isOwner: boolean;
+    /**
+     * The roles they hold on content items.
+     */
+    items: Array<{
+      contentId: string;
+      contentType: "course" | "download" | "community" | "event";
+      title: string;
+      roleKey: string;
+      roleName: string;
+    }>;
+    /**
+     * The grants made to them, whatever their status.
+     */
+    entitlementCount: number;
+    /**
+     * 0-100, the mean over the courses they can open of the share they completed.
+     */
+    avgProgress: number;
+    /**
+     * Their newest progress in any course.
+     */
+    lastActiveAt: string | null;
+  };
 };
 
 export type SetOrgRoleResponse = SetOrgRoleResponses[keyof SetOrgRoleResponses];
@@ -1290,13 +1545,58 @@ export type UnassignRoleResponses = {
   /**
    * Default Response
    */
-  200: Array<{
-    orgUserId: string;
-    roleKey: string;
-    roleName: string;
-    contentId: string | null;
-    contentType: "course" | "download" | "community" | "event";
-  }>;
+  200: {
+    id: string;
+    firstName: string | null;
+    lastName: string | null;
+    /**
+     * An invited person's email is the one on the organization's own invite.
+     */
+    email: string | null;
+    /**
+     * The profile photo the person set; null when invited.
+     */
+    image: string | null;
+    status: "invited" | "active";
+    /**
+     * Null until the person accepts their invite.
+     */
+    joinedAt: string | null;
+    /**
+     * When their pending invite was made.
+     */
+    invitedAt: string | null;
+    /**
+     * Their org role by the name the organization uses; for an invited person, the role on their pending invite.
+     */
+    orgRole: {
+      key: string;
+      name: string;
+    };
+    isOwner: boolean;
+    /**
+     * The roles they hold on content items.
+     */
+    items: Array<{
+      contentId: string;
+      contentType: "course" | "download" | "community" | "event";
+      title: string;
+      roleKey: string;
+      roleName: string;
+    }>;
+    /**
+     * The grants made to them, whatever their status.
+     */
+    entitlementCount: number;
+    /**
+     * 0-100, the mean over the courses they can open of the share they completed.
+     */
+    avgProgress: number;
+    /**
+     * Their newest progress in any course.
+     */
+    lastActiveAt: string | null;
+  };
 };
 
 export type UnassignRoleResponse = UnassignRoleResponses[keyof UnassignRoleResponses];
@@ -1377,27 +1677,75 @@ export type AssignRoleResponses = {
   /**
    * Default Response
    */
-  200: Array<{
-    orgUserId: string;
-    roleKey: string;
-    roleName: string;
-    contentId: string | null;
-    contentType: "course" | "download" | "community" | "event";
-  }>;
+  200: {
+    id: string;
+    firstName: string | null;
+    lastName: string | null;
+    /**
+     * An invited person's email is the one on the organization's own invite.
+     */
+    email: string | null;
+    /**
+     * The profile photo the person set; null when invited.
+     */
+    image: string | null;
+    status: "invited" | "active";
+    /**
+     * Null until the person accepts their invite.
+     */
+    joinedAt: string | null;
+    /**
+     * When their pending invite was made.
+     */
+    invitedAt: string | null;
+    /**
+     * Their org role by the name the organization uses; for an invited person, the role on their pending invite.
+     */
+    orgRole: {
+      key: string;
+      name: string;
+    };
+    isOwner: boolean;
+    /**
+     * The roles they hold on content items.
+     */
+    items: Array<{
+      contentId: string;
+      contentType: "course" | "download" | "community" | "event";
+      title: string;
+      roleKey: string;
+      roleName: string;
+    }>;
+    /**
+     * The grants made to them, whatever their status.
+     */
+    entitlementCount: number;
+    /**
+     * 0-100, the mean over the courses they can open of the share they completed.
+     */
+    avgProgress: number;
+    /**
+     * Their newest progress in any course.
+     */
+    lastActiveAt: string | null;
+  };
 };
 
 export type AssignRoleResponse = AssignRoleResponses[keyof AssignRoleResponses];
 
-export type ListRolesOnData = {
+export type ListRoleHoldersData = {
   body?: never;
   path: {
     contentId: string;
   };
-  query?: never;
+  query?: {
+    page?: number;
+    pageSize?: number;
+  };
   url: "/api/organizations/content/{contentId}/roles";
 };
 
-export type ListRolesOnErrors = {
+export type ListRoleHoldersErrors = {
   /**
    * Default Response
    */
@@ -1439,106 +1787,38 @@ export type ListRolesOnErrors = {
   };
 };
 
-export type ListRolesOnError = ListRolesOnErrors[keyof ListRolesOnErrors];
+export type ListRoleHoldersError = ListRoleHoldersErrors[keyof ListRoleHoldersErrors];
 
-export type ListRolesOnResponses = {
+export type ListRoleHoldersResponses = {
   /**
    * Default Response
    */
-  200: Array<{
-    orgUserId: string;
-    roleKey: string;
-    roleName: string;
-    contentId: string | null;
-    contentType: "course" | "download" | "community" | "event";
-    firstName: string | null;
-    lastName: string | null;
-    email: string | null;
-    image: string | null;
-    /**
-     * On a community, whether the holder can open it; null on other content.
-     */
-    communityMember: boolean | null;
-  }>;
-};
-
-export type ListRolesOnResponse = ListRolesOnResponses[keyof ListRolesOnResponses];
-
-export type RemovePersonData = {
-  body?: never;
-  path: {
-    orgUserId: string;
-  };
-  query?: never;
-  url: "/api/organizations/people/{orgUserId}";
-};
-
-export type RemovePersonErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
+  200: {
+    rows: Array<{
+      orgUserId: string;
+      roleKey: string;
+      roleName: string;
+      contentId: string;
+      contentType: "course" | "download" | "community" | "event";
+      firstName: string | null;
+      lastName: string | null;
       /**
-       * Where in the request, such as `body.topics[1].name`
+       * An invited person's email is the one on the organization's own invite.
        */
-      path: string;
-      message: string;
+      email: string | null;
+      image: string | null;
+      /**
+       * On a community, whether the holder can open it; null on other content.
+       */
+      communityMember: boolean | null;
     }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
+    total: number;
+    page: number;
+    pageSize: number;
   };
 };
 
-export type RemovePersonError = RemovePersonErrors[keyof RemovePersonErrors];
-
-export type RemovePersonResponses = {
-  /**
-   * Default Response
-   */
-  204: unknown;
-};
+export type ListRoleHoldersResponse = ListRoleHoldersResponses[keyof ListRoleHoldersResponses];
 
 export type CreateInviteData = {
   body: {
@@ -23143,284 +23423,6 @@ export type UpdateActivityResponses = {
 
 export type UpdateActivityResponse = UpdateActivityResponses[keyof UpdateActivityResponses];
 
-export type ListStudentsData = {
-  body?: never;
-  path?: never;
-  query?: {
-    page?: number;
-    pageSize?: number;
-    search?: string;
-    sort?: string;
-    /**
-     * Only students without active access to this content, for a grant picker.
-     */
-    withoutAccessTo?: string;
-  };
-  url: "/api/students";
-};
-
-export type ListStudentsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListStudentsError = ListStudentsErrors[keyof ListStudentsErrors];
-
-export type ListStudentsResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    rows: Array<{
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      /**
-       * An invited person's email is the one on the organization's own invite.
-       */
-      email: string | null;
-      image: string | null;
-      entitlementCount: number;
-      avgProgress: number;
-      status: "invited" | "active";
-      joinedAt: string;
-      lastActiveAt: string | null;
-      /**
-       * The roles they hold on content items.
-       */
-      items: Array<{
-        contentId: string;
-        contentType: "course" | "download" | "community" | "event";
-        title: string;
-        roleKey: string;
-        roleName: string;
-      }>;
-    }>;
-    total: number;
-    page: number;
-    pageSize: number;
-  };
-};
-
-export type ListStudentsResponse = ListStudentsResponses[keyof ListStudentsResponses];
-
-export type GetStudentData = {
-  body?: never;
-  path: {
-    id: string;
-  };
-  query?: never;
-  url: "/api/students/{id}";
-};
-
-export type GetStudentErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type GetStudentError = GetStudentErrors[keyof GetStudentErrors];
-
-export type GetStudentResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    id: string;
-    firstName: string | null;
-    lastName: string | null;
-    /**
-     * An invited person's email is the one on the organization's own invite.
-     */
-    email: string | null;
-    image: string | null;
-    entitlementCount: number;
-    avgProgress: number;
-    status: "invited" | "active";
-    joinedAt: string;
-    lastActiveAt: string | null;
-    /**
-     * The roles they hold on content items.
-     */
-    items: Array<{
-      contentId: string;
-      contentType: "course" | "download" | "community" | "event";
-      title: string;
-      roleKey: string;
-      roleName: string;
-    }>;
-  };
-};
-
-export type GetStudentResponse = GetStudentResponses[keyof GetStudentResponses];
-
-export type GetStudentAnalyticsData = {
-  body?: never;
-  path: {
-    id: string;
-  };
-  query?: never;
-  url: "/api/students/{id}/analytics";
-};
-
-export type GetStudentAnalyticsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type GetStudentAnalyticsError = GetStudentAnalyticsErrors[keyof GetStudentAnalyticsErrors];
-
-export type GetStudentAnalyticsResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    enrolled: number;
-    started: number;
-    completed: number;
-    avgProgress: number;
-    courses: Array<{
-      courseId: string;
-      title: string;
-      totalActivities: number;
-      completedActivities: number;
-      progress: number;
-      startedAt: string | null;
-      lastActivityAt: string | null;
-      completedAt: string | null;
-    }>;
-  };
-};
-
-export type GetStudentAnalyticsResponse =
-  GetStudentAnalyticsResponses[keyof GetStudentAnalyticsResponses];
-
 export type ListEntitlementsData = {
   body?: never;
   path?: never;
@@ -25390,6 +25392,92 @@ export type ListCourseLearnersResponses = {
 
 export type ListCourseLearnersResponse =
   ListCourseLearnersResponses[keyof ListCourseLearnersResponses];
+
+export type GetStudentAnalyticsData = {
+  body?: never;
+  path: {
+    id: string;
+  };
+  query?: never;
+  url: "/api/students/{id}/analytics";
+};
+
+export type GetStudentAnalyticsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type GetStudentAnalyticsError = GetStudentAnalyticsErrors[keyof GetStudentAnalyticsErrors];
+
+export type GetStudentAnalyticsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    enrolled: number;
+    started: number;
+    completed: number;
+    avgProgress: number;
+    courses: Array<{
+      courseId: string;
+      title: string;
+      totalActivities: number;
+      completedActivities: number;
+      progress: number;
+      startedAt: string | null;
+      lastActivityAt: string | null;
+      completedAt: string | null;
+    }>;
+  };
+};
+
+export type GetStudentAnalyticsResponse =
+  GetStudentAnalyticsResponses[keyof GetStudentAnalyticsResponses];
 
 export type RequestUploadData = {
   body: {

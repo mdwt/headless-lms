@@ -239,6 +239,8 @@ import type {
   GetOrgNotificationCategoriesResponses,
   GetOverviewErrors,
   GetOverviewResponses,
+  GetPersonErrors,
+  GetPersonResponses,
   GetPlatformOrganizationErrors,
   GetPlatformOrganizationResponses,
   GetPostErrors,
@@ -251,8 +253,6 @@ import type {
   GetSpaceResponses,
   GetStudentAnalyticsErrors,
   GetStudentAnalyticsResponses,
-  GetStudentErrors,
-  GetStudentResponses,
   GetWebhookErrors,
   GetWebhookResponses,
   GetWebhookSecretErrors,
@@ -360,20 +360,16 @@ import type {
   ListNotificationTypesResponses,
   ListOwnPostsErrors,
   ListOwnPostsResponses,
+  ListPeopleErrors,
+  ListPeopleResponses,
   ListPermissionsErrors,
   ListPermissionsResponses,
-  ListPersonRolesErrors,
-  ListPersonRolesResponses,
   ListPostCommentsErrors,
   ListPostCommentsResponses,
+  ListRoleHoldersErrors,
+  ListRoleHoldersResponses,
   ListRolesErrors,
-  ListRolesOnErrors,
-  ListRolesOnResponses,
   ListRolesResponses,
-  ListStudentsErrors,
-  ListStudentsResponses,
-  ListTeamErrors,
-  ListTeamResponses,
   ListWebhooksErrors,
   ListWebhooksResponses,
   LockCommunityChatErrors,
@@ -762,7 +758,7 @@ export class Roles {
   /**
    * The organization's roles
    *
-   * Requires `roles:read`. Each role with its levels, permissions and the number of people who hold it.
+   * Requires `roles:read`. Each role with its levels, permissions and the number of people who hold it: as their org role, on their pending invite, or on a content item.
    */
   public static listRoles<ThrowOnError extends boolean = false>(
     options?: Options<never, ThrowOnError>,
@@ -954,21 +950,45 @@ export class Roles {
 
 export class People {
   /**
-   * The organization's team
+   * The organization's people
    *
-   * Requires `people:read`. Everyone with an org role other than Member or a role on a content item, invited people included. An invited person shows only the email on the organization's invite; their name and avatar are null until they accept. Search matches names and emails, and an invited person only by that email. Invited people sort after everyone else.
+   * Requires `people:read`. Everyone in the organization, invited people included, each with their org role, the roles they hold on content items, how many grants they hold, their average course progress and when they were last active. An invited person shows only the email and the role on the organization's invite; their name and photo are null until they accept. Search matches names and emails, and an invited person only by that email.
    */
-  public static listTeam<ThrowOnError extends boolean = false>(
+  public static listPeople<ThrowOnError extends boolean = false>(
     parameters?: {
       page?: number;
       pageSize?: number;
       search?: string;
-      sort?: string;
-      roleKey?: string;
-      status?: "active" | "invited";
+      sort?:
+        | "name"
+        | "-name"
+        | "firstName"
+        | "-firstName"
+        | "lastName"
+        | "-lastName"
+        | "email"
+        | "-email"
+        | "role"
+        | "-role"
+        | "status"
+        | "-status"
+        | "joinedAt"
+        | "-joinedAt"
+        | "invitedAt"
+        | "-invitedAt"
+        | "entitlementCount"
+        | "-entitlementCount"
+        | "avgProgress"
+        | "-avgProgress"
+        | "lastActiveAt"
+        | "-lastActiveAt";
+      status?: string | Array<string>;
+      orgRole?: string | Array<string>;
+      team?: string;
+      withoutAccessTo?: string;
     },
     options?: Options<never, ThrowOnError>,
-  ): RequestResult<ListTeamResponses, ListTeamErrors, ThrowOnError, "data"> {
+  ): RequestResult<ListPeopleResponses, ListPeopleErrors, ThrowOnError, "data"> {
     const params = buildClientParams(
       [parameters],
       [
@@ -978,42 +998,72 @@ export class People {
             { in: "query", key: "pageSize" },
             { in: "query", key: "search" },
             { in: "query", key: "sort" },
-            { in: "query", key: "roleKey" },
             { in: "query", key: "status" },
+            { in: "query", key: "orgRole" },
+            { in: "query", key: "team" },
+            { in: "query", key: "withoutAccessTo" },
           ],
         },
       ],
     );
-    return (options?.client ?? client).get<ListTeamResponses, ListTeamErrors, ThrowOnError, "data">(
-      {
-        responseStyle: "data",
-        url: "/api/organizations/people",
-        ...options,
-        ...params,
-      },
-    );
-  }
-
-  /**
-   * A person's roles
-   *
-   * Requires `people:read`. Their org role and every role they hold on a content item.
-   */
-  public static listPersonRoles<ThrowOnError extends boolean = false>(
-    parameters: {
-      orgUserId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ListPersonRolesResponses, ListPersonRolesErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "orgUserId" }] }]);
     return (options?.client ?? client).get<
-      ListPersonRolesResponses,
-      ListPersonRolesErrors,
+      ListPeopleResponses,
+      ListPeopleErrors,
       ThrowOnError,
       "data"
     >({
       responseStyle: "data",
-      url: "/api/organizations/people/{orgUserId}/roles",
+      url: "/api/organizations/people",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Remove a person from the organization
+   *
+   * Requires `people:delete`. Needs every permission the person holds, where they hold it. Revokes their API keys and connected apps here. The owner can't be removed (409); neither can someone whose posts must be kept (409).
+   */
+  public static removePerson<ThrowOnError extends boolean = false>(
+    parameters: {
+      orgUserId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<RemovePersonResponses, RemovePersonErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "orgUserId" }] }]);
+    return (options?.client ?? client).delete<
+      RemovePersonResponses,
+      RemovePersonErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/organizations/people/{orgUserId}",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * A person in the organization
+   *
+   * Requires `people:read`. Opens for any person in the organization, whatever their roles, with their org role and every role they hold on a content item.
+   */
+  public static getPerson<ThrowOnError extends boolean = false>(
+    parameters: {
+      orgUserId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<GetPersonResponses, GetPersonErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "orgUserId" }] }]);
+    return (options?.client ?? client).get<
+      GetPersonResponses,
+      GetPersonErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/organizations/people/{orgUserId}",
       ...options,
       ...params,
     });
@@ -1142,48 +1192,36 @@ export class People {
   /**
    * The people with a role on a content item
    *
-   * Requires `people:read`. Each holder comes with their name, email and avatar, and on a community with whether they can open it. An invited holder shows only the email on the organization's invite.
+   * Requires `people:read`. Each holder comes with their name, email and photo, and on a community with whether they can open it. An invited holder shows only the email on the organization's invite. Oldest assignment first.
    */
-  public static listRolesOn<ThrowOnError extends boolean = false>(
+  public static listRoleHolders<ThrowOnError extends boolean = false>(
     parameters: {
       contentId: string;
+      page?: number;
+      pageSize?: number;
     },
     options?: Options<never, ThrowOnError>,
-  ): RequestResult<ListRolesOnResponses, ListRolesOnErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "contentId" }] }]);
+  ): RequestResult<ListRoleHoldersResponses, ListRoleHoldersErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "contentId" },
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+          ],
+        },
+      ],
+    );
     return (options?.client ?? client).get<
-      ListRolesOnResponses,
-      ListRolesOnErrors,
+      ListRoleHoldersResponses,
+      ListRoleHoldersErrors,
       ThrowOnError,
       "data"
     >({
       responseStyle: "data",
       url: "/api/organizations/content/{contentId}/roles",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Remove a person from the organization
-   *
-   * Requires `people:delete`. Needs every permission the person holds, where they hold it. Revokes their API keys and connected apps here. The owner can't be removed (409); neither can someone whose posts must be kept (409).
-   */
-  public static removePerson<ThrowOnError extends boolean = false>(
-    parameters: {
-      orgUserId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<RemovePersonResponses, RemovePersonErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "orgUserId" }] }]);
-    return (options?.client ?? client).delete<
-      RemovePersonResponses,
-      RemovePersonErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/organizations/people/{orgUserId}",
       ...options,
       ...params,
     });
@@ -1351,73 +1389,6 @@ export class People {
         ...options?.headers,
         ...params.headers,
       },
-    });
-  }
-
-  /**
-   * List students
-   *
-   * Requires `people:read`. People whose org role is Member, invited ones included, with the roles they hold on content items.
-   */
-  public static listStudents<ThrowOnError extends boolean = false>(
-    parameters?: {
-      page?: number;
-      pageSize?: number;
-      search?: string;
-      sort?: string;
-      withoutAccessTo?: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ListStudentsResponses, ListStudentsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "query", key: "page" },
-            { in: "query", key: "pageSize" },
-            { in: "query", key: "search" },
-            { in: "query", key: "sort" },
-            { in: "query", key: "withoutAccessTo" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).get<
-      ListStudentsResponses,
-      ListStudentsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/students",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * A person's learner record
-   *
-   * Requires `people:read`. Opens for any person in the organization, whatever their roles.
-   */
-  public static getStudent<ThrowOnError extends boolean = false>(
-    parameters: {
-      id: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetStudentResponses, GetStudentErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
-    return (options?.client ?? client).get<
-      GetStudentResponses,
-      GetStudentErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/students/{id}",
-      ...options,
-      ...params,
     });
   }
 }
@@ -9301,196 +9272,6 @@ export class Assets {
   }
 }
 
-export class Reporting {
-  /**
-   * A person's progress across courses
-   *
-   * Requires `people:read`. Per-course progress and completion.
-   */
-  public static getStudentAnalytics<ThrowOnError extends boolean = false>(
-    parameters: {
-      id: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetStudentAnalyticsResponses, GetStudentAnalyticsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
-    return (options?.client ?? client).get<
-      GetStudentAnalyticsResponses,
-      GetStudentAnalyticsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/students/{id}/analytics",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Back-office overview stats
-   *
-   * Requires `analytics:read`.
-   */
-  public static getOverview<ThrowOnError extends boolean = false>(
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetOverviewResponses, GetOverviewErrors, ThrowOnError, "data"> {
-    return (options?.client ?? client).get<
-      GetOverviewResponses,
-      GetOverviewErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/overview",
-      ...options,
-    });
-  }
-
-  /**
-   * Enrollments granted per day over a trailing window
-   *
-   * Requires `analytics:read`.
-   */
-  public static getEnrollmentSeries<ThrowOnError extends boolean = false>(
-    parameters?: {
-      days?: number;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetEnrollmentSeriesResponses, GetEnrollmentSeriesErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "query", key: "days" }] }]);
-    return (options?.client ?? client).get<
-      GetEnrollmentSeriesResponses,
-      GetEnrollmentSeriesErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/overview/enrollments",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Completion and engagement stats for a course
-   *
-   * Requires `progress:read`.
-   */
-  public static getCourseAnalytics<ThrowOnError extends boolean = false>(
-    parameters: {
-      id: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetCourseAnalyticsResponses, GetCourseAnalyticsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
-    return (options?.client ?? client).get<
-      GetCourseAnalyticsResponses,
-      GetCourseAnalyticsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/courses/{id}/analytics",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Enrollments granted per day for a course over a trailing window
-   *
-   * Requires `progress:read`.
-   */
-  public static getCourseEnrollmentSeries<ThrowOnError extends boolean = false>(
-    parameters: {
-      id: string;
-      days?: number;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    GetCourseEnrollmentSeriesResponses,
-    GetCourseEnrollmentSeriesErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "id" },
-            { in: "query", key: "days" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).get<
-      GetCourseEnrollmentSeriesResponses,
-      GetCourseEnrollmentSeriesErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/courses/{id}/analytics/enrollments",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * List a course's learners with their access and progress
-   *
-   * Requires `progress:read`. Everyone with a grant that opens the course, directly or through a bundle, active or not, each with that grant and their progress. Paged, searched by name or email, filtered by grant status and sorted by name, grant date, last activity or progress, with the count per grant status.
-   */
-  public static listCourseLearners<ThrowOnError extends boolean = false>(
-    parameters: {
-      courseId: string;
-      page?: number;
-      pageSize?: number;
-      search?: string;
-      status?: "active" | "expired" | "revoked";
-      sort?:
-        | "name"
-        | "-name"
-        | "grantedAt"
-        | "-grantedAt"
-        | "lastActivityAt"
-        | "-lastActivityAt"
-        | "progress"
-        | "-progress";
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ListCourseLearnersResponses, ListCourseLearnersErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "courseId" },
-            { in: "query", key: "page" },
-            { in: "query", key: "pageSize" },
-            { in: "query", key: "search" },
-            { in: "query", key: "status" },
-            { in: "query", key: "sort" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).get<
-      ListCourseLearnersResponses,
-      ListCourseLearnersErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/courses/{courseId}/learners",
-      ...options,
-      ...params,
-    });
-  }
-}
-
 export class Entitlements {
   /**
    * List entitlements
@@ -10154,6 +9935,196 @@ export class Automations {
     >({
       responseStyle: "data",
       url: "/api/automations/webhooks/{id}/secret/rotate",
+      ...options,
+      ...params,
+    });
+  }
+}
+
+export class Reporting {
+  /**
+   * Back-office overview stats
+   *
+   * Requires `analytics:read`.
+   */
+  public static getOverview<ThrowOnError extends boolean = false>(
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<GetOverviewResponses, GetOverviewErrors, ThrowOnError, "data"> {
+    return (options?.client ?? client).get<
+      GetOverviewResponses,
+      GetOverviewErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/overview",
+      ...options,
+    });
+  }
+
+  /**
+   * Enrollments granted per day over a trailing window
+   *
+   * Requires `analytics:read`.
+   */
+  public static getEnrollmentSeries<ThrowOnError extends boolean = false>(
+    parameters?: {
+      days?: number;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<GetEnrollmentSeriesResponses, GetEnrollmentSeriesErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "query", key: "days" }] }]);
+    return (options?.client ?? client).get<
+      GetEnrollmentSeriesResponses,
+      GetEnrollmentSeriesErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/overview/enrollments",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Completion and engagement stats for a course
+   *
+   * Requires `progress:read`.
+   */
+  public static getCourseAnalytics<ThrowOnError extends boolean = false>(
+    parameters: {
+      id: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<GetCourseAnalyticsResponses, GetCourseAnalyticsErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
+    return (options?.client ?? client).get<
+      GetCourseAnalyticsResponses,
+      GetCourseAnalyticsErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/courses/{id}/analytics",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Enrollments granted per day for a course over a trailing window
+   *
+   * Requires `progress:read`.
+   */
+  public static getCourseEnrollmentSeries<ThrowOnError extends boolean = false>(
+    parameters: {
+      id: string;
+      days?: number;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<
+    GetCourseEnrollmentSeriesResponses,
+    GetCourseEnrollmentSeriesErrors,
+    ThrowOnError,
+    "data"
+  > {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "id" },
+            { in: "query", key: "days" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).get<
+      GetCourseEnrollmentSeriesResponses,
+      GetCourseEnrollmentSeriesErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/courses/{id}/analytics/enrollments",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * List a course's learners with their access and progress
+   *
+   * Requires `progress:read`. Everyone with a grant that opens the course, directly or through a bundle, active or not, each with that grant and their progress. Paged, searched by name or email, filtered by grant status and sorted by name, grant date, last activity or progress, with the count per grant status.
+   */
+  public static listCourseLearners<ThrowOnError extends boolean = false>(
+    parameters: {
+      courseId: string;
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      status?: "active" | "expired" | "revoked";
+      sort?:
+        | "name"
+        | "-name"
+        | "grantedAt"
+        | "-grantedAt"
+        | "lastActivityAt"
+        | "-lastActivityAt"
+        | "progress"
+        | "-progress";
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<ListCourseLearnersResponses, ListCourseLearnersErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "courseId" },
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "status" },
+            { in: "query", key: "sort" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).get<
+      ListCourseLearnersResponses,
+      ListCourseLearnersErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/courses/{courseId}/learners",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * A person's progress across courses
+   *
+   * Requires `people:read`. Per-course progress and completion.
+   */
+  public static getStudentAnalytics<ThrowOnError extends boolean = false>(
+    parameters: {
+      id: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<GetStudentAnalyticsResponses, GetStudentAnalyticsErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
+    return (options?.client ?? client).get<
+      GetStudentAnalyticsResponses,
+      GetStudentAnalyticsErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/students/{id}/analytics",
       ...options,
       ...params,
     });
