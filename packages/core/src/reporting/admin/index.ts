@@ -32,10 +32,6 @@ export type {
   SpaceRosterPage,
   SpaceRosterQuery,
   SpaceRosterRow,
-  Student,
   StudentAnalytics,
   StudentCourseProgress,
-  StudentItem,
-  StudentRow,
-  StudentsQuery,
 } from './model.js';

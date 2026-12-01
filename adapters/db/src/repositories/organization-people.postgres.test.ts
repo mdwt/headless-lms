@@ -26,6 +26,8 @@ describe.skipIf(!url)("people through organizations on Postgres", () => {
   const orgs = { a: "", b: "" };
   const people: Record<string, { userId: string; orgUserId: string }> = {};
 
+  const fileUrls = createFileUrls((key) => `https://cdn.test/${key}`);
+
   function services(db: NodePgDatabase) {
     identityRepo = new DrizzleIdentityRepository(db);
     identity = new IdentityServiceImpl({
@@ -36,7 +38,7 @@ describe.skipIf(!url)("people through organizations on Postgres", () => {
         outbox: new DrizzleOutboxAppender(tx),
       })),
       images: { ownsImage: async () => true, syncPublicImages: async () => {} },
-      fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
+      fileUrls,
       sessions: () => ({ confirmEmail: async () => {} }),
     });
     const repo = new DrizzleOrganizationsRepository(db);
@@ -50,22 +52,16 @@ describe.skipIf(!url)("people through organizations on Postgres", () => {
       people: identity,
       content: () => ({
         contentTypeOf: (orgId, contentId) => content.contentTypeOf(orgId, contentId),
-        listContent: (query, actor) =>
-          content.listContent(actor.orgId, query, [
-            { type: "course" },
-            { type: "download" },
-            { type: "community" },
-            { type: "event" },
-          ]),
       }),
       images: { syncPublicImages: async () => {} },
+      fileUrls,
       uow: new DrizzleUnitOfWork(db, (tx) => ({
         organizations: new DrizzleOrganizationsRepository(tx),
         outbox: new DrizzleOutboxAppender(tx),
       })),
       orgAdmin: unused,
       sessions: unused,
-      grants: () => ({ holdsAnyGrant: async () => false, communityMembersAmong: async () => [] }),
+      grants: () => ({ holdsAnyGrant: async () => false }),
     });
   }
 
@@ -263,89 +259,5 @@ describe.skipIf(!url)("people through organizations on Postgres", () => {
       list({ ids: [zoe!.orgUserId, adam!.orgUserId, people.isla!.orgUserId], sort: "firstName" }),
     ).resolves.toEqual([adam!.orgUserId, zoe!.orgUserId]);
     await expect(list({ ids: [] })).resolves.toEqual([]);
-  });
-
-  it("page, filter, search and sort the team, naming an invited person only by their invite", async () => {
-    const actor = organizations.systemActor(orgs.a);
-    const team = (query: Partial<Parameters<typeof organizations.listTeam>[0]> = {}) =>
-      organizations.listTeam({ page: 1, pageSize: 20, ...query }, actor);
-    const all = await team();
-    expect(all.total).toBe(3);
-    expect(all.rows.map((row) => [row.firstName, row.orgRole.key, row.status])).toEqual([
-      ["Adam", "member", "active"],
-      ["Olivia", "owner", "active"],
-      [null, "instructor", "invited"],
-    ]);
-    expect(all.rows[0]?.items).toEqual([
-      {
-        contentId: course,
-        contentType: "course",
-        title: "Wheel Throwing",
-        roleKey: "instructor",
-        roleName: "Instructor",
-      },
-    ]);
-    expect(all.rows[2]).toMatchObject({
-      id: people.isla_a!.orgUserId,
-      email: emailOf("isla").toUpperCase(),
-      lastName: null,
-      image: null,
-      joinedAt: null,
-    });
-    expect(all.rows[2]?.invitedAt).not.toBeNull();
-
-    const single = [];
-    for (let page = 1; page <= all.total; page++) {
-      const one = await team({ page, pageSize: 1 });
-      expect(one.total).toBe(3);
-      single.push(...one.rows);
-    }
-    expect(single).toEqual(all.rows);
-
-    const ids = async (query: Partial<Parameters<typeof organizations.listTeam>[0]>) =>
-      (await team(query)).rows.map((row) => row.id);
-    const { adam, owner_a: owner, isla_a: isla } = people;
-    await expect(ids({ roleKey: "instructor" })).resolves.toEqual([
-      adam!.orgUserId,
-      isla!.orgUserId,
-    ]);
-    await expect(ids({ status: "invited" })).resolves.toEqual([isla!.orgUserId]);
-    await expect(ids({ search: "olivia" })).resolves.toEqual([owner!.orgUserId]);
-    await expect(ids({ search: "isla" })).resolves.toEqual([isla!.orgUserId]);
-    await expect(ids({ search: "moore" })).resolves.toEqual([]);
-    await expect(ids({ sort: "-firstName" })).resolves.toEqual([
-      owner!.orgUserId,
-      adam!.orgUserId,
-      isla!.orgUserId,
-    ]);
-    await expect(ids({ sort: "role" })).resolves.toEqual([
-      isla!.orgUserId,
-      adam!.orgUserId,
-      owner!.orgUserId,
-    ]);
-    const second = await team({ page: 2, pageSize: 2, sort: "email" });
-    expect(second.rows.map((row) => row.id)).toEqual([isla!.orgUserId]);
-    expect(second.total).toBe(3);
-  });
-
-  it("name role holders through the same rule", async () => {
-    const holders = await organizations.listAssignmentsOn(
-      course,
-      organizations.systemActor(orgs.a),
-    );
-    expect(holders).toEqual([
-      {
-        orgUserId: people.adam!.orgUserId,
-        roleKey: "instructor",
-        roleName: "Instructor",
-        contentId: course,
-        contentType: "course",
-        firstName: "Adam",
-        lastName: "Zeta",
-        email: emailOf("adam"),
-        image: null,
-        communityMember: null,
-      },
-    ]);
   });
 });

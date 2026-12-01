@@ -37,6 +37,7 @@ describe.skipIf(!url)("grant list on Postgres", () => {
   };
 
   function services(db: NodePgDatabase) {
+    const fileUrls = createFileUrls((key) => `https://cdn.test/${key}`);
     identityRepo = new DrizzleIdentityRepository(db);
     identity = new IdentityServiceImpl({
       repo: identityRepo,
@@ -46,7 +47,7 @@ describe.skipIf(!url)("grant list on Postgres", () => {
         outbox: new DrizzleOutboxAppender(tx),
       })),
       images: { ownsImage: async () => true, syncPublicImages: async () => {} },
-      fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
+      fileUrls,
       sessions: () => ({ confirmEmail: async () => {} }),
     });
     const repo = new DrizzleOrganizationsRepository(db);
@@ -60,22 +61,16 @@ describe.skipIf(!url)("grant list on Postgres", () => {
       people: identity,
       content: () => ({
         contentTypeOf: (orgId, contentId) => content.contentTypeOf(orgId, contentId),
-        listContent: (query, actor) =>
-          content.listContent(actor.orgId, query, [
-            { type: "course" },
-            { type: "download" },
-            { type: "community" },
-            { type: "event" },
-          ]),
       }),
       images: { syncPublicImages: async () => {} },
+      fileUrls,
       uow: new DrizzleUnitOfWork(db, (tx) => ({
         organizations: new DrizzleOrganizationsRepository(tx),
         outbox: new DrizzleOutboxAppender(tx),
       })),
       orgAdmin: unused,
       sessions: unused,
-      grants: () => ({ holdsAnyGrant: async () => false, communityMembersAmong: async () => [] }),
+      grants: () => ({ holdsAnyGrant: async () => false }),
     });
     grants = new DrizzleEntitlementsRepository(db);
     entitlements = new EntitlementsServiceImpl({

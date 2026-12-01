@@ -12,6 +12,7 @@ import {
   DrizzleEntitlementsRepository,
   DrizzleIdentityRepository,
   DrizzleMemberRepository,
+  DrizzleOrganizationsQueries,
   DrizzleOrganizationsRepository,
   DrizzleOutboxAppender,
   DrizzleOutboxStore,
@@ -77,6 +78,9 @@ import {
   OrganizationServiceImpl,
   OrgApps,
   OrgNotificationCategories,
+  organizationsQueryAccess,
+  orgRoleSet,
+  type OrganizationsQueries,
   type RoleDefinition,
 } from '@headless-lms/core/organizations';
 import {
@@ -109,6 +113,7 @@ import { notificationReads } from './notification-reads.js';
 import { AdminReportServiceImpl } from '@headless-lms/core/reporting/admin';
 import { MemberReportServiceImpl } from '@headless-lms/core/reporting/member';
 import { Mailer, type MailerLookups } from '@headless-lms/core/shared/mailer';
+import { guardQueries, type GuardedQueries } from '@headless-lms/core/shared/queries';
 import { platformKeyCheck, type PlatformConfig, type PlatformKeyCheck } from './platform.js';
 
 import type {
@@ -266,6 +271,9 @@ export interface Container {
   notificationSettings: NotificationSettingsServiceImpl;
   devices: DevicesServiceImpl;
   notificationList: NotificationsServiceImpl;
+  queries: {
+    organizations: GuardedQueries<OrganizationsQueries>;
+  };
   // Reporting read layer (composed cross-context reads; owns no domain rules).
   reporting: {
     admin: AdminReportServiceImpl;
@@ -432,6 +440,7 @@ export async function buildContainer(
     people: identity,
     content: () => content,
     images: assets,
+    fileUrls,
     uow: organizationsUow,
     orgAdmin: () => {
       if (!orgAdminRef.current) {
@@ -636,6 +645,13 @@ export async function buildContainer(
       actors: organizations,
     }),
     content: new ContentItemTitles({ content, access: entitlements, organizations }),
+  };
+
+  const queries: Container['queries'] = {
+    organizations: guardQueries<OrganizationsQueries>(
+      new DrizzleOrganizationsQueries(db, { roles: orgRoleSet(options?.roles), fileUrls }),
+      organizationsQueryAccess,
+    ),
   };
 
   const reporting = {
@@ -977,6 +993,7 @@ export async function buildContainer(
     notificationSettings,
     devices,
     notificationList,
+    queries,
     reporting,
     storage,
     mailer,

@@ -1,6 +1,6 @@
 import type { Actor } from '../../shared/actor.js';
 import { NotFoundError } from '../../shared/errors.js';
-import { MEMBER_ROLE_KEY, type OrgUserProfile } from '../../organizations/index.js';
+import type { OrgUserProfile } from '../../organizations/index.js';
 import type { UserSort } from '../../identity/index.js';
 import type { EventsService } from '../../content/index.js';
 import type { FileUrls } from '../../assets/index.js';
@@ -19,10 +19,7 @@ import type {
   Page,
   SpaceRosterPage,
   SpaceRosterQuery,
-  Student,
   StudentAnalytics,
-  StudentRow,
-  StudentsQuery,
 } from './model.js';
 import type {
   AdminReportRepository,
@@ -114,28 +111,6 @@ export class AdminReportServiceImpl implements AdminReportService {
       ...page,
       rows: page.rows.map((row) => ({ ...row, ...profileOf(persons.get(row.id)) })),
     };
-  }
-
-  async listStudents(query: StudentsQuery, actor: Actor): Promise<Page<Student>> {
-    actor.permissions.require('people:read');
-    const orgId = actor.orgId;
-    const [people, invitedTeam] = await Promise.all([
-      this.matching(orgId, query.search, studentNameSort(query.sort)),
-      this.invitedTeam(orgId),
-    ]);
-    const page = await this.repo.listStudents(orgId, {
-      ...query,
-      ...(people && { people }),
-      invitedTeam,
-    });
-    return { ...page, rows: await this.withItemRoles(orgId, page.rows) };
-  }
-
-  async getStudent(id: string, actor: Actor): Promise<Student> {
-    actor.permissions.require('people:read');
-    const row = found(await this.repo.getStudent(actor.orgId, id), 'Student', id);
-    const [student] = await this.withItemRoles(actor.orgId, [row]);
-    return found(student, 'Student', id);
   }
 
   async studentAnalytics(id: string, actor: Actor): Promise<StudentAnalytics> {
@@ -265,40 +240,11 @@ export class AdminReportServiceImpl implements AdminReportService {
     const needle = search?.trim();
     return needle || sort ? this.people.listOrgUserIds(orgId, { search: needle, sort }) : undefined;
   }
-
-  private async invitedTeam(orgId: string): Promise<string[]> {
-    const emails = await this.repo.listTeamInviteEmails(orgId, MEMBER_ROLE_KEY);
-    if (emails.length === 0) {
-      return [];
-    }
-    const orgUsers = await this.people.getOrgUsersByEmails(orgId, emails);
-    return orgUsers.flatMap((orgUser) => (orgUser.status === 'invited' ? [orgUser.id] : []));
-  }
-
-  private async withItemRoles(orgId: string, rows: StudentRow[]): Promise<Student[]> {
-    const ids = rows.filter((row) => row.items.length > 0).map((row) => row.id);
-    const [held, persons] = await Promise.all([
-      ids.length > 0 ? this.permissions.permissionsOfMany(orgId, ids) : new Map(),
-      peopleById(
-        this.people,
-        orgId,
-        rows.map((row) => row.id),
-      ),
-    ]);
-    return rows.map((row) => ({
-      ...row,
-      ...profileOf(persons.get(row.id)),
-      items: row.items.flatMap((item) => {
-        const role = held.get(row.id)?.roleOn(item.contentId);
-        return role ? [{ ...item, roleKey: role.key, roleName: role.name }] : [];
-      }),
-    }));
-  }
 }
 
 function profileOf(
   person: OrgUserProfile | undefined,
-): Pick<Student, 'firstName' | 'lastName' | 'email' | 'image'> {
+): Pick<OrgUserProfile, 'firstName' | 'lastName' | 'email' | 'image'> {
   return {
     firstName: person?.firstName ?? null,
     lastName: person?.lastName ?? null,
@@ -309,23 +255,6 @@ function profileOf(
 
 function nameSort(descending: boolean): UserSort {
   return descending ? '-firstName' : 'firstName';
-}
-
-function studentNameSort(sort: string | undefined): UserSort | undefined {
-  const descending = sort?.startsWith('-') ?? false;
-  const field = sort?.replace(/^-/, '');
-  switch (field) {
-    case 'entitlementCount':
-    case 'avgProgress':
-    case 'joinedAt':
-    case 'lastActiveAt':
-      return undefined;
-    case 'email':
-    case 'lastName':
-      return sort as UserSort;
-    default:
-      return nameSort(descending);
-  }
 }
 
 function found<T>(value: T | null | undefined, what: string, id: string): T {

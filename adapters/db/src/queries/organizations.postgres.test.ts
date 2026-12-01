@@ -1,0 +1,740 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import pg from "pg";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { createFileUrls } from "@headless-lms/core/assets";
+import { orgRoleSet } from "@headless-lms/core/organizations";
+import { NotFoundError } from "@headless-lms/core/shared/errors";
+import { genId } from "@headless-lms/core/shared/id";
+import type { QueryScope } from "@headless-lms/core/shared/queries";
+import type { PeopleQuery, PeopleSort, PersonListItem } from "@headless-lms/core/types";
+import { runMigrations } from "../migrate.js";
+import { DrizzleAdminRepository } from "../repositories/admin.js";
+import { DrizzleOrganizationsQueries } from "./organizations.js";
+
+const url = process.env.TEST_DATABASE_URL;
+
+describe.skipIf(!url)("organizations queries on Postgres", () => {
+  let pool: pg.Pool;
+  let queries: DrizzleOrganizationsQueries;
+  const org = genId("organization");
+  const elsewhere = genId("organization");
+  const run = genId("user").slice(-8).toLowerCase();
+  const emailOf = (name: string) => `${name}.${run}@example.com`;
+  const scope: QueryScope = { orgId: org, viewerId: "ou_viewer" };
+  const coach = "role_coach";
+  const people = {
+    sarah: genId("orgUser"),
+    james: genId("orgUser"),
+    emma: genId("orgUser"),
+    oliver: genId("orgUser"),
+    liam: genId("orgUser"),
+    isla: genId("orgUser"),
+    noah: genId("orgUser"),
+    ruby: genId("orgUser"),
+  };
+  const outsider = genId("orgUser");
+  const items = {
+    basics: genId("course"),
+    grammar: genId("course"),
+    soon: genId("course"),
+    old: genId("course"),
+    cohort: genId("community"),
+    draft: genId("community"),
+  };
+  const photo = genId("asset");
+  const fileUrls = createFileUrls((key) => `https://cdn.test/${key}`);
+  let owner: string;
+
+  async function person(
+    orgId: string,
+    orgUserId: string,
+    name: string,
+    names: [string | null, string | null],
+    status: "active" | "invited" = "active",
+    joinedAt = "2026-01-01T09:00:00Z",
+  ): Promise<string> {
+    const userId = genId("user");
+    await pool.query(
+      "insert into users (id, external_id, email, first_name, last_name) values ($1, $2, $3, $4, $5)",
+      [userId, `ba_${userId}`, emailOf(name), names[0], names[1]],
+    );
+    await pool.query(
+      "insert into org_users (org_id, id, user_id, status, created_at) values ($1, $2, $3, $4, $5)",
+      [orgId, orgUserId, userId, status, joinedAt],
+    );
+    return userId;
+  }
+
+  async function invite(
+    email: string,
+    role: string,
+    status: "pending" | "canceled" = "pending",
+    createdAt = "2026-03-01T09:00:00Z",
+  ): Promise<void> {
+    await pool.query(
+      "insert into invites (org_id, id, email, role, status, invited_by, created_at) values ($1, $2, $3, $4, $5, $6, $7)",
+      [org, genId("invite"), email, role, status, owner, createdAt],
+    );
+  }
+
+  async function role(orgUserId: string, roleKey: string, on?: [string, string]): Promise<void> {
+    await pool.query(
+      `insert into role_assignments (org_id, id, org_user_id, role_key, content_id, content_type, assigned_by)
+       values ($1, $2, $3, $4, $5, $6, 'system')`,
+      [org, genId("roleAssignment"), orgUserId, roleKey, on?.[0] ?? null, on?.[1] ?? null],
+    );
+  }
+
+  async function course(
+    id: string,
+    title: string,
+    lessons: number,
+    unpublished = 0,
+  ): Promise<string[]> {
+    const moduleId = genId("module");
+    await pool.query("insert into content_items (org_id, id, type) values ($1, $2, 'course')", [
+      org,
+      id,
+    ]);
+    await pool.query("insert into courses (org_id, id, title, slug) values ($1, $2, $3, $2)", [
+      org,
+      id,
+      title,
+    ]);
+    await pool.query(
+      "insert into modules (org_id, id, course_id, title, seq) values ($1, $2, $3, 'Week 1', 1)",
+      [org, moduleId, id],
+    );
+    const activities: string[] = [];
+    for (let seq = 1; seq <= lessons + unpublished; seq++) {
+      const activity = genId("activity");
+      await pool.query(
+        "insert into activities (org_id, id, module_id, course_id, seq, settings) values ($1, $2, $3, $4, $5, $6)",
+        [org, activity, moduleId, id, seq, JSON.stringify({ published: seq <= lessons })],
+      );
+      activities.push(activity);
+    }
+    return activities;
+  }
+
+  async function community(id: string, title: string, status: string): Promise<void> {
+    await pool.query("insert into content_items (org_id, id, type) values ($1, $2, 'community')", [
+      org,
+      id,
+    ]);
+    await pool.query(
+      "insert into communities (org_id, id, title, slug, status) values ($1, $2, $3, $2, $4)",
+      [org, id, title, status],
+    );
+  }
+
+  async function grant(
+    orgUserId: string,
+    target: { contentId?: string; bundleId?: string },
+    status: "active" | "revoked" = "active",
+  ): Promise<void> {
+    await pool.query(
+      `insert into entitlements (org_id, id, org_user_id, content_id, bundle_id, status, source, revoked_at)
+       values ($1, $2, $3, $4, $5, $6, 'manual', case when $6 = 'revoked' then now() end)`,
+      [
+        org,
+        genId("entitlement"),
+        orgUserId,
+        target.contentId ?? null,
+        target.bundleId ?? null,
+        status,
+      ],
+    );
+  }
+
+  async function progress(orgUserId: string, activityId: string, at: string): Promise<void> {
+    await pool.query(
+      `insert into progress_records (org_id, id, org_user_id, target_type, target_id, completed_at, updated_at)
+       values ($1, $2, $3, 'activity', $4, $5, $5)`,
+      [org, genId("progress"), orgUserId, activityId, at],
+    );
+  }
+
+  async function list(query: Partial<PeopleQuery> = {}) {
+    return queries.listPeople({ page: 1, pageSize: 20, ...query }, scope);
+  }
+
+  const shown = (rows: PersonListItem[]) => rows.map((row) => row.firstName ?? row.email);
+
+  beforeAll(async () => {
+    await runMigrations(url!);
+    pool = new pg.Pool({ connectionString: url });
+    queries = new DrizzleOrganizationsQueries(drizzle(pool), {
+      roles: orgRoleSet(),
+      fileUrls,
+    });
+    owner = genId("user");
+    await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
+    for (const [id, name] of [
+      [org, "Spanish in 90 Days"],
+      [elsewhere, "Glass School"],
+    ] as const) {
+      await pool.query(
+        "insert into organizations (id, name, slug, owner_id) values ($1, $2, $1, $3)",
+        [id, name, owner],
+      );
+    }
+
+    const sarah = await person(org, people.sarah, "sarah", ["Sarah", "Lee"]);
+    await person(org, people.james, "james", ["James", "Park"], "active", "2026-01-02T09:00:00Z");
+    await person(org, people.emma, "emma", ["Emma", "Stone"], "active", "2026-01-03T09:00:00Z");
+    await person(
+      org,
+      people.oliver,
+      "oliver",
+      ["Oliver", "Reed"],
+      "active",
+      "2026-01-04T09:00:00Z",
+    );
+    await person(org, people.liam, "liam", ["Liam", "Cole"], "active", "2026-01-05T09:00:00Z");
+    const isla = await person(org, people.isla, "isla", ["Isla", "Moore"], "invited");
+    await person(org, people.noah, "noah", ["Noah", "Hill"], "invited");
+    await person(org, people.ruby, "ruby", ["Ruby", "Fox"], "invited");
+    await person(elsewhere, outsider, "zoe", ["Zoe", "Lee"]);
+    await pool.query("insert into org_users (org_id, id, user_id) values ($1, $2, $3)", [
+      elsewhere,
+      genId("orgUser"),
+      isla,
+    ]);
+    await pool.query(
+      "insert into user_profiles (user_id, display_name) values ($1, 'Isla the Potter')",
+      [isla],
+    );
+    await pool.query(
+      `insert into assets (org_id, id, key, kind, filename, content_type, status, uploaded_by)
+       values ($1, $2, $2, 'image', 'me.png', 'image/png', 'ready', $3)`,
+      [org, photo, people.sarah],
+    );
+    await pool.query(
+      "insert into user_profiles (user_id, display_name, image_asset_org_id, image_asset_id) values ($1, 'Profe Sarah', $2, $3)",
+      [sarah, org, photo],
+    );
+
+    await invite(emailOf("isla").toUpperCase(), "member", "pending", "2026-03-02T09:00:00Z");
+    await invite(emailOf("noah"), "instructor", "pending", "2026-03-03T09:00:00Z");
+    await invite(emailOf("ruby"), "admin", "canceled");
+    await invite(emailOf("emma"), "admin", "pending", "2026-03-04T09:00:00Z");
+
+    await pool.query(
+      "insert into org_roles (org_id, id, key, name, base) values ($1, $2, 'instructor', 'Tutor', 'instructor')",
+      [org, genId("orgRole")],
+    );
+    await pool.query(
+      "insert into org_roles (org_id, id, key, name, base, levels) values ($1, $2, $3, 'Coach', 'instructor', '{course}')",
+      [org, genId("orgRole"), coach],
+    );
+    await pool.query(
+      "insert into org_roles (org_id, id, key, name, base) values ($1, $2, 'instructor', 'Glassblower', 'instructor')",
+      [elsewhere, genId("orgRole")],
+    );
+
+    const [b1, b2, b3, b4, draft] = await course(items.basics, "Spanish Basics", 4, 1);
+    const [g1] = await course(items.grammar, "Spanish Grammar", 2);
+    await course(items.soon, "Coming soon", 0);
+    const [o1] = await course(items.old, "Old course", 1);
+    await pool.query("insert into content_items (org_id, id, type) values ($1, $2, 'course')", [
+      elsewhere,
+      items.basics,
+    ]);
+    await pool.query(
+      "insert into courses (org_id, id, title, slug) values ($1, $2, 'Glass Blowing', $2)",
+      [elsewhere, items.basics],
+    );
+    await community(items.cohort, "Spring cohort", "published");
+    await community(items.draft, "Autumn cohort", "draft");
+    const bundle = genId("bundle");
+    await pool.query("insert into bundles (org_id, id, name) values ($1, $2, 'Starter pack')", [
+      org,
+      bundle,
+    ]);
+    await pool.query(
+      "insert into bundle_items (org_id, bundle_id, content_id) values ($1, $2, $3)",
+      [org, bundle, items.cohort],
+    );
+
+    await role(people.sarah, "owner");
+    await role(people.emma, "moderator");
+    await role(people.james, "instructor", [items.basics, "course"]);
+    await role(people.james, coach, [items.grammar, "course"]);
+    await role(people.emma, "moderator", [items.cohort, "community"]);
+    await role(people.oliver, "moderator", [items.cohort, "community"]);
+    await role(people.liam, "moderator", [items.cohort, "community"]);
+    await role(people.liam, "moderator", [items.draft, "community"]);
+
+    await grant(people.james, { contentId: items.basics });
+    await grant(people.james, { contentId: items.grammar });
+    await grant(people.james, { contentId: items.cohort }, "revoked");
+    await grant(people.oliver, { contentId: items.basics });
+    await grant(people.oliver, { bundleId: bundle });
+    await grant(people.oliver, { contentId: items.soon });
+    await grant(people.oliver, { contentId: items.old }, "revoked");
+    await grant(people.liam, { contentId: items.draft });
+    await grant(people.ruby, { contentId: items.basics });
+
+    await progress(people.james, b1!, "2026-05-01T09:00:00Z");
+    await progress(people.james, b2!, "2026-05-02T09:00:00Z");
+    await progress(people.james, b3!, "2026-05-03T09:00:00Z");
+    await progress(people.james, g1!, "2026-05-04T09:00:00Z");
+    await progress(people.james, draft!, "2026-04-30T09:00:00Z");
+    await progress(people.oliver, b4!, "2026-04-01T09:00:00Z");
+    await progress(people.oliver, o1!, "2026-03-01T09:00:00Z");
+  });
+
+  afterAll(async () => {
+    await pool?.end();
+  });
+
+  describe("listPeople", () => {
+    it("lists every person of the organization in one shape, named first and invited after", async () => {
+      const page = await list();
+
+      expect(page.total).toBe(8);
+      expect(shown(page.rows)).toEqual([
+        "Emma",
+        "James",
+        "Liam",
+        "Oliver",
+        "Sarah",
+        emailOf("isla").toUpperCase(),
+        emailOf("noah"),
+        emailOf("ruby"),
+      ]);
+      expect(page.rows.find((row) => row.id === people.james)).toEqual({
+        id: people.james,
+        firstName: "James",
+        lastName: "Park",
+        email: emailOf("james"),
+        image: null,
+        status: "active",
+        joinedAt: new Date("2026-01-02T09:00:00Z"),
+        invitedAt: null,
+        orgRole: { key: "member", name: "Member" },
+        isOwner: false,
+        items: [
+          {
+            contentId: items.basics,
+            contentType: "course",
+            title: "Spanish Basics",
+            roleKey: "instructor",
+            roleName: "Tutor",
+          },
+          {
+            contentId: items.grammar,
+            contentType: "course",
+            title: "Spanish Grammar",
+            roleKey: coach,
+            roleName: "Coach",
+          },
+        ],
+        entitlementCount: 3,
+        avgProgress: 63,
+        lastActiveAt: new Date("2026-05-04T09:00:00Z"),
+      });
+    });
+
+    it("names the owner from who holds the owner role and shows the photo they set", async () => {
+      const page = await list({ search: "sarah" });
+
+      expect(page.rows).toHaveLength(1);
+      expect(page.rows[0]).toMatchObject({
+        id: people.sarah,
+        orgRole: { key: "owner", name: "Owner" },
+        isOwner: true,
+        image: fileUrls.publicImage(org, people.sarah, photo),
+        entitlementCount: 0,
+        avgProgress: 0,
+        lastActiveAt: null,
+      });
+    });
+
+    it("shows of an invited person only the email and role on the organization's own invite", async () => {
+      const page = await list({ status: ["invited"] });
+
+      expect(page.rows).toEqual([
+        expect.objectContaining({
+          id: people.isla,
+          firstName: null,
+          lastName: null,
+          email: emailOf("isla").toUpperCase(),
+          image: null,
+          status: "invited",
+          joinedAt: null,
+          invitedAt: new Date("2026-03-02T09:00:00Z"),
+          orgRole: { key: "member", name: "Member" },
+        }),
+        expect.objectContaining({
+          id: people.noah,
+          email: emailOf("noah"),
+          invitedAt: new Date("2026-03-03T09:00:00Z"),
+          orgRole: { key: "instructor", name: "Tutor" },
+        }),
+        expect.objectContaining({
+          id: people.ruby,
+          firstName: null,
+          email: emailOf("ruby"),
+          invitedAt: null,
+          orgRole: { key: "member", name: "Member" },
+          entitlementCount: 1,
+        }),
+      ]);
+    });
+
+    it("keeps an active person's org role while an invite to change it is pending", async () => {
+      const page = await list({ search: emailOf("emma") });
+
+      expect(page.rows[0]).toMatchObject({
+        id: people.emma,
+        orgRole: { key: "moderator", name: "Moderator" },
+        invitedAt: new Date("2026-03-04T09:00:00Z"),
+      });
+    });
+
+    it("filters by status and by org role, Member and invited roles included", async () => {
+      expect(shown((await list({ status: ["active"] })).rows)).toEqual([
+        "Emma",
+        "James",
+        "Liam",
+        "Oliver",
+        "Sarah",
+      ]);
+      expect((await list({ status: ["active", "invited"] })).total).toBe(8);
+      expect(shown((await list({ orgRole: ["member"] })).rows)).toEqual([
+        "James",
+        "Liam",
+        "Oliver",
+        emailOf("isla").toUpperCase(),
+        emailOf("ruby"),
+      ]);
+      expect(shown((await list({ orgRole: ["instructor", "owner"] })).rows)).toEqual([
+        "Sarah",
+        emailOf("noah"),
+      ]);
+      expect((await list({ orgRole: ["member"], status: ["invited"] })).total).toBe(2);
+    });
+
+    it("splits the team from everyone else", async () => {
+      expect(shown((await list({ team: true })).rows)).toEqual([
+        "Emma",
+        "James",
+        "Liam",
+        "Oliver",
+        "Sarah",
+        emailOf("noah"),
+      ]);
+      expect(shown((await list({ team: false })).rows)).toEqual([
+        emailOf("isla").toUpperCase(),
+        emailOf("ruby"),
+      ]);
+    });
+
+    it("leaves out people an active grant opens the item to, directly or through a bundle", async () => {
+      expect(shown((await list({ withoutAccessTo: items.basics })).rows)).toEqual([
+        "Emma",
+        "Liam",
+        "Sarah",
+        emailOf("isla").toUpperCase(),
+        emailOf("noah"),
+      ]);
+      expect(
+        shown((await list({ withoutAccessTo: items.cohort, status: ["active"] })).rows),
+      ).toEqual(["Emma", "James", "Liam", "Sarah"]);
+    });
+
+    it("searches names and emails, and an invited person only by their invite's email", async () => {
+      expect(shown((await list({ search: "SARA" })).rows)).toEqual(["Sarah"]);
+      expect(shown((await list({ search: "park" })).rows)).toEqual(["James"]);
+      expect(shown((await list({ search: " oliver reed " })).rows)).toEqual(["Oliver"]);
+      expect(shown((await list({ search: "profe" })).rows)).toEqual(["Sarah"]);
+      expect(shown((await list({ search: "Moore" })).rows)).toEqual([]);
+      expect(shown((await list({ search: "potter" })).rows)).toEqual([]);
+      expect(shown((await list({ search: `ISLA.${run}` })).rows)).toEqual([
+        emailOf("isla").toUpperCase(),
+      ]);
+      expect(shown((await list({ search: "100%" })).rows)).toEqual([]);
+    });
+
+    it("sorts by every key in both directions", async () => {
+      const invited = [emailOf("isla").toUpperCase(), emailOf("noah"), emailOf("ruby")];
+      const sorted = async (sort: PeopleSort) => shown((await list({ sort })).rows);
+
+      expect(await sorted("-name")).toEqual([
+        "Sarah",
+        "Oliver",
+        "Liam",
+        "James",
+        "Emma",
+        ...[...invited].reverse(),
+      ]);
+      expect(await sorted("firstName")).toEqual(await sorted("name"));
+      expect(await sorted("lastName")).toEqual([
+        "Liam",
+        "Sarah",
+        "James",
+        "Oliver",
+        "Emma",
+        ...invited,
+      ]);
+      expect(await sorted("-email")).toEqual([
+        "Sarah",
+        "Oliver",
+        "Liam",
+        "James",
+        "Emma",
+        ...[...invited].reverse(),
+      ]);
+      expect(await sorted("role")).toEqual([
+        "James",
+        "Liam",
+        "Oliver",
+        invited[0],
+        invited[2],
+        "Emma",
+        "Sarah",
+        invited[1],
+      ]);
+      expect(await sorted("-status")).toEqual([
+        ...invited,
+        "Emma",
+        "James",
+        "Liam",
+        "Oliver",
+        "Sarah",
+      ]);
+      expect(await sorted("-joinedAt")).toEqual([
+        "Liam",
+        "Oliver",
+        "Emma",
+        "James",
+        "Sarah",
+        ...invited,
+      ]);
+      expect((await sorted("invitedAt")).slice(0, 3)).toEqual([invited[0], invited[1], "Emma"]);
+      expect((await sorted("-invitedAt")).slice(0, 3)).toEqual(["Emma", invited[1], invited[0]]);
+      expect((await sorted("-entitlementCount")).slice(0, 2)).toEqual(["Oliver", "James"]);
+      expect((await sorted("entitlementCount")).slice(-2)).toEqual(["James", "Oliver"]);
+      expect((await sorted("-avgProgress")).slice(0, 2)).toEqual(["James", "Oliver"]);
+      expect((await sorted("-lastActiveAt")).slice(0, 2)).toEqual(["James", "Oliver"]);
+      expect((await sorted("lastActiveAt")).slice(0, 2)).toEqual(["Oliver", "James"]);
+    });
+
+    it("shows on each row the figures it sorts by", async () => {
+      const page = await list({ sort: "-avgProgress", orgRole: ["member"], status: ["active"] });
+
+      expect(
+        page.rows.map((row) => [row.firstName, row.entitlementCount, row.avgProgress]),
+      ).toEqual([
+        ["James", 3, 63],
+        ["Oliver", 4, 13],
+        ["Liam", 1, 0],
+      ]);
+      expect(page.rows[1]!.lastActiveAt).toEqual(new Date("2026-04-01T09:00:00Z"));
+    });
+
+    it("shows the average progress the person's own analytics show", async () => {
+      const admin = new DrizzleAdminRepository(drizzle(pool));
+
+      for (const id of [people.james, people.oliver, people.liam, people.sarah]) {
+        const [person, analytics] = await Promise.all([
+          queries.getPerson(id, scope),
+          admin.studentAnalytics(org, id),
+        ]);
+        expect(person.avgProgress).toBe(analytics?.avgProgress);
+      }
+    });
+
+    it("pages the same rows in the same order one at a time as all at once, whatever the sort", async () => {
+      for (const sort of ["name", "-role", "-avgProgress", "lastActiveAt", "-joinedAt"] as const) {
+        const all = await list({ sort });
+        const paged: PersonListItem[] = [];
+        for (let page = 1; page <= 4; page++) {
+          const part = await list({ sort, page, pageSize: 3 });
+          expect(part).toMatchObject({ total: 8, page, pageSize: 3 });
+          paged.push(...part.rows);
+        }
+        expect(paged).toEqual(all.rows);
+      }
+    });
+
+    it("answers the total with no rows for a page past the end", async () => {
+      expect(await list({ page: 5, pageSize: 10, team: true })).toEqual({
+        rows: [],
+        total: 6,
+        page: 5,
+        pageSize: 10,
+      });
+      expect(await list({ search: "nobody at all" })).toEqual({
+        rows: [],
+        total: 0,
+        page: 1,
+        pageSize: 20,
+      });
+    });
+
+    it("reads one organization only", async () => {
+      const here = await list();
+      const there = await queries.listPeople(
+        { page: 1, pageSize: 20 },
+        { orgId: elsewhere, viewerId: "ou_viewer" },
+      );
+
+      expect(here.rows.map((row) => row.id)).not.toContain(outsider);
+      expect(shown(there.rows)).toEqual(["Isla", "Zoe"]);
+      expect(there.rows[0]).toMatchObject({
+        lastName: "Moore",
+        email: emailOf("isla"),
+        orgRole: { key: "member", name: "Member" },
+        items: [],
+        image: null,
+      });
+    });
+  });
+
+  describe("getPerson", () => {
+    it("returns the person as the list shows them", async () => {
+      const page = await list();
+
+      for (const id of [people.james, people.sarah, people.isla]) {
+        expect(await queries.getPerson(id, scope)).toEqual(page.rows.find((row) => row.id === id));
+      }
+    });
+
+    it("does not find an unknown person or a person of another organization", async () => {
+      await expect(queries.getPerson("ou_missing", scope)).rejects.toBeInstanceOf(NotFoundError);
+      await expect(queries.getPerson(outsider, scope)).rejects.toBeInstanceOf(NotFoundError);
+    });
+  });
+
+  describe("listRoleHolders", () => {
+    it("lists the holders on an item with who they are and the name of their role", async () => {
+      const page = await queries.listRoleHolders(items.grammar, { page: 1, pageSize: 20 }, scope);
+
+      expect(page).toEqual({
+        rows: [
+          {
+            orgUserId: people.james,
+            roleKey: coach,
+            roleName: "Coach",
+            contentId: items.grammar,
+            contentType: "course",
+            firstName: "James",
+            lastName: "Park",
+            email: emailOf("james"),
+            image: null,
+            communityMember: null,
+          },
+        ],
+        total: 1,
+        page: 1,
+        pageSize: 20,
+      });
+    });
+
+    it("says on a community whether each holder can open it", async () => {
+      const page = await queries.listRoleHolders(items.cohort, { page: 1, pageSize: 20 }, scope);
+
+      expect(page.rows.map((row) => [row.firstName, row.communityMember])).toEqual([
+        ["Emma", false],
+        ["Oliver", true],
+        ["Liam", false],
+      ]);
+      const draft = await queries.listRoleHolders(items.draft, { page: 1, pageSize: 20 }, scope);
+      expect(draft.rows.map((row) => [row.firstName, row.communityMember])).toEqual([
+        ["Liam", false],
+      ]);
+    });
+
+    it("counts a holder whose role lets them read the community as able to open it", async () => {
+      await pool.query(
+        `insert into org_roles (org_id, id, key, name, base, permissions)
+         values ($1, $2, 'moderator', 'Host', 'moderator', '{"communities:read": true}')`,
+        [org, genId("orgRole")],
+      );
+      try {
+        const page = await queries.listRoleHolders(items.cohort, { page: 1, pageSize: 20 }, scope);
+
+        expect(page.rows.map((row) => [row.firstName, row.roleName, row.communityMember])).toEqual([
+          ["Emma", "Host", true],
+          ["Oliver", "Host", true],
+          ["Liam", "Host", true],
+        ]);
+      } finally {
+        await pool.query("delete from org_roles where org_id = $1 and key = 'moderator'", [org]);
+      }
+    });
+
+    it("pages, and reads one organization only", async () => {
+      const second = await queries.listRoleHolders(items.cohort, { page: 2, pageSize: 2 }, scope);
+      const there = await queries.listRoleHolders(
+        items.cohort,
+        { page: 1, pageSize: 20 },
+        { orgId: elsewhere, viewerId: "ou_viewer" },
+      );
+
+      expect(second).toMatchObject({ total: 3, page: 2, pageSize: 2 });
+      expect(second.rows.map((row) => row.firstName)).toEqual(["Liam"]);
+      expect(there).toEqual({ rows: [], total: 0, page: 1, pageSize: 20 });
+    });
+  });
+
+  describe("listRoles and getRole", () => {
+    it("lists the deployment's roles in order, then the roles the organization added", async () => {
+      const roles = await queries.listRoles(scope);
+
+      expect(roles.map((role) => [role.key, role.name, role.holders])).toEqual([
+        ["owner", "Owner", 1],
+        ["admin", "Admin", 0],
+        ["instructor", "Tutor", 2],
+        ["moderator", "Moderator", 3],
+        ["member", "Member", 5],
+        [coach, "Coach", 1],
+      ]);
+      expect(roles.find((role) => role.key === coach)).toMatchObject({
+        base: "instructor",
+        levels: ["course"],
+        added: true,
+        customized: true,
+        system: false,
+        givable: true,
+        permissions: ["courses:read", "courses:write", "courses:moderate", "progress:read"],
+      });
+      expect(roles.find((role) => role.key === "owner")).toMatchObject({
+        system: true,
+        customized: false,
+        givable: false,
+      });
+    });
+
+    it("counts a person once however many items they hold the role on", async () => {
+      expect((await queries.getRole("moderator", scope)).holders).toBe(3);
+    });
+
+    it("reads one role as the list shows it", async () => {
+      const roles = await queries.listRoles(scope);
+
+      for (const role of roles) {
+        expect(await queries.getRole(role.key, scope)).toEqual(role);
+      }
+    });
+
+    it("does not find an unknown role, and reads one organization only", async () => {
+      await expect(queries.getRole("role_missing", scope)).rejects.toBeInstanceOf(NotFoundError);
+
+      const there = { orgId: elsewhere, viewerId: "ou_viewer" };
+      await expect(queries.getRole(coach, there)).rejects.toBeInstanceOf(NotFoundError);
+      expect(
+        (await queries.listRoles(there)).map((role) => [role.key, role.name, role.holders]),
+      ).toEqual([
+        ["owner", "Owner", 0],
+        ["admin", "Admin", 0],
+        ["instructor", "Glassblower", 0],
+        ["moderator", "Moderator", 0],
+        ["member", "Member", 2],
+      ]);
+    });
+  });
+});

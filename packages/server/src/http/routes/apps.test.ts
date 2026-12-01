@@ -76,6 +76,7 @@ const container = {
   },
   identity: { getUserByExternalId: async () => ({ id: 'usr_1' }) },
   requestContext: { set: () => {} },
+  queries: { organizations: {} },
 } as unknown as Container;
 
 let app: FastifyInstance;

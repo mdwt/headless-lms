@@ -4,8 +4,6 @@ import { z } from 'zod';
 import {
   AcceptInvite,
   AcceptInviteResult,
-  AssignmentList,
-  RoleHolderList,
   ContentIdParam,
   CreateInvite,
   CreateOrganization,
@@ -17,17 +15,20 @@ import {
   NotificationListScopeQuery,
   NotificationTypeInfos,
   ReplaceNotificationCategories,
-  MembersPage,
-  MembersQuery,
   GetInviteResult,
   InviteTokenParam,
-  OrgRoleList,
-  OrgRoleView,
   OrgUserContentParam,
   OrgUserIdParam,
   Organization,
+  PeoplePage,
+  PeopleQuery,
+  PersonDetail,
   ResendInvite,
+  RoleDetail,
+  RoleHoldersPage,
+  RoleHoldersQuery,
   RoleKeyParam,
+  RoleList,
   SetRole,
   TransferOwnership,
   UpdateOrganization,
@@ -57,6 +58,7 @@ export async function organizationsRoutes(
 ): Promise<void> {
   const r = app.withTypeProvider<ZodTypeProvider>();
   const organizations = container.organizations;
+  const queries = container.queries.organizations;
   const tags = ['Organizations'];
   const peopleTags = ['People'];
   const roleTags = ['Roles'];
@@ -137,10 +139,10 @@ export async function organizationsRoutes(
       operationId: 'listRoles',
       tags: roleTags,
       summary: "The organization's roles",
-      description: `Requires \`roles:read\`. Each role with its levels, permissions and the number of people who hold it.`,
-      response: { 200: OrgRoleList, ...refusals(403) },
+      description: `Requires \`roles:read\`. Each role with its levels, permissions and the number of people who hold it: as their org role, on their pending invite, or on a content item.`,
+      response: { 200: RoleList, ...refusals(403) },
     },
-    handler: async (req) => organizations.listRoles(await resolveActor(container, req)),
+    handler: async (req) => queries.listRoles(await resolveActor(container, req)),
   });
 
   r.route({
@@ -153,10 +155,9 @@ export async function organizationsRoutes(
       summary: 'Read a role',
       description: 'Requires `roles:read`.',
       params: RoleKeyParam,
-      response: { 200: OrgRoleView, ...refusals(403, 404) },
+      response: { 200: RoleDetail, ...refusals(403, 404) },
     },
-    handler: async (req) =>
-      organizations.getRole(req.params.key, await resolveActor(container, req)),
+    handler: async (req) => queries.getRole(req.params.key, await resolveActor(container, req)),
   });
 
   r.route({
@@ -170,10 +171,13 @@ export async function organizationsRoutes(
       description: `Requires \`roles:write\`. A rename needs nothing else. Changing permissions, levels or the team flag needs every permission the role holds before and after the change (403 names the missing ones). Owner and Member can only be renamed (409). Names are unique in the organization (409).`,
       params: RoleKeyParam,
       body: UpdateRole,
-      response: { 200: OrgRoleView, ...refusals(400, 403, 404, 409) },
+      response: { 200: RoleDetail, ...refusals(400, 403, 404, 409) },
     },
-    handler: async (req) =>
-      organizations.updateRole(req.params.key, req.body, await resolveActor(container, req)),
+    handler: async (req) => {
+      const actor = await resolveActor(container, req);
+      await organizations.updateRole(req.params.key, req.body, actor);
+      return queries.getRole(req.params.key, actor);
+    },
   });
 
   r.route({
@@ -186,12 +190,13 @@ export async function organizationsRoutes(
       summary: 'Add a role',
       description: `Requires \`roles:write\`. The role starts from a deployment role (\`base\`) and needs every permission it holds.`,
       body: CreateRole,
-      response: { 201: OrgRoleView, ...refusals(400, 403, 409) },
+      response: { 201: RoleDetail, ...refusals(400, 403, 409) },
     },
-    handler: async (req, reply) =>
-      reply
-        .code(201)
-        .send(await organizations.createRole(req.body, await resolveActor(container, req))),
+    handler: async (req, reply) => {
+      const actor = await resolveActor(container, req);
+      const key = await organizations.createRole(req.body, actor);
+      return reply.code(201).send(await queries.getRole(key, actor));
+    },
   });
 
   r.route({
@@ -204,10 +209,13 @@ export async function organizationsRoutes(
       summary: "Reset a role to the deployment's version",
       description: `Requires \`roles:write\`. Needs every permission the role holds before and after.`,
       params: RoleKeyParam,
-      response: { 200: OrgRoleView, ...refusals(403, 404, 409) },
+      response: { 200: RoleDetail, ...refusals(403, 404, 409) },
     },
-    handler: async (req) =>
-      organizations.resetRole(req.params.key, await resolveActor(container, req)),
+    handler: async (req) => {
+      const actor = await resolveActor(container, req);
+      await organizations.resetRole(req.params.key, actor);
+      return queries.getRole(req.params.key, actor);
+    },
   });
 
   r.route({
@@ -233,30 +241,30 @@ export async function organizationsRoutes(
     url: '/api/organizations/people',
     preHandler: app.requireOrgSession,
     schema: {
-      operationId: 'listTeam',
+      operationId: 'listPeople',
       tags: peopleTags,
-      summary: "The organization's team",
-      description: `Requires \`people:read\`. Everyone with an org role other than Member or a role on a content item, invited people included. An invited person shows only the email on the organization's invite; their name and avatar are null until they accept. Search matches names and emails, and an invited person only by that email. Invited people sort after everyone else.`,
-      querystring: MembersQuery,
-      response: { 200: MembersPage, ...refusals(403) },
+      summary: "The organization's people",
+      description: `Requires \`people:read\`. Everyone in the organization, invited people included, each with their org role, the roles they hold on content items, how many grants they hold, their average course progress and when they were last active. An invited person shows only the email and the role on the organization's invite; their name and photo are null until they accept. Search matches names and emails, and an invited person only by that email.`,
+      querystring: PeopleQuery,
+      response: { 200: PeoplePage, ...refusals(400, 403) },
     },
-    handler: async (req) => organizations.listTeam(req.query, await resolveActor(container, req)),
+    handler: async (req) => queries.listPeople(req.query, await resolveActor(container, req)),
   });
 
   r.route({
     method: 'GET',
-    url: '/api/organizations/people/:orgUserId/roles',
+    url: '/api/organizations/people/:orgUserId',
     preHandler: app.requireOrgSession,
     schema: {
-      operationId: 'listPersonRoles',
+      operationId: 'getPerson',
       tags: peopleTags,
-      summary: "A person's roles",
-      description: `Requires \`people:read\`. Their org role and every role they hold on a content item.`,
+      summary: 'A person in the organization',
+      description: `Requires \`people:read\`. Opens for any person in the organization, whatever their roles, with their org role and every role they hold on a content item.`,
       params: OrgUserIdParam,
-      response: { 200: AssignmentList, ...refusals(403) },
+      response: { 200: PersonDetail, ...refusals(403, 404) },
     },
     handler: async (req) =>
-      organizations.listAssignments(req.params.orgUserId, await resolveActor(container, req)),
+      queries.getPerson(req.params.orgUserId, await resolveActor(container, req)),
   });
 
   r.route({
@@ -270,14 +278,13 @@ export async function organizationsRoutes(
       description: `Requires \`people:write\`. Needs every permission the old and the new role hold. Nobody changes their own roles, and the owner's role changes only by transfer.`,
       params: OrgUserIdParam,
       body: SetRole,
-      response: { 200: AssignmentList, ...refusals(403, 404, 409) },
+      response: { 200: PersonDetail, ...refusals(403, 404, 409) },
     },
-    handler: async (req) =>
-      organizations.setOrgRole(
-        req.params.orgUserId,
-        req.body.roleKey,
-        await resolveActor(container, req),
-      ),
+    handler: async (req) => {
+      const actor = await resolveActor(container, req);
+      await organizations.setOrgRole(req.params.orgUserId, req.body.roleKey, actor);
+      return queries.getPerson(req.params.orgUserId, actor);
+    },
   });
 
   r.route({
@@ -291,15 +298,18 @@ export async function organizationsRoutes(
       description: `Requires \`people:write\`. The role must list the item's type as a level. Needs every permission the old and the new role give there.`,
       params: OrgUserContentParam,
       body: SetRole,
-      response: { 200: AssignmentList, ...refusals(403, 404, 409) },
+      response: { 200: PersonDetail, ...refusals(403, 404, 409) },
     },
-    handler: async (req) =>
-      organizations.assignRole(
+    handler: async (req) => {
+      const actor = await resolveActor(container, req);
+      await organizations.assignRole(
         req.params.orgUserId,
         req.params.contentId,
         req.body.roleKey,
-        await resolveActor(container, req),
-      ),
+        actor,
+      );
+      return queries.getPerson(req.params.orgUserId, actor);
+    },
   });
 
   r.route({
@@ -312,14 +322,13 @@ export async function organizationsRoutes(
       summary: "Remove a person's role on a content item",
       description: 'Requires `people:write`.',
       params: OrgUserContentParam,
-      response: { 200: AssignmentList, ...refusals(403, 404) },
+      response: { 200: PersonDetail, ...refusals(403, 404) },
     },
-    handler: async (req) =>
-      organizations.unassignRole(
-        req.params.orgUserId,
-        req.params.contentId,
-        await resolveActor(container, req),
-      ),
+    handler: async (req) => {
+      const actor = await resolveActor(container, req);
+      await organizations.unassignRole(req.params.orgUserId, req.params.contentId, actor);
+      return queries.getPerson(req.params.orgUserId, actor);
+    },
   });
 
   r.route({
@@ -327,16 +336,17 @@ export async function organizationsRoutes(
     url: '/api/organizations/content/:contentId/roles',
     preHandler: app.requireOrgSession,
     schema: {
-      operationId: 'listRolesOn',
+      operationId: 'listRoleHolders',
       tags: peopleTags,
       summary: 'The people with a role on a content item',
       description:
-        "Requires `people:read`. Each holder comes with their name, email and avatar, and on a community with whether they can open it. An invited holder shows only the email on the organization's invite.",
+        "Requires `people:read`. Each holder comes with their name, email and photo, and on a community with whether they can open it. An invited holder shows only the email on the organization's invite. Oldest assignment first.",
       params: ContentIdParam,
-      response: { 200: RoleHolderList, ...refusals(403) },
+      querystring: RoleHoldersQuery,
+      response: { 200: RoleHoldersPage, ...refusals(403) },
     },
     handler: async (req) =>
-      organizations.listAssignmentsOn(req.params.contentId, await resolveActor(container, req)),
+      queries.listRoleHolders(req.params.contentId, req.query, await resolveActor(container, req)),
   });
 
   r.route({

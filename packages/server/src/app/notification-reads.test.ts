@@ -41,7 +41,7 @@ function deps(over: Partial<NotificationReadsDeps> = {}): NotificationReadsDeps 
       actorFor: reject,
       systemActor: (orgId: string) => ({ id: 'system', orgId }) as never,
       holders: reject,
-      getRole: reject,
+      findRole: reject,
       permissionsOfMany: reject,
       getOrgUsersByIds: reject,
     },

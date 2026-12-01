@@ -148,6 +148,147 @@ export const orgUserProfileSchema = z
   .strict();
 export type OrgUserProfile = z.infer<typeof orgUserProfileSchema>;
 
+export const orgRoleRefSchema = z.object({ key: z.string(), name: z.string() }).strict();
+
+export const itemRoleSchema = z
+  .object({
+    contentId: idSchema,
+    contentType: contentTypeSchema,
+    title: z.string(),
+    roleKey: z.string(),
+    roleName: z.string(),
+  })
+  .strict();
+export type ItemRole = z.infer<typeof itemRoleSchema>;
+
+export const personListItemSchema = z
+  .object({
+    id: idSchema,
+    firstName: z.string().nullable(),
+    lastName: z.string().nullable(),
+    email: z
+      .string()
+      .nullable()
+      .describe("An invited person's email is the one on the organization's own invite."),
+    image: z.string().nullable().describe('The profile photo the person set; null when invited.'),
+    status: orgUserStatusSchema,
+    joinedAt: z.coerce.date().nullable().describe('Null until the person accepts their invite.'),
+    invitedAt: z.coerce.date().nullable().describe('When their pending invite was made.'),
+    orgRole: orgRoleRefSchema.describe(
+      'Their org role by the name the organization uses; for an invited person, the role on their pending invite.',
+    ),
+    isOwner: z.boolean(),
+    items: z.array(itemRoleSchema).describe('The roles they hold on content items.'),
+    entitlementCount: z.number().int().describe('The grants made to them, whatever their status.'),
+    avgProgress: z
+      .number()
+      .int()
+      .describe('0-100, the mean over the courses they can open of the share they completed.'),
+    lastActiveAt: z.coerce.date().nullable().describe('Their newest progress in any course.'),
+  })
+  .strict();
+export type PersonListItem = z.output<typeof personListItemSchema>;
+
+export const personDetailSchema = personListItemSchema;
+export type PersonDetail = z.output<typeof personDetailSchema>;
+
+export const peopleSortSchema = z.enum([
+  'name',
+  '-name',
+  'firstName',
+  '-firstName',
+  'lastName',
+  '-lastName',
+  'email',
+  '-email',
+  'role',
+  '-role',
+  'status',
+  '-status',
+  'joinedAt',
+  '-joinedAt',
+  'invitedAt',
+  '-invitedAt',
+  'entitlementCount',
+  '-entitlementCount',
+  'avgProgress',
+  '-avgProgress',
+  'lastActiveAt',
+  '-lastActiveAt',
+]);
+export type PeopleSort = z.infer<typeof peopleSortSchema>;
+
+export const peopleQuerySchema = z
+  .object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    search: z.string().optional(),
+    sort: peopleSortSchema.optional(),
+    status: z.array(orgUserStatusSchema).optional(),
+    orgRole: z.array(z.string()).optional(),
+    team: z.boolean().optional(),
+    withoutAccessTo: idSchema.optional(),
+  })
+  .strict();
+export type PeopleQuery = z.infer<typeof peopleQuerySchema>;
+
+export const roleHolderListItemSchema = z
+  .object({
+    orgUserId: idSchema,
+    roleKey: z.string(),
+    roleName: z.string(),
+    contentId: idSchema,
+    contentType: contentTypeSchema,
+    firstName: z.string().nullable(),
+    lastName: z.string().nullable(),
+    email: z
+      .string()
+      .nullable()
+      .describe("An invited person's email is the one on the organization's own invite."),
+    image: z.string().nullable(),
+    communityMember: z
+      .boolean()
+      .nullable()
+      .describe('On a community, whether the holder can open it; null on other content.'),
+  })
+  .strict();
+export type RoleHolderListItem = z.infer<typeof roleHolderListItemSchema>;
+
+export const roleHoldersQuerySchema = z
+  .object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+  })
+  .strict();
+export type RoleHoldersQuery = z.infer<typeof roleHoldersQuerySchema>;
+
+export const roleDetailSchema = z
+  .object({
+    key: z.string(),
+    name: z.string(),
+    description: z.string(),
+    base: z.string(),
+    levels: z.array(levelSchema),
+    team: z.boolean(),
+    permissions: z.array(permissionSchema),
+    system: z.boolean(),
+    added: z.boolean(),
+    customized: z.boolean(),
+    holders: z
+      .number()
+      .int()
+      .describe(
+        'The people who hold it: as their org role, on their pending invite, or on a content item.',
+      ),
+    givable: z
+      .boolean()
+      .describe(
+        'Whether the role can be given. False for the owner role, which moves only by transfer.',
+      ),
+  })
+  .strict();
+export type RoleDetail = z.infer<typeof roleDetailSchema>;
+
 export const inviteSchema = z
   .object({
     id: idSchema,

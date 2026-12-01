@@ -1,0 +1,76 @@
+import { sql, type SQL } from "drizzle-orm";
+import { NotFoundError } from "@headless-lms/core/shared/errors";
+import type { QueryScope } from "@headless-lms/core/shared/queries";
+import type { RoleDetail } from "@headless-lms/core/types";
+import type { QueryDb } from "../db.js";
+import {
+  defaultRoleCte,
+  personCtes,
+  toStoredRole,
+  type OrganizationsQueryPorts,
+  type StoredRoleRecord,
+} from "./sql.js";
+
+type RoleRecord = Omit<StoredRoleRecord, "base"> & {
+  base: string | null;
+  holders: number;
+};
+
+async function readRoles(
+  db: QueryDb,
+  ports: OrganizationsQueryPorts,
+  orgId: string,
+  only?: SQL,
+): Promise<RoleDetail[]> {
+  const result = await db.execute<RoleRecord>(sql`
+    with ${defaultRoleCte(ports.roles)},
+    ${personCtes(orgId)},
+    held as (
+      select p.id as org_user_id, p.org_role_key as role_key from person p
+      union
+      select ra.org_user_id, ra.role_key
+      from role_assignments ra
+      where ra.org_id = ${orgId} and ra.content_id is not null
+    ),
+    holder_count as (
+      select held.role_key, count(*)::int as holders from held group by held.role_key
+    )
+    select coalesce(stored.key, d.key) as key,
+      stored.name, stored.description, stored.base, stored.levels, stored.permissions, stored.team,
+      coalesce(hc.holders, 0) as holders
+    from default_role d
+    full join (select r.* from org_roles r where r.org_id = ${orgId}) stored on stored.key = d.key
+    left join holder_count hc on hc.role_key = coalesce(stored.key, d.key)
+    where (d.key is not null or stored.base in (select b.key from default_role b))
+      ${only ? sql`and ${only}` : sql``}
+    order by d.position nulls last, stored.created_at, stored.key
+  `);
+  return result.rows.map((row) =>
+    ports.roles.detail(
+      row.key,
+      row.base === null ? undefined : toStoredRole({ ...row, base: row.base }),
+      row.holders,
+    )!,
+  );
+}
+
+export function listRoles(
+  db: QueryDb,
+  ports: OrganizationsQueryPorts,
+  scope: QueryScope,
+): Promise<RoleDetail[]> {
+  return readRoles(db, ports, scope.orgId);
+}
+
+export async function getRole(
+  db: QueryDb,
+  ports: OrganizationsQueryPorts,
+  key: string,
+  scope: QueryScope,
+): Promise<RoleDetail> {
+  const [role] = await readRoles(db, ports, scope.orgId, sql`coalesce(stored.key, d.key) = ${key}`);
+  if (!role) {
+    throw new NotFoundError("Role", key);
+  }
+  return role;
+}

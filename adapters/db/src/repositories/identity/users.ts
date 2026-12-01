@@ -4,7 +4,6 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { UserDetails, UserIdsQuery, UserSort } from "@headless-lms/core/identity";
 import { userProfiles, users } from "../../schema/identity.js";
-import { user } from "../../schema/better-auth.js";
 
 function idIn(ids: string[]): SQL {
   return sql`${users.id} = any(${sql.param(ids)}::text[])`;
@@ -37,7 +36,6 @@ export async function findUsersByIds(db: NodePgDatabase, ids: string[]): Promise
   const rows = await db
     .select({
       ...getTableColumns(users),
-      image: user.image,
       displayName: userProfiles.displayName,
       headline: userProfiles.headline,
       bio: userProfiles.bio,
@@ -46,11 +44,9 @@ export async function findUsersByIds(db: NodePgDatabase, ids: string[]): Promise
     })
     .from(users)
     .leftJoin(userProfiles, eq(userProfiles.userId, users.id))
-    .leftJoin(user, eq(user.id, users.externalId))
     .where(idIn(ids));
   return rows.map((row) => ({
     ...row,
-    image: row.image ?? null,
     displayName: row.displayName ?? null,
     headline: row.headline ?? null,
     bio: row.bio ?? null,

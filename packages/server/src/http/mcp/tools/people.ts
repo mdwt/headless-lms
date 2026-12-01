@@ -1,43 +1,15 @@
 import {
   CourseIdPathParam,
   CourseLearnersQuery,
-  CreateInvite,
   EnrollmentSeriesQuery,
   EntitlementsQuery,
   GrantEntitlement,
-  Invite,
   RevokeEntitlement,
   StudentIdParam,
-  StudentsQuery,
 } from '../../schemas/index.js';
 import { defineTool, noInput, type Tool } from '../tool.js';
 
 export const peopleTools: Tool[] = [
-  defineTool({
-    name: 'list_students',
-    title: 'List students',
-    description:
-      'Search and page through the students with their access count, average progress, status and last activity.',
-    kind: 'read',
-    idempotent: true,
-    openWorld: false,
-    input: StudentsQuery,
-    call: (input, { container, caller }) =>
-      container.reporting.admin.listStudents(input, caller.actor),
-  }),
-  defineTool({
-    name: 'invite_student',
-    title: 'Invite student',
-    description:
-      'Invite someone by email as a student. They exist as an invited student at once. sendEmail false skips the email.',
-    kind: 'write',
-    idempotent: false,
-    openWorld: true,
-    input: CreateInvite.omit({ roleKey: true }),
-    output: Invite,
-    call: (input, { container, caller }) =>
-      container.organizations.createInvite(input, caller.actor, caller.userId),
-  }),
   defineTool({
     name: 'list_access',
     title: 'List access',

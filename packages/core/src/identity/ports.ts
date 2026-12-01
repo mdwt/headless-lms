@@ -75,9 +75,7 @@ export interface SessionAdmin {
 }
 
 export type UserDetails = User &
-  Pick<UserProfile, 'displayName' | 'headline' | 'bio' | 'imageAssetOrgId' | 'imageAssetId'> & {
-    image: string | null;
-  };
+  Pick<UserProfile, 'displayName' | 'headline' | 'bio' | 'imageAssetOrgId' | 'imageAssetId'>;
 
 export type UserSort =
   | 'firstName'

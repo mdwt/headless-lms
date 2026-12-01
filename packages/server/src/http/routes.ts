@@ -9,7 +9,6 @@ import { bundlesRoutes } from './routes/bundles.js';
 import { memberRoutes } from './routes/member/index.js';
 import { discussionRoutes } from './routes/discussion.js';
 import { activitiesRoutes } from './routes/activities.js';
-import { studentsRoutes } from './routes/students.js';
 import { entitlementsRoutes } from './routes/entitlements.js';
 import { automationsRoutes } from './routes/automations.js';
 import { webhooksRoutes } from './routes/webhooks.js';
@@ -43,7 +42,6 @@ export function registerRoutes(app: FastifyInstance, container: Container): void
     await memberRoutes(instance, container);
     await discussionRoutes(instance, container);
     await activitiesRoutes(instance, container);
-    await studentsRoutes(instance, container);
     await entitlementsRoutes(instance, container);
     await automationsRoutes(instance, container);
     await webhooksRoutes(instance, container);

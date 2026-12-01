@@ -82,6 +82,20 @@ export const ListQuery = z.object({
 });
 export type ListQuery = z.infer<typeof ListQuery>;
 
+/** A filter that keeps several values: repeat the parameter, or separate the values with commas. */
+export function manyOf<T extends z.ZodType<string, string>>(item: T, max = 20) {
+  return z
+    .union([z.string().max(2000), z.array(z.string().max(200)).max(max)])
+    .transform((value) => [
+      ...new Set(
+        (Array.isArray(value) ? value : value.split(','))
+          .map((part) => part.trim())
+          .filter((part) => part.length > 0),
+      ),
+    ])
+    .pipe(z.array(item).min(1).max(max));
+}
+
 /** Wrap a row schema into the standard paginated envelope. */
 export function paginated<T extends z.ZodTypeAny>(row: T) {
   return z.object({

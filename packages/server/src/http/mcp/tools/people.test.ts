@@ -12,40 +12,6 @@ import { peopleTools } from './people.js';
 
 const cases: ToolCase[] = [
   {
-    tool: 'list_students',
-    args: { search: 'sam' },
-    service: 'reporting.admin.listStudents',
-    expected: [{ page: 1, pageSize: 20, search: 'sam' }, OWNER],
-  },
-  {
-    tool: 'invite_student',
-    args: { email: 'sam@acme.test', firstName: 'Sam' },
-    service: 'organizations.createInvite',
-    expected: [{ email: 'sam@acme.test', firstName: 'Sam', sendEmail: true }, OWNER, 'usr_1'],
-    returns: {
-      id: 'inv_1',
-      orgUserId: 'ou_7',
-      orgId: 'org_1',
-      email: 'sam@acme.test',
-      roleKey: 'member',
-      status: 'pending',
-      invitedBy: 'usr_1',
-      tokenHash: 'hash',
-      expiresAt: new Date('2026-11-06T00:00:00.000Z'),
-      createdAt: new Date('2026-10-30T00:00:00.000Z'),
-      updatedAt: new Date('2026-10-30T00:00:00.000Z'),
-    },
-    shown: {
-      id: 'inv_1',
-      orgUserId: 'ou_7',
-      email: 'sam@acme.test',
-      roleKey: 'member',
-      status: 'pending',
-      expiresAt: '2026-11-06T00:00:00.000Z',
-      createdAt: '2026-10-30T00:00:00.000Z',
-    },
-  },
-  {
     tool: 'list_access',
     args: { orgUserId: 'ou_9' },
     service: 'entitlements.list',
@@ -104,8 +70,6 @@ const cases: ToolCase[] = [
 describe('student, access and analytics tools', () => {
   it('declare their operation and hints', () => {
     expect(toolSpecs(peopleTools)).toEqual([
-      ['list_students', 'read', true, false],
-      ['invite_student', 'write', false, true],
       ['list_access', 'read', true, false],
       ['grant_access', 'write', false, false],
       ['revoke_access', 'destructive', false, false],
@@ -126,11 +90,5 @@ describe('student, access and analytics tools', () => {
     expect(JSON.stringify(grant?.inputSchema.properties?.expiresAt)).toContain(
       '"format":"date-time"',
     );
-  });
-
-  it('cannot invite anyone but a student', async () => {
-    const tools = await listTools(toolContext(fakeContainer()), peopleTools);
-    const invite = tools.find((tool) => tool.name === 'invite_student');
-    expect(Object.keys(invite?.inputSchema.properties ?? {})).not.toContain('role');
   });
 });

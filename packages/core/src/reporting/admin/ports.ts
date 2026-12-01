@@ -19,10 +19,7 @@ import type {
   SpaceRosterPage,
   SpaceRosterQuery,
   SpaceRosterRow,
-  Student,
   StudentAnalytics,
-  StudentRow,
-  StudentsQuery,
 } from './model.js';
 
 export interface AdminReportService {
@@ -35,8 +32,6 @@ export interface AdminReportService {
     query: CourseLearnersQuery,
     actor: Actor,
   ): Promise<CourseLearnersPage>;
-  listStudents(query: StudentsQuery, actor: Actor): Promise<Page<Student>>;
-  getStudent(id: string, actor: Actor): Promise<Student>;
   studentAnalytics(id: string, actor: Actor): Promise<StudentAnalytics>;
   communityAnalytics(communityId: string, actor: Actor): Promise<CommunityAnalytics>;
   communityMembers(
@@ -65,10 +60,7 @@ export interface PermissionsReader {
   ): Promise<Map<string, EffectivePermissions>>;
 }
 
-export type PeopleReader = Pick<
-  OrganizationService,
-  'getOrgUserProfilesByIds' | 'listOrgUserIds' | 'getOrgUsersByEmails'
->;
+export type PeopleReader = Pick<OrganizationService, 'getOrgUserProfilesByIds' | 'listOrgUserIds'>;
 
 export interface SpaceOpenersReader {
   everySpaceOpeners(orgId: string, communityId: string): Promise<string[]>;
@@ -88,13 +80,6 @@ export interface AdminReportRepository {
     courseId: string,
     query: CourseLearnersQuery & { people?: string[] },
   ): Promise<CourseLearnersPage<CourseLearnerRow> | null>;
-  /** Active and invited org users with no org assignment, except those in `invitedTeam`. */
-  listStudents(
-    orgId: string,
-    query: StudentsQuery & { people?: string[]; invitedTeam?: string[] },
-  ): Promise<Page<StudentRow>>;
-  listTeamInviteEmails(orgId: string, memberRoleKey: string): Promise<string[]>;
-  getStudent(orgId: string, id: string): Promise<StudentRow | null>;
   studentAnalytics(orgId: string, id: string): Promise<StudentAnalytics | null>;
   communityAnalytics(orgId: string, communityId: string): Promise<CommunityAnalytics | null>;
   communityMembers(

@@ -68,7 +68,6 @@ const admin = new AdminReportServiceImpl({
   people: {
     getOrgUserProfilesByIds: async () => [SARAH],
     listOrgUserIds: async () => ['ou_sarah'],
-    getOrgUsersByEmails: async () => [],
   },
   spaces: { everySpaceOpeners: async () => [] },
   events: { findEvent: async () => null },

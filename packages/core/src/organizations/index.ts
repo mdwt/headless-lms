@@ -9,13 +9,15 @@ export type {
   NotificationCatalogService,
 } from './notification-catalog.js';
 export { organizationEvents } from './events.js';
+export { organizationsQueryAccess } from './queries.js';
+export type { OrganizationsQueries } from './queries.js';
+export { orgRoleSet } from './role-set.js';
+export type { OrgRoleSet } from './role-set.js';
 export { actorWith } from './testing.js';
 export type { ActorShape } from './testing.js';
 
 export type {
   OrganizationService,
-  TeamRow,
-  TeamQuery,
   OrgUsersQuery,
   ContentItemReader,
   OrgAdmin,
@@ -56,17 +58,9 @@ export type {
 } from './model.js';
 export { InviteError, OrganizationRuleError } from './members.js';
 export type {
-  AssignmentView,
-  RoleHolder,
   CreateRoleInput,
   InviteDetails,
-  ItemRole,
-  Member,
-  MemberStatus,
-  MembersQuery,
   OrgUserIdsQuery,
-  Page,
-  RoleView,
   UpdateRoleInput,
   ViewerPermissions,
 } from './members.js';
