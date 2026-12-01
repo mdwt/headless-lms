@@ -52,11 +52,14 @@ export function CommentItem({
 
   if (comment.status === "removed") {
     return (
-      <p className="py-2 text-[13px] text-ink-4 italic">
-        {comment.removedBy
-          ? `Comment removed by ${fullName(comment.removedBy)}`
-          : "Comment removed"}
-      </p>
+      <div>
+        <p className="py-2 text-[13px] text-ink-4 italic">
+          {comment.removedBy
+            ? `Comment removed by ${fullName(comment.removedBy)}`
+            : "Comment removed"}
+        </p>
+        {replies}
+      </div>
     );
   }
 
