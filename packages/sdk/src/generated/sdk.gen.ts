@@ -546,7 +546,7 @@ export class Organizations {
   /**
    * Create an organization and make it active
    *
-   * For any signed-in person, including one with no organization yet. The caller becomes its owner. The organization starts with no app; create one with `POST /api/apps`. 400 when the slug is in use.
+   * For any signed-in person, including one with no organization yet. The caller becomes its owner, and the organization becomes the active one of the session. The session cookie keeps a cached copy of the session for up to five minutes, which still names the previous organization; read the session once with `GET /api/auth/get-session?disableCookieCache=true` to refresh the cookie before the next call. The organization starts with no app; create one with `POST /api/apps`. Returns the organization as `getOrganization` reads it. 400 when the slug is in use.
    */
   public static createOrganization<ThrowOnError extends boolean = false>(
     parameters: {
@@ -1262,7 +1262,7 @@ export class People {
   /**
    * Accept an invite with the signed-in account
    *
-   * For any signed-in person whose email matches the invitation. Makes the invite's organization the session's active one. 400 when the token is invalid or expired, the email does not match, or the inviter no longer holds the role.
+   * For any signed-in person whose email matches the invitation. Makes the invite's organization the session's active one. The session cookie keeps a cached copy of the session for up to five minutes, which still names the previous organization; read the session once with `GET /api/auth/get-session?disableCookieCache=true` to refresh the cookie before the next call. 400 when the token is invalid or expired, the email does not match, or the inviter no longer holds the role.
    */
   public static acceptInvite<ThrowOnError extends boolean = false>(
     parameters: {
