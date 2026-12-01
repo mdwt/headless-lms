@@ -11,7 +11,7 @@ import type {
   SpaceMembersPage,
   SpaceMembersQuery,
 } from "@headless-lms/core/types";
-import { opensEverySpace, opensSpaceWith } from "../access.js";
+import { holdsCommunityGrant, opensEverySpace, opensSpaceWith } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { standingOf } from "../reach.js";
 import { personCtes, toDate } from "../organizations/sql.js";
@@ -48,6 +48,10 @@ function orderOf(sort: SpaceMemberSort | undefined): SQL {
     default:
       return sql`m.created_at ${direction}`;
   }
+}
+
+function seated(org: SQL): SQL {
+  return sql`(sm.status <> 'active' or ${holdsCommunityGrant(org, sql`sm.org_user_id`, sql`sm.community_id`)})`;
 }
 
 function toSpaceMember(
@@ -102,6 +106,7 @@ export async function listSpaceMembers(
         and sm.community_id = ${communityId}
         and v.found
         and (${standingOf(scope, scope)(sql`sm.community_id`).moderates} or sm.status = 'active')
+        and ${seated(org)}
         and not ${opensEverySpace(defaults, org, sql`sm.org_user_id`, sql`sm.community_id`)}
     ),
     searched as (
@@ -181,6 +186,7 @@ export async function getSpaceMember(
       and sm.space_id = ${spaceId}
       and sm.community_id = ${communityId}
       and sm.org_user_id = ${orgUserId}
+      and ${seated(sql`${orgId}`)}
       and ${sees}
     limit 1
   `);

@@ -281,6 +281,8 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
     await place(spaces.clinic, "tom", "revoked", "request", "2026-03-05T09:00:00Z");
     await place(spaces.clinic, "lucy", "active", "manual", "2026-03-06T09:00:00Z");
     await place(spaces.lounge, "grace", "invited", "invite", "2026-03-07T09:00:00Z");
+    await place(spaces.lounge, "james", "active", "invite", "2026-03-08T09:00:00Z");
+    await place(spaces.lounge, "noah", "active", "invite", "2026-03-09T09:00:00Z");
   });
 
   afterAll(async () => {
@@ -458,7 +460,6 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       expect(await memberNames({ notInSpace: spaces.clinic })).toEqual(["tom", "zoe", "isla"]);
       expect(await memberNames({ notInSpace: spaces.lounge })).toEqual([
         "emma",
-        "james",
         "lucy",
         "tom",
         "zoe",
@@ -586,6 +587,43 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       expect(welcome.accessRule).toBe("all_members");
       expect(welcome.memberCount).toBe((await members({}, staff, cohort)).total);
       expect(welcome.memberCount).toBe(9);
+    });
+  });
+
+  describe("a placement whose holder no longer holds the community", () => {
+    it("is left out of the roster and its counts, as the space's member count leaves it out", async () => {
+      const content = new DrizzleContentQueries(drizzle(pool), {
+        roles: orgRoleSet(),
+        fileUrls,
+        links: { sign: async (key) => key },
+        categoryLists,
+      });
+      const lounge = await content.getSpace(cohort, spaces.lounge, {
+        orgId: org,
+        viewerId: people.sarah,
+        reads: everywhere,
+        moderates: everywhere,
+        linked: {
+          course: everywhere,
+          download: everywhere,
+          community: everywhere,
+          event: everywhere,
+        },
+      });
+      const roster = await placed({}, staff, spaces.lounge);
+
+      expect(roster.rows.map((row) => [nameOf(row.orgUserId), row.status])).toEqual([
+        ["grace", "invited"],
+        ["james", "active"],
+      ]);
+      expect(roster.counts.active).toBe(1);
+      expect(lounge.memberCount).toBe(roster.counts.active);
+      await expect(
+        queries.getSpaceMember(cohort, spaces.lounge, people.noah, staff),
+      ).rejects.toBeInstanceOf(NotFoundError);
+      await expect(
+        queries.getSpaceMember(cohort, spaces.lounge, people.noah, as("noah")),
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 
@@ -811,7 +849,7 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
         queries.getSpaceMember(draft, spaces.clinic, people.james, staff),
       ).rejects.toBeInstanceOf(NotFoundError);
       await expect(
-        queries.getSpaceMember(cohort, spaces.lounge, people.james, staff),
+        queries.getSpaceMember(cohort, spaces.lounge, people.zoe, staff),
       ).rejects.toBeInstanceOf(NotFoundError);
       await expect(read("james", { ...staff, orgId: elsewhere })).rejects.toBeInstanceOf(
         NotFoundError,
