@@ -3,7 +3,7 @@ title: Tools
 description: Every tool an assistant can use and the input it takes.
 ---
 
-Each tool is one call to a domain service, with the same validation and errors as the REST API. Lists that take `page` and `pageSize` are paginated. Ids come from the matching list tool, such as `list_courses` or `list_spaces`.
+Each tool is one call into the core, a query for a read and a service method for a change, with the same validation and errors as the REST API. Lists that take `page` and `pageSize` are paginated. Ids come from the matching list tool, such as `list_courses` or `list_spaces`.
 
 Every connection sees every tool. Each call is checked against the connection's [permissions](/docs/mcp/permissions) on the item it acts on, and a call it may not make is refused with the reason. Reads never change anything. Changes create, update, reorder or publish. Removes deletes, revokes or takes something down, so your assistant should ask before running one.
 

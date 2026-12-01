@@ -9,7 +9,7 @@ Browse every endpoint in the [API reference](/docs/api), generated from the same
 
 ## Using the SDK
 
-The generated SDK mirrors these routes with full type safety, including request payloads and response shapes. Point it at an API origin once at startup with `configureSdk`, then call the service for the area you want — `Organizations`, `People`, `Apps`, `Content`, `Progress`, `Discussion`, `Assets`, `Reporting`, `Entitlements`, `Automations`, `Integrations`. A failed request throws rather than resolving to `undefined`.
+The generated SDK mirrors these routes with full type safety, including request payloads and response shapes. Point it at an API origin once at startup with `configureSdk`, then call the service for the area you want — `Organizations`, `Roles`, `People`, `Access`, `Apps`, `Content`, `Communities`, `Events`, `Posts`, `Chats`, `Discussion`, `Entitlements`, `Progress`, `Profile`, `Notifications`, `Reporting`, `Assets`, `Automations`, `Integrations`, `Platform`. A failed request throws rather than resolving to `undefined`.
 
 ```ts title="usage.ts"
 import { configureSdk, People } from "@headless-lms/sdk";
