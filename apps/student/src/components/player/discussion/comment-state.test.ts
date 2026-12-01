@@ -1,6 +1,13 @@
 import { describe, it, expect } from "vitest";
-import type { CommentView, CommentsConfig } from "@/lib/api/types";
-import { groupComments, initialCommentsState, permissions, commentsReducer } from "./comment-state";
+import type { ActivityCommentsPage, CommentView, CommentsConfig } from "@/lib/api/types";
+import {
+  COMMENTS_PAGE_SIZE,
+  groupComments,
+  hasMore,
+  initialCommentsState,
+  permissions,
+  commentsReducer,
+} from "./comment-state";
 
 const author = {
   id: "orm_a",
@@ -32,16 +39,18 @@ const ME = "orm_me";
 function comment(over: Partial<CommentView> = {}): CommentView {
   return {
     id: "cmt_1",
-    activityId: "act_1",
-    postId: null,
-    communityId: null,
     parentId: null,
+    activity: { id: "act_1", title: "Greetings", courseId: "crs_1", courseTitle: "Spanish Basics" },
+    post: null,
     author,
+    authorEmail: null,
     body: "hello",
     status: "published",
     removedBy: null,
     reactions: {},
+    viewerReaction: null,
     mentions: [],
+    flags: null,
     createdAt: "2026-07-27T00:00:00.000Z",
     updatedAt: "2026-07-27T00:00:00.000Z",
     ...over,
@@ -59,6 +68,20 @@ const open: CommentsConfig = {
   requireReview: false,
   reactions: true,
 };
+
+function pageOf(
+  rows: CommentView[],
+  over: Partial<ActivityCommentsPage> = {},
+): ActivityCommentsPage {
+  return {
+    rows,
+    total: rows.filter((row) => row.parentId === null).length,
+    page: 1,
+    pageSize: COMMENTS_PAGE_SIZE,
+    config: open,
+    ...over,
+  };
+}
 
 describe("groupComments", () => {
   it("nests replies under their root, one level deep", () => {
@@ -137,7 +160,7 @@ describe("commentsReducer", () => {
   it("marks comments off when they are disabled for this activity", () => {
     const next = commentsReducer(initialCommentsState, {
       kind: "loaded",
-      view: { config: { ...open, enabled: false }, comments: [] },
+      view: pageOf([], { config: { ...open, enabled: false } }),
     });
     expect(next.status).toBe("off");
   });
@@ -145,7 +168,7 @@ describe("commentsReducer", () => {
   it("appends an inserted comment and replaces it once the server answers", () => {
     const loaded = commentsReducer(initialCommentsState, {
       kind: "loaded",
-      view: { config: open, comments: [] },
+      view: pageOf([]),
     });
     const optimistic = commentsReducer(loaded, {
       kind: "inserted",
@@ -164,7 +187,7 @@ describe("commentsReducer", () => {
   it("marks a removal locally rather than deleting the row", () => {
     const loaded = commentsReducer(initialCommentsState, {
       kind: "loaded",
-      view: { config: open, comments: [mine({ id: "r1" })] },
+      view: pageOf([mine({ id: "r1" })]),
     });
     const next = commentsReducer(loaded, { kind: "removed", id: "r1", by: author });
     expect(next.comments[0]?.status).toBe("removed");
@@ -172,45 +195,46 @@ describe("commentsReducer", () => {
     expect(next.comments[0]?.removedBy).toEqual(author);
   });
 
-  it("takes the server's counts verbatim rather than computing them", () => {
+  it("takes the comment the server answers a reaction with, counts included", () => {
     const loaded = commentsReducer(initialCommentsState, {
       kind: "loaded",
-      view: { config: open, comments: [comment({ id: "r1" })] },
-    });
-    const on = commentsReducer(loaded, {
-      kind: "reacted",
-      id: "r1",
-      reactions: { like: 4 },
-      viewerReaction: "like",
-    });
-    expect(on.comments[0]?.reactions).toEqual({ like: 4 });
-    expect(on.comments[0]?.viewerReaction).toBe("like");
-
-    const off = commentsReducer(on, { kind: "reacted", id: "r1", reactions: { like: 3 } });
-    expect(off.comments[0]?.reactions).toEqual({ like: 3 });
-    expect(off.comments[0]?.viewerReaction).toBeUndefined();
-  });
-
-  it("leaves other comments untouched when one is reacted to", () => {
-    const loaded = commentsReducer(initialCommentsState, {
-      kind: "loaded",
-      view: { config: open, comments: [comment({ id: "r1" }), comment({ id: "r2" })] },
+      view: pageOf([comment({ id: "r1" }), comment({ id: "r2" })]),
     });
     const next = commentsReducer(loaded, {
-      kind: "reacted",
+      kind: "replaced",
       id: "r1",
-      reactions: { like: 1 },
-      viewerReaction: "like",
+      comment: comment({ id: "r1", reactions: { "👍": 4 }, viewerReaction: "👍" }),
     });
-    expect(next.comments[1]?.reactions).toEqual({});
-    expect(next.comments[1]?.viewerReaction).toBeUndefined();
+    expect(next.comments[0]).toMatchObject({ reactions: { "👍": 4 }, viewerReaction: "👍" });
+    expect(next.comments[1]).toMatchObject({ reactions: {}, viewerReaction: null });
+  });
+
+  it("appends the next page and skips a comment already on screen", () => {
+    const first = Array.from({ length: COMMENTS_PAGE_SIZE }, (_, i) => comment({ id: `r${i}` }));
+    const loaded = commentsReducer(initialCommentsState, {
+      kind: "loaded",
+      view: pageOf(first, { total: COMMENTS_PAGE_SIZE + 2 }),
+    });
+    expect(hasMore(loaded)).toBe(true);
+
+    const posted = commentsReducer(loaded, { kind: "inserted", comment: mine({ id: "mine" }) });
+    const next = commentsReducer(posted, {
+      kind: "appended",
+      view: pageOf([comment({ id: "last" }), mine({ id: "mine" })], {
+        page: 2,
+        total: COMMENTS_PAGE_SIZE + 2,
+      }),
+    });
+    expect(next.comments.map((c) => c.id).slice(-2)).toEqual(["mine", "last"]);
+    expect(next.comments).toHaveLength(COMMENTS_PAGE_SIZE + 2);
+    expect(hasMore(next)).toBe(false);
   });
 
   it("restores a snapshot on rollback", () => {
     const seeded = [comment({ id: "r1" })];
     const loaded = commentsReducer(initialCommentsState, {
       kind: "loaded",
-      view: { config: open, comments: seeded },
+      view: pageOf(seeded),
     });
     const optimistic = commentsReducer(loaded, {
       kind: "inserted",
@@ -223,7 +247,7 @@ describe("commentsReducer", () => {
   it("records a failure without discarding what is already on screen", () => {
     const loaded = commentsReducer(initialCommentsState, {
       kind: "loaded",
-      view: { config: open, comments: [comment({ id: "r1" })] },
+      view: pageOf([comment({ id: "r1" })]),
     });
     const failed = commentsReducer(loaded, { kind: "failed", message: "offline" });
     expect(failed.error).toBe("offline");

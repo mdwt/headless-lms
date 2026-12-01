@@ -15,7 +15,7 @@ const FILTERS: { value: CommentStatus | ""; label: string; count: keyof CommentC
 ];
 
 const STATUS_KEY = `${FILTER_PREFIX}status`;
-const REPORTED_KEY = `${FILTER_PREFIX}reported`;
+const FLAGGED_KEY = `${FILTER_PREFIX}flagged`;
 
 /** Status tabs + the reported-only toggle. Every control is a link to the same
  *  route with different params — the Server Component refetches off the URL. */
@@ -23,13 +23,13 @@ export function CommentFilters({
   path,
   search,
   status,
-  reported,
+  flagged,
   counts,
 }: {
   path: string;
   search: RawSearchParams;
   status: string;
-  reported: string;
+  flagged: string;
   counts: CommentCounts;
 }) {
   return (
@@ -52,11 +52,11 @@ export function CommentFilters({
       </div>
 
       <Link
-        href={listHref(path, search, { [REPORTED_KEY]: reported === "true" ? null : "true" })}
-        aria-pressed={reported === "true"}
+        href={listHref(path, search, { [FLAGGED_KEY]: flagged === "true" ? null : "true" })}
+        aria-pressed={flagged === "true"}
         className={cn(
           "inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors",
-          reported === "true"
+          flagged === "true"
             ? "border-danger/40 bg-danger-soft text-danger"
             : "border-line text-ink-3 hover:text-ink",
         )}

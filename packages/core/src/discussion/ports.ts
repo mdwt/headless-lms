@@ -8,9 +8,9 @@ import type {
   ChatLiveEvent,
   ChatUnreadSummary,
   ChatUser,
+  CommentFlagResolution,
   CourseSettings,
   DigestRun,
-  FlaggedComment,
   JsonValue,
   LiveMessage,
   MentionItemType,
@@ -31,39 +31,8 @@ import type { CommunityDigest, DmSettings, SpaceDetail } from '../content/index.
 import type { OrgUserProfile } from '../organizations/index.js';
 import type { OutboxAppender, UnitOfWork } from '../shared/ports.js';
 import type { Actor, EffectivePermissions } from '../shared/actor.js';
-import type { Comment, CommentAuthor, CommentReport } from './model.js';
-import type {
-  CommentsConfig,
-  CommentListItem,
-  CommentView,
-  ListCommentsQuery,
-  Page,
-  ReactionCounts,
-  ReactionEmoji,
-} from './types.js';
-
-/** An activity's comments as this reader may see them, with the config that
- *  decided it. */
-export interface ActivityComments {
-  config: CommentsConfig;
-  comments: CommentView[];
-}
-
-export interface CommentReactions {
-  reactions: ReactionCounts;
-  viewerReaction?: ReactionEmoji;
-}
-
-export interface CommentCounts {
-  pending: number;
-  published: number;
-  removed: number;
-  reported: number;
-}
-
-export interface CommentsPage extends Page<CommentListItem> {
-  counts: CommentCounts;
-}
+import type { Comment, CommentAuthor, CommentFlag } from './model.js';
+import type { Page, ReactionCounts, ReactionEmoji } from './types.js';
 
 export type { Actor } from '../shared/actor.js';
 export type PostCommentInput = {
@@ -84,50 +53,32 @@ export interface AuthorProfileReader {
   getOrgUserProfilesByIds(orgId: string, ids: string[]): Promise<OrgUserProfile[]>;
 }
 
-/** Where a comment must be for a moderation call: in one community, on a
- *  lesson, or anywhere the actor can reach. */
-export type CommentWithin = { communityId: string } | 'lesson' | 'any';
-
 export interface DiscussionService {
-  /** Post a root comment or a reply. Lands pending where review is required and
-   *  the poster does not skip review. */
-  postComment(input: PostCommentInput, actor: Actor): Promise<CommentView>;
-  /** Reply to a lesson comment as a moderator of its course; a reply to a reply
-   *  attaches to its root. */
-  replyToComment(commentId: string, body: string, actor: Actor): Promise<CommentView>;
+  /** Post a root comment or a reply and return its id. Lands pending where
+   *  review is required and the poster does not skip review. */
+  postComment(input: PostCommentInput, actor: Actor): Promise<string>;
   /** Author-only. Throws ForbiddenError for anyone else, moderators included. */
-  edit(commentId: string, body: string, actor: Actor): Promise<CommentView>;
+  edit(commentId: string, body: string, actor: Actor): Promise<void>;
   /** The author, or a moderator of where the comment is. */
-  remove(commentId: string, within: CommentWithin, actor: Actor): Promise<CommentView>;
+  remove(commentId: string, actor: Actor): Promise<void>;
   /** A moderator of where the comment is. Returns the comment to published. */
-  restore(commentId: string, within: CommentWithin, actor: Actor): Promise<CommentView>;
+  restore(commentId: string, actor: Actor): Promise<void>;
   /** A moderator of where the comment is. Publishes a pending comment. */
-  approve(commentId: string, actor: Actor): Promise<Comment>;
-  /** Make a comment published, whichever state it is in. A moderator of where
-   *  the comment is. */
-  publish(commentId: string, within: CommentWithin, actor: Actor): Promise<Comment>;
+  approve(commentId: string, actor: Actor): Promise<void>;
 
-  /** The activity's comments as this reader may see them. */
-  activityComments(activityId: string, actor: Actor): Promise<ActivityComments>;
+  setReaction(commentId: string, emoji: ReactionEmoji | null, actor: Actor): Promise<void>;
 
-  /** One page of top-level comments, oldest first, each with its replies. */
-  postComments(postId: string, query: PageQuery, actor: Actor): Promise<Page<CommentView>>;
-
-  /** The lesson comments of the courses the actor moderates, filtered. Rows
-   *  carry the author's email and a removed comment's body. */
-  listComments(query: ListCommentsQuery, actor: Actor): Promise<CommentsPage>;
-
-  setReaction(
+  /** A moderator of where the comment is. Closes every open flag on it. */
+  resolveFlags(
     commentId: string,
-    emoji: ReactionEmoji | null,
+    resolution: Extract<CommentFlagResolution, 'dismissed'>,
     actor: Actor,
-  ): Promise<CommentReactions>;
-
-  resolveReports(commentId: string, within: CommentWithin, actor: Actor): Promise<void>;
+  ): Promise<void>;
 
   /** Accepted even on locked comments — a locked activity can still hold
-   *  something a moderator needs to see. */
-  reportComment(commentId: string, reason: string, actor: Actor): Promise<CommentReport>;
+   *  something a moderator needs to see. Flagging again returns the flag the
+   *  person already raised. */
+  flag(commentId: string, reason: string, actor: Actor): Promise<CommentFlag>;
 
   /** Plain read of one comment — no rules applied. */
   getComment(orgId: string, commentId: string): Promise<Comment | null>;
@@ -145,11 +96,6 @@ export interface ContentAccessReader {
 export interface ActivityGetter {
   getActivity(activityId: string, actor: Actor): Promise<Activity | null>;
   getCourseSettings(orgId: string, courseId: string): Promise<CourseSettings | null>;
-  listActivityOutline(
-    filter: { courseIds?: string[]; ids?: string[] },
-    settingsKeys: string[],
-    actor: Actor,
-  ): Promise<Activity[]>;
 }
 
 export interface SpaceReader {
@@ -188,54 +134,24 @@ export interface DiscussionRepository {
     id: string,
     patch: Partial<Pick<Comment, 'body' | 'status' | 'removedBy' | 'updatedAt'>>,
   ): Promise<Comment | null>;
-  /** Every comment on the activity, oldest first, including removed ones. */
-  listCommentsByActivity(orgId: string, activityId: string): Promise<Comment[]>;
-  /** A page of the post's top-level threads the viewer can see, oldest first, with their replies. `total` counts threads. */
-  listCommentThreadsByPost(
-    orgId: string,
-    postId: string,
-    query: PostThreadsQuery,
-  ): Promise<Page<Comment>>;
-
-  commentReactionsOf(
-    orgId: string,
-    commentIds: string[],
-    viewerId: string,
-  ): Promise<Record<string, CommentReactions>>;
   setCommentReaction(
     orgId: string,
     commentId: string,
     orgUserId: string,
     emoji: ReactionEmoji | null,
   ): Promise<boolean>;
-
-  /** Returns null when this person has already reported this comment. */
-  insertCommentReport(orgId: string, report: CommentReport): Promise<CommentReport | null>;
-  /** Every unresolved report against the given comments. */
-  listOpenCommentReports(orgId: string, commentIds: string[]): Promise<CommentReport[]>;
-  resolveCommentReports(
+  /** Returns null when this person has already flagged this comment. */
+  insertCommentFlag(orgId: string, flag: CommentFlag): Promise<CommentFlag | null>;
+  findCommentFlag(orgId: string, commentId: string, orgUserId: string): Promise<CommentFlag | null>;
+  resolveCommentFlags(
     orgId: string,
     commentId: string,
     resolved: {
       resolvedAt: Date;
       resolvedBy: string;
-      resolution: 'dismissed' | 'removed';
+      resolution: CommentFlagResolution;
     },
   ): Promise<void>;
-
-  /** Lesson comments on the activities in `activityTitles`, sorted by those titles for `activityTitle`. */
-  listComments(
-    orgId: string,
-    query: ListCommentsQuery,
-    activityTitles: Record<string, string>,
-  ): Promise<Page<Comment> & { counts: CommentCounts }>;
-  listOpenCommentFlagsForSpaces(
-    orgId: string,
-    spaceIds: string[],
-    limit: number,
-  ): Promise<FlaggedComment[]>;
-  flaggedCommentCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>>;
-  publishedCommentCounts(orgId: string, postIds: string[]): Promise<Record<string, number>>;
   insertPost(orgId: string, post: Post): Promise<Post>;
   updatePost(orgId: string, id: string, patch: PostPatch): Promise<Post | null>;
   updatePostIf(orgId: string, id: string, guard: PostGuard, patch: PostPatch): Promise<Post | null>;
@@ -498,11 +414,6 @@ export interface FeedQuery {
 }
 
 export type PageQuery = Pick<FeedQuery, 'page' | 'pageSize'>;
-
-export interface PostThreadsQuery extends PageQuery {
-  viewerId: string;
-  seesHeld: boolean;
-}
 
 export const MODERATION_QUEUE_LIMIT = 100;
 

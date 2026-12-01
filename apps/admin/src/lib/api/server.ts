@@ -162,6 +162,26 @@ function peopleQuery(params: ListParams): PeopleQuery {
   };
 }
 
+const COMMENT_SORTS = ["createdAt", "updatedAt", "status", "title"] as const;
+const COMMENT_STATUSES = ["pending", "published", "removed"] as const;
+
+type CommentsQuery = NonNullable<Parameters<typeof Discussion.listComments>[0]>;
+
+function commentsQuery(params: ListParams): CommentsQuery {
+  const sort = params.sort?.[0];
+  const key = sort ? COMMENT_SORTS.find((known) => known === sort.id) : undefined;
+  const status = params.filters?.status?.[0];
+  const flagged = params.filters?.flagged?.[0];
+  return {
+    page: params.page,
+    pageSize: params.pageSize,
+    search: params.search || undefined,
+    sort: key && sort ? (sort.desc ? `-${key}` : key) : undefined,
+    status: COMMENT_STATUSES.find((known) => known === status),
+    flagged: flagged === "true" || flagged === "false" ? flagged : undefined,
+  };
+}
+
 function learnerSort(params: ListParams): CourseLearnerSort | undefined {
   const sort = params.sort?.[0];
   if (!sort || !LEARNER_SORTS.some((key) => key === sort.id)) return undefined;
@@ -351,17 +371,11 @@ const reads = {
   },
 
   // discussion (the comment list; settings ride on the course payload)
-  /** The staff comment list, scoped to one course. `status` and `reported` are
-   *  the two facets the Comments tab exposes; `reported` goes over the wire as
-   *  a string because query values always do. */
+  /** The staff comment list, scoped to one course. `status` and `flagged` are
+   *  the two facets the Comments tab exposes. */
   async listComments(courseId: string, params: ListParams): Promise<CommentsPage> {
-    const { reported, ...query } = toQuery(params, ["status", "reported"]);
     return await Discussion.listComments(
-      {
-        ...query,
-        courseId,
-        ...(reported === undefined ? {} : { reported: String(reported) }),
-      },
+      { ...commentsQuery(params), courseId },
       await authHeaders(),
     );
   },

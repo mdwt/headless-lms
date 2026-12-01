@@ -85,7 +85,6 @@ const container = {
     decline: record('decline', () => spaceMember),
     remove: record('removeSpaceMember', () => spaceMember),
   },
-  discussion: { resolveReports: record('resolveReports', () => undefined) },
   chats: { resolveMessageFlags: record('resolveMessageFlags', () => undefined) },
 } as unknown as Container;
 
@@ -195,23 +194,17 @@ describe('community moderation routes', () => {
     }
   });
 
-  it('passes the community of the path to the comment and message flag resolutions', async () => {
-    const comment = await app.inject({
-      method: 'POST',
-      url: '/api/communities/cmy_1/comments/cmt_1/flags/resolve',
-      payload: { resolution: 'dismissed' },
-    });
+  it('passes the community of the path to the message flag resolution', async () => {
     const message = await app.inject({
       method: 'POST',
       url: '/api/communities/cmy_1/messages/msg_1/flags/resolve',
       payload: { resolution: 'dismissed' },
     });
-    expect([comment.statusCode, message.statusCode]).toEqual([204, 204]);
-    expect(last('resolveReports')).toEqual(['cmt_1', { communityId: 'cmy_1' }, EMMA]);
+    expect(message.statusCode).toBe(204);
     expect(last('resolveMessageFlags')).toEqual(['msg_1', 'dismissed', 'cmy_1', EMMA]);
   });
 
-  it('no longer serves the queues or the post commands under the community', async () => {
+  it('no longer serves the queues or the post and comment commands under the community', async () => {
     for (const [method, url] of [
       ['GET', '/api/communities/cmy_1/queue'],
       ['GET', '/api/communities/cmy_1/spaces/spc_1/queue'],
@@ -219,6 +212,8 @@ describe('community moderation routes', () => {
       ['POST', '/api/communities/cmy_1/posts/pst_1/remove'],
       ['POST', '/api/communities/cmy_1/posts/pst_1/restore'],
       ['POST', '/api/communities/cmy_1/posts/pst_1/flags/resolve'],
+      ['POST', '/api/communities/cmy_1/comments/cmt_1/remove'],
+      ['POST', '/api/communities/cmy_1/comments/cmt_1/flags/resolve'],
     ] as const) {
       const res = await app.inject({ method, url });
       expect(res.statusCode, url).toBe(404);

@@ -20,6 +20,7 @@ import {
   DrizzlePostsQueries,
   DrizzleProgressRepository,
   DrizzleUnitOfWork,
+  DrizzleCommentsQueries,
 } from '@headless-lms/adapter-db';
 import { InMemoryEventBus } from '@headless-lms/adapter-defaults/events';
 import {
@@ -70,6 +71,8 @@ import {
   postsQueryAccess,
   type FlagsQueries,
   type PostsQueries,
+  commentsQueryAccess,
+  type CommentsQueries,
 } from '@headless-lms/core/discussion';
 import {
   DevicesServiceImpl,
@@ -283,6 +286,7 @@ export interface Container {
     organizations: GuardedQueries<OrganizationsQueries>;
     posts: GuardedQueries<PostsQueries>;
     flags: GuardedQueries<FlagsQueries>;
+    comments: GuardedQueries<CommentsQueries>;
   };
   // Reporting read layer (composed cross-context reads; owns no domain rules).
   reporting: {
@@ -616,7 +620,6 @@ export async function buildContainer(
     spaces: entitlements,
     authors,
     profiles: organizations,
-    fileUrls,
     uow: discussionUow,
     logger: discussionLogger,
   });
@@ -677,6 +680,9 @@ export async function buildContainer(
         signed: signedFileUrls,
       }),
       flagsQueryAccess,
+    comments: guardQueries<CommentsQueries>(
+      new DrizzleCommentsQueries(db, { roles: orgRoleSet(options?.roles), fileUrls }),
+      commentsQueryAccess,
     ),
   };
 

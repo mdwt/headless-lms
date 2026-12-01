@@ -1,17 +1,9 @@
-import { and, asc, desc, eq, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
-import { contains } from "../contains.js";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { DbExecutor } from "../../client.js";
 import type {
-  CommentReactions,
-  CommentCounts,
-  PostThreadsQuery,
-} from "@headless-lms/core/discussion";
-import type {
   Comment,
-  CommentReport,
-  FlaggedComment,
-  ListCommentsQuery,
-  Page,
+  CommentFlag,
+  CommentFlagResolution,
   ReactionEmoji,
 } from "@headless-lms/core/types";
 import { commentFlags, commentReactions, comments, posts } from "../../schema/discussion.js";
@@ -113,112 +105,6 @@ export async function updateComment(
   return row ? toComment(row) : null;
 }
 
-export async function listCommentsByActivity(
-  db: DbExecutor,
-  orgId: string,
-  activityId: string,
-): Promise<Comment[]> {
-  const rows = await db
-    .select()
-    .from(comments)
-    .where(and(eq(comments.orgId, orgId), eq(comments.activityId, activityId)))
-    .orderBy(comments.createdAt);
-  return rows.map(toComment);
-}
-
-export async function listCommentThreadsByPost(
-  db: DbExecutor,
-  orgId: string,
-  postId: string,
-  query: PostThreadsQuery,
-): Promise<Page<Comment>> {
-  const rootReadable = query.seesHeld
-    ? undefined
-    : or(ne(comments.status, "pending"), eq(comments.orgUserId, query.viewerId));
-  const replyReadable = query.seesHeld
-    ? sql``
-    : sql` and (rep.status = 'published' or rep.org_user_id = ${query.viewerId})`;
-  const where = and(
-    eq(comments.orgId, orgId),
-    eq(comments.postId, postId),
-    isNull(comments.parentId),
-    rootReadable,
-    or(
-      ne(comments.status, "removed"),
-      sql`exists (
-        select 1 from comments rep
-        where rep.org_id = ${comments.orgId}
-          and rep.parent_id = ${comments.id}
-          and rep.status <> 'removed'${replyReadable}
-      )`,
-    ),
-  );
-  const roots = await db
-    .select()
-    .from(comments)
-    .where(where)
-    .orderBy(asc(comments.createdAt), asc(comments.id))
-    .limit(query.pageSize)
-    .offset((query.page - 1) * query.pageSize);
-  const [{ total } = { total: 0 }] = await db
-    .select({ total: sql<number>`cast(count(*) as int)` })
-    .from(comments)
-    .where(where);
-  const replies =
-    roots.length === 0
-      ? []
-      : await db
-          .select()
-          .from(comments)
-          .where(
-            and(
-              eq(comments.orgId, orgId),
-              inArray(
-                comments.parentId,
-                roots.map((root) => root.id),
-              ),
-            ),
-          )
-          .orderBy(asc(comments.createdAt), asc(comments.id));
-  return {
-    rows: [...roots, ...replies].map(toComment),
-    total,
-    page: query.page,
-    pageSize: query.pageSize,
-  };
-}
-
-export async function commentReactionsOf(
-  db: DbExecutor,
-  orgId: string,
-  commentIds: string[],
-  viewerId: string,
-): Promise<Record<string, CommentReactions>> {
-  if (commentIds.length === 0) {
-    return {};
-  }
-  const rows = await db
-    .select({
-      commentId: commentReactions.commentId,
-      emoji: commentReactions.emoji,
-      count: sql<number>`cast(count(*) as int)`,
-      mine: sql<boolean>`bool_or(${commentReactions.orgUserId} = ${viewerId})`,
-    })
-    .from(commentReactions)
-    .where(and(eq(commentReactions.orgId, orgId), inArray(commentReactions.commentId, commentIds)))
-    .groupBy(commentReactions.commentId, commentReactions.emoji);
-
-  const byComment: Record<string, CommentReactions> = {};
-  for (const row of rows) {
-    const entry = (byComment[row.commentId] ??= { reactions: {} });
-    entry.reactions[row.emoji] = row.count;
-    if (row.mine) {
-      entry.viewerReaction = row.emoji;
-    }
-  }
-  return byComment;
-}
-
 export async function setCommentReaction(
   db: DbExecutor,
   orgId: string,
@@ -249,163 +135,57 @@ export async function setCommentReaction(
   return row?.inserted === true;
 }
 
-export async function insertCommentReport(
+export async function insertCommentFlag(
   db: DbExecutor,
   orgId: string,
-  report: CommentReport,
-): Promise<CommentReport | null> {
+  flag: CommentFlag,
+): Promise<CommentFlag | null> {
   const [row] = await db
     .insert(commentFlags)
     .values({
-      id: report.id,
+      id: flag.id,
       orgId,
-      commentId: report.commentId,
-      orgUserId: report.orgUserId,
-      reason: report.reason,
-      resolvedAt: report.resolvedAt ? new Date(report.resolvedAt) : null,
-      resolution: report.resolution,
-      resolvedBy: report.resolvedBy,
-      createdAt: new Date(report.createdAt),
+      commentId: flag.commentId,
+      orgUserId: flag.orgUserId,
+      reason: flag.reason,
+      resolvedAt: flag.resolvedAt ? new Date(flag.resolvedAt) : null,
+      resolution: flag.resolution,
+      resolvedBy: flag.resolvedBy,
+      createdAt: new Date(flag.createdAt),
     })
     .onConflictDoNothing()
     .returning();
   return row ?? null;
 }
 
-export async function listOpenCommentFlagsForSpaces(
+export async function findCommentFlag(
   db: DbExecutor,
   orgId: string,
-  spaceIds: string[],
-  limit: number,
-): Promise<FlaggedComment[]> {
-  if (spaceIds.length === 0) {
-    return [];
-  }
-  const rows = await db
-    .select({
-      flag: commentFlags,
-      comment: {
-        id: comments.id,
-        postId: posts.id,
-        spaceId: posts.spaceId,
-        body: comments.body,
-        orgUserId: comments.orgUserId,
-        status: comments.status,
-      },
-    })
-    .from(commentFlags)
-    .innerJoin(
-      comments,
-      and(eq(comments.orgId, commentFlags.orgId), eq(comments.id, commentFlags.commentId)),
-    )
-    .innerJoin(posts, and(eq(posts.orgId, comments.orgId), eq(posts.id, comments.postId)))
-    .where(
-      and(
-        eq(commentFlags.orgId, orgId),
-        sql`${commentFlags.id} in (
-          select ranked.id from (
-            select f.id, row_number() over (partition by p.space_id order by f.created_at, f.id) as rank
-            from comment_flags f
-            join comments c on c.org_id = f.org_id and c.id = f.comment_id
-            join posts p on p.org_id = c.org_id and p.id = c.post_id
-            where f.org_id = ${orgId} and ${inArray(sql`p.space_id`, spaceIds)} and f.resolved_at is null
-          ) ranked
-          where ranked.rank <= ${limit}
-        )`,
-      ),
-    )
-    .orderBy(asc(commentFlags.createdAt), asc(commentFlags.id));
-  return rows.map((row) => ({ ...row.flag, comment: row.comment }));
-}
-
-export async function flaggedCommentCounts(
-  db: DbExecutor,
-  orgId: string,
-  spaceIds: string[],
-): Promise<Record<string, number>> {
-  if (spaceIds.length === 0) {
-    return {};
-  }
-  const rows = await db
-    .select({
-      spaceId: posts.spaceId,
-      total: sql<number>`cast(count(distinct ${commentFlags.commentId}) as int)`,
-    })
-    .from(commentFlags)
-    .innerJoin(
-      comments,
-      and(eq(comments.orgId, commentFlags.orgId), eq(comments.id, commentFlags.commentId)),
-    )
-    .innerJoin(posts, and(eq(posts.orgId, comments.orgId), eq(posts.id, comments.postId)))
-    .where(
-      and(
-        eq(commentFlags.orgId, orgId),
-        inArray(posts.spaceId, spaceIds),
-        isNull(commentFlags.resolvedAt),
-      ),
-    )
-    .groupBy(posts.spaceId);
-  return Object.fromEntries(rows.map((row) => [row.spaceId, row.total]));
-}
-
-export async function publishedCommentCounts(
-  db: DbExecutor,
-  orgId: string,
-  postIds: string[],
-): Promise<Record<string, number>> {
-  if (postIds.length === 0) {
-    return {};
-  }
-  const rows = await db
-    .select({ postId: comments.postId, count: sql<number>`cast(count(*) as int)` })
-    .from(comments)
-    .where(
-      and(
-        eq(comments.orgId, orgId),
-        inArray(comments.postId, postIds),
-        eq(comments.status, "published"),
-      ),
-    )
-    .groupBy(comments.postId);
-  const byPost: Record<string, number> = {};
-  for (const row of rows) {
-    if (row.postId !== null) {
-      byPost[row.postId] = row.count;
-    }
-  }
-  return byPost;
-}
-
-export async function listOpenCommentReports(
-  db: DbExecutor,
-  orgId: string,
-  commentIds: string[],
-): Promise<CommentReport[]> {
-  if (commentIds.length === 0) {
-    return [];
-  }
-  const rows = await db
+  commentId: string,
+  orgUserId: string,
+): Promise<CommentFlag | null> {
+  const [row] = await db
     .select()
     .from(commentFlags)
     .where(
       and(
         eq(commentFlags.orgId, orgId),
-        inArray(commentFlags.commentId, commentIds),
-        isNull(commentFlags.resolvedAt),
+        eq(commentFlags.commentId, commentId),
+        eq(commentFlags.orgUserId, orgUserId),
       ),
     )
-    .orderBy(commentFlags.createdAt);
-  return rows;
+    .limit(1);
+  return row ?? null;
 }
 
-export async function resolveCommentReports(
+export async function resolveCommentFlags(
   db: DbExecutor,
   orgId: string,
   commentId: string,
   resolved: {
     resolvedAt: Date;
     resolvedBy: string;
-    resolution: "dismissed" | "removed";
+    resolution: CommentFlagResolution;
   },
 ): Promise<void> {
   await db
@@ -422,104 +202,4 @@ export async function resolveCommentReports(
         isNull(commentFlags.resolvedAt),
       ),
     );
-}
-
-export async function listComments(
-  db: DbExecutor,
-  orgId: string,
-  query: ListCommentsQuery,
-  activityTitles: Record<string, string>,
-): Promise<Page<Comment> & { counts: CommentCounts }> {
-  const scoped = Object.entries(activityTitles);
-  if (scoped.length === 0) {
-    return {
-      rows: [],
-      total: 0,
-      page: query.page,
-      pageSize: query.pageSize,
-      counts: { pending: 0, published: 0, removed: 0, reported: 0 },
-    };
-  }
-  const scope = sql`jsonb_to_recordset(${JSON.stringify(
-    scoped.map(([id, title]) => ({ activity_id: id, title })),
-  )}::jsonb) as scope(activity_id text, title text)`;
-  const inScope = sql`scope.activity_id = ${comments.activityId}`;
-  const conditions: SQL[] = [eq(comments.orgId, orgId)];
-  if (query.activityId) {
-    conditions.push(eq(comments.activityId, query.activityId));
-  }
-  if (query.orgUserId) {
-    conditions.push(eq(comments.orgUserId, query.orgUserId));
-  }
-  if (query.search) {
-    conditions.push(contains(comments.body, query.search));
-  }
-  const filtered = and(...conditions);
-  const hasOpenReport = sql`exists (
-    select 1 from ${commentFlags} r
-    where r.org_id = ${comments.orgId}
-      and r.comment_id = ${comments.id}
-      and r.resolved_at is null
-  )`;
-  if (query.status) {
-    conditions.push(eq(comments.status, query.status));
-  }
-  if (query.reported !== undefined) {
-    conditions.push(query.reported ? hasOpenReport : sql`not ${hasOpenReport}`);
-  }
-  const where = and(...conditions);
-
-  const sortColumns = {
-    createdAt: comments.createdAt,
-    updatedAt: comments.updatedAt,
-    status: comments.status,
-    activityTitle: sql`scope.title`,
-  } as const;
-  let orderBy: SQL;
-  if (query.sort) {
-    const isDesc = query.sort.startsWith("-");
-    const field = (isDesc ? query.sort.slice(1) : query.sort) as keyof typeof sortColumns;
-    const col = sortColumns[field] ?? comments.createdAt;
-    orderBy = isDesc ? desc(col) : asc(col);
-  } else {
-    orderBy = desc(comments.createdAt);
-  }
-
-  const rows = await db
-    .select({ comment: comments })
-    .from(comments)
-    .innerJoin(scope, inScope)
-    .where(where)
-    .orderBy(orderBy, asc(comments.id))
-    .limit(query.pageSize)
-    .offset((query.page - 1) * query.pageSize);
-
-  const [
-    [{ total } = { total: 0 }],
-    [counts = { pending: 0, published: 0, removed: 0, reported: 0 }],
-  ] = await Promise.all([
-    db
-      .select({ total: sql<number>`cast(count(*) as int)` })
-      .from(comments)
-      .innerJoin(scope, inScope)
-      .where(where),
-    db
-      .select({
-        pending: sql<number>`cast(count(*) filter (where ${comments.status} = 'pending') as int)`,
-        published: sql<number>`cast(count(*) filter (where ${comments.status} = 'published') as int)`,
-        removed: sql<number>`cast(count(*) filter (where ${comments.status} = 'removed') as int)`,
-        reported: sql<number>`cast(count(*) filter (where ${hasOpenReport}) as int)`,
-      })
-      .from(comments)
-      .innerJoin(scope, inScope)
-      .where(filtered),
-  ]);
-
-  return {
-    rows: rows.map((row) => toComment(row.comment)),
-    total,
-    page: query.page,
-    pageSize: query.pageSize,
-    counts,
-  };
 }

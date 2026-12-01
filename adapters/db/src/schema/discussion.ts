@@ -33,7 +33,7 @@ import type {
   ChatUser,
   Comment,
   CommentReaction,
-  CommentReport,
+  CommentFlag,
   DigestRun,
   Mention,
   Message,
@@ -680,7 +680,7 @@ type _CommentsDrift = Expect<NoDrift<typeof comments.$inferSelect, Comment>>;
 type _CommentReactionsDrift = Expect<
   NoDrift<typeof commentReactions.$inferSelect, CommentReaction>
 >;
-type _CommentFlagsDrift = Expect<NoDrift<typeof commentFlags.$inferSelect, CommentReport>>;
+type _CommentFlagsDrift = Expect<NoDrift<typeof commentFlags.$inferSelect, CommentFlag>>;
 type _ChatsDrift = Expect<NoDrift<typeof chats.$inferSelect, Chat>>;
 type _ChatUsersDrift = Expect<NoDrift<typeof chatUsers.$inferSelect, ChatUser>>;
 type _MessagesDrift = Expect<NoDrift<typeof messages.$inferSelect, Message>>;

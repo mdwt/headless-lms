@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { listHref, nest } from "./list-url";
-import type { CommentListItem } from "@/lib/api/types";
+import type { CommentView } from "@/lib/api/types";
 
 const PATH = "/courses/c1/discussion";
 
-function row(id: string, parentId: string | null = null): CommentListItem {
-  return { id, parentId } as CommentListItem;
+function row(id: string, parentId: string | null = null): CommentView {
+  return { id, parentId } as CommentView;
 }
 
 describe("listHref", () => {

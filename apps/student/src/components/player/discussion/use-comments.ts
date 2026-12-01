@@ -8,13 +8,19 @@ import { Discussion } from "@headless-lms/sdk";
 import type { CommentAuthor, CommentView, ReactionEmoji } from "@/lib/api/types";
 
 import { ensureClientSdk } from "@/lib/api/client-sdk";
-import { initialCommentsState, commentsReducer, type CommentsPanelState } from "./comment-state";
+import {
+  COMMENTS_PAGE_SIZE,
+  initialCommentsState,
+  commentsReducer,
+  type CommentsPanelState,
+} from "./comment-state";
 
 function message(err: unknown): string {
   return err instanceof Error && err.message ? err.message : "Something went wrong";
 }
 
 export interface UseComments extends CommentsPanelState {
+  loadMore: () => Promise<void>;
   post: (body: string, parentId: string | null) => Promise<void>;
   edit: (id: string, body: string) => Promise<void>;
   remove: (id: string, by: CommentAuthor) => Promise<void>;
@@ -41,7 +47,7 @@ export function useComments(activityId: string): UseComments {
     ensureClientSdk();
     dispatch({ kind: "loading" });
     let cancelled = false;
-    void Discussion.listActivityComments({ activityId })
+    void Discussion.listActivityComments({ activityId, page: 1, pageSize: COMMENTS_PAGE_SIZE })
       .then((view) => {
         if (cancelled || current.current !== activityId) return;
         dispatch({ kind: "loaded", view });
@@ -54,6 +60,23 @@ export function useComments(activityId: string): UseComments {
       cancelled = true;
     };
   }, [activityId]);
+
+  const nextPage = state.page + 1;
+  const loadMore = useCallback(async () => {
+    ensureClientSdk();
+    try {
+      const view = await Discussion.listActivityComments({
+        activityId,
+        page: nextPage,
+        pageSize: COMMENTS_PAGE_SIZE,
+      });
+      if (current.current !== activityId) return;
+      dispatch({ kind: "appended", view });
+    } catch (err: unknown) {
+      if (current.current !== activityId) return;
+      dispatch({ kind: "failed", message: message(err) });
+    }
+  }, [activityId, nextPage]);
 
   /** Apply locally, call the server, put the snapshot back if it refuses. */
   const optimistic = useCallback(async (apply: () => void, call: () => Promise<void>) => {
@@ -75,7 +98,7 @@ export function useComments(activityId: string): UseComments {
     async (body: string, parentId: string | null) => {
       ensureClientSdk();
       try {
-        const comment = await Discussion.postComment({ activityId, body, parentId });
+        const comment = await Discussion.createActivityComment({ activityId, body, parentId });
         dispatch({ kind: "inserted", comment });
       } catch (err: unknown) {
         dispatch({ kind: "failed", message: message(err) });
@@ -102,21 +125,21 @@ export function useComments(activityId: string): UseComments {
         () => dispatch({ kind: "removed", id, by }),
         async () => {
           ensureClientSdk();
-          await Discussion.deleteComment({ commentId: id });
+          await Discussion.removeComment({ commentId: id });
         },
       ),
     [optimistic],
   );
 
-  // Not optimistic: the server returns the authoritative counts, so guessing
-  // them here only risks disagreeing with what comes back.
+  // Not optimistic: the server returns the comment with the authoritative
+  // counts, so guessing them here only risks disagreeing with what comes back.
   const react = useCallback(async (id: string, emoji: ReactionEmoji | null) => {
     ensureClientSdk();
     try {
-      const state = emoji
+      const comment = emoji
         ? await Discussion.setCommentReaction({ commentId: id, emoji })
         : await Discussion.clearCommentReaction({ commentId: id });
-      dispatch({ kind: "reacted", id, ...state });
+      dispatch({ kind: "replaced", id, comment });
     } catch (err: unknown) {
       dispatch({ kind: "failed", message: message(err) });
     }
@@ -128,14 +151,14 @@ export function useComments(activityId: string): UseComments {
   const report = useCallback(async (id: string, reason: string) => {
     ensureClientSdk();
     try {
-      await Discussion.reportComment({ commentId: id, reason });
+      await Discussion.flagComment({ commentId: id, reason });
     } catch (err: unknown) {
       dispatch({ kind: "failed", message: message(err) });
       throw err;
     }
   }, []);
 
-  return { ...state, post, edit, remove, react, report };
+  return { ...state, loadMore, post, edit, remove, react, report };
 }
 
 export type { CommentView };

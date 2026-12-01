@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { Communities, Content, Notifications, Posts } from "@headless-lms/sdk";
+import { Communities, Content, Discussion, Notifications, Posts } from "@headless-lms/sdk";
 
 import { serverApi } from "@/lib/api/server";
 import { authHeaders } from "@/lib/api/server-call";
@@ -246,15 +246,12 @@ export async function moderatePostAction(postId: string, move: PostMove): Promis
 }
 
 export async function moderateCommentAction(
-  communityId: string,
   commentId: string,
   move: "remove" | "dismiss",
 ): Promise<void> {
   const headers = await authHeaders();
-  const params = { communityId, commentId };
-  if (move === "remove") await Communities.removeCommunityComment(params, headers);
-  else
-    await Communities.resolveCommunityCommentFlags({ ...params, resolution: "dismissed" }, headers);
+  if (move === "remove") await Discussion.removeComment({ commentId }, headers);
+  else await Discussion.resolveCommentFlags({ commentId, resolution: "dismissed" }, headers);
   revalidateCommunity();
 }
 

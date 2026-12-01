@@ -2991,7 +2991,7 @@
     {
       "name": "list_comments",
       "title": "List comments",
-      "description": "The comment moderation queue. Filter by status, reported, course, activity or author. Each comment carries its activityId and parentId.",
+      "description": "Page through the comments you moderate: those on the activities of the courses you hold courses:moderate on and on the posts you can see in the communities you hold communities:moderate on, in every status. Each comment comes with its author and their badge, the activity and course or the post, space and community it is on, its body (also when removed), reaction counts, the people it mentions and its open flags with who raised each; a comment on an activity carries the author's email. A reply names its top-level comment in parentId. counts holds how many matching comments are pending, published, removed and flagged, whatever status and flagged are. Filter by search (text in the body), status, flagged (true: at least one open flag; false: none), courseId, communityId, activityId or orgUserId (the author). Sort by createdAt, updatedAt, status or title, with - in front for descending; newest first by default. Needs courses:moderate or communities:moderate somewhere.",
       "group": "Comments",
       "kind": "read",
       "idempotent": true,
@@ -3013,84 +3013,56 @@
           "name": "search",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "Keeps comments whose text contains this, ignoring case."
         },
         {
           "name": "sort",
-          "type": "string",
+          "type": "\"createdAt\" | \"-createdAt\" | \"updatedAt\" | \"-updatedAt\" | \"status\" | \"-status\" | \"title\" | \"-title\"",
           "required": false,
-          "description": null
+          "description": "Sort key, with `-` in front for descending; `-createdAt` when absent. `createdAt`: when the comment was written. `updatedAt`: when it last changed. `status`: `pending`, then `published`, then `removed`. `title`: the title of the activity or post the comment is on, ignoring case. Comments that tie are ordered by id."
         },
         {
           "name": "status",
           "type": "\"pending\" | \"published\" | \"removed\"",
           "required": false,
-          "description": null
+          "description": "Keeps comments in this status."
         },
         {
-          "name": "reported",
+          "name": "flagged",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "`true` keeps comments with at least one open flag, `false` keeps comments with none."
         },
         {
           "name": "courseId",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "Keeps comments on the activities of this course."
+        },
+        {
+          "name": "communityId",
+          "type": "string",
+          "required": false,
+          "description": "Keeps comments on the posts of this community."
         },
         {
           "name": "activityId",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "Keeps comments on this activity."
         },
         {
           "name": "orgUserId",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "Keeps comments written by this person."
         }
       ]
     },
     {
-      "name": "publish_comment",
-      "title": "Publish comment",
-      "description": "Publish a comment: approves one waiting for review, or restores a removed one.",
-      "group": "Comments",
-      "kind": "write",
-      "idempotent": true,
-      "openWorld": false,
-      "fields": [
-        {
-          "name": "commentId",
-          "type": "string",
-          "required": true,
-          "description": null
-        }
-      ]
-    },
-    {
-      "name": "dismiss_comment_reports",
-      "title": "Dismiss comment reports",
-      "description": "Mark the reports on a comment as resolved. The comment's status does not change.",
-      "group": "Comments",
-      "kind": "write",
-      "idempotent": true,
-      "openWorld": false,
-      "fields": [
-        {
-          "name": "commentId",
-          "type": "string",
-          "required": true,
-          "description": null
-        }
-      ]
-    },
-    {
-      "name": "reply_to_comment",
-      "title": "Reply to comment",
-      "description": "Reply to a published comment as yourself. A reply to a reply attaches to its top-level comment.",
+      "name": "create_activity_comment",
+      "title": "Comment on an activity",
+      "description": "Write a comment on an activity as yourself, or a reply when parentId names a published top-level comment on the same activity. Needs a grant that opens the course or courses:read on it, and discussion on for the activity. The comment waits for review when the course requires it and you do not hold courses:moderate there. Returns the comment as it reads afterwards.",
       "group": "Comments",
       "kind": "write",
       "idempotent": false,
@@ -3100,20 +3072,89 @@
           "name": "body",
           "type": "string",
           "required": true,
+          "description": "The text. Mention a person as `<@orgUserId>`."
+        },
+        {
+          "name": "activityId",
+          "type": "string",
+          "required": true,
+          "description": "The activity id."
+        },
+        {
+          "name": "parentId",
+          "type": "string | null",
+          "required": false,
+          "description": "The published top-level comment this replies to, on the same activity or post. Null or absent for a top-level comment."
+        }
+      ]
+    },
+    {
+      "name": "create_post_comment",
+      "title": "Comment on a post",
+      "description": "Write a comment on a published post as yourself, or a reply when parentId names a published top-level comment on the same post. Needs to see the post, and its comments open. Returns the comment as it reads afterwards.",
+      "group": "Comments",
+      "kind": "write",
+      "idempotent": false,
+      "openWorld": false,
+      "fields": [
+        {
+          "name": "body",
+          "type": "string",
+          "required": true,
+          "description": "The text. Mention a person as `<@orgUserId>`."
+        },
+        {
+          "name": "postId",
+          "type": "string",
+          "required": true,
           "description": null
         },
+        {
+          "name": "parentId",
+          "type": "string | null",
+          "required": false,
+          "description": "The published top-level comment this replies to, on the same activity or post. Null or absent for a top-level comment."
+        }
+      ]
+    },
+    {
+      "name": "approve_comment",
+      "title": "Approve comment",
+      "description": "Publish a comment that is awaiting review. Refused when it is not pending. Needs courses:moderate on the course of a comment on an activity, or communities:moderate on the community of a comment on a post. Returns the comment as it reads afterwards.",
+      "group": "Comments",
+      "kind": "write",
+      "idempotent": true,
+      "openWorld": false,
+      "fields": [
         {
           "name": "commentId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The comment id."
+        }
+      ]
+    },
+    {
+      "name": "restore_comment",
+      "title": "Restore comment",
+      "description": "Publish a removed comment again. A comment that is not removed stays as it is. Needs courses:moderate on the course of a comment on an activity, or communities:moderate on the community of a comment on a post. Returns the comment as it reads afterwards.",
+      "group": "Comments",
+      "kind": "write",
+      "idempotent": true,
+      "openWorld": false,
+      "fields": [
+        {
+          "name": "commentId",
+          "type": "string",
+          "required": true,
+          "description": "The comment id."
         }
       ]
     },
     {
       "name": "remove_comment",
       "title": "Remove comment",
-      "description": "Take a comment down.",
+      "description": "Take a comment down and resolve its open flags as removed; restore_comment brings it back. For the comment's author, who leaves its flags open, or a moderator: Needs courses:moderate on the course of a comment on an activity, or communities:moderate on the community of a comment on a post. Returns the comment as it reads afterwards.",
       "group": "Comments",
       "kind": "destructive",
       "idempotent": true,
@@ -3123,7 +3164,30 @@
           "name": "commentId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The comment id."
+        }
+      ]
+    },
+    {
+      "name": "dismiss_comment_flags",
+      "title": "Dismiss comment flags",
+      "description": "Close every open flag on a comment and leave its status as it is. Needs courses:moderate on the course of a comment on an activity, or communities:moderate on the community of a comment on a post. Returns the comment as it reads afterwards.",
+      "group": "Comments",
+      "kind": "write",
+      "idempotent": true,
+      "openWorld": false,
+      "fields": [
+        {
+          "name": "resolution",
+          "type": "\"dismissed\"",
+          "required": true,
+          "description": "`dismissed` closes the open flags and leaves the comment up. Removing the comment resolves its flags as `removed` instead."
+        },
+        {
+          "name": "commentId",
+          "type": "string",
+          "required": true,
+          "description": "The comment id."
         }
       ]
     },
@@ -4057,75 +4121,6 @@
       "fields": [
         {
           "name": "postId",
-          "type": "string",
-          "required": true,
-          "description": null
-        }
-      ]
-    },
-    {
-      "name": "dismiss_post_comment_flags",
-      "title": "Dismiss post comment flags",
-      "description": "Close every open flag on a comment on a post and leave it up.",
-      "group": "Community moderation",
-      "kind": "write",
-      "idempotent": true,
-      "openWorld": false,
-      "fields": [
-        {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
-        {
-          "name": "commentId",
-          "type": "string",
-          "required": true,
-          "description": null
-        }
-      ]
-    },
-    {
-      "name": "remove_post_comment",
-      "title": "Remove post comment",
-      "description": "Hide a comment on a post and resolve its open flags as removed. restore_post_comment brings it back.",
-      "group": "Community moderation",
-      "kind": "destructive",
-      "idempotent": true,
-      "openWorld": false,
-      "fields": [
-        {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
-        {
-          "name": "commentId",
-          "type": "string",
-          "required": true,
-          "description": null
-        }
-      ]
-    },
-    {
-      "name": "restore_post_comment",
-      "title": "Restore post comment",
-      "description": "Publish a removed comment on a post again.",
-      "group": "Community moderation",
-      "kind": "write",
-      "idempotent": true,
-      "openWorld": false,
-      "fields": [
-        {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
-        {
-          "name": "commentId",
           "type": "string",
           "required": true,
           "description": null

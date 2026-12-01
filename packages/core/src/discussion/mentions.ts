@@ -3,7 +3,7 @@ import { authorName, authorsById } from './authors.js';
 import type { AuthorProfileReader, DiscussionRepository } from './ports.js';
 
 const TOKEN = /<@([A-Za-z0-9_-]+)>/g;
-const UNNAMED = 'A member';
+export const UNNAMED = 'A member';
 
 export function mentionTokens(...texts: string[]): string[] {
   const found = new Set<string>();
