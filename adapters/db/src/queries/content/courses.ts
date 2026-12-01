@@ -11,7 +11,6 @@ import type {
   Page,
 } from "@headless-lms/core/types";
 import { contains } from "../../repositories/contains.js";
-import { holdsActiveGrant } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { toDate } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
@@ -139,7 +138,7 @@ async function readCourses(
       stored.value as settings,
       cover.key as thumbnail_key,
       mine.total_activities as lesson_count,
-      ${holdsActiveGrant(sql`${scope.orgId}`, viewer, sql`c.id`)} as granted,
+      ${opensByGrant(scope, sql`c`)} as granted,
       mine.completed_activities as completed_lessons,
       mine.started_activities as started_lessons,
       mine.progress as percent,

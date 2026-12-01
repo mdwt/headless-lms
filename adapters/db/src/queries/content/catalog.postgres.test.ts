@@ -487,11 +487,13 @@ describe.skipIf(!url)("content queries on Postgres", () => {
         "Spanish Basics",
         "spanish grammar",
       ]);
-      expect(titles((await listCourses(granted, { granted: false, sort: "title" })).rows)).toEqual([
+      const notGranted = (await listCourses(granted, { granted: false, sort: "title" })).rows;
+      expect(titles(notGranted)).toEqual([
         "Advanced Spanish",
         "Cooking with Emma",
         "Empty course",
       ]);
+      expect(notGranted.map((row) => row.progress)).toEqual([null, null, null]);
     });
 
     it("sorts by each key in both directions", async () => {

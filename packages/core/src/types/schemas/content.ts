@@ -190,7 +190,7 @@ export const courseListItemSchema = courseSchema
     progress: courseProgressSummarySchema
       .nullable()
       .describe(
-        "The caller's own progress through the lessons. Null unless an active grant, to the course or to a bundle that holds it, is held by the caller.",
+        "The caller's own progress through the lessons. Null unless the course is published and the caller holds an active grant to it or to a bundle that holds it, the same rule as the `granted` filter.",
       ),
   })
   .strict();
