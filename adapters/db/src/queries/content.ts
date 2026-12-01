@@ -46,7 +46,7 @@ import { getCommunityNotificationCategories } from "./content/notification-categ
 import { getSpace, listSpaces } from "./content/spaces.js";
 import type { CommunityScope } from "@headless-lms/core/shared/queries";
 import type { QueryDb } from "./db.js";
-import { translateDbErrors } from "../repositories/pg-errors.js";
+import { translateDbErrors } from "../sql/pg-errors.js";
 
 export interface ContentQueryPorts {
   roles: OrgRoleSet;

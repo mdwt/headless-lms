@@ -7,7 +7,7 @@ import { orgRoleSet } from "@headless-lms/core/organizations";
 import { genId } from "@headless-lms/core/shared/id";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import { runMigrations } from "../migrate.js";
-import { DbQueryError } from "../repositories/pg-errors.js";
+import { DbQueryError } from "../sql/pg-errors.js";
 import { DrizzleReportingQueries } from "./reporting.js";
 
 const url = process.env.TEST_DATABASE_URL;

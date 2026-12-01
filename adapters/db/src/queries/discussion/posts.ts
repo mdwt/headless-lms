@@ -32,7 +32,7 @@ import { badgeJson, toAuthor } from "./badge.js";
 import { postVisible } from "./post-visible.js";
 import { communityExists } from "./standing.js";
 import { subscriptionLapsed } from "../../sql/discussion.js";
-import { translateDbErrors } from "../../repositories/pg-errors.js";
+import { translateDbErrors } from "../../sql/pg-errors.js";
 
 export interface PostsQueryPorts {
   roles: OrgRoleSet;

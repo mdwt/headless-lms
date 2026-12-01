@@ -14,7 +14,7 @@ import {
   openItems,
 } from "./access.js";
 import type { QueryDb } from "./db.js";
-import { translateDbErrors } from "../repositories/pg-errors.js";
+import { translateDbErrors } from "../sql/pg-errors.js";
 
 export interface ReportingQueryPorts {
   roles: OrgRoleSet;

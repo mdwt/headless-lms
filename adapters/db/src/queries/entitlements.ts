@@ -34,7 +34,7 @@ import { getEntitlement, listEntitlements } from "./entitlements/grants.js";
 import { listCourseLearners } from "./entitlements/learners.js";
 import { listEnrollmentSeries } from "./entitlements/series.js";
 import { getSpaceMember, listSpaceMembers } from "./entitlements/space-members.js";
-import { translateDbErrors } from "../repositories/pg-errors.js";
+import { translateDbErrors } from "../sql/pg-errors.js";
 
 export interface EntitlementsQueryPorts {
   fileUrls: Pick<FileUrls, "publicImage">;

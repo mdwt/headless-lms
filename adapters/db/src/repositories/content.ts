@@ -82,7 +82,7 @@ import { genId } from "@headless-lms/core/shared/id";
 import type { Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import { NotFoundError, ConflictError } from "@headless-lms/core/shared/errors";
-import { isUniqueViolation, pgErrorFields, translateDbErrors } from "./pg-errors.js";
+import { isUniqueViolation, pgErrorFields, translateDbErrors } from "../sql/pg-errors.js";
 
 const LIBRARY_ONLY = "An activity can only use ready files from the media library";
 const MISSING_ASSET_DETAIL = /^Key \(org_id, asset_id\)=\((?:[^,]+), (.+?)\) is not present/;

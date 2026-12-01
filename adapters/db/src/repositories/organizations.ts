@@ -24,7 +24,7 @@ import { apps, invites, organizations, orgUsers } from "../schema/organizations.
 import type { Logger } from "@headless-lms/core/shared/ports";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import { ConflictError, InvalidInputError } from "@headless-lms/core/shared/errors";
-import { isUniqueViolation, pgErrorFields, translateDbErrors } from "./pg-errors.js";
+import { isUniqueViolation, pgErrorFields, translateDbErrors } from "../sql/pg-errors.js";
 import * as roles from "./organizations/roles.js";
 import * as settings from "./organizations/settings.js";
 import { findOrgUsers } from "./organizations/people.js";

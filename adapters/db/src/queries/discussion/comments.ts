@@ -35,7 +35,7 @@ import { pageBounds, pagedSelect, toPage, type Counted } from "../page.js";
 import { toAuthor, toFlag, type FlagRecord } from "./badge.js";
 import { covers, viewerStanding } from "../access.js";
 import { postVisible } from "./post-visible.js";
-import { translateDbErrors } from "../../repositories/pg-errors.js";
+import { translateDbErrors } from "../../sql/pg-errors.js";
 
 export interface CommentsQueryPorts {
   roles: OrgRoleSet;

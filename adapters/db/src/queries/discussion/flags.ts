@@ -26,7 +26,7 @@ import { pagedSelect, type Counted } from "../page.js";
 import { badgeJson, toAuthor, toFlag, type FlagRecord } from "./badge.js";
 import { postVisible } from "./post-visible.js";
 import { communityExists } from "./standing.js";
-import { translateDbErrors } from "../../repositories/pg-errors.js";
+import { translateDbErrors } from "../../sql/pg-errors.js";
 
 export interface FlagsQueryPorts {
   roles: OrgRoleSet;

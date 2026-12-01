@@ -30,7 +30,7 @@ import type {
   SubscriptionItemType,
 } from "@headless-lms/core/types";
 import { noopLogger } from "@headless-lms/core/shared/logger";
-import { translateDbErrors } from "./pg-errors.js";
+import { translateDbErrors } from "../sql/pg-errors.js";
 import * as commentQueries from "./discussion/comments.js";
 import * as postQueries from "./discussion/posts.js";
 import * as chatQueries from "./discussion/chats.js";

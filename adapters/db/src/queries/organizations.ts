@@ -27,7 +27,7 @@ import { getOrganization } from "./organizations/organization.js";
 import { getPerson, listPeople } from "./organizations/people.js";
 import { listRoleHolders } from "./organizations/role-holders.js";
 import { getRole, listRoles } from "./organizations/roles.js";
-import { translateDbErrors } from "../repositories/pg-errors.js";
+import { translateDbErrors } from "../sql/pg-errors.js";
 export interface OrganizationsQueryPorts {
   roles: OrgRoleSet;
   fileUrls: Pick<FileUrls, "publicImage">;
