@@ -20,6 +20,7 @@ import { assetsRoutes } from './routes/assets.js';
 import { integrationsRoutes } from './routes/integrations.js';
 import { accessRoutes } from './routes/access.js';
 import { platformRoutes } from './routes/platform.js';
+import { postsRoutes } from './routes/posts.js';
 import { registerPlatformAuth } from './plugins/platform.js';
 
 export function registerRoutes(app: FastifyInstance, container: Container): void {
@@ -50,6 +51,7 @@ export function registerRoutes(app: FastifyInstance, container: Container): void
     await assetsRoutes(instance, container);
     await integrationsRoutes(instance, container);
     await accessRoutes(instance, container);
+    await postsRoutes(instance, container);
   });
 
   const platform = container.platform;

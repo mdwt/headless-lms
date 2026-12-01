@@ -431,11 +431,20 @@ export const postFlagSchema = z
     orgId: idSchema,
     id: idSchema,
     postId: idSchema,
-    orgUserId: idSchema,
-    reason: z.string(),
-    resolvedAt: z.coerce.date().nullable(),
-    resolution: postFlagResolutionSchema.nullable(),
-    resolvedBy: idSchema.nullable(),
+    orgUserId: idSchema.describe('The org user id of the person who raised the flag.'),
+    reason: z.string().describe('What the reporter wrote. Empty when they gave no reason.'),
+    resolvedAt: z.coerce
+      .date()
+      .nullable()
+      .describe('When a moderator closed the flag. Null while it is open.'),
+    resolution: postFlagResolutionSchema
+      .nullable()
+      .describe(
+        '`dismissed`: closed with the post left up. `removed`: closed because the post was removed. Null while the flag is open.',
+      ),
+    resolvedBy: idSchema
+      .nullable()
+      .describe('The org user id of the moderator who closed the flag. Null while it is open.'),
     createdAt: z.coerce.date(),
     updatedAt: z.coerce.date(),
   })

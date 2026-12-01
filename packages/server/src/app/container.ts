@@ -10,12 +10,14 @@ import {
   DrizzleAdminRepository,
   DrizzleDiscussionRepository,
   DrizzleEntitlementsRepository,
+  DrizzleFlagsQueries,
   DrizzleIdentityRepository,
   DrizzleMemberRepository,
   DrizzleOrganizationsQueries,
   DrizzleOrganizationsRepository,
   DrizzleOutboxAppender,
   DrizzleOutboxStore,
+  DrizzlePostsQueries,
   DrizzleProgressRepository,
   DrizzleUnitOfWork,
 } from '@headless-lms/adapter-db';
@@ -63,6 +65,11 @@ import {
   SubscriptionServiceImpl,
   discussionJobs,
   discussionRecurringJobs,
+  createPostFileUrls,
+  flagsQueryAccess,
+  postsQueryAccess,
+  type FlagsQueries,
+  type PostsQueries,
 } from '@headless-lms/core/discussion';
 import {
   DevicesServiceImpl,
@@ -88,6 +95,7 @@ import {
   assetsJobs,
   assetsRecurringJobs,
   createFileUrls,
+  createSignedFileUrls,
 } from '@headless-lms/core/assets';
 import { IntegrationsServiceImpl } from '@headless-lms/core/integrations';
 import {
@@ -273,6 +281,8 @@ export interface Container {
   notificationList: NotificationsServiceImpl;
   queries: {
     organizations: GuardedQueries<OrganizationsQueries>;
+    posts: GuardedQueries<PostsQueries>;
+    flags: GuardedQueries<FlagsQueries>;
   };
   // Reporting read layer (composed cross-context reads; owns no domain rules).
   reporting: {
@@ -579,9 +589,7 @@ export async function buildContainer(
     access: entitlements,
     content,
     authors,
-    profiles: organizations,
     images: assets,
-    fileUrls,
     bodies,
     uow: discussionUow,
     scheduler: automationEngine,
@@ -647,10 +655,28 @@ export async function buildContainer(
     content: new ContentItemTitles({ content, access: entitlements, organizations }),
   };
 
+  const signedFileUrls = createSignedFileUrls(storage, config.deliveryExpirySeconds);
   const queries: Container['queries'] = {
     organizations: guardQueries<OrganizationsQueries>(
       new DrizzleOrganizationsQueries(db, { roles: orgRoleSet(options?.roles), fileUrls }),
       organizationsQueryAccess,
+    ),
+    posts: guardQueries<PostsQueries>(
+      new DrizzlePostsQueries(db, {
+        roles: orgRoleSet(options?.roles),
+        fileUrls,
+        files: createPostFileUrls({ fileUrls, signed: signedFileUrls }),
+        bodies,
+      }),
+      postsQueryAccess,
+    ),
+    flags: guardQueries<FlagsQueries>(
+      new DrizzleFlagsQueries(db, {
+        roles: orgRoleSet(options?.roles),
+        fileUrls,
+        signed: signedFileUrls,
+      }),
+      flagsQueryAccess,
     ),
   };
 

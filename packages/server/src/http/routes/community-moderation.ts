@@ -12,22 +12,16 @@ import {
   CommunityMembersPage,
   CommunityMembersQuery,
   CommunityMessageParam,
-  CommunityPostParam,
   CommunitySpaceParam,
   OrgUserBody,
   PageQuery,
-  PostView,
   ResolveCommentFlags,
   ResolveMessageFlags,
-  ResolvePostFlags,
   SpaceMember,
   SpaceMemberParam,
   SpaceMembersPage,
   SpaceRosterPage,
   SpaceRosterQuery,
-  SpaceQueue,
-  CommunityQueue,
-  CommunityQueueQuery,
   refusals,
 } from '../schemas/index.js';
 
@@ -213,120 +207,6 @@ export async function communityModerationRoutes(
         req.params.orgUserId,
         actor,
       );
-    },
-  });
-
-  r.route({
-    method: 'GET',
-    url: '/api/communities/:communityId/spaces/:spaceId/queue',
-    schema: {
-      operationId: 'getCommunitySpaceQueue',
-      tags,
-      summary: 'The moderation queue of a space',
-      description: `Requires \`communities:moderate\`. Posts awaiting review, the open flags on posts with the posts they are on, and the open flags on comments in the space. Each list holds at most the 100 oldest entries: pending posts by creation, flags by when they were raised; working the queue brings in the next ones.`,
-      params: CommunitySpaceParam,
-      response: { 200: SpaceQueue, ...refusals(403, 404) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return container.posts.moderationQueue(req.params.communityId, req.params.spaceId, actor);
-    },
-  });
-
-  r.route({
-    method: 'GET',
-    url: '/api/communities/:communityId/queue',
-    schema: {
-      operationId: 'getCommunityQueue',
-      tags,
-      summary: 'The moderation queue of a community',
-      description: `Requires \`communities:moderate\`. The queue of every space in the community at once: posts awaiting review, the open flags on posts with the posts they are on, and the open flags on comments, each flagged comment naming its space. Each list holds at most \`limit\` of each space's oldest entries (100 by default); \`counts\` gives each space's full numbers.`,
-      params: CommunityIdParam,
-      querystring: CommunityQueueQuery,
-      response: { 200: CommunityQueue, ...refusals(403, 404) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return container.posts.communityModerationQueue(
-        req.params.communityId,
-        actor,
-        req.query.limit,
-      );
-    },
-  });
-
-  r.route({
-    method: 'POST',
-    url: '/api/communities/:communityId/posts/:postId/approve',
-    schema: {
-      operationId: 'approveCommunityPost',
-      tags,
-      summary: 'Publish a post that is awaiting review',
-      description: `Requires \`communities:moderate\`. 409 when the post is not awaiting review.`,
-      params: CommunityPostParam,
-      response: { 200: PostView, ...refusals(403, 404, 409) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return container.posts.approve(req.params.postId, req.params.communityId, actor);
-    },
-  });
-
-  r.route({
-    method: 'POST',
-    url: '/api/communities/:communityId/posts/:postId/remove',
-    schema: {
-      operationId: 'removeCommunityPost',
-      tags,
-      summary: 'Remove a post',
-      description: `The author can remove their own post; anyone else needs \`communities:moderate\` on the community. Takes a published or pending post down; removing someone else's post resolves its open flags as \`removed\`. 409 when it is already removed or was never submitted.`,
-      params: CommunityPostParam,
-      response: { 200: PostView, ...refusals(403, 404, 409) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return container.posts.remove(req.params.postId, req.params.communityId, actor);
-    },
-  });
-
-  r.route({
-    method: 'POST',
-    url: '/api/communities/:communityId/posts/:postId/restore',
-    schema: {
-      operationId: 'restoreCommunityPost',
-      tags,
-      summary: 'Restore a removed post',
-      description: `Requires \`communities:moderate\`. 409 when the post is not removed.`,
-      params: CommunityPostParam,
-      response: { 200: PostView, ...refusals(403, 404, 409) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return container.posts.restore(req.params.postId, req.params.communityId, actor);
-    },
-  });
-
-  r.route({
-    method: 'POST',
-    url: '/api/communities/:communityId/posts/:postId/flags/resolve',
-    schema: {
-      operationId: 'resolveCommunityPostFlags',
-      tags,
-      summary: 'Dismiss the open flags on a post',
-      description: `Requires \`communities:moderate\`. Closes every open flag on the post and leaves it up.`,
-      params: CommunityPostParam,
-      body: ResolvePostFlags,
-      response: { 204: z.void(), ...refusals(403, 404) },
-    },
-    handler: async (req, reply) => {
-      const actor = await resolveActor(container, req);
-      await container.posts.resolveFlags(
-        req.params.postId,
-        req.body.resolution,
-        req.params.communityId,
-        actor,
-      );
-      return reply.code(204).send();
     },
   });
 
