@@ -23294,6 +23294,150 @@ export type GetPersonProgressResponses = {
 export type GetPersonProgressResponse =
   GetPersonProgressResponses[keyof GetPersonProgressResponses];
 
+export type ListAssetsData = {
+  body?: never;
+  path?: never;
+  query?: {
+    page?: number;
+    pageSize?: number;
+    /**
+     * Keeps files whose filename contains this text, ignoring case.
+     */
+    search?: string;
+    /**
+     * Sort key, with `-` in front for descending; `-createdAt` when absent. `filename`: the filename, ignoring case. `size`: the stored size in bytes. `createdAt`: when the upload was registered.
+     */
+    sort?: "filename" | "-filename" | "size" | "-size" | "createdAt" | "-createdAt";
+    /**
+     * Keeps files of this media class: `image`, `video`, `audio` or `document`.
+     */
+    kind?: "image" | "video" | "audio" | "document";
+    /**
+     * `library` lists the organization's media, `member` lists people's own uploads. `library` when absent.
+     */
+    source?: "library" | "member";
+    /**
+     * The id of a course, download, community or event. Keeps the files uploaded for that item.
+     */
+    contentId?: string;
+  };
+  url: "/api/assets";
+};
+
+export type ListAssetsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type ListAssetsError = ListAssetsErrors[keyof ListAssetsErrors];
+
+export type ListAssetsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    rows: Array<{
+      /**
+       * The organization the file belongs to.
+       */
+      orgId: string;
+      id: string;
+      /**
+       * The media class, derived by the server from the content type. A member upload is an `image` only when it is PNG, JPEG, GIF, WebP or AVIF.
+       */
+      kind: "image" | "video" | "audio" | "document";
+      /**
+       * Where the file came from: `library` is the organization's media, `member` is a person's own upload.
+       */
+      source: "library" | "member";
+      /**
+       * The name the file was uploaded under.
+       */
+      filename: string;
+      /**
+       * The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed.
+       */
+      contentType: string;
+      /**
+       * The stored size in bytes. 0 while pending.
+       */
+      size: number;
+      /**
+       * `pending` from registering the upload until it is confirmed, `ready` afterwards.
+       */
+      status: "pending" | "ready";
+      /**
+       * The org user id of the person who registered the upload.
+       */
+      uploadedBy: string;
+      /**
+       * The course, download, community or event the file was uploaded for. Null for a library file uploaded for none and for every member upload.
+       */
+      contentId: string | null;
+      /**
+       * A short-lived signed URL that shows the file: of a ready library file, and of a ready member upload when its uploader reads it. Null while pending, and for a member upload read by anyone else, which is served with what it is attached to.
+       */
+      url: string | null;
+      /**
+       * A short-lived signed URL that downloads a ready library file under its filename. Null while pending and for every member upload.
+       */
+      downloadUrl: string | null;
+      createdAt: string;
+      updatedAt: string;
+    }>;
+    total: number;
+    page: number;
+    pageSize: number;
+  };
+};
+
+export type ListAssetsResponse = ListAssetsResponses[keyof ListAssetsResponses];
+
 export type RequestUploadData = {
   body: {
     /**
@@ -23315,7 +23459,7 @@ export type RequestUploadData = {
   };
   path?: never;
   query?: never;
-  url: "/api/uploads";
+  url: "/api/assets";
 };
 
 export type RequestUploadErrors = {
@@ -23570,150 +23714,6 @@ export type ConfirmAssetResponses = {
 };
 
 export type ConfirmAssetResponse = ConfirmAssetResponses[keyof ConfirmAssetResponses];
-
-export type ListAssetsData = {
-  body?: never;
-  path?: never;
-  query?: {
-    page?: number;
-    pageSize?: number;
-    /**
-     * Keeps files whose filename contains this text, ignoring case.
-     */
-    search?: string;
-    /**
-     * Sort key, with `-` in front for descending; `-createdAt` when absent. `filename`: the filename, ignoring case. `size`: the stored size in bytes. `createdAt`: when the upload was registered.
-     */
-    sort?: "filename" | "-filename" | "size" | "-size" | "createdAt" | "-createdAt";
-    /**
-     * Keeps files of this media class: `image`, `video`, `audio` or `document`.
-     */
-    kind?: "image" | "video" | "audio" | "document";
-    /**
-     * `library` lists the organization's media, `member` lists people's own uploads. `library` when absent.
-     */
-    source?: "library" | "member";
-    /**
-     * The id of a course, download, community or event. Keeps the files uploaded for that item.
-     */
-    contentId?: string;
-  };
-  url: "/api/assets";
-};
-
-export type ListAssetsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListAssetsError = ListAssetsErrors[keyof ListAssetsErrors];
-
-export type ListAssetsResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    rows: Array<{
-      /**
-       * The organization the file belongs to.
-       */
-      orgId: string;
-      id: string;
-      /**
-       * The media class, derived by the server from the content type. A member upload is an `image` only when it is PNG, JPEG, GIF, WebP or AVIF.
-       */
-      kind: "image" | "video" | "audio" | "document";
-      /**
-       * Where the file came from: `library` is the organization's media, `member` is a person's own upload.
-       */
-      source: "library" | "member";
-      /**
-       * The name the file was uploaded under.
-       */
-      filename: string;
-      /**
-       * The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed.
-       */
-      contentType: string;
-      /**
-       * The stored size in bytes. 0 while pending.
-       */
-      size: number;
-      /**
-       * `pending` from registering the upload until it is confirmed, `ready` afterwards.
-       */
-      status: "pending" | "ready";
-      /**
-       * The org user id of the person who registered the upload.
-       */
-      uploadedBy: string;
-      /**
-       * The course, download, community or event the file was uploaded for. Null for a library file uploaded for none and for every member upload.
-       */
-      contentId: string | null;
-      /**
-       * A short-lived signed URL that shows the file: of a ready library file, and of a ready member upload when its uploader reads it. Null while pending, and for a member upload read by anyone else, which is served with what it is attached to.
-       */
-      url: string | null;
-      /**
-       * A short-lived signed URL that downloads a ready library file under its filename. Null while pending and for every member upload.
-       */
-      downloadUrl: string | null;
-      createdAt: string;
-      updatedAt: string;
-    }>;
-    total: number;
-    page: number;
-    pageSize: number;
-  };
-};
-
-export type ListAssetsResponse = ListAssetsResponses[keyof ListAssetsResponses];
 
 export type DeleteAssetData = {
   body?: never;
@@ -24582,7 +24582,13 @@ export type InvokeConnectionActionData = {
     };
   };
   path: {
+    /**
+     * The id of the connection.
+     */
     id: string;
+    /**
+     * The id of one of the actions the connected integration declares.
+     */
     actionId: string;
   };
   query?: never;

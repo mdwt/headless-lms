@@ -34316,7 +34316,7 @@
         "tags": [
           "Notifications"
         ],
-        "description": "For any member of the organization. Marks the notification read and emits `automation.notifications.read`. Marking a read notification keeps its first read time. 404 when it is not yours.",
+        "description": "For any member of the organization. Marks the notification read and emits `automation.notifications.read`. Marking a read notification keeps its first read time. It acts on any in-app notification of yours, also one in a community you can no longer open, which the list and `getMemberNotification` leave out. 404 when it is not yours.",
         "parameters": [
           {
             "schema": {
@@ -34492,7 +34492,7 @@
         "tags": [
           "Notifications"
         ],
-        "description": "For any member of the organization. Takes the filters of the list in the query string, `includeOrg` included; with none, marks every notification read. Emits `automation.notifications.read` with the count when it marked any. 400 when the request has a body.",
+        "description": "For any member of the organization. Takes the filters of the list in the query string, `includeOrg` included; with none, marks every notification read. The filters are the ones the list applies, and the command also marks notifications in communities you can no longer open, which the list leaves out. Emits `automation.notifications.read` with the count when it marked any. 400 when the request has a body.",
         "parameters": [
           {
             "schema": {
@@ -51317,6 +51317,7 @@
                                 },
                                 "type": {
                                   "type": "string",
+                                  "minLength": 1,
                                   "description": "The action type that ran."
                                 },
                                 "status": {
@@ -51653,6 +51654,7 @@
                           },
                           "type": {
                             "type": "string",
+                            "minLength": 1,
                             "description": "The action type that ran."
                           },
                           "status": {
@@ -51989,6 +51991,7 @@
                           },
                           "type": {
                             "type": "string",
+                            "minLength": 1,
                             "description": "The action type that ran."
                           },
                           "status": {
@@ -53268,7 +53271,7 @@
         "tags": [
           "Automations"
         ],
-        "description": "Requires `automations:delete`. Its delivery history is kept.",
+        "description": "Requires `automations:delete`; 403 without it. Deletes the webhook and its signing secret and emits `automation.deleted`. Its delivery history is kept. 404 when the organization has no webhook with that id; a workflow's id answers 404 too.",
         "parameters": [
           {
             "schema": {
@@ -53444,7 +53447,7 @@
         "tags": [
           "Automations"
         ],
-        "description": "Requires `automations:write`.",
+        "description": "Requires `automations:write`; 403 without it. Returns the webhook's current signing secret, the key that signs every delivery. Changes nothing. 404 when the organization has no webhook with that id; a workflow's id answers 404 too.",
         "parameters": [
           {
             "schema": {
@@ -53632,7 +53635,7 @@
         "tags": [
           "Automations"
         ],
-        "description": "Requires `automations:write`. The old secret stops working immediately.",
+        "description": "Requires `automations:write`; 403 without it. Generates a new signing secret, stores it in place of the old one and returns it; the old secret stops working immediately, so the next delivery is signed with the new one. 404 when the organization has no webhook with that id; a workflow's id answers 404 too.",
         "parameters": [
           {
             "schema": {
@@ -54899,7 +54902,7 @@
         }
       }
     },
-    "/api/uploads": {
+    "/api/assets": {
       "post": {
         "operationId": "requestUpload",
         "summary": "Register a file you are about to upload and get a presigned upload URL",
@@ -55242,284 +55245,7 @@
             }
           }
         }
-      }
-    },
-    "/api/assets/{id}/confirm": {
-      "post": {
-        "operationId": "confirmAsset",
-        "summary": "Confirm an upload completed",
-        "tags": [
-          "Assets"
-        ],
-        "description": "Reads the stored size and content type, makes a pending asset `ready` and emits `asset.ready`. A ready asset is returned unchanged, and so is a pending one whose file has not arrived yet. Returns the asset as `getAsset` reads it afterwards. Who may confirm what: a library file needs `media:read`, or the write permission of the content item it was uploaded for; 403 without one. A member upload is confirmed only by its uploader, with no permission: its file moves where the upload URL no longer reaches, and a file whose stored type differs from the declared one, or that is over its size limit (`MEMBER_IMAGE_MAX_BYTES` for images, `MEMBER_FILE_MAX_BYTES` for any other file), is deleted and answered with 400. For a member upload of someone else, 403 with `media:read` and 404 without. 404 when the organization has no asset with that id.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "description": "The asset id."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "orgId": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The organization the file belongs to."
-                    },
-                    "id": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "kind": {
-                      "type": "string",
-                      "enum": [
-                        "image",
-                        "video",
-                        "audio",
-                        "document"
-                      ],
-                      "description": "The media class, derived by the server from the content type. A member upload is an `image` only when it is PNG, JPEG, GIF, WebP or AVIF."
-                    },
-                    "source": {
-                      "type": "string",
-                      "enum": [
-                        "library",
-                        "member"
-                      ],
-                      "description": "Where the file came from: `library` is the organization's media, `member` is a person's own upload."
-                    },
-                    "filename": {
-                      "type": "string",
-                      "description": "The name the file was uploaded under."
-                    },
-                    "contentType": {
-                      "type": "string",
-                      "description": "The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed."
-                    },
-                    "size": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991,
-                      "description": "The stored size in bytes. 0 while pending."
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "pending",
-                        "ready"
-                      ],
-                      "description": "`pending` from registering the upload until it is confirmed, `ready` afterwards."
-                    },
-                    "uploadedBy": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "The org user id of the person who registered the upload."
-                    },
-                    "contentId": {
-                      "nullable": true,
-                      "description": "The course, download, community or event the file was uploaded for. Null for a library file uploaded for none and for every member upload.",
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "url": {
-                      "nullable": true,
-                      "description": "A short-lived signed URL that shows the file: of a ready library file, and of a ready member upload when its uploader reads it. Null while pending, and for a member upload read by anyone else, which is served with what it is attached to.",
-                      "type": "string"
-                    },
-                    "downloadUrl": {
-                      "nullable": true,
-                      "description": "A short-lived signed URL that downloads a ready library file under its filename. Null while pending and for every member upload.",
-                      "type": "string"
-                    },
-                    "createdAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "updatedAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    }
-                  },
-                  "required": [
-                    "orgId",
-                    "id",
-                    "kind",
-                    "source",
-                    "filename",
-                    "contentType",
-                    "size",
-                    "status",
-                    "uploadedBy",
-                    "contentId",
-                    "url",
-                    "downloadUrl",
-                    "createdAt",
-                    "updatedAt"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "issues": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "path": {
-                            "type": "string",
-                            "description": "Where in the request, such as `body.topics[1].name`"
-                          },
-                          "message": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "path",
-                          "message"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/assets": {
+      },
       "get": {
         "operationId": "listAssets",
         "summary": "Browse the organization's uploaded files",
@@ -55747,6 +55473,281 @@
                     "total",
                     "page",
                     "pageSize"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assets/{id}/confirm": {
+      "post": {
+        "operationId": "confirmAsset",
+        "summary": "Confirm an upload completed",
+        "tags": [
+          "Assets"
+        ],
+        "description": "Reads the stored size and content type, makes a pending asset `ready` and emits `asset.ready`. A ready asset is returned unchanged, and so is a pending one whose file has not arrived yet. Returns the asset as `getAsset` reads it afterwards. Who may confirm what: a library file needs `media:read`, or the write permission of the content item it was uploaded for; 403 without one. A member upload is confirmed only by its uploader, with no permission: its file moves where the upload URL no longer reaches, and a file whose stored type differs from the declared one, or that is over its size limit (`MEMBER_IMAGE_MAX_BYTES` for images, `MEMBER_FILE_MAX_BYTES` for any other file), is deleted and answered with 400. For a member upload of someone else, 403 with `media:read` and 404 without. 404 when the organization has no asset with that id.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "description": "The asset id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "orgId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The organization the file belongs to."
+                    },
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "image",
+                        "video",
+                        "audio",
+                        "document"
+                      ],
+                      "description": "The media class, derived by the server from the content type. A member upload is an `image` only when it is PNG, JPEG, GIF, WebP or AVIF."
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "library",
+                        "member"
+                      ],
+                      "description": "Where the file came from: `library` is the organization's media, `member` is a person's own upload."
+                    },
+                    "filename": {
+                      "type": "string",
+                      "description": "The name the file was uploaded under."
+                    },
+                    "contentType": {
+                      "type": "string",
+                      "description": "The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed."
+                    },
+                    "size": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "The stored size in bytes. 0 while pending."
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "ready"
+                      ],
+                      "description": "`pending` from registering the upload until it is confirmed, `ready` afterwards."
+                    },
+                    "uploadedBy": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The org user id of the person who registered the upload."
+                    },
+                    "contentId": {
+                      "nullable": true,
+                      "description": "The course, download, community or event the file was uploaded for. Null for a library file uploaded for none and for every member upload.",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "url": {
+                      "nullable": true,
+                      "description": "A short-lived signed URL that shows the file: of a ready library file, and of a ready member upload when its uploader reads it. Null while pending, and for a member upload read by anyone else, which is served with what it is attached to.",
+                      "type": "string"
+                    },
+                    "downloadUrl": {
+                      "nullable": true,
+                      "description": "A short-lived signed URL that downloads a ready library file under its filename. Null while pending and for every member upload.",
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "orgId",
+                    "id",
+                    "kind",
+                    "source",
+                    "filename",
+                    "contentType",
+                    "size",
+                    "status",
+                    "uploadedBy",
+                    "contentId",
+                    "url",
+                    "downloadUrl",
+                    "createdAt",
+                    "updatedAt"
                   ],
                   "additionalProperties": false
                 }
@@ -57398,7 +57399,7 @@
         "tags": [
           "Integrations"
         ],
-        "description": "Requires `integrations:delete`. Destroys its stored secrets.",
+        "description": "Requires `integrations:delete`; 403 without it. Deletes the connection, destroys its stored secrets and emits `integration.connection.removed`; workflow steps that use its actions stop running until the integration is connected again. 404 when the organization has no connection with that id.",
         "parameters": [
           {
             "schema": {
@@ -57847,7 +57848,8 @@
             },
             "in": "path",
             "name": "id",
-            "required": true
+            "required": true,
+            "description": "The id of the connection."
           },
           {
             "schema": {
@@ -57855,7 +57857,8 @@
             },
             "in": "path",
             "name": "actionId",
-            "required": true
+            "required": true,
+            "description": "The id of one of the actions the connected integration declares."
           }
         ],
         "responses": {

@@ -2,9 +2,9 @@
   "title": "Assets",
   "description": "The org media library: uploads, serving and lifecycle",
   "pages": [
+    "listAssets",
     "requestUpload",
     "confirmAsset",
-    "listAssets",
     "getAsset",
     "deleteAsset"
   ]

@@ -1719,7 +1719,7 @@ export class Notifications {
   /**
    * Mark one of your notifications read
    *
-   * For any member of the organization. Marks the notification read and emits `automation.notifications.read`. Marking a read notification keeps its first read time. 404 when it is not yours.
+   * For any member of the organization. Marks the notification read and emits `automation.notifications.read`. Marking a read notification keeps its first read time. It acts on any in-app notification of yours, also one in a community you can no longer open, which the list and `getMemberNotification` leave out. 404 when it is not yours.
    */
   public static markMemberNotificationRead<ThrowOnError extends boolean = false>(
     parameters: {
@@ -1752,7 +1752,7 @@ export class Notifications {
   /**
    * Mark your notifications matching the filters read
    *
-   * For any member of the organization. Takes the filters of the list in the query string, `includeOrg` included; with none, marks every notification read. Emits `automation.notifications.read` with the count when it marked any. 400 when the request has a body.
+   * For any member of the organization. Takes the filters of the list in the query string, `includeOrg` included; with none, marks every notification read. The filters are the ones the list applies, and the command also marks notifications in communities you can no longer open, which the list leaves out. Emits `automation.notifications.read` with the count when it marked any. 400 when the request has a body.
    */
   public static markAllMemberNotificationsRead<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -7453,7 +7453,7 @@ export class Automations {
   /**
    * Delete a webhook and its signing secret
    *
-   * Requires `automations:delete`. Its delivery history is kept.
+   * Requires `automations:delete`; 403 without it. Deletes the webhook and its signing secret and emits `automation.deleted`. Its delivery history is kept. 404 when the organization has no webhook with that id; a workflow's id answers 404 too.
    */
   public static deleteWebhook<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7550,7 +7550,7 @@ export class Automations {
   /**
    * Reveal a webhook's signing secret
    *
-   * Requires `automations:write`.
+   * Requires `automations:write`; 403 without it. Returns the webhook's current signing secret, the key that signs every delivery. Changes nothing. 404 when the organization has no webhook with that id; a workflow's id answers 404 too.
    */
   public static getWebhookSecret<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7575,7 +7575,7 @@ export class Automations {
   /**
    * Replace a webhook's signing secret
    *
-   * Requires `automations:write`. The old secret stops working immediately.
+   * Requires `automations:write`; 403 without it. Generates a new signing secret, stores it in place of the old one and returns it; the old secret stops working immediately, so the next delivery is signed with the new one. 404 when the organization has no webhook with that id; a workflow's id answers 404 too.
    */
   public static rotateWebhookSecret<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7622,76 +7622,6 @@ export class Reporting {
 
 export class Assets {
   /**
-   * Register a file you are about to upload and get a presigned upload URL
-   *
-   * Registers a pending asset, emits `asset.created` and returns the asset as `getAsset` reads it, with the presigned request that stores its bytes. Send the file to `uploadUrl`, then confirm the asset. Who may upload what: a library file (`source` absent or `library`) needs `media:write`, or, when `contentId` names a course, download, community or event, the write permission of that item (`courses:write`, `downloads:write`, `communities:write`, `events:write`); 403 without one. A member upload (`source: member`) needs no permission: any active member of the organization registers a file of their own, of any type. A raster image (PNG, JPEG, GIF, WebP, AVIF) can be their profile photo, a post cover or a message attachment, and any upload can be shown in the body of their post. Only the uploader can confirm it or attach it. 400 when the body is invalid or `contentId` comes with `source: member`. 404 when `contentId` is not a content item of the organization.
-   */
-  public static requestUpload<ThrowOnError extends boolean = false>(
-    parameters: {
-      filename: string;
-      contentType: string;
-      source?: "library" | "member";
-      contentId?: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<RequestUploadResponses, RequestUploadErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "body", key: "filename" },
-            { in: "body", key: "contentType" },
-            { in: "body", key: "source" },
-            { in: "body", key: "contentId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      RequestUploadResponses,
-      RequestUploadErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/uploads",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Confirm an upload completed
-   *
-   * Reads the stored size and content type, makes a pending asset `ready` and emits `asset.ready`. A ready asset is returned unchanged, and so is a pending one whose file has not arrived yet. Returns the asset as `getAsset` reads it afterwards. Who may confirm what: a library file needs `media:read`, or the write permission of the content item it was uploaded for; 403 without one. A member upload is confirmed only by its uploader, with no permission: its file moves where the upload URL no longer reaches, and a file whose stored type differs from the declared one, or that is over its size limit (`MEMBER_IMAGE_MAX_BYTES` for images, `MEMBER_FILE_MAX_BYTES` for any other file), is deleted and answered with 400. For a member upload of someone else, 403 with `media:read` and 404 without. 404 when the organization has no asset with that id.
-   */
-  public static confirmAsset<ThrowOnError extends boolean = false>(
-    parameters: {
-      id: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ConfirmAssetResponses, ConfirmAssetErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
-    return (options?.client ?? client).post<
-      ConfirmAssetResponses,
-      ConfirmAssetErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/assets/{id}/confirm",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
    * Browse the organization's uploaded files
    *
    * Returns a page of assets, each with its media class, size, status, uploader, the content item it was uploaded for and signed links to a ready library file. With `media:read` it lists the whole library, or with `source: member` people's own uploads. Without `media:read` it needs `contentId` and lists the library files uploaded for that course, download, community or event to a caller who holds its write permission; a member's own upload is never listed through that permission. 403 when `contentId` is absent, `source` is `member`, or the caller holds no content write permission at all. 404 when the caller holds a content write permission but not the one of that item: an item of another type, another item, or none with that id. The filters `search`, `kind`, `source` and `contentId` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is newest first. 400 when a query parameter is invalid.
@@ -7732,6 +7662,76 @@ export class Assets {
     >({
       responseStyle: "data",
       url: "/api/assets",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Register a file you are about to upload and get a presigned upload URL
+   *
+   * Registers a pending asset, emits `asset.created` and returns the asset as `getAsset` reads it, with the presigned request that stores its bytes. Send the file to `uploadUrl`, then confirm the asset. Who may upload what: a library file (`source` absent or `library`) needs `media:write`, or, when `contentId` names a course, download, community or event, the write permission of that item (`courses:write`, `downloads:write`, `communities:write`, `events:write`); 403 without one. A member upload (`source: member`) needs no permission: any active member of the organization registers a file of their own, of any type. A raster image (PNG, JPEG, GIF, WebP, AVIF) can be their profile photo, a post cover or a message attachment, and any upload can be shown in the body of their post. Only the uploader can confirm it or attach it. 400 when the body is invalid or `contentId` comes with `source: member`. 404 when `contentId` is not a content item of the organization.
+   */
+  public static requestUpload<ThrowOnError extends boolean = false>(
+    parameters: {
+      filename: string;
+      contentType: string;
+      source?: "library" | "member";
+      contentId?: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<RequestUploadResponses, RequestUploadErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "body", key: "filename" },
+            { in: "body", key: "contentType" },
+            { in: "body", key: "source" },
+            { in: "body", key: "contentId" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).post<
+      RequestUploadResponses,
+      RequestUploadErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/assets",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
+   * Confirm an upload completed
+   *
+   * Reads the stored size and content type, makes a pending asset `ready` and emits `asset.ready`. A ready asset is returned unchanged, and so is a pending one whose file has not arrived yet. Returns the asset as `getAsset` reads it afterwards. Who may confirm what: a library file needs `media:read`, or the write permission of the content item it was uploaded for; 403 without one. A member upload is confirmed only by its uploader, with no permission: its file moves where the upload URL no longer reaches, and a file whose stored type differs from the declared one, or that is over its size limit (`MEMBER_IMAGE_MAX_BYTES` for images, `MEMBER_FILE_MAX_BYTES` for any other file), is deleted and answered with 400. For a member upload of someone else, 403 with `media:read` and 404 without. 404 when the organization has no asset with that id.
+   */
+  public static confirmAsset<ThrowOnError extends boolean = false>(
+    parameters: {
+      id: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<ConfirmAssetResponses, ConfirmAssetErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
+    return (options?.client ?? client).post<
+      ConfirmAssetResponses,
+      ConfirmAssetErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/assets/{id}/confirm",
       ...options,
       ...params,
     });
@@ -7881,7 +7881,7 @@ export class Integrations {
   /**
    * Disconnect an integration
    *
-   * Requires `integrations:delete`. Destroys its stored secrets.
+   * Requires `integrations:delete`; 403 without it. Deletes the connection, destroys its stored secrets and emits `integration.connection.removed`; workflow steps that use its actions stop running until the integration is connected again. 404 when the organization has no connection with that id.
    */
   public static disconnectIntegration<ThrowOnError extends boolean = false>(
     parameters: {
