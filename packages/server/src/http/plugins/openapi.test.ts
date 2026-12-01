@@ -117,6 +117,16 @@ describe('the OpenAPI contract', () => {
     expect(missing.map((op) => op.operationId)).toEqual([]);
   });
 
+  it('declares every status its description names', () => {
+    const undeclared = operations.flatMap((op) =>
+      [...(op.description ?? '').matchAll(/(?<![\w.\-/])([45]\d\d)(?![\w.\-/])/g)]
+        .map((match) => match[1]!)
+        .filter((status) => !op.responses[status])
+        .map((status) => `${op.operationId} ${status}`),
+    );
+    expect([...new Set(undeclared)]).toEqual([]);
+  });
+
   it('describes date inputs as date-times', () => {
     const createPost = operations.find((op) => op.operationId === 'createPost')!;
     const body = createPost.requestBody!.content['application/json']!.schema as JsonSchema;

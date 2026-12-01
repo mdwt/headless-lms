@@ -33,7 +33,7 @@ export async function entitlementsRoutes(
       description:
         "Requires `access:read` and `people:read`, which list every grant of the organization with its holder. Without them, a caller who holds the item's people permission on the item named in `contentId` (`progress:read` on a course, `events:read` on an event, `communities:moderate` on a community) gets the grants to that item; 404 when the item is not of a type the caller holds that permission for. Any other caller gets 403. Returns a page of grants, each with its status as it reads now (`active`, `expired` or `revoked`), the holder's name, email and photo, and `target`: the type, id and title of the content item or bundle the grant is to. An invited holder shows only the email of the organization's invite. Filters: `search` (holder name or email, or the target's title), `status`, `source`, `orgUserId`, `contentId` (grants to that item, not to a bundle that holds it), `bundleId`, `type` (grants to a content item of that type) and `expiresBefore` (grants that end at or before that time; grants that never expire are left out). Sort keys, each with `-` for descending: `grantedAt`, `expiresAt`, `status`, `source`, `firstName`, `lastName`, `email` and `contentTitle`; `-grantedAt` when absent. 400 when a parameter is invalid.",
       querystring: EntitlementsQuery,
-      response: { 200: EntitlementsPage, ...refusals(400, 403) },
+      response: { 200: EntitlementsPage, ...refusals(400, 403, 404) },
     },
     handler: async (req) => queries.listEntitlements(req.query, await resolveActor(container, req)),
   });
