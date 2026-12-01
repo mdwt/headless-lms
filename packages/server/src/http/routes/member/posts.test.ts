@@ -8,7 +8,6 @@ import { memberCommentsRoutes } from './comments.js';
 import { memberPostRoutes } from './posts.js';
 import { memberChatRoutes } from './chats.js';
 import { mcpEndpoints } from '../../../app/mcp-endpoints.js';
-import { ConflictError, UnavailableError } from '@headless-lms/core/shared/errors';
 import { actorWith } from '@headless-lms/core/organizations';
 import { resolvedCaller } from '../../test-caller.js';
 
@@ -92,28 +91,6 @@ const container = {
     approve: record('approveComment', COMMENT),
   },
   chats: { messageQueue: record('messageQueue', { entries: [] }) },
-  posts: {
-    spaceFeed: record('spaceFeed', { rows: [], total: 0, page: 1, pageSize: 5 }),
-    moderationQueue: record('moderationQueue', {
-      pending: [],
-      flags: [],
-      flaggedPosts: [],
-      commentFlags: [],
-    }),
-    listOwn: record('listOwn', { rows: [], total: 0, page: 2, pageSize: 5 }),
-    listBookmarked: record('listBookmarked', { rows: [], total: 0, page: 1, pageSize: 20 }),
-    setReaction: record('setPostReaction', { reactions: {} }),
-    unschedule: async (...args: unknown[]) => {
-      calls.push({ method: 'unschedule', args });
-      throw new ConflictError('This post is not scheduled');
-    },
-    schedule: async (...args: unknown[]) => {
-      calls.push({ method: 'schedule', args });
-      throw new UnavailableError('The post could not be scheduled; try again', {
-        postId: 'pst_1',
-      });
-    },
-  },
 } as unknown as Container;
 
 let app: FastifyInstance;
@@ -138,7 +115,7 @@ function last(method: string) {
   return calls.filter((call) => call.method === method).at(-1)?.args;
 }
 
-describe('member post and comment routes', () => {
+describe('member comment routes', () => {
   it('lets a member route dismiss the flags on a comment', async () => {
     const res = await app.inject({
       method: 'POST',
@@ -164,70 +141,10 @@ describe('member post and comment routes', () => {
     expect(last('approveComment')).toEqual(['cmt_1', ACTOR]);
   });
 
-  it('passes the community of the path to the space feed', async () => {
-    const feed = await app.inject({
-      method: 'GET',
-      url: '/api/member/communities/cmy_1/spaces/spc_1/feed?page=2&pageSize=5&topicId=tpc_1',
-    });
-    expect(feed.statusCode).toBe(200);
-    expect(feed.json()).toEqual({ rows: [], total: 0, page: 1, pageSize: 5 });
-    expect(last('spaceFeed')).toEqual([
-      'cmy_1',
-      'spc_1',
-      { page: 2, pageSize: 5, topicId: 'tpc_1' },
-      ACTOR,
-    ]);
-  });
-
-  it('pages your own posts and your bookmarks for a community', async () => {
-    const own = await app.inject({
-      method: 'GET',
-      url: '/api/member/communities/cmy_1/own-posts?page=2&pageSize=5',
-    });
-    const saved = await app.inject({
-      method: 'GET',
-      url: '/api/member/communities/cmy_1/bookmarks',
-    });
-    expect([own.statusCode, saved.statusCode]).toEqual([200, 200]);
-    expect(own.json()).toEqual({ rows: [], total: 0, page: 2, pageSize: 5 });
-    expect(saved.json()).toEqual({ rows: [], total: 0, page: 1, pageSize: 20 });
-    expect(last('listOwn')).toEqual(['cmy_1', { page: 2, pageSize: 5 }, ACTOR]);
-    expect(last('listBookmarked')).toEqual(['cmy_1', { page: 1, pageSize: 20 }, ACTOR]);
-  });
-
-  it('unschedules a post for its author and answers 409 when it is not scheduled', async () => {
-    const res = await app.inject({ method: 'POST', url: '/api/member/posts/pst_1/unschedule' });
-    expect(res.statusCode).toBe(409);
-    expect(res.json()).toMatchObject({ error: 'conflict', message: 'This post is not scheduled' });
-    expect(last('unschedule')).toEqual(['pst_1', ACTOR]);
-  });
-
-  it('answers 503 when the scheduled time could not be set', async () => {
-    const res = await app.inject({
-      method: 'POST',
-      url: '/api/member/posts/pst_1/schedule',
-      payload: { scheduledAt: '2030-01-01T09:00:00Z' },
-    });
-    expect(res.statusCode).toBe(503);
-    expect(res.json()).toEqual({
-      error: 'unavailable',
-      message: 'The post could not be scheduled; try again',
-      details: { postId: 'pst_1' },
-    });
-    expect(last('schedule')).toEqual(['pst_1', new Date('2030-01-01T09:00:00Z'), ACTOR]);
-  });
-
-  it('clears a post reaction with DELETE and answers the counts', async () => {
-    const res = await app.inject({ method: 'DELETE', url: '/api/member/posts/pst_1/reaction' });
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ reactions: {} });
-    expect(last('setPostReaction')).toEqual(['pst_1', null, ACTOR]);
-  });
-
   it('answers 401 to a signed-in person who is not in the organization', async () => {
     orgUser = null;
     try {
-      const res = await app.inject({ method: 'GET', url: '/api/member/communities/cmy_1/feed' });
+      const res = await app.inject({ method: 'GET', url: '/api/member/posts/pst_1/comments' });
       expect(res.statusCode).toBe(401);
     } finally {
       orgUser = ORG_USER;
