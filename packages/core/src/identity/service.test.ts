@@ -2,7 +2,6 @@ import { describe, it, expect, vi } from 'vitest';
 import { IdentityServiceImpl } from './service.js';
 import { ConflictError, NotFoundError } from '../shared/errors.js';
 import type { MemberImageReader } from '../assets/index.js';
-import { createFileUrls } from '../assets/index.js';
 import type { IdentityRepository, IdentityUnitOfWork } from './ports.js';
 import type { User } from './model.js';
 import type { NewDomainEvent } from '../shared/ports.js';
@@ -65,8 +64,6 @@ function fakeRepo(over?: Partial<IdentityRepository>): IdentityRepository {
   };
 }
 
-const fileUrls = createFileUrls((key) => `https://cdn.test/${key}`);
-
 function build(repo = fakeRepo(), reader: MemberImageReader = { ownsImage: async () => true }) {
   const images = { ...reader, syncPublicImages: vi.fn(async () => {}) };
   const appended: NewDomainEvent[] = [];
@@ -88,7 +85,6 @@ function build(repo = fakeRepo(), reader: MemberImageReader = { ownsImage: async
     uow,
     mailer,
     images,
-    fileUrls,
     sessions: () => sessions,
   });
   return { service, repo, appended, mailer, images, sessions };

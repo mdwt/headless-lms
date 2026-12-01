@@ -139,7 +139,6 @@ describe('org notification categories permissions', () => {
     const { service } = harness();
     const reader = actorWith({ orgId: 'org_1', org: ['notification_categories:read'] });
     await expect(service.get('org_1', reader)).resolves.toMatchObject({ source: 'default' });
-    expect(service.defaults(reader)).toEqual(service.defaults(ADMIN));
     await expect(service.replace('org_1', [], reader)).rejects.toThrow(ForbiddenError);
     await expect(service.reset('org_1', reader)).rejects.toThrow(ForbiddenError);
   });
@@ -150,7 +149,6 @@ describe('org notification categories permissions', () => {
     await expect(service.get('org_1', nobody)).rejects.toThrow(ForbiddenError);
     await expect(service.replace('org_1', [], nobody)).rejects.toThrow(ForbiddenError);
     await expect(service.reset('org_1', nobody)).rejects.toThrow(ForbiddenError);
-    expect(() => service.defaults(nobody)).toThrow(ForbiddenError);
     await expect(service.get('org_2', ADMIN)).rejects.toThrow(NotFoundError);
   });
 });

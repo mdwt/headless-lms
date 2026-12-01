@@ -435,7 +435,6 @@ export async function buildContainer(
     uow: identityUoW,
     mailer,
     images: assets,
-    fileUrls,
     sessions: () => {
       if (!orgAdminRef.current) {
         throw new Error('sessions not initialised');

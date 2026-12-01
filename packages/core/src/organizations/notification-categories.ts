@@ -81,11 +81,6 @@ export class OrgNotificationCategories implements NotificationCategoryService {
     });
   }
 
-  defaults(actor: Actor): NotificationCategory[] {
-    actor.permissions.require('notification_categories:read');
-    return this.types.defaults('org');
-  }
-
   private assertOrg(scopeId: string, actor: Actor): void {
     if (scopeId !== actor.orgId) {
       throw new NotFoundError('Organization', scopeId);

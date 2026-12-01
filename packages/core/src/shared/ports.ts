@@ -189,7 +189,6 @@ export interface NotificationCategoryService {
     actor: Actor,
   ): Promise<{ categories: NotificationCategory[]; source: 'stored' }>;
   reset(scopeId: string, actor: Actor): Promise<void>;
-  defaults(actor: Actor): NotificationCategory[];
 }
 
 export interface ParsedBody {

@@ -38,7 +38,6 @@ describe.skipIf(!url)("people through organizations on Postgres", () => {
         outbox: new DrizzleOutboxAppender(tx),
       })),
       images: { ownsImage: async () => true, syncPublicImages: async () => {} },
-      fileUrls,
       sessions: () => ({ confirmEmail: async () => {} }),
     });
     const repo = new DrizzleOrganizationsRepository(db);

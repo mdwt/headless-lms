@@ -14,7 +14,7 @@ import { noopLogger } from '../shared/logger.js';
 import { genId } from '../shared/id.js';
 import { ConflictError, NotFoundError } from '../shared/errors.js';
 import type { Mailer } from '../shared/mailer.js';
-import type { AssetFiles, FileUrls, MemberImageReader } from '../assets/index.js';
+import type { AssetFiles, MemberImageReader } from '../assets/index.js';
 import { identityEvents } from './events.js';
 
 export const UNNAMED_MEMBER = 'A member';
@@ -37,7 +37,6 @@ export class IdentityServiceImpl implements IdentityService {
     mailer: Mailer;
     uow: IdentityUnitOfWork;
     images: MemberImageReader & Pick<AssetFiles, 'syncPublicImages'>;
-    fileUrls: FileUrls;
     sessions: () => Pick<SessionAdmin, 'confirmEmail'>;
   }) {
     this.repo = input.repo;
