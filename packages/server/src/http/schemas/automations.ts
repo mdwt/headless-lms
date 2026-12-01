@@ -90,7 +90,6 @@ export const AutomationIdParam = z.object({
 export type AutomationIdParam = z.infer<typeof AutomationIdParam>;
 
 export const AutomationRunParams = z.object({
-  id: z.string().describe('The id of the workflow or webhook the run belongs to.'),
   runId: z.string().describe('The id of the run.'),
 });
 export type AutomationRunParams = z.infer<typeof AutomationRunParams>;

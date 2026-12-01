@@ -90,7 +90,7 @@ export async function automationsRoutes(app: FastifyInstance, container: Contain
       tags,
       summary: 'Create a workflow',
       description:
-        'Requires `automations:write`; 403 without it, and 403 when an action is `grantAccess` and the caller lacks `access:write`. Creates an enabled workflow, emits `automation.created` and registers its schedules. Returns the workflow as `getAutomation` reads it. 400 when the body is invalid, a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available.',
+        'Requires `automations:write`; 403 without it, 403 when an action is `grantAccess` and the caller lacks `access:write`, and 403 when the caller lacks the read permission of an event trigger, as for a webhook. Creates an enabled workflow, emits `automation.created` and registers its schedules. Returns the workflow as `getAutomation` reads it. 400 when the body is invalid, a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available.',
       body: CreateAutomationBody,
       response: { 201: AutomationDetail, ...refusals(400, 403) },
     },
@@ -127,7 +127,7 @@ export async function automationsRoutes(app: FastifyInstance, container: Contain
       tags,
       summary: 'Update a workflow',
       description:
-        'Requires `automations:write`; 403 without it, and 403 when an action is `grantAccess` and the caller lacks `access:write`. Changes only the fields sent and registers its schedules again. Emits `automation.enabled` or `automation.disabled` when only `enabled` is sent, `automation.updated` otherwise. Returns the workflow as `getAutomation` reads it afterwards. 400 when the body is invalid, a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available. 404 when the organization has no automation with that id. 409 when the id is a webhook, which changes through the webhook endpoints.',
+        'Requires `automations:write`; 403 without it, 403 when an action is `grantAccess` and the caller lacks `access:write`, and 403 when the caller lacks the read permission of an event trigger, as for a webhook. Changes only the fields sent and registers its schedules again. Emits `automation.enabled` or `automation.disabled` when only `enabled` is sent, `automation.updated` otherwise. Returns the workflow as `getAutomation` reads it afterwards. 400 when the body is invalid, a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available. 404 when the organization has no automation with that id. 409 when the id is a webhook, which changes through the webhook endpoints.',
       params: AutomationIdParam,
       body: UpdateAutomationBody,
       response: { 200: AutomationDetail, ...refusals(400, 403, 404, 409) },
@@ -168,7 +168,7 @@ export async function automationsRoutes(app: FastifyInstance, container: Contain
       tags,
       summary: 'List the runs of a workflow or the deliveries of a webhook',
       description:
-        'Requires `automations:read`; 403 without it. Returns a page of the runs of one workflow, or of the deliveries of one webhook, each with its status, the result of every action and the event that started it. The event carries the fields a webhook delivery of that event would. `status` keeps runs with that status. `sort` lists the sort keys; the default is latest start first. Runs stay after their automation is deleted, so an unknown id answers an empty page, not 404. 400 when a query parameter is invalid.',
+        'Requires `automations:read`; 403 without it. Returns a page of the runs of one workflow, or of the deliveries of one webhook, each with its status, the result of every action and the event that started it. The event carries the fields a webhook delivery of that event would. Runs of an event the caller may not read are left out: each event needs its read permission, as when creating a webhook (for example `people:read` for `organization.*` and `identity.*` events, `access:read` for `entitlement.*` events, `media:read` for `asset.*` events). `status` keeps runs with that status. `sort` lists the sort keys; the default is latest start first. Runs stay after their automation is deleted, so an unknown id answers an empty page, not 404. 400 when a query parameter is invalid.',
       params: AutomationIdParam,
       querystring: AutomationRunsQuery,
       response: { 200: AutomationRunsPage, ...refusals(400, 403) },
@@ -178,22 +178,39 @@ export async function automationsRoutes(app: FastifyInstance, container: Contain
   });
 
   r.route({
+    method: 'GET',
+    url: '/api/automations/runs/:runId',
+    preHandler: app.requireOrgSession,
+    schema: {
+      operationId: 'getAutomationRun',
+      tags,
+      summary: 'Get a run of a workflow or a delivery of a webhook',
+      description:
+        "Requires `automations:read`; 403 without it. Returns one run in the shape of a row of the runs list: its status, the result of every action and the event that started it, with the fields a webhook delivery of that event would carry. 404 when the organization has no run with that id, and when the caller lacks the read permission of the run's event (for example `people:read` for `organization.*` and `identity.*` events, `access:read` for `entitlement.*` events, `media:read` for `asset.*` events).",
+      params: AutomationRunParams,
+      response: { 200: AutomationRunDetail, ...refusals(403, 404) },
+    },
+    handler: async (req) =>
+      queries.getAutomationRun(req.params.runId, await resolveActor(container, req)),
+  });
+
+  r.route({
     method: 'POST',
-    url: '/api/automations/:id/runs/:runId/rerun',
+    url: '/api/automations/runs/:runId/rerun',
     preHandler: app.requireOrgSession,
     schema: {
       operationId: 'rerunAutomationRun',
       tags,
       summary: 'Run a finished run again',
       description:
-        "Requires `automations:write`; 403 without it, and 403 when an action is `grantAccess` and the caller lacks `access:write`. Puts the run back to running, emits `automation.run.started` and dispatches it with its original event and the automation's current actions; the new outcome replaces the run's previous one. For a webhook this resends the delivery to its current URL. Returns the run as a row of the runs list reads it afterwards. 404 when the run or its automation does not exist. 409 when the run is still running.",
+        "Requires `automations:write`; 403 without it, 403 when an action is `grantAccess` and the caller lacks `access:write`, and 403 when the caller lacks the read permission of the run's event. Puts the run back to running, emits `automation.run.started` and dispatches it with its original event and the automation's current actions; the new outcome replaces the run's previous one. For a webhook this resends the delivery to its current URL. Returns the run as `getAutomationRun` reads it afterwards. 404 when the run or its automation does not exist. 409 when the run is still running.",
       params: AutomationRunParams,
       response: { 200: AutomationRunDetail, ...refusals(403, 404, 409) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      await automations.rerun(req.params.id, req.params.runId, actor);
-      return queries.getAutomationRun(req.params.id, req.params.runId, actor);
+      await automations.rerun(req.params.runId, actor);
+      return queries.getAutomationRun(req.params.runId, actor);
     },
   });
 }

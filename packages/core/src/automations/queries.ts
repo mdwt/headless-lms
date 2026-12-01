@@ -1,5 +1,8 @@
 import { communityReach, type CommunityScope } from '../discussion/index.js';
 import type { Actor } from '../shared/actor.js';
+import { catalogTriggers } from './catalog.js';
+import { readsEvent } from './event-permissions.js';
+import { SCHEDULE_FIRED } from './run-event.js';
 import type { PermissionReach, QueryAccess, QueryScope } from '../shared/queries.js';
 import type {
   AutomationDetail,
@@ -25,6 +28,10 @@ export interface NotificationsScope extends CommunityScope {
   bundles: boolean;
 }
 
+export interface RunsScope extends QueryScope {
+  triggers: string[];
+}
+
 export interface AutomationsQueries {
   listAutomations(query: AutomationsQuery, scope: QueryScope): Promise<Page<AutomationListItem>>;
   getAutomation(id: string, scope: QueryScope): Promise<AutomationDetail>;
@@ -33,13 +40,9 @@ export interface AutomationsQueries {
   listAutomationRuns(
     automationId: string,
     query: AutomationRunsQuery,
-    scope: QueryScope,
+    scope: RunsScope,
   ): Promise<Page<AutomationRunListItem>>;
-  getAutomationRun(
-    automationId: string,
-    runId: string,
-    scope: QueryScope,
-  ): Promise<AutomationRunDetail>;
+  getAutomationRun(runId: string, scope: RunsScope): Promise<AutomationRunDetail>;
   listNotifications(
     query: NotificationsQuery,
     scope: NotificationsScope,
@@ -51,6 +54,15 @@ export interface AutomationsQueries {
 function readerScope(actor: Actor): QueryScope {
   actor.permissions.require('automations:read');
   return { orgId: actor.orgId, viewerId: actor.id };
+}
+
+function runsScope(actor: Actor): RunsScope {
+  return {
+    ...readerScope(actor),
+    triggers: [...catalogTriggers().map((trigger) => trigger.type), SCHEDULE_FIRED].filter((type) =>
+      readsEvent(actor, type),
+    ),
+  };
 }
 
 function notificationsScope(actor: Actor): NotificationsScope {
@@ -71,8 +83,8 @@ export const automationsQueryAccess: QueryAccess<AutomationsQueries> = {
   getAutomation: readerScope,
   listWebhooks: readerScope,
   getWebhook: readerScope,
-  listAutomationRuns: readerScope,
-  getAutomationRun: readerScope,
+  listAutomationRuns: runsScope,
+  getAutomationRun: runsScope,
   listNotifications: notificationsScope,
   getNotification: notificationsScope,
   getUnreadCounts: notificationsScope,

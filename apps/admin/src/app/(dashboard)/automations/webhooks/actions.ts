@@ -51,7 +51,7 @@ export async function rotateWebhookSecretAction(id: string): Promise<string> {
 }
 
 export async function resendDeliveryAction(id: string, runId: string): Promise<AutomationRun> {
-  const run = await Automations.rerunAutomationRun({ id, runId }, await authHeaders());
+  const run = await Automations.rerunAutomationRun({ runId }, await authHeaders());
   revalidatePath(`/automations/webhooks/${id}/deliveries`);
   return run;
 }

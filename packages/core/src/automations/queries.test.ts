@@ -19,7 +19,7 @@ const entries: [string, (actor: Actor) => unknown][] = [
     'listAutomationRuns',
     (actor) => automationsQueryAccess.listAutomationRuns(actor, 'atm_1', { page: 1, pageSize: 20 }),
   ],
-  ['getAutomationRun', (actor) => automationsQueryAccess.getAutomationRun(actor, 'atm_1', 'run_1')],
+  ['getAutomationRun', (actor) => automationsQueryAccess.getAutomationRun(actor, 'run_1')],
 ];
 
 describe('automationsQueryAccess', () => {
@@ -41,14 +41,30 @@ describe('automationsQueryAccess', () => {
   it.each(entries)('%s needs automations:read', (_name, scopeOf) => {
     const reader = actorWith({ id: 'ou_emma', orgId: 'org_acme', org: ['automations:read'] });
 
-    expect(scopeOf(reader)).toEqual({ orgId: 'org_acme', viewerId: 'ou_emma' });
+    expect(scopeOf(reader)).toMatchObject({ orgId: 'org_acme', viewerId: 'ou_emma' });
     expect(() => scopeOf(actorWith({ org: ['integrations:read'] }))).toThrow(ForbiddenError);
   });
 
   it.each(entries)('%s opens to a caller who may write automations', (_name, scopeOf) => {
     const writer = actorWith({ id: 'ou_sarah', orgId: 'org_acme', org: ['automations:write'] });
 
-    expect(scopeOf(writer)).toEqual({ orgId: 'org_acme', viewerId: 'ou_sarah' });
+    expect(scopeOf(writer)).toMatchObject({ orgId: 'org_acme', viewerId: 'ou_sarah' });
+  });
+
+  it('passes the run triggers whose events the caller may read', () => {
+    const reader = actorWith({ org: ['automations:read'] });
+    const staff = actorWith({ org: ['automations:read', 'access:read', 'people:read'] });
+    const triggersOf = (actor: Actor) =>
+      automationsQueryAccess.listAutomationRuns(actor, 'atm_1', { page: 1, pageSize: 20 }).triggers;
+
+    expect(triggersOf(reader)).toContain('automation.schedule.fired');
+    expect(triggersOf(reader)).not.toContain('entitlement.created');
+    expect(triggersOf(reader)).not.toContain('organization.invite.created');
+    expect(triggersOf(staff)).toContain('entitlement.created');
+    expect(triggersOf(staff)).toContain('organization.invite.created');
+    expect(automationsQueryAccess.getAutomationRun(staff, 'run_1').triggers).toEqual(
+      triggersOf(staff),
+    );
   });
 
   it('does not open workflows through a permission held on one course', () => {

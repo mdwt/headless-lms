@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { createFileUrls } from "@headless-lms/core/assets";
+import type { RunsScope } from "@headless-lms/core/automations";
 import { orgRoleSet } from "@headless-lms/core/organizations";
 import {
   automationDetailSchema,
@@ -32,6 +33,9 @@ describe.skipIf(!url)("automations queries on Postgres", () => {
   const elsewhere = genId("organization");
   const scope: QueryScope = { orgId: org, viewerId: "ou_sarah" };
   const outside: QueryScope = { orgId: elsewhere, viewerId: "ou_zoe" };
+  const readable = ["message.sent", "entitlement.created"];
+  const runScope: RunsScope = { ...scope, triggers: readable };
+  const outsideRuns: RunsScope = { ...outside, triggers: readable };
   const welcome = genId("automation");
   const reminder = genId("automation");
   const hook = genId("automation");
@@ -118,7 +122,7 @@ describe.skipIf(!url)("automations queries on Postgres", () => {
   }
 
   function listRuns(query: Partial<AutomationRunsQuery> = {}, automationId = welcome) {
-    return queries.listAutomationRuns(automationId, { page: 1, pageSize: 20, ...query }, scope);
+    return queries.listAutomationRuns(automationId, { page: 1, pageSize: 20, ...query }, runScope);
   }
 
   beforeAll(async () => {
@@ -478,29 +482,44 @@ describe.skipIf(!url)("automations queries on Postgres", () => {
       const elsewhereRuns = await queries.listAutomationRuns(
         welcome,
         { page: 1, pageSize: 20 },
-        outside,
+        outsideRuns,
       );
       expect(elsewhereRuns.total).toBe(1);
+    });
+  });
+
+  describe("runs of an event the caller may not read", () => {
+    it("are left out of the list and not found one by one", async () => {
+      const messagesOnly: RunsScope = { ...scope, triggers: ["message.sent"] };
+      const [delivery] = (await listRuns({}, hook)).rows;
+
+      expect(
+        await queries.listAutomationRuns(hook, { page: 1, pageSize: 20 }, messagesOnly),
+      ).toEqual({ rows: [], total: 0, page: 1, pageSize: 20 });
+      expect(
+        (await queries.listAutomationRuns(welcome, { page: 1, pageSize: 20 }, messagesOnly)).total,
+      ).toBe(5);
+      await expect(queries.getAutomationRun(delivery!.id, messagesOnly)).rejects.toThrow(
+        NotFoundError,
+      );
+      expect(await queries.getAutomationRun(delivery!.id, runScope)).toEqual(delivery);
     });
   });
 
   describe("getAutomationRun", () => {
     it("reads one run in the shape of a list row", async () => {
       const page = await listRuns({ status: "running" });
-      const found = await queries.getAutomationRun(welcome, runs[4]!, scope);
+      const found = await queries.getAutomationRun(runs[4]!, runScope);
 
       expect(found).toEqual(page.rows[0]);
       expect(automationRunDetailSchema.parse(found)).toEqual(found);
     });
 
-    it("answers not found for a run of another automation, an unknown run and another organization", async () => {
-      await expect(queries.getAutomationRun(hook, runs[4]!, scope)).rejects.toThrow(NotFoundError);
-      await expect(queries.getAutomationRun(welcome, "run_missing", scope)).rejects.toThrow(
+    it("answers not found for an unknown run and a run of another organization", async () => {
+      await expect(queries.getAutomationRun("run_missing", runScope)).rejects.toThrow(
         NotFoundError,
       );
-      await expect(queries.getAutomationRun(welcome, runs[4]!, outside)).rejects.toThrow(
-        NotFoundError,
-      );
+      await expect(queries.getAutomationRun(runs[4]!, outsideRuns)).rejects.toThrow(NotFoundError);
     });
   });
 });

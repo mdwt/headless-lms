@@ -48,6 +48,7 @@ const ADMIN = actorWith({
     'access:read',
     'access:write',
     'progress:read',
+    'communities:moderate',
   ],
 });
 
@@ -1030,7 +1031,7 @@ describe('AutomationsService.rerun', () => {
     const repo = fakeRepo({ findRunById: vi.fn().mockResolvedValue(FAILED_RUN) });
     const { svc, engine, appended } = build(repo);
 
-    const run = await svc.rerun('atm_1', 'run_1', ADMIN);
+    const run = await svc.rerun('run_1', ADMIN);
 
     expect(run).toEqual(RUN);
     expect(repo.restartRun).toHaveBeenCalledWith(
@@ -1079,7 +1080,7 @@ describe('AutomationsService.rerun', () => {
     });
     const { svc, engine } = build(repo);
 
-    await svc.rerun('atm_1', 'run_1', ADMIN);
+    await svc.rerun('run_1', ADMIN);
 
     expect(vi.mocked(engine.dispatch).mock.calls[0]![0].event).toEqual(event);
   });
@@ -1087,17 +1088,15 @@ describe('AutomationsService.rerun', () => {
   it('refuses a run that is still running', async () => {
     const repo = fakeRepo({ restartRun: vi.fn().mockResolvedValue(null) });
     const { svc, engine, append } = build(repo);
-    await expect(svc.rerun('atm_1', 'run_1', ADMIN)).rejects.toThrow(ConflictError);
+    await expect(svc.rerun('run_1', ADMIN)).rejects.toThrow(ConflictError);
     expect(append).not.toHaveBeenCalled();
     expect(engine.dispatch).not.toHaveBeenCalled();
   });
 
-  it('throws NotFoundError when the run belongs to another automation', async () => {
-    const repo = fakeRepo({
-      findRunById: vi.fn().mockResolvedValue({ ...FAILED_RUN, automationId: 'atm_other' }),
-    });
+  it('throws NotFoundError when the run does not exist', async () => {
+    const repo = fakeRepo({ findRunById: vi.fn().mockResolvedValue(null) });
     const { svc, engine } = build(repo);
-    await expect(svc.rerun('atm_1', 'run_1', ADMIN)).rejects.toThrow(NotFoundError);
+    await expect(svc.rerun('run_1', ADMIN)).rejects.toThrow(NotFoundError);
     expect(repo.restartRun).not.toHaveBeenCalled();
     expect(engine.dispatch).not.toHaveBeenCalled();
   });
@@ -1108,7 +1107,7 @@ describe('AutomationsService.rerun', () => {
       findRunById: vi.fn().mockResolvedValue(FAILED_RUN),
     });
     const { svc, engine } = build(repo);
-    await expect(svc.rerun('atm_1', 'run_1', ADMIN)).rejects.toThrow(NotFoundError);
+    await expect(svc.rerun('run_1', ADMIN)).rejects.toThrow(NotFoundError);
     expect(repo.restartRun).not.toHaveBeenCalled();
     expect(engine.dispatch).not.toHaveBeenCalled();
   });
@@ -1121,7 +1120,7 @@ describe('AutomationsService.rerun', () => {
     });
     const engine = fakeEngine({ dispatch: vi.fn().mockRejectedValue(new Error('queue down')) });
     const { svc } = build(repo, engine);
-    await expect(svc.rerun('atm_1', 'run_1', ADMIN)).resolves.toEqual(failed);
+    await expect(svc.rerun('run_1', ADMIN)).resolves.toEqual(failed);
     expect(repo.recordRunOutcome).toHaveBeenCalledWith(
       'org-1',
       'run_1',
@@ -1614,7 +1613,7 @@ describe('AutomationsService permissions', () => {
       () => svc.create({ name: 'x', triggers: ['entitlement.created'], actions: [] }, nobody),
       () => svc.update('atm_1', { enabled: false }, nobody),
       () => svc.delete('atm_1', nobody),
-      () => svc.rerun('atm_1', 'run_1', nobody),
+      () => svc.rerun('run_1', nobody),
       () => svc.createWebhook({ url: 'https://x.test', events: ['entitlement.created'] }, nobody),
       () => svc.updateWebhook('atm_1', { enabled: false }, nobody),
       () => svc.deleteWebhook('atm_1', nobody),
@@ -1647,6 +1646,33 @@ describe('AutomationsService permissions', () => {
         writer,
       ),
     ).rejects.toThrow(/access:write/);
+  });
+
+  it('needs the read permission of every event a workflow is triggered by, and of a run it reruns', async () => {
+    const { svc, repo } = build();
+    const writer = actorWith({ orgId: 'org-1', org: ['automations:write'] });
+    await expect(
+      svc.create(
+        { name: 'Invites', triggers: ['organization.invite.created'], actions: [] },
+        writer,
+      ),
+    ).rejects.toThrow(/people:read/);
+    await expect(
+      svc.update('atm_1', { triggers: ['entitlement.created'] }, writer),
+    ).rejects.toThrow(/access:read/);
+    await expect(
+      svc.create({ name: 'Nightly', triggers: ['schedule:0 0 * * *'], actions: [] }, writer),
+    ).resolves.toBeDefined();
+    expect(repo.insert).toHaveBeenCalledTimes(1);
+    const delivery = build(
+      fakeRepo({
+        findRunById: vi
+          .fn()
+          .mockResolvedValue({ ...RUN, status: 'failed', trigger: 'organization.invite.created' }),
+      }),
+    );
+    await expect(delivery.svc.rerun('run_1', writer)).rejects.toThrow(/people:read/);
+    expect(delivery.repo.restartRun).not.toHaveBeenCalled();
   });
 
   it('needs the read permission of every event a webhook receives', async () => {

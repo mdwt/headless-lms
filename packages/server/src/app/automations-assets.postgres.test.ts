@@ -395,7 +395,11 @@ describe.skipIf(!url)(
           (await call(sarah, 'GET', `/api/automations/${workflow}/runs`)).json(),
         ).toMatchObject({ rows: [], total: 0 });
 
-        const again = await call(sarah, 'POST', `${runs}/${body.rows[0]!.id}/rerun`);
+        const one = await call(sarah, 'GET', `/api/automations/runs/${body.rows[0]!.id}`);
+        expect(one.statusCode).toBe(200);
+        expect(one.json()).toEqual(body.rows[0]);
+
+        const again = await call(sarah, 'POST', `/api/automations/runs/${body.rows[0]!.id}/rerun`);
         expect(again.statusCode).toBe(200);
         expect(again.json()).toMatchObject({ id: body.rows[0]!.id, status: 'completed' });
         expect(delivered).toHaveLength(2);
@@ -403,7 +407,15 @@ describe.skipIf(!url)(
           total: 1,
           rows: [again.json()],
         });
-        expect((await call(sarah, 'POST', `${runs}/run_missing/rerun`)).statusCode).toBe(404);
+        expect(
+          (await call(sarah, 'POST', '/api/automations/runs/run_missing/rerun')).statusCode,
+        ).toBe(404);
+        expect((await call(sarah, 'GET', '/api/automations/runs/run_missing')).statusCode).toBe(
+          404,
+        );
+        expect((await call(sarah, 'POST', `${runs}/${body.rows[0]!.id}/rerun`)).statusCode).toBe(
+          404,
+        );
       });
 
       it('refuses a member every workflow and webhook read', async () => {

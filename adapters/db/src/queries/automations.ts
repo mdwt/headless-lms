@@ -3,6 +3,7 @@ import {
   publicRunEvent,
   type AutomationsQueries,
   type NotificationsScope,
+  type RunsScope,
 } from "@headless-lms/core/automations";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type { DomainEvent } from "@headless-lms/core/shared/ports";
@@ -206,23 +207,22 @@ export class DrizzleAutomationsQueries implements AutomationsQueries {
   listAutomationRuns(
     automationId: string,
     query: AutomationRunsQuery,
-    scope: QueryScope,
+    scope: RunsScope,
   ): Promise<Page<AutomationRunListItem>> {
-    const conditions = [sql`r.automation_id = ${automationId}`];
+    const conditions = [
+      sql`r.automation_id = ${automationId}`,
+      sql`r.trigger = any(${textArray(scope.triggers)})`,
+    ];
     if (query.status) {
       conditions.push(sql`r.status = ${query.status}`);
     }
     return this.readRuns(scope.orgId, conditions, runOrder(query.sort), query);
   }
 
-  async getAutomationRun(
-    automationId: string,
-    runId: string,
-    scope: QueryScope,
-  ): Promise<AutomationRunDetail> {
+  async getAutomationRun(runId: string, scope: RunsScope): Promise<AutomationRunDetail> {
     const found = await this.readRuns(
       scope.orgId,
-      [sql`r.automation_id = ${automationId}`, sql`r.id = ${runId}`],
+      [sql`r.id = ${runId}`, sql`r.trigger = any(${textArray(scope.triggers)})`],
       runOrder(undefined),
       { page: 1, pageSize: 1 },
     );

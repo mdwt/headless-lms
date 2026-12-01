@@ -151,6 +151,8 @@ import type {
   GetAssetResponses,
   GetAutomationErrors,
   GetAutomationResponses,
+  GetAutomationRunErrors,
+  GetAutomationRunResponses,
   GetBundleErrors,
   GetBundleResponses,
   GetChatErrors,
@@ -1083,7 +1085,7 @@ export class People {
   /**
    * The people with a role on a content item
    *
-   * Requires `people:read`; 403 without it. Returns a page of the people who hold a role on one course, download, community or event, oldest assignment first. Each row joins the holder's name, email and profile photo and the name the organization uses for the role, and on a community says whether the holder can open it. Of an invited holder it shows only the email on the organization's own invite. People who reach the item through their org role alone are not listed. The page is empty for an id the organization has no content item with. 400 when a query parameter is invalid.
+   * Requires `people:read`; 403 without it. Returns a page of the people who hold a role on one course, download, community or event, oldest assignment first. Each row joins the holder's name, email and profile photo and the name the organization uses for the role, and on a community says whether the holder can open it. Of an invited holder it shows only the email on the organization's own invite. People who reach the item through their org role alone are not listed. 404 when the organization has no content item with that id. 400 when a query parameter is invalid.
    */
   public static listRoleHolders<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7052,7 +7054,7 @@ export class Automations {
   /**
    * Create a workflow
    *
-   * Requires `automations:write`; 403 without it, and 403 when an action is `grantAccess` and the caller lacks `access:write`. Creates an enabled workflow, emits `automation.created` and registers its schedules. Returns the workflow as `getAutomation` reads it. 400 when the body is invalid, a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available.
+   * Requires `automations:write`; 403 without it, 403 when an action is `grantAccess` and the caller lacks `access:write`, and 403 when the caller lacks the read permission of an event trigger, as for a webhook. Creates an enabled workflow, emits `automation.created` and registers its schedules. Returns the workflow as `getAutomation` reads it. 400 when the body is invalid, a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available.
    */
   public static createAutomation<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7206,7 +7208,7 @@ export class Automations {
   /**
    * Update a workflow
    *
-   * Requires `automations:write`; 403 without it, and 403 when an action is `grantAccess` and the caller lacks `access:write`. Changes only the fields sent and registers its schedules again. Emits `automation.enabled` or `automation.disabled` when only `enabled` is sent, `automation.updated` otherwise. Returns the workflow as `getAutomation` reads it afterwards. 400 when the body is invalid, a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available. 404 when the organization has no automation with that id. 409 when the id is a webhook, which changes through the webhook endpoints.
+   * Requires `automations:write`; 403 without it, 403 when an action is `grantAccess` and the caller lacks `access:write`, and 403 when the caller lacks the read permission of an event trigger, as for a webhook. Changes only the fields sent and registers its schedules again. Emits `automation.enabled` or `automation.disabled` when only `enabled` is sent, `automation.updated` otherwise. Returns the workflow as `getAutomation` reads it afterwards. 400 when the body is invalid, a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available. 404 when the organization has no automation with that id. 409 when the id is a webhook, which changes through the webhook endpoints.
    */
   public static updateAutomation<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7264,7 +7266,7 @@ export class Automations {
   /**
    * List the runs of a workflow or the deliveries of a webhook
    *
-   * Requires `automations:read`; 403 without it. Returns a page of the runs of one workflow, or of the deliveries of one webhook, each with its status, the result of every action and the event that started it. The event carries the fields a webhook delivery of that event would. `status` keeps runs with that status. `sort` lists the sort keys; the default is latest start first. Runs stay after their automation is deleted, so an unknown id answers an empty page, not 404. 400 when a query parameter is invalid.
+   * Requires `automations:read`; 403 without it. Returns a page of the runs of one workflow, or of the deliveries of one webhook, each with its status, the result of every action and the event that started it. The event carries the fields a webhook delivery of that event would. Runs of an event the caller may not read are left out: each event needs its read permission, as when creating a webhook (for example `people:read` for `organization.*` and `identity.*` events, `access:read` for `entitlement.*` events, `media:read` for `asset.*` events). `status` keeps runs with that status. `sort` lists the sort keys; the default is latest start first. Runs stay after their automation is deleted, so an unknown id answers an empty page, not 404. 400 when a query parameter is invalid.
    */
   public static listAutomationRuns<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7304,28 +7306,42 @@ export class Automations {
   }
 
   /**
+   * Get a run of a workflow or a delivery of a webhook
+   *
+   * Requires `automations:read`; 403 without it. Returns one run in the shape of a row of the runs list: its status, the result of every action and the event that started it, with the fields a webhook delivery of that event would carry. 404 when the organization has no run with that id, and when the caller lacks the read permission of the run's event (for example `people:read` for `organization.*` and `identity.*` events, `access:read` for `entitlement.*` events, `media:read` for `asset.*` events).
+   */
+  public static getAutomationRun<ThrowOnError extends boolean = false>(
+    parameters: {
+      runId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<GetAutomationRunResponses, GetAutomationRunErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "runId" }] }]);
+    return (options?.client ?? client).get<
+      GetAutomationRunResponses,
+      GetAutomationRunErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/automations/runs/{runId}",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
    * Run a finished run again
    *
-   * Requires `automations:write`; 403 without it, and 403 when an action is `grantAccess` and the caller lacks `access:write`. Puts the run back to running, emits `automation.run.started` and dispatches it with its original event and the automation's current actions; the new outcome replaces the run's previous one. For a webhook this resends the delivery to its current URL. Returns the run as a row of the runs list reads it afterwards. 404 when the run or its automation does not exist. 409 when the run is still running.
+   * Requires `automations:write`; 403 without it, 403 when an action is `grantAccess` and the caller lacks `access:write`, and 403 when the caller lacks the read permission of the run's event. Puts the run back to running, emits `automation.run.started` and dispatches it with its original event and the automation's current actions; the new outcome replaces the run's previous one. For a webhook this resends the delivery to its current URL. Returns the run as `getAutomationRun` reads it afterwards. 404 when the run or its automation does not exist. 409 when the run is still running.
    */
   public static rerunAutomationRun<ThrowOnError extends boolean = false>(
     parameters: {
-      id: string;
       runId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<RerunAutomationRunResponses, RerunAutomationRunErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "id" },
-            { in: "path", key: "runId" },
-          ],
-        },
-      ],
-    );
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "runId" }] }]);
     return (options?.client ?? client).post<
       RerunAutomationRunResponses,
       RerunAutomationRunErrors,
@@ -7333,7 +7349,7 @@ export class Automations {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/automations/{id}/runs/{runId}/rerun",
+      url: "/api/automations/runs/{runId}/rerun",
       ...options,
       ...params,
     });

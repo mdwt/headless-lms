@@ -2187,6 +2187,14 @@ export type ListRoleHoldersErrors = {
   /**
    * Default Response
    */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
   500: {
     error: string;
     message?: string;
@@ -21840,20 +21848,166 @@ export type ListAutomationRunsResponses = {
 export type ListAutomationRunsResponse =
   ListAutomationRunsResponses[keyof ListAutomationRunsResponses];
 
-export type RerunAutomationRunData = {
+export type GetAutomationRunData = {
   body?: never;
   path: {
-    /**
-     * The id of the workflow or webhook the run belongs to.
-     */
-    id: string;
     /**
      * The id of the run.
      */
     runId: string;
   };
   query?: never;
-  url: "/api/automations/{id}/runs/{runId}/rerun";
+  url: "/api/automations/runs/{runId}";
+};
+
+export type GetAutomationRunErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type GetAutomationRunError = GetAutomationRunErrors[keyof GetAutomationRunErrors];
+
+export type GetAutomationRunResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The organization the run belongs to.
+     */
+    orgId: string;
+    id: string;
+    /**
+     * The workflow or webhook that ran. Its runs stay after it is deleted.
+     */
+    automationId: string;
+    /**
+     * The event type that started the run.
+     */
+    trigger: string;
+    /**
+     * The id of the event that started the run.
+     */
+    eventId: string;
+    /**
+     * The event that started the run, as a webhook delivery of it carries it. Its `data` is free-form JSON: the public fields of that event type, or null when the type has none or the stored event does not fit them.
+     */
+    event: {
+      /**
+       * The event type, such as `entitlement.created`.
+       */
+      type: string;
+      /**
+       * The version of the event type.
+       */
+      version: number;
+      /**
+       * The event id. A webhook delivery carries it as `webhook-id`.
+       */
+      id: string;
+      orgId: string;
+      /**
+       * When the event happened.
+       */
+      occurredAt: string;
+      /**
+       * Free-form JSON: the fields a webhook delivery of this event type carries. Null when the event type has no public fields or the stored event does not fit them.
+       */
+      data: JsonValue;
+    };
+    /**
+     * `running` until every action finished; `completed` when all of them succeeded, `failed` otherwise.
+     */
+    status: "running" | "completed" | "failed";
+    /**
+     * One result per action that ran, in order. Empty while the run is running.
+     */
+    actionResults: Array<{
+      /**
+       * The position of the action in the workflow, from 0.
+       */
+      index: number;
+      /**
+       * The action type that ran.
+       */
+      type: string;
+      status: "completed" | "failed";
+      /**
+       * Why the action failed, or which recipients a completed action could not deliver to. Absent when nothing went wrong.
+       */
+      error?: string;
+      /**
+       * The org user ids the action delivered to. Absent when it had no recipients.
+       */
+      recipients?: Array<string>;
+    }>;
+    startedAt: string;
+    /**
+     * Null while the run is running.
+     */
+    finishedAt: string | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+};
+
+export type GetAutomationRunResponse = GetAutomationRunResponses[keyof GetAutomationRunResponses];
+
+export type RerunAutomationRunData = {
+  body?: never;
+  path: {
+    /**
+     * The id of the run.
+     */
+    runId: string;
+  };
+  query?: never;
+  url: "/api/automations/runs/{runId}/rerun";
 };
 
 export type RerunAutomationRunErrors = {

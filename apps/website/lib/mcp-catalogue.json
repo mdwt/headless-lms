@@ -2309,7 +2309,7 @@
     {
       "name": "list_role_holders",
       "title": "List role holders",
-      "description": "Page through the people who hold a role on one course, download, community or event, oldest assignment first. Each holder comes with their name, email and the name of the role, and on a community with whether they can open it. Needs people:read.",
+      "description": "Page through the people who hold a role on one course, download, community or event, oldest assignment first. Each holder comes with their name, email and the name of the role, and on a community with whether they can open it. Needs people:read. Fails when the organization has no such content item.",
       "group": "Organization, roles and team",
       "kind": "read",
       "idempotent": true,
@@ -2697,6 +2697,23 @@
       ]
     },
     {
+      "name": "get_automation",
+      "title": "Get workflow",
+      "description": "One workflow by its id, in the shape of a list_automations row: its triggers, ordered actions, filter and enabled state. A webhook id is not found; use get_webhook. Needs automations:read.",
+      "group": "Workflows and webhooks",
+      "kind": "read",
+      "idempotent": true,
+      "openWorld": false,
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true,
+          "description": "The id of the workflow or webhook."
+        }
+      ]
+    },
+    {
       "name": "list_webhooks",
       "title": "List webhooks",
       "description": "Page through the webhooks of the organization, each with its URL, subscribed events, description and enabled state. Search the URL, description and events; filter by enabled and by event; sort by url, events, createdAt or updatedAt, with - in front for descending; newest first by default. Signing secrets are not included. Needs automations:read.",
@@ -2763,7 +2780,7 @@
     {
       "name": "list_automation_runs",
       "title": "List workflow runs and webhook deliveries",
-      "description": "Page through the runs of one workflow or the deliveries of one webhook, latest start first, each with its status, every action result and the trigger event as a webhook would receive it. Filter by status (running, completed or failed). Sort by startedAt, finishedAt or status, with - in front for descending. An unknown id gives an empty page. Needs automations:read.",
+      "description": "Page through the runs of one workflow or the deliveries of one webhook, latest start first, each with its status, every action result and the trigger event as a webhook would receive it. Filter by status (running, completed or failed). Sort by startedAt, finishedAt or status, with - in front for descending. An unknown id gives an empty page. Runs of an event you may not read are left out; each event needs the permission a webhook on it needs, such as people:read for organization and identity events or access:read for entitlement events. Needs automations:read.",
       "group": "Workflows and webhooks",
       "kind": "read",
       "idempotent": true,
@@ -2802,9 +2819,26 @@
       ]
     },
     {
+      "name": "get_automation_run",
+      "title": "Get workflow run or webhook delivery",
+      "description": "One run of a workflow or delivery of a webhook by its run id, in the shape of a list_automation_runs row. Not found when the run does not exist or you may not read its event. Needs automations:read.",
+      "group": "Workflows and webhooks",
+      "kind": "read",
+      "idempotent": true,
+      "openWorld": false,
+      "fields": [
+        {
+          "name": "runId",
+          "type": "string",
+          "required": true,
+          "description": "The id of the run."
+        }
+      ]
+    },
+    {
       "name": "create_automation",
       "title": "Create workflow",
-      "description": "Create a workflow from triggers and ordered actions. Use list_automation_triggers and list_automation_actions for valid values. Returns the workflow as get_automation reads it.",
+      "description": "Create a workflow from triggers and ordered actions. Use list_automation_triggers and list_automation_actions for valid values. Each event trigger needs the read permission a webhook on it needs. Returns the workflow as get_automation reads it.",
       "group": "Workflows and webhooks",
       "kind": "write",
       "idempotent": false,
@@ -2898,18 +2932,12 @@
     {
       "name": "rerun_automation_run",
       "title": "Re-run workflow or webhook run",
-      "description": "Run a finished workflow or webhook run again with its original trigger event, using the automation's current actions. Emails and webhook deliveries are sent again. The new outcome replaces the run's previous one. A run still in progress can't be re-run. Returns the run as a list_automation_runs row reads it afterwards.",
+      "description": "Run a finished workflow or webhook run again with its original trigger event, using the automation's current actions. Emails and webhook deliveries are sent again. The new outcome replaces the run's previous one. A run still in progress can't be re-run. Needs automations:write and the read permission of the run's event. Returns the run as get_automation_run reads it afterwards.",
       "group": "Workflows and webhooks",
       "kind": "write",
       "idempotent": false,
       "openWorld": true,
       "fields": [
-        {
-          "name": "id",
-          "type": "string",
-          "required": true,
-          "description": "The id of the workflow or webhook the run belongs to."
-        },
         {
           "name": "runId",
           "type": "string",
