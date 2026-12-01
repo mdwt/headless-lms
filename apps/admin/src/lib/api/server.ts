@@ -442,10 +442,7 @@ const reads = {
     limit: number,
   ): Promise<CommunityModeration> {
     const headers = await authHeaders();
-    const [queue, messages] = await Promise.all([
-      Communities.getCommunityQueue({ communityId, limit }, headers),
-      Communities.getCommunityMessageQueue({ communityId }, headers),
-    ]);
+    const queue = await Communities.getCommunityQueue({ communityId, limit }, headers);
     const spaceById = new Map(
       spaces.map((space) => [space.id, { id: space.id, name: space.name }]),
     );
@@ -498,7 +495,7 @@ const reads = {
       })),
       totals,
       limit,
-      messages: messages.entries,
+      messages: [],
     };
   },
 

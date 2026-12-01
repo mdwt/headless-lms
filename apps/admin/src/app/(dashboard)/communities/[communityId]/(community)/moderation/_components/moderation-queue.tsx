@@ -8,7 +8,7 @@ import { NameAvatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatNumber, fullName, relativeTime } from "@/lib/format";
-import type { CommunityModeration, MessageQueueEntry } from "@/lib/api/types";
+import type { CommunityModeration, FlaggedMessage } from "@/lib/api/types";
 
 import {
   dismissMessageFlagsAction,
@@ -210,18 +210,16 @@ export function ModerationQueue({
           title="Flagged messages"
           items={messages}
           count={messages.length}
-          render={(entry) => (
-            <MessageItem key={entry.message.id} communityId={communityId} entry={entry} />
-          )}
+          render={(message) => <MessageItem key={message.id} message={message} />}
         />
       )}
     </div>
   );
 }
 
-function MessageItem({ communityId, entry }: { communityId: string; entry: MessageQueueEntry }) {
-  const { message, chat, flags } = entry;
-  const locked = chat.lockedAt !== null;
+function MessageItem({ message }: { message: FlaggedMessage }) {
+  const { chat } = message;
+  const locked = chat.locked;
   return (
     <QueueItem
       flagged
@@ -229,9 +227,7 @@ function MessageItem({ communityId, entry }: { communityId: string; entry: Messa
       meta={
         <>
           <Badge variant="outline">
-            {chat.kind === "direct"
-              ? "Direct message"
-              : `Group chat · ${entry.participantIds.length}`}
+            {chat.kind === "direct" ? "Direct message" : `Group chat · ${chat.participants}`}
           </Badge>
           {locked && (
             <Badge variant="warning">
@@ -242,7 +238,7 @@ function MessageItem({ communityId, entry }: { communityId: string; entry: Messa
           <span>{relativeTime(message.createdAt)}</span>
         </>
       }
-      flags={flags.map((f) => f.reason)}
+      flags={message.flags}
       body={message.body}
       actions={
         <ItemActions
@@ -252,7 +248,7 @@ function MessageItem({ communityId, entry }: { communityId: string; entry: Messa
               icon: <X />,
               variant: "ghost",
               done: "Flags dismissed",
-              run: () => dismissMessageFlagsAction(communityId, message.id),
+              run: () => dismissMessageFlagsAction(message.id),
             },
             locked
               ? {
@@ -260,14 +256,14 @@ function MessageItem({ communityId, entry }: { communityId: string; entry: Messa
                   icon: <LockOpen />,
                   variant: "secondary",
                   done: "Chat unlocked",
-                  run: () => setChatLockedAction(communityId, chat.id, false),
+                  run: () => setChatLockedAction(chat.id, false),
                 }
               : {
                   label: "Lock chat",
                   icon: <Lock />,
                   variant: "destructive",
                   done: "Chat locked",
-                  run: () => setChatLockedAction(communityId, chat.id, true),
+                  run: () => setChatLockedAction(chat.id, true),
                 },
           ]}
         />

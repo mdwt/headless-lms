@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { Communities, Content, Notifications } from "@headless-lms/sdk";
+import { Chats, Communities, Content, Notifications } from "@headless-lms/sdk";
 
 import { serverApi } from "@/lib/api/server";
 import { authHeaders } from "@/lib/api/server-call";
@@ -264,25 +264,15 @@ export async function moderateCommentAction(
   revalidateCommunity();
 }
 
-export async function dismissMessageFlagsAction(
-  communityId: string,
-  messageId: string,
-): Promise<void> {
-  await Communities.resolveCommunityMessageFlags(
-    { communityId, messageId, resolution: "dismissed" },
-    await authHeaders(),
-  );
+export async function dismissMessageFlagsAction(messageId: string): Promise<void> {
+  await Chats.resolveMessageFlags({ messageId, resolution: "dismissed" }, await authHeaders());
   revalidateCommunity();
 }
 
-export async function setChatLockedAction(
-  communityId: string,
-  chatId: string,
-  locked: boolean,
-): Promise<void> {
+export async function setChatLockedAction(chatId: string, locked: boolean): Promise<void> {
   const headers = await authHeaders();
-  if (locked) await Communities.lockCommunityChat({ communityId, chatId }, headers);
-  else await Communities.unlockCommunityChat({ communityId, chatId }, headers);
+  if (locked) await Chats.lockChat({ chatId }, headers);
+  else await Chats.unlockChat({ chatId }, headers);
   revalidateCommunity();
 }
 

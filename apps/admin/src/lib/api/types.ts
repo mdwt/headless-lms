@@ -14,7 +14,6 @@ import type {
   ListCommentsResponse,
   GetBundleResponse,
   GetCommunityAnalyticsResponse,
-  GetCommunityMessageQueueResponse,
   GetCommunityNotificationCategoriesResponse,
   GetCommunityResponse,
   GetDownloadResponse,
@@ -249,8 +248,6 @@ export type SpaceRosterEntry = SpaceRosterPage["rows"][number];
 export type SpaceMemberStatus = SpaceRosterEntry["status"];
 export type SpaceRosterCounts = SpaceRosterPage["counts"];
 
-export type MessageQueueEntry = GetCommunityMessageQueueResponse["entries"][number];
-
 export interface QueuePerson {
   firstName: string | null;
   lastName: string | null;
@@ -269,13 +266,22 @@ export interface QueueEntry {
   flags: string[];
 }
 
+export interface FlaggedMessage {
+  id: string;
+  chat: { id: string; kind: "direct" | "group"; locked: boolean; participants: number };
+  sender: QueuePerson;
+  body: string;
+  createdAt: string;
+  flags: string[];
+}
+
 export interface CommunityModeration {
   pending: QueueEntry[];
   flaggedPosts: QueueEntry[];
   flaggedComments: QueueEntry[];
   totals: { pending: number; flaggedPosts: number; flaggedComments: number };
   limit: number;
-  messages: MessageQueueEntry[];
+  messages: FlaggedMessage[];
 }
 
 // --- auth / session (not part of the resource API) -------------------------
