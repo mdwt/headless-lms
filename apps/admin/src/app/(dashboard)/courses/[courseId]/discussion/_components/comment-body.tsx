@@ -1,6 +1,6 @@
 import { Flag } from "lucide-react";
 
-import type { CommentListItem } from "@/lib/api/types";
+import type { CommentFlag, CommentView } from "@/lib/api/types";
 import { Badge } from "@/components/ui/badge";
 import { NameAvatar } from "@/components/ui/avatar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -8,7 +8,7 @@ import { fullName, relativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const STATUS: Record<
-  CommentListItem["status"],
+  CommentView["status"],
   { label: string; variant: "success" | "warning" | "neutral" }
 > = {
   published: { label: "Published", variant: "success" },
@@ -22,11 +22,12 @@ export function CommentBody({
   comment,
   replies,
 }: {
-  comment: CommentListItem;
-  replies: CommentListItem[];
+  comment: CommentView;
+  replies: CommentView[];
 }) {
   const removed = comment.status === "removed";
   const status = STATUS[comment.status];
+  const flags = comment.flags ?? [];
 
   return (
     <>
@@ -40,9 +41,9 @@ export function CommentBody({
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <Badge variant="outline">{comment.activityTitle}</Badge>
+        {comment.activity && <Badge variant="outline">{comment.activity.title}</Badge>}
         <Badge variant={status.variant}>{status.label}</Badge>
-        {comment.reports.length > 0 && <ReportsBadge reports={comment.reports} />}
+        {flags.length > 0 && <FlagsBadge flags={flags} />}
       </div>
 
       <p
@@ -61,25 +62,25 @@ export function CommentBody({
   );
 }
 
-function ReportsBadge({ reports }: { reports: CommentListItem["reports"] }) {
+function FlagsBadge({ flags }: { flags: CommentFlag[] }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <Badge variant="danger">
           <Flag />
-          {reports.length} {reports.length === 1 ? "report" : "reports"}
+          {flags.length} {flags.length === 1 ? "report" : "reports"}
         </Badge>
       </TooltipTrigger>
       <TooltipContent>
-        {reports
-          .map((r) => `${fullName(r.reporter)}${r.reason ? ` — ${r.reason}` : ""}`)
+        {flags
+          .map((flag) => `${fullName(flag.reporter)}${flag.reason ? ` — ${flag.reason}` : ""}`)
           .join(" · ")}
       </TooltipContent>
     </Tooltip>
   );
 }
 
-function Reply({ reply }: { reply: CommentListItem }) {
+function Reply({ reply }: { reply: CommentView }) {
   return (
     <div className="flex gap-2.5 rounded-card bg-muted/50s p-3">
       <NameAvatar name={fullName(reply.author)} image={reply.author.image} className="size-6" />

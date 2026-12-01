@@ -2,13 +2,13 @@
 // permissions and the optimistic transitions. Kept separate so the rules are
 // testable without a renderer, the way lib/video-tracking.ts is.
 import type {
-  ActivityComments,
+  ActivityCommentsPage,
   CommentAuthor,
   CommentsConfig,
   CommentView,
-  ReactionCounts,
-  ReactionEmoji,
 } from "@/lib/api/types";
+
+export const COMMENTS_PAGE_SIZE = 20;
 
 export type CommentsStatus = "loading" | "ready" | "error" | "off";
 
@@ -16,6 +16,8 @@ export interface CommentsPanelState {
   status: CommentsStatus;
   config: CommentsConfig | null;
   comments: CommentView[];
+  page: number;
+  total: number;
   /** Set by a failed mutation; the comments stay on screen. */
   error: string | null;
 }
@@ -24,17 +26,19 @@ export const initialCommentsState: CommentsPanelState = {
   status: "loading",
   config: null,
   comments: [],
+  page: 0,
+  total: 0,
   error: null,
 };
 
 export type CommentsAction =
   | { kind: "loading" }
-  | { kind: "loaded"; view: ActivityComments }
+  | { kind: "loaded"; view: ActivityCommentsPage }
+  | { kind: "appended"; view: ActivityCommentsPage }
   | { kind: "failed"; message: string }
   | { kind: "inserted"; comment: CommentView }
   | { kind: "replaced"; id: string; comment: CommentView }
   | { kind: "removed"; id: string; by: CommentAuthor }
-  | { kind: "reacted"; id: string; reactions: ReactionCounts; viewerReaction?: ReactionEmoji }
   /** Rollback: put back the snapshot taken before an optimistic change. */
   | { kind: "restored"; comments: CommentView[] };
 
@@ -54,11 +58,21 @@ export function commentsReducer(
     case "loading":
       return { ...state, status: "loading", error: null };
     case "loaded": {
-      const { config, comments } = action.view;
+      const { config, rows, page, total } = action.view;
       // Disabled for the course and hidden on the activity look the same to a
       // reader: the section renders nothing at all, not an empty state.
       const off = !config.enabled;
-      return { status: off ? "off" : "ready", config, comments, error: null };
+      return { status: off ? "off" : "ready", config, comments: rows, page, total, error: null };
+    }
+    case "appended": {
+      const shown = new Set(state.comments.map((c) => c.id));
+      return {
+        ...state,
+        comments: [...state.comments, ...action.view.rows.filter((c) => !shown.has(c.id))],
+        page: action.view.page,
+        total: action.view.total,
+        error: null,
+      };
     }
     case "failed":
       return {
@@ -80,15 +94,6 @@ export function commentsReducer(
           status: "removed",
           body: null,
           removedBy: action.by,
-        })),
-      };
-    case "reacted":
-      return {
-        ...state,
-        comments: mapOne(state.comments, action.id, (c) => ({
-          ...c,
-          reactions: action.reactions,
-          viewerReaction: action.viewerReaction,
         })),
       };
     case "restored":
@@ -150,6 +155,10 @@ export function permissions(
     canRemove: live && isOwn,
     canReport: open && live && !isOwn,
   };
+}
+
+export function hasMore(state: Pick<CommentsPanelState, "page" | "total">): boolean {
+  return state.page * COMMENTS_PAGE_SIZE < state.total;
 }
 
 /** Whether the composer is offered at all. */

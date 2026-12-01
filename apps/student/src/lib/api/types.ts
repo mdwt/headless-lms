@@ -17,10 +17,10 @@ export type CourseSummary = ListMemberCoursesResponse[number];
 export type Module = ListMemberModulesResponse[number];
 export type Activity = ListMemberActivitiesResponse[number];
 
-/** One activity's comments as the learner may see them. */
-export type ActivityComments = ListActivityCommentsResponse;
-export type CommentsConfig = ActivityComments["config"];
-export type CommentView = ActivityComments["comments"][number];
+/** One page of an activity's comments as the learner may see them. */
+export type ActivityCommentsPage = ListActivityCommentsResponse;
+export type CommentsConfig = ActivityCommentsPage["config"];
+export type CommentView = ActivityCommentsPage["rows"][number];
 export type CommentAuthor = CommentView["author"];
 export type ReactionEmoji = NonNullable<CommentView["viewerReaction"]>;
 export type ReactionCounts = CommentView["reactions"];

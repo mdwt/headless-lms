@@ -188,14 +188,14 @@ export function ModerationQueue({
                       icon: <X />,
                       variant: "ghost",
                       done: "Flags dismissed",
-                      run: () => moderateCommentAction(communityId, entry.id, "dismiss"),
+                      run: () => moderateCommentAction(entry.id, "dismiss"),
                     },
                     {
                       label: "Remove comment",
                       icon: <Trash2 />,
                       variant: "destructive",
                       done: "Comment removed",
-                      run: () => moderateCommentAction(communityId, entry.id, "remove"),
+                      run: () => moderateCommentAction(entry.id, "remove"),
                     },
                   ]}
                 />
