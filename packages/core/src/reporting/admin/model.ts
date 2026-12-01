@@ -1,6 +1,4 @@
 // reporting/admin — read models for the admin app. Framework-free.
-import type { OrgUserProfile } from '../../types/index.js';
-
 export type { EventAnalytics } from '../../types/index.js';
 
 export interface SpacePostCount {
@@ -71,53 +69,4 @@ export interface StudentAnalytics {
   /** Mean of the per-course progress percentages (0–100). */
   avgProgress: number;
   courses: StudentCourseProgress[];
-}
-
-export interface CommunityMember extends Pick<
-  OrgUserProfile,
-  'id' | 'firstName' | 'lastName' | 'email' | 'image'
-> {
-  team: boolean;
-  roleName: string | null;
-  opensEverySpace: boolean;
-}
-
-export interface CommunityMembersQuery {
-  page: number;
-  pageSize: number;
-  search?: string | undefined;
-  notInSpace?: string | undefined;
-}
-
-export type SpacePlacementStatus = 'requested' | 'invited' | 'active' | 'revoked';
-
-export interface SpaceRosterQuery {
-  page: number;
-  pageSize: number;
-  search?: string | undefined;
-  status?: SpacePlacementStatus | undefined;
-}
-
-export interface SpaceRosterEntry extends Pick<
-  OrgUserProfile,
-  'id' | 'firstName' | 'lastName' | 'email' | 'image'
-> {
-  placementId: string;
-  status: SpacePlacementStatus;
-  source: 'request' | 'invite' | 'manual';
-  createdAt: string;
-  updatedAt: string;
-}
-
-export type SpaceRosterRow = Omit<SpaceRosterEntry, 'firstName' | 'lastName' | 'email' | 'image'>;
-
-export interface SpaceRosterPage<T = SpaceRosterEntry> extends Page<T> {
-  counts: Record<SpacePlacementStatus, number>;
-}
-
-export interface Page<T> {
-  rows: T[];
-  total: number;
-  page: number;
-  pageSize: number;
 }

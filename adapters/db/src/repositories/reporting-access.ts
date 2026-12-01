@@ -1,6 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
 import { entitlements } from "../schema/entitlements.js";
-import { oneOf } from "./grant-covers.js";
 
 export type GrantedContentType = "course" | "download" | "community" | "event";
 
@@ -44,13 +43,4 @@ export function communityPublished(orgId: SQL, communityId: SQL): SQL {
 
 export function holdsCommunity(orgId: SQL, orgUserId: SQL, communityId: SQL): SQL {
   return sql`(${communityPublished(orgId, communityId)} and ${activeGrantCovers(orgId, orgUserId, communityId, "community")})`;
-}
-
-export function communityMember(
-  orgId: SQL,
-  orgUserId: SQL,
-  communityId: SQL,
-  readerIds: readonly string[],
-): SQL {
-  return sql`(${oneOf(orgUserId, readerIds)} or ${holdsCommunity(orgId, orgUserId, communityId)})`;
 }

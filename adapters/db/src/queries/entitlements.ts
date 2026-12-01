@@ -1,6 +1,12 @@
-import type { EntitlementsQueries, GrantsScope } from "@headless-lms/core/entitlements";
+import type {
+  CommunityPeopleScope,
+  EntitlementsQueries,
+  GrantsScope,
+} from "@headless-lms/core/entitlements";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type {
+  CommunityMemberListItem,
+  CommunityMembersQuery,
   CourseLearnersPage,
   CourseLearnersQuery,
   EnrollmentPoint,
@@ -10,12 +16,17 @@ import type {
   EventAttendee,
   EventAttendeesQuery,
   Page,
+  SpaceMemberDetail,
+  SpaceMembersPage,
+  SpaceMembersQuery,
 } from "@headless-lms/core/types";
 import type { QueryDb } from "./db.js";
 import { listEventAttendees } from "./entitlements/attendees.js";
+import { listCommunityMembers } from "./entitlements/community-members.js";
 import { listGrants, type EntitlementsQueryPorts } from "./entitlements/grants.js";
 import { listCourseLearners } from "./entitlements/learners.js";
 import { listEnrollmentSeries } from "./entitlements/series.js";
+import { getSpaceMember, listSpaceMembers } from "./entitlements/space-members.js";
 
 export type { EntitlementsQueryPorts } from "./entitlements/grants.js";
 
@@ -50,5 +61,31 @@ export class DrizzleEntitlementsQueries implements EntitlementsQueries {
     scope: QueryScope,
   ): Promise<EnrollmentPoint[]> {
     return listEnrollmentSeries(this.db, query, scope);
+  }
+
+  listCommunityMembers(
+    communityId: string,
+    query: CommunityMembersQuery,
+    scope: CommunityPeopleScope,
+  ): Promise<Page<CommunityMemberListItem>> {
+    return listCommunityMembers(this.db, this.ports, communityId, query, scope);
+  }
+
+  listSpaceMembers(
+    communityId: string,
+    spaceId: string,
+    query: SpaceMembersQuery,
+    scope: CommunityPeopleScope,
+  ): Promise<SpaceMembersPage> {
+    return listSpaceMembers(this.db, this.ports, communityId, spaceId, query, scope);
+  }
+
+  getSpaceMember(
+    communityId: string,
+    spaceId: string,
+    orgUserId: string,
+    scope: CommunityPeopleScope,
+  ): Promise<SpaceMemberDetail> {
+    return getSpaceMember(this.db, this.ports, communityId, spaceId, orgUserId, scope);
   }
 }

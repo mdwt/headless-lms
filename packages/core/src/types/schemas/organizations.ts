@@ -344,6 +344,50 @@ export const roleDetailSchema = z
   .strict();
 export type RoleDetail = z.infer<typeof roleDetailSchema>;
 
+export const rolesQuerySchema = z
+  .object({
+    grantable: z.boolean().optional(),
+  })
+  .strict();
+export type RolesQuery = z.infer<typeof rolesQuerySchema>;
+
+export const organizationDetailSchema = z
+  .object({
+    id: idSchema.describe('The id of the organization.'),
+    name: z.string().describe('The name of the organization.'),
+    slug: z
+      .string()
+      .describe('The slug of the organization: lowercase letters, digits and hyphens, unique.'),
+    createdAt: z.coerce.date().describe('When the organization was created.'),
+  })
+  .strict();
+export type OrganizationDetail = z.infer<typeof organizationDetailSchema>;
+
+export const viewerPermissionsSchema = z
+  .object({
+    orgUserId: idSchema.describe(
+      "The caller's org user id: the caller as a person in this organization.",
+    ),
+    orgRole: orgRoleRefSchema.describe("The caller's org role. Member when no other was given."),
+    isOwner: z
+      .boolean()
+      .describe(
+        'Whether the caller holds the owner role. False for an API key or an app token, whoever made it.',
+      ),
+    org: z
+      .array(permissionSchema)
+      .describe(
+        'The permissions the caller holds on the whole organization, implied ones included. For an API key or an app token, limited to what the key or the token allows.',
+      ),
+    content: z
+      .record(idSchema, z.array(permissionSchema))
+      .describe(
+        'The permissions the role the caller holds on one content item gives on that item, implied ones included, keyed by the id of the course, download, community or event. An item the caller holds no role on has no entry, whatever they hold on the whole organization. Empty when the caller holds no role on a content item.',
+      ),
+  })
+  .strict();
+export type ViewerPermissions = z.infer<typeof viewerPermissionsSchema>;
+
 export const inviteSchema = z
   .object({
     id: idSchema,

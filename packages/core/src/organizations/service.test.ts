@@ -1514,21 +1514,6 @@ describe('api keys and the organization', () => {
     ).resolves.toMatchObject({ key: 'secret' });
   });
 
-  it('offers only the roles whose every permission you hold somewhere', async () => {
-    const owner = await w.actor(s.sarah.orgUser.id);
-    await w.service.setOrgRole(s.james.orgUser.id, 'instructor', owner);
-    const james = await w.actor(s.james.orgUser.id);
-    const keys = (await w.service.listApiKeyRoles(james)).map((role) => role.key);
-    expect(keys).toContain('instructor');
-    expect(keys).toContain('member');
-    expect(keys).not.toContain('admin');
-    expect(keys).not.toContain('owner');
-    expect((await w.service.listApiKeyRoles(owner)).map((role) => role.key)).toContain('owner');
-    await expect(
-      w.service.listApiKeyRoles(await w.actor(s.oliver.orgUser.id)),
-    ).rejects.toBeInstanceOf(ForbiddenError);
-  });
-
   it("lists your keys with their role's current name", async () => {
     const owner = await w.actor(s.sarah.orgUser.id);
     await w.service.createApiKey({ name: 'CI', role: 'instructor' }, owner);
@@ -2288,20 +2273,6 @@ describe('people through organizations', () => {
       }),
     ]);
     await expect(w.service.getOrgUserProfilesByIds(ORG, [])).resolves.toEqual([]);
-  });
-
-  it('list org user ids with invited people matched by their invite email only, after everyone named', async () => {
-    const ivy = await invitedInstructor();
-    await expect(w.service.listOrgUserIds(ORG, { search: 'moore' })).resolves.toEqual([]);
-    await expect(w.service.listOrgUserIds(ORG, { search: 'ivy@' })).resolves.toEqual([
-      ivy.orgUser.id,
-    ]);
-    const sorted = await w.service.listOrgUserIds(ORG, { sort: 'firstName' });
-    expect(sorted.at(-1)).toBe(ivy.orgUser.id);
-    expect(sorted.slice(0, 2)).toEqual([s.emma.orgUser.id, s.james.orgUser.id]);
-    await expect(
-      w.service.listOrgUserIds(ORG, { status: 'invited', sort: 'firstName' }),
-    ).resolves.toEqual([ivy.orgUser.id]);
   });
 
   it('find org users by their user ids', async () => {

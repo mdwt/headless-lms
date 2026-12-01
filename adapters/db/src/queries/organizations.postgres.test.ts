@@ -2,8 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { createFileUrls } from "@headless-lms/core/assets";
-import { orgRoleSet } from "@headless-lms/core/organizations";
+import { ALL_PERMISSIONS, orgRoleSet, type RolesScope } from "@headless-lms/core/organizations";
 import {
+  organizationDetailSchema,
   personDetailSchema,
   personListItemSchema,
   roleDetailSchema,
@@ -12,7 +13,7 @@ import {
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import { genId } from "@headless-lms/core/shared/id";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
-import type { PeopleQuery, PeopleSort, PersonListItem } from "@headless-lms/core/types";
+import type { PeopleQuery, PeopleSort, Permission, PersonListItem } from "@headless-lms/core/types";
 import { runMigrations } from "../migrate.js";
 import { DrizzleAdminRepository } from "../repositories/admin.js";
 import { DrizzleOrganizationsQueries } from "./organizations.js";
@@ -27,6 +28,7 @@ describe.skipIf(!url)("organizations queries on Postgres", () => {
   const run = genId("user").slice(-8).toLowerCase();
   const emailOf = (name: string) => `${name}.${run}@example.com`;
   const scope: QueryScope = { orgId: org, viewerId: "ou_viewer" };
+  const everyRole: RolesScope = { ...scope, grantable: null };
   const coach = "role_coach";
   const people = {
     sarah: genId("orgUser"),
@@ -619,7 +621,7 @@ describe.skipIf(!url)("organizations queries on Postgres", () => {
     it("parses against the schema of each resource, with no field beyond it", async () => {
       const people = await list();
       const holders = await queries.listRoleHolders(items.cohort, { page: 1, pageSize: 20 }, scope);
-      const roles = await queries.listRoles(scope);
+      const roles = await queries.listRoles({}, everyRole);
 
       expect(people.rows).toHaveLength(8);
       for (const row of people.rows) {
@@ -714,7 +716,7 @@ describe.skipIf(!url)("organizations queries on Postgres", () => {
 
   describe("listRoles and getRole", () => {
     it("lists the deployment's roles in order, then the roles the organization added", async () => {
-      const roles = await queries.listRoles(scope);
+      const roles = await queries.listRoles({}, everyRole);
 
       expect(roles.map((role) => [role.key, role.name, role.holders])).toEqual([
         ["owner", "Owner", 1],
@@ -745,7 +747,7 @@ describe.skipIf(!url)("organizations queries on Postgres", () => {
     });
 
     it("reads one role as the list shows it", async () => {
-      const roles = await queries.listRoles(scope);
+      const roles = await queries.listRoles({}, everyRole);
 
       for (const role of roles) {
         expect(await queries.getRole(role.key, scope)).toEqual(role);
@@ -758,7 +760,11 @@ describe.skipIf(!url)("organizations queries on Postgres", () => {
       const there = { orgId: elsewhere, viewerId: "ou_viewer" };
       await expect(queries.getRole(coach, there)).rejects.toBeInstanceOf(NotFoundError);
       expect(
-        (await queries.listRoles(there)).map((role) => [role.key, role.name, role.holders]),
+        (await queries.listRoles({}, { ...there, grantable: null })).map((role) => [
+          role.key,
+          role.name,
+          role.holders,
+        ]),
       ).toEqual([
         ["owner", "Owner", 0],
         ["admin", "Admin", 0],
@@ -766,6 +772,59 @@ describe.skipIf(!url)("organizations queries on Postgres", () => {
         ["moderator", "Moderator", 0],
         ["member", "Member", 2],
       ]);
+    });
+
+    it("keeps, with the grantable filter, the roles whose every permission the caller holds", async () => {
+      const roles = await queries.listRoles({}, everyRole);
+      const grantable = async (held: Permission[]) =>
+        (await queries.listRoles({ grantable: true }, { ...scope, grantable: held })).map(
+          (role) => role.key,
+        );
+      const expected = (held: Permission[]) =>
+        roles
+          .filter((role) => role.permissions.every((permission) => held.includes(permission)))
+          .map((role) => role.key);
+      const ofCoach = roles.find((role) => role.key === coach)!.permissions;
+      const ofModerator = roles.find((role) => role.key === "moderator")!.permissions;
+
+      expect(await grantable([])).toEqual(["member"]);
+      expect(await grantable([...ALL_PERMISSIONS])).toEqual(roles.map((role) => role.key));
+      expect(await grantable(ofCoach)).toEqual(["member", coach]);
+      expect(await grantable(ofCoach.slice(1))).toEqual(["member"]);
+      for (const held of [ofModerator, [...ofCoach, ...ofModerator], ALL_PERMISSIONS.slice(1)]) {
+        expect(await grantable(held)).toEqual(expected(held));
+      }
+      expect(await grantable(ALL_PERMISSIONS.slice(1))).not.toContain("owner");
+    });
+
+    it("returns each grantable role as the unfiltered list does", async () => {
+      const roles = await queries.listRoles({}, everyRole);
+      const kept = await queries.listRoles(
+        { grantable: true },
+        { ...scope, grantable: [...ALL_PERMISSIONS] },
+      );
+
+      expect(kept).toEqual(roles);
+    });
+  });
+
+  describe("getOrganization", () => {
+    it("returns the organization of the scope and no other", async () => {
+      const here = await queries.getOrganization(scope);
+      const there = await queries.getOrganization({ orgId: elsewhere, viewerId: "ou_viewer" });
+
+      expect(organizationDetailSchema.parse(here)).toEqual(here);
+      expect(here).toMatchObject({ id: org, slug: org });
+      expect(here.createdAt).toBeInstanceOf(Date);
+      expect(Object.keys(here).sort()).toEqual(["createdAt", "id", "name", "slug"]);
+      expect(there).toMatchObject({ id: elsewhere, slug: elsewhere });
+      expect(there.name).not.toBe(here.name);
+    });
+
+    it("does not find an organization that does not exist", async () => {
+      await expect(
+        queries.getOrganization({ orgId: "org_missing", viewerId: "ou_viewer" }),
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 });

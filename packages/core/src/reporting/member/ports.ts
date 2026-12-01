@@ -6,15 +6,12 @@ import type {
   CommunityHomeSpace,
   CourseProgressView,
   CourseView,
-  DirectoryEntry,
-  DirectoryQuery,
   DownloadFile,
   DownloadView,
   EventReader,
   MemberEvent,
   MemberEventSummary,
   MemberEventsQuery,
-  MemberViewer,
   Module,
   NotificationView,
   NotificationsView,
@@ -27,8 +24,6 @@ import type { MemberActor } from '../../identity/index.js';
 import type { EventFaces } from '../events/index.js';
 
 export interface MemberReportService {
-  /** Who the caller is in the org, and the permissions they hold. */
-  viewer(actor: Actor): MemberViewer;
   listCourses(actor: Actor): Promise<CourseView[]>;
   getCourse(courseId: string, actor: Actor): Promise<CourseView>;
   listModules(courseId: string, actor: Actor): Promise<Module[]>;
@@ -42,11 +37,6 @@ export interface MemberReportService {
   getEvent(eventId: string, actor: Actor): Promise<MemberEvent>;
   listEvents(query: MemberEventsQuery, actor: Actor): Promise<Page<MemberEventSummary>>;
   eventCalendar(eventId: string, actor: Actor): Promise<string>;
-  directory(
-    communityId: string,
-    query: DirectoryQuery,
-    actor: Actor,
-  ): Promise<Page<DirectoryEntry>>;
   communityHome(communityId: string, actor: Actor): Promise<CommunityHome>;
   communitySpace(communityId: string, spaceId: string, actor: Actor): Promise<CommunityHomeSpace>;
   notifications(
@@ -66,12 +56,6 @@ export interface MemberReportService {
 }
 
 export interface MemberReportRepository {
-  directory(
-    orgId: string,
-    communityId: string,
-    query: DirectoryQuery & { people: string[] },
-    readerIds: string[],
-  ): Promise<Page<string>>;
   spaceMemberCounts(
     orgId: string,
     communityId: string,

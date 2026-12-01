@@ -111,17 +111,11 @@ const KNOWN_VIOLATIONS = {
         "DiscussionRepository.listBookmarkedPosts",
         "DiscussionRepository.listChatsForUser",
         "DiscussionRepository.listMessages",
-        "EntitlementsRepository.listSpaceMembers",
       ],
     },
     {
       issue: 55,
-      methods: [
-        "AdminReportRepository.communityMembers",
-        "AdminReportRepository.spaceRoster",
-        "MemberReportRepository.directory",
-        "MemberReportRepository.events",
-      ],
+      methods: ["MemberReportRepository.events"],
     },
   ],
   foreignSqlInRepositories: [],

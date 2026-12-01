@@ -7,7 +7,6 @@ import { runMigrations } from "../migrate.js";
 import { DrizzleEntitlementsRepository } from "./entitlements.js";
 import { DrizzleDiscussionRepository } from "./discussion.js";
 import { DrizzleContentRepository } from "./content.js";
-import { adminReportsOn } from "./testing.js";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -406,84 +405,6 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
           ],
         ],
       ]);
-    });
-  });
-
-  describe("invited people", () => {
-    it("keep their name and avatar hidden from the inviting org until they accept", async () => {
-      const reports = adminReportsOn(drizzle(pool));
-      const system = reports.organizations.systemActor(org);
-      const owner = genId("user");
-      const otherOrg = genId("organization");
-      const userId = genId("user");
-      const invited = genId("orgUser");
-      const space = genId("space");
-      await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
-      await pool.query(
-        "insert into organizations (id, name, slug, created_by) values ($1, 'Clay Club', $1, $2)",
-        [otherOrg, owner],
-      );
-      await pool.query(
-        "insert into users (id, email, first_name, last_name, external_id) values ($1, $2, 'Isla', 'Moore', $3)",
-        [userId, `isla.${org}@test`, `ext_${userId}`],
-      );
-      await pool.query("insert into org_users (org_id, id, user_id) values ($1, $2, $3)", [
-        otherOrg,
-        genId("orgUser"),
-        userId,
-      ]);
-      await pool.query(
-        "insert into org_users (org_id, id, user_id, status) values ($1, $2, $3, 'invited')",
-        [org, invited, userId],
-      );
-      await pool.query(
-        "insert into spaces (org_id, id, community_id, name, seq) values ($1, $2, $3, 'Invites', 9)",
-        [org, space, community],
-      );
-      await pool.query(
-        `insert into space_members (org_id, id, community_id, space_id, org_user_id, status, source)
-         values ($1, $2, $3, $4, $5, 'invited', 'invite')`,
-        [org, genId("spaceMember"), community, space, invited],
-      );
-      await pool.query(
-        `insert into role_assignments (org_id, id, org_user_id, role_key, content_id, content_type, assigned_by)
-         values ($1, $2, $3, 'moderator', $4, 'community', 'system')`,
-        [org, genId("roleAssignment"), invited, community],
-      );
-      await entitlementsRepo.insert(org, {
-        orgUserId: invited,
-        contentId: community,
-        bundleId: null,
-        expiresAt: null,
-        source: "manual",
-      });
-
-      const seen = async () => {
-        const [roster, members] = await Promise.all([
-          reports.admin.spaceRoster(community, space, { page: 1, pageSize: 20 }, system),
-          reports.admin.communityMembers(
-            community,
-            { page: 1, pageSize: 100, search: "moore" },
-            system,
-          ),
-        ]);
-        return {
-          roster: [roster?.rows[0]?.firstName ?? null, roster?.rows[0]?.image ?? null],
-          member: members?.rows.find((row) => row.id === invited)?.firstName ?? null,
-        };
-      };
-      expect(await seen()).toEqual({
-        roster: [null, null],
-        member: null,
-      });
-      await pool.query("update org_users set status = 'active' where org_id = $1 and id = $2", [
-        org,
-        invited,
-      ]);
-      expect(await seen()).toEqual({
-        roster: ["Isla", null],
-        member: "Isla",
-      });
     });
   });
 

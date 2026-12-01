@@ -1,6 +1,5 @@
 import type {
   Accounts,
-  ApiKeyRole,
   ApiKeys,
   AuthOrganization,
   CallerLimit,
@@ -31,7 +30,6 @@ import {
   OrganizationRuleError,
   type CreateRoleInput,
   type InviteDetails,
-  type OrgUserIdsQuery,
   type UpdateRoleInput,
   type ViewerPermissions,
 } from './members.js';
@@ -49,13 +47,7 @@ import type { Mailer } from '../shared/mailer.js';
 import { generateInviteToken, hashInviteToken } from '../shared/invite-token.js';
 import { ForbiddenError, NotFoundError } from '../shared/errors.js';
 import type { Actor, EffectivePermissions } from '../shared/actor.js';
-import type {
-  AuthHeaders,
-  IdentityService,
-  SessionAdmin,
-  UserDetails,
-  UserSort,
-} from '../identity/index.js';
+import type { AuthHeaders, IdentityService, SessionAdmin, UserDetails } from '../identity/index.js';
 import type { AssetFiles, FileUrls } from '../assets/index.js';
 import { genId, prefixId } from '../shared/id.js';
 import { levelSchema } from '../types/schemas/organizations.js';
@@ -363,14 +355,6 @@ export class OrganizationServiceImpl implements OrganizationService {
     return this.repo.findById(id);
   }
 
-  async portalIdentity(id: string): Promise<Pick<Organization, 'id' | 'name' | 'slug'>> {
-    const org = await this.repo.findById(id);
-    if (!org) {
-      throw new NotFoundError('Organization', id);
-    }
-    return { id: org.id, name: org.name, slug: org.slug };
-  }
-
   getOrgUser(orgId: string, userId: string): Promise<OrgUser | null> {
     return this.repo.findOrgUser(orgId, userId);
   }
@@ -399,15 +383,6 @@ export class OrganizationServiceImpl implements OrganizationService {
         return orgUser ? [orgUser] : [];
       }),
     );
-  }
-
-  async listOrgUserIds(orgId: string, query: OrgUserIdsQuery): Promise<string[]> {
-    const ids = query.ids ? [...new Set(query.ids)] : undefined;
-    if (ids?.length === 0) {
-      return [];
-    }
-    const orgUsers = await this.repo.findOrgUsers(orgId, { status: query.status, ids });
-    return this.orderOrgUserIds(orgId, orgUsers, query);
   }
 
   async getOrgUsersByIds(orgId: string, ids: string[]): Promise<OrgUser[]> {
@@ -601,6 +576,7 @@ export class OrganizationServiceImpl implements OrganizationService {
     const role = actor.permissions.roleOn();
     if (actor.permissions instanceof ResolvedPermissions) {
       return {
+        orgUserId: actor.id,
         orgRole: { key: role.key, name: role.name },
         isOwner: actor.permissions.isOwner(),
         org: actor.permissions.orgPermissions(),
@@ -608,6 +584,7 @@ export class OrganizationServiceImpl implements OrganizationService {
       };
     }
     return {
+      orgUserId: actor.id,
       orgRole: { key: role.key, name: role.name },
       isOwner: actor.permissions.isOwner(),
       org: ALL_PERMISSIONS.filter((p) => actor.permissions.has(p)),
@@ -1493,16 +1470,6 @@ export class OrganizationServiceImpl implements OrganizationService {
     return keys.map((key) => keySummary(key, roles));
   }
 
-  async listApiKeyRoles(actor: Actor): Promise<ApiKeyRole[]> {
-    actor.permissions.require('api_keys:write');
-    const stored = await this.repo.storedRoles(actor.orgId);
-    return resolveOrgRoles(this.catalog, stored)
-      .filter((role) =>
-        role.permissions.every((permission) => actor.permissions.anywhere(permission)),
-      )
-      .map((role) => ({ key: role.key, name: role.name, description: role.description }));
-  }
-
   async createApiKey(input: CreateApiKeyInput, actor: Actor): Promise<CreatedApiKey> {
     actor.permissions.require('api_keys:write');
     if (actor.permissions.isToken()) {
@@ -1932,53 +1899,6 @@ export class OrganizationServiceImpl implements OrganizationService {
         imageAssetId: user?.imageAssetId ?? null,
       };
     });
-  }
-
-  private async orderOrgUserIds(
-    orgId: string,
-    orgUsers: readonly OrgUserRef[],
-    query: { search?: string | undefined; sort?: UserSort | undefined },
-  ): Promise<string[]> {
-    const search = query.search?.trim();
-    if (!search && !query.sort) {
-      return orgUsers.map((orgUser) => orgUser.id);
-    }
-    const active = orgUsers.filter((orgUser) => orgUser.status === 'active');
-    const invited = orgUsers.filter((orgUser) => orgUser.status === 'invited');
-    const orgUserOf = new Map(active.map((orgUser) => [orgUser.userId, orgUser.id]));
-    const [named, inviteOf] = await Promise.all([
-      active.length > 0
-        ? this.people.listUserIds({
-            ids: active.map((orgUser) => orgUser.userId),
-            search,
-            sort: query.sort,
-          })
-        : Promise.resolve([]),
-      this.invitesOf(orgId, invited),
-    ]);
-    const needle = search?.toLowerCase();
-    const rest = invited
-      .map((orgUser) => ({ id: orgUser.id, email: inviteOf.get(orgUser.id)?.email ?? null }))
-      .filter((row) => !needle || (row.email?.toLowerCase().includes(needle) ?? false));
-    if (query.sort) {
-      const direction = query.sort.startsWith('-') ? -1 : 1;
-      rest.sort((a, b) =>
-        a.email === b.email
-          ? a.id.localeCompare(b.id)
-          : a.email === null
-            ? 1
-            : b.email === null
-              ? -1
-              : direction * a.email.localeCompare(b.email),
-      );
-    }
-    return [
-      ...named.flatMap((userId) => {
-        const id = orgUserOf.get(userId);
-        return id ? [id] : [];
-      }),
-      ...rest.map((row) => row.id),
-    ];
   }
 
   private roleMap(stored: readonly StoredOrgRole[]): Map<string, OrgRole> {

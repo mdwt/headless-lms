@@ -10,7 +10,6 @@ import type {
   Entitlement,
   GrantEntitlementInput,
   GrantSource,
-  Page,
   SpaceMember,
 } from './model.js';
 import type {
@@ -755,27 +754,6 @@ export class EntitlementsServiceImpl implements EntitlementsService {
       actorId: actor.id,
     });
     return updated;
-  }
-
-  async listSpaceMembers(
-    communityId: string,
-    spaceId: string,
-    query: { page: number; pageSize: number },
-    actor: Actor,
-  ): Promise<Page<SpaceMember>> {
-    const orgId = actor.orgId;
-    const space = await this.requireVisibleSpaceIn(actor, communityId, spaceId);
-    if (!(await this.canOpen(space, actor))) {
-      throw new NotFoundError('Space', spaceId);
-    }
-    const excluding = await this.everySpaceOpeners(orgId, space.communityId);
-    return this.repo.listSpaceMembers(orgId, spaceId, {
-      ...query,
-      excluding,
-      ...(actor.permissions.has('communities:moderate', space.communityId)
-        ? {}
-        : { statuses: ['active'] }),
-    });
   }
 
   async expireDueGrants(now: Date): Promise<void> {

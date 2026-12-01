@@ -245,7 +245,6 @@ describe("tables read", () => {
     await repo.findSpaceMember("org-1", "spc_1", "ou_1");
     await repo.listSpaceMembersFor("org-1", "ou_1", "cmy_1");
     await repo.lockSpaceMember("org-1", "spc_1", "ou_1");
-    await repo.listSpaceMembers("org-1", "spc_1", { page: 1, pageSize: 20, excluding: ["ou_2"] });
     await repo
       .insertSpaceMember("org-1", {
         communityId: "cmy_1",

@@ -42,14 +42,11 @@ import type {
   CommunityHomeSpace,
   CourseProgressView,
   CourseView,
-  DirectoryEntry,
-  DirectoryQuery,
   DownloadFile,
   DownloadView,
   MemberEvent,
   MemberEventSummary,
   MemberEventsQuery,
-  MemberViewer,
   Module,
   NotificationItemView,
   NotificationView,
@@ -120,10 +117,7 @@ type MemberContent = Pick<
   | 'eventFilesFor'
 >;
 
-type MemberPeople = Pick<
-  OrganizationService,
-  'systemActor' | 'permissionsOfMany' | 'holders' | 'getOrgUserProfilesByIds' | 'listOrgUserIds'
->;
+type MemberPeople = Pick<OrganizationService, 'systemActor' | 'getOrgUserProfilesByIds'>;
 
 type Owner = 'course' | 'download' | 'community' | 'event';
 
@@ -197,16 +191,6 @@ export class MemberReportServiceImpl implements MemberReportService {
 
   private system(actor: Actor): Actor {
     return this.people.systemActor(actor.orgId);
-  }
-
-  viewer(actor: Actor): MemberViewer {
-    const role = actor.permissions.roleOn();
-    return {
-      orgUserId: actor.id,
-      orgRole: { key: role.key, name: role.name },
-      permissions: PERMISSION_KEYS.filter((p) => actor.permissions.anywhere(p)),
-      orgPermissions: PERMISSION_KEYS.filter((p) => actor.permissions.has(p)),
-    };
   }
 
   async communityNotificationSettings(
@@ -639,64 +623,6 @@ export class MemberReportServiceImpl implements MemberReportService {
       withLocation: sight !== 'public',
       now: this.now(),
     });
-  }
-
-  async directory(
-    communityId: string,
-    query: DirectoryQuery,
-    actor: Actor,
-  ): Promise<Page<DirectoryEntry>> {
-    if (!(await this.access.isCommunityMember(communityId, actor))) {
-      throw new NotFoundError('Community', communityId);
-    }
-    const orgId = actor.orgId;
-    const community = await this.content.findCommunity(communityId, this.system(actor));
-    if (!community) {
-      throw new NotFoundError('Community', communityId);
-    }
-    const search = query.search?.trim().toLowerCase();
-    const [readers, ordered] = await Promise.all([
-      this.people.holders(orgId, 'communities:read', communityId),
-      this.people.listOrgUserIds(orgId, { search, sort: 'displayName' }),
-    ]);
-    const searched = search ? await peopleById(this.people, orgId, ordered) : undefined;
-    const people = searched
-      ? ordered.filter((id) => shownName(searched.get(id))?.toLowerCase().includes(search!))
-      : ordered;
-    const page = await this.repo.directory(
-      orgId,
-      communityId,
-      { page: query.page, pageSize: query.pageSize, people },
-      readers,
-    );
-    const [permissions, persons] = await Promise.all([
-      this.people.permissionsOfMany(orgId, page.rows),
-      searched ?? peopleById(this.people, orgId, page.rows),
-    ]);
-    return {
-      ...page,
-      rows: page.rows.map((orgUserId) => {
-        const person = persons.get(orgUserId);
-        const imageAssetId = orgImageAssetId(orgId, person);
-        const held = permissions.get(orgUserId);
-        const item = held?.roleOn(communityId);
-        const org = held?.roleOn();
-        return {
-          orgUserId,
-          displayName: shownName(person),
-          headline: person?.headline ?? null,
-          bio: person?.bio ?? null,
-          imageAssetId,
-          imageUrl: imageAssetId ? this.fileUrls.publicImage(orgId, orgUserId, imageAssetId) : null,
-          team: (item?.team ?? false) || (org?.team ?? false),
-          roleName: item?.team ? item.name : org?.team ? org.name : null,
-          opensEverySpace:
-            (held?.has('communities:read', communityId) ||
-              held?.has('communities:moderate', communityId)) ??
-            false,
-        };
-      }),
-    };
   }
 
   async communityHome(communityId: string, actor: Actor): Promise<CommunityHome> {

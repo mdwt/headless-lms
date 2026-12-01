@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, gt, sql, type SQL } from "drizzle-orm";
 import type { DbExecutor } from "../client.js";
 import type {
   AccessFacts,
@@ -10,14 +10,12 @@ import type {
   GrantTarget,
   InsertGrantInput,
   InsertSpaceMemberInput,
-  SpaceMembersQuery,
 } from "@headless-lms/core/entitlements";
 import type { CommunityWithBundles } from "@headless-lms/core/content";
 import type {
   Entitlement,
   EntitlementStatus,
   Logger,
-  Page,
   SpaceMember,
   SpaceMemberStatus,
 } from "@headless-lms/core/types";
@@ -338,33 +336,6 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
       .for("update")
       .limit(1);
     return row ? toSpaceMember(row) : null;
-  }
-
-  async listSpaceMembers(
-    orgId: string,
-    spaceId: string,
-    query: SpaceMembersQuery,
-  ): Promise<Page<SpaceMember>> {
-    const where = and(
-      eq(spaceMembers.orgId, orgId),
-      eq(spaceMembers.spaceId, spaceId),
-      query.statuses ? inArray(spaceMembers.status, query.statuses) : undefined,
-      query.excluding?.length
-        ? sql`not ${oneOf(sql`${spaceMembers.orgUserId}`, query.excluding)}`
-        : undefined,
-    );
-    const rows = await this.db
-      .select()
-      .from(spaceMembers)
-      .where(where)
-      .orderBy(asc(spaceMembers.createdAt), asc(spaceMembers.id))
-      .limit(query.pageSize)
-      .offset((query.page - 1) * query.pageSize);
-    const [{ total } = { total: 0 }] = await this.db
-      .select({ total: sql<number>`cast(count(*) as int)` })
-      .from(spaceMembers)
-      .where(where);
-    return { rows: rows.map(toSpaceMember), total, page: query.page, pageSize: query.pageSize };
   }
 
   async insertSpaceMember(orgId: string, input: InsertSpaceMemberInput): Promise<SpaceMember> {

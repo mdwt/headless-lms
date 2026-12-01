@@ -223,41 +223,4 @@ describe.skipIf(!url)("people through organizations on Postgres", () => {
     const found = await organizations.getOrgUserProfilesByIds(orgs.a, ids);
     expect(found.map((person) => person.firstName)).toEqual(["Zoe", "Adam"]);
   });
-
-  it("list org user ids by search and name, invited people matching their invite email only and sorting last", async () => {
-    const { adam, zoe, owner_a: owner, isla_a: isla } = people;
-    const list = (query: Parameters<typeof organizations.listOrgUserIds>[1]) =>
-      organizations.listOrgUserIds(orgs.a, query);
-    await expect(list({ sort: "firstName" })).resolves.toEqual([
-      adam!.orgUserId,
-      owner!.orgUserId,
-      zoe!.orgUserId,
-      isla!.orgUserId,
-    ]);
-    await expect(list({ sort: "-firstName" })).resolves.toEqual([
-      zoe!.orgUserId,
-      owner!.orgUserId,
-      adam!.orgUserId,
-      isla!.orgUserId,
-    ]);
-    await expect(list({ sort: "lastName" })).resolves.toEqual([
-      zoe!.orgUserId,
-      owner!.orgUserId,
-      adam!.orgUserId,
-      isla!.orgUserId,
-    ]);
-    await expect(list({ search: "moore" })).resolves.toEqual([]);
-    await expect(list({ search: "Isla M" })).resolves.toEqual([]);
-    await expect(list({ search: `isla.${run}` })).resolves.toEqual([isla!.orgUserId]);
-    await expect(list({ search: "zeta" })).resolves.toEqual([adam!.orgUserId]);
-    await expect(list({ search: `.${run}@`, sort: "email", status: "active" })).resolves.toEqual([
-      adam!.orgUserId,
-      owner!.orgUserId,
-      zoe!.orgUserId,
-    ]);
-    await expect(
-      list({ ids: [zoe!.orgUserId, adam!.orgUserId, people.isla!.orgUserId], sort: "firstName" }),
-    ).resolves.toEqual([adam!.orgUserId, zoe!.orgUserId]);
-    await expect(list({ ids: [] })).resolves.toEqual([]);
-  });
 });

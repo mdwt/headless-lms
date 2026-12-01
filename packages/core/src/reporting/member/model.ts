@@ -24,34 +24,6 @@ export type {
 
 /** Per-course progress for the student surface. Derived on read against the
  *  current published structure — never stored. */
-export interface DirectoryRow {
-  orgUserId: string;
-  displayName: string | null;
-  headline: string | null;
-  bio: string | null;
-  imageAssetId: string | null;
-}
-
-export interface DirectoryQuery {
-  page: number;
-  pageSize: number;
-  search?: string;
-}
-
-export interface DirectoryEntry extends DirectoryRow {
-  imageUrl: string | null;
-  team: boolean;
-  roleName: string | null;
-  opensEverySpace: boolean;
-}
-
-export interface MemberViewer {
-  orgUserId: string;
-  orgRole: { key: string; name: string };
-  permissions: Permission[];
-  orgPermissions: Permission[];
-}
-
 export interface CommunityViewer {
   permissions: Permission[];
   opensEverySpace: boolean;

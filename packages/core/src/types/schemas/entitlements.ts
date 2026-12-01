@@ -283,3 +283,146 @@ export const spaceMemberSchema = z
   })
   .strict();
 export type SpaceMember = z.output<typeof spaceMemberSchema>;
+
+const communityPersonFields = {
+  orgUserId: idSchema.describe('The org user id: the person in this organization.'),
+  firstName: z.string().nullable().describe('Null for an invited person and when not set.'),
+  lastName: z.string().nullable().describe('Null for an invited person and when not set.'),
+  displayName: z
+    .string()
+    .nullable()
+    .describe(
+      'The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.',
+    ),
+  headline: z
+    .string()
+    .nullable()
+    .describe('The headline on their profile. Null for an invited person and when not set.'),
+  bio: z
+    .string()
+    .nullable()
+    .describe('The bio on their profile. Null for an invited person and when not set.'),
+  image: z
+    .string()
+    .nullable()
+    .describe(
+      'The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.',
+    ),
+  email: z
+    .string()
+    .nullable()
+    .describe(
+      "The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
+    ),
+  team: z
+    .boolean()
+    .describe(
+      'Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.',
+    ),
+  roleName: z
+    .string()
+    .nullable()
+    .describe('The name of the role that makes them team in the community. Null when not team.'),
+};
+
+export const communityMemberListItemSchema = z
+  .object({
+    ...communityPersonFields,
+    opensEverySpace: z
+      .boolean()
+      .describe(
+        'Whether the person opens every space of the community, and so holds no place in its spaces: they hold `communities:read` on it, or hold `communities:moderate` on it and an active grant opens it to them.',
+      ),
+  })
+  .strict();
+export type CommunityMemberListItem = z.infer<typeof communityMemberListItemSchema>;
+
+export const communityMemberSortSchema = z.enum([
+  'name',
+  '-name',
+  'firstName',
+  '-firstName',
+  'lastName',
+  '-lastName',
+]);
+export type CommunityMemberSort = z.infer<typeof communityMemberSortSchema>;
+
+export const communityMembersQuerySchema = z
+  .object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    search: z.string().optional(),
+    sort: communityMemberSortSchema.optional(),
+    team: z.boolean().optional(),
+    notInSpace: idSchema.optional(),
+    excluding: z.array(idSchema).optional(),
+  })
+  .strict();
+export type CommunityMembersQuery = z.infer<typeof communityMembersQuerySchema>;
+
+export const spaceMemberListItemSchema = z
+  .object({
+    id: idSchema.describe("The id of the placement: the person's place in the space."),
+    ...communityPersonFields,
+    status: spaceMemberStatusSchema.describe(
+      '`requested`: the person asked to join and awaits a decision. `invited`: they were invited and have not answered. `active`: they are a member of the space. `revoked`: the placement was removed, declined, refused or left.',
+    ),
+    source: spaceMemberSourceSchema.describe(
+      'How the placement was made: `request` by the person asking to join, `invite` by an invitation, `manual` by a moderator placing them.',
+    ),
+    createdAt: z.coerce.date().describe('When the placement was made.'),
+    updatedAt: z.coerce
+      .date()
+      .describe(
+        'When the placement last changed, such as when a request was approved or a member was removed.',
+      ),
+  })
+  .strict();
+export type SpaceMemberListItem = z.infer<typeof spaceMemberListItemSchema>;
+
+export const spaceMemberDetailSchema = spaceMemberListItemSchema;
+export type SpaceMemberDetail = z.infer<typeof spaceMemberDetailSchema>;
+
+export const spaceMemberSortSchema = z.enum([
+  'createdAt',
+  '-createdAt',
+  'updatedAt',
+  '-updatedAt',
+  'name',
+  '-name',
+]);
+export type SpaceMemberSort = z.infer<typeof spaceMemberSortSchema>;
+
+export const spaceMembersQuerySchema = z
+  .object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    search: z.string().optional(),
+    sort: spaceMemberSortSchema.optional(),
+    status: spaceMemberStatusSchema.optional(),
+  })
+  .strict();
+export type SpaceMembersQuery = z.infer<typeof spaceMembersQuerySchema>;
+
+export const spaceMemberCountsSchema = z
+  .object({
+    requested: z.number().int(),
+    invited: z.number().int(),
+    active: z.number().int(),
+    revoked: z.number().int(),
+  })
+  .strict();
+export type SpaceMemberCounts = z.infer<typeof spaceMemberCountsSchema>;
+
+export const spaceMembersPageSchema = z
+  .object({
+    rows: z.array(spaceMemberListItemSchema),
+    total: z.number().int(),
+    page: z.number().int(),
+    pageSize: z.number().int(),
+    counts: spaceMemberCountsSchema.describe(
+      'Placements per status among those the caller may see and the search matches, whatever `status` is. A caller without `communities:moderate` on the community sees active placements only, so the other three are 0.',
+    ),
+  })
+  .strict();
+export type SpaceMembersPage = z.infer<typeof spaceMembersPageSchema>;

@@ -98,7 +98,6 @@ function build(world: World = {}) {
   const event = world.event === undefined ? EVENT : world.event;
   const attendees = world.attendees ?? ATTENDEES;
   const repo: MemberReportRepository = {
-    directory: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
     spaceMemberCounts: async () => ({}),
     eventFaces: vi.fn(async (_o: string, ids: string[], limit: number) =>
       Object.fromEntries(
@@ -135,11 +134,8 @@ function build(world: World = {}) {
     } as never,
     people: {
       systemActor: () => SYSTEM,
-      holders: async () => [],
-      permissionsOfMany: async () => new Map(),
       getOrgUserProfilesByIds: async (_orgId: string, ids: string[]) =>
         ids.flatMap((id) => (id === 'ou_james' ? [JAMES] : [])),
-      listOrgUserIds: async () => [],
     },
     notifications: {} as never,
     titles: {} as never,
