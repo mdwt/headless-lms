@@ -15,6 +15,7 @@
     "updateSpace",
     "deleteSpace",
     "setSpaceTopics",
+    "setSpaceSubscription",
     "addSpaceLink",
     "removeSpaceLink",
     "reorderSpaceLinks",
@@ -29,7 +30,6 @@
     "acceptSpaceInvite",
     "refuseSpaceInvite",
     "leaveSpace",
-    "setSpaceSubscription",
     "listFlags"
   ]
 }
