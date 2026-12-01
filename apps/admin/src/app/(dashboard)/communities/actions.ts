@@ -77,8 +77,13 @@ export async function deleteCommunityAction(communityId: string): Promise<Refusa
   });
 }
 
-export async function deleteCommunityAndRedirectAction(communityId: string): Promise<void> {
-  await Communities.deleteCommunity({ communityId }, await authHeaders());
+export async function deleteCommunityAndRedirectAction(
+  communityId: string,
+): Promise<Refusal | null> {
+  const refusal = await refusable(async () => {
+    await Communities.deleteCommunity({ communityId }, await authHeaders());
+  });
+  if (refusal) return refusal;
   revalidatePath("/communities");
   redirect("/communities");
 }
@@ -147,8 +152,11 @@ export async function updateSpaceAction(
 export async function deleteSpaceAndRedirectAction(
   communityId: string,
   spaceId: string,
-): Promise<void> {
-  await Communities.deleteSpace({ spaceId }, await authHeaders());
+): Promise<Refusal | null> {
+  const refusal = await refusable(async () => {
+    await Communities.deleteSpace({ spaceId }, await authHeaders());
+  });
+  if (refusal) return refusal;
   revalidateCommunity();
   redirect(`/communities/${communityId}/spaces`);
 }

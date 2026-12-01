@@ -93,8 +93,11 @@ export async function deleteDownloadAction(downloadId: string): Promise<Refusal 
  * into the error boundary. `redirect()` short-circuits that re-render
  * entirely, so the client never re-renders the dead route.
  */
-export async function deleteDownloadAndRedirectAction(downloadId: string): Promise<void> {
-  await Content.deleteDownload({ downloadId }, await authHeaders());
+export async function deleteDownloadAndRedirectAction(downloadId: string): Promise<Refusal | null> {
+  const refusal = await refusable(async () => {
+    await Content.deleteDownload({ downloadId }, await authHeaders());
+  });
+  if (refusal) return refusal;
   revalidatePath("/downloads");
   redirect("/downloads");
 }

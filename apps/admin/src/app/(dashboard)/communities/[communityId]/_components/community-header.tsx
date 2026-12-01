@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "@/components/ui/link";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { Bell, ChevronLeft, MoreHorizontal, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -61,9 +61,14 @@ export function CommunityHeader({
   function onDelete() {
     startTransition(async () => {
       try {
-        await deleteCommunityAndRedirectAction(id);
+        const refusal = await deleteCommunityAndRedirectAction(id);
+        if (refusal) {
+          toast.error("Couldn't delete community", { description: refusal.refused });
+          setConfirmingDelete(false);
+        }
       } catch (e) {
-        toast.error("Couldn't delete community", { description: (e as Error).message });
+        unstable_rethrow(e);
+        toast.error("Couldn't delete community", { description: UNREACHABLE });
         setConfirmingDelete(false);
       }
     });

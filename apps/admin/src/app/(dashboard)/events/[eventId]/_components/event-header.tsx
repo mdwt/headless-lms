@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "@/components/ui/link";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { toast } from "sonner";
 
@@ -95,9 +95,14 @@ export function EventHeader({
   function onDelete() {
     startTransition(async () => {
       try {
-        await deleteEventAndRedirectAction(event.id);
+        const refusal = await deleteEventAndRedirectAction(event.id);
+        if (refusal) {
+          toast.error("Couldn't delete event", { description: refusal.refused });
+          setConfirming(null);
+        }
       } catch (e) {
-        toast.error("Couldn't delete event", { description: (e as Error).message });
+        unstable_rethrow(e);
+        toast.error("Couldn't delete event", { description: UNREACHABLE });
         setConfirming(null);
       }
     });

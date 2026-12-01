@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "@/components/ui/link";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { toast } from "sonner";
 
@@ -50,9 +50,14 @@ export function DownloadHeader({ download }: { download: DownloadDetail }) {
       try {
         // Redirects from inside the action — the client never re-renders this
         // (now-deleted) route, so there's no client-side push here.
-        await deleteDownloadAndRedirectAction(download.id);
+        const refusal = await deleteDownloadAndRedirectAction(download.id);
+        if (refusal) {
+          toast.error("Couldn't delete download", { description: refusal.refused });
+          setConfirmingDelete(false);
+        }
       } catch (e) {
-        toast.error("Couldn't delete download", { description: (e as Error).message });
+        unstable_rethrow(e);
+        toast.error("Couldn't delete download", { description: UNREACHABLE });
         setConfirmingDelete(false);
       }
     });

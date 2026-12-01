@@ -85,8 +85,11 @@ export async function deleteEventAction(eventId: string): Promise<Refusal | null
   });
 }
 
-export async function deleteEventAndRedirectAction(eventId: string): Promise<void> {
-  await Events.deleteEvent({ eventId }, await authHeaders());
+export async function deleteEventAndRedirectAction(eventId: string): Promise<Refusal | null> {
+  const refusal = await refusable(async () => {
+    await Events.deleteEvent({ eventId }, await authHeaders());
+  });
+  if (refusal) return refusal;
   revalidatePath("/events");
   redirect("/events");
 }
