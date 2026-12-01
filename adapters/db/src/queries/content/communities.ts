@@ -42,7 +42,7 @@ interface CommunitiesFilter extends Omit<CommunitiesQuery, "page" | "pageSize"> 
 }
 
 const SORT_COLUMNS = {
-  title: sql`m.title`,
+  title: sql`lower(m.title)`,
   slug: sql`m.slug`,
   status: sql`m.status`,
   createdAt: sql`m.created_at`,

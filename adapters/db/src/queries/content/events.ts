@@ -81,7 +81,7 @@ interface EventsFilter extends Omit<EventsQuery, "page" | "pageSize"> {
 
 function orderingOf(sort: EventSort | undefined): SQL {
   const direction = sort?.startsWith("-") ? sql`desc` : sql`asc`;
-  const column = sort?.replace(/^-/, "") === "title" ? sql`m.title` : sql`m.starts_at`;
+  const column = sort?.replace(/^-/, "") === "title" ? sql`lower(m.title)` : sql`m.starts_at`;
   return sql`${column} ${direction}, m.id ${direction}`;
 }
 

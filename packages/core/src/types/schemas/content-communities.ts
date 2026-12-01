@@ -97,7 +97,7 @@ export const spaceListItemSchema = spaceSchema
     links: z
       .array(spaceLinkViewSchema)
       .describe(
-        'The linked courses, downloads and communities, in order. A link to an unpublished item is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked',
+        'The linked courses, downloads, communities and events, in order. A link to an item that is not published (a draft, or a canceled event) is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked',
       ),
     memberCount: z
       .number()

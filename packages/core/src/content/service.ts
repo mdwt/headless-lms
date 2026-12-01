@@ -186,27 +186,6 @@ export class ContentService
     }
   }
 
-  private visibleIds(
-    actor: Actor,
-    permissions: readonly Permission[],
-    what: string,
-  ): string[] | undefined {
-    const wheres = permissions.map((permission) => actor.permissions.where(permission));
-    if (wheres.some((where) => where.org)) {
-      return undefined;
-    }
-    const ids = [...new Set(wheres.flatMap((where) => where.content))];
-    if (ids.length === 0) {
-      this.logger.warn('content list refused', {
-        orgId: actor.orgId,
-        actorId: actor.id,
-        permission: permissions.join(' or '),
-      });
-      throw new ForbiddenError(`You cannot see ${what}`);
-    }
-    return ids;
-  }
-
   private syncThumbnail(item: WithThumbnail): Promise<void> {
     return this.files.syncPublicImages(
       item.orgId,

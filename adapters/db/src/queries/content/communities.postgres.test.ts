@@ -251,7 +251,7 @@ describe.skipIf(!url)("community and space queries on Postgres", () => {
     await community(org, communities.autumn, "Autumn cohort", "draft", "2026-02-01T09:00:00Z", {
       thumbnail: images.draft,
     });
-    await community(org, communities.alumni, "Alumni", "published", "2026-03-01T09:00:00Z");
+    await community(org, communities.alumni, "alumni", "published", "2026-03-01T09:00:00Z");
     await pool.query("insert into content_items (org_id, id, type) values ($1, $2, 'community')", [
       elsewhere,
       foreign,
@@ -342,7 +342,7 @@ describe.skipIf(!url)("community and space queries on Postgres", () => {
       const page = await list(reader);
 
       expect(page.total).toBe(3);
-      expect(titles(page.rows)).toEqual(["Alumni", "Autumn cohort", "Spring cohort"]);
+      expect(titles(page.rows)).toEqual(["alumni", "Autumn cohort", "Spring cohort"]);
       for (const row of page.rows) {
         expect(communityListItemSchema.parse(row)).toEqual(row);
       }
@@ -408,7 +408,7 @@ describe.skipIf(!url)("community and space queries on Postgres", () => {
       ]);
       expect(titles((await list(reader, { search: "practice" })).rows)).toEqual(["Spring cohort"]);
       expect(titles((await list(reader, { sort: "title" })).rows)).toEqual([
-        "Alumni",
+        "alumni",
         "Autumn cohort",
         "Spring cohort",
       ]);

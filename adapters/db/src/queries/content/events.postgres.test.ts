@@ -228,7 +228,7 @@ describe.skipIf(!url)("event queries on Postgres", () => {
       thumbnail: files.draftCover,
     });
     await event(org, events.canceled, {
-      title: "Book club",
+      title: "book club",
       status: "canceled",
       startsAt: "2099-07-01T09:00:00Z",
       endsAt: "2099-07-01T10:00:00Z",
@@ -305,7 +305,7 @@ describe.skipIf(!url)("event queries on Postgres", () => {
         "Office hours",
         "Conversation practice",
         "Grammar workshop",
-        "Book club",
+        "book club",
         "Autumn meetup",
       ]);
       for (const row of page.rows) {
@@ -373,7 +373,7 @@ describe.skipIf(!url)("event queries on Postgres", () => {
         "Welcome call",
         "Office hours",
         "Conversation practice",
-        "Book club",
+        "book club",
       ]);
       expect(emma.rows.find((row) => row.id === events.talk)).toMatchObject({
         attending: true,
@@ -423,7 +423,7 @@ describe.skipIf(!url)("event queries on Postgres", () => {
 
     it("filters by search, status, range, when and attending", async () => {
       expect(titles((await list(reader, { search: "CALL" })).rows)).toEqual(["Welcome call"]);
-      expect(titles((await list(reader, { status: "canceled" })).rows)).toEqual(["Book club"]);
+      expect(titles((await list(reader, { status: "canceled" })).rows)).toEqual(["book club"]);
       expect(titles((await list(member(people.oliver), { status: "draft" })).rows)).toEqual([]);
       expect(
         titles(
@@ -442,12 +442,12 @@ describe.skipIf(!url)("event queries on Postgres", () => {
       expect(titles((await list(reader, { when: "upcoming" })).rows)).toEqual([
         "Conversation practice",
         "Grammar workshop",
-        "Book club",
+        "book club",
         "Autumn meetup",
       ]);
       expect(titles((await list(member(people.emma), { attending: true })).rows)).toEqual([
         "Conversation practice",
-        "Book club",
+        "book club",
       ]);
       expect(titles((await list(member(people.emma), { attending: false })).rows)).toEqual([
         "Welcome call",
@@ -458,7 +458,7 @@ describe.skipIf(!url)("event queries on Postgres", () => {
     it("sorts by start or title in either direction and pages with the total", async () => {
       expect(titles((await list(reader, { sort: "title" })).rows)).toEqual([
         "Autumn meetup",
-        "Book club",
+        "book club",
         "Conversation practice",
         "Grammar workshop",
         "Office hours",
@@ -469,7 +469,7 @@ describe.skipIf(!url)("event queries on Postgres", () => {
 
       const second = await list(reader, { page: 2, pageSize: 4 });
       expect(second).toMatchObject({ total: 6, page: 2, pageSize: 4 });
-      expect(titles(second.rows)).toEqual(["Book club", "Autumn meetup"]);
+      expect(titles(second.rows)).toEqual(["book club", "Autumn meetup"]);
       const beyond = await list(reader, { page: 5, pageSize: 4 });
       expect(beyond).toMatchObject({ total: 6, rows: [] });
     });
