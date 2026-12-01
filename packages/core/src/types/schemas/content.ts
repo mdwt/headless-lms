@@ -707,17 +707,17 @@ export const spaceLinkSchema = z
   .strict();
 export type SpaceLink = z.output<typeof spaceLinkSchema>;
 
-export const spaceLinkViewSchema = spaceLinkSchema
+export const spaceLinkListItemSchema = spaceLinkSchema
   .extend({
     type: contentTypeSchema,
     title: z.string(),
   })
   .strict();
-export type SpaceLinkView = z.output<typeof spaceLinkViewSchema>;
+export type SpaceLinkListItem = z.output<typeof spaceLinkListItemSchema>;
 
 export const spaceAggregateSchema = spaceSchema.extend({
   topics: z.array(spaceTopicSchema),
-  links: z.array(spaceLinkViewSchema),
+  links: z.array(spaceLinkListItemSchema),
 });
 export type SpaceAggregate = z.output<typeof spaceAggregateSchema>;
 

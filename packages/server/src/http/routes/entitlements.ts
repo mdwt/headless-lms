@@ -35,7 +35,7 @@ export async function entitlementsRoutes(
       querystring: EntitlementsQuery,
       response: { 200: EntitlementsPage, ...refusals(400, 403) },
     },
-    handler: async (req) => queries.listGrants(req.query, await resolveActor(container, req)),
+    handler: async (req) => queries.listEntitlements(req.query, await resolveActor(container, req)),
   });
 
   r.route({
@@ -64,14 +64,14 @@ export async function entitlementsRoutes(
       tags: ['Entitlements'],
       summary: 'Grant a person access to content or a bundle',
       description:
-        "Requires `access:write`; 403 without it. For an event, `events:write` on the event is enough, and a person needs no permission to grant a published event to themselves, which is how a member registers. Name exactly one of `contentId` and `bundleId`. Returns the grant as it is listed by `listEntitlements`, with status 201: its status, the holder's name, email and photo, and its target. The grant is read back as `getGrant` reads it: the caller sees it with `access:read` and `people:read`, when it is their own, or with the item's people permission (`progress:read` on a course, `events:read` on an event, `communities:moderate` on a community); any other caller gets 404 after the grant is made. A bundle grant opens whatever the bundle holds, now and later. Granting again makes a revoked or expired grant active with the new expiry and emits `entitlement.created`. Granting to someone who already holds the grant sets the new expiry and emits `entitlement.updated`, and changes nothing when the expiry is the same. The grant's source is `self` when a person grants to themselves, `automation` when a workflow grants, `manual` otherwise. Registering yourself for an event (`orgUserId` is the caller): the event must be `public`, published and not started, with a place left when it has a capacity; the grant never expires. 403 when the event is `private`. 404 when the event is not published. 409 `already_registered` when the caller already attends, directly or through a bundle, `started` when it has started, `full` when no place is left. Adding someone else to an event: the event must be published and not ended, with a place left when it has a capacity. 409 `not_published`, `ended` or `full` otherwise; adding someone who already holds the grant changes nothing. Every grant to an event counts against its capacity, and a grant to a bundle that holds the event is not checked against it. 400 when the body is invalid. 404 when the content item or the person does not exist.",
+        "Requires `access:write`; 403 without it. For an event, `events:write` on the event is enough, and a person needs no permission to grant a published event to themselves, which is how a member registers. Name exactly one of `contentId` and `bundleId`. Returns the grant as it is listed by `listEntitlements`, with status 201: its status, the holder's name, email and photo, and its target. The grant is read back as `getEntitlement` reads it: the caller sees it with `access:read` and `people:read`, when it is their own, or with the item's people permission (`progress:read` on a course, `events:read` on an event, `communities:moderate` on a community); any other caller gets 404 after the grant is made. A bundle grant opens whatever the bundle holds, now and later. Granting again makes a revoked or expired grant active with the new expiry and emits `entitlement.created`. Granting to someone who already holds the grant sets the new expiry and emits `entitlement.updated`, and changes nothing when the expiry is the same. The grant's source is `self` when a person grants to themselves, `automation` when a workflow grants, `manual` otherwise. Registering yourself for an event (`orgUserId` is the caller): the event must be `public`, published and not started, with a place left when it has a capacity; the grant never expires. 403 when the event is `private`. 404 when the event is not published. 409 `already_registered` when the caller already attends, directly or through a bundle, `started` when it has started, `full` when no place is left. Adding someone else to an event: the event must be published and not ended, with a place left when it has a capacity. 409 `not_published`, `ended` or `full` otherwise; adding someone who already holds the grant changes nothing. Every grant to an event counts against its capacity, and a grant to a bundle that holds the event is not checked against it. 400 when the body is invalid. 404 when the content item or the person does not exist.",
       body: GrantEntitlement,
       response: { 201: Entitlement, ...refusals(400, 403, 404, 409) },
     },
     handler: async (req, reply) => {
       const actor = await resolveActor(container, req);
       const granted = await entitlements.grant(req.body, actor);
-      return reply.code(201).send(await queries.getGrant(granted.id, actor));
+      return reply.code(201).send(await queries.getEntitlement(granted.id, actor));
     },
   });
 
@@ -91,7 +91,7 @@ export async function entitlementsRoutes(
     handler: async (req) => {
       const actor = await resolveActor(container, req);
       const revoked = await entitlements.revoke(req.body, actor);
-      return queries.getGrant(revoked.id, actor);
+      return queries.getEntitlement(revoked.id, actor);
     },
   });
 }

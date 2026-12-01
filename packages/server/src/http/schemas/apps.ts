@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   appDescriptions,
+  appDetailSchema,
   appListItemSchema,
   appNameSchema,
   appSlugSchema,
@@ -13,10 +14,12 @@ const APP_DOMAIN = appDescriptions.domain;
 const APP_COURSES = appDescriptions.courses;
 const APP_COMMUNITY = appDescriptions.community;
 
-export const App = appListItemSchema;
+export const App = appDetailSchema;
+
+export const AppListItem = appListItemSchema;
 export type App = z.infer<typeof App>;
 
-export const AppList = z.array(App);
+export const AppList = z.array(AppListItem);
 export type AppList = z.infer<typeof AppList>;
 
 export const CreateApp = z.object({

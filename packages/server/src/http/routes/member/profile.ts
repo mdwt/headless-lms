@@ -29,7 +29,7 @@ export async function memberProfileRoutes(
       response: { 200: ProfileDetail, ...refusals(403) },
     },
     handler: async (req) =>
-      container.queries.identity.getProfile(await resolveActor(container, req)),
+      container.queries.identity.getMemberProfile(await resolveActor(container, req)),
   });
 
   r.route({
@@ -48,7 +48,7 @@ export async function memberProfileRoutes(
     handler: async (req) => {
       const member = await memberOf(req);
       await container.identity.updateProfile(req.body, member);
-      return container.queries.identity.getProfile(member);
+      return container.queries.identity.getMemberProfile(member);
     },
   });
 }

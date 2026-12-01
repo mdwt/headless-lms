@@ -17,8 +17,8 @@ import type {
 } from "@headless-lms/core/types";
 import type { QueryDb } from "./db.js";
 import {
-  getCommunityNotificationSettings,
-  getNotificationSettings,
+  getMemberCommunityNotificationSettings,
+  getMemberNotificationSettings,
 } from "./identity/notification-settings.js";
 import { toDate } from "../sql/values.js";
 
@@ -55,11 +55,11 @@ export class DrizzleIdentityQueries implements IdentityQueries {
     private readonly ports: IdentityQueryPorts,
   ) {}
 
-  listDevices(scope: QueryScope): Promise<DeviceListItem[]> {
+  listMemberDevices(scope: QueryScope): Promise<DeviceListItem[]> {
     return this.readDevices(scope);
   }
 
-  async getDevice(deviceId: string, scope: QueryScope): Promise<DeviceDetail> {
+  async getMemberDevice(deviceId: string, scope: QueryScope): Promise<DeviceDetail> {
     const [device] = await this.readDevices(scope, deviceId);
     if (!device) {
       throw new NotFoundError("Device", deviceId);
@@ -67,7 +67,7 @@ export class DrizzleIdentityQueries implements IdentityQueries {
     return device;
   }
 
-  async getProfile(scope: QueryScope): Promise<ProfileDetail> {
+  async getMemberProfile(scope: QueryScope): Promise<ProfileDetail> {
     const result = await this.db.execute<ProfileRecord>(sql`
       select ou.user_id, up.display_name, up.headline, up.bio,
         case when up.image_asset_org_id = ou.org_id then up.image_asset_id end as image_asset_id,
@@ -95,15 +95,15 @@ export class DrizzleIdentityQueries implements IdentityQueries {
     };
   }
 
-  getNotificationSettings(scope: NotificationSettingsScope): Promise<NotificationSettings> {
-    return getNotificationSettings(this.db, this.ports.notifications, scope);
+  getMemberNotificationSettings(scope: NotificationSettingsScope): Promise<NotificationSettings> {
+    return getMemberNotificationSettings(this.db, this.ports.notifications, scope);
   }
 
-  getCommunityNotificationSettings(
+  getMemberCommunityNotificationSettings(
     communityId: string,
     scope: CommunityNotificationSettingsScope,
   ): Promise<CommunityNotificationSettings> {
-    return getCommunityNotificationSettings(this.db, this.ports.notifications, communityId, scope);
+    return getMemberCommunityNotificationSettings(this.db, this.ports.notifications, communityId, scope);
   }
 
   private async readDevices(scope: QueryScope, deviceId?: string): Promise<DeviceListItem[]> {

@@ -1,9 +1,5 @@
 import { communityScope, type CommunityScope, type QueryAccess } from '../../shared/queries.js';
-import type { FlagCounts, FlaggedItem, FlagsQuery, Page } from '../../types/index.js';
-
-export interface FlagsPage extends Page<FlaggedItem> {
-  counts: FlagCounts;
-}
+import type { FlagsPage, FlagsQuery } from '../../types/index.js';
 
 export interface FlagsQueries {
   listFlags(communityId: string, query: FlagsQuery, scope: CommunityScope): Promise<FlagsPage>;

@@ -104,7 +104,7 @@ const cases: ToolCase[] = [
   {
     tool: 'list_access',
     args: { orgUserId: 'ou_9', bundleId: 'bnd_1', sort: '-contentTitle' },
-    service: 'queries.entitlements.listGrants',
+    service: 'queries.entitlements.listEntitlements',
     expected: [
       { page: 1, pageSize: 20, orgUserId: 'ou_9', bundleId: 'bnd_1', sort: '-contentTitle' },
       OWNER,
@@ -120,7 +120,7 @@ const cases: ToolCase[] = [
       OWNER,
     ],
     returns: ENTITLEMENT,
-    reads: { service: 'queries.entitlements.getGrant', expected: ['ent_1', OWNER], returns: GRANT },
+    reads: { service: 'queries.entitlements.getEntitlement', expected: ['ent_1', OWNER], returns: GRANT },
   },
   {
     tool: 'revoke_access',
@@ -129,7 +129,7 @@ const cases: ToolCase[] = [
     expected: [{ orgUserId: 'ou_9', bundleId: 'bnd_1' }, OWNER],
     returns: { ...ENTITLEMENT, status: 'revoked', revokedAt: NOW },
     reads: {
-      service: 'queries.entitlements.getGrant',
+      service: 'queries.entitlements.getEntitlement',
       expected: ['ent_1', OWNER],
       returns: { ...GRANT, status: 'revoked', revokedAt: NOW },
     },

@@ -6,7 +6,7 @@ import type {
   SubjectRef,
   Subscription,
   SubscriptionItemType,
-  SubscriptionView,
+  SubscriptionDetail,
 } from '../types/index.js';
 import type {
   ChatService,
@@ -31,7 +31,7 @@ function itemTypeOf(item: SubjectRef): SubscriptionItemType | null {
 export function activeSubscription(
   subscription: Subscription | undefined,
   at: Date,
-): SubscriptionView | null {
+): SubscriptionDetail | null {
   if (!subscription) {
     return null;
   }
@@ -118,7 +118,7 @@ export class SubscriptionServiceImpl implements SubscriptionService {
     itemType: SubscriptionItemType,
     itemIds: string[],
     at: Date,
-  ): Promise<Record<string, SubscriptionView>> {
+  ): Promise<Record<string, SubscriptionDetail>> {
     if (itemIds.length === 0) {
       return {};
     }

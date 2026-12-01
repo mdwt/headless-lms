@@ -415,7 +415,7 @@ function toItem(v: Viewer, row: NotificationRecord): NotificationListItem {
   };
 }
 
-export async function listNotifications(
+export async function listMemberNotifications(
   db: QueryDb,
   ports: AutomationsQueryPorts,
   query: NotificationsQuery,
@@ -432,7 +432,7 @@ export async function listNotifications(
   };
 }
 
-export async function getNotification(
+export async function getMemberNotification(
   db: QueryDb,
   ports: AutomationsQueryPorts,
   notificationId: string,
@@ -447,7 +447,7 @@ export async function getNotification(
   return found;
 }
 
-export async function getUnreadCounts(
+export async function getMemberNotificationUnreadCounts(
   db: QueryDb,
   ports: AutomationsQueryPorts,
   scope: NotificationsScope,

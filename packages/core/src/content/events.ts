@@ -13,7 +13,7 @@ import {
   idSchema,
   moduleSchema,
   spaceAggregateSchema,
-  spaceLinkViewSchema,
+  spaceLinkListItemSchema,
 } from '../types/schemas/index.js';
 import { defineEvent, type EventOf, type EventOfValues } from '../shared/ports.js';
 
@@ -131,7 +131,7 @@ const publicEventAssets = z.object({
 });
 
 const eventSpaceSchema = spaceAggregateSchema.extend({
-  links: z.array(spaceLinkViewSchema.partial({ type: true, title: true })),
+  links: z.array(spaceLinkListItemSchema.partial({ type: true, title: true })),
 });
 
 export const contentEvents = {

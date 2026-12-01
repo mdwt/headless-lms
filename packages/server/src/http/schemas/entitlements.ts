@@ -9,6 +9,7 @@ import type {
 import {
   contentTypeSchema,
   enrollmentPointSchema,
+  entitlementDetailSchema,
   entitlementListItemSchema,
   entitlementSortSchema,
   grantStatusSchema,
@@ -22,7 +23,7 @@ export type GrantStatus = z.infer<typeof GrantStatus>;
 export const ContentType = contentTypeSchema;
 export type ContentType = z.infer<typeof ContentType>;
 
-export const Entitlement = entitlementListItemSchema;
+export const Entitlement = entitlementDetailSchema;
 export type Entitlement = z.infer<typeof Entitlement>;
 
 export const EntitlementsQuery = ListQuery.extend({

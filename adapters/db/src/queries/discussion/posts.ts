@@ -12,7 +12,7 @@ import type { BodyParser } from "@headless-lms/core/shared/ports";
 import type {
   AssetKind,
   JsonValue,
-  MentionView,
+  MentionListItem,
   Page,
   PostAsset,
   PostDetail,
@@ -78,7 +78,7 @@ type PostRecord = Counted & {
   subscription_state: SubscriptionState | null;
   muted_until: Date | string | null;
   bookmarked: boolean;
-  mentions: MentionView[];
+  mentions: MentionListItem[];
   created_at: Date | string;
   updated_at: Date | string;
 };

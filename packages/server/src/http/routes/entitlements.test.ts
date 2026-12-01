@@ -111,12 +111,12 @@ const EVENT_ANALYTICS: EventAnalytics = {
 const calls: unknown[][] = [];
 
 const port: EntitlementsQueries = {
-  listGrants: async (query, scope) => {
-    calls.push(['listGrants', query, scope]);
+  listEntitlements: async (query, scope) => {
+    calls.push(['listEntitlements', query, scope]);
     return { rows: [GRANT], total: 1, page: query.page, pageSize: query.pageSize };
   },
-  getGrant: async (grantId) => {
-    calls.push(['getGrant', grantId]);
+  getEntitlement: async (grantId) => {
+    calls.push(['getEntitlement', grantId]);
     return { ...GRANT, id: grantId, status: 'active' };
   },
   listEventAttendees: async (eventId, query, scope) => {
@@ -238,7 +238,7 @@ describe('grant list route', () => {
       grantedAt: GRANTED.toISOString(),
       target: { type: 'course', id: 'crs_1', title: 'Spanish Basics' },
     });
-    expect(calls).toEqual([['listGrants', { page: 1, pageSize: 20 }, GRANTS_SCOPE]]);
+    expect(calls).toEqual([['listEntitlements', { page: 1, pageSize: 20 }, GRANTS_SCOPE]]);
   });
 
   it('passes every filter, the search and the sort to the query', async () => {
@@ -249,7 +249,7 @@ describe('grant list route', () => {
 
     expect(calls).toEqual([
       [
-        'listGrants',
+        'listEntitlements',
         {
           page: 2,
           pageSize: 5,
@@ -285,7 +285,7 @@ describe('grant list route', () => {
     expect(all.statusCode).toBe(403);
     expect(calls).toEqual([
       [
-        'listGrants',
+        'listEntitlements',
         { page: 1, pageSize: 20, contentId: 'crs_1' },
         { ...SCOPE, item: { id: 'crs_1', types: ['course'] } },
       ],
@@ -420,7 +420,7 @@ describe('grant and revoke routes', () => {
     expect(res.json()).toMatchObject({ id: 'ent_1', status: 'active' });
     expect(calls).toEqual([
       ['grant', { orgUserId: 'ou_james', contentId: 'evn_1', expiresAt: null }],
-      ['getGrant', 'ent_1'],
+      ['getEntitlement', 'ent_1'],
     ]);
   });
 
@@ -434,7 +434,7 @@ describe('grant and revoke routes', () => {
     expect(res.statusCode).toBe(200);
     expect(calls).toEqual([
       ['revoke', { orgUserId: 'ou_james', bundleId: 'bnd_1' }],
-      ['getGrant', 'ent_1'],
+      ['getEntitlement', 'ent_1'],
     ]);
   });
 

@@ -213,7 +213,7 @@ describe.skipIf(!url)("notification settings queries on Postgres", () => {
   });
 
   it("reads the community's categories with the caller's own settings and the spaces they can open", async () => {
-    const found = await queries.getCommunityNotificationSettings(
+    const found = await queries.getMemberCommunityNotificationSettings(
       communities.cohort,
       member(people.sarah.id),
     );
@@ -246,7 +246,7 @@ describe.skipIf(!url)("notification settings queries on Postgres", () => {
   });
 
   it("adds the moderator categories for a moderator, and every space for a reader", async () => {
-    const found = await queries.getCommunityNotificationSettings(
+    const found = await queries.getMemberCommunityNotificationSettings(
       communities.cohort,
       member(people.james.id, {
         moderator: true,
@@ -272,7 +272,7 @@ describe.skipIf(!url)("notification settings queries on Postgres", () => {
   });
 
   it("uses a stored category list, keeping only the configured channels", async () => {
-    const found = await queries.getCommunityNotificationSettings(
+    const found = await queries.getMemberCommunityNotificationSettings(
       communities.closed,
       member(people.james.id, {
         communities: { reads: { org: true, content: [] }, moderates: none },
@@ -299,18 +299,18 @@ describe.skipIf(!url)("notification settings queries on Postgres", () => {
       [communities.cohort, { ...member(people.sarah.id), orgId: elsewhere }],
     ] as const) {
       await expect(
-        queries.getCommunityNotificationSettings(communityId, scope),
+        queries.getMemberCommunityNotificationSettings(communityId, scope),
       ).rejects.toBeInstanceOf(NotFoundError);
     }
   });
 
   it("reads the organization's categories against the caller's settings outside any community", async () => {
-    const sarah = await queries.getNotificationSettings({
+    const sarah = await queries.getMemberNotificationSettings({
       orgId: org,
       viewerId: people.sarah.id,
       moderator: false,
     });
-    const james = await queries.getNotificationSettings({
+    const james = await queries.getMemberNotificationSettings({
       orgId: org,
       viewerId: people.james.id,
       moderator: false,

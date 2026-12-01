@@ -29,7 +29,7 @@ export const peopleTools: Tool[] = [
     input: EntitlementsQuery,
     output: EntitlementsPage,
     call: (input, { container, caller }) =>
-      container.queries.entitlements.listGrants(input, caller.actor),
+      container.queries.entitlements.listEntitlements(input, caller.actor),
   }),
   defineTool({
     name: 'grant_access',
@@ -43,7 +43,7 @@ export const peopleTools: Tool[] = [
     output: Entitlement,
     call: async (input, { container, caller }) => {
       const granted = await container.entitlements.grant(input, caller.actor);
-      return container.queries.entitlements.getGrant(granted.id, caller.actor);
+      return container.queries.entitlements.getEntitlement(granted.id, caller.actor);
     },
   }),
   defineTool({
@@ -58,7 +58,7 @@ export const peopleTools: Tool[] = [
     output: Entitlement,
     call: async (input, { container, caller }) => {
       const revoked = await container.entitlements.revoke(input, caller.actor);
-      return container.queries.entitlements.getGrant(revoked.id, caller.actor);
+      return container.queries.entitlements.getEntitlement(revoked.id, caller.actor);
     },
   }),
   defineTool({

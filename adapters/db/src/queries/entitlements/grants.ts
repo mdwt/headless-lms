@@ -1,7 +1,8 @@
 import { sql, type SQL } from "drizzle-orm";
-import type { GrantScope, GrantsScope } from "@headless-lms/core/entitlements";
+import type { EntitlementScope, EntitlementsScope } from "@headless-lms/core/entitlements";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type {
+  EntitlementDetail,
   EntitlementListItem,
   EntitlementSort,
   EntitlementTargetType,
@@ -99,11 +100,11 @@ function conditionsOf(query: EntitlementsQuery): SQL[] {
   return conditions;
 }
 
-export async function listGrants(
+export async function listEntitlements(
   db: QueryDb,
   ports: EntitlementsQueryPorts,
   query: EntitlementsQuery,
-  scope: GrantsScope,
+  scope: EntitlementsScope,
 ): Promise<Page<EntitlementListItem>> {
   const orgId = scope.orgId;
   const item = scope.item;
@@ -193,12 +194,12 @@ function toGrant(
   };
 }
 
-export async function getGrant(
+export async function getEntitlement(
   db: QueryDb,
   ports: EntitlementsQueryPorts,
   grantId: string,
-  scope: GrantScope,
-): Promise<EntitlementListItem> {
+  scope: EntitlementScope,
+): Promise<EntitlementDetail> {
   const orgId = scope.orgId;
   const reached = sql`(
     (i.type = 'course' and ${covers(scope.items.course, sql`e.content_id`)})

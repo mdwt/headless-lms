@@ -6,8 +6,8 @@ export { entitlementsQueryAccess } from './queries.js';
 export type {
   EnrollmentSeriesScope,
   EntitlementsQueries,
-  GrantScope,
-  GrantsScope,
+  EntitlementScope,
+  EntitlementsScope,
   ItemPeople,
   ItemPeopleReach,
 } from './queries.js';

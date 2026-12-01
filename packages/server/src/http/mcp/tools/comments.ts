@@ -2,7 +2,7 @@ import {
   CommentIdParam,
   CommentsPage,
   CommentsQuery,
-  CommentView,
+  CommentDetail,
   CreateComment,
   DiscussionActivityParam,
   PostIdParam,
@@ -36,7 +36,7 @@ export const commentTools: Tool[] = [
     idempotent: false,
     openWorld: false,
     input: CreateComment.extend(DiscussionActivityParam.shape),
-    output: CommentView,
+    output: CommentDetail,
     call: async ({ activityId, parentId, body }, { container, caller }) => {
       const commentId = await container.discussion.postComment(
         { activityId, parentId, body },
@@ -53,7 +53,7 @@ export const commentTools: Tool[] = [
     idempotent: false,
     openWorld: false,
     input: CreateComment.extend(PostIdParam.shape),
-    output: CommentView,
+    output: CommentDetail,
     call: async ({ postId, parentId, body }, { container, caller }) => {
       const commentId = await container.discussion.postComment(
         { postId, parentId, body },
@@ -70,7 +70,7 @@ export const commentTools: Tool[] = [
     idempotent: true,
     openWorld: false,
     input: CommentIdParam,
-    output: CommentView,
+    output: CommentDetail,
     call: async ({ commentId }, { container, caller }) => {
       await container.discussion.approve(commentId, caller.actor);
       return container.queries.comments.getComment(commentId, caller.actor);
@@ -84,7 +84,7 @@ export const commentTools: Tool[] = [
     idempotent: true,
     openWorld: false,
     input: CommentIdParam,
-    output: CommentView,
+    output: CommentDetail,
     call: async ({ commentId }, { container, caller }) => {
       await container.discussion.restore(commentId, caller.actor);
       return container.queries.comments.getComment(commentId, caller.actor);
@@ -98,7 +98,7 @@ export const commentTools: Tool[] = [
     idempotent: true,
     openWorld: false,
     input: CommentIdParam,
-    output: CommentView,
+    output: CommentDetail,
     call: async ({ commentId }, { container, caller }) => {
       await container.discussion.remove(commentId, caller.actor);
       return container.queries.comments.getComment(commentId, caller.actor);
@@ -112,7 +112,7 @@ export const commentTools: Tool[] = [
     idempotent: true,
     openWorld: false,
     input: ResolveCommentFlags.extend(CommentIdParam.shape),
-    output: CommentView,
+    output: CommentDetail,
     call: async ({ commentId, resolution }, { container, caller }) => {
       await container.discussion.resolveFlags(commentId, resolution, caller.actor);
       return container.queries.comments.getComment(commentId, caller.actor);

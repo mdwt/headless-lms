@@ -27,9 +27,9 @@ describe('automationsQueryAccess', () => {
     expect(Object.keys(automationsQueryAccess).sort()).toEqual(
       [
         ...entries.map(([name]) => name),
-        'listNotifications',
-        'getNotification',
-        'getUnreadCounts',
+        'listMemberNotifications',
+        'getMemberNotification',
+        'getMemberNotificationUnreadCounts',
       ].sort(),
     );
   });
@@ -79,7 +79,7 @@ describe('automationsQueryAccess', () => {
     const member = actorWith({ id: 'ou_james', orgId: 'org_acme' });
     const none = { org: false, content: [] };
 
-    expect(automationsQueryAccess.listNotifications(member, { page: 1, pageSize: 20 })).toEqual({
+    expect(automationsQueryAccess.listMemberNotifications(member, { page: 1, pageSize: 20 })).toEqual({
       orgId: 'org_acme',
       viewerId: 'ou_james',
       communities: { reads: none, moderates: none },
@@ -98,12 +98,12 @@ describe('automationsQueryAccess', () => {
       content: { cmy_1: ['communities:read', 'communities:moderate'], crs_1: ['courses:read'] },
     });
 
-    const scope = automationsQueryAccess.getUnreadCounts(moderator);
+    const scope = automationsQueryAccess.getMemberNotificationUnreadCounts(moderator);
 
     expect(scope.bundles).toBe(true);
     expect(scope.communities.reads).toEqual({ org: false, content: ['cmy_1'] });
     expect(scope.communities.moderates).toEqual({ org: false, content: ['cmy_1'] });
     expect(scope.courses.reads).toEqual({ org: false, content: ['crs_1'] });
-    expect(automationsQueryAccess.getNotification(moderator, 'ntf_1')).toEqual(scope);
+    expect(automationsQueryAccess.getMemberNotification(moderator, 'ntf_1')).toEqual(scope);
   });
 });

@@ -5,7 +5,7 @@
 // only the network calls and the request-ordering guard.
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import { Discussion } from "@headless-lms/sdk";
-import type { CommentView, ReactionEmoji } from "@/lib/api/types";
+import type { CommentListItem, ReactionEmoji } from "@/lib/api/types";
 
 import { ensureClientSdk } from "@/lib/api/client-sdk";
 import {
@@ -153,4 +153,4 @@ export function useComments(activityId: string): UseComments {
   return { ...state, loadMore, post, edit, remove, react, report };
 }
 
-export type { CommentView };
+export type { CommentListItem };

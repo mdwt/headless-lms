@@ -6,7 +6,7 @@ import { actorWith } from '@headless-lms/core/organizations';
 import type { Actor } from '@headless-lms/core/shared/actor';
 import { NotFoundError } from '@headless-lms/core/shared/errors';
 import { guardQueries } from '@headless-lms/core/shared/queries';
-import type { CommentModerationItem, CommentView } from '@headless-lms/core/types';
+import type { CommentModerationItem, CommentListItem } from '@headless-lms/core/types';
 import type { Container } from '../../app/container.js';
 import { mcpEndpoints } from '../../app/mcp-endpoints.js';
 import { registerAuth } from '../plugins/auth.js';
@@ -52,7 +52,7 @@ const JAMES = {
   team: false,
   roleName: null,
 };
-const COMMENT: CommentView = {
+const COMMENT: CommentListItem = {
   id: 'cmt_1',
   parentId: null,
   activity: { id: 'act_1', title: 'Greetings', courseId: 'crs_1', courseTitle: 'Spanish Basics' },

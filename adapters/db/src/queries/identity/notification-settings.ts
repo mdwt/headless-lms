@@ -45,7 +45,7 @@ function storedSettings(scope: QueryScope, communityId: SQL): SQL<StoredSetting[
   ), '[]'::json)`;
 }
 
-export async function getNotificationSettings(
+export async function getMemberNotificationSettings(
   db: QueryDb,
   catalog: NotificationSettingsCatalog,
   scope: NotificationSettingsScope,
@@ -73,7 +73,7 @@ export async function getNotificationSettings(
   };
 }
 
-export async function getCommunityNotificationSettings(
+export async function getMemberCommunityNotificationSettings(
   db: QueryDb,
   catalog: NotificationSettingsCatalog,
   communityId: string,

@@ -11,7 +11,8 @@ import type {
   ActivityCommentsPage,
   CommentsPage,
   CommentThreadsQuery,
-  CommentView,
+  CommentDetail,
+  CommentListItem,
   ListCommentsQuery,
   Page,
 } from '../../types/index.js';
@@ -30,9 +31,9 @@ export interface CommentsQueries {
     postId: string,
     query: CommentThreadsQuery,
     scope: CommentsScope,
-  ): Promise<Page<CommentView>>;
+  ): Promise<Page<CommentListItem>>;
   listComments(query: ListCommentsQuery, scope: CommentsScope): Promise<CommentsPage>;
-  getComment(commentId: string, scope: CommentsScope): Promise<CommentView>;
+  getComment(commentId: string, scope: CommentsScope): Promise<CommentDetail>;
 }
 
 function scopeOf(actor: Actor): CommentsScope {

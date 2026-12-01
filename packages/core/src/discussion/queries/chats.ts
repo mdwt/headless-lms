@@ -1,17 +1,14 @@
 import { communityScope, type CommunityScope, type QueryAccess } from '../../shared/queries.js';
 import type {
   ChatDetail,
-  ChatListItem,
+  ChatsPage,
   ChatStates,
-  ChatUnreadSummary,
   ChatsQuery,
   MessageDetail,
   MessageListItem,
   MessagesQuery,
   Page,
 } from '../../types/index.js';
-
-export type ChatsPage = Page<ChatListItem> & ChatUnreadSummary;
 
 export interface ChatsQueries {
   listChats(communityId: string, query: ChatsQuery, scope: CommunityScope): Promise<ChatsPage>;

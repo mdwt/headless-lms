@@ -194,9 +194,9 @@ export type AssetsPage = ListAssetsResponse;
 // --- discussion --------------------------------------------------------------
 
 export type CommentsPage = ListCommentsResponse;
-export type CommentView = CommentsPage["rows"][number];
-export type CommentFlag = CommentView["flags"][number];
-export type CommentStatus = CommentView["status"];
+export type CommentListItem = CommentsPage["rows"][number];
+export type CommentFlag = CommentListItem["flags"][number];
+export type CommentStatus = CommentListItem["status"];
 /** A course's comment settings. Not a resource of its own: they ride on the
  *  course payload, so read and write both go through course settings. */
 export type CommentSettings = NonNullable<CourseSettings["comments"]>;

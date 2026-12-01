@@ -9,7 +9,7 @@ const who = { id: 'ou_emma', orgId: 'org_acme' };
 const base = { orgId: 'org_acme', viewerId: 'ou_emma' };
 
 const entries: [string, (actor: Actor) => unknown][] = [
-  ['listGrants', (actor) => entitlementsQueryAccess.listGrants(actor, page)],
+  ['listEntitlements', (actor) => entitlementsQueryAccess.listEntitlements(actor, page)],
   [
     'listEventAttendees',
     (actor) => entitlementsQueryAccess.listEventAttendees(actor, 'evn_1', page),
@@ -37,7 +37,7 @@ const communityEntries: [string, (actor: Actor) => unknown][] = [
 describe('entitlementsQueryAccess', () => {
   it('has an entry for every query', () => {
     expect(Object.keys(entitlementsQueryAccess).sort()).toEqual(
-      [...entries, ...communityEntries, ['getGrant']].map(([name]) => name).sort(),
+      [...entries, ...communityEntries, ['getEntitlement']].map(([name]) => name).sort(),
     );
   });
 
@@ -75,7 +75,7 @@ describe('entitlementsQueryAccess', () => {
     expect(() => scopeOf(actorWith())).toThrow(ForbiddenError);
   });
 
-  describe('getGrant', () => {
+  describe('getEntitlement', () => {
     it('refuses nobody and passes what lets the caller see a grant', () => {
       const staff = actorWith({ ...who, org: ['access:read', 'people:read'] });
       const host = actorWith({
@@ -87,7 +87,7 @@ describe('entitlementsQueryAccess', () => {
         },
       });
 
-      expect(entitlementsQueryAccess.getGrant(actorWith(who), 'ent_1')).toEqual({
+      expect(entitlementsQueryAccess.getEntitlement(actorWith(who), 'ent_1')).toEqual({
         ...base,
         everyGrant: false,
         items: {
@@ -96,13 +96,13 @@ describe('entitlementsQueryAccess', () => {
           community: { org: false, content: [] },
         },
       });
-      expect(entitlementsQueryAccess.getGrant(staff, 'ent_1')).toMatchObject({
+      expect(entitlementsQueryAccess.getEntitlement(staff, 'ent_1')).toMatchObject({
         everyGrant: true,
       });
       expect(
-        entitlementsQueryAccess.getGrant(actorWith({ ...who, org: ['access:read'] }), 'ent_1'),
+        entitlementsQueryAccess.getEntitlement(actorWith({ ...who, org: ['access:read'] }), 'ent_1'),
       ).toMatchObject({ everyGrant: false });
-      expect(entitlementsQueryAccess.getGrant(host, 'ent_1')).toMatchObject({
+      expect(entitlementsQueryAccess.getEntitlement(host, 'ent_1')).toMatchObject({
         items: {
           course: { org: false, content: ['crs_1'] },
           event: { org: false, content: ['evn_1'] },
@@ -112,17 +112,17 @@ describe('entitlementsQueryAccess', () => {
     });
   });
 
-  describe('listGrants', () => {
+  describe('listEntitlements', () => {
     it('opens every grant with access:read and people:read together', () => {
       const staff = actorWith({ ...who, org: ['access:read', 'people:read'] });
 
-      expect(entitlementsQueryAccess.listGrants(staff, page)).toEqual({ ...base, item: null });
-      expect(entitlementsQueryAccess.listGrants(staff, { ...page, contentId: 'crs_1' })).toEqual({
+      expect(entitlementsQueryAccess.listEntitlements(staff, page)).toEqual({ ...base, item: null });
+      expect(entitlementsQueryAccess.listEntitlements(staff, { ...page, contentId: 'crs_1' })).toEqual({
         ...base,
         item: null,
       });
       expect(() =>
-        entitlementsQueryAccess.listGrants(actorWith({ ...who, org: ['access:read'] }), page),
+        entitlementsQueryAccess.listEntitlements(actorWith({ ...who, org: ['access:read'] }), page),
       ).toThrow('You need access:read and people:read');
     });
 
@@ -136,28 +136,28 @@ describe('entitlementsQueryAccess', () => {
         },
       });
 
-      expect(entitlementsQueryAccess.listGrants(holder, { ...page, contentId: 'crs_1' })).toEqual({
+      expect(entitlementsQueryAccess.listEntitlements(holder, { ...page, contentId: 'crs_1' })).toEqual({
         ...base,
         item: { id: 'crs_1', types: ['course'] },
       });
-      expect(entitlementsQueryAccess.listGrants(holder, { ...page, contentId: 'evn_1' })).toEqual({
+      expect(entitlementsQueryAccess.listEntitlements(holder, { ...page, contentId: 'evn_1' })).toEqual({
         ...base,
         item: { id: 'evn_1', types: ['event'] },
       });
-      expect(entitlementsQueryAccess.listGrants(holder, { ...page, contentId: 'cmy_1' })).toEqual({
+      expect(entitlementsQueryAccess.listEntitlements(holder, { ...page, contentId: 'cmy_1' })).toEqual({
         ...base,
         item: { id: 'cmy_1', types: ['community'] },
       });
       expect(() =>
-        entitlementsQueryAccess.listGrants(holder, { ...page, contentId: 'crs_2' }),
+        entitlementsQueryAccess.listEntitlements(holder, { ...page, contentId: 'crs_2' }),
       ).toThrow(ForbiddenError);
-      expect(() => entitlementsQueryAccess.listGrants(holder, page)).toThrow(ForbiddenError);
+      expect(() => entitlementsQueryAccess.listEntitlements(holder, page)).toThrow(ForbiddenError);
     });
 
     it('does not open grants to a download through its read permission', () => {
       const reader = actorWith({ ...who, content: { dwn_1: ['downloads:read'] } });
       expect(() =>
-        entitlementsQueryAccess.listGrants(reader, { ...page, contentId: 'dwn_1' }),
+        entitlementsQueryAccess.listEntitlements(reader, { ...page, contentId: 'dwn_1' }),
       ).toThrow(ForbiddenError);
     });
   });

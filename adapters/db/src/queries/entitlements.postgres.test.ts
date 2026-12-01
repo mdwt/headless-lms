@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { createFileUrls } from "@headless-lms/core/assets";
-import type { GrantScope, GrantsScope } from "@headless-lms/core/entitlements";
+import type { EntitlementScope, EntitlementsScope } from "@headless-lms/core/entitlements";
 import { orgRoleSet } from "@headless-lms/core/organizations";
 import {
   courseLearnersPageSchema,
@@ -30,7 +30,7 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
   const run = genId("user").slice(-8).toLowerCase();
   const emailOf = (name: string) => `${name}.${run}@example.com`;
   const scope = { orgId: org, viewerId: "ou_viewer" };
-  const staff: GrantsScope = { ...scope, item: null };
+  const staff: EntitlementsScope = { ...scope, item: null };
   const people = {
     sarah: genId("orgUser"),
     james: genId("orgUser"),
@@ -271,12 +271,12 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
     await pool?.end();
   });
 
-  describe("listGrants", () => {
-    const list = (query: Partial<EntitlementsQuery> = {}, as: GrantsScope = staff) =>
-      queries.listGrants({ page: 1, pageSize: 50, ...query }, as);
+  describe("listEntitlements", () => {
+    const list = (query: Partial<EntitlementsQuery> = {}, as: EntitlementsScope = staff) =>
+      queries.listEntitlements({ page: 1, pageSize: 50, ...query }, as);
     const shown = (rows: { orgUserId: string; target: { title: string } }[]) =>
       rows.map((row) => [nameOf(row.orgUserId), row.target.title]);
-    const course = (query: Partial<EntitlementsQuery> = {}, as: GrantsScope = staff) =>
+    const course = (query: Partial<EntitlementsQuery> = {}, as: EntitlementsScope = staff) =>
       list({ contentId: items.course, ...query }, as);
 
     it("returns each grant with its holder, its status now and what it opens, as the schema says", async () => {
@@ -467,7 +467,7 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
     });
 
     it("opens one item's grants, with the people, to a caller who holds the item's people permission", async () => {
-      const instructor: GrantsScope = {
+      const instructor: EntitlementsScope = {
         ...scope,
         item: { id: items.course, types: ["course"] },
       };
@@ -484,7 +484,7 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
       expect(page.rows[0]?.email).toBe(emailOf("james"));
       expect((await list({}, instructor)).total).toBe(5);
       expect((await list({ contentId: items.download }, instructor)).total).toBe(0);
-      const host: GrantsScope = { ...scope, item: { id: items.event, types: ["event"] } };
+      const host: EntitlementsScope = { ...scope, item: { id: items.event, types: ["event"] } };
       expect((await list({}, host)).rows.every((row) => row.contentId === items.event)).toBe(true);
     });
 
@@ -511,26 +511,26 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
     });
   });
 
-  describe("getGrant", () => {
+  describe("getEntitlement", () => {
     const none = { org: false, content: [] };
-    const reach = (over: Partial<GrantScope["items"]> = {}): GrantScope["items"] => ({
+    const reach = (over: Partial<EntitlementScope["items"]> = {}): EntitlementScope["items"] => ({
       course: none,
       event: none,
       community: none,
       ...over,
     });
-    const as = (over: Partial<GrantScope> = {}): GrantScope => ({
+    const as = (over: Partial<EntitlementScope> = {}): EntitlementScope => ({
       ...scope,
       everyGrant: false,
       items: reach(),
       ...over,
     });
 
-    it("returns the grant as listGrants lists it to a reader of every grant", async () => {
+    it("returns the grant as listEntitlements lists it to a reader of every grant", async () => {
       const [row] = (
-        await queries.listGrants({ page: 1, pageSize: 1, contentId: items.event }, staff)
+        await queries.listEntitlements({ page: 1, pageSize: 1, contentId: items.event }, staff)
       ).rows;
-      const one = await queries.getGrant(row!.id, as({ everyGrant: true }));
+      const one = await queries.getEntitlement(row!.id, as({ everyGrant: true }));
 
       expect(entitlementListItemSchema.parse(one)).toEqual(one);
       expect(one).toEqual(row);
@@ -538,11 +538,11 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
 
     it("shows a grant with its holder to the holder and to a reader of the event, and to nobody else", async () => {
       const [row] = (
-        await queries.listGrants({ page: 1, pageSize: 1, contentId: items.event }, staff)
+        await queries.listEntitlements({ page: 1, pageSize: 1, contentId: items.event }, staff)
       ).rows;
       const grant = row!;
-      const holder = await queries.getGrant(grant.id, as({ viewerId: grant.orgUserId }));
-      const host = await queries.getGrant(
+      const holder = await queries.getEntitlement(grant.id, as({ viewerId: grant.orgUserId }));
+      const host = await queries.getEntitlement(
         grant.id,
         as({ items: reach({ event: { org: false, content: [items.event] } }) }),
       );
@@ -550,15 +550,15 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
       expect(holder).toEqual(grant);
       expect(host).toEqual(grant);
       expect(host.email).not.toBeNull();
-      await expect(queries.getGrant(grant.id, as())).rejects.toBeInstanceOf(NotFoundError);
+      await expect(queries.getEntitlement(grant.id, as())).rejects.toBeInstanceOf(NotFoundError);
       await expect(
-        queries.getGrant(grant.id, as({ items: reach({ course: { org: true, content: [] } }) })),
+        queries.getEntitlement(grant.id, as({ items: reach({ course: { org: true, content: [] } }) })),
       ).rejects.toBeInstanceOf(NotFoundError);
       await expect(
-        queries.getGrant(grant.id, as({ items: reach({ community: { org: true, content: [] } }) })),
+        queries.getEntitlement(grant.id, as({ items: reach({ community: { org: true, content: [] } }) })),
       ).rejects.toBeInstanceOf(NotFoundError);
       await expect(
-        queries.getGrant(
+        queries.getEntitlement(
           grant.id,
           as({ items: reach({ event: { org: false, content: [items.course] } }) }),
         ),
@@ -567,14 +567,14 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
 
     it("finds no grant of another organization", async () => {
       const [theirs] = (
-        await queries.listGrants({ page: 1, pageSize: 1 }, { ...staff, orgId: elsewhere })
+        await queries.listEntitlements({ page: 1, pageSize: 1 }, { ...staff, orgId: elsewhere })
       ).rows;
 
-      await expect(queries.getGrant(theirs!.id, as({ everyGrant: true }))).rejects.toBeInstanceOf(
+      await expect(queries.getEntitlement(theirs!.id, as({ everyGrant: true }))).rejects.toBeInstanceOf(
         NotFoundError,
       );
       await expect(
-        queries.getGrant(genId("entitlement"), as({ everyGrant: true })),
+        queries.getEntitlement(genId("entitlement"), as({ everyGrant: true })),
       ).rejects.toBeInstanceOf(NotFoundError);
     });
   });

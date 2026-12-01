@@ -1,7 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { FileUrls } from "@headless-lms/core/assets";
 import type { RoleDefinition } from "@headless-lms/core/organizations";
-import type { CommentAuthor, FlagView } from "@headless-lms/core/types";
+import type { CommentAuthor, FlagListItem } from "@headless-lms/core/types";
 import { personBadge, type PersonBadgeRecord } from "../organizations/sql.js";
 import { toDate } from "../../sql/values.js";
 
@@ -44,11 +44,11 @@ export interface FlagRecord {
   reporter: PersonBadgeRecord;
 }
 
-export function toFlagView(
+export function toFlag(
   orgId: string,
   flag: FlagRecord,
   fileUrls: Pick<FileUrls, "publicImage">,
-): FlagView {
+): FlagListItem {
   return {
     id: flag.id,
     reporter: toAuthor(orgId, flag.reporter, fileUrls),

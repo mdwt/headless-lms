@@ -64,8 +64,8 @@ const unused = async () => {
   throw new Error('not used');
 };
 const port: EntitlementsQueries = {
-  listGrants: unused,
-  getGrant: unused,
+  listEntitlements: unused,
+  getEntitlement: unused,
   listEventAttendees: unused,
   listCourseLearners: unused,
   listEnrollmentSeries: unused,

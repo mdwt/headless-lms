@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CommentModerationItem, CommentView } from '@headless-lms/core/types';
+import type { CommentModerationItem, CommentListItem } from '@headless-lms/core/types';
 import { OWNER, runCase, toolSpecs, type ToolCase } from '../test-support.js';
 import { commentTools } from './comments.js';
 
@@ -15,7 +15,7 @@ const SARAH = {
   team: false,
   roleName: null,
 };
-const COMMENT: CommentView = {
+const COMMENT: CommentListItem = {
   id: 'cmt_1',
   parentId: null,
   activity: { id: 'act_1', title: 'Greetings', courseId: 'crs_1', courseTitle: 'Spanish Basics' },

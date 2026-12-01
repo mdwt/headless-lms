@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { assetKindSchema } from './assets.js';
-import { idSchema, jsonValueSchema } from './shared.js';
+import { idSchema, jsonValueSchema, pageSchema } from './shared.js';
 
 export const commentStatusSchema = z.enum(['pending', 'published', 'removed']);
 export type CommentStatus = z.infer<typeof commentStatusSchema>;
@@ -132,15 +132,15 @@ export const mentionSchema = z
   .strict();
 export type Mention = z.output<typeof mentionSchema>;
 
-export const mentionViewSchema = z
+export const mentionListItemSchema = z
   .object({
     orgUserId: idSchema,
     name: z.string(),
   })
   .strict();
-export type MentionView = z.output<typeof mentionViewSchema>;
+export type MentionListItem = z.output<typeof mentionListItemSchema>;
 
-export const flagViewSchema = z
+export const flagListItemSchema = z
   .object({
     id: idSchema.describe('The flag id.'),
     reporter: commentAuthorSchema.describe(
@@ -152,7 +152,7 @@ export const flagViewSchema = z
     createdAt: z.coerce.date().describe('When the flag was raised.'),
   })
   .strict();
-export type FlagView = z.output<typeof flagViewSchema>;
+export type FlagListItem = z.output<typeof flagListItemSchema>;
 
 export const commentActivitySchema = z
   .object({
@@ -174,7 +174,7 @@ export const commentPostSchema = z
   .strict();
 export type CommentPost = z.output<typeof commentPostSchema>;
 
-export const commentViewSchema = z
+export const commentListItemSchema = z
   .object({
     id: idSchema.describe('The comment id.'),
     parentId: idSchema
@@ -218,7 +218,7 @@ export const commentViewSchema = z
         "The caller's own reaction. Null when they have none, when reactions are off, and for a removed comment.",
       ),
     mentions: z
-      .array(mentionViewSchema)
+      .array(mentionListItemSchema)
       .describe(
         'The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment.',
       ),
@@ -226,18 +226,21 @@ export const commentViewSchema = z
     updatedAt: z.coerce.date().describe('When it last changed.'),
   })
   .strict();
-export type CommentView = z.output<typeof commentViewSchema>;
+export type CommentListItem = z.output<typeof commentListItemSchema>;
 
-export const commentModerationItemSchema = commentViewSchema
+export const commentDetailSchema = commentListItemSchema;
+export type CommentDetail = z.output<typeof commentDetailSchema>;
+
+export const commentModerationItemSchema = commentListItemSchema
   .extend({
     body: z.string().describe('The text, also when the comment is removed.'),
     mentions: z
-      .array(mentionViewSchema)
+      .array(mentionListItemSchema)
       .describe(
         'The people the body mentions as `<@orgUserId>`, with the name to show for each, also when the comment is removed.',
       ),
     flags: z
-      .array(flagViewSchema)
+      .array(flagListItemSchema)
       .describe('The open flags on the comment, oldest first. Empty when it has none.'),
   })
   .strict();
@@ -308,7 +311,7 @@ export const subscriptionSchema = z
   .strict();
 export type Subscription = z.output<typeof subscriptionSchema>;
 
-export const subscriptionViewSchema = z
+export const subscriptionDetailSchema = z
   .object({
     state: subscriptionStateSchema,
     mutedUntil: z.coerce
@@ -317,7 +320,7 @@ export const subscriptionViewSchema = z
       .describe('When a mute ends. Null for a mute without an end, and when following.'),
   })
   .strict();
-export type SubscriptionView = z.output<typeof subscriptionViewSchema>;
+export type SubscriptionDetail = z.output<typeof subscriptionDetailSchema>;
 
 export const postStatusSchema = z.enum(['draft', 'scheduled', 'pending', 'published', 'removed']);
 export type PostStatus = z.infer<typeof postStatusSchema>;
@@ -440,14 +443,14 @@ export const postListItemSchema = z
       .nullable()
       .describe("The caller's own reaction. Null when they have not reacted."),
     commentCount: z.number().int().min(0).describe('How many published comments the post has.'),
-    subscription: subscriptionViewSchema
+    subscription: subscriptionDetailSchema
       .nullable()
       .describe(
         "The caller's follow or mute on the post. Null when they have neither, and once a mute has run out.",
       ),
     bookmarked: z.boolean().describe('Whether the caller bookmarked the post.'),
     mentions: z
-      .array(mentionViewSchema)
+      .array(mentionListItemSchema)
       .describe('The people the title and body mention, each with the name to show for them.'),
     createdAt: z.coerce.date(),
     updatedAt: z.coerce.date(),
@@ -655,7 +658,7 @@ export const messageListItemSchema = z
       .nullable()
       .describe("The caller's own reaction to the message. Null when they have none."),
     mentions: z
-      .array(mentionViewSchema)
+      .array(mentionListItemSchema)
       .describe(
         'The participants the body mentions, each with the name to show for their token, in the order they were first mentioned. Empty for a deleted message.',
       ),
@@ -689,7 +692,7 @@ export const chatStateSchema = z
     chatId: idSchema,
     unread: z.number().int().min(0).describe("The caller's unread messages in the chat."),
     lastReadMessageId: idSchema.nullable().describe('The last message the caller read. Null before the first.'),
-    subscription: subscriptionViewSchema
+    subscription: subscriptionDetailSchema
       .nullable()
       .describe("The caller's subscription to the chat. Null when following with no mute, and once a mute has lapsed."),
   })
@@ -770,7 +773,7 @@ export const chatListItemSchema = z
       .describe(
         'How many messages from other people, not deleted, were sent after the one the caller last marked read.',
       ),
-    subscription: subscriptionViewSchema
+    subscription: subscriptionDetailSchema
       .nullable()
       .describe(
         "The caller's mute on this chat while it applies. Null when there is none or it ran out.",
@@ -786,6 +789,9 @@ export type ChatListItem = z.output<typeof chatListItemSchema>;
 
 export const chatDetailSchema = chatListItemSchema;
 export type ChatDetail = z.output<typeof chatDetailSchema>;
+
+export const chatsPageSchema = pageSchema(chatListItemSchema).extend(chatUnreadSummarySchema.shape);
+export type ChatsPage = z.output<typeof chatsPageSchema>;
 
 export const chatsQuerySchema = z
   .object({
@@ -931,13 +937,13 @@ const flaggedItemAuthor = commentAuthorSchema
   );
 
 const flaggedItemMentions = z
-  .array(mentionViewSchema)
+  .array(mentionListItemSchema)
   .describe(
     'The people the body mentions as `<@orgUserId>`, with the name to show for each, in the order they were first mentioned.',
   );
 
 const flaggedItemFields = {
-  flags: z.array(flagViewSchema).min(1).describe('Every open flag on the item, oldest first.'),
+  flags: z.array(flagListItemSchema).min(1).describe('Every open flag on the item, oldest first.'),
   flaggedAt: z.coerce.date().describe('When the oldest open flag on the item was raised.'),
 };
 
@@ -1039,6 +1045,20 @@ export const flagCountsSchema = z
   })
   .strict();
 export type FlagCounts = z.output<typeof flagCountsSchema>;
+
+export const flagsPageSchema = pageSchema(flaggedItemSchema)
+  .extend({
+    total: z
+      .number()
+      .int()
+      .min(0)
+      .describe('How many flagged items match the filters, over every page.'),
+    counts: flagCountsSchema.describe(
+      'How many posts, comments and messages of the community carry at least one open flag, counted the same way as `total`. `spaceId` narrows the figures; `type`, `itemId` and the page do not.',
+    ),
+  })
+  .describe('One row per flagged item, with every open flag on it.');
+export type FlagsPage = z.output<typeof flagsPageSchema>;
 
 export const flagsQuerySchema = z
   .object({

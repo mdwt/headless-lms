@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { ActivityCommentsPage, CommentView, CommentsConfig } from "@/lib/api/types";
+import type { ActivityCommentsPage, CommentListItem, CommentsConfig } from "@/lib/api/types";
 import {
   COMMENTS_PAGE_SIZE,
   groupComments,
@@ -34,7 +34,7 @@ const instructor = {
 
 const ME = "orm_me";
 
-function comment(over: Partial<CommentView> = {}): CommentView {
+function comment(over: Partial<CommentListItem> = {}): CommentListItem {
   return {
     id: "cmt_1",
     parentId: null,
@@ -54,7 +54,7 @@ function comment(over: Partial<CommentView> = {}): CommentView {
 }
 
 /** Written by the reader the permission tests are asking about. */
-function mine(over: Partial<CommentView> = {}): CommentView {
+function mine(over: Partial<CommentListItem> = {}): CommentListItem {
   return comment({ author: { ...author, id: ME }, ...over });
 }
 
@@ -66,7 +66,7 @@ const open: CommentsConfig = {
 };
 
 function pageOf(
-  rows: CommentView[],
+  rows: CommentListItem[],
   over: Partial<ActivityCommentsPage> = {},
 ): ActivityCommentsPage {
   return {

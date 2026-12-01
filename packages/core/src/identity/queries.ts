@@ -23,11 +23,11 @@ export interface CommunityNotificationSettingsScope extends CommunityScope {
 }
 
 export interface IdentityQueries {
-  listDevices(scope: QueryScope): Promise<DeviceListItem[]>;
-  getDevice(deviceId: string, scope: QueryScope): Promise<DeviceDetail>;
-  getProfile(scope: QueryScope): Promise<ProfileDetail>;
-  getNotificationSettings(scope: NotificationSettingsScope): Promise<NotificationSettings>;
-  getCommunityNotificationSettings(
+  listMemberDevices(scope: QueryScope): Promise<DeviceListItem[]>;
+  getMemberDevice(deviceId: string, scope: QueryScope): Promise<DeviceDetail>;
+  getMemberProfile(scope: QueryScope): Promise<ProfileDetail>;
+  getMemberNotificationSettings(scope: NotificationSettingsScope): Promise<NotificationSettings>;
+  getMemberCommunityNotificationSettings(
     communityId: string,
     scope: CommunityNotificationSettingsScope,
   ): Promise<CommunityNotificationSettings>;
@@ -48,9 +48,9 @@ function communitySettingsScope(
 }
 
 export const identityQueryAccess: QueryAccess<IdentityQueries> = {
-  listDevices: scopeOf,
-  getDevice: scopeOf,
-  getProfile: scopeOf,
-  getNotificationSettings: orgSettingsScope,
-  getCommunityNotificationSettings: communitySettingsScope,
+  listMemberDevices: scopeOf,
+  getMemberDevice: scopeOf,
+  getMemberProfile: scopeOf,
+  getMemberNotificationSettings: orgSettingsScope,
+  getMemberCommunityNotificationSettings: communitySettingsScope,
 };

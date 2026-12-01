@@ -4,9 +4,9 @@ import { actorWith } from '../organizations/index.js';
 import { identityQueryAccess } from './queries.js';
 
 const entries: [string, (actor: Actor) => unknown][] = [
-  ['listDevices', (actor) => identityQueryAccess.listDevices(actor)],
-  ['getDevice', (actor) => identityQueryAccess.getDevice(actor, 'dev_1')],
-  ['getProfile', (actor) => identityQueryAccess.getProfile(actor)],
+  ['listMemberDevices', (actor) => identityQueryAccess.listMemberDevices(actor)],
+  ['getMemberDevice', (actor) => identityQueryAccess.getMemberDevice(actor, 'dev_1')],
+  ['getMemberProfile', (actor) => identityQueryAccess.getMemberProfile(actor)],
 ];
 
 describe('identityQueryAccess', () => {
@@ -14,8 +14,8 @@ describe('identityQueryAccess', () => {
     expect(Object.keys(identityQueryAccess).sort()).toEqual(
       [
         ...entries.map(([name]) => name),
-        'getNotificationSettings',
-        'getCommunityNotificationSettings',
+        'getMemberNotificationSettings',
+        'getMemberCommunityNotificationSettings',
       ].sort(),
     );
   });
@@ -40,12 +40,12 @@ describe('identityQueryAccess', () => {
       content: { crs_1: ['courses:moderate'] },
     });
 
-    expect(identityQueryAccess.getNotificationSettings(james)).toEqual({
+    expect(identityQueryAccess.getMemberNotificationSettings(james)).toEqual({
       orgId: 'org_acme',
       viewerId: 'ou_james',
       moderator: false,
     });
-    expect(identityQueryAccess.getNotificationSettings(emma).moderator).toBe(true);
+    expect(identityQueryAccess.getMemberNotificationSettings(emma).moderator).toBe(true);
   });
 
   it('applies the moderator reason in a community only to its moderators', () => {
@@ -55,11 +55,11 @@ describe('identityQueryAccess', () => {
       content: { cmy_1: ['communities:moderate'] },
     });
 
-    const scope = identityQueryAccess.getCommunityNotificationSettings(emma, 'cmy_1');
+    const scope = identityQueryAccess.getMemberCommunityNotificationSettings(emma, 'cmy_1');
 
     expect(scope.moderator).toBe(true);
     expect(scope.communities.moderates).toEqual({ org: false, content: ['cmy_1'] });
-    expect(identityQueryAccess.getCommunityNotificationSettings(emma, 'cmy_2').moderator).toBe(
+    expect(identityQueryAccess.getMemberCommunityNotificationSettings(emma, 'cmy_2').moderator).toBe(
       false,
     );
   });

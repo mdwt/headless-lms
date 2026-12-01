@@ -6,7 +6,7 @@ import {
   CommentsPage,
   CommentsQuery,
   CommentThreadsQuery,
-  CommentView,
+  CommentDetail,
   CreateComment,
   DiscussionActivityParam,
   EditComment,
@@ -79,7 +79,7 @@ export async function discussionRoutes(app: FastifyInstance, container: Containe
       description: `For anyone who can open the activity: with \`courses:read\` on its course, or through an active grant when the course and the activity are published. Creates a top-level comment, or a reply when \`parentId\` is given, and emits \`discussion.comment.created\`. The comment is created \`pending\` when the course requires review and you do not hold \`courses:moderate\` on it, and \`published\` otherwise. Returns ${COMMENT}. 400 when the body is invalid. 403 when discussion is off for the activity, when replies are off for the course, or when \`parentId\` names a reply or a comment that is not published. 404 when the organization has no such activity, when you cannot open it, or when \`parentId\` names no comment on it.`,
       params: DiscussionActivityParam,
       body: CreateComment,
-      response: { 201: CommentView, ...refusals(400, 403, 404) },
+      response: { 201: CommentDetail, ...refusals(400, 403, 404) },
     },
     handler: async (req, reply) => {
       const actor = await resolveActor(container, req);
@@ -118,7 +118,7 @@ export async function discussionRoutes(app: FastifyInstance, container: Containe
       description: `For anyone who can see the post. Creates a published top-level comment, or a reply when \`parentId\` is given, and emits \`discussion.comment.created\`. Returns ${COMMENT}. 400 when the body is invalid. 403 when comments are closed on the post, or when \`parentId\` names a reply or a comment that is not published. 404 when the organization has no such post, you cannot see it, or \`parentId\` names no comment on it. 409 when the post is not published.`,
       params: PostIdParam,
       body: CreateComment,
-      response: { 201: CommentView, ...refusals(400, 403, 404, 409) },
+      response: { 201: CommentDetail, ...refusals(400, 403, 404, 409) },
     },
     handler: async (req, reply) => {
       const actor = await resolveActor(container, req);
@@ -140,7 +140,7 @@ export async function discussionRoutes(app: FastifyInstance, container: Containe
       description: `Author only; a moderator cannot edit someone else's comment. Replaces the body, records the people it now mentions and emits \`discussion.comment.updated\`. Returns ${COMMENT}. 400 when the body is invalid. 403 when you are not the author, when the comment is removed, or when discussion is off for the activity or comments are closed on the post. ${REACH}`,
       params: CommentIdParam,
       body: EditComment,
-      response: { 200: CommentView, ...refusals(400, 403, 404) },
+      response: { 200: CommentDetail, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
@@ -158,7 +158,7 @@ export async function discussionRoutes(app: FastifyInstance, container: Containe
       summary: 'Remove a comment',
       description: `For the author, and for a holder of \`courses:moderate\` on the course of a comment on an activity or \`communities:moderate\` on the community of a comment on a post; 403 for anyone else. Sets the status to \`removed\`, records who removed it and emits \`discussion.comment.removed\`. When someone other than the author removes it, its open flags are resolved as \`removed\` and \`discussion.comment.flags.resolved\` is emitted. Removing a removed comment changes nothing. Returns ${COMMENT}. ${REACH}`,
       params: CommentIdParam,
-      response: { 200: CommentView, ...refusals(403, 404) },
+      response: { 200: CommentDetail, ...refusals(403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
@@ -176,7 +176,7 @@ export async function discussionRoutes(app: FastifyInstance, container: Containe
       summary: 'Restore a removed comment',
       description: `${MODERATOR} Sets a removed comment back to \`published\`, clears who removed it and emits \`discussion.comment.restored\`. Restoring a comment that is not removed changes nothing. Returns ${COMMENT}. ${REACH}`,
       params: CommentIdParam,
-      response: { 200: CommentView, ...refusals(403, 404) },
+      response: { 200: CommentDetail, ...refusals(403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
@@ -194,7 +194,7 @@ export async function discussionRoutes(app: FastifyInstance, container: Containe
       summary: 'Publish a comment awaiting review',
       description: `${MODERATOR} Sets a pending comment to \`published\` and emits \`discussion.comment.published\`, naming the people it mentions. Returns ${COMMENT}. 403 also when the comment is not awaiting review. ${REACH}`,
       params: CommentIdParam,
-      response: { 200: CommentView, ...refusals(403, 404) },
+      response: { 200: CommentDetail, ...refusals(403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
@@ -213,7 +213,7 @@ export async function discussionRoutes(app: FastifyInstance, container: Containe
       description: `For anyone who can read the comment. Sets your reaction, in place of any you had, and emits \`discussion.comment.reaction.added\` when you had none. Returns ${COMMENT}. 400 when the body is invalid. 403 when reactions are off for the course or post, when discussion is off for the activity, or when the comment is removed. ${REACH}`,
       params: CommentIdParam,
       body: SetReaction,
-      response: { 200: CommentView, ...refusals(400, 403, 404) },
+      response: { 200: CommentDetail, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
@@ -231,7 +231,7 @@ export async function discussionRoutes(app: FastifyInstance, container: Containe
       summary: 'Withdraw your reaction from a comment',
       description: `For anyone who can read the comment. Deletes your reaction, also while reactions are off; nothing changes when you had none. Returns ${COMMENT}. 403 when discussion is off for the activity, or when the comment is removed. ${REACH}`,
       params: CommentIdParam,
-      response: { 200: CommentView, ...refusals(403, 404) },
+      response: { 200: CommentDetail, ...refusals(403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
@@ -250,7 +250,7 @@ export async function discussionRoutes(app: FastifyInstance, container: Containe
       description: `For anyone who can read the comment. Records your flag with its reason and emits \`discussion.comment.reported\`; the comment's status does not change. A person has one flag per comment: flagging it again changes nothing and emits nothing. Returns ${COMMENT}. A moderator reads the flags through \`listComments\` or \`listFlags\`. 400 when the body is invalid. 403 when discussion is off for the activity. ${REACH}`,
       params: CommentIdParam,
       body: FlagComment,
-      response: { 200: CommentView, ...refusals(400, 403, 404) },
+      response: { 200: CommentDetail, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
@@ -269,7 +269,7 @@ export async function discussionRoutes(app: FastifyInstance, container: Containe
       description: `${MODERATOR} Closes every open flag on the comment with the given resolution and leaves the comment's status as it is. Emits \`discussion.comment.flags.resolved\` when there was an open flag; with none, nothing changes and no event follows. Returns ${COMMENT}. 400 when the body is invalid. ${REACH}`,
       params: CommentIdParam,
       body: ResolveCommentFlags,
-      response: { 200: CommentView, ...refusals(400, 403, 404) },
+      response: { 200: CommentDetail, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);

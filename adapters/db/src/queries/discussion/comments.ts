@@ -19,9 +19,10 @@ import type {
   CommentsSort,
   CommentStatus,
   CommentThreadsQuery,
-  CommentView,
+  CommentDetail,
+  CommentListItem,
   ListCommentsQuery,
-  MentionView,
+  MentionListItem,
   Page,
   ReactionCounts,
 } from "@headless-lms/core/types";
@@ -31,7 +32,7 @@ import { grantOpensLesson } from "../lessons.js";
 import { personBadge, personCtes, type PersonBadgeRecord } from "../organizations/sql.js";
 import { toDate } from "../../sql/values.js";
 import { pageBounds, pagedSelect, toPage, type Counted } from "../page.js";
-import { toAuthor, toFlagView, type FlagRecord } from "./badge.js";
+import { toAuthor, toFlag, type FlagRecord } from "./badge.js";
 import { covers, viewerStanding } from "../access.js";
 import { postVisible } from "./post-visible.js";
 
@@ -51,7 +52,7 @@ type CommentRecord = {
   remover: PersonBadgeRecord | null;
   reactions: ReactionCounts;
   viewer_reaction: string | null;
-  mentions: MentionView[];
+  mentions: MentionListItem[];
   created_at: Date | string;
   updated_at: Date | string;
 };
@@ -219,7 +220,7 @@ function shaped(ports: CommentsQueryPorts, scope: CommentsScope, moderation = fa
   };
 }
 
-function toView(ports: CommentsQueryPorts, orgId: string, row: CommentRecord): CommentView {
+function toComment(ports: CommentsQueryPorts, orgId: string, row: CommentRecord): CommentListItem {
   return {
     id: row.id,
     parentId: row.parent_id,
@@ -243,9 +244,9 @@ function toModerationItem(
   row: ModerationRecord,
 ): CommentModerationItem {
   return {
-    ...toView(ports, orgId, row),
+    ...toComment(ports, orgId, row),
     body: row.body,
-    flags: row.flags.map((flag) => toFlagView(orgId, flag, ports.fileUrls)),
+    flags: row.flags.map((flag) => toFlag(orgId, flag, ports.fileUrls)),
   };
 }
 
@@ -320,7 +321,7 @@ async function listActivityComments(
     throw new NotFoundError("Activity", activityId);
   }
   return {
-    ...toPage(result.rows, query, (row) => toView(ports, scope.orgId, row)),
+    ...toPage(result.rows, query, (row) => toComment(ports, scope.orgId, row)),
     config: {
       enabled: first.config_enabled,
       threaded: first.config_threaded,
@@ -336,7 +337,7 @@ async function listPostComments(
   postId: string,
   query: CommentThreadsQuery,
   scope: CommentsScope,
-): Promise<Page<CommentView>> {
+): Promise<Page<CommentListItem>> {
   const place = sql`
     select p.id as place_id
     from posts p
@@ -348,7 +349,7 @@ async function listPostComments(
   if (result.rows.length === 0) {
     throw new NotFoundError("Post", postId);
   }
-  return toPage(result.rows, query, (row) => toView(ports, scope.orgId, row));
+  return toPage(result.rows, query, (row) => toComment(ports, scope.orgId, row));
 }
 
 function orderOf(sort: CommentsSort | undefined): SQL {
@@ -446,7 +447,7 @@ async function getComment(
   ports: CommentsQueryPorts,
   commentId: string,
   scope: CommentsScope,
-): Promise<CommentView> {
+): Promise<CommentDetail> {
   const { columns, joins } = shaped(ports, scope);
   const result = await db.execute<CommentRecord>(sql`
     with ${personCtes(scope.orgId)},
@@ -461,7 +462,7 @@ async function getComment(
   if (!row) {
     throw new NotFoundError("Comment", commentId);
   }
-  return toView(ports, scope.orgId, row);
+  return toComment(ports, scope.orgId, row);
 }
 
 export class DrizzleCommentsQueries implements CommentsQueries {
@@ -482,7 +483,7 @@ export class DrizzleCommentsQueries implements CommentsQueries {
     postId: string,
     query: CommentThreadsQuery,
     scope: CommentsScope,
-  ): Promise<Page<CommentView>> {
+  ): Promise<Page<CommentListItem>> {
     return listPostComments(this.db, this.ports, postId, query, scope);
   }
 
@@ -490,7 +491,7 @@ export class DrizzleCommentsQueries implements CommentsQueries {
     return listComments(this.db, this.ports, query, scope);
   }
 
-  getComment(commentId: string, scope: CommentsScope): Promise<CommentView> {
+  getComment(commentId: string, scope: CommentsScope): Promise<CommentDetail> {
     return getComment(this.db, this.ports, commentId, scope);
   }
 }

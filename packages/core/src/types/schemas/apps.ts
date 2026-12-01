@@ -62,6 +62,9 @@ export const appListItemSchema = z.object({
 });
 export type AppListItem = z.infer<typeof appListItemSchema>;
 
+export const appDetailSchema = appListItemSchema;
+export type AppDetail = z.infer<typeof appDetailSchema>;
+
 export const appNameSchema = z.string().trim().min(1).max(100);
 export const appSlugSchema = z
   .string()

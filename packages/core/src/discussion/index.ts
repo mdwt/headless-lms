@@ -75,8 +75,9 @@ export type {
   CommentsSort,
   CommentThreadsQuery,
   CommentModerationItem,
-  CommentView,
-  FlagView,
+  CommentDetail,
+  CommentListItem,
+  FlagListItem,
   ListCommentsQuery,
   ReactionCounts,
   ReactionEmoji,
@@ -87,8 +88,8 @@ export type { CommentsQueries, CommentsScope } from './queries/comments.js';
 export { createPostFileUrls, postsQueryAccess } from './queries/posts.js';
 export type { PostBodyFile, PostCoverFile, PostFileUrls, PostsQueries } from './queries/posts.js';
 export { flagsQueryAccess } from './queries/flags.js';
-export type { FlagsPage, FlagsQueries } from './queries/flags.js';
+export type { FlagsQueries } from './queries/flags.js';
 export { chatsQueryAccess } from './queries/chats.js';
-export type { ChatsPage, ChatsQueries } from './queries/chats.js';
+export type { ChatsQueries } from './queries/chats.js';
 export type { DiscussionEvent } from './events.js';
-export type { ChatLiveEvent, ChatUnreadSummary } from '../types/index.js';
+export type { ChatLiveEvent, ChatsPage, ChatUnreadSummary, FlagsPage } from '../types/index.js';

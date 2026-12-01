@@ -40,7 +40,7 @@ export async function memberNotificationRoutes(
       response: { 200: NotificationsPage, ...refusals(400, 403) },
     },
     handler: async (req) =>
-      container.queries.automations.listNotifications(
+      container.queries.automations.listMemberNotifications(
         req.query,
         await resolveActor(container, req),
       ),
@@ -59,7 +59,7 @@ export async function memberNotificationRoutes(
       response: { 200: NotificationUnreadCounts, ...refusals(403) },
     },
     handler: async (req) =>
-      container.queries.automations.getUnreadCounts(await resolveActor(container, req)),
+      container.queries.automations.getMemberNotificationUnreadCounts(await resolveActor(container, req)),
   });
 
   r.route({
@@ -76,7 +76,7 @@ export async function memberNotificationRoutes(
       response: { 200: NotificationDetail, ...refusals(403, 404) },
     },
     handler: async (req) =>
-      container.queries.automations.getNotification(
+      container.queries.automations.getMemberNotification(
         req.params.notificationId,
         await resolveActor(container, req),
       ),

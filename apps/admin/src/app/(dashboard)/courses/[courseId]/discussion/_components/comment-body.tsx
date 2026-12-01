@@ -1,6 +1,6 @@
 import { Flag } from "lucide-react";
 
-import type { CommentFlag, CommentView } from "@/lib/api/types";
+import type { CommentFlag, CommentListItem } from "@/lib/api/types";
 import { Badge } from "@/components/ui/badge";
 import { NameAvatar } from "@/components/ui/avatar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -8,7 +8,7 @@ import { authorName, fullName, relativeTime, withMentionNames } from "@/lib/form
 import { cn } from "@/lib/utils";
 
 const STATUS: Record<
-  CommentView["status"],
+  CommentListItem["status"],
   { label: string; variant: "success" | "warning" | "neutral" }
 > = {
   published: { label: "Published", variant: "success" },
@@ -22,8 +22,8 @@ export function CommentBody({
   comment,
   replies,
 }: {
-  comment: CommentView;
-  replies: CommentView[];
+  comment: CommentListItem;
+  replies: CommentListItem[];
 }) {
   const removed = comment.status === "removed";
   const status = STATUS[comment.status];
@@ -79,7 +79,7 @@ function FlagsBadge({ flags }: { flags: CommentFlag[] }) {
   );
 }
 
-function Reply({ reply }: { reply: CommentView }) {
+function Reply({ reply }: { reply: CommentListItem }) {
   return (
     <div className="flex gap-2.5 rounded-card bg-muted/50s p-3">
       <NameAvatar

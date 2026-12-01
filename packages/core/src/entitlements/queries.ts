@@ -16,6 +16,7 @@ import type {
   CourseLearnersQuery,
   EnrollmentPoint,
   EnrollmentSeriesQuery,
+  EntitlementDetail,
   EntitlementListItem,
   EntitlementsQuery,
   EventAnalytics,
@@ -33,7 +34,7 @@ export interface ItemPeople {
   types: ContentType[];
 }
 
-export interface GrantsScope extends QueryScope {
+export interface EntitlementsScope extends QueryScope {
   item: ItemPeople | null;
 }
 
@@ -43,7 +44,7 @@ export interface ItemPeopleReach {
   community: PermissionReach;
 }
 
-export interface GrantScope extends QueryScope {
+export interface EntitlementScope extends QueryScope {
   everyGrant: boolean;
   items: ItemPeopleReach;
 }
@@ -53,8 +54,8 @@ export interface EnrollmentSeriesScope extends QueryScope {
 }
 
 export interface EntitlementsQueries {
-  listGrants(query: EntitlementsQuery, scope: GrantsScope): Promise<Page<EntitlementListItem>>;
-  getGrant(grantId: string, scope: GrantScope): Promise<EntitlementListItem>;
+  listEntitlements(query: EntitlementsQuery, scope: EntitlementsScope): Promise<Page<EntitlementListItem>>;
+  getEntitlement(grantId: string, scope: EntitlementScope): Promise<EntitlementDetail>;
   listEventAttendees(
     eventId: string,
     query: EventAttendeesQuery,
@@ -107,7 +108,7 @@ function seesEveryGrant(actor: Actor): boolean {
 }
 
 export const entitlementsQueryAccess: QueryAccess<EntitlementsQueries> = {
-  listGrants: (actor, query) => {
+  listEntitlements: (actor, query) => {
     if (seesEveryGrant(actor)) {
       return { ...scopeOf(actor), item: null };
     }
@@ -121,7 +122,7 @@ export const entitlementsQueryAccess: QueryAccess<EntitlementsQueries> = {
     }
     return { ...scopeOf(actor), item };
   },
-  getGrant: (actor) => ({
+  getEntitlement: (actor) => ({
     ...scopeOf(actor),
     everyGrant: seesEveryGrant(actor),
     items: {

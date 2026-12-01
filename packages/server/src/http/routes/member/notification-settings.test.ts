@@ -102,15 +102,15 @@ const container = {
   },
   queries: {
     identity: {
-      listDevices: record('listDevices', () => [device]),
-      getDevice: record('getDevice', () => device),
-      getCommunityNotificationSettings: record('communitySettings', (id) => {
+      listMemberDevices: record('listMemberDevices', () => [device]),
+      getMemberDevice: record('getMemberDevice', () => device),
+      getMemberCommunityNotificationSettings: record('communitySettings', (id) => {
         if (id !== 'cmy_1') {
           throw new NotFoundError('Community', String(id));
         }
         return view;
       }),
-      getNotificationSettings: record('orgSettings', () => orgView),
+      getMemberNotificationSettings: record('orgSettings', () => orgView),
     },
   },
 } as unknown as Container;
@@ -227,10 +227,10 @@ describe('member device routes', () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual(device);
     expect(last('register')).toEqual([body, MEMBER]);
-    expect(last('getDevice')).toEqual(['dev_1', MEMBER]);
+    expect(last('getMemberDevice')).toEqual(['dev_1', MEMBER]);
     const list = await app.inject({ method: 'GET', url: '/api/member/devices' });
     expect(list.json()).toEqual([device]);
-    expect(last('listDevices')).toEqual([SARAH]);
+    expect(last('listMemberDevices')).toEqual([SARAH]);
   });
 
   it('answers 422 for a registration identity refuses, and 400 for an unknown provider', async () => {

@@ -2,7 +2,6 @@ import { sql, type SQL } from "drizzle-orm";
 import type { AssetLinks, FileUrls } from "@headless-lms/core/assets";
 import {
   UNNAMED,
-  type FlagsPage,
   type FlagsQueries,
 } from "@headless-lms/core/discussion";
 import type { OrgRoleSet } from "@headless-lms/core/organizations";
@@ -14,8 +13,9 @@ import type {
   FlagCounts,
   FlagItemType,
   FlaggedItem,
+  FlagsPage,
   FlagsQuery,
-  MentionView,
+  MentionListItem,
   PostStatus,
 } from "@headless-lms/core/types";
 import { communityMember, viewerStanding } from "../access.js";
@@ -23,7 +23,7 @@ import type { QueryDb } from "../db.js";
 import { personBadge, type PersonBadgeRecord } from "../organizations/sql.js";
 import { toDate } from "../../sql/values.js";
 import { pagedSelect, type Counted } from "../page.js";
-import { badgeJson, toAuthor, toFlagView, type FlagRecord } from "./badge.js";
+import { badgeJson, toAuthor, toFlag, type FlagRecord } from "./badge.js";
 import { postVisible } from "./post-visible.js";
 import { communityExists } from "./standing.js";
 
@@ -43,7 +43,7 @@ type FlaggedRecord = Counted & {
   counts: Partial<Record<FlagItemType, number>>;
   flags: FlagRecord[];
   flagged_at: Date | string;
-  mentions: MentionView[];
+  mentions: MentionListItem[];
   item_id: string;
   body: string;
   item_created_at: Date | string;
@@ -81,7 +81,7 @@ async function toFlaggedItem(
   row: FlaggedRecord,
 ): Promise<FlaggedItem> {
   const flag = {
-    flags: row.flags.map((one) => toFlagView(orgId, one, ports.fileUrls)),
+    flags: row.flags.map((one) => toFlag(orgId, one, ports.fileUrls)),
     flaggedAt: toDate(row.flagged_at),
   };
   const item = {

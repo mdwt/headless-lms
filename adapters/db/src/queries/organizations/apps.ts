@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
-import type { AppListItem } from "@headless-lms/core/types";
+import type { AppDetail, AppListItem } from "@headless-lms/core/types";
 import type { QueryDb } from "../db.js";
 
 type AppRecord = {
@@ -27,7 +27,7 @@ export async function getOrgApp(
   db: QueryDb,
   appId: string,
   scope: QueryScope,
-): Promise<AppListItem> {
+): Promise<AppDetail> {
   const result = await db.execute<AppRecord>(sql`
     select a.id, a.name, a.slug, a.domain, a.courses, a.community
     from apps a

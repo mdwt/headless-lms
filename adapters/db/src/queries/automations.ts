@@ -29,7 +29,7 @@ import type {
   WebhookSort,
   WebhooksQuery,
 } from "@headless-lms/core/types";
-import { getNotification, getUnreadCounts, listNotifications } from "./automations/notifications.js";
+import { getMemberNotification, getMemberNotificationUnreadCounts, listMemberNotifications } from "./automations/notifications.js";
 import { contains } from "../sql/contains.js";
 import type { QueryDb } from "./db.js";
 import { pagedSelect, toPage, type Counted, type PageRequest } from "./page.js";
@@ -233,19 +233,19 @@ export class DrizzleAutomationsQueries implements AutomationsQueries {
     return run;
   }
 
-  listNotifications(
+  listMemberNotifications(
     query: NotificationsQuery,
     scope: NotificationsScope,
   ): Promise<NotificationListPage> {
-    return listNotifications(this.db, this.ports, query, scope);
+    return listMemberNotifications(this.db, this.ports, query, scope);
   }
 
-  getNotification(notificationId: string, scope: NotificationsScope): Promise<NotificationDetail> {
-    return getNotification(this.db, this.ports, notificationId, scope);
+  getMemberNotification(notificationId: string, scope: NotificationsScope): Promise<NotificationDetail> {
+    return getMemberNotification(this.db, this.ports, notificationId, scope);
   }
 
-  getUnreadCounts(scope: NotificationsScope): Promise<NotificationUnreadCounts> {
-    return getUnreadCounts(this.db, this.ports, scope);
+  getMemberNotificationUnreadCounts(scope: NotificationsScope): Promise<NotificationUnreadCounts> {
+    return getMemberNotificationUnreadCounts(this.db, this.ports, scope);
   }
 
   private async readAutomations(

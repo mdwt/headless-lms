@@ -5,7 +5,7 @@ import type {
 } from '@headless-lms/core/types';
 import {
   boundedJsonSchema,
-  flagCountsSchema,
+  flagsPageSchema,
   flagItemTypeSchema,
   flaggedItemSchema,
   idSchema,
@@ -16,7 +16,7 @@ import {
   postStatusSchema,
   postsSortSchema,
 } from '@headless-lms/core/schemas';
-import { CommentView } from './discussion.js';
+import { CommentListItem } from './discussion.js';
 import {
   DateTimeInput,
   PageQuery,
@@ -80,18 +80,7 @@ type _PostsQueryMatches = Matches<DomainPostsQuery, PostsQuery>;
 export const FlaggedItem = flaggedItemSchema;
 export type FlaggedItem = z.infer<typeof FlaggedItem>;
 
-export const FlagsPage = paginated(FlaggedItem)
-  .extend({
-    total: z
-      .number()
-      .int()
-      .min(0)
-      .describe('How many flagged items match the filters, over every page.'),
-    counts: flagCountsSchema.describe(
-      'How many posts, comments and messages of the community carry at least one open flag, counted the same way as `total`. `spaceId` narrows the figures; `type`, `itemId` and the page do not.',
-    ),
-  })
-  .describe('One row per flagged item, with every open flag on it.');
+export const FlagsPage = flagsPageSchema;
 export type FlagsPage = z.infer<typeof FlagsPage>;
 
 export const FlagsQuery = PageQuery.extend({
@@ -190,4 +179,4 @@ export const ResolvePostFlags = z
   })
   .strict();
 
-export const PostCommentsPage = paginated(CommentView);
+export const PostCommentsPage = paginated(CommentListItem);

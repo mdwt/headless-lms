@@ -31000,10 +31000,18 @@ export type StreamChatEventsResponses = {
         chatId: string;
       }
     | {
-        type: "chat.state";
         chatId: string;
+        /**
+         * The caller's unread messages in the chat.
+         */
         unread: number;
+        /**
+         * The last message the caller read. Null before the first.
+         */
         lastReadMessageId: string | null;
+        /**
+         * The caller's subscription to the chat. Null when following with no mute, and once a mute has lapsed.
+         */
         subscription: {
           state: "following" | "muted";
           /**
@@ -31011,6 +31019,7 @@ export type StreamChatEventsResponses = {
            */
           mutedUntil: string | null;
         } | null;
+        type: "chat.state";
       }
     | {
         /**

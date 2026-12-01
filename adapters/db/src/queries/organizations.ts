@@ -7,6 +7,7 @@ import type {
 import type { NotificationCategoryLists } from "@headless-lms/core/shared/notification-categories";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type {
+  AppDetail,
   AppListItem,
   NotificationCategoryListInUse,
   OrganizationDetail,
@@ -70,7 +71,7 @@ export class DrizzleOrganizationsQueries implements OrganizationsQueries {
     return listApps(this.db, scope);
   }
 
-  getOrgApp(appId: string, scope: QueryScope): Promise<AppListItem> {
+  getOrgApp(appId: string, scope: QueryScope): Promise<AppDetail> {
     return getOrgApp(this.db, appId, scope);
   }
 

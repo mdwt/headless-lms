@@ -40,7 +40,7 @@ export async function memberNotificationSettingsRoutes(
       response: { 200: CommunityNotificationSettings, ...refusals(403, 404) },
     },
     handler: async (req) =>
-      container.queries.identity.getCommunityNotificationSettings(
+      container.queries.identity.getMemberCommunityNotificationSettings(
         req.params.communityId,
         await resolveActor(container, req),
       ),
@@ -67,7 +67,7 @@ export async function memberNotificationSettingsRoutes(
         req.body.settings,
         member,
       );
-      return container.queries.identity.getCommunityNotificationSettings(
+      return container.queries.identity.getMemberCommunityNotificationSettings(
         req.params.communityId,
         member,
       );
@@ -86,7 +86,7 @@ export async function memberNotificationSettingsRoutes(
       response: { 200: NotificationSettings, ...refusals(403) },
     },
     handler: async (req) =>
-      container.queries.identity.getNotificationSettings(await resolveActor(container, req)),
+      container.queries.identity.getMemberNotificationSettings(await resolveActor(container, req)),
   });
 
   r.route({
@@ -105,7 +105,7 @@ export async function memberNotificationSettingsRoutes(
     handler: async (req) => {
       const member = await memberOf(req);
       await container.notificationSettings.set('org', req.body.settings, member);
-      return container.queries.identity.getNotificationSettings(member);
+      return container.queries.identity.getMemberNotificationSettings(member);
     },
   });
 }

@@ -24,7 +24,7 @@ import type {
   SubjectRef,
   Subscription,
   SubscriptionItemType,
-  SubscriptionView,
+  SubscriptionDetail,
 } from '../types/index.js';
 import type { CommunityDigest, DmSettings, SpaceAggregate } from '../content/index.js';
 import type { OrgUser } from '../organizations/index.js';
@@ -522,7 +522,7 @@ export interface SubscriptionService {
     itemType: SubscriptionItemType,
     itemIds: string[],
     at: Date,
-  ): Promise<Record<string, SubscriptionView>>;
+  ): Promise<Record<string, SubscriptionDetail>>;
   followerIds(orgId: string, postId: string): Promise<string[]>;
   mutedAmong(orgId: string, item: SubjectRef, orgUserIds: string[], at: Date): Promise<string[]>;
   itemSubscriptions(orgId: string, item: SubjectRef): Promise<Subscription[]>;

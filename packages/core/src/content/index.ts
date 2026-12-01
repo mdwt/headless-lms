@@ -66,7 +66,7 @@ export type {
   SpaceAggregate,
   SpaceImage,
   SpaceLink,
-  SpaceLinkView,
+  SpaceLinkListItem,
   SpaceTopic,
 } from './model.js';
 export type {

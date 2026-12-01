@@ -1,6 +1,7 @@
 export type {
   EntitlementStatus,
   Entitlement,
+  EntitlementDetail,
   EntitlementListItem,
   EntitlementSort,
   EntitlementTarget,

@@ -1,7 +1,7 @@
 // Everything about an activity's comments that is not React: grouping,
 // permissions and the state transitions. Kept separate so the rules are
 // testable without a renderer, the way lib/video-tracking.ts is.
-import type { ActivityCommentsPage, CommentsConfig, CommentView } from "@/lib/api/types";
+import type { ActivityCommentsPage, CommentsConfig, CommentListItem } from "@/lib/api/types";
 
 export const COMMENTS_PAGE_SIZE = 20;
 
@@ -10,7 +10,7 @@ export type CommentsStatus = "loading" | "ready" | "error" | "off";
 export interface CommentsPanelState {
   status: CommentsStatus;
   config: CommentsConfig | null;
-  comments: CommentView[];
+  comments: CommentListItem[];
   page: number;
   total: number;
   /** Set by a failed mutation; the comments stay on screen. */
@@ -31,15 +31,15 @@ export type CommentsAction =
   | { kind: "loaded"; view: ActivityCommentsPage }
   | { kind: "appended"; view: ActivityCommentsPage }
   | { kind: "failed"; message: string }
-  | { kind: "inserted"; comment: CommentView }
-  | { kind: "replaced"; id: string; comment: CommentView }
+  | { kind: "inserted"; comment: CommentListItem }
+  | { kind: "replaced"; id: string; comment: CommentListItem }
   | { kind: "reloaded"; views: ActivityCommentsPage[] };
 
 function mapOne(
-  comments: CommentView[],
+  comments: CommentListItem[],
   id: string,
-  fn: (c: CommentView) => CommentView,
-): CommentView[] {
+  fn: (c: CommentListItem) => CommentListItem,
+): CommentListItem[] {
   return comments.map((c) => (c.id === id ? fn(c) : c));
 }
 
@@ -97,12 +97,12 @@ export function commentsReducer(
 }
 
 export interface CommentNode {
-  comment: CommentView;
-  replies: CommentView[];
+  comment: CommentListItem;
+  replies: CommentListItem[];
 }
 
-export function groupComments(comments: CommentView[]): CommentNode[] {
-  const byParent = new Map<string, CommentView[]>();
+export function groupComments(comments: CommentListItem[]): CommentNode[] {
+  const byParent = new Map<string, CommentListItem[]>();
   for (const c of comments) {
     if (c.parentId !== null) {
       byParent.set(c.parentId, [...(byParent.get(c.parentId) ?? []), c]);
@@ -127,7 +127,7 @@ export interface CommentPermissions {
  */
 export function permissions(
   config: CommentsConfig,
-  comment: CommentView,
+  comment: CommentListItem,
   orgUserId: string,
 ): CommentPermissions {
   const open = config.enabled;

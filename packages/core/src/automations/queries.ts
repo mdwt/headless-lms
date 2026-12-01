@@ -52,12 +52,12 @@ export interface AutomationsQueries {
     scope: RunsScope,
   ): Promise<Page<AutomationRunListItem>>;
   getAutomationRun(runId: string, scope: RunsScope): Promise<AutomationRunDetail>;
-  listNotifications(
+  listMemberNotifications(
     query: NotificationsQuery,
     scope: NotificationsScope,
   ): Promise<NotificationListPage>;
-  getNotification(notificationId: string, scope: NotificationsScope): Promise<NotificationDetail>;
-  getUnreadCounts(scope: NotificationsScope): Promise<NotificationUnreadCounts>;
+  getMemberNotification(notificationId: string, scope: NotificationsScope): Promise<NotificationDetail>;
+  getMemberNotificationUnreadCounts(scope: NotificationsScope): Promise<NotificationUnreadCounts>;
 }
 
 function readerScope(actor: Actor): QueryScope {
@@ -91,7 +91,7 @@ export const automationsQueryAccess: QueryAccess<AutomationsQueries> = {
   getWebhook: readerScope,
   listAutomationRuns: runsScope,
   getAutomationRun: runsScope,
-  listNotifications: notificationsScope,
-  getNotification: notificationsScope,
-  getUnreadCounts: notificationsScope,
+  listMemberNotifications: notificationsScope,
+  getMemberNotification: notificationsScope,
+  getMemberNotificationUnreadCounts: notificationsScope,
 };

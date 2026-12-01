@@ -1,6 +1,6 @@
 // Pure helpers for the moderation queue: the URL vocabulary its navigation
 // controls link to, and the parent/reply nesting the list renders.
-import type { CommentView } from "@/lib/api/types";
+import type { CommentListItem } from "@/lib/api/types";
 
 export type RawSearchParams = Record<string, string | string[] | undefined>;
 
@@ -33,15 +33,15 @@ export function listHref(
 }
 
 export interface CommentNode {
-  comment: CommentView;
-  replies: CommentView[];
+  comment: CommentListItem;
+  replies: CommentListItem[];
 }
 
 /** Replies come back as their own rows. Nest the ones whose parent is on this
  *  page under it; the rest stand alone rather than vanishing off the bottom. */
-export function nest(rows: CommentView[]): CommentNode[] {
+export function nest(rows: CommentListItem[]): CommentNode[] {
   const ids = new Set(rows.map((r) => r.id));
-  const byParent = new Map<string, CommentView[]>();
+  const byParent = new Map<string, CommentListItem[]>();
   for (const row of rows) {
     if (row.parentId && ids.has(row.parentId)) {
       byParent.set(row.parentId, [...(byParent.get(row.parentId) ?? []), row]);

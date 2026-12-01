@@ -9,7 +9,8 @@ import {
   commentModerationItemSchema,
   commentsSortSchema,
   commentStatusSchema,
-  commentViewSchema,
+  commentDetailSchema,
+  commentListItemSchema,
   idSchema,
 } from '@headless-lms/core/schemas';
 import { z } from 'zod';
@@ -50,8 +51,11 @@ const Unsubscribed = z
 export const SetPostSubscription = z.discriminatedUnion('state', [Following, Muted, Unsubscribed]);
 export const SetMute = z.discriminatedUnion('state', [Muted, Unsubscribed]);
 
-export const CommentView = commentViewSchema;
-export type CommentView = z.infer<typeof CommentView>;
+export const CommentListItem = commentListItemSchema;
+export type CommentListItem = z.infer<typeof CommentListItem>;
+
+export const CommentDetail = commentDetailSchema;
+export type CommentDetail = z.infer<typeof CommentDetail>;
 
 export const CommentModerationItem = commentModerationItemSchema;
 export type CommentModerationItem = z.infer<typeof CommentModerationItem>;
@@ -109,7 +113,7 @@ export const CommentThreadsQuery = z
   .strict();
 export type CommentThreadsQuery = z.infer<typeof CommentThreadsQuery>;
 
-export const ActivityCommentsPage = paginated(CommentView).extend({
+export const ActivityCommentsPage = paginated(CommentListItem).extend({
   config: CommentsConfig.describe(
     "The activity's resolved comment settings. Returned with every page, an empty one included.",
   ),

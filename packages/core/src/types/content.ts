@@ -81,7 +81,7 @@ export type {
   SpaceAggregate,
   SpaceImage,
   SpaceLink,
-  SpaceLinkView,
+  SpaceLinkListItem,
   SpaceSettings,
   SpaceTopic,
   UpdateCommunityInput,

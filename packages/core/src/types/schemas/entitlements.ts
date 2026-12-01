@@ -96,6 +96,9 @@ export const entitlementListItemSchema = z
   .strict();
 export type EntitlementListItem = z.output<typeof entitlementListItemSchema>;
 
+export const entitlementDetailSchema = entitlementListItemSchema;
+export type EntitlementDetail = z.output<typeof entitlementDetailSchema>;
+
 export const entitlementSortSchema = z.enum([
   'grantedAt',
   '-grantedAt',

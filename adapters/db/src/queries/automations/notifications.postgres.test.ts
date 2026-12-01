@@ -515,7 +515,7 @@ describe.skipIf(!url)("notification queries on Postgres", () => {
   });
 
   async function sarahs(): Promise<Record<string, NotificationListItem>> {
-    const found = await queries.listNotifications(page(), asSarah);
+    const found = await queries.listMemberNotifications(page(), asSarah);
     return Object.fromEntries(
       Object.entries(notified).flatMap(([key, id]) => {
         const row = found.rows.find((candidate) => candidate.id === id);
@@ -525,7 +525,7 @@ describe.skipIf(!url)("notification queries on Postgres", () => {
   }
 
   it("lists the caller's in-app notifications newest first, leaving out communities they cannot open", async () => {
-    const found = await queries.listNotifications(page(), asSarah);
+    const found = await queries.listMemberNotifications(page(), asSarah);
 
     expect(found.total).toBe(17);
     expect(found.unreadCount).toBe(15);
@@ -651,7 +651,7 @@ describe.skipIf(!url)("notification queries on Postgres", () => {
   });
 
   it("titles what the caller reads or moderates without a grant", async () => {
-    const asReader = await queries.listNotifications(page(), {
+    const asReader = await queries.listMemberNotifications(page(), {
       ...asOliver,
       viewerId: people.sarah.id,
     });
@@ -664,13 +664,13 @@ describe.skipIf(!url)("notification queries on Postgres", () => {
     expect(byId.get(notified.hiddenLesson!)!.subject).toMatchObject({ title: "Coming soon" });
     expect(byId.get(notified.alumni!)!.subject).toMatchObject({ title: "Alumni circle" });
 
-    const moderated = await queries.getNotification(notified.emmas!, asEmma);
+    const moderated = await queries.getMemberNotification(notified.emmas!, asEmma);
     expect(moderated.subject).toMatchObject({ type: "post", title: "Waiting for review" });
   });
 
   it("filters by scope, community, category, reason, type and unread", async () => {
     const ids = async (query: Partial<NotificationsQuery>) =>
-      (await queries.listNotifications(page(query), asSarah)).rows.map((row) => row.id);
+      (await queries.listMemberNotifications(page(query), asSarah)).rows.map((row) => row.id);
 
     expect(await ids({ scope: "org" })).toHaveLength(10);
     expect(await ids({ scope: "community" })).toHaveLength(7);
@@ -687,16 +687,16 @@ describe.skipIf(!url)("notification queries on Postgres", () => {
       notified.pendingPost,
     ]);
     expect(await ids({ type: ["chat.started"] })).toEqual([notified.othersChat]);
-    const unread = await queries.listNotifications(page({ unread: true, scope: "org" }), asSarah);
+    const unread = await queries.listMemberNotifications(page({ unread: true, scope: "org" }), asSarah);
     expect(unread.total).toBe(9);
     expect(unread.unreadCount).toBe(9);
     expect(unread.rows.map((row) => row.id)).not.toContain(notified.meetup);
   });
 
   it("pages in the database and keeps the totals of the whole list", async () => {
-    const first = await queries.listNotifications(page({ page: 1, pageSize: 5 }), asSarah);
-    const second = await queries.listNotifications(page({ page: 2, pageSize: 5 }), asSarah);
-    const past = await queries.listNotifications(page({ page: 9, pageSize: 5 }), asSarah);
+    const first = await queries.listMemberNotifications(page({ page: 1, pageSize: 5 }), asSarah);
+    const second = await queries.listMemberNotifications(page({ page: 2, pageSize: 5 }), asSarah);
+    const past = await queries.listMemberNotifications(page({ page: 9, pageSize: 5 }), asSarah);
 
     expect(first).toMatchObject({ total: 17, unreadCount: 15, page: 1, pageSize: 5 });
     expect(second.rows.map((row) => row.id)).toEqual([
@@ -711,7 +711,7 @@ describe.skipIf(!url)("notification queries on Postgres", () => {
   });
 
   it("reads one notification in the list shape, and refuses anything else as not found", async () => {
-    const found = await queries.getNotification(notified.reply!, asSarah);
+    const found = await queries.getMemberNotification(notified.reply!, asSarah);
     expect(notificationDetailSchema.parse(found)).toEqual(found);
     expect(found.subject).toMatchObject({ type: "comment", title: "Welcome everyone" });
 
@@ -722,19 +722,19 @@ describe.skipIf(!url)("notification queries on Postgres", () => {
       [notified.reply!, asEmma],
       [notified.reply!, { ...asSarah, orgId: elsewhere }],
     ] as const) {
-      await expect(queries.getNotification(id, scope)).rejects.toBeInstanceOf(NotFoundError);
+      await expect(queries.getMemberNotification(id, scope)).rejects.toBeInstanceOf(NotFoundError);
     }
   });
 
   it("counts unread notifications outside any community and in each community the caller can open", async () => {
-    const counts = await queries.getUnreadCounts(asSarah);
+    const counts = await queries.getMemberNotificationUnreadCounts(asSarah);
     expect(notificationUnreadCountsSchema.parse(counts)).toEqual(counts);
     expect(counts).toEqual({
       org: 9,
       communities: [{ communityId: communities.cohort, unread: 6 }],
     });
 
-    const reader = await queries.getUnreadCounts({ ...asOliver, viewerId: people.sarah.id });
+    const reader = await queries.getMemberNotificationUnreadCounts({ ...asOliver, viewerId: people.sarah.id });
     expect(reader.communities).toHaveLength(2);
     expect(reader.communities).toEqual(
       expect.arrayContaining([
@@ -742,17 +742,17 @@ describe.skipIf(!url)("notification queries on Postgres", () => {
         { communityId: communities.alumni, unread: 1 },
       ]),
     );
-    await expect(queries.getUnreadCounts(member(people.oliver.id))).resolves.toEqual({
+    await expect(queries.getMemberNotificationUnreadCounts(member(people.oliver.id))).resolves.toEqual({
       org: 0,
       communities: [],
     });
   });
 
   it("keeps each organization's notifications apart", async () => {
-    const zoes = await queries.listNotifications(page(), asZoe);
+    const zoes = await queries.listMemberNotifications(page(), asZoe);
     expect(zoes.rows.map((row) => row.id)).toEqual([notified.zoes]);
     await expect(
-      queries.listNotifications(page(), { ...asSarah, orgId: elsewhere }),
+      queries.listMemberNotifications(page(), { ...asSarah, orgId: elsewhere }),
     ).resolves.toMatchObject({ rows: [], total: 0 });
   });
 });

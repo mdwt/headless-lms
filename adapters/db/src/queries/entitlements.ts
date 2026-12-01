@@ -1,8 +1,8 @@
 import type {
   EnrollmentSeriesScope,
   EntitlementsQueries,
-  GrantScope,
-  GrantsScope,
+  EntitlementScope,
+  EntitlementsScope,
 } from "@headless-lms/core/entitlements";
 import type { FileUrls } from "@headless-lms/core/assets";
 import type { OrgRoleSet } from "@headless-lms/core/organizations";
@@ -14,6 +14,7 @@ import type {
   CourseLearnersQuery,
   EnrollmentPoint,
   EnrollmentSeriesQuery,
+  EntitlementDetail,
   EntitlementListItem,
   EntitlementsQuery,
   EventAnalytics,
@@ -29,7 +30,7 @@ import type { QueryDb } from "./db.js";
 import { listEventAttendees } from "./entitlements/attendees.js";
 import { listCommunityMembers } from "./entitlements/community-members.js";
 import { getEventAnalytics } from "./entitlements/event-analytics.js";
-import { getGrant, listGrants } from "./entitlements/grants.js";
+import { getEntitlement, listEntitlements } from "./entitlements/grants.js";
 import { listCourseLearners } from "./entitlements/learners.js";
 import { listEnrollmentSeries } from "./entitlements/series.js";
 import { getSpaceMember, listSpaceMembers } from "./entitlements/space-members.js";
@@ -45,12 +46,12 @@ export class DrizzleEntitlementsQueries implements EntitlementsQueries {
     private readonly ports: EntitlementsQueryPorts,
   ) {}
 
-  listGrants(query: EntitlementsQuery, scope: GrantsScope): Promise<Page<EntitlementListItem>> {
-    return listGrants(this.db, this.ports, query, scope);
+  listEntitlements(query: EntitlementsQuery, scope: EntitlementsScope): Promise<Page<EntitlementListItem>> {
+    return listEntitlements(this.db, this.ports, query, scope);
   }
 
-  getGrant(grantId: string, scope: GrantScope): Promise<EntitlementListItem> {
-    return getGrant(this.db, this.ports, grantId, scope);
+  getEntitlement(grantId: string, scope: EntitlementScope): Promise<EntitlementDetail> {
+    return getEntitlement(this.db, this.ports, grantId, scope);
   }
 
   listEventAttendees(

@@ -152,9 +152,9 @@ describe.skipIf(!url)("identity queries on Postgres", () => {
     await pool?.end();
   });
 
-  describe("listDevices", () => {
+  describe("listMemberDevices", () => {
     it("lists the caller's devices in the organization, most recently seen first", async () => {
-      const rows = await queries.listDevices(asSarah);
+      const rows = await queries.listMemberDevices(asSarah);
 
       expect(rows).toEqual([
         {
@@ -194,35 +194,35 @@ describe.skipIf(!url)("identity queries on Postgres", () => {
     });
 
     it("shows nobody another person's devices and keeps to the organization", async () => {
-      expect((await queries.listDevices(asJames)).map((row) => row.id)).toEqual([jamesPhone]);
-      expect(await queries.listDevices(asEmma)).toEqual([]);
-      expect((await queries.listDevices(asSarahElsewhere)).map((row) => row.token)).toEqual([
+      expect((await queries.listMemberDevices(asJames)).map((row) => row.id)).toEqual([jamesPhone]);
+      expect(await queries.listMemberDevices(asEmma)).toEqual([]);
+      expect((await queries.listMemberDevices(asSarahElsewhere)).map((row) => row.token)).toEqual([
         "fcm-token-3",
       ]);
     });
   });
 
-  describe("getDevice", () => {
+  describe("getMemberDevice", () => {
     it("reads one of the caller's devices in the shape of a list row", async () => {
-      const [, listed] = await queries.listDevices(asSarah);
-      const found = await queries.getDevice(devices.phone, asSarah);
+      const [, listed] = await queries.listMemberDevices(asSarah);
+      const found = await queries.getMemberDevice(devices.phone, asSarah);
 
       expect(found).toEqual(listed);
       expect(deviceDetailSchema.parse(found)).toEqual(found);
     });
 
     it("answers not found for another person's device, an unknown id and another organization", async () => {
-      await expect(queries.getDevice(jamesPhone, asSarah)).rejects.toThrow(NotFoundError);
-      await expect(queries.getDevice("dev_missing", asSarah)).rejects.toThrow(NotFoundError);
-      await expect(queries.getDevice(devices.phone, asSarahElsewhere)).rejects.toThrow(
+      await expect(queries.getMemberDevice(jamesPhone, asSarah)).rejects.toThrow(NotFoundError);
+      await expect(queries.getMemberDevice("dev_missing", asSarah)).rejects.toThrow(NotFoundError);
+      await expect(queries.getMemberDevice(devices.phone, asSarahElsewhere)).rejects.toThrow(
         NotFoundError,
       );
     });
   });
 
-  describe("getProfile", () => {
+  describe("getMemberProfile", () => {
     it("reads the caller's profile with the photo uploaded in the organization", async () => {
-      const profile = await queries.getProfile(asSarah);
+      const profile = await queries.getMemberProfile(asSarah);
 
       expect(profile).toEqual({
         userId: sarah.user,
@@ -239,7 +239,7 @@ describe.skipIf(!url)("identity queries on Postgres", () => {
     });
 
     it("shows no photo in an organization it was not uploaded in", async () => {
-      const profile = await queries.getProfile(asSarahElsewhere);
+      const profile = await queries.getMemberProfile(asSarahElsewhere);
 
       expect(profile).toMatchObject({
         userId: sarah.user,
@@ -250,7 +250,7 @@ describe.skipIf(!url)("identity queries on Postgres", () => {
     });
 
     it("reads a profile without a photo", async () => {
-      const profile = await queries.getProfile(asJames);
+      const profile = await queries.getMemberProfile(asJames);
 
       expect(profile).toMatchObject({
         userId: james.user,
@@ -264,7 +264,7 @@ describe.skipIf(!url)("identity queries on Postgres", () => {
     });
 
     it("reads an empty profile before one is saved", async () => {
-      const profile = await queries.getProfile(asEmma);
+      const profile = await queries.getMemberProfile(asEmma);
 
       expect(profile).toEqual({
         userId: emma.user,
@@ -281,7 +281,7 @@ describe.skipIf(!url)("identity queries on Postgres", () => {
     });
 
     it("answers not found for a caller who is not in the organization", async () => {
-      await expect(queries.getProfile({ orgId: elsewhere, viewerId: james.here })).rejects.toThrow(
+      await expect(queries.getMemberProfile({ orgId: elsewhere, viewerId: james.here })).rejects.toThrow(
         NotFoundError,
       );
     });

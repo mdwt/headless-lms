@@ -4,12 +4,12 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { createFileUrls } from "@headless-lms/core/assets";
 import { commentsQueryAccess, type CommentsQueries } from "@headless-lms/core/discussion";
 import { actorWith, orgRoleSet } from "@headless-lms/core/organizations";
-import { commentModerationItemSchema, commentViewSchema } from "@headless-lms/core/schemas";
+import { commentModerationItemSchema, commentListItemSchema } from "@headless-lms/core/schemas";
 import type { Actor } from "@headless-lms/core/shared/actor";
 import { ForbiddenError, NotFoundError } from "@headless-lms/core/shared/errors";
 import { genId } from "@headless-lms/core/shared/id";
 import { guardQueries, type GuardedQueries } from "@headless-lms/core/shared/queries";
-import type { CommentView, ListCommentsQuery } from "@headless-lms/core/types";
+import type { CommentListItem, ListCommentsQuery } from "@headless-lms/core/types";
 import { runMigrations } from "../../migrate.js";
 import { DrizzleCommentsQueries } from "./comments.js";
 
@@ -110,7 +110,7 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
 
   const labelOf = (id: string) =>
     Object.entries(ids).find(([, value]) => value === id)?.[0] ?? `unknown ${id}`;
-  const labels = (rows: CommentView[]) => rows.map((row) => labelOf(row.id));
+  const labels = (rows: CommentListItem[]) => rows.map((row) => labelOf(row.id));
   const at = (time: string) => `2026-02-01T${time}:00Z`;
 
   async function person(
@@ -277,9 +277,9 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
     );
   }
 
-  function checked<Row extends CommentView>(rows: Row[]): Row[] {
+  function checked<Row extends CommentListItem>(rows: Row[]): Row[] {
     for (const row of rows) {
-      expect(commentViewSchema.parse(row)).toEqual(row);
+      expect(commentListItemSchema.parse(row)).toEqual(row);
     }
     return rows;
   }
@@ -569,7 +569,7 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
       expect(labels(page.rows)).toEqual(["c1", "c1a", "c2", "c3", "c3a", "c5", "c5a", "c6"]);
       expect(byId.get(ids.c3)).toMatchObject({ body: null, mentions: [] });
       for (const row of page.rows) {
-        expect(commentViewSchema.parse(row)).toEqual(row);
+        expect(commentListItemSchema.parse(row)).toEqual(row);
         expect(row).not.toHaveProperty("flags");
         expect(row).not.toHaveProperty("authorEmail");
       }

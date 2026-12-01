@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { CornerUpLeft, Flag, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
-import type { CommentsConfig, CommentView, ReactionEmoji } from "@/lib/api/types";
+import type { CommentsConfig, CommentListItem, ReactionEmoji } from "@/lib/api/types";
 
 import { cn } from "@/lib/utils";
 import { fullName, relativeTime } from "@/lib/format";
@@ -31,7 +31,7 @@ export function CommentItem({
   onReact,
   onReport,
 }: {
-  comment: CommentView;
+  comment: CommentListItem;
   config: CommentsConfig;
   orgUserId: string;
   viewerName: string;

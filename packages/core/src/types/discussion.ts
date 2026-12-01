@@ -8,6 +8,7 @@ export type {
   ChatListItem,
   ChatLiveEvent,
   ChatStatus,
+  ChatsPage,
   ChatsQuery,
   ChatState,
   ChatStates,
@@ -18,7 +19,7 @@ export type {
   DigestRun,
   Mention,
   MentionItemType,
-  MentionView,
+  MentionListItem,
   Message,
   MessageAttachment,
   MessageDetail,
@@ -49,18 +50,20 @@ export type {
   Subscription,
   SubscriptionItemType,
   SubscriptionState,
-  SubscriptionView,
+  SubscriptionDetail,
   CommentReaction,
   CommentSettings,
   CommentsConfig,
-  CommentView,
+  CommentDetail,
+  CommentListItem,
   CommentModerationItem,
   CommentActivity,
   CommentPost,
   CommentCounts,
   CommentsSort,
   CommentThreadsQuery,
-  FlagView,
+  FlagListItem,
+  FlagsPage,
   ListCommentsQuery,
 } from './schemas/discussion.js';
 import type {
@@ -68,11 +71,11 @@ import type {
   CommentModerationItem,
   CommentsConfig,
   CommentStatus,
-  CommentView,
+  CommentListItem,
 } from './schemas/discussion.js';
 import type { Page } from './shared.js';
 
-export interface ActivityCommentsPage extends Page<CommentView> {
+export interface ActivityCommentsPage extends Page<CommentListItem> {
   config: CommentsConfig;
 }
 

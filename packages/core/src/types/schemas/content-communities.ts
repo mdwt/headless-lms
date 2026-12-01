@@ -2,12 +2,12 @@ import { z } from 'zod';
 import {
   communitySchema,
   communityStatusSchema,
-  spaceLinkViewSchema,
+  spaceLinkListItemSchema,
   spaceSchema,
   spaceSettingsSchema,
   spaceTopicSchema,
 } from './content.js';
-import { subscriptionViewSchema } from './discussion.js';
+import { subscriptionDetailSchema } from './discussion.js';
 import { spaceMemberStatusSchema } from './entitlements.js';
 
 export const communityListItemSchema = communitySchema
@@ -84,7 +84,7 @@ export const spaceListItemSchema = spaceSchema
       .array(spaceTopicSchema)
       .describe('The topics a post in the space may carry, in order'),
     links: z
-      .array(spaceLinkViewSchema)
+      .array(spaceLinkListItemSchema)
       .describe(
         'The linked courses, downloads, communities and events, in order. A link to an item that is not published (a draft, or a canceled event) is left out unless the caller holds the read permission of its type on it or `communities:read` on this community',
       ),
@@ -108,7 +108,7 @@ export const spaceListItemSchema = spaceSchema
     full: z
       .boolean()
       .describe('True when the space has a capacity and `memberCount` has reached it'),
-    subscription: subscriptionViewSchema
+    subscription: subscriptionDetailSchema
       .nullable()
       .describe(
         "The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then",

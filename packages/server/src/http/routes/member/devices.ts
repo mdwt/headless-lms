@@ -38,7 +38,7 @@ export async function memberDeviceRoutes(
       response: { 200: DeviceList, ...refusals(403) },
     },
     handler: async (req) =>
-      container.queries.identity.listDevices(await resolveActor(container, req)),
+      container.queries.identity.listMemberDevices(await resolveActor(container, req)),
   });
 
   r.route({
@@ -57,7 +57,7 @@ export async function memberDeviceRoutes(
     handler: async (req) => {
       const member = await memberOf(req);
       const { id } = await container.devices.register(req.body, member);
-      return container.queries.identity.getDevice(id, member);
+      return container.queries.identity.getMemberDevice(id, member);
     },
   });
 

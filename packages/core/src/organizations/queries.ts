@@ -1,5 +1,6 @@
 import { scopeOf, type QueryAccess, type QueryScope } from '../shared/queries.js';
 import type {
+  AppDetail,
   AppListItem,
   NotificationCategoryListInUse,
   OrganizationDetail,
@@ -31,7 +32,7 @@ export interface OrganizationsQueries {
   getRole(key: string, scope: QueryScope): Promise<RoleDetail>;
   getOrganization(scope: QueryScope): Promise<OrganizationDetail>;
   listApps(scope: QueryScope): Promise<AppListItem[]>;
-  getOrgApp(appId: string, scope: QueryScope): Promise<AppListItem>;
+  getOrgApp(appId: string, scope: QueryScope): Promise<AppDetail>;
   getOrgNotificationCategories(scope: QueryScope): Promise<NotificationCategoryListInUse>;
 }
 

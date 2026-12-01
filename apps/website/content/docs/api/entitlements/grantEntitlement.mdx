@@ -17,8 +17,8 @@ _openapi:
           exactly one of `contentId` and `bundleId`. Returns the grant as it is
           listed by `listEntitlements`, with status 201: its status, the
           holder's name, email and photo, and its target. The grant is read back
-          as `getGrant` reads it: the caller sees it with `access:read` and
-          `people:read`, when it is their own, or with the item's people
+          as `getEntitlement` reads it: the caller sees it with `access:read`
+          and `people:read`, when it is their own, or with the item's people
           permission (`progress:read` on a course, `events:read` on an event,
           `communities:moderate` on a community); any other caller gets 404
           after the grant is made. A bundle grant opens whatever the bundle

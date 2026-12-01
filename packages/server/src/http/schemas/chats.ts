@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import type { ChatsPage as DomainChatsPage } from '@headless-lms/core/discussion';
 import type {
   ChatsQuery as DomainChatsQuery,
   MessagesQuery as DomainMessagesQuery,
@@ -9,7 +8,7 @@ import {
   chatDetailSchema,
   chatListItemSchema,
   chatLiveEventSchema,
-  chatUnreadSummarySchema,
+  chatsPageSchema,
   idSchema,
   messageDetailSchema,
   messageFlagResolutionSchema,
@@ -24,9 +23,8 @@ export type ChatListItem = z.infer<typeof ChatListItem>;
 export const ChatDetail = chatDetailSchema;
 export type ChatDetail = z.infer<typeof ChatDetail>;
 
-export const ChatsPage = paginated(ChatListItem).extend(chatUnreadSummarySchema.shape);
+export const ChatsPage = chatsPageSchema;
 export type ChatsPage = z.infer<typeof ChatsPage>;
-type _ChatsPageMatches = Matches<DomainChatsPage, ChatsPage>;
 
 export const ChatsQuery = PageQuery.extend({
   requests: queryBoolean()

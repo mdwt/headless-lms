@@ -61,20 +61,20 @@ const container = {
   identity: { getUserByExternalId: async () => ({ id: 'usr_1' }) },
   queries: {
     automations: {
-      listNotifications: record('notifications', () => ({
+      listMemberNotifications: record('notifications', () => ({
         rows: [item],
         total: 1,
         page: 1,
         pageSize: 20,
         unreadCount: 1,
       })),
-      getNotification: record('notification', (id) => {
+      getMemberNotification: record('notification', (id) => {
         if (id !== 'ntf_1') {
           throw new NotFoundError('Notification', String(id));
         }
         return item;
       }),
-      getUnreadCounts: record('unreadCounts', () => ({
+      getMemberNotificationUnreadCounts: record('unreadCounts', () => ({
         org: 2,
         communities: [{ communityId: 'cmy_1', unread: 1 }],
       })),

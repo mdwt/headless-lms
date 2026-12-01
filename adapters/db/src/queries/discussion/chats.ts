@@ -1,6 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { AssetLinks, FileUrls } from "@headless-lms/core/assets";
-import type { ChatsPage, ChatsQueries } from "@headless-lms/core/discussion";
+import type { ChatsQueries } from "@headless-lms/core/discussion";
 import type { CommunityScope } from "@headless-lms/core/shared/queries";
 import { UNNAMED } from "@headless-lms/core/discussion";
 import type { OrgRoleSet } from "@headless-lms/core/organizations";
@@ -9,6 +9,7 @@ import type {
   ChatDetail,
   ChatKind,
   ChatListItem,
+  ChatsPage,
   ChatsQuery,
   ChatStates,
   ChatStatus,
