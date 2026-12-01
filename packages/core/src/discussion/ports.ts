@@ -26,7 +26,7 @@ import type {
   SubscriptionItemType,
   SubscriptionView,
 } from '../types/index.js';
-import type { CommunityDigest, DmSettings, SpaceDetail } from '../content/index.js';
+import type { CommunityDigest, DmSettings, SpaceAggregate } from '../content/index.js';
 import type { OrgUser } from '../organizations/index.js';
 import type { OutboxAppender, UnitOfWork } from '../shared/ports.js';
 import type { Actor, EffectivePermissions } from '../shared/actor.js';
@@ -89,19 +89,19 @@ export interface ActivityGetter {
 }
 
 export interface SpaceReader {
-  lookupSpace(orgId: string, spaceId: string): Promise<SpaceDetail | null>;
+  lookupSpace(orgId: string, spaceId: string): Promise<SpaceAggregate | null>;
   getDmSettings(communityId: string, actor: Actor): Promise<DmSettings | null>;
 }
 
 export interface OpenableSpace {
   id: string;
   communityId: string;
-  accessRule: SpaceDetail['accessRule'];
+  accessRule: SpaceAggregate['accessRule'];
 }
 
 export interface CommunityAccess {
   isCommunityMember(communityId: string, actor: Actor): Promise<boolean>;
-  canOpenSpace(communityId: string, spaceId: string, actor: Actor): Promise<boolean>;
+  canOpenSpace(spaceId: string, actor: Actor): Promise<boolean>;
   canOpen(space: OpenableSpace, actor: Actor): Promise<boolean>;
   openSpaceIds(communityId: string, actor: Actor): Promise<string[]>;
   communityMembersAmong(
@@ -411,7 +411,7 @@ export interface PostService {
     resolution: Extract<PostFlagResolution, 'dismissed'>,
     actor: Actor,
   ): Promise<void>;
-  visible(postId: string, actor: Actor): Promise<{ post: Post; space: SpaceDetail }>;
+  visible(postId: string, actor: Actor): Promise<{ post: Post; space: SpaceAggregate }>;
   find(orgId: string, postId: string): Promise<Post | null>;
 }
 
@@ -541,7 +541,7 @@ export type MuteInput = Exclude<SubscriptionInput, { state: 'following' }>;
 
 export interface SubscriptionService {
   setPost(postId: string, input: SubscriptionInput, actor: Actor): Promise<void>;
-  setSpace(communityId: string, spaceId: string, input: MuteInput, actor: Actor): Promise<void>;
+  setSpace(spaceId: string, input: MuteInput, actor: Actor): Promise<void>;
   setChat(chatId: string, input: MuteInput, actor: Actor): Promise<void>;
   viewerSubscriptions(
     orgId: string,

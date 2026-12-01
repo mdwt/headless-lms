@@ -43,7 +43,7 @@ export async function assetsRoutes(app: FastifyInstance, container: Container): 
 
   r.route({
     method: 'POST',
-    url: '/api/assets/:id/confirm',
+    url: '/api/assets/:assetId/confirm',
     schema: {
       operationId: 'confirmAsset',
       tags,
@@ -55,8 +55,8 @@ export async function assetsRoutes(app: FastifyInstance, container: Container): 
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      await assets.confirm(req.params.id, actor);
-      return queries.getAsset(req.params.id, actor);
+      await assets.confirm(req.params.assetId, actor);
+      return queries.getAsset(req.params.assetId, actor);
     },
   });
 
@@ -77,7 +77,7 @@ export async function assetsRoutes(app: FastifyInstance, container: Container): 
 
   r.route({
     method: 'GET',
-    url: '/api/assets/:id',
+    url: '/api/assets/:assetId',
     schema: {
       operationId: 'getAsset',
       tags,
@@ -87,12 +87,13 @@ export async function assetsRoutes(app: FastifyInstance, container: Container): 
       params: AssetIdParam,
       response: { 200: AssetDetail, ...refusals(403, 404) },
     },
-    handler: async (req) => queries.getAsset(req.params.id, await resolveActor(container, req)),
+    handler: async (req) =>
+      queries.getAsset(req.params.assetId, await resolveActor(container, req)),
   });
 
   r.route({
     method: 'DELETE',
-    url: '/api/assets/:id',
+    url: '/api/assets/:assetId',
     schema: {
       operationId: 'deleteAsset',
       tags,
@@ -104,7 +105,7 @@ export async function assetsRoutes(app: FastifyInstance, container: Container): 
     },
     handler: async (req, reply) => {
       const actor = await resolveActor(container, req);
-      await assets.remove(req.params.id, actor);
+      await assets.remove(req.params.assetId, actor);
       return reply.code(204).send();
     },
   });

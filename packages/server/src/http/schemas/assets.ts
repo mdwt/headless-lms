@@ -66,7 +66,7 @@ type _AssetsQueryMatches = Matches<DomainAssetsQuery, AssetsQuery>;
 export const AssetsPage = paginated(AssetListItem);
 export type AssetsPage = z.infer<typeof AssetsPage>;
 
-export const AssetIdParam = z.object({ id: z.string().describe('The asset id.') });
+export const AssetIdParam = z.object({ assetId: z.string().describe('The asset id.') });
 export type AssetIdParam = z.infer<typeof AssetIdParam>;
 
 export const RequestUpload = z

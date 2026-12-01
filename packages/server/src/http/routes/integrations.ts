@@ -80,7 +80,7 @@ export async function integrationsRoutes(
 
   r.route({
     method: 'GET',
-    url: '/api/integrations/:id',
+    url: '/api/integrations/:integrationId',
     schema: {
       operationId: 'getConnection',
       tags,
@@ -91,12 +91,12 @@ export async function integrationsRoutes(
       response: { 200: ConnectionDetail, ...refusals(403, 404) },
     },
     handler: async (req) =>
-      queries.getConnection(req.params.id, await resolveActor(container, req)),
+      queries.getConnection(req.params.integrationId, await resolveActor(container, req)),
   });
 
   r.route({
     method: 'PATCH',
-    url: '/api/integrations/:id',
+    url: '/api/integrations/:integrationId',
     schema: {
       operationId: 'configureConnection',
       tags,
@@ -109,14 +109,14 @@ export async function integrationsRoutes(
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      await integrations.configure(req.params.id, req.body, actor);
-      return queries.getConnection(req.params.id, actor);
+      await integrations.configure(req.params.integrationId, req.body, actor);
+      return queries.getConnection(req.params.integrationId, actor);
     },
   });
 
   r.route({
     method: 'POST',
-    url: '/api/integrations/:id/reconnect',
+    url: '/api/integrations/:integrationId/reconnect',
     schema: {
       operationId: 'reconnectIntegration',
       tags,
@@ -129,14 +129,14 @@ export async function integrationsRoutes(
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      await integrations.reconnect(req.params.id, req.body.secrets, actor);
-      return queries.getConnection(req.params.id, actor);
+      await integrations.reconnect(req.params.integrationId, req.body.secrets, actor);
+      return queries.getConnection(req.params.integrationId, actor);
     },
   });
 
   r.route({
     method: 'POST',
-    url: '/api/integrations/:id/actions/:actionId',
+    url: '/api/integrations/:integrationId/actions/:actionId',
     schema: {
       operationId: 'invokeConnectionAction',
       tags,
@@ -149,7 +149,7 @@ export async function integrationsRoutes(
     handler: async (req) => {
       const actor = await resolveActor(container, req);
       const output = await integrations.invoke(
-        req.params.id,
+        req.params.integrationId,
         req.params.actionId,
         req.body.input ?? {},
         actor,
@@ -160,7 +160,7 @@ export async function integrationsRoutes(
 
   r.route({
     method: 'DELETE',
-    url: '/api/integrations/:id',
+    url: '/api/integrations/:integrationId',
     schema: {
       operationId: 'disconnectIntegration',
       tags,
@@ -171,7 +171,7 @@ export async function integrationsRoutes(
     },
     handler: async (req, reply) => {
       const actor = await resolveActor(container, req);
-      await integrations.disconnect(req.params.id, actor);
+      await integrations.disconnect(req.params.integrationId, actor);
       return reply.code(204).send();
     },
   });

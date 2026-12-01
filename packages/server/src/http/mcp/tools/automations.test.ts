@@ -102,14 +102,14 @@ const cases: ToolCase[] = [
   },
   {
     tool: 'get_webhook',
-    args: { id: 'aut_2' },
+    args: { webhookId: 'aut_2' },
     service: 'queries.automations.getWebhook',
     expected: ['aut_2', OWNER],
     returns: WEBHOOK,
   },
   {
     tool: 'list_automation_runs',
-    args: { id: 'aut_1', status: 'completed', sort: '-finishedAt' },
+    args: { automationId: 'aut_1', status: 'completed', sort: '-finishedAt' },
     service: 'queries.automations.listAutomationRuns',
     expected: ['aut_1', { page: 1, pageSize: 20, status: 'completed', sort: '-finishedAt' }, OWNER],
     returns: { rows: [RUN], total: 1, page: 1, pageSize: 20 },
@@ -124,14 +124,14 @@ const cases: ToolCase[] = [
   },
   {
     tool: 'update_automation',
-    args: { id: 'aut_1', enabled: false },
+    args: { automationId: 'aut_1', enabled: false },
     service: 'automations.update',
     expected: ['aut_1', { enabled: false }, OWNER],
     reads: getAutomation,
   },
   {
     tool: 'rerun_automation_run',
-    args: { id: 'aut_1', runId: 'run_1' },
+    args: { automationId: 'aut_1', runId: 'run_1' },
     service: 'automations.rerun',
     expected: ['aut_1', 'run_1', OWNER],
     reads: {
@@ -142,14 +142,14 @@ const cases: ToolCase[] = [
   },
   {
     tool: 'delete_automation',
-    args: { id: 'aut_1' },
+    args: { automationId: 'aut_1' },
     service: 'automations.delete',
     expected: ['aut_1', OWNER],
     returns: true,
   },
   {
     tool: 'update_webhook',
-    args: { id: 'aut_2', enabled: false },
+    args: { webhookId: 'aut_2', enabled: false },
     service: 'automations.updateWebhook',
     expected: ['aut_2', { enabled: false }, OWNER],
     returns: undefined,
@@ -157,7 +157,7 @@ const cases: ToolCase[] = [
   },
   {
     tool: 'delete_webhook',
-    args: { id: 'aut_2' },
+    args: { webhookId: 'aut_2' },
     service: 'automations.deleteWebhook',
     expected: ['aut_2', OWNER],
     returns: true,

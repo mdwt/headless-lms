@@ -8,6 +8,7 @@ import {
   communityDetailSchema,
   communityListItemSchema,
   dmSettingsDefaults,
+  spaceDetailSchema,
   spaceListItemSchema,
   notificationCategoryListInUseSchema,
 } from "@headless-lms/core/schemas";
@@ -626,28 +627,24 @@ describe.skipIf(!url)("community and space queries on Postgres", () => {
   describe("getSpace", () => {
     it("returns one space in the shape of a list row", async () => {
       const [listed] = await queries.listSpaces(communities.cohort, member(people.liam));
-      const one = await queries.getSpace(communities.cohort, spaces.lobby, member(people.liam));
+      const one = await queries.getSpace(spaces.lobby, member(people.liam));
 
       expect(one).toEqual(listed);
-      expect(spaceListItemSchema.parse(one)).toEqual(one);
+      expect(spaceDetailSchema.parse(one)).toEqual(one);
     });
 
-    it("is not found for a space of another community, a hidden by-invite space and a hidden community", async () => {
-      await expect(queries.getSpace(communities.alumni, spaces.lobby, reader)).rejects.toThrow(
+    it("is not found for another organization, a hidden by-invite space, a hidden community and a missing space", async () => {
+      await expect(queries.getSpace(spaces.lobby, { ...reader, orgId: elsewhere })).rejects.toThrow(
         NotFoundError,
       );
-      await expect(
-        queries.getSpace(communities.cohort, spaces.secret, member(people.james)),
-      ).rejects.toThrow(NotFoundError);
-      await expect(
-        queries.getSpace(communities.cohort, spaces.lobby, member(people.noah)),
-      ).rejects.toThrow(NotFoundError);
-      await expect(queries.getSpace(communities.cohort, "spc_missing", reader)).rejects.toThrow(
+      await expect(queries.getSpace(spaces.secret, member(people.james))).rejects.toThrow(
         NotFoundError,
       );
-      expect(
-        (await queries.getSpace(communities.cohort, spaces.secret, member(people.liam))).standing,
-      ).toBe("invited");
+      await expect(queries.getSpace(spaces.lobby, member(people.noah))).rejects.toThrow(
+        NotFoundError,
+      );
+      await expect(queries.getSpace("spc_missing", reader)).rejects.toThrow(NotFoundError);
+      expect((await queries.getSpace(spaces.secret, member(people.liam))).standing).toBe("invited");
     });
   });
 

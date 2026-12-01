@@ -95,15 +95,17 @@ export const courseTools: Tool[] = [
     name: 'rename_module',
     title: 'Rename module',
     description:
-      'Rename a module. Needs courses:write on the course. Returns the course modules as list_modules shows them.',
+      "Rename a module. Needs courses:write on the module's course. Returns the course modules as list_modules shows them.",
     kind: 'write',
     idempotent: true,
     openWorld: false,
     input: UpdateModule.extend(ModulePathParam.shape),
     output: ModuleTree,
-    call: async ({ courseId, moduleId, title }, { container, caller }) => {
-      await container.content.updateModule(courseId, moduleId, title, caller.actor);
-      return { modules: await container.queries.content.listModules(courseId, caller.actor) };
+    call: async ({ moduleId, title }, { container, caller }) => {
+      const module = await container.content.updateModule(moduleId, title, caller.actor);
+      return {
+        modules: await container.queries.content.listModules(module.courseId, caller.actor),
+      };
     },
   }),
   defineTool({
@@ -137,15 +139,17 @@ export const courseTools: Tool[] = [
     name: 'delete_module',
     title: 'Delete module',
     description:
-      'Permanently delete a module with its activities. Needs courses:write on the course. Returns the remaining modules as list_modules shows them.',
+      "Permanently delete a module with its activities. Needs courses:write on the module's course. Returns the remaining modules as list_modules shows them.",
     kind: 'destructive',
     idempotent: true,
     openWorld: false,
     input: ModulePathParam,
     output: ModuleTree,
-    call: async ({ courseId, moduleId }, { container, caller }) => {
-      await container.content.deleteModule(courseId, moduleId, caller.actor);
-      return { modules: await container.queries.content.listModules(courseId, caller.actor) };
+    call: async ({ moduleId }, { container, caller }) => {
+      const module = await container.content.deleteModule(moduleId, caller.actor);
+      return {
+        modules: await container.queries.content.listModules(module.courseId, caller.actor),
+      };
     },
   }),
 ];

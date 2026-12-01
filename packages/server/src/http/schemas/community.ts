@@ -11,6 +11,7 @@ import {
   createSpaceInputSchema,
   idSchema,
   setSpaceTopicsInputSchema,
+  spaceDetailSchema,
   spaceListItemSchema,
   spaceMemberDetailSchema,
   spaceMemberSortSchema,
@@ -51,6 +52,7 @@ export const CommunitiesPage = paginated(CommunityListItem);
 export const CreateCommunity = createCommunityInputSchema;
 export const UpdateCommunity = updateCommunityInputSchema;
 export const SpaceListItem = spaceListItemSchema;
+export const SpaceDetail = spaceDetailSchema;
 export const CreateSpace = createSpaceInputSchema;
 export const UpdateSpace = updateSpaceInputSchema;
 export const SetSpaceTopics = setSpaceTopicsInputSchema;
@@ -69,8 +71,9 @@ export const SpaceLinkBody = z
 
 export const CommunityIdParam = z.object({ communityId: z.string() });
 export const CommunitySpaceParam = z.object({ communityId: z.string(), spaceId: z.string() });
-export const SpaceLinkParam = CommunitySpaceParam.extend({ linkId: z.string() });
-export const SpaceMemberParam = CommunitySpaceParam.extend({ orgUserId: z.string() });
+export const SpaceParam = z.object({ spaceId: z.string() });
+export const SpaceLinkParam = SpaceParam.extend({ linkId: z.string() });
+export const SpaceMemberParam = SpaceParam.extend({ orgUserId: z.string() });
 
 export const CommunityMember = communityMemberListItemSchema;
 export const CommunityMembersQuery = PageQuery.extend({

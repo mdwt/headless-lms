@@ -7,6 +7,7 @@ import {
   activityListItemSchema,
   moduleListItemSchema,
   saveActivityInputSchema,
+  updateActivityInputSchema,
   idSchema,
 } from '@headless-lms/core/schemas';
 
@@ -28,19 +29,10 @@ export type ActivityList = z.infer<typeof ActivityList>;
 export const CourseIdPathParam = z.object({ courseId: z.string() });
 export type CourseIdPathParam = z.infer<typeof CourseIdPathParam>;
 
-export const ModulePathParam = z.object({ courseId: z.string(), moduleId: z.string() });
+export const ModulePathParam = z.object({ moduleId: z.string() });
 export type ModulePathParam = z.infer<typeof ModulePathParam>;
 
-export const CourseActivityPathParam = z.object({
-  courseId: z.string(),
-  activityId: z.string(),
-});
-
-export const ActivityPathParam = z.object({
-  courseId: z.string(),
-  moduleId: z.string(),
-  activityId: z.string(),
-});
+export const ActivityPathParam = z.object({ activityId: z.string() });
 export type ActivityPathParam = z.infer<typeof ActivityPathParam>;
 
 export const CreateModule = z.object({ title: z.string().min(1) });
@@ -56,10 +48,20 @@ export type ReorderInput = z.infer<typeof ReorderInput>;
 
 export const SaveActivity = saveActivityInputSchema.extend({
   settings: saveActivityInputSchema.shape.settings.describe(
-    'The whole settings of the activity: free-form JSON holding its title, content, completion rule and `published` (false makes it a draft). Replaces what is stored; leaving it out stores null.',
+    'The whole settings of the activity: free-form JSON holding its title, content, completion rule and `published` (false makes it a draft). Leaving it out stores null.',
   ),
   assetIds: saveActivityInputSchema.shape.assetIds.describe(
-    'The ready library files the activity uses, in order. Replaces the recorded files; leaving it out on an update keeps them.',
+    'The ready library files the activity uses, in order. Leaving it out records none.',
   ),
 });
 export type SaveActivity = z.infer<typeof SaveActivity>;
+
+export const UpdateActivity = updateActivityInputSchema.extend({
+  settings: updateActivityInputSchema.shape.settings.describe(
+    'Settings to change, as free-form JSON keys such as `title`, `content`, `completion` and `published` (false makes it a draft). Each key sent replaces that key of the stored settings; keys left out keep their stored value. Leaving `settings` out keeps all of them.',
+  ),
+  assetIds: updateActivityInputSchema.shape.assetIds.describe(
+    'The ready library files the activity uses, in order. Replaces the recorded files; leaving it out keeps them.',
+  ),
+});
+export type UpdateActivity = z.infer<typeof UpdateActivity>;

@@ -5,6 +5,7 @@ import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type {
   ContentType,
   SpaceAccessRule,
+  SpaceDetail,
   SpaceListItem,
   SpaceMemberStatus,
   SpaceSettings,
@@ -93,9 +94,13 @@ async function readSpaces(
   db: QueryDb,
   ports: ContentQueryPorts,
   scope: SpacesScope,
-  communityId: string,
-  spaceId?: string,
+  target: { communityId: string } | { spaceId: string },
 ): Promise<SpaceRecord[]> {
+  const spaceId = "spaceId" in target ? target.spaceId : undefined;
+  const communityId =
+    "communityId" in target
+      ? sql`${target.communityId}`
+      : sql`(select one.community_id from spaces one where one.org_id = ${scope.orgId} and one.id = ${target.spaceId})`;
   const orgId = scope.orgId;
   const org = sql`${orgId}`;
   const viewer = sql`${scope.viewerId}`;
@@ -277,7 +282,7 @@ export async function listSpaces(
   communityId: string,
   scope: SpacesScope,
 ): Promise<SpaceListItem[]> {
-  const rows = await readSpaces(db, ports, scope, communityId);
+  const rows = await readSpaces(db, ports, scope, { communityId });
   if (rows.length === 0) {
     throw new NotFoundError("Community", communityId);
   }
@@ -287,11 +292,10 @@ export async function listSpaces(
 export async function getSpace(
   db: QueryDb,
   ports: ContentQueryPorts,
-  communityId: string,
   spaceId: string,
   scope: SpacesScope,
-): Promise<SpaceListItem> {
-  const [row] = (await readSpaces(db, ports, scope, communityId, spaceId)).filter(isSpace);
+): Promise<SpaceDetail> {
+  const [row] = (await readSpaces(db, ports, scope, { spaceId })).filter(isSpace);
   if (!row) {
     throw new NotFoundError("Space", spaceId);
   }

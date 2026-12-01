@@ -27,6 +27,7 @@ import type {
   NotificationCategoryListInUse,
   Page,
   Permission,
+  SpaceDetail,
   SpaceListItem,
 } from '../types/index.js';
 
@@ -59,7 +60,7 @@ export interface ContentQueries {
   getCourse(courseId: string, scope: ReadScope): Promise<CourseDetail>;
   listModules(courseId: string, scope: ReadScope): Promise<ModuleListItem[]>;
   listActivities(courseId: string, scope: ReadScope): Promise<ActivityListItem[]>;
-  getActivity(courseId: string, activityId: string, scope: ReadScope): Promise<ActivityDetail>;
+  getActivity(activityId: string, scope: ReadScope): Promise<ActivityDetail>;
   listDownloads(query: ListDownloadsQuery, scope: ReadScope): Promise<Page<DownloadListItem>>;
   getDownload(downloadId: string, scope: ReadScope): Promise<DownloadDetail>;
   listBundles(query: ListBundlesQuery, scope: QueryScope): Promise<Page<BundleListItem>>;
@@ -73,7 +74,7 @@ export interface ContentQueries {
   ): Promise<Page<CommunityListItem>>;
   getCommunity(communityId: string, scope: CommunitiesScope): Promise<CommunityDetail>;
   listSpaces(communityId: string, scope: SpacesScope): Promise<SpaceListItem[]>;
-  getSpace(communityId: string, spaceId: string, scope: SpacesScope): Promise<SpaceListItem>;
+  getSpace(spaceId: string, scope: SpacesScope): Promise<SpaceDetail>;
   getCommunityNotificationCategories(
     communityId: string,
     scope: QueryScope,

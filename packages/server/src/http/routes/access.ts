@@ -123,7 +123,7 @@ export async function accessRoutes(app: FastifyInstance, container: Container): 
 
   r.route({
     method: 'DELETE',
-    url: '/api/access/api-keys/:id',
+    url: '/api/access/api-keys/:apiKeyId',
     preHandler: app.requireOrgSession,
     schema: {
       operationId: 'deleteApiKey',
@@ -134,7 +134,7 @@ export async function accessRoutes(app: FastifyInstance, container: Container): 
       response: { 204: z.void(), ...refusals(403, 404) },
     },
     handler: async (req, reply) => {
-      await organizations.deleteApiKey(req.params.id, await resolveActor(container, req));
+      await organizations.deleteApiKey(req.params.apiKeyId, await resolveActor(container, req));
       return reply.code(204).send();
     },
   });

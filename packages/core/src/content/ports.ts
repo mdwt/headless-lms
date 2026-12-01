@@ -20,8 +20,9 @@ import type {
   EventStatus,
   Module,
   SaveActivityInput,
+  UpdateActivityInput,
   Space,
-  SpaceDetail,
+  SpaceAggregate,
 } from './model.js';
 import type {
   AddDownloadAssetInput,
@@ -87,8 +88,8 @@ export interface ContentAssetReader {
 }
 
 export interface CommunityReader {
-  lookupSpace(orgId: string, spaceId: string): Promise<SpaceDetail | null>;
-  lookupSpaces(orgId: string, communityId: string): Promise<SpaceDetail[]>;
+  lookupSpace(orgId: string, spaceId: string): Promise<SpaceAggregate | null>;
+  lookupSpaces(orgId: string, communityId: string): Promise<SpaceAggregate[]>;
   getDmSettings(communityId: string, actor: Actor): Promise<DmSettings | null>;
 }
 
@@ -105,38 +106,13 @@ export interface CommunitiesService extends CommunityReader {
   deleteCommunity(id: string, actor: Actor): Promise<void>;
 
   createSpace(communityId: string, input: CreateSpaceInput, actor: Actor): Promise<string>;
-  updateSpace(
-    communityId: string,
-    spaceId: string,
-    patch: UpdateSpaceInput,
-    actor: Actor,
-  ): Promise<void>;
-  deleteSpace(communityId: string, spaceId: string, actor: Actor): Promise<void>;
+  updateSpace(spaceId: string, patch: UpdateSpaceInput, actor: Actor): Promise<void>;
+  deleteSpace(spaceId: string, actor: Actor): Promise<void>;
   reorderSpaces(communityId: string, orderedIds: string[], actor: Actor): Promise<void>;
-  setSpaceTopics(
-    communityId: string,
-    spaceId: string,
-    input: SetSpaceTopicsInput,
-    actor: Actor,
-  ): Promise<void>;
-  addSpaceLink(
-    communityId: string,
-    spaceId: string,
-    contentId: string,
-    actor: Actor,
-  ): Promise<void>;
-  removeSpaceLink(
-    communityId: string,
-    spaceId: string,
-    linkId: string,
-    actor: Actor,
-  ): Promise<void>;
-  reorderSpaceLinks(
-    communityId: string,
-    spaceId: string,
-    orderedIds: string[],
-    actor: Actor,
-  ): Promise<void>;
+  setSpaceTopics(spaceId: string, input: SetSpaceTopicsInput, actor: Actor): Promise<void>;
+  addSpaceLink(spaceId: string, contentId: string, actor: Actor): Promise<void>;
+  removeSpaceLink(spaceId: string, linkId: string, actor: Actor): Promise<void>;
+  reorderSpaceLinks(spaceId: string, orderedIds: string[], actor: Actor): Promise<void>;
 }
 
 export interface ActivityCourseStructure {
@@ -161,32 +137,18 @@ export interface CourseManagementService {
   lookupModule(orgId: string, moduleId: string): Promise<Module | null>;
   reorderModules(courseId: string, orderedIds: string[], actor: Actor): Promise<void>;
   createModule(courseId: string, title: string, actor: Actor): Promise<Module>;
-  /** @throws NotFoundError when no such module exists in this course. */
-  updateModule(courseId: string, moduleId: string, title: string, actor: Actor): Promise<Module>;
-  /** @throws NotFoundError when no such module exists in this course. */
-  deleteModule(courseId: string, moduleId: string, actor: Actor): Promise<void>;
-  /** @throws NotFoundError when no such module exists in this course. */
-  reorderActivities(
-    courseId: string,
-    moduleId: string,
-    orderedIds: string[],
-    actor: Actor,
-  ): Promise<void>;
-  /** @throws NotFoundError when the module — or, on update, the activity — does not exist. */
-  saveActivity(
-    courseId: string,
-    moduleId: string,
-    input: SaveActivityInput,
-    activityId: string | null,
-    actor: Actor,
-  ): Promise<Activity>;
-  /** @throws NotFoundError when no such activity exists in this module. */
-  deleteActivity(
-    courseId: string,
-    moduleId: string,
-    activityId: string,
-    actor: Actor,
-  ): Promise<void>;
+  /** @throws NotFoundError when no module with this id exists in the org. */
+  updateModule(moduleId: string, title: string, actor: Actor): Promise<Module>;
+  /** @throws NotFoundError when no module with this id exists in the org. */
+  deleteModule(moduleId: string, actor: Actor): Promise<Module>;
+  /** @throws NotFoundError when no module with this id exists in the org. */
+  reorderActivities(moduleId: string, orderedIds: string[], actor: Actor): Promise<Module>;
+  /** @throws NotFoundError when no module with this id exists in the org. */
+  createActivity(moduleId: string, input: SaveActivityInput, actor: Actor): Promise<Activity>;
+  /** @throws NotFoundError when no activity with this id exists in the org. */
+  updateActivity(activityId: string, input: UpdateActivityInput, actor: Actor): Promise<Activity>;
+  /** @throws NotFoundError when no activity with this id exists in the org. */
+  deleteActivity(activityId: string, actor: Actor): Promise<Activity>;
 }
 
 export interface DownloadablesService {
@@ -380,22 +342,30 @@ export interface ContentRepository {
   deleteCommunity(orgId: string, id: string): Promise<boolean>;
   deleteCommunitySettings(orgId: string, id: string): Promise<void>;
 
-  listSpaces(orgId: string, communityId: string): Promise<SpaceDetail[]>;
-  findSpace(orgId: string, spaceId: string): Promise<SpaceDetail | null>;
+  listSpaces(orgId: string, communityId: string): Promise<SpaceAggregate[]>;
+  findSpace(orgId: string, spaceId: string): Promise<SpaceAggregate | null>;
   lockSpace(orgId: string, spaceId: string): Promise<Space | null>;
-  createSpace(orgId: string, communityId: string, input: CreateSpaceInput): Promise<SpaceDetail>;
+  createSpace(orgId: string, communityId: string, input: CreateSpaceInput): Promise<SpaceAggregate>;
   updateSpace(
     orgId: string,
     communityId: string,
     spaceId: string,
     patch: UpdateSpaceInput,
-  ): Promise<SpaceDetail | null>;
+  ): Promise<SpaceAggregate | null>;
   deleteSpace(orgId: string, communityId: string, spaceId: string): Promise<boolean>;
-  reorderSpaces(orgId: string, communityId: string, orderedIds: string[]): Promise<SpaceDetail[]>;
-  setSpaceTopics(orgId: string, spaceId: string, input: SetSpaceTopicsInput): Promise<SpaceDetail>;
-  addSpaceLink(orgId: string, spaceId: string, contentId: string): Promise<SpaceDetail>;
-  removeSpaceLink(orgId: string, spaceId: string, linkId: string): Promise<SpaceDetail>;
-  reorderSpaceLinks(orgId: string, spaceId: string, orderedIds: string[]): Promise<SpaceDetail>;
+  reorderSpaces(
+    orgId: string,
+    communityId: string,
+    orderedIds: string[],
+  ): Promise<SpaceAggregate[]>;
+  setSpaceTopics(
+    orgId: string,
+    spaceId: string,
+    input: SetSpaceTopicsInput,
+  ): Promise<SpaceAggregate>;
+  addSpaceLink(orgId: string, spaceId: string, contentId: string): Promise<SpaceAggregate>;
+  removeSpaceLink(orgId: string, spaceId: string, linkId: string): Promise<SpaceAggregate>;
+  reorderSpaceLinks(orgId: string, spaceId: string, orderedIds: string[]): Promise<SpaceAggregate>;
   spacesLinkingContent(orgId: string, contentId: string): Promise<string[]>;
 }
 

@@ -49,7 +49,9 @@ export type ConnectionDetail = z.infer<typeof ConnectionDetail>;
 export const ConnectionsList = z.array(ConnectionListItem);
 export type ConnectionsList = z.infer<typeof ConnectionsList>;
 
-export const ConnectionIdParam = z.object({ id: z.string().describe('The connection id.') });
+export const ConnectionIdParam = z.object({
+  integrationId: z.string().describe('The id of the connection.'),
+});
 export type ConnectionIdParam = z.infer<typeof ConnectionIdParam>;
 
 export const ConnectRequest = z.object({
@@ -85,7 +87,7 @@ export const ConfigureRequest = z.object({
 });
 export type ConfigureRequest = z.infer<typeof ConfigureRequest>;
 
-export const ConnectionActionParams = z.object({ id: z.string(), actionId: z.string() });
+export const ConnectionActionParams = z.object({ integrationId: z.string(), actionId: z.string() });
 export type ConnectionActionParams = z.infer<typeof ConnectionActionParams>;
 
 export const InvokeActionRequest = z.object({

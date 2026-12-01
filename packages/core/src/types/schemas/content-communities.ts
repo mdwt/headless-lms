@@ -86,9 +86,7 @@ export const spaceListItemSchema = spaceSchema
     iconUrl: z.string().nullable().describe('The icon, served as `coverUrl` is'),
     topics: z
       .array(spaceTopicSchema)
-      .describe(
-        'The topics a post in the space may carry, in order',
-      ),
+      .describe('The topics a post in the space may carry, in order'),
     links: z
       .array(spaceLinkViewSchema)
       .describe(
@@ -122,3 +120,6 @@ export const spaceListItemSchema = spaceSchema
   })
   .strict();
 export type SpaceListItem = z.output<typeof spaceListItemSchema>;
+
+export const spaceDetailSchema = spaceListItemSchema;
+export type SpaceDetail = z.output<typeof spaceDetailSchema>;

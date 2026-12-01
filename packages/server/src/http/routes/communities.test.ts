@@ -254,11 +254,6 @@ describe('space routes', () => {
   it('returns one space as the query reads it, locked or open in the same shape', async () => {
     const locked: SpaceListItem = {
       ...SPACE,
-      description: null,
-      capacity: null,
-      settings: null,
-      topics: [],
-      links: [],
       standing: 'requested',
       locked: true,
       full: true,
@@ -266,10 +261,10 @@ describe('space routes', () => {
     };
     queries.getSpace.mockResolvedValueOnce(locked);
 
-    const res = await app.inject({ method: 'GET', url: '/api/communities/cmy_1/spaces/spc_1' });
+    const res = await app.inject({ method: 'GET', url: '/api/spaces/spc_1' });
 
     expect(res.statusCode).toBe(200);
-    expect(queries.getSpace).toHaveBeenCalledWith('cmy_1', 'spc_1', JAMES);
+    expect(queries.getSpace).toHaveBeenCalledWith('spc_1', JAMES);
     expect(spaceListItemSchema.parse(res.json())).toEqual(locked);
   });
 
@@ -282,7 +277,7 @@ describe('space routes', () => {
 
     expect(res.statusCode).toBe(201);
     expect(content.createSpace).toHaveBeenCalledWith('cmy_1', { name: 'Lobby' }, JAMES);
-    expect(queries.getSpace).toHaveBeenCalledWith('cmy_1', 'spc_1', JAMES);
+    expect(queries.getSpace).toHaveBeenCalledWith('spc_1', JAMES);
   });
 
   it('runs each command on a space and then reads the space once', async () => {
@@ -290,51 +285,51 @@ describe('space routes', () => {
       {
         request: {
           method: 'PATCH' as const,
-          url: '/api/communities/cmy_1/spaces/spc_1',
+          url: '/api/spaces/spc_1',
           payload: { capacity: 20 },
         },
         status: 200,
         command: content.updateSpace,
-        args: ['cmy_1', 'spc_1', { capacity: 20 }, JAMES],
+        args: ['spc_1', { capacity: 20 }, JAMES],
       },
       {
         request: {
           method: 'PUT' as const,
-          url: '/api/communities/cmy_1/spaces/spc_1/topics',
+          url: '/api/spaces/spc_1/topics',
           payload: { topics: [{ name: 'Wins' }] },
         },
         status: 200,
         command: content.setSpaceTopics,
-        args: ['cmy_1', 'spc_1', { topics: [{ name: 'Wins' }] }, JAMES],
+        args: ['spc_1', { topics: [{ name: 'Wins' }] }, JAMES],
       },
       {
         request: {
           method: 'POST' as const,
-          url: '/api/communities/cmy_1/spaces/spc_1/links',
+          url: '/api/spaces/spc_1/links',
           payload: { contentId: 'crs_1' },
         },
         status: 201,
         command: content.addSpaceLink,
-        args: ['cmy_1', 'spc_1', 'crs_1', JAMES],
+        args: ['spc_1', 'crs_1', JAMES],
       },
       {
         request: {
           method: 'DELETE' as const,
-          url: '/api/communities/cmy_1/spaces/spc_1/links/spl_1',
+          url: '/api/spaces/spc_1/links/spl_1',
         },
         status: 200,
         command: content.removeSpaceLink,
-        args: ['cmy_1', 'spc_1', 'spl_1', JAMES],
+        args: ['spc_1', 'spl_1', JAMES],
       },
       {
         request: {
           method: 'PUT' as const,
-          url: '/api/communities/cmy_1/spaces/spc_1/links/order',
+          url: '/api/spaces/spc_1/links/order',
           payload: { ids: ['spl_1'] },
         },
         status: 200,
         command: content.reorderSpaceLinks,
-        args: ['cmy_1', 'spc_1', ['spl_1'], JAMES],
+        args: ['spc_1', ['spl_1'], JAMES],
       },
     ];
     for (const call of calls) {
@@ -343,7 +338,7 @@ describe('space routes', () => {
       expect(res.statusCode, call.request.url).toBe(call.status);
       expect(call.command).toHaveBeenCalledWith(...call.args);
       expect(queries.getSpace).toHaveBeenCalledTimes(1);
-      expect(queries.getSpace).toHaveBeenCalledWith('cmy_1', 'spc_1', JAMES);
+      expect(queries.getSpace).toHaveBeenCalledWith('spc_1', JAMES);
       expect(res.json().id).toBe('spc_1');
     }
   });
@@ -366,7 +361,7 @@ describe('space routes', () => {
 
     const res = await app.inject({
       method: 'PATCH',
-      url: '/api/communities/cmy_1/spaces/spc_1',
+      url: '/api/spaces/spc_1',
       payload: { name: 'New' },
     });
 

@@ -44,7 +44,7 @@ export async function automationsRoutes(app: FastifyInstance, container: Contain
     handler: async (req) => queries.listAutomations(req.query, await resolveActor(container, req)),
   });
 
-  // Before `/api/automations/:id` — otherwise `:id` would swallow these path segments.
+  // Before `/api/automations/:automationId` — otherwise `:automationId` would swallow these path segments.
   r.route({
     method: 'GET',
     url: '/api/automations/actions',
@@ -103,7 +103,7 @@ export async function automationsRoutes(app: FastifyInstance, container: Contain
 
   r.route({
     method: 'GET',
-    url: '/api/automations/:id',
+    url: '/api/automations/:automationId',
     preHandler: app.requireOrgSession,
     schema: {
       operationId: 'getAutomation',
@@ -115,12 +115,12 @@ export async function automationsRoutes(app: FastifyInstance, container: Contain
       response: { 200: AutomationDetail, ...refusals(403, 404) },
     },
     handler: async (req) =>
-      queries.getAutomation(req.params.id, await resolveActor(container, req)),
+      queries.getAutomation(req.params.automationId, await resolveActor(container, req)),
   });
 
   r.route({
     method: 'PATCH',
-    url: '/api/automations/:id',
+    url: '/api/automations/:automationId',
     preHandler: app.requireOrgSession,
     schema: {
       operationId: 'updateAutomation',
@@ -134,14 +134,14 @@ export async function automationsRoutes(app: FastifyInstance, container: Contain
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      await automations.update(req.params.id, req.body, actor);
-      return queries.getAutomation(req.params.id, actor);
+      await automations.update(req.params.automationId, req.body, actor);
+      return queries.getAutomation(req.params.automationId, actor);
     },
   });
 
   r.route({
     method: 'DELETE',
-    url: '/api/automations/:id',
+    url: '/api/automations/:automationId',
     preHandler: app.requireOrgSession,
     schema: {
       operationId: 'deleteAutomation',
@@ -154,14 +154,14 @@ export async function automationsRoutes(app: FastifyInstance, container: Contain
     },
     handler: async (req, reply) => {
       const actor = await resolveActor(container, req);
-      await automations.delete(req.params.id, actor);
+      await automations.delete(req.params.automationId, actor);
       return reply.code(204).send();
     },
   });
 
   r.route({
     method: 'GET',
-    url: '/api/automations/:id/runs',
+    url: '/api/automations/:automationId/runs',
     preHandler: app.requireOrgSession,
     schema: {
       operationId: 'listAutomationRuns',
@@ -174,12 +174,16 @@ export async function automationsRoutes(app: FastifyInstance, container: Contain
       response: { 200: AutomationRunsPage, ...refusals(400, 403) },
     },
     handler: async (req) =>
-      queries.listAutomationRuns(req.params.id, req.query, await resolveActor(container, req)),
+      queries.listAutomationRuns(
+        req.params.automationId,
+        req.query,
+        await resolveActor(container, req),
+      ),
   });
 
   r.route({
     method: 'POST',
-    url: '/api/automations/:id/runs/:runId/rerun',
+    url: '/api/automations/:automationId/runs/:runId/rerun',
     preHandler: app.requireOrgSession,
     schema: {
       operationId: 'rerunAutomationRun',
@@ -192,8 +196,8 @@ export async function automationsRoutes(app: FastifyInstance, container: Contain
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      await automations.rerun(req.params.id, req.params.runId, actor);
-      return queries.getAutomationRun(req.params.id, req.params.runId, actor);
+      await automations.rerun(req.params.automationId, req.params.runId, actor);
+      return queries.getAutomationRun(req.params.automationId, req.params.runId, actor);
     },
   });
 }

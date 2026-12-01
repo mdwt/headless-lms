@@ -9,7 +9,7 @@ import type {
   ActivitySettings,
   CommentFlagResolution,
   Post,
-  SpaceDetail,
+  SpaceAggregate,
 } from '../types/index.js';
 import type { CommentsConfig, ReactionEmoji } from './types.js';
 import type {
@@ -40,7 +40,7 @@ export const DEFAULT_SETTINGS = {
 
 type Where =
   | { kind: 'course'; courseId: string; activity: Activity }
-  | { kind: 'post'; communityId: string; post: Post; space: SpaceDetail };
+  | { kind: 'post'; communityId: string; post: Post; space: SpaceAggregate };
 
 export type DiscussionServiceParams = {
   repo: DiscussionRepository;
@@ -334,7 +334,7 @@ export class DiscussionServiceImpl implements DiscussionService {
     actor: Actor,
     commentId: string,
     postId: string,
-  ): Promise<{ post: Post; space: SpaceDetail }> {
+  ): Promise<{ post: Post; space: SpaceAggregate }> {
     try {
       return await this.posts.visible(postId, actor);
     } catch (error) {
@@ -345,7 +345,7 @@ export class DiscussionServiceImpl implements DiscussionService {
     }
   }
 
-  private commentsOpen(post: Post, space: SpaceDetail): boolean {
+  private commentsOpen(post: Post, space: SpaceAggregate): boolean {
     return post.commentsClosed === null ? space.settings.comments : !post.commentsClosed;
   }
 

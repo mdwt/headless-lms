@@ -162,8 +162,8 @@ const port: ContentQueries = {
   getCourse: async (id, scope) => found('getCourse', id, COURSE.id, COURSE, scope),
   listModules: async (id, scope) => found('listModules', id, COURSE.id, [MODULE], scope),
   listActivities: async (id, scope) => found('listActivities', id, COURSE.id, [ACTIVITY], scope),
-  getActivity: async (courseId, activityId, scope) =>
-    found('getActivity', activityId, ACTIVITY.id, ACTIVITY, courseId, scope),
+  getActivity: async (activityId, scope) =>
+    found('getActivity', activityId, ACTIVITY.id, ACTIVITY, scope),
   listDownloads: async (query, scope) => {
     calls.push(['listDownloads', query, scope]);
     return { rows: [DOWNLOAD_ROW], total: 1, page: query.page, pageSize: query.pageSize };
@@ -215,11 +215,12 @@ const container = {
     deleteCourse: command('deleteCourse'),
     createModule: command('createModule', { id: 'mod_1' }),
     reorderModules: command('reorderModules'),
-    updateModule: command('updateModule', { id: 'mod_1' }),
-    deleteModule: command('deleteModule'),
-    reorderActivities: command('reorderActivities'),
-    saveActivity: command('saveActivity', { id: 'act_1' }),
-    deleteActivity: command('deleteActivity'),
+    updateModule: command('updateModule', { id: 'mod_1', courseId: 'crs_1' }),
+    deleteModule: command('deleteModule', { id: 'mod_2', courseId: 'crs_1' }),
+    reorderActivities: command('reorderActivities', { id: 'mod_1', courseId: 'crs_1' }),
+    createActivity: command('createActivity', { id: 'act_1', courseId: 'crs_1' }),
+    updateActivity: command('updateActivity', { id: 'act_1', courseId: 'crs_1' }),
+    deleteActivity: command('deleteActivity', { id: 'act_2', courseId: 'crs_1' }),
     createDownload: command('createDownload', { id: 'dwn_1' }),
     updateDownload: command('updateDownload'),
     removeDownload: command('removeDownload'),
@@ -406,8 +407,8 @@ describe('module and activity routes', () => {
   it('reads the module tree, the activities and one activity', async () => {
     const tree = await get('/api/courses/crs_1/modules');
     const activities = await get('/api/courses/crs_1/activities');
-    const one = await get('/api/courses/crs_1/activities/act_1');
-    const missing = await get('/api/courses/crs_1/activities/act_9');
+    const one = await get('/api/activities/act_1');
+    const missing = await get('/api/activities/act_9');
 
     expect(tree.json()).toEqual(TREE_SHOWN);
     expect(activities.json()).toEqual([ACTIVITY_SHOWN]);
@@ -416,8 +417,8 @@ describe('module and activity routes', () => {
     expect(calls).toEqual([
       ['listModules', 'crs_1', ALL],
       ['listActivities', 'crs_1', ALL],
-      ['getActivity', 'act_1', 'crs_1', ALL],
-      ['getActivity', 'act_9', 'crs_1', ALL],
+      ['getActivity', 'act_1', ALL],
+      ['getActivity', 'act_9', ALL],
     ]);
   });
 
@@ -429,24 +430,24 @@ describe('module and activity routes', () => {
         url: '/api/courses/crs_1/modules/reorder',
         payload: { orderedIds: ['mod_1'] },
       },
-      { method: 'PATCH', url: '/api/courses/crs_1/modules/mod_1', payload: { title: 'Week one' } },
-      { method: 'DELETE', url: '/api/courses/crs_1/modules/mod_2' },
+      { method: 'PATCH', url: '/api/modules/mod_1', payload: { title: 'Week one' } },
+      { method: 'DELETE', url: '/api/modules/mod_2' },
       {
         method: 'POST',
-        url: '/api/courses/crs_1/modules/mod_1/activities/reorder',
+        url: '/api/modules/mod_1/activities/reorder',
         payload: { orderedIds: ['act_1'] },
       },
       {
         method: 'POST',
-        url: '/api/courses/crs_1/modules/mod_1/activities',
+        url: '/api/modules/mod_1/activities',
         payload: { settings: { title: 'Hello' }, assetIds: ['ast_video'] },
       },
       {
         method: 'PATCH',
-        url: '/api/courses/crs_1/modules/mod_1/activities/act_1',
-        payload: { settings: { title: 'Hello again' } },
+        url: '/api/activities/act_1',
+        payload: { settings: { published: false } },
       },
-      { method: 'DELETE', url: '/api/courses/crs_1/modules/mod_1/activities/act_2' },
+      { method: 'DELETE', url: '/api/activities/act_2' },
     ] as const;
 
     for (const request of commands) {
@@ -460,23 +461,17 @@ describe('module and activity routes', () => {
       read,
       ['reorderModules', 'crs_1', ['mod_1']],
       read,
-      ['updateModule', 'crs_1', 'mod_1', 'Week one'],
+      ['updateModule', 'mod_1', 'Week one'],
       read,
-      ['deleteModule', 'crs_1', 'mod_2'],
+      ['deleteModule', 'mod_2'],
       read,
-      ['reorderActivities', 'crs_1', 'mod_1', ['act_1']],
+      ['reorderActivities', 'mod_1', ['act_1']],
       read,
-      [
-        'saveActivity',
-        'crs_1',
-        'mod_1',
-        { settings: { title: 'Hello' }, assetIds: ['ast_video'] },
-        null,
-      ],
+      ['createActivity', 'mod_1', { settings: { title: 'Hello' }, assetIds: ['ast_video'] }],
       read,
-      ['saveActivity', 'crs_1', 'mod_1', { settings: { title: 'Hello again' } }, 'act_1'],
+      ['updateActivity', 'act_1', { settings: { published: false } }],
       read,
-      ['deleteActivity', 'crs_1', 'mod_1', 'act_2'],
+      ['deleteActivity', 'act_2'],
       read,
     ]);
   });

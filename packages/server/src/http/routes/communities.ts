@@ -7,7 +7,6 @@ import {
   CommunityAnalytics,
   CommunityDetail,
   CommunityIdParam,
-  CommunitySpaceParam,
   CommunitiesPage,
   CommunitiesQuery,
   CreateCommunity,
@@ -18,8 +17,10 @@ import {
   SetMute,
   SetSpaceTopics,
   SpaceLinkBody,
+  SpaceDetail,
   SpaceLinkParam,
   SpaceListItem,
+  SpaceParam,
   UpdateCommunity,
   UpdateSpace,
   refusals,
@@ -224,12 +225,12 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
       description: `Requires \`communities:write\` on the community (403 otherwise). Adds the space after the community's other spaces. Emits \`content.community.space.created\`. ${RETURNS_SPACE} 400 when the body is invalid or an \`all_members\` space is given a capacity. 404 when the community does not exist.`,
       params: CommunityIdParam,
       body: CreateSpace,
-      response: { 201: SpaceListItem, ...refusals(400, 403, 404) },
+      response: { 201: SpaceDetail, ...refusals(400, 403, 404) },
     },
     handler: async (req, reply) => {
       const actor = await resolveActor(container, req);
       const spaceId = await content.createSpace(req.params.communityId, req.body, actor);
-      return reply.code(201).send(await queries.getSpace(req.params.communityId, spaceId, actor));
+      return reply.code(201).send(await queries.getSpace(spaceId, actor));
     },
   });
 
@@ -254,174 +255,148 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
 
   r.route({
     method: 'GET',
-    url: '/api/communities/:communityId/spaces/:spaceId',
+    url: '/api/spaces/:spaceId',
     schema: {
       operationId: 'getSpace',
       tags,
       summary: 'Get a space',
-      description: `Needs no permission. For a caller who sees the community as \`getCommunity\` does. The space with its image URLs, topics, links with the type and title of what they link, \`memberCount\`, and for the caller \`standing\`, \`locked\`, \`full\` and \`subscription\`. ${LOCKED} 404 when the space is not in the community, the caller does not see the community, or it is a \`by_invite\` space and the caller neither opens every space nor holds a place in it that is not revoked.`,
-      params: CommunitySpaceParam,
-      response: { 200: SpaceListItem, ...refusals(403, 404) },
+      description: `Needs no permission. For a caller who sees the community as \`getCommunity\` does. The space with its image URLs, topics, links with the type and title of what they link, \`memberCount\`, and for the caller \`standing\`, \`locked\`, \`full\` and \`subscription\`. ${LOCKED} 404 when the space does not exist, the caller does not see its community, or it is a \`by_invite\` space and the caller neither opens every space nor holds a place in it that is not revoked.`,
+      params: SpaceParam,
+      response: { 200: SpaceDetail, ...refusals(403, 404) },
     },
     handler: async (req) =>
-      queries.getSpace(
-        req.params.communityId,
-        req.params.spaceId,
-        await resolveActor(container, req),
-      ),
+      queries.getSpace(req.params.spaceId, await resolveActor(container, req)),
   });
 
   r.route({
     method: 'PATCH',
-    url: '/api/communities/:communityId/spaces/:spaceId',
+    url: '/api/spaces/:spaceId',
     schema: {
       operationId: 'updateSpace',
       tags,
       summary: 'Update a space',
-      description: `Requires \`communities:write\` on the community (403 otherwise). Changes only the fields sent; \`settings\` merges into the current settings. \`coverAssetId\`, \`backgroundAssetId\` and \`iconAssetId\` take ready library images, or null to clear one; in a published community the images are public. Emits \`content.community.space.updated\`. ${RETURNS_SPACE} 400 when the body is invalid or an \`all_members\` space would have a capacity. 403 also when an image was not uploaded for the community and the caller lacks \`media:read\`. 404 when the space is not in the community. 409 when an image is not a ready library file.`,
-      params: CommunitySpaceParam,
+      description: `Requires \`communities:write\` on the space's community (403 otherwise). Changes only the fields sent; \`settings\` merges into the current settings. \`coverAssetId\`, \`backgroundAssetId\` and \`iconAssetId\` take ready library images, or null to clear one; in a published community the images are public. Emits \`content.community.space.updated\`. ${RETURNS_SPACE} 400 when the body is invalid or an \`all_members\` space would have a capacity. 403 also when an image was not uploaded for the community and the caller lacks \`media:read\`. 404 when the space does not exist. 409 when an image is not a ready library file.`,
+      params: SpaceParam,
       body: UpdateSpace,
-      response: { 200: SpaceListItem, ...refusals(400, 403, 404, 409) },
+      response: { 200: SpaceDetail, ...refusals(400, 403, 404, 409) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      await content.updateSpace(req.params.communityId, req.params.spaceId, req.body, actor);
-      return queries.getSpace(req.params.communityId, req.params.spaceId, actor);
+      await content.updateSpace(req.params.spaceId, req.body, actor);
+      return queries.getSpace(req.params.spaceId, actor);
     },
   });
 
   r.route({
     method: 'DELETE',
-    url: '/api/communities/:communityId/spaces/:spaceId',
+    url: '/api/spaces/:spaceId',
     schema: {
       operationId: 'deleteSpace',
       tags,
       summary: 'Delete a space',
-      description: `Requires \`communities:write\`. The space and everything in it go.`,
-      params: CommunitySpaceParam,
+      description: `Requires \`communities:write\` on the space's community (403 otherwise). Deletes the space with everything in it and emits \`content.community.space.deleted\`. 404 when the space does not exist.`,
+      params: SpaceParam,
       response: { 204: z.void(), ...refusals(403, 404) },
     },
     handler: async (req, reply) => {
       const actor = await resolveActor(container, req);
-      await content.deleteSpace(req.params.communityId, req.params.spaceId, actor);
+      await content.deleteSpace(req.params.spaceId, actor);
       return reply.code(204).send();
     },
   });
 
   r.route({
     method: 'PUT',
-    url: '/api/communities/:communityId/spaces/:spaceId/topics',
+    url: '/api/spaces/:spaceId/topics',
     schema: {
       operationId: 'setSpaceTopics',
       tags,
       summary: 'Replace the topics on a space',
-      description: `Requires \`communities:write\` on the community (403 otherwise). The list replaces the current topics: an entry with an \`id\` keeps and renames that topic, one without adds a topic, and a topic left out is deleted. Emits \`content.community.space.updated\`. ${RETURNS_SPACE} 400 when the body is invalid or two entries have the same name. 404 when the space is not in the community. 409 when a topic that posts use would be deleted.`,
-      params: CommunitySpaceParam,
+      description: `Requires \`communities:write\` on the space's community (403 otherwise). The list replaces the current topics: an entry with an \`id\` keeps and renames that topic, one without adds a topic, and a topic left out is deleted. Emits \`content.community.space.updated\`. ${RETURNS_SPACE} 400 when the body is invalid or two entries have the same name. 404 when the space does not exist. 409 when a topic that posts use would be deleted.`,
+      params: SpaceParam,
       body: SetSpaceTopics,
-      response: { 200: SpaceListItem, ...refusals(400, 403, 404, 409) },
+      response: { 200: SpaceDetail, ...refusals(400, 403, 404, 409) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      await content.setSpaceTopics(req.params.communityId, req.params.spaceId, req.body, actor);
-      return queries.getSpace(req.params.communityId, req.params.spaceId, actor);
+      await content.setSpaceTopics(req.params.spaceId, req.body, actor);
+      return queries.getSpace(req.params.spaceId, actor);
     },
   });
 
   r.route({
     method: 'PUT',
-    url: '/api/communities/:communityId/spaces/:spaceId/subscription',
+    url: '/api/spaces/:spaceId/subscription',
     schema: {
       operationId: 'setSpaceSubscription',
       tags,
       summary: 'Mute a space, or clear your mute',
       description:
-        "For anyone who can open the space (404 otherwise, and when the space is not in the community). `muted` stops the space's activity notifying the caller, until `mutedUntil` when given; mentions, actions on the caller and moderation work still notify. `none` clears the mute. The `subscription` field of the space shows the result. 400 when the body is invalid. 403 when the caller is not an active person of the organization.",
-      params: CommunitySpaceParam,
+        "For anyone who can open the space (404 otherwise, and when the space does not exist). `muted` stops the space's activity notifying the caller, until `mutedUntil` when given; mentions, actions on the caller and moderation work still notify. `none` clears the mute. The `subscription` field of the space shows the result. 400 when the body is invalid. 403 when the caller is not an active person of the organization.",
+      params: SpaceParam,
       body: SetMute,
       response: { 204: z.void(), ...refusals(400, 403, 404) },
     },
     handler: async (req, reply) => {
       const actor = await resolveActor(container, req);
-      await container.subscriptions.setSpace(
-        req.params.communityId,
-        req.params.spaceId,
-        req.body,
-        actor,
-      );
+      await container.subscriptions.setSpace(req.params.spaceId, req.body, actor);
       return reply.code(204).send();
     },
   });
 
   r.route({
     method: 'POST',
-    url: '/api/communities/:communityId/spaces/:spaceId/links',
+    url: '/api/spaces/:spaceId/links',
     schema: {
       operationId: 'addSpaceLink',
       tags,
       summary: 'Link a course, download, or community into a space',
-      description: `Requires \`communities:write\` on the community (403 otherwise). Adds the link after the space's other links. A link shows the item in the space and grants nothing. Emits \`content.community.space.updated\`. ${RETURNS_SPACE} 400 when the body is invalid. 404 when the space is not in the community, or the content is not a course, download or community of the organization. 409 when the space already links that content.`,
-      params: CommunitySpaceParam,
+      description: `Requires \`communities:write\` on the space's community (403 otherwise). Adds the link after the space's other links. A link shows the item in the space and grants nothing. Emits \`content.community.space.updated\`. ${RETURNS_SPACE} 400 when the body is invalid. 404 when the space does not exist, or the content is not a course, download or community of the organization. 409 when the space already links that content.`,
+      params: SpaceParam,
       body: SpaceLinkBody,
-      response: { 201: SpaceListItem, ...refusals(400, 403, 404, 409) },
+      response: { 201: SpaceDetail, ...refusals(400, 403, 404, 409) },
     },
     handler: async (req, reply) => {
       const actor = await resolveActor(container, req);
-      await content.addSpaceLink(
-        req.params.communityId,
-        req.params.spaceId,
-        req.body.contentId,
-        actor,
-      );
-      return reply
-        .code(201)
-        .send(await queries.getSpace(req.params.communityId, req.params.spaceId, actor));
+      await content.addSpaceLink(req.params.spaceId, req.body.contentId, actor);
+      return reply.code(201).send(await queries.getSpace(req.params.spaceId, actor));
     },
   });
 
   r.route({
     method: 'DELETE',
-    url: '/api/communities/:communityId/spaces/:spaceId/links/:linkId',
+    url: '/api/spaces/:spaceId/links/:linkId',
     schema: {
       operationId: 'removeSpaceLink',
       tags,
       summary: 'Remove a link from a space',
-      description: `Requires \`communities:write\` on the community (403 otherwise). Removes the link; the linked content itself is untouched. Emits \`content.community.space.updated\`. ${RETURNS_SPACE} 404 when the space is not in the community or has no such link.`,
+      description: `Requires \`communities:write\` on the space's community (403 otherwise). Removes the link; the linked content itself is untouched. Emits \`content.community.space.updated\`. ${RETURNS_SPACE} 404 when the space does not exist or has no such link.`,
       params: SpaceLinkParam,
-      response: { 200: SpaceListItem, ...refusals(403, 404) },
+      response: { 200: SpaceDetail, ...refusals(403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      await content.removeSpaceLink(
-        req.params.communityId,
-        req.params.spaceId,
-        req.params.linkId,
-        actor,
-      );
-      return queries.getSpace(req.params.communityId, req.params.spaceId, actor);
+      await content.removeSpaceLink(req.params.spaceId, req.params.linkId, actor);
+      return queries.getSpace(req.params.spaceId, actor);
     },
   });
 
   r.route({
     method: 'PUT',
-    url: '/api/communities/:communityId/spaces/:spaceId/links/order',
+    url: '/api/spaces/:spaceId/links/order',
     schema: {
       operationId: 'reorderSpaceLinks',
       tags,
       summary: 'Reorder the links in a space',
-      description: `Requires \`communities:write\` on the community (403 otherwise). Sets the order of the links to the order of \`ids\`. Emits \`content.community.space.updated\`. ${RETURNS_SPACE} 400 when the body is invalid. 404 when the space is not in the community. 409 when \`ids\` is not every link of the space exactly once.`,
-      params: CommunitySpaceParam,
+      description: `Requires \`communities:write\` on the space's community (403 otherwise). Sets the order of the links to the order of \`ids\`. Emits \`content.community.space.updated\`. ${RETURNS_SPACE} 400 when the body is invalid. 404 when the space does not exist. 409 when \`ids\` is not every link of the space exactly once.`,
+      params: SpaceParam,
       body: OrderedIds,
-      response: { 200: SpaceListItem, ...refusals(400, 403, 404, 409) },
+      response: { 200: SpaceDetail, ...refusals(400, 403, 404, 409) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      await content.reorderSpaceLinks(
-        req.params.communityId,
-        req.params.spaceId,
-        req.body.ids,
-        actor,
-      );
-      return queries.getSpace(req.params.communityId, req.params.spaceId, actor);
+      await content.reorderSpaceLinks(req.params.spaceId, req.body.ids, actor);
+      return queries.getSpace(req.params.spaceId, actor);
     },
   });
 }

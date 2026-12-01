@@ -8,7 +8,7 @@ import {
 } from '../shared/errors.js';
 import type { BodyParser, Logger, Scheduler } from '../shared/ports.js';
 import { noopLogger } from '../shared/logger.js';
-import type { SpaceDetail } from '../content/index.js';
+import type { SpaceAggregate } from '../content/index.js';
 import type { AssetFiles, MemberImageReader, MemberUploadReader } from '../assets/index.js';
 import type { Post, PostFlag, PostFlagResolution, PostStatus } from '../types/index.js';
 import type { Actor, EffectivePermissions } from '../shared/actor.js';
@@ -657,7 +657,7 @@ export class PostServiceImpl implements PostService {
     this.logger.info('post flags resolved', { orgId, postId, resolution, actorId: actor.id });
   }
 
-  visible(postId: string, actor: Actor): Promise<{ post: Post; space: SpaceDetail }> {
+  visible(postId: string, actor: Actor): Promise<{ post: Post; space: SpaceAggregate }> {
     return this.loadVisible(actor, postId);
   }
 
@@ -665,7 +665,7 @@ export class PostServiceImpl implements PostService {
     return this.repo.findPost(orgId, postId);
   }
 
-  private async submittable(post: Post, space: SpaceDetail, author: Actor): Promise<boolean> {
+  private async submittable(post: Post, space: SpaceAggregate, author: Actor): Promise<boolean> {
     if (!this.topicFits(space, post.topicId)) {
       return false;
     }
@@ -675,7 +675,7 @@ export class PostServiceImpl implements PostService {
   private async commitSubmission(
     orgId: string,
     post: Post,
-    space: SpaceDetail,
+    space: SpaceAggregate,
     skips: boolean,
     actor: Actor,
     now: Date,
@@ -740,7 +740,7 @@ export class PostServiceImpl implements PostService {
     return next;
   }
 
-  private initial(input: CreatePostInput, space: SpaceDetail, actor: Actor, now: Date) {
+  private initial(input: CreatePostInput, space: SpaceAggregate, actor: Actor, now: Date) {
     if (input.mode === 'draft') {
       return { status: 'draft' as const, scheduledAt: null, publishedAt: null, removedBy: null };
     }
@@ -806,7 +806,7 @@ export class PostServiceImpl implements PostService {
     actor: Actor,
     spaceId: string,
     communityId?: string | null,
-  ): Promise<SpaceDetail | null> {
+  ): Promise<SpaceAggregate | null> {
     const space = await this.content.lookupSpace(actor.orgId, spaceId);
     if (!space || (communityId != null && space.communityId !== communityId)) {
       return null;
@@ -818,7 +818,7 @@ export class PostServiceImpl implements PostService {
     actor: Actor,
     spaceId: string,
     communityId?: string,
-  ): Promise<SpaceDetail> {
+  ): Promise<SpaceAggregate> {
     const space = await this.openSpace(actor, spaceId, communityId);
     if (!space) {
       throw new NotFoundError('Space', spaceId);
@@ -872,11 +872,11 @@ export class PostServiceImpl implements PostService {
     }
   }
 
-  private topicFits(space: SpaceDetail, topicId: string | null): boolean {
+  private topicFits(space: SpaceAggregate, topicId: string | null): boolean {
     return topicId === null || space.topics.some((topic) => topic.id === topicId);
   }
 
-  private assertTopic(space: SpaceDetail, topicId: string | null): void {
+  private assertTopic(space: SpaceAggregate, topicId: string | null): void {
     if (topicId !== null && !this.topicFits(space, topicId)) {
       throw new NotFoundError('Topic', topicId);
     }

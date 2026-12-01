@@ -8,7 +8,7 @@ import {
 } from '../shared/errors.js';
 import type { Actor } from '../shared/actor.js';
 import { actorWith } from '../organizations/index.js';
-import type { SpaceDetail } from '../content/index.js';
+import type { SpaceAggregate } from '../content/index.js';
 import type { BodyParser, NewDomainEvent, Scheduler } from '../shared/ports.js';
 import { mentionTokens } from './mentions.js';
 import { PostServiceImpl } from './posts.js';
@@ -135,7 +135,7 @@ const elsewhere = actorWith({
 const outsider = actorWith({ id: 'ou_out', orgId: ORG });
 const PEOPLE: Actor[] = [member, other, moderator, staff, elsewhere, outsider];
 
-function space(over: Partial<SpaceDetail> = {}): SpaceDetail {
+function space(over: Partial<SpaceAggregate> = {}): SpaceAggregate {
   return {
     orgId: ORG,
     id: 'spc_1',
@@ -190,7 +190,7 @@ const testBodies: BodyParser = {
 
 function harness(options?: {
   open?: boolean;
-  spaces?: SpaceDetail[];
+  spaces?: SpaceAggregate[];
   people?: Actor[];
   gone?: string[];
   images?: Partial<
@@ -322,7 +322,7 @@ function harness(options?: {
     async isCommunityMember() {
       return true;
     },
-    async canOpenSpace(_communityId, _spaceId, actor) {
+    async canOpenSpace(_spaceId, actor) {
       if (options?.open === false) {
         return false;
       }
@@ -455,7 +455,7 @@ function harness(options?: {
     subscriptions,
     mentions,
     closed,
-    setSpaces(next: SpaceDetail[]) {
+    setSpaces(next: SpaceAggregate[]) {
       current = next;
     },
   };

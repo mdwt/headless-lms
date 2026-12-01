@@ -86,7 +86,7 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
     query: Partial<SpaceMembersQuery> = {},
     scope: CommunityPeopleScope = staff,
     spaceId = spaces.clinic,
-  ) => queries.listSpaceMembers(cohort, spaceId, { ...page, ...query }, scope);
+  ) => queries.listSpaceMembers(spaceId, { ...page, ...query }, scope);
   const placedNames = async (
     query: Partial<SpaceMembersQuery> = {},
     scope: CommunityPeopleScope = staff,
@@ -573,7 +573,7 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
     });
 
     it("gives a space open to every member the community's count", async () => {
-      const welcome = await content().getSpace(cohort, spaces.open, {
+      const welcome = await content().getSpace(spaces.open, {
         ...communityScope,
         linked: {
           course: everywhere,
@@ -754,26 +754,23 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       await expect(placed({}, as("noah"), spaces.open)).rejects.toBeInstanceOf(NotFoundError);
     });
 
-    it("does not find a space under another community or in another organization", async () => {
+    it("does not find a missing space or one in another organization", async () => {
+      await expect(queries.listSpaceMembers("spc_missing", page, staff)).rejects.toBeInstanceOf(
+        NotFoundError,
+      );
       await expect(
-        queries.listSpaceMembers(draft, spaces.clinic, page, staff),
-      ).rejects.toBeInstanceOf(NotFoundError);
-      await expect(
-        queries.listSpaceMembers(cohort, "spc_missing", page, staff),
-      ).rejects.toBeInstanceOf(NotFoundError);
-      await expect(
-        queries.listSpaceMembers(cohort, spaces.clinic, page, { ...staff, orgId: elsewhere }),
+        queries.listSpaceMembers(spaces.clinic, page, { ...staff, orgId: elsewhere }),
       ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 
   describe("getSpaceMember", () => {
     const read = (who: keyof typeof people, scope: CommunityPeopleScope = staff) =>
-      queries.getSpaceMember(cohort, spaces.clinic, people[who], scope);
+      queries.getSpaceMember(spaces.clinic, people[who], scope);
 
     it("reads one placement as the list shows it", async () => {
       for (const row of (await placed()).rows) {
-        const one = await queries.getSpaceMember(cohort, spaces.clinic, row.orgUserId, staff);
+        const one = await queries.getSpaceMember(spaces.clinic, row.orgUserId, staff);
         expect(one).toEqual(row);
         expect(spaceMemberDetailSchema.parse(one)).toEqual(one);
       }
@@ -805,13 +802,10 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       await expect(read("james", as("emma"))).rejects.toBeInstanceOf(NotFoundError);
     });
 
-    it("does not find a person without a placement, another community or another organization", async () => {
+    it("does not find a person without a placement, another space or another organization", async () => {
       await expect(read("zoe")).rejects.toBeInstanceOf(NotFoundError);
       await expect(
-        queries.getSpaceMember(draft, spaces.clinic, people.james, staff),
-      ).rejects.toBeInstanceOf(NotFoundError);
-      await expect(
-        queries.getSpaceMember(cohort, spaces.lounge, people.james, staff),
+        queries.getSpaceMember(spaces.lounge, people.james, staff),
       ).rejects.toBeInstanceOf(NotFoundError);
       await expect(read("james", { ...staff, orgId: elsewhere })).rejects.toBeInstanceOf(
         NotFoundError,

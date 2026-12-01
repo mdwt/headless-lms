@@ -63,7 +63,7 @@ export type {
   DmSettings,
   Space,
   SpaceAccessRule,
-  SpaceDetail,
+  SpaceAggregate,
   SpaceImage,
   SpaceLink,
   SpaceLinkView,

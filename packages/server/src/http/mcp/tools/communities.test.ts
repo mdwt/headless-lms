@@ -54,7 +54,7 @@ const getCommunity = {
 };
 const getSpace = {
   service: 'queries.content.getSpace',
-  expected: ['cmy_1', 'spc_1', OWNER],
+  expected: ['spc_1', OWNER],
   returns: SPACE,
 };
 
@@ -83,9 +83,9 @@ const cases: ToolCase[] = [
   },
   {
     tool: 'get_space',
-    args: { communityId: 'cmy_1', spaceId: 'spc_1' },
+    args: { spaceId: 'spc_1' },
     service: 'queries.content.getSpace',
-    expected: ['cmy_1', 'spc_1', OWNER],
+    expected: ['spc_1', OWNER],
     returns: SPACE,
   },
   {
@@ -122,9 +122,9 @@ const cases: ToolCase[] = [
   },
   {
     tool: 'update_space',
-    args: { communityId: 'cmy_1', spaceId: 'spc_1', capacity: 20 },
+    args: { spaceId: 'spc_1', capacity: 20 },
     service: 'content.updateSpace',
-    expected: ['cmy_1', 'spc_1', { capacity: 20 }, OWNER],
+    expected: ['spc_1', { capacity: 20 }, OWNER],
     returns: undefined,
     reads: getSpace,
   },
@@ -139,41 +139,41 @@ const cases: ToolCase[] = [
   },
   {
     tool: 'set_space_topics',
-    args: { communityId: 'cmy_1', spaceId: 'spc_1', topics: [{ id: 'top_1', name: 'Intros' }] },
+    args: { spaceId: 'spc_1', topics: [{ id: 'top_1', name: 'Intros' }] },
     service: 'content.setSpaceTopics',
-    expected: ['cmy_1', 'spc_1', { topics: [{ id: 'top_1', name: 'Intros' }] }, OWNER],
+    expected: ['spc_1', { topics: [{ id: 'top_1', name: 'Intros' }] }, OWNER],
     returns: undefined,
     reads: getSpace,
   },
   {
     tool: 'add_space_link',
-    args: { communityId: 'cmy_1', spaceId: 'spc_1', contentId: 'crs_1' },
+    args: { spaceId: 'spc_1', contentId: 'crs_1' },
     service: 'content.addSpaceLink',
-    expected: ['cmy_1', 'spc_1', 'crs_1', OWNER],
+    expected: ['spc_1', 'crs_1', OWNER],
     returns: undefined,
     reads: getSpace,
   },
   {
     tool: 'reorder_space_links',
-    args: { communityId: 'cmy_1', spaceId: 'spc_1', ids: ['lnk_2', 'lnk_1'] },
+    args: { spaceId: 'spc_1', ids: ['lnk_2', 'lnk_1'] },
     service: 'content.reorderSpaceLinks',
-    expected: ['cmy_1', 'spc_1', ['lnk_2', 'lnk_1'], OWNER],
+    expected: ['spc_1', ['lnk_2', 'lnk_1'], OWNER],
     returns: undefined,
     reads: getSpace,
   },
   {
     tool: 'remove_space_link',
-    args: { communityId: 'cmy_1', spaceId: 'spc_1', linkId: 'lnk_1' },
+    args: { spaceId: 'spc_1', linkId: 'lnk_1' },
     service: 'content.removeSpaceLink',
-    expected: ['cmy_1', 'spc_1', 'lnk_1', OWNER],
+    expected: ['spc_1', 'lnk_1', OWNER],
     returns: undefined,
     reads: getSpace,
   },
   {
     tool: 'delete_space',
-    args: { communityId: 'cmy_1', spaceId: 'spc_1' },
+    args: { spaceId: 'spc_1' },
     service: 'content.deleteSpace',
-    expected: ['cmy_1', 'spc_1', OWNER],
+    expected: ['spc_1', OWNER],
     returns: undefined,
   },
   {

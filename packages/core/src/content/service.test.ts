@@ -6,7 +6,7 @@ import {
   NotFoundError,
 } from '../shared/errors.js';
 import type { Actor } from '../shared/actor.js';
-import type { Community, SpaceDetail } from './model.js';
+import type { Community, SpaceAggregate } from './model.js';
 import { ContentService } from './service.js';
 import { contentEvents } from './events.js';
 import type { ContentAssetReader, ContentRepository, ContentUnitOfWork } from './ports.js';
@@ -391,7 +391,7 @@ describe('modules', () => {
     vi.mocked(repo.updateModule).mockResolvedValue([updated]);
 
     const { svc, appended } = build(repo);
-    await svc.updateModule('c1', 'm1', 'Renamed', ownerIn('org1'));
+    await svc.updateModule('m1', 'Renamed', ownerIn('org1'));
 
     expect(repo.updateModule).toHaveBeenCalledWith('org1', 'c1', 'm1', 'Renamed');
     expect(appended).toEqual([
@@ -404,14 +404,12 @@ describe('modules', () => {
     ]);
   });
 
-  it('throws NotFoundError and appends nothing when updating a module outside the course', async () => {
+  it('throws NotFoundError and appends nothing when updating a missing module', async () => {
     const repo = makeRepo();
-    vi.mocked(repo.findModule).mockResolvedValue(makeModule({ courseId: 'other' }));
+    vi.mocked(repo.findModule).mockResolvedValue(null);
 
     const { svc, append } = build(repo);
-    await expect(svc.updateModule('c1', 'm1', 'Renamed', ownerIn('org1'))).rejects.toThrow(
-      NotFoundError,
-    );
+    await expect(svc.updateModule('m1', 'Renamed', ownerIn('org1'))).rejects.toThrow(NotFoundError);
     expect(repo.updateModule).not.toHaveBeenCalled();
     expect(append).not.toHaveBeenCalled();
   });
@@ -423,10 +421,10 @@ describe('modules', () => {
     vi.mocked(repo.deleteModule).mockResolvedValue([]);
 
     const { svc, appended } = build(repo);
-    const result = await svc.deleteModule('c1', 'm1', ownerIn('org1'));
+    const result = await svc.deleteModule('m1', ownerIn('org1'));
 
     expect(repo.deleteModule).toHaveBeenCalledWith('org1', 'c1', 'm1');
-    expect(result).toBeUndefined();
+    expect(result).toBe(module);
     expect(appended).toEqual([
       {
         type: 'content.course.module.deleted',
@@ -442,7 +440,7 @@ describe('modules', () => {
     vi.mocked(repo.findModule).mockResolvedValue(null);
 
     const { svc, append } = build(repo);
-    await expect(svc.deleteModule('c1', 'missing', ownerIn('org1'))).rejects.toThrow(NotFoundError);
+    await expect(svc.deleteModule('missing', ownerIn('org1'))).rejects.toThrow(NotFoundError);
     expect(repo.deleteModule).not.toHaveBeenCalled();
     expect(append).not.toHaveBeenCalled();
   });
@@ -476,13 +474,7 @@ describe('activities', () => {
     vi.mocked(repo.saveActivity).mockResolvedValue({ modules, activity: created });
 
     const { svc, appended } = build(repo);
-    const result = await svc.saveActivity(
-      'c1',
-      'm1',
-      { settings: { title: 'A' } },
-      null,
-      ownerIn('org1'),
-    );
+    const result = await svc.createActivity('m1', { settings: { title: 'A' } }, ownerIn('org1'));
 
     expect(repo.saveActivity).toHaveBeenCalledWith(
       'org1',
@@ -507,9 +499,7 @@ describe('activities', () => {
     vi.mocked(repo.findModule).mockResolvedValue(null);
 
     const { svc, append } = build(repo);
-    await expect(svc.saveActivity('c1', 'missing', {}, null, ownerIn('org1'))).rejects.toThrow(
-      NotFoundError,
-    );
+    await expect(svc.createActivity('missing', {}, ownerIn('org1'))).rejects.toThrow(NotFoundError);
     expect(repo.saveActivity).not.toHaveBeenCalled();
     expect(append).not.toHaveBeenCalled();
   });
@@ -521,7 +511,7 @@ describe('activities', () => {
     vi.mocked(repo.saveActivity).mockResolvedValue({ modules: [makeModule()], activity: saved });
 
     const { svc, appended } = build(repo);
-    await svc.saveActivity('c1', 'm1', { assetIds: ['a1'] }, 'act1', ownerIn('org1'));
+    await svc.updateActivity('act1', { assetIds: ['a1'] }, ownerIn('org1'));
 
     expect(repo.saveActivity).toHaveBeenCalledWith(
       'org1',
@@ -574,7 +564,7 @@ describe('activities', () => {
         before: { title: 'A', published: false },
         after: { title: 'A', published: true },
       });
-      await svc.saveActivity('c1', 'm1', { settings: {} }, 'act1', ownerIn('org1'));
+      await svc.updateActivity('act1', { settings: {} }, ownerIn('org1'));
       expect(appended.map((event) => event.type)).toEqual([
         'content.course.activity.updated',
         'content.course.activity.published',
@@ -585,7 +575,7 @@ describe('activities', () => {
     it('is emitted when an activity is created published, a missing key counting as published', async () => {
       for (const after of [{ title: 'A', published: true }, { title: 'A' }, null]) {
         const { svc, appended } = scenario({ status: 'published', after });
-        await svc.saveActivity('c1', 'm1', { settings: {} }, null, ownerIn('org1'));
+        await svc.createActivity('m1', { settings: {} }, ownerIn('org1'));
         expect(appended).toEqual([
           expect.objectContaining({ type: 'content.course.activity.created' }),
           published('act1'),
@@ -605,13 +595,11 @@ describe('activities', () => {
       ];
       for (const options of cases) {
         const { svc, appended } = scenario(options);
-        await svc.saveActivity(
-          'c1',
-          'm1',
-          { settings: {} },
-          options.before === undefined ? null : 'act1',
-          ownerIn('org1'),
-        );
+        if (options.before === undefined) {
+          await svc.createActivity('m1', { settings: {} }, ownerIn('org1'));
+        } else {
+          await svc.updateActivity('act1', { settings: {} }, ownerIn('org1'));
+        }
         expect(appended).toHaveLength(1);
       }
     });
@@ -626,11 +614,9 @@ describe('activities', () => {
     );
 
     await expect(
-      svc.saveActivity(
-        'c1',
-        'm1',
-        { assetIds: ['ast_lib', 'ast_member', 'ast_gone'] },
+      svc.updateActivity(
         'act1',
+        { assetIds: ['ast_lib', 'ast_member', 'ast_gone'] },
         ownerIn('org1'),
       ),
     ).rejects.toThrow(
@@ -680,14 +666,12 @@ describe('activities', () => {
     expect(assets.libraryAssetsFor).not.toHaveBeenCalled();
   });
 
-  it('throws NotFoundError when updating an activity that lives in another module', async () => {
+  it('throws NotFoundError when updating a missing activity', async () => {
     const repo = makeRepo();
-    vi.mocked(repo.findActivity).mockResolvedValue(makeActivity({ moduleId: 'other' }));
+    vi.mocked(repo.findActivity).mockResolvedValue(null);
 
     const { svc, append } = build(repo);
-    await expect(svc.saveActivity('c1', 'm1', {}, 'act1', ownerIn('org1'))).rejects.toThrow(
-      NotFoundError,
-    );
+    await expect(svc.updateActivity('act1', {}, ownerIn('org1'))).rejects.toThrow(NotFoundError);
     expect(repo.saveActivity).not.toHaveBeenCalled();
     expect(append).not.toHaveBeenCalled();
   });
@@ -699,7 +683,7 @@ describe('activities', () => {
     vi.mocked(repo.deleteActivity).mockResolvedValue([makeModule()]);
 
     const { svc, appended } = build(repo);
-    await svc.deleteActivity('c1', 'm1', 'act1', ownerIn('org1'));
+    await svc.deleteActivity('act1', ownerIn('org1'));
 
     expect(repo.deleteActivity).toHaveBeenCalledWith('org1', 'c1', 'm1', 'act1');
     expect(appended).toEqual([
@@ -717,9 +701,7 @@ describe('activities', () => {
     vi.mocked(repo.findActivity).mockResolvedValue(null);
 
     const { svc, append } = build(repo);
-    await expect(svc.deleteActivity('c1', 'm1', 'missing', ownerIn('org1'))).rejects.toThrow(
-      NotFoundError,
-    );
+    await expect(svc.deleteActivity('missing', ownerIn('org1'))).rejects.toThrow(NotFoundError);
     expect(repo.deleteActivity).not.toHaveBeenCalled();
     expect(append).not.toHaveBeenCalled();
   });
@@ -727,12 +709,13 @@ describe('activities', () => {
   it('appends course.activities.reordered with the resulting order', async () => {
     const repo = makeRepo();
     const reordered = [makeModule()];
+    vi.mocked(repo.findModule).mockResolvedValue(makeModule());
     vi.mocked(repo.reorderActivities).mockResolvedValue(reordered);
 
     const { svc, appended } = build(repo);
-    const result = await svc.reorderActivities('c1', 'm1', ['act2', 'act1'], ownerIn('org1'));
+    const result = await svc.reorderActivities('m1', ['act2', 'act1'], ownerIn('org1'));
 
-    expect(result).toBeUndefined();
+    expect(result).toEqual(makeModule());
     expect(appended).toEqual([
       {
         type: 'content.course.activities.reordered',
@@ -902,7 +885,7 @@ describe('logging', () => {
     });
 
     await svc.createModule('c1', 'Module 1', ownerIn('org-1'));
-    await svc.deleteActivity('c1', 'm1', 'act1', ownerIn('org-1'));
+    await svc.deleteActivity('act1', ownerIn('org-1'));
 
     expect(entries.filter((e) => e.level === 'info').map((e) => e.msg)).toEqual([
       'module created',
@@ -933,12 +916,10 @@ describe('logging', () => {
       logger,
     });
 
-    await expect(svc.deleteModule('c1', 'missing', ownerIn('org-1'))).rejects.toThrow(
-      NotFoundError,
-    );
+    await expect(svc.deleteModule('missing', ownerIn('org-1'))).rejects.toThrow(NotFoundError);
 
     expect(entries.filter((e) => e.level === 'warn').map((e) => e.msg)).toEqual([
-      'module delete rejected — not found in course',
+      'module not found',
     ]);
   });
 });
@@ -1354,7 +1335,7 @@ describe('communities', () => {
 
 const SPACE_AT = new Date('2026-01-01T00:00:00.000Z');
 
-function makeSpace(over: Partial<SpaceDetail> = {}): SpaceDetail {
+function makeSpace(over: Partial<SpaceAggregate> = {}): SpaceAggregate {
   return {
     orgId: 'org1',
     id: 'spc_1',
@@ -1444,7 +1425,7 @@ describe('spaces', () => {
       ],
     };
 
-    await svc.setSpaceTopics('cmy_1', 'spc_1', input, ownerIn('org1'));
+    await svc.setSpaceTopics('spc_1', input, ownerIn('org1'));
 
     expect(calls).toEqual(['begin', 'lock', 'write', 'commit']);
     expect(repo.setSpaceTopics).toHaveBeenCalledWith('org1', 'spc_1', input);
@@ -1468,12 +1449,7 @@ describe('spaces', () => {
     });
 
     await expect(
-      svc.setSpaceTopics(
-        'cmy_1',
-        'spc_1',
-        { topics: [{ id: 'top_a', name: 'Wins' }] },
-        ownerIn('org1'),
-      ),
+      svc.setSpaceTopics('spc_1', { topics: [{ id: 'top_a', name: 'Wins' }] }, ownerIn('org1')),
     ).rejects.toThrow(new ConflictError('A topic used by a post cannot be removed'));
     expect(postTopics.topicsInUse).toHaveBeenCalledWith('org1', 'spc_1', ['top_b']);
     expect(run).not.toHaveBeenCalled();
@@ -1520,12 +1496,7 @@ describe('spaces', () => {
       postTopics: () => postTopics,
     });
 
-    await svc.setSpaceTopics(
-      'cmy_1',
-      'spc_1',
-      { topics: [{ id: 'top_a', name: 'Wins' }] },
-      ownerIn('org1'),
-    );
+    await svc.setSpaceTopics('spc_1', { topics: [{ id: 'top_a', name: 'Wins' }] }, ownerIn('org1'));
 
     expect(order).toEqual(['posts', 'begin', 'write', 'commit']);
     expect(postTopics.topicsInUse).toHaveBeenCalledWith('org1', 'spc_1', ['top_b']);
@@ -1541,7 +1512,6 @@ describe('spaces', () => {
     const { svc, postTopics } = build(repo);
 
     await svc.setSpaceTopics(
-      'cmy_1',
       'spc_1',
       {
         topics: [{ id: 'top_a', name: 'Wins' }, { id: 'top_b', name: 'Help' }, { name: 'New' }],
@@ -1552,14 +1522,14 @@ describe('spaces', () => {
     expect(postTopics.topicsInUse).not.toHaveBeenCalled();
   });
 
-  it('refuses topics for a space of another community', async () => {
+  it('refuses topics for a space that does not exist', async () => {
     const repo = makeRepo();
-    vi.mocked(repo.lockSpace).mockResolvedValue(makeSpace());
+    vi.mocked(repo.findSpace).mockResolvedValue(null);
     const { svc } = build(repo);
 
-    await expect(
-      svc.setSpaceTopics('cmy_other', 'spc_1', { topics: [] }, ownerIn('org1')),
-    ).rejects.toThrow(NotFoundError);
+    await expect(svc.setSpaceTopics('spc_1', { topics: [] }, ownerIn('org1'))).rejects.toThrow(
+      NotFoundError,
+    );
     expect(repo.setSpaceTopics).not.toHaveBeenCalled();
   });
 
@@ -1636,12 +1606,12 @@ describe('space images', () => {
       .mockResolvedValue(makeCommunity());
     const { svc } = build(repo);
 
-    await svc.updateSpace('cmy_1', 'spc_1', images, ownerIn('org1'));
-    await svc.updateSpace('cmy_1', 'spc_1', images, ownerIn('org1'));
+    await svc.updateSpace('spc_1', images, ownerIn('org1'));
+    await svc.updateSpace('spc_1', images, ownerIn('org1'));
     await svc.updateCommunity('cmy_1', { status: 'published' }, ownerIn('org1'));
     await svc.updateCommunity('cmy_1', { status: 'draft' }, ownerIn('org1'));
     await svc.updateCommunity('cmy_1', { title: 'x' }, ownerIn('org1'));
-    await svc.deleteSpace('cmy_1', 'spc_1', ownerIn('org1'));
+    await svc.deleteSpace('spc_1', ownerIn('org1'));
     await svc.deleteCommunity('cmy_1', ownerIn('org1'));
 
     expect(sync.mock.calls).toEqual([
@@ -1676,11 +1646,11 @@ describe('space images', () => {
       content: { cmy_1: ['communities:write'] },
     });
 
-    await svc.updateSpace('cmy_1', 'spc_1', { coverAssetId: 'ast_own' }, host);
+    await svc.updateSpace('spc_1', { coverAssetId: 'ast_own' }, host);
     await expect(
-      svc.updateSpace('cmy_1', 'spc_1', { backgroundAssetId: 'ast_library' }, host),
+      svc.updateSpace('spc_1', { backgroundAssetId: 'ast_library' }, host),
     ).rejects.toThrow(ForbiddenError);
-    await svc.updateSpace('cmy_1', 'spc_1', { backgroundAssetId: 'ast_library' }, librarian);
+    await svc.updateSpace('spc_1', { backgroundAssetId: 'ast_library' }, librarian);
 
     expect(repo.updateSpace).toHaveBeenCalledTimes(2);
   });
@@ -1785,6 +1755,7 @@ describe('permissions', () => {
     vi.mocked(repo.findActivity).mockResolvedValue(makeActivity({ courseId: 'crs_x' }));
     vi.mocked(repo.listActivities).mockResolvedValue([makeActivity({ courseId: 'crs_x' })]);
     vi.mocked(repo.findModule).mockResolvedValue(makeModule({ courseId: 'crs_x' }));
+    vi.mocked(repo.findSpace).mockResolvedValue(makeSpace({ communityId: 'crs_x' }));
     const { svc, append } = build(repo);
     const nobody = actorWith({ orgId: 'org1' });
     const methods = [
@@ -1797,7 +1768,8 @@ describe('permissions', () => {
       'updateModule',
       'deleteModule',
       'reorderActivities',
-      'saveActivity',
+      'createActivity',
+      'updateActivity',
       'deleteActivity',
       'createDownload',
       'updateDownload',
@@ -1879,12 +1851,14 @@ describe('permissions', () => {
     vi.mocked(repo.deleteModule).mockResolvedValue([]);
     const { svc } = build(repo);
 
-    await svc.saveActivity('crs_1', 'm1', { settings: {} }, 'act1', JAMES);
-    await svc.deleteModule('crs_1', 'm1', JAMES);
-    await expect(svc.saveActivity('crs_2', 'm1', { settings: {} }, 'act1', JAMES)).rejects.toThrow(
+    await svc.updateActivity('act1', { settings: {} }, JAMES);
+    await svc.deleteModule('m1', JAMES);
+    vi.mocked(repo.findActivity).mockResolvedValue(makeActivity({ courseId: 'crs_2' }));
+    vi.mocked(repo.findModule).mockResolvedValue(makeModule({ courseId: 'crs_2' }));
+    await expect(svc.updateActivity('act1', { settings: {} }, JAMES)).rejects.toThrow(
       ForbiddenError,
     );
-    await expect(svc.deleteModule('crs_2', 'm1', JAMES)).rejects.toThrow(ForbiddenError);
+    await expect(svc.deleteModule('m1', JAMES)).rejects.toThrow(ForbiddenError);
     expect(repo.saveActivity).toHaveBeenCalledTimes(1);
   });
 
@@ -1901,7 +1875,7 @@ describe('permissions', () => {
     const assets = library();
     const { svc } = build(repo, assets);
 
-    await svc.saveActivity('crs_1', 'm1', { assetIds: ['ast_admin'] }, 'act1', JAMES);
+    await svc.updateActivity('act1', { assetIds: ['ast_admin'] }, JAMES);
 
     expect(assets.libraryAssetsFor).not.toHaveBeenCalled();
     expect(repo.saveActivity).toHaveBeenCalledTimes(1);
@@ -1926,11 +1900,11 @@ describe('permissions', () => {
       content: { crs_1: ['courses:write'] },
     });
 
-    await svc.saveActivity('crs_1', 'm1', { assetIds: ['ast_own'] }, 'act1', JAMES);
+    await svc.updateActivity('act1', { assetIds: ['ast_own'] }, JAMES);
     await expect(
-      svc.saveActivity('crs_1', 'm1', { assetIds: ['ast_own', 'ast_library'] }, 'act1', JAMES),
+      svc.updateActivity('act1', { assetIds: ['ast_own', 'ast_library'] }, JAMES),
     ).rejects.toThrow(ForbiddenError);
-    await svc.saveActivity('crs_1', 'm1', { assetIds: ['ast_library'] }, 'act1', librarian);
+    await svc.updateActivity('act1', { assetIds: ['ast_library'] }, librarian);
 
     expect(repo.saveActivity).toHaveBeenCalledTimes(2);
   });

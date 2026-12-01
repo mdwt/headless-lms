@@ -57,4 +57,4 @@ export const CreateApiKey = z.object({
     .optional()
     .describe('Days until the key stops working. Leave out for a key that does not expire'),
 });
-export const ApiKeyIdParam = z.object({ id: z.string() });
+export const ApiKeyIdParam = z.object({ apiKeyId: z.string() });

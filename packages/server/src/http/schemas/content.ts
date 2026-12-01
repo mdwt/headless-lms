@@ -137,5 +137,5 @@ export const ContentListItem = contentListItemSchema;
 export const ContentPage = paginated(ContentListItem);
 export type ContentPage = z.infer<typeof ContentPage>;
 
-export const CourseIdParam = z.object({ id: z.string() });
+export const CourseIdParam = z.object({ courseId: z.string() });
 export type CourseIdParam = z.infer<typeof CourseIdParam>;

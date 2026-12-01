@@ -41,7 +41,7 @@ import type {
   SetSpaceTopicsInput,
   Space,
   SpaceAccessRule,
-  SpaceDetail,
+  SpaceAggregate,
   UpdateBundleInput,
   UpdateCommunityInput,
   UpdateCourseInput,
@@ -637,10 +637,15 @@ export class DrizzleContentRepository implements ContentRepository {
           throw new NotFoundError("Activity", activityId);
         }
 
-        await tx
-          .update(activities)
-          .set({ settings: input.settings ?? null })
-          .where(and(eq(activities.orgId, orgId), eq(activities.id, activityId)));
+        if (input.settings !== undefined) {
+          await tx
+            .update(activities)
+            .set({
+              settings: sql`case when jsonb_typeof(${activities.settings}) = 'object'
+                then ${activities.settings} else '{}'::jsonb end || ${JSON.stringify(input.settings)}::jsonb`,
+            })
+            .where(and(eq(activities.orgId, orgId), eq(activities.id, activityId)));
+        }
         if (input.assetIds !== undefined) {
           await this.replaceActivityAssets(tx, orgId, activityId, input.assetIds);
         }
@@ -1461,7 +1466,7 @@ export class DrizzleContentRepository implements ContentRepository {
       );
   }
 
-  async listSpaces(orgId: string, communityId: string): Promise<SpaceDetail[]> {
+  async listSpaces(orgId: string, communityId: string): Promise<SpaceAggregate[]> {
     const rows = await this.db
       .select()
       .from(spaces)
@@ -1470,7 +1475,7 @@ export class DrizzleContentRepository implements ContentRepository {
     return this.withSpaceParts(orgId, rows.map(toSpace));
   }
 
-  async findSpace(orgId: string, spaceId: string): Promise<SpaceDetail | null> {
+  async findSpace(orgId: string, spaceId: string): Promise<SpaceAggregate | null> {
     const [row] = await this.db
       .select()
       .from(spaces)
@@ -1497,7 +1502,7 @@ export class DrizzleContentRepository implements ContentRepository {
     orgId: string,
     communityId: string,
     input: CreateSpaceInput,
-  ): Promise<SpaceDetail> {
+  ): Promise<SpaceAggregate> {
     const existing = await this.db
       .select({ seq: spaces.seq })
       .from(spaces)
@@ -1531,7 +1536,7 @@ export class DrizzleContentRepository implements ContentRepository {
     communityId: string,
     spaceId: string,
     patch: UpdateSpaceInput,
-  ): Promise<SpaceDetail | null> {
+  ): Promise<SpaceAggregate | null> {
     const set: Record<string, unknown> = { updatedAt: new Date() };
     if (patch.name !== undefined) {
       set.name = patch.name;
@@ -1584,7 +1589,7 @@ export class DrizzleContentRepository implements ContentRepository {
     orgId: string,
     communityId: string,
     orderedIds: string[],
-  ): Promise<SpaceDetail[]> {
+  ): Promise<SpaceAggregate[]> {
     for (let i = 0; i < orderedIds.length; i++) {
       await this.db
         .update(spaces)
@@ -1604,7 +1609,7 @@ export class DrizzleContentRepository implements ContentRepository {
     orgId: string,
     spaceId: string,
     input: SetSpaceTopicsInput,
-  ): Promise<SpaceDetail> {
+  ): Promise<SpaceAggregate> {
     await this.tx(async (tx) => {
       const existing = await tx
         .select({ id: spaceTopics.id })
@@ -1647,7 +1652,7 @@ export class DrizzleContentRepository implements ContentRepository {
     return space;
   }
 
-  async addSpaceLink(orgId: string, spaceId: string, contentId: string): Promise<SpaceDetail> {
+  async addSpaceLink(orgId: string, spaceId: string, contentId: string): Promise<SpaceAggregate> {
     const [item] = await this.db
       .select({ id: contentItems.id, type: contentItems.type })
       .from(contentItems)
@@ -1672,7 +1677,7 @@ export class DrizzleContentRepository implements ContentRepository {
     return space;
   }
 
-  async removeSpaceLink(orgId: string, spaceId: string, linkId: string): Promise<SpaceDetail> {
+  async removeSpaceLink(orgId: string, spaceId: string, linkId: string): Promise<SpaceAggregate> {
     const deleted = await this.db
       .delete(spaceLinks)
       .where(
@@ -1697,7 +1702,7 @@ export class DrizzleContentRepository implements ContentRepository {
     orgId: string,
     spaceId: string,
     orderedIds: string[],
-  ): Promise<SpaceDetail> {
+  ): Promise<SpaceAggregate> {
     for (let i = 0; i < orderedIds.length; i++) {
       await this.db
         .update(spaceLinks)
@@ -1725,7 +1730,7 @@ export class DrizzleContentRepository implements ContentRepository {
     return [...new Set(rows.map((row) => row.spaceId))];
   }
 
-  private async withSpaceParts(orgId: string, rows: Space[]): Promise<SpaceDetail[]> {
+  private async withSpaceParts(orgId: string, rows: Space[]): Promise<SpaceAggregate[]> {
     if (rows.length === 0) {
       return [];
     }

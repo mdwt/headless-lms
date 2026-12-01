@@ -147,21 +147,11 @@ describe.skipIf(!url)("settings and topics kept by the context that owns them", 
   it("refuses to remove a topic a post uses, asking discussion, and removes one no post uses", async () => {
     const owner = actorWith({ owner: true, orgId: org, id: sarah });
     await expect(
-      service.setSpaceTopics(
-        community,
-        space,
-        { topics: [{ id: freeTopic, name: "Help" }] },
-        owner,
-      ),
+      service.setSpaceTopics(space, { topics: [{ id: freeTopic, name: "Help" }] }, owner),
     ).rejects.toThrow(ConflictError);
     expect(await discussion.topicsInUse(org, space, [usedTopic, freeTopic])).toEqual([usedTopic]);
 
-    await service.setSpaceTopics(
-      community,
-      space,
-      { topics: [{ id: usedTopic, name: "Wins" }] },
-      owner,
-    );
+    await service.setSpaceTopics(space, { topics: [{ id: usedTopic, name: "Wins" }] }, owner);
     const stored = await content.findSpace(org, space);
     expect(stored?.topics.map((topic) => topic.id)).toEqual([usedTopic]);
   });
@@ -190,7 +180,7 @@ describe.skipIf(!url)("settings and topics kept by the context that owns them", 
     });
     const owner = actorWith({ owner: true, orgId: org, id: sarah });
 
-    await expect(late.setSpaceTopics(community, raceSpace, { topics: [] }, owner)).rejects.toThrow(
+    await expect(late.setSpaceTopics(raceSpace, { topics: [] }, owner)).rejects.toThrow(
       new ConflictError("A topic used by a post cannot be removed"),
     );
     const left = await pool.query<{ id: string }>(
@@ -217,12 +207,7 @@ describe.skipIf(!url)("settings and topics kept by the context that owns them", 
       );
       const owner = actorWith({ owner: true, orgId: org, id: sarah });
 
-      await oneService.setSpaceTopics(
-        community,
-        lonelySpace,
-        { topics: [{ name: "Kept" }] },
-        owner,
-      );
+      await oneService.setSpaceTopics(lonelySpace, { topics: [{ name: "Kept" }] }, owner);
 
       const stored = await content.findSpace(org, lonelySpace);
       expect(stored?.topics.map((topic) => topic.name)).toEqual(["Kept"]);

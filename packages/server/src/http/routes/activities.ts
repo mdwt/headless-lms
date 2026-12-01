@@ -1,19 +1,16 @@
-// HTTP routes for course modules + activities, nested under courses. A module
-// or activity command answers with the course's module tree as listModules
-// reads it.
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import {
   ActivityDetail,
   ActivityList,
   ActivityPathParam,
-  CourseActivityPathParam,
   CourseIdPathParam,
   CreateModule,
   ModuleList,
   ModulePathParam,
   ReorderInput,
   SaveActivity,
+  UpdateActivity,
   UpdateModule,
   refusals,
 } from '../schemas/index.js';
@@ -68,22 +65,18 @@ export async function activitiesRoutes(app: FastifyInstance, container: Containe
 
   r.route({
     method: 'GET',
-    url: '/api/courses/:courseId/activities/:activityId',
+    url: '/api/activities/:activityId',
     preHandler: app.requireOrgSession,
     schema: {
       operationId: 'getActivity',
       tags,
-      summary: 'Get one activity of a course',
-      description: `${SEES_COURSE} Returns the activity with its whole settings and the files it uses, in order, each with a signed link. ${NO_COURSE} 404 too when the course has no such activity, or the activity is a draft and the caller does not hold \`courses:read\` on the course. ${NOT_ACTIVE}`,
-      params: CourseActivityPathParam,
+      summary: 'Get one activity',
+      description: `For a caller who holds \`courses:read\` on the activity's course, or holds an active grant that opens the course while it is published. Returns the activity with its course and module ids, its whole settings and the files it uses, in order, each with a signed link. 404 when the activity does not exist, the caller cannot see its course, or it is a draft and the caller does not hold \`courses:read\` on the course. ${NOT_ACTIVE}`,
+      params: ActivityPathParam,
       response: { 200: ActivityDetail, ...refusals(403, 404) },
     },
     handler: async (req) =>
-      queries.getActivity(
-        req.params.courseId,
-        req.params.activityId,
-        await resolveActor(container, req),
-      ),
+      queries.getActivity(req.params.activityId, await resolveActor(container, req)),
   });
 
   r.route({
@@ -128,135 +121,123 @@ export async function activitiesRoutes(app: FastifyInstance, container: Containe
 
   r.route({
     method: 'PATCH',
-    url: '/api/courses/:courseId/modules/:moduleId',
+    url: '/api/modules/:moduleId',
     preHandler: app.requireOrgSession,
     schema: {
       operationId: 'updateModule',
       tags,
       summary: 'Rename a module',
-      description: `Requires \`courses:write\` on the course (403 otherwise). Changes the module's title and emits \`content.course.module.updated\`. ${TREE} 404 when the course has no such module.`,
+      description: `Requires \`courses:write\` on the module's course (403 otherwise). Changes the module's title and emits \`content.course.module.updated\`. ${TREE} 404 when the module does not exist.`,
       params: ModulePathParam,
       body: UpdateModule,
       response: { 200: ModuleList, ...refusals(403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      await content.updateModule(req.params.courseId, req.params.moduleId, req.body.title, actor);
-      return queries.listModules(req.params.courseId, actor);
+      const module = await content.updateModule(req.params.moduleId, req.body.title, actor);
+      return queries.listModules(module.courseId, actor);
     },
   });
 
   r.route({
     method: 'DELETE',
-    url: '/api/courses/:courseId/modules/:moduleId',
+    url: '/api/modules/:moduleId',
     preHandler: app.requireOrgSession,
     schema: {
       operationId: 'deleteModule',
       tags,
       summary: 'Delete a module',
-      description: `Requires \`courses:write\` on the course (403 otherwise). Deletes the module with its activities; the library files they used are kept. Emits \`content.course.module.deleted\`. ${TREE} 404 when the course has no such module.`,
+      description: `Requires \`courses:write\` on the module's course (403 otherwise). Deletes the module with its activities; the library files they used are kept. Emits \`content.course.module.deleted\`. ${TREE} 404 when the module does not exist.`,
       params: ModulePathParam,
       response: { 200: ModuleList, ...refusals(403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      await content.deleteModule(req.params.courseId, req.params.moduleId, actor);
-      return queries.listModules(req.params.courseId, actor);
+      const module = await content.deleteModule(req.params.moduleId, actor);
+      return queries.listModules(module.courseId, actor);
     },
   });
 
   r.route({
     method: 'POST',
-    url: '/api/courses/:courseId/modules/:moduleId/activities/reorder',
+    url: '/api/modules/:moduleId/activities/reorder',
     preHandler: app.requireOrgSession,
     schema: {
       operationId: 'reorderActivities',
       tags,
       summary: 'Reorder the activities in a module',
-      description: `Requires \`courses:write\` on the course (403 otherwise). Puts the module's activities in the order sent and emits \`content.course.activities.reordered\`. ${TREE} Send every activity id of the module once (409 otherwise). 404 when the course has no such module.`,
+      description: `Requires \`courses:write\` on the module's course (403 otherwise). Puts the module's activities in the order sent and emits \`content.course.activities.reordered\`. ${TREE} Send every activity id of the module once (409 otherwise). 404 when the module does not exist.`,
       params: ModulePathParam,
       body: ReorderInput,
       response: { 200: ModuleList, ...refusals(403, 404, 409) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      await content.reorderActivities(
-        req.params.courseId,
+      const module = await content.reorderActivities(
         req.params.moduleId,
         req.body.orderedIds,
         actor,
       );
-      return queries.listModules(req.params.courseId, actor);
+      return queries.listModules(module.courseId, actor);
     },
   });
 
   r.route({
     method: 'POST',
-    url: '/api/courses/:courseId/modules/:moduleId/activities',
+    url: '/api/modules/:moduleId/activities',
     preHandler: app.requireOrgSession,
     schema: {
       operationId: 'createActivity',
       tags,
       summary: 'Add an activity',
-      description: `Requires \`courses:write\` on the course (403 otherwise). Adds an activity after the last one of the module, with the settings sent and the library files it uses. Emits \`content.course.activity.created\`, and \`content.course.activity.published\` when the course is published and the activity is not a draft. ${TREE} ${FILES} 404 when the course has no such module.`,
+      description: `Requires \`courses:write\` on the module's course (403 otherwise). Adds an activity after the last one of the module, with the settings sent and the library files it uses. Emits \`content.course.activity.created\`, and \`content.course.activity.published\` when the course is published and the activity is not a draft. ${TREE} ${FILES} 404 when the module does not exist.`,
       params: ModulePathParam,
       body: SaveActivity,
       response: { 200: ModuleList, ...refusals(403, 404, 409) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      await content.saveActivity(req.params.courseId, req.params.moduleId, req.body, null, actor);
-      return queries.listModules(req.params.courseId, actor);
+      const activity = await content.createActivity(req.params.moduleId, req.body, actor);
+      return queries.listModules(activity.courseId, actor);
     },
   });
 
   r.route({
     method: 'PATCH',
-    url: '/api/courses/:courseId/modules/:moduleId/activities/:activityId',
+    url: '/api/activities/:activityId',
     preHandler: app.requireOrgSession,
     schema: {
       operationId: 'updateActivity',
       tags,
       summary: 'Update an activity',
-      description: `Requires \`courses:write\` on the course (403 otherwise). Replaces the activity's settings with the ones sent and, when \`assetIds\` is sent, the library files it uses. Emits \`content.course.activity.updated\`, and \`content.course.activity.published\` when the course is published and the activity stops being a draft. ${TREE} ${FILES} 404 when the module has no such activity.`,
+      description: `Requires \`courses:write\` on the activity's course (403 otherwise). Sets each settings key sent and keeps the others, so publishing (\`settings: { published: true }\`) or saving the content does not touch the rest; when \`assetIds\` is sent, it replaces the library files the activity uses. Emits \`content.course.activity.updated\`, and \`content.course.activity.published\` when the course is published and the activity stops being a draft. ${TREE} ${FILES} 404 when the activity does not exist.`,
       params: ActivityPathParam,
-      body: SaveActivity,
+      body: UpdateActivity,
       response: { 200: ModuleList, ...refusals(403, 404, 409) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      await content.saveActivity(
-        req.params.courseId,
-        req.params.moduleId,
-        req.body,
-        req.params.activityId,
-        actor,
-      );
-      return queries.listModules(req.params.courseId, actor);
+      const activity = await content.updateActivity(req.params.activityId, req.body, actor);
+      return queries.listModules(activity.courseId, actor);
     },
   });
 
   r.route({
     method: 'DELETE',
-    url: '/api/courses/:courseId/modules/:moduleId/activities/:activityId',
+    url: '/api/activities/:activityId',
     preHandler: app.requireOrgSession,
     schema: {
       operationId: 'deleteActivity',
       tags,
       summary: 'Delete an activity',
-      description: `Requires \`courses:write\` on the course (403 otherwise). Deletes the activity; the library files it used are kept. Emits \`content.course.activity.deleted\`. ${TREE} 404 when the module has no such activity.`,
+      description: `Requires \`courses:write\` on the activity's course (403 otherwise). Deletes the activity; the library files it used are kept. Emits \`content.course.activity.deleted\`. ${TREE} 404 when the activity does not exist.`,
       params: ActivityPathParam,
       response: { 200: ModuleList, ...refusals(403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      await content.deleteActivity(
-        req.params.courseId,
-        req.params.moduleId,
-        req.params.activityId,
-        actor,
-      );
-      return queries.listModules(req.params.courseId, actor);
+      const activity = await content.deleteActivity(req.params.activityId, actor);
+      return queries.listModules(activity.courseId, actor);
     },
   });
 }

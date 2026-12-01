@@ -5,7 +5,7 @@ import {
   CommunityAnalytics,
   CommunityDetail,
   CommunityIdParam,
-  CommunitySpaceParam,
+  SpaceParam,
   CreateCommunity,
   CreateSpace,
   OrderedIds,
@@ -71,10 +71,10 @@ export const communityTools: Tool[] = [
     kind: 'read',
     idempotent: true,
     openWorld: false,
-    input: CommunitySpaceParam,
+    input: SpaceParam,
     output: SpaceListItem,
-    call: ({ communityId, spaceId }, { container, caller }) =>
-      container.queries.content.getSpace(communityId, spaceId, caller.actor),
+    call: ({ spaceId }, { container, caller }) =>
+      container.queries.content.getSpace(spaceId, caller.actor),
   }),
   defineTool({
     name: 'create_community',
@@ -115,7 +115,7 @@ export const communityTools: Tool[] = [
     output: SpaceListItem,
     call: async ({ communityId, ...input }, { container, caller }) => {
       const spaceId = await container.content.createSpace(communityId, input, caller.actor);
-      return container.queries.content.getSpace(communityId, spaceId, caller.actor);
+      return container.queries.content.getSpace(spaceId, caller.actor);
     },
   }),
   defineTool({
@@ -125,11 +125,11 @@ export const communityTools: Tool[] = [
     kind: 'write',
     idempotent: true,
     openWorld: false,
-    input: UpdateSpace.extend(CommunitySpaceParam.shape),
+    input: UpdateSpace.extend(SpaceParam.shape),
     output: SpaceListItem,
-    call: async ({ communityId, spaceId, ...input }, { container, caller }) => {
-      await container.content.updateSpace(communityId, spaceId, input, caller.actor);
-      return container.queries.content.getSpace(communityId, spaceId, caller.actor);
+    call: async ({ spaceId, ...input }, { container, caller }) => {
+      await container.content.updateSpace(spaceId, input, caller.actor);
+      return container.queries.content.getSpace(spaceId, caller.actor);
     },
   }),
   defineTool({
@@ -154,11 +154,11 @@ export const communityTools: Tool[] = [
     kind: 'write',
     idempotent: true,
     openWorld: false,
-    input: SetSpaceTopics.extend(CommunitySpaceParam.shape),
+    input: SetSpaceTopics.extend(SpaceParam.shape),
     output: SpaceListItem,
-    call: async ({ communityId, spaceId, ...input }, { container, caller }) => {
-      await container.content.setSpaceTopics(communityId, spaceId, input, caller.actor);
-      return container.queries.content.getSpace(communityId, spaceId, caller.actor);
+    call: async ({ spaceId, ...input }, { container, caller }) => {
+      await container.content.setSpaceTopics(spaceId, input, caller.actor);
+      return container.queries.content.getSpace(spaceId, caller.actor);
     },
   }),
   defineTool({
@@ -168,11 +168,11 @@ export const communityTools: Tool[] = [
     kind: 'write',
     idempotent: false,
     openWorld: false,
-    input: SpaceLinkBody.extend(CommunitySpaceParam.shape),
+    input: SpaceLinkBody.extend(SpaceParam.shape),
     output: SpaceListItem,
-    call: async ({ communityId, spaceId, contentId }, { container, caller }) => {
-      await container.content.addSpaceLink(communityId, spaceId, contentId, caller.actor);
-      return container.queries.content.getSpace(communityId, spaceId, caller.actor);
+    call: async ({ spaceId, contentId }, { container, caller }) => {
+      await container.content.addSpaceLink(spaceId, contentId, caller.actor);
+      return container.queries.content.getSpace(spaceId, caller.actor);
     },
   }),
   defineTool({
@@ -182,11 +182,11 @@ export const communityTools: Tool[] = [
     kind: 'write',
     idempotent: true,
     openWorld: false,
-    input: OrderedIds.extend(CommunitySpaceParam.shape),
+    input: OrderedIds.extend(SpaceParam.shape),
     output: SpaceListItem,
-    call: async ({ communityId, spaceId, ids }, { container, caller }) => {
-      await container.content.reorderSpaceLinks(communityId, spaceId, ids, caller.actor);
-      return container.queries.content.getSpace(communityId, spaceId, caller.actor);
+    call: async ({ spaceId, ids }, { container, caller }) => {
+      await container.content.reorderSpaceLinks(spaceId, ids, caller.actor);
+      return container.queries.content.getSpace(spaceId, caller.actor);
     },
   }),
   defineTool({
@@ -198,9 +198,9 @@ export const communityTools: Tool[] = [
     openWorld: false,
     input: SpaceLinkParam,
     output: SpaceListItem,
-    call: async ({ communityId, spaceId, linkId }, { container, caller }) => {
-      await container.content.removeSpaceLink(communityId, spaceId, linkId, caller.actor);
-      return container.queries.content.getSpace(communityId, spaceId, caller.actor);
+    call: async ({ spaceId, linkId }, { container, caller }) => {
+      await container.content.removeSpaceLink(spaceId, linkId, caller.actor);
+      return container.queries.content.getSpace(spaceId, caller.actor);
     },
   }),
   defineTool({
@@ -210,9 +210,9 @@ export const communityTools: Tool[] = [
     kind: 'destructive',
     idempotent: true,
     openWorld: false,
-    input: CommunitySpaceParam,
-    call: ({ communityId, spaceId }, { container, caller }) =>
-      container.content.deleteSpace(communityId, spaceId, caller.actor),
+    input: SpaceParam,
+    call: ({ spaceId }, { container, caller }) =>
+      container.content.deleteSpace(spaceId, caller.actor),
   }),
   defineTool({
     name: 'delete_community',

@@ -30,6 +30,7 @@ import type {
   ModuleListItem,
   NotificationCategoryListInUse,
   Page,
+  SpaceDetail,
   SpaceListItem,
 } from "@headless-lms/core/types";
 import { getBundle, listBundles } from "./content/bundles.js";
@@ -72,8 +73,8 @@ export class DrizzleContentQueries implements ContentQueries {
     return listActivities(this.db, this.ports, courseId, scope);
   }
 
-  getActivity(courseId: string, activityId: string, scope: ReadScope): Promise<ActivityDetail> {
-    return getActivity(this.db, this.ports, courseId, activityId, scope);
+  getActivity(activityId: string, scope: ReadScope): Promise<ActivityDetail> {
+    return getActivity(this.db, this.ports, activityId, scope);
   }
 
   listDownloads(query: ListDownloadsQuery, scope: ReadScope): Promise<Page<DownloadListItem>> {
@@ -119,8 +120,8 @@ export class DrizzleContentQueries implements ContentQueries {
     return listSpaces(this.db, this.ports, communityId, scope);
   }
 
-  getSpace(communityId: string, spaceId: string, scope: SpacesScope): Promise<SpaceListItem> {
-    return getSpace(this.db, this.ports, communityId, spaceId, scope);
+  getSpace(spaceId: string, scope: SpacesScope): Promise<SpaceDetail> {
+    return getSpace(this.db, this.ports, spaceId, scope);
   }
 
   getCommunityNotificationCategories(

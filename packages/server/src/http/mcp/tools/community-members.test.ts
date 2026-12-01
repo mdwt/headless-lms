@@ -23,10 +23,10 @@ const PLACEMENT = {
   createdAt: AT,
   updatedAt: AT,
 };
-const placement = { communityId: 'cmy_1', spaceId: 'spc_1', orgUserId: 'ou_9' };
+const placement = { spaceId: 'spc_1', orgUserId: 'ou_9' };
 const readBack = {
   service: 'queries.entitlements.getSpaceMember',
-  expected: ['cmy_1', 'spc_1', 'ou_9', OWNER],
+  expected: ['spc_1', 'ou_9', OWNER],
   returns: PLACEMENT,
 };
 
@@ -40,9 +40,9 @@ const cases: ToolCase[] = [
   },
   {
     tool: 'list_space_members',
-    args: { communityId: 'cmy_1', spaceId: 'spc_1', page: 2, status: 'active' },
+    args: { spaceId: 'spc_1', page: 2, status: 'active' },
     service: 'queries.entitlements.listSpaceMembers',
-    expected: ['cmy_1', 'spc_1', { page: 2, pageSize: 20, status: 'active' }, OWNER],
+    expected: ['spc_1', { page: 2, pageSize: 20, status: 'active' }, OWNER],
     returns: {
       rows: [PLACEMENT],
       total: 21,
@@ -55,35 +55,35 @@ const cases: ToolCase[] = [
     tool: 'add_space_member',
     args: placement,
     service: 'entitlements.addSpaceMember',
-    expected: ['cmy_1', 'spc_1', 'ou_9', OWNER],
+    expected: ['spc_1', 'ou_9', OWNER],
     reads: readBack,
   },
   {
     tool: 'invite_space_member',
     args: placement,
     service: 'entitlements.invite',
-    expected: ['cmy_1', 'spc_1', 'ou_9', OWNER],
+    expected: ['spc_1', 'ou_9', OWNER],
     reads: readBack,
   },
   {
     tool: 'approve_space_request',
     args: placement,
     service: 'entitlements.approve',
-    expected: ['cmy_1', 'spc_1', 'ou_9', OWNER],
+    expected: ['spc_1', 'ou_9', OWNER],
     reads: readBack,
   },
   {
     tool: 'decline_space_request',
     args: placement,
     service: 'entitlements.decline',
-    expected: ['cmy_1', 'spc_1', 'ou_9', OWNER],
+    expected: ['spc_1', 'ou_9', OWNER],
     shown: undefined,
   },
   {
     tool: 'remove_space_member',
     args: placement,
     service: 'entitlements.remove',
-    expected: ['cmy_1', 'spc_1', 'ou_9', OWNER],
+    expected: ['spc_1', 'ou_9', OWNER],
     reads: readBack,
   },
 ];

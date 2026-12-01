@@ -2,11 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { createFileUrls, type AssetLinks } from "@headless-lms/core/assets";
-import type {
-  ContentListScope,
-  PermissionReach,
-  ReadScope,
-} from "@headless-lms/core/content";
+import type { ContentListScope, PermissionReach, ReadScope } from "@headless-lms/core/content";
 import {
   activityDetailSchema,
   activityListItemSchema,
@@ -487,11 +483,7 @@ describe.skipIf(!url)("content queries on Postgres", () => {
         "spanish grammar",
       ]);
       const notGranted = (await listCourses(granted, { granted: false, sort: "title" })).rows;
-      expect(titles(notGranted)).toEqual([
-        "Advanced Spanish",
-        "Cooking with Emma",
-        "Empty course",
-      ]);
+      expect(titles(notGranted)).toEqual(["Advanced Spanish", "Cooking with Emma", "Empty course"]);
       expect(notGranted.map((row) => row.progress)).toEqual([null, null, null]);
     });
 
@@ -652,26 +644,23 @@ describe.skipIf(!url)("content queries on Postgres", () => {
     });
 
     it("returns one activity in the shape of a list row", async () => {
-      const activity = await queries.getActivity(courses.basics, lessons.hello, member);
+      const activity = await queries.getActivity(lessons.hello, member);
       const [listed] = await queries.listActivities(courses.basics, member);
 
       expect(activity).toEqual(listed);
       expect(activityDetailSchema.parse(activity)).toEqual(activity);
     });
 
-    it("answers not found for a draft without the permission, a foreign activity and a hidden course", async () => {
-      expect((await queries.getActivity(courses.basics, lessons.draft, admin)).id).toBe(
-        lessons.draft,
-      );
-      await expect(queries.getActivity(courses.basics, lessons.draft, member)).rejects.toThrow(
-        NotFoundError,
-      );
-      await expect(queries.getActivity(courses.grammar, lessons.hello, admin)).rejects.toThrow(
-        NotFoundError,
-      );
-      await expect(queries.getActivity(courses.advanced, lessons.hello, member)).rejects.toThrow(
-        NotFoundError,
-      );
+    it("answers not found for a draft without the permission, another organization, a missing activity and a hidden course", async () => {
+      expect((await queries.getActivity(lessons.draft, admin)).id).toBe(lessons.draft);
+      await expect(queries.getActivity(lessons.draft, member)).rejects.toThrow(NotFoundError);
+      await expect(
+        queries.getActivity(lessons.hello, { ...admin, orgId: elsewhere }),
+      ).rejects.toThrow(NotFoundError);
+      await expect(queries.getActivity("act_missing", admin)).rejects.toThrow(NotFoundError);
+      await expect(
+        queries.getActivity(lessons.hello, { ...member, viewerId: emma }),
+      ).rejects.toThrow(NotFoundError);
       await expect(queries.listActivities(courses.cooking, member)).rejects.toThrow(NotFoundError);
       expect(await queries.listActivities(courses.empty, admin)).toEqual([]);
     });

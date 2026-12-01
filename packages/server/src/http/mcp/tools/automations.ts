@@ -1,6 +1,7 @@
 import {
   AutomationDetail,
   AutomationIdParam,
+  WebhookIdParam,
   AutomationsPage,
   AutomationsQuery,
   AutomationRunDetail,
@@ -71,10 +72,10 @@ export const automationTools: Tool[] = [
     kind: 'read',
     idempotent: true,
     openWorld: false,
-    input: AutomationIdParam,
+    input: WebhookIdParam,
     output: WebhookDetail,
-    call: ({ id }, { container, caller }) =>
-      container.queries.automations.getWebhook(id, caller.actor),
+    call: ({ webhookId }, { container, caller }) =>
+      container.queries.automations.getWebhook(webhookId, caller.actor),
   }),
   defineTool({
     name: 'list_automation_runs',
@@ -86,8 +87,8 @@ export const automationTools: Tool[] = [
     openWorld: false,
     input: AutomationRunsQuery.extend(AutomationIdParam.shape),
     output: AutomationRunsPage,
-    call: ({ id, ...query }, { container, caller }) =>
-      container.queries.automations.listAutomationRuns(id, query, caller.actor),
+    call: ({ automationId, ...query }, { container, caller }) =>
+      container.queries.automations.listAutomationRuns(automationId, query, caller.actor),
   }),
   defineTool({
     name: 'create_automation',
@@ -114,9 +115,9 @@ export const automationTools: Tool[] = [
     openWorld: false,
     input: UpdateAutomationBody.extend(AutomationIdParam.shape),
     output: AutomationDetail,
-    call: async ({ id, ...patch }, { container, caller }) => {
-      await container.automations.update(id, patch, caller.actor);
-      return container.queries.automations.getAutomation(id, caller.actor);
+    call: async ({ automationId, ...patch }, { container, caller }) => {
+      await container.automations.update(automationId, patch, caller.actor);
+      return container.queries.automations.getAutomation(automationId, caller.actor);
     },
   }),
   defineTool({
@@ -129,9 +130,9 @@ export const automationTools: Tool[] = [
     openWorld: true,
     input: AutomationRunParams,
     output: AutomationRunDetail,
-    call: async ({ id, runId }, { container, caller }) => {
-      await container.automations.rerun(id, runId, caller.actor);
-      return container.queries.automations.getAutomationRun(id, runId, caller.actor);
+    call: async ({ automationId, runId }, { container, caller }) => {
+      await container.automations.rerun(automationId, runId, caller.actor);
+      return container.queries.automations.getAutomationRun(automationId, runId, caller.actor);
     },
   }),
   defineTool({
@@ -142,7 +143,8 @@ export const automationTools: Tool[] = [
     idempotent: true,
     openWorld: false,
     input: AutomationIdParam,
-    call: ({ id }, { container, caller }) => container.automations.delete(id, caller.actor),
+    call: ({ automationId }, { container, caller }) =>
+      container.automations.delete(automationId, caller.actor),
   }),
   defineTool({
     name: 'update_webhook',
@@ -152,11 +154,11 @@ export const automationTools: Tool[] = [
     kind: 'write',
     idempotent: true,
     openWorld: false,
-    input: UpdateWebhookBody.extend(AutomationIdParam.shape),
+    input: UpdateWebhookBody.extend(WebhookIdParam.shape),
     output: WebhookDetail,
-    call: async ({ id, ...patch }, { container, caller }) => {
-      await container.automations.updateWebhook(id, patch, caller.actor);
-      return container.queries.automations.getWebhook(id, caller.actor);
+    call: async ({ webhookId, ...patch }, { container, caller }) => {
+      await container.automations.updateWebhook(webhookId, patch, caller.actor);
+      return container.queries.automations.getWebhook(webhookId, caller.actor);
     },
   }),
   defineTool({
@@ -167,7 +169,8 @@ export const automationTools: Tool[] = [
     kind: 'destructive',
     idempotent: true,
     openWorld: false,
-    input: AutomationIdParam,
-    call: ({ id }, { container, caller }) => container.automations.deleteWebhook(id, caller.actor),
+    input: WebhookIdParam,
+    call: ({ webhookId }, { container, caller }) =>
+      container.automations.deleteWebhook(webhookId, caller.actor),
   }),
 ];

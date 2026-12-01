@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import {
-  AutomationIdParam,
+  WebhookIdParam,
   CreatedWebhook,
   CreateWebhookBody,
   UpdateWebhookBody,
@@ -61,7 +61,7 @@ export async function webhooksRoutes(app: FastifyInstance, container: Container)
 
   r.route({
     method: 'GET',
-    url: '/api/automations/webhooks/:id',
+    url: '/api/automations/webhooks/:webhookId',
     preHandler: app.requireOrgSession,
     schema: {
       operationId: 'getWebhook',
@@ -69,15 +69,16 @@ export async function webhooksRoutes(app: FastifyInstance, container: Container)
       summary: 'Get a webhook',
       description:
         "Requires `automations:read`; 403 without it. Returns one webhook in the shape of a row of the webhook list. The signing secret is not included. 404 when the organization has no webhook with that id; a workflow's id answers 404 too.",
-      params: AutomationIdParam,
+      params: WebhookIdParam,
       response: { 200: WebhookDetail, ...refusals(403, 404) },
     },
-    handler: async (req) => queries.getWebhook(req.params.id, await resolveActor(container, req)),
+    handler: async (req) =>
+      queries.getWebhook(req.params.webhookId, await resolveActor(container, req)),
   });
 
   r.route({
     method: 'PATCH',
-    url: '/api/automations/webhooks/:id',
+    url: '/api/automations/webhooks/:webhookId',
     preHandler: app.requireOrgSession,
     schema: {
       operationId: 'updateWebhook',
@@ -85,69 +86,69 @@ export async function webhooksRoutes(app: FastifyInstance, container: Container)
       summary: "Change a webhook's URL, events, description or enabled flag",
       description:
         'Requires `automations:write`; 403 without it, and 403 when the caller may not read an event it subscribes to. Changes only the fields sent; the signing secret stays. Emits `automation.enabled` or `automation.disabled` when only `enabled` is sent, `automation.updated` otherwise. Returns the webhook as `getWebhook` reads it afterwards. 400 when the body is invalid or an event is reserved or not an event the system emits. 404 when the organization has no webhook with that id.',
-      params: AutomationIdParam,
+      params: WebhookIdParam,
       body: UpdateWebhookBody,
       response: { 200: WebhookDetail, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      await automations.updateWebhook(req.params.id, req.body, actor);
-      return queries.getWebhook(req.params.id, actor);
+      await automations.updateWebhook(req.params.webhookId, req.body, actor);
+      return queries.getWebhook(req.params.webhookId, actor);
     },
   });
 
   r.route({
     method: 'DELETE',
-    url: '/api/automations/webhooks/:id',
+    url: '/api/automations/webhooks/:webhookId',
     preHandler: app.requireOrgSession,
     schema: {
       operationId: 'deleteWebhook',
       tags,
       summary: 'Delete a webhook and its signing secret',
       description: `Requires \`automations:delete\`. Its delivery history is kept.`,
-      params: AutomationIdParam,
+      params: WebhookIdParam,
       response: { 204: z.void(), ...refusals(403, 404) },
     },
     handler: async (req, reply) => {
       const actor = await resolveActor(container, req);
-      await automations.deleteWebhook(req.params.id, actor);
+      await automations.deleteWebhook(req.params.webhookId, actor);
       return reply.code(204).send();
     },
   });
 
   r.route({
     method: 'GET',
-    url: '/api/automations/webhooks/:id/secret',
+    url: '/api/automations/webhooks/:webhookId/secret',
     preHandler: app.requireOrgSession,
     schema: {
       operationId: 'getWebhookSecret',
       tags,
       summary: "Reveal a webhook's signing secret",
       description: 'Requires `automations:write`.',
-      params: AutomationIdParam,
+      params: WebhookIdParam,
       response: { 200: WebhookSecret, ...refusals(403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return automations.revealWebhookSecret(req.params.id, actor);
+      return automations.revealWebhookSecret(req.params.webhookId, actor);
     },
   });
 
   r.route({
     method: 'POST',
-    url: '/api/automations/webhooks/:id/secret/rotate',
+    url: '/api/automations/webhooks/:webhookId/secret/rotate',
     preHandler: app.requireOrgSession,
     schema: {
       operationId: 'rotateWebhookSecret',
       tags,
       summary: "Replace a webhook's signing secret",
       description: `Requires \`automations:write\`. The old secret stops working immediately.`,
-      params: AutomationIdParam,
+      params: WebhookIdParam,
       response: { 200: WebhookSecret, ...refusals(403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return automations.rotateWebhookSecret(req.params.id, actor);
+      return automations.rotateWebhookSecret(req.params.webhookId, actor);
     },
   });
 }

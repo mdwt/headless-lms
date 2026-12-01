@@ -103,7 +103,7 @@ describe('subscription routes', () => {
   it('mutes a space and a chat, and refuses to follow either', async () => {
     const space = await app.inject({
       method: 'PUT',
-      url: '/api/communities/cmy_1/spaces/spc_1/subscription',
+      url: '/api/spaces/spc_1/subscription',
       payload: { state: 'muted' },
     });
     const chat = await app.inject({
@@ -112,13 +112,10 @@ describe('subscription routes', () => {
       payload: { state: 'none' },
     });
     expect([space.statusCode, chat.statusCode]).toEqual([204, 204]);
-    expect(last('setSpace')).toEqual(['cmy_1', 'spc_1', { state: 'muted' }, ACTOR]);
+    expect(last('setSpace')).toEqual(['spc_1', { state: 'muted' }, ACTOR]);
     expect(last('setChat')).toEqual(['cht_1', { state: 'none' }, ACTOR]);
     const before = calls.length;
-    for (const url of [
-      '/api/communities/cmy_1/spaces/spc_1/subscription',
-      '/api/chats/cht_1/subscription',
-    ]) {
+    for (const url of ['/api/spaces/spc_1/subscription', '/api/chats/cht_1/subscription']) {
       const res = await app.inject({ method: 'PUT', url, payload: { state: 'following' } });
       expect(res.statusCode).toBe(400);
     }
@@ -137,7 +134,7 @@ describe('subscription routes', () => {
   it('answers 404 for an item the person cannot open', async () => {
     const res = await app.inject({
       method: 'PUT',
-      url: '/api/communities/missing/spaces/spc_1/subscription',
+      url: '/api/spaces/missing/subscription',
       payload: { state: 'muted' },
     });
     expect(res.statusCode).toBe(404);
@@ -151,6 +148,7 @@ describe('subscription routes', () => {
       ['POST', '/api/member/chats/cht_1/unmute'],
       ['PUT', '/api/member/chats/cht_1/subscription'],
       ['PUT', '/api/member/spaces/spc_1/subscription'],
+      ['PUT', '/api/communities/cmy_1/spaces/spc_1/subscription'],
     ] as const) {
       expect((await app.inject({ method, url })).statusCode).toBe(404);
     }

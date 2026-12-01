@@ -310,6 +310,14 @@ export const saveActivityInputSchema = z
   .strict();
 export type SaveActivityInput = z.infer<typeof saveActivityInputSchema>;
 
+export const updateActivityInputSchema = z
+  .object({
+    settings: z.record(z.string(), jsonValueSchema).optional(),
+    assetIds: z.array(idSchema).optional(),
+  })
+  .strict();
+export type UpdateActivityInput = z.infer<typeof updateActivityInputSchema>;
+
 export const courseSortSchema = z.enum([
   'title',
   '-title',
@@ -687,11 +695,11 @@ export const spaceLinkViewSchema = spaceLinkSchema
   .strict();
 export type SpaceLinkView = z.output<typeof spaceLinkViewSchema>;
 
-export const spaceDetailSchema = spaceSchema.extend({
+export const spaceAggregateSchema = spaceSchema.extend({
   topics: z.array(spaceTopicSchema),
   links: z.array(spaceLinkViewSchema),
 });
-export type SpaceDetail = z.output<typeof spaceDetailSchema>;
+export type SpaceAggregate = z.output<typeof spaceAggregateSchema>;
 
 export const createCommunityInputSchema = z
   .object({

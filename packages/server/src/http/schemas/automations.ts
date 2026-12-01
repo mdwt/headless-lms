@@ -85,12 +85,17 @@ export const UpdateAutomationBody = updateAutomationInputSchema;
 export type UpdateAutomationBody = z.infer<typeof UpdateAutomationBody>;
 
 export const AutomationIdParam = z.object({
-  id: z.string().describe('The id of the workflow or webhook.'),
+  automationId: z.string().describe('The id of the workflow.'),
 });
 export type AutomationIdParam = z.infer<typeof AutomationIdParam>;
 
+export const WebhookIdParam = z.object({
+  webhookId: z.string().describe('The id of the webhook.'),
+});
+export type WebhookIdParam = z.infer<typeof WebhookIdParam>;
+
 export const AutomationRunParams = z.object({
-  id: z.string().describe('The id of the workflow or webhook the run belongs to.'),
+  automationId: z.string().describe('The id of the workflow the run belongs to.'),
   runId: z.string().describe('The id of the run.'),
 });
 export type AutomationRunParams = z.infer<typeof AutomationRunParams>;

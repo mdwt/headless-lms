@@ -97,13 +97,19 @@ type ActivityRecord = {
   files: LinkedFile[];
 };
 
+type ActivityTarget = { courseId: string } | { activityId: string };
+
 async function readActivities(
   db: QueryDb,
   ports: ContentQueryPorts,
-  courseId: string,
+  target: ActivityTarget,
   scope: ReadScope,
-  activityId?: string,
 ): Promise<ActivityListItem[]> {
+  const activityId = "activityId" in target ? target.activityId : undefined;
+  const courseId =
+    "courseId" in target
+      ? sql`${target.courseId}`
+      : sql`(select one.course_id from activities one where one.org_id = ${scope.orgId} and one.id = ${target.activityId})`;
   const result = await db.execute<ActivityRecord>(sql`
     select a.org_id, a.id, a.module_id, a.course_id, a.seq, a.settings,
       a.created_at, a.updated_at,
@@ -133,7 +139,9 @@ async function readActivities(
     order by m.seq, a.seq, a.id
   `);
   if (result.rows.length === 0) {
-    throw new NotFoundError("Course", courseId);
+    throw "courseId" in target
+      ? new NotFoundError("Course", target.courseId)
+      : new NotFoundError("Activity", target.activityId);
   }
   const activities = result.rows.flatMap((row) =>
     row.org_id === null || row.id === null ? [] : [{ ...row, org_id: row.org_id, id: row.id }],
@@ -164,17 +172,16 @@ export function listActivities(
   courseId: string,
   scope: ReadScope,
 ): Promise<ActivityListItem[]> {
-  return readActivities(db, ports, courseId, scope);
+  return readActivities(db, ports, { courseId }, scope);
 }
 
 export async function getActivity(
   db: QueryDb,
   ports: ContentQueryPorts,
-  courseId: string,
   activityId: string,
   scope: ReadScope,
 ): Promise<ActivityDetail> {
-  const [activity] = await readActivities(db, ports, courseId, scope, activityId);
+  const [activity] = await readActivities(db, ports, { activityId }, scope);
   if (!activity) {
     throw new NotFoundError("Activity", activityId);
   }

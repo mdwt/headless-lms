@@ -11,7 +11,7 @@ const courseReads: [string, (actor: Actor) => unknown][] = [
   ['getCourse', (actor) => contentQueryAccess.getCourse(actor, 'crs_1')],
   ['listModules', (actor) => contentQueryAccess.listModules(actor, 'crs_1')],
   ['listActivities', (actor) => contentQueryAccess.listActivities(actor, 'crs_1')],
-  ['getActivity', (actor) => contentQueryAccess.getActivity(actor, 'crs_1', 'act_1')],
+  ['getActivity', (actor) => contentQueryAccess.getActivity(actor, 'act_1')],
 ];
 const downloadReads: [string, (actor: Actor) => unknown][] = [
   ['listDownloads', (actor) => contentQueryAccess.listDownloads(actor, PAGE)],

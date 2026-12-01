@@ -22,7 +22,7 @@ export async function courseAnalyticsRoutes(
 
   r.route({
     method: 'GET',
-    url: '/api/courses/:id/analytics',
+    url: '/api/courses/:courseId/analytics',
     preHandler: app.requireOrgSession,
     schema: {
       operationId: 'getCourseAnalytics',
@@ -35,7 +35,7 @@ export async function courseAnalyticsRoutes(
     },
     handler: async (req) =>
       container.queries.progress.getCourseAnalytics(
-        req.params.id,
+        req.params.courseId,
         await resolveActor(container, req),
       ),
   });

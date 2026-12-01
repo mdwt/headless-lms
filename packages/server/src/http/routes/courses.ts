@@ -57,7 +57,7 @@ export async function coursesRoutes(app: FastifyInstance, container: Container):
 
   r.route({
     method: 'GET',
-    url: '/api/courses/:id',
+    url: '/api/courses/:courseId',
     preHandler: app.requireOrgSession,
     schema: {
       operationId: 'getCourse',
@@ -67,7 +67,8 @@ export async function coursesRoutes(app: FastifyInstance, container: Container):
       params: CourseIdParam,
       response: { 200: CourseDetail, ...refusals(403, 404) },
     },
-    handler: async (req) => queries.getCourse(req.params.id, await resolveActor(container, req)),
+    handler: async (req) =>
+      queries.getCourse(req.params.courseId, await resolveActor(container, req)),
   });
 
   r.route({
@@ -91,7 +92,7 @@ export async function coursesRoutes(app: FastifyInstance, container: Container):
 
   r.route({
     method: 'PATCH',
-    url: '/api/courses/:id',
+    url: '/api/courses/:courseId',
     preHandler: app.requireOrgSession,
     schema: {
       operationId: 'updateCourse',
@@ -104,14 +105,14 @@ export async function coursesRoutes(app: FastifyInstance, container: Container):
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      await courses.updateCourse(req.params.id, req.body, actor);
-      return queries.getCourse(req.params.id, actor);
+      await courses.updateCourse(req.params.courseId, req.body, actor);
+      return queries.getCourse(req.params.courseId, actor);
     },
   });
 
   r.route({
     method: 'DELETE',
-    url: '/api/courses/:id',
+    url: '/api/courses/:courseId',
     preHandler: app.requireOrgSession,
     schema: {
       operationId: 'deleteCourse',
@@ -123,7 +124,7 @@ export async function coursesRoutes(app: FastifyInstance, container: Container):
     },
     handler: async (req, reply) => {
       const actor = await resolveActor(container, req);
-      await courses.deleteCourse(req.params.id, actor);
+      await courses.deleteCourse(req.params.courseId, actor);
       return reply.code(204).send();
     },
   });
