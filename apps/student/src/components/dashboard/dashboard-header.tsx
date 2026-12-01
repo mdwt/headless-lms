@@ -21,19 +21,24 @@ export function DashboardHeader({
 }) {
   return (
     <header className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-line-strong bg-page/85 px-7 py-4 backdrop-blur-[10px]">
-      <div className="flex items-center gap-[11px]">
-        <div className="grid size-7 place-items-center rounded-[8px] bg-brand text-[16px] font-semibold text-brand-contrast">
+      <div className="flex min-w-0 items-center gap-[11px]">
+        <div
+          className="grid size-7 flex-none place-items-center rounded-[8px] bg-brand text-[16px] font-semibold text-brand-contrast"
+          title={orgName}
+        >
           {initials(orgName).charAt(0)}
         </div>
-        <span className="text-[20px] font-semibold tracking-[-0.01em]">{orgName}</span>
+        <span className="hidden truncate text-[20px] font-semibold tracking-[-0.01em] sm:inline">
+          {orgName}
+        </span>
       </div>
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:flex-none sm:gap-3">
         <HeaderSearch key={view.q} view={view} />
         <Link
           href="/downloads"
           aria-label="Downloads"
           title="Downloads"
-          className="grid size-[38px] place-items-center rounded-full border border-line bg-surface text-ink-2 transition-colors hover:bg-hover-surface"
+          className="grid size-[38px] flex-none place-items-center rounded-full border border-line bg-surface text-ink-2 transition-colors hover:bg-hover-surface"
         >
           <Download className="size-[18px]" strokeWidth={1.7} />
         </Link>
