@@ -204,14 +204,13 @@ export class EntitlementsServiceImpl implements EntitlementsService {
       throw new NotFoundError('Content', contentId);
     }
     const { entitlement, change } = await this.uow.run(async ({ entitlements, outbox }) => {
-      const existing = await entitlements.lockGrant(orgId, {
+      const held = await entitlements.lockActiveGrant(orgId, {
         orgUserId: grant.orgUserId,
         contentId,
         bundleId: grant.bundleId ?? null,
       });
-      const held = existing !== null && activeNow(existing, new Date());
-      if (held && sameInstant(existing.expiresAt, grant.expiresAt)) {
-        return { entitlement: existing, change: 'none' as const };
+      if (held && sameInstant(held.expiresAt, grant.expiresAt)) {
+        return { entitlement: held, change: 'none' as const };
       }
       const written = await entitlements.insert(orgId, {
         ...grant,
@@ -263,8 +262,12 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     }
     const target = contentId ?? bundleId;
     const revoked = await this.uow.run(async ({ entitlements, outbox }) => {
-      const existing = await entitlements.lockGrant(orgId, { orgUserId, contentId, bundleId });
-      if (!existing || !activeNow(existing, new Date())) {
+      const existing = await entitlements.lockActiveGrant(orgId, {
+        orgUserId,
+        contentId,
+        bundleId,
+      });
+      if (!existing) {
         this.logger.warn('entitlement revoke rejected — no direct active grant', {
           orgId,
           orgUserId,
@@ -321,8 +324,11 @@ export class EntitlementsServiceImpl implements EntitlementsService {
       if (event.settings.capacity !== null) {
         await entitlements.lockCapacity(orgId, eventId);
       }
-      const existing = await entitlements.lockGrant(orgId, { orgUserId, contentId: eventId });
-      if (existing && activeNow(existing, now)) {
+      const existing = await entitlements.lockActiveGrant(orgId, {
+        orgUserId,
+        contentId: eventId,
+      });
+      if (existing) {
         if (self) {
           throw alreadyRegistered();
         }
@@ -1327,13 +1333,6 @@ function alreadyRegistered(): ConflictError {
 
 function sameInstant(a: Date | null, b: Date | null): boolean {
   return a === null || b === null ? a === b : a.getTime() === b.getTime();
-}
-
-function activeNow(grant: Entitlement, now: Date): boolean {
-  return (
-    grant.status === 'active' &&
-    (grant.expiresAt === null || grant.expiresAt.getTime() > now.getTime())
-  );
 }
 
 function assertOpenForAttendees(event: Event, now: Date): void {

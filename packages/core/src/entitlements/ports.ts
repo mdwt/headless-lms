@@ -190,7 +190,8 @@ export interface EntitlementsService extends CommunityAccessReader {
 export interface EntitlementsRepository {
   list(orgId: string, query: GrantsQuery): Promise<Page<Entitlement>>;
   insert(orgId: string, input: InsertGrantInput): Promise<Entitlement>;
-  lockGrant(orgId: string, key: GrantKey): Promise<Entitlement | null>;
+  /** Locks the person's grant to the target, whatever its state, and returns it when it is active now. */
+  lockActiveGrant(orgId: string, key: GrantKey): Promise<Entitlement | null>;
   revoke(orgId: string, id: string): Promise<Entitlement | null>;
   listGrantTargets(orgId: string, orgUserId: string): Promise<GrantTarget[]>;
   holdsAnyGrant(orgId: string, orgUserId: string): Promise<boolean>;

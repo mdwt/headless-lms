@@ -48,6 +48,7 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
   let db: NodePgDatabase;
   let organizations: OrganizationServiceImpl;
   let entitlements: EntitlementsServiceImpl;
+  let grants: DrizzleEntitlementsRepository;
   const org = genId("organization");
   const elsewhere = genId("organization");
   const run = genId("user").slice(-8).toLowerCase();
@@ -264,8 +265,9 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
     pool = new pg.Pool({ connectionString: url });
     db = drizzle(pool);
     organizations = organizationsOn(db, ROLES);
+    grants = new DrizzleEntitlementsRepository(db);
     entitlements = new EntitlementsServiceImpl({
-      repo: new DrizzleEntitlementsRepository(db),
+      repo: grants,
       content: contentReader(new DrizzleContentRepository(db)),
       people: organizations,
       permissions: organizations,
@@ -542,6 +544,37 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
         ]),
       );
       expect(seen).toHaveLength(7);
+    });
+    it("agrees with the active check the entitlements commands use, grant by grant", async () => {
+      const result = await db.execute<{
+        org_user_id: string;
+        content_id: string | null;
+        bundle_id: string | null;
+        active: boolean;
+      }>(sql`
+        select e.org_user_id, e.content_id, e.bundle_id, ${grantIsActive(sql`e`)} as active
+        from entitlements e
+        where e.org_id = ${org}
+      `);
+
+      expect(result.rows.filter((row) => row.active).length).toBeGreaterThan(0);
+      expect(result.rows.filter((row) => !row.active).length).toBe(3);
+      for (const row of result.rows) {
+        const held = await grants.lockActiveGrant(org, {
+          orgUserId: row.org_user_id,
+          contentId: row.content_id,
+          bundleId: row.bundle_id,
+        });
+        expect(held !== null).toBe(row.active);
+      }
+      for (const orgUserId of ids) {
+        const active = result.rows.filter((row) => row.org_user_id === orgUserId && row.active);
+        const targets = await grants.listGrantTargets(org, orgUserId);
+        expect(targets.map((target) => target.contentId ?? target.bundleId).sort()).toEqual(
+          active.map((row) => row.content_id ?? row.bundle_id).sort(),
+        );
+        await expect(grants.holdsAnyGrant(org, orgUserId)).resolves.toBe(active.length > 0);
+      }
     });
   });
 

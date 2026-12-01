@@ -28,7 +28,7 @@ import {
   entitlements,
   spaceMembers,
 } from "../schema/entitlements.js";
-import { grantExpired, grantIsActive, grantUnexpired, oneOf } from "./grant-covers.js";
+import { grantExpired, grantIsActive, oneOf } from "./grant-covers.js";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import { pgErrorFields, translateDbErrors } from "./pg-errors.js";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
@@ -85,7 +85,11 @@ function orgOpensOf(communities: Pick<CommunityWithBundles, "orgId" | "id" | "bu
 }
 
 function grantToAny(alias: SQL, targetIds: string[]): SQL {
-  return sql`(${alias}.status = 'active' and ${grantUnexpired(sql`${alias}.expires_at`)} and (${alias}.content_id = any(${textArray(targetIds)}) or ${alias}.bundle_id = any(${textArray(targetIds)})))`;
+  const active = grantIsActive({
+    status: sql`${alias}.status`,
+    expiresAt: sql`${alias}.expires_at`,
+  });
+  return sql`(${active} and (${alias}.content_id = any(${textArray(targetIds)}) or ${alias}.bundle_id = any(${textArray(targetIds)})))`;
 }
 
 const sortColumns = {
@@ -273,7 +277,7 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
     return toEntitlement(row);
   }
 
-  async lockGrant(orgId: string, key: GrantKey): Promise<Entitlement | null> {
+  async lockActiveGrant(orgId: string, key: GrantKey): Promise<Entitlement | null> {
     const target = key.bundleId
       ? eq(entitlements.bundleId, key.bundleId)
       : key.contentId
@@ -283,12 +287,12 @@ export class DrizzleEntitlementsRepository implements EntitlementsRepository {
       return null;
     }
     const [row] = await this.db
-      .select(selection)
+      .select({ ...selection, active: sql<boolean>`${grantIsActive(entitlements)}` })
       .from(entitlements)
       .where(and(eq(entitlements.orgId, orgId), eq(entitlements.orgUserId, key.orgUserId), target))
       .for("update")
       .limit(1);
-    return row ? toEntitlement(row) : null;
+    return row?.active ? toEntitlement(row) : null;
   }
 
   async revoke(orgId: string, id: string): Promise<Entitlement | null> {

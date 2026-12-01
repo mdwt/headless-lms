@@ -243,7 +243,7 @@ describe("tables read", () => {
     await repo
       .insert("org-1", { orgUserId: "ou_1", contentId: "cmy_1", expiresAt: null, source: "manual" })
       .catch(() => undefined);
-    await repo.lockGrant("org-1", { orgUserId: "ou_1", bundleId: "bnd_1" });
+    await repo.lockActiveGrant("org-1", { orgUserId: "ou_1", bundleId: "bnd_1" });
     await repo.revoke("org-1", "ent_1");
     await repo.listGrantTargets("org-1", "ou_1");
     await repo.holdsAnyGrant("org-1", "ou_1");
@@ -300,7 +300,7 @@ describe("transitions", () => {
     expect(queries[0]!.text).toMatch(
       /on conflict \("org_id","org_user_id","content_id"\) do update/,
     );
-    await repo.lockGrant("org-1", { orgUserId: "ou_1", contentId: "cmy_1" });
+    await repo.lockActiveGrant("org-1", { orgUserId: "ou_1", contentId: "cmy_1" });
     expect(queries[1]!.text).toMatch(/for update/);
   });
 });
