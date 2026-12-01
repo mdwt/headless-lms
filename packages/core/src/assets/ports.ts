@@ -1,11 +1,4 @@
-import type {
-  Asset,
-  AssetView,
-  AssetsQuery,
-  Page,
-  RequestUploadInput,
-  UploadTicket,
-} from './model.js';
+import type { Asset, RequestUploadInput } from './model.js';
 import type { OutboxAppender, UnitOfWork } from '../shared/ports.js';
 import type { Actor } from '../shared/actor.js';
 import type { AssetKind, ContentType } from '../types/index.js';
@@ -55,21 +48,23 @@ export interface AssetFiles {
   syncPublicImages(orgId: string, ownerId: string, assetIds: readonly string[]): Promise<void>;
 }
 
-export interface MemberUploadInput {
-  filename: string;
-  contentType: string;
+/** A registered upload: the pending asset and the presigned request that stores its bytes. */
+export interface PendingUpload {
+  asset: Asset;
+  uploadUrl: string;
+  method: 'PUT';
+  expiresInSeconds: number;
+  headers: Record<string, string>;
 }
 
 export interface AssetsService
   extends MemberImageReader, MemberUploadReader, LibraryAssetReader, AssetFiles {
-  requestUpload(input: RequestUploadInput, actor: Actor): Promise<UploadTicket>;
-  requestMemberUpload(input: MemberUploadInput, actor: Actor): Promise<UploadTicket>;
-  confirm(id: string, actor: Actor): Promise<AssetView>;
-  confirmOwn(id: string, actor: Actor): Promise<AssetView>;
-  list(query: AssetsQuery, actor: Actor): Promise<Page<AssetView>>;
-  get(id: string, actor: Actor): Promise<AssetView>;
+  /** Registers a library upload, or with `source: member` an upload of the caller's own. */
+  requestUpload(input: RequestUploadInput, actor: Actor): Promise<PendingUpload>;
+  /** Makes a pending upload ready: a library upload for whoever reaches it, a member upload for its uploader. */
+  confirm(id: string, actor: Actor): Promise<Asset>;
+  /** Deletes an asset: the caller's own member upload, or any asset with `media:delete`. */
   remove(id: string, actor: Actor): Promise<void>;
-  removeOwn(id: string, actor: Actor): Promise<void>;
   removeUnattached(orgId: string, now: Date): Promise<number>;
 }
 
@@ -87,7 +82,6 @@ export interface OrgDirectory {
 
 export interface AssetsRepository {
   insert(orgId: string, asset: Asset): Promise<Asset>;
-  list(orgId: string, query: AssetsQuery): Promise<Page<Asset>>;
   findById(orgId: string, id: string): Promise<Asset | null>;
   findByIds(orgId: string, ids: string[]): Promise<Asset[]>;
   markReady(

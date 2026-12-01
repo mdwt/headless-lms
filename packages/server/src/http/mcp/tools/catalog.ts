@@ -204,12 +204,13 @@ export const catalogTools: Tool[] = [
     name: 'list_media',
     title: 'List media',
     description:
-      'Search and page through uploaded files, to use in downloads and events or as cover images of courses, downloads, communities and events. Uploading is done in the admin app.',
+      "Search and page through the organization's uploaded files, to use in downloads and events or as cover images of courses, downloads, communities and events. Each file comes with its media class, size, status, the content item it was uploaded for and signed links to a ready file. Filter by search (filename), kind (image, video, audio or document), source (library, the default, or member) or contentId. Sort by filename, size or createdAt, with - in front for descending; newest first by default. Needs media:read, or with contentId the write permission of that content item. Uploading is done in the admin app.",
     kind: 'read',
     idempotent: true,
     openWorld: false,
     input: AssetsQuery,
     output: AssetsPage,
-    call: (input, { container, caller }) => container.assets.list(input, caller.actor),
+    call: (input, { container, caller }) =>
+      container.queries.assets.listAssets(input, caller.actor),
   }),
 ];

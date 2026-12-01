@@ -6,12 +6,8 @@
 // hands it to the injected AutomationEngine, which calls back into
 // `runAction`/`finalize`.
 import { assertGrantsAllowed, assertReadsEvents } from './event-permissions.js';
-import {
-  catalogActions,
-  catalogTriggers,
-  DELIVER_WEBHOOK_ACTION,
-  publicDataSchema,
-} from './catalog.js';
+import { catalogActions, catalogTriggers, DELIVER_WEBHOOK_ACTION } from './catalog.js';
+import { SCHEDULE_FIRED } from './run-event.js';
 import { executeAction, type ActionOutcome } from './actions.js';
 import { generateWebhookSecret } from './webhook-signing.js';
 import type { CommunityMailReads, GrantWriter } from './community-mail.js';
@@ -25,15 +21,10 @@ import {
   type AutomationAction,
   type AutomationActionResult,
   type AutomationRun,
-  type CreatedWebhook,
   type DeliverWebhookInput,
-  type Page,
-  type Webhook,
   type WebhookSecret,
 } from './model.js';
 import type {
-  AutomationRunsQuery,
-  AutomationsQuery,
   AvailableActions,
   AvailableTriggers,
   CreateAutomationInput,
@@ -48,6 +39,7 @@ import type {
   AutomationsRepository,
   AutomationsService,
   AutomationsUnitOfWork,
+  CreatedWebhookSecret,
   WebhookSender,
 } from './ports.js';
 import type { CredentialStore, DomainEvent, Logger } from '../shared/ports.js';
@@ -137,54 +129,8 @@ function assertAuthorableActions(actions: AutomationAction[]): void {
   }
 }
 
-const SCHEDULE_FIRED = 'automation.schedule.fired';
-
-function publicEventData(event: DomainEvent): JsonValue {
-  const parsed =
-    event.type === SCHEDULE_FIRED
-      ? { success: true as const, data: event.data }
-      : publicDataSchema(event.type)?.safeParse(event.data);
-  return parsed?.success ? (JSON.parse(JSON.stringify(parsed.data)) as JsonValue) : null;
-}
-
-/** A run as callers see it: its event carries only what a webhook of that event would. */
-function toRunView(run: AutomationRun): AutomationRun {
-  const { type, version, id, orgId, occurredAt } = run.event;
-  return {
-    ...run,
-    event: { type, version, id, orgId, occurredAt, data: publicEventData(run.event) },
-  };
-}
-
-/** An automation as callers see it: a webhook's credential reference stays internal. */
-function toAutomationView(automation: Automation): Automation {
-  return {
-    ...automation,
-    actions: automation.actions.map((action) => {
-      if (action.type !== DELIVER_WEBHOOK_ACTION) {
-        return action;
-      }
-      const { secretRef: _secretRef, ...input } = action.input;
-      return { ...action, input };
-    }),
-  };
-}
-
 function webhookTarget(automation: Automation): DeliverWebhookInput {
   return deliverWebhookInputSchema.parse(automation.actions[0]?.input);
-}
-
-function toWebhook(automation: Automation): Webhook {
-  return {
-    orgId: automation.orgId,
-    id: automation.id,
-    url: webhookTarget(automation).url,
-    events: automation.triggers,
-    description: automation.description,
-    enabled: automation.enabled,
-    createdAt: automation.createdAt,
-    updatedAt: automation.updatedAt,
-  };
 }
 
 function updateEvent(orgId: string, input: { enabled?: boolean }, updated: Automation) {
@@ -605,31 +551,6 @@ export class AutomationsServiceImpl implements AutomationsService, AutomationExe
     await this.reconcileSchedules(orgId);
   }
 
-  async list(query: AutomationsQuery | undefined, actor: Actor): Promise<Automation[]> {
-    actor.permissions.require('automations:read');
-    const automations = await this.repo.listByOrg(actor.orgId, query?.kind);
-    return automations.map(toAutomationView);
-  }
-
-  async get(id: string, actor: Actor): Promise<Automation> {
-    actor.permissions.require('automations:read');
-    const automation = await this.repo.findById(actor.orgId, id);
-    if (!automation) {
-      throw new NotFoundError('Automation', id);
-    }
-    return toAutomationView(automation);
-  }
-
-  async listRuns(
-    automationId: string,
-    query: AutomationRunsQuery,
-    actor: Actor,
-  ): Promise<Page<AutomationRun>> {
-    actor.permissions.require('automations:read');
-    const page = await this.repo.listRuns(actor.orgId, automationId, query);
-    return { ...page, rows: page.rows.map(toRunView) };
-  }
-
   async rerun(automationId: string, runId: string, actor: Actor): Promise<AutomationRun> {
     actor.permissions.require('automations:write');
     const orgId = actor.orgId;
@@ -667,24 +588,13 @@ export class AutomationsServiceImpl implements AutomationsService, AutomationExe
         run,
         err instanceof Error ? err.message : String(err),
       );
-      return toRunView(failed ?? run);
+      return failed ?? run;
     }
     this.logger.info('automation rerun started', { orgId, automationId, runId: run.id });
-    return toRunView(run);
+    return run;
   }
 
-  async listWebhooks(actor: Actor): Promise<Webhook[]> {
-    actor.permissions.require('automations:read');
-    const automations = await this.repo.listByOrg(actor.orgId, 'webhook');
-    return automations.map(toWebhook);
-  }
-
-  async getWebhook(id: string, actor: Actor): Promise<Webhook> {
-    actor.permissions.require('automations:read');
-    return toWebhook(await this.requireWebhook(actor.orgId, id));
-  }
-
-  async createWebhook(input: CreateWebhookInput, actor: Actor): Promise<CreatedWebhook> {
+  async createWebhook(input: CreateWebhookInput, actor: Actor): Promise<CreatedWebhookSecret> {
     actor.permissions.require('automations:write');
     const orgId = actor.orgId;
     const events = unique(input.events);
@@ -704,10 +614,10 @@ export class AutomationsServiceImpl implements AutomationsService, AutomationExe
       return created;
     });
     this.logger.info('webhook created', { orgId, automationId: automation.id });
-    return { ...toWebhook(automation), secret };
+    return { id: automation.id, secret };
   }
 
-  async updateWebhook(id: string, input: UpdateWebhookInput, actor: Actor): Promise<Webhook> {
+  async updateWebhook(id: string, input: UpdateWebhookInput, actor: Actor): Promise<void> {
     actor.permissions.require('automations:write');
     const orgId = actor.orgId;
     const existing = await this.requireWebhook(orgId, id);
@@ -739,7 +649,6 @@ export class AutomationsServiceImpl implements AutomationsService, AutomationExe
       throw new NotFoundError('Webhook', id);
     }
     this.logger.info('webhook updated', { orgId, automationId: id });
-    return toWebhook(updated);
   }
 
   async deleteWebhook(id: string, actor: Actor): Promise<void> {

@@ -71,10 +71,6 @@ export class DevicesServiceImpl implements DevicesService {
     return pushDevice(device);
   }
 
-  list(actor: MemberActor): Promise<DeviceView[]> {
-    return this.repo.findDevices(actor.orgId, actor.userId, null);
-  }
-
   async remove(deviceId: string, actor: MemberActor): Promise<void> {
     const orgId = actor.orgId;
     if (!(await this.repo.deleteOwnDevice(orgId, actor.userId, deviceId))) {

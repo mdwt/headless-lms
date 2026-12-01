@@ -1,0 +1,158 @@
+import { sql, type SQL } from "drizzle-orm";
+import type { AssetLinks, AssetScope, AssetsQueries } from "@headless-lms/core/assets";
+import { NotFoundError } from "@headless-lms/core/shared/errors";
+import type {
+  AssetDetail,
+  AssetListItem,
+  AssetSort,
+  AssetsQuery,
+  Page,
+} from "@headless-lms/core/types";
+import { contains } from "../repositories/contains.js";
+import type { QueryDb } from "./db.js";
+import { textArray, toDate } from "./organizations/sql.js";
+import { pageBounds, toPage, type Counted, type PageRequest } from "./page.js";
+
+export interface AssetsQueryPorts {
+  links: AssetLinks;
+}
+
+type AssetRecord = Counted & {
+  org_id: string;
+  id: string;
+  key: string;
+  kind: AssetListItem["kind"];
+  source: AssetListItem["source"];
+  filename: string;
+  content_type: string;
+  size: number | string;
+  status: AssetListItem["status"];
+  uploaded_by: string;
+  content_id: string | null;
+  shown: boolean;
+  downloadable: boolean;
+  created_at: Date | string;
+  updated_at: Date | string;
+};
+
+function visibleTo(scope: AssetScope): SQL {
+  if (scope.reach === "all") {
+    return sql`true`;
+  }
+  const own = sql`(a.source = 'member' and a.uploaded_by = ${scope.viewerId})`;
+  const writable = scope.reach
+    .filter((held) => held.everywhere || held.contentIds.length > 0)
+    .map((held) =>
+      held.everywhere
+        ? sql`ci.type = ${held.type}`
+        : sql`(ci.type = ${held.type} and ci.id = any(${textArray(held.contentIds)}))`,
+    );
+  if (writable.length === 0) {
+    return own;
+  }
+  return sql`(${own} or exists (
+    select 1 from content_items ci
+    where ci.org_id = a.org_id and ci.id = a.content_id
+      and (${sql.join(writable, sql` or `)})
+  ))`;
+}
+
+function orderOf(sort: AssetSort | undefined): SQL {
+  const direction = sort?.startsWith("-") ? sql`desc` : sql`asc`;
+  switch (sort?.replace(/^-/, "")) {
+    case "filename":
+      return sql`lower(a.filename) ${direction}`;
+    case "size":
+      return sql`a.size ${direction}`;
+    case "createdAt":
+      return sql`a.created_at ${direction}`;
+    default:
+      return sql`a.created_at desc`;
+  }
+}
+
+export class DrizzleAssetsQueries implements AssetsQueries {
+  constructor(
+    private readonly db: QueryDb,
+    private readonly ports: AssetsQueryPorts,
+  ) {}
+
+  listAssets(query: AssetsQuery, scope: AssetScope): Promise<Page<AssetListItem>> {
+    const conditions = [sql`a.source = ${query.source ?? "library"}`];
+    if (query.kind) {
+      conditions.push(sql`a.kind = ${query.kind}`);
+    }
+    if (query.contentId) {
+      conditions.push(sql`a.content_id = ${query.contentId}`);
+    }
+    const search = query.search?.trim();
+    if (search) {
+      conditions.push(contains(sql`a.filename`, search));
+    }
+    return this.readAssets(scope, conditions, orderOf(query.sort), query);
+  }
+
+  async getAsset(id: string, scope: AssetScope): Promise<AssetDetail> {
+    const found = await this.readAssets(scope, [sql`a.id = ${id}`], orderOf(undefined), {
+      page: 1,
+      pageSize: 1,
+    });
+    const [asset] = found.rows;
+    if (!asset) {
+      throw new NotFoundError("Asset", id);
+    }
+    return asset;
+  }
+
+  private async readAssets(
+    scope: AssetScope,
+    conditions: SQL[],
+    order: SQL,
+    request: PageRequest,
+  ): Promise<Page<AssetListItem>> {
+    const result = await this.db.execute<AssetRecord>(sql`
+      with matched as (
+        select a.* from assets a
+        where a.org_id = ${scope.orgId}
+          and ${sql.join(conditions, sql` and `)}
+          and ${visibleTo(scope)}
+      ),
+      paged as (
+        select a.*, (row_number() over (order by ${order}, a.id))::int as ordinal
+        from matched a
+        order by ordinal
+        ${pageBounds(request)}
+      )
+      select counted.total, paged.ordinal as position,
+        paged.org_id, paged.id, paged.key, paged.kind, paged.source, paged.filename,
+        paged.content_type, paged.size, paged.status, paged.uploaded_by, paged.content_id,
+        paged.created_at, paged.updated_at,
+        (paged.status = 'ready'
+          and (paged.source = 'library' or paged.uploaded_by = ${scope.viewerId})) as shown,
+        (paged.status = 'ready' and paged.source = 'library') as downloadable
+      from (select count(*)::int as total from matched) counted
+      left join paged on true
+      order by paged.ordinal
+    `);
+    const page = toPage(result.rows, request, (row) => row);
+    const rows = await Promise.all(
+      page.rows.map(async (row) => ({
+        orgId: row.org_id,
+        id: row.id,
+        kind: row.kind,
+        source: row.source,
+        filename: row.filename,
+        contentType: row.content_type,
+        size: Number(row.size),
+        status: row.status,
+        uploadedBy: row.uploaded_by,
+        contentId: row.content_id,
+        url: row.shown ? await this.ports.links.sign(row.key) : null,
+        downloadUrl: row.downloadable ? await this.ports.links.sign(row.key, row.filename) : null,
+        createdAt: toDate(row.created_at),
+        updatedAt: toDate(row.updated_at),
+      })),
+    );
+    return { ...page, rows };
+  }
+}
