@@ -4,7 +4,7 @@
 import type {
   Activity,
   Chat,
-  ChatLastMessage,
+  ChatDetail,
   ChatLiveEvent,
   ChatUnreadSummary,
   ChatUser,
@@ -12,12 +12,11 @@ import type {
   CourseSettings,
   DigestRun,
   JsonValue,
-  LiveMessage,
   MentionItemType,
   Message,
+  MessageDetail,
   MessageFlag,
   MessageFlagResolution,
-  MessageView,
   Post,
   PostFlag,
   PostFlagResolution,
@@ -33,6 +32,7 @@ import type { OutboxAppender, UnitOfWork } from '../shared/ports.js';
 import type { Actor, EffectivePermissions } from '../shared/actor.js';
 import type { Comment, CommentAuthor, CommentFlag } from './model.js';
 import type { Page, ReactionCounts, ReactionEmoji } from './types.js';
+import type { ChatsQueryScope } from './queries/chats.js';
 
 export type { Actor } from '../shared/actor.js';
 export type PostCommentInput = {
@@ -199,14 +199,6 @@ export interface DiscussionRepository {
     patch: Partial<Pick<Chat, 'status' | 'lockedAt' | 'lockedBy'>>,
   ): Promise<Chat | null>;
   findChat(orgId: string, id: string): Promise<Chat | null>;
-  listChatsForUser(
-    orgId: string,
-    communityId: string,
-    orgUserId: string,
-    query: ChatListQuery,
-  ): Promise<Page<ChatInboxRow>>;
-  /** The member's inbox row for one chat they are in, or null. */
-  chatInboxRow(orgId: string, chatId: string, orgUserId: string): Promise<ChatInboxRow | null>;
   chatParticipants(orgId: string, chatId: string): Promise<ChatUser[]>;
   activeChatParticipants(orgId: string, chatId: string): Promise<string[]>;
   joinChat(orgId: string, user: ChatUser): Promise<void>;
@@ -220,14 +212,9 @@ export interface DiscussionRepository {
     messageId: string,
   ): Promise<boolean>;
   chatUnreadFor(orgId: string, chatId: string, orgUserId: string): Promise<ChatUnread>;
-  /** Unread messages across the member's chats in the community that are
-   *  neither muted at `at` nor pending requests to them, plus those requests. */
-  chatUnreadSummary(
-    orgId: string,
-    communityId: string,
-    orgUserId: string,
-    at: Date,
-  ): Promise<ChatUnreadSummary>;
+  /** Each member's state in the chats they are in in the community. Their
+   *  unread total counts the unread messages in their chats that are neither
+   *  muted at `at` nor pending requests to them, plus those requests. */
   chatMemberStates(
     orgId: string,
     communityId: string,
@@ -247,18 +234,13 @@ export interface DiscussionRepository {
     patch: Partial<Pick<Message, 'body' | 'editedAt' | 'deletedAt'>>,
   ): Promise<Message | null>;
   findMessage(orgId: string, id: string): Promise<Message | null>;
-  listMessages(
-    orgId: string,
-    chatId: string,
-    query: Pick<FeedQuery, 'page' | 'pageSize'>,
-  ): Promise<Page<Message>>;
+  latestMessageBody(orgId: string, chatId: string): Promise<string | null>;
   attachToMessage(
     orgId: string,
     communityId: string,
     messageId: string,
     assetIds: string[],
   ): Promise<void>;
-  messageAttachmentsOf(orgId: string, messageIds: string[]): Promise<Record<string, string[]>>;
   blockedWith(
     orgId: string,
     communityId: string,
@@ -293,8 +275,6 @@ export interface DiscussionRepository {
   anyBlockedAmong(orgId: string, communityId: string, orgUserIds: string[]): Promise<boolean>;
   insertMessageFlag(orgId: string, flag: MessageFlag): Promise<MessageFlag | null>;
   findMessageFlag(orgId: string, messageId: string, orgUserId: string): Promise<MessageFlag | null>;
-  listOpenMessageFlags(orgId: string, communityId: string, limit?: number): Promise<MessageFlag[]>;
-  messagesByIds(orgId: string, ids: string[]): Promise<Message[]>;
   chatSummaries(orgId: string, chatIds: string[]): Promise<ChatSummary[]>;
   resolveMessageFlags(
     orgId: string,
@@ -494,24 +474,6 @@ export interface SendMessageInput {
   clientId?: string;
 }
 
-export interface ChatListItem {
-  chat: Chat;
-  participantIds: string[];
-  participants: CommentAuthor[];
-  lastReadMessageId: string | null;
-  subscription: SubscriptionView | null;
-  unread: number;
-  lastMessage: ChatLastMessage | null;
-}
-
-export type ChatInboxRow = Omit<ChatListItem, 'subscription' | 'participants'>;
-
-/** `requests`: true for only the pending requests to the member, false for
- *  everything else, omitted for every chat. */
-export interface ChatListQuery extends PageQuery {
-  requests?: boolean;
-}
-
 export interface ReactionChange {
   inserted: boolean;
   changed: boolean;
@@ -532,19 +494,14 @@ export interface ChatMemberStates {
   chats: ChatMemberState[];
 }
 
-export interface LiveChat {
-  chat: Chat;
-  participantIds: string[];
-  participants: CommentAuthor[];
-}
-
 /** What the chat hub reads for each change, as current state. */
 export interface ChatLiveReads {
   activeParticipants(orgId: string, chatId: string): Promise<string[]>;
-  messageViews(orgId: string, messageIds: string[]): Promise<LiveMessage[]>;
+  /** The message as `getMessage` reads it for this viewer, or null when they cannot read it. */
+  messageFor(messageId: string, viewer: ChatsQueryScope): Promise<MessageDetail | null>;
   messageReactions(orgId: string, messageId: string): Promise<ReactionCounts>;
-  /** The chat with its active participants and their profiles. */
-  liveChat(orgId: string, chatId: string): Promise<LiveChat | null>;
+  /** The chat as `getChat` reads it for this viewer, or null when they cannot read it. */
+  chatFor(chatId: string, viewer: ChatsQueryScope): Promise<ChatDetail | null>;
   memberStates(
     orgId: string,
     communityId: string,
@@ -567,26 +524,15 @@ export interface ChatSummary {
   participantIds: string[];
 }
 
-export interface MessageQueueEntry {
-  message: MessageView;
-  flags: MessageFlag[];
-  chat: Chat;
-  participantIds: string[];
-}
-
-export interface MessageQueue {
-  entries: MessageQueueEntry[];
-}
-
 export interface ChatService extends ChatLiveReads {
   startDirect(input: StartDirectInput, actor: Actor): Promise<Chat>;
   startGroup(input: StartGroupInput, actor: Actor): Promise<Chat>;
   addParticipant(chatId: string, orgUserId: string, actor: Actor): Promise<Chat>;
   leave(chatId: string, actor: Actor): Promise<Chat>;
   accept(chatId: string, actor: Actor): Promise<Chat>;
-  send(chatId: string, input: SendMessageInput, actor: Actor): Promise<MessageView>;
-  editMessage(messageId: string, body: string, actor: Actor): Promise<MessageView>;
-  deleteMessage(messageId: string, actor: Actor): Promise<MessageView>;
+  send(chatId: string, input: SendMessageInput, actor: Actor): Promise<Message>;
+  editMessage(messageId: string, body: string, actor: Actor): Promise<Message>;
+  deleteMessage(messageId: string, actor: Actor): Promise<Message>;
   setReaction(
     messageId: string,
     emoji: ReactionEmoji | null,
@@ -599,21 +545,13 @@ export interface ChatService extends ChatLiveReads {
   resolveMessageFlags(
     messageId: string,
     resolution: Extract<MessageFlagResolution, 'dismissed'>,
-    communityId: string | null,
     actor: Actor,
   ): Promise<void>;
-  lock(chatId: string, communityId: string | null, actor: Actor): Promise<Chat>;
-  unlock(chatId: string, communityId: string | null, actor: Actor): Promise<Chat>;
-  listChats(communityId: string, query: ChatListQuery, actor: Actor): Promise<Page<ChatListItem>>;
+  lock(chatId: string, actor: Actor): Promise<Chat>;
+  unlock(chatId: string, actor: Actor): Promise<Chat>;
   /** One live stream of the member's chat events in the community. */
   watch(communityId: string, actor: Actor): Promise<AsyncIterable<ChatLiveEvent>>;
-  chat(chatId: string, actor: Actor): Promise<ChatListItem>;
-  directChat(communityId: string, orgUserId: string, actor: Actor): Promise<ChatListItem>;
-  unreadSummary(communityId: string, actor: Actor): Promise<ChatUnreadSummary>;
   typing(chatId: string, actor: Actor): Promise<void>;
-  /** The messages as every participant sees them: a deleted message without
-   *  its body, attachments or mentions, and no viewer reaction. */
-  messageViews(orgId: string, messageIds: string[]): Promise<LiveMessage[]>;
   chatSummary(
     orgId: string,
     chatId: string,
@@ -623,12 +561,6 @@ export interface ChatService extends ChatLiveReads {
   findMessage(orgId: string, messageId: string): Promise<Message | null>;
   isBlocked(orgId: string, communityId: string, a: string, b: string): Promise<boolean>;
   titlesFor(chatIds: string[], actor: Actor): Promise<Record<string, string>>;
-  messages(
-    chatId: string,
-    query: Pick<FeedQuery, 'page' | 'pageSize'>,
-    actor: Actor,
-  ): Promise<Page<MessageView>>;
-  messageQueue(communityId: string, actor: Actor): Promise<MessageQueue>;
 }
 
 export type SubscriptionInput =

@@ -52,16 +52,11 @@ export type {
   StartDirectInput,
   StartGroupInput,
   SendMessageInput,
-  ChatListItem,
-  ChatListQuery,
-  ChatInboxRow,
   ChatLiveReads,
   ChatMemberState,
   ChatMemberStates,
   ChatUnread,
-  LiveChat,
   ReactionChange,
-  MessageQueue,
   ChatService,
   DigestScheduleReader,
   DigestService,
@@ -109,3 +104,11 @@ export type {
 } from './queries/posts.js';
 export { flagsQueryAccess } from './queries/flags.js';
 export type { FlagsPage, FlagsQueries } from './queries/flags.js';
+export type { ChatLiveEvent, ChatUnreadSummary } from '../types/index.js';
+export { chatsQueryAccess, chatsQueryScope } from './queries/chats.js';
+export type {
+  ChatsPage,
+  ChatsQueries,
+  ChatsQueryScope,
+  PermissionReach,
+} from './queries/chats.js';

@@ -121,7 +121,7 @@ Members see new chat messages, edits, reactions, read marks and typing without r
 | --------------------- | -------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `PUBSUB_DATABASE_URL` | no       | `DATABASE_URL` | The Postgres the adapter listens on. `LISTEN` needs a session connection: behind a transaction-mode pooler, point this at Postgres directly. |
 
-The stream is `GET /api/member/communities/:communityId/chats/events`. In front of the API:
+The stream is `GET /api/communities/:communityId/chats/events`. In front of the API:
 
 - **Serve the API over HTTP/2.** Over HTTP/1.1 a browser opens at most six connections per origin across all its tabs, and each open tab's stream holds one, so a sixth tab starves every other request to the API.
 - **Don't buffer the stream route.** The API sends `X-Accel-Buffering: no` and `Cache-Control: no-cache, no-transform`; a proxy that buffers responses must not hold back this route's.

@@ -8,7 +8,7 @@ import { NameAvatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatNumber, fullName, relativeTime } from "@/lib/format";
-import type { CommunityModeration, MessageQueueEntry } from "@/lib/api/types";
+import type { CommunityModeration, FlaggedMessage } from "@/lib/api/types";
 
 import {
   dismissMessageFlagsAction,
@@ -214,14 +214,14 @@ export function ModerationQueue({
           title="Flagged messages"
           items={messages}
           count={totals.flaggedMessages}
-          render={(entry) => <MessageItem key={entry.id} communityId={communityId} entry={entry} />}
+          render={(entry) => <MessageItem key={entry.id} entry={entry} />}
         />
       )}
     </div>
   );
 }
 
-function MessageItem({ communityId, entry }: { communityId: string; entry: MessageQueueEntry }) {
+function MessageItem({ entry }: { entry: MessageQueueEntry }) {
   const { chat } = entry;
   return (
     <QueueItem
@@ -251,7 +251,7 @@ function MessageItem({ communityId, entry }: { communityId: string; entry: Messa
               icon: <X />,
               variant: "ghost",
               done: "Flags dismissed",
-              run: () => dismissMessageFlagsAction(communityId, entry.id),
+              run: () => dismissMessageFlagsAction(entry.id),
             },
             chat.locked
               ? {
@@ -259,14 +259,14 @@ function MessageItem({ communityId, entry }: { communityId: string; entry: Messa
                   icon: <LockOpen />,
                   variant: "secondary",
                   done: "Chat unlocked",
-                  run: () => setChatLockedAction(communityId, chat.id, false),
+                  run: () => setChatLockedAction(chat.id, false),
                 }
               : {
                   label: "Lock chat",
                   icon: <Lock />,
                   variant: "destructive",
                   done: "Chat locked",
-                  run: () => setChatLockedAction(communityId, chat.id, true),
+                  run: () => setChatLockedAction(chat.id, true),
                 },
           ]}
         />

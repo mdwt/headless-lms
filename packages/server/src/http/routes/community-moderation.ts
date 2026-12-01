@@ -4,16 +4,6 @@ import { z } from 'zod';
 import type { Container } from '../../app/container.js';
 import { resolveActor } from '../scope.js';
 import {
-  Chat,
-  CommunityChatParam,
-  CommunityIdParam,
-  CommunityMembersPage,
-  CommunityMembersQuery,
-  CommunityMessageParam,
-  CommunitySpaceParam,
-  OrgUserBody,
-  PageQuery,
-  ResolveMessageFlags,
   SpaceMember,
   SpaceMemberParam,
   SpaceMembersPage,
@@ -208,21 +198,10 @@ export async function communityModerationRoutes(
   });
 
   r.route({
-    method: 'POST',
-    url: '/api/communities/:communityId/messages/:messageId/flags/resolve',
-    schema: {
-      operationId: 'resolveCommunityMessageFlags',
-      tags,
-      summary: 'Dismiss the open flags on a message',
-      description: `Requires \`communities:moderate\`. Closes every open flag on the message and leaves it up.`,
-      params: CommunityMessageParam,
-      body: ResolveMessageFlags,
       response: { 204: z.void(), ...refusals(403, 404) },
     },
     handler: async (req, reply) => {
       const actor = await resolveActor(container, req);
-      await container.chats.resolveMessageFlags(
-        req.params.messageId,
         req.body.resolution,
         req.params.communityId,
         actor,
@@ -233,35 +212,11 @@ export async function communityModerationRoutes(
 
   r.route({
     method: 'POST',
-    url: '/api/communities/:communityId/chats/:chatId/lock',
-    schema: {
-      operationId: 'lockCommunityChat',
-      tags,
-      summary: 'Lock a chat',
-      description: `Requires \`communities:moderate\`. Nobody can send or edit messages until it is unlocked; its open message flags are resolved as \`locked\`. Locking a locked chat returns it unchanged.`,
-      params: CommunityChatParam,
-      response: { 200: Chat, ...refusals(403, 404) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return container.chats.lock(req.params.chatId, req.params.communityId, actor);
     },
   });
 
   r.route({
     method: 'POST',
-    url: '/api/communities/:communityId/chats/:chatId/unlock',
-    schema: {
-      operationId: 'unlockCommunityChat',
-      tags,
-      summary: 'Unlock a chat',
-      description: `Requires \`communities:moderate\`. Lets participants send messages again. Unlocking an unlocked chat returns it unchanged.`,
-      params: CommunityChatParam,
-      response: { 200: Chat, ...refusals(403, 404) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return container.chats.unlock(req.params.chatId, req.params.communityId, actor);
     },
   });
 }

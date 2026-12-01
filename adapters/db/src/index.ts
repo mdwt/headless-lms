@@ -19,3 +19,4 @@ export * from "./queries/organizations.js";
 export * from "./queries/discussion/posts.js";
 export * from "./queries/discussion/flags.js";
 export * from "./queries/discussion/comments.js";
+export * from "./queries/discussion/chats.js";

@@ -47,16 +47,42 @@ export type CommentInput = z.input<typeof commentSchema>;
 
 export const commentAuthorSchema = z
   .object({
-    id: idSchema,
-    firstName: z.string().nullable(),
-    lastName: z.string().nullable(),
-    displayName: z.string().nullable(),
-    headline: z.string().nullable(),
-    image: z.string().nullable(),
-    imageAssetId: idSchema.nullable(),
-    imageUrl: z.string().nullable(),
-    team: z.boolean(),
-    roleName: z.string().nullable(),
+    id: idSchema.describe('The org user id: the person in this organization.'),
+    firstName: z.string().nullable().describe('Null for an invited person and when not set.'),
+    lastName: z.string().nullable().describe('Null for an invited person and when not set.'),
+    displayName: z
+      .string()
+      .nullable()
+      .describe(
+        'The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.',
+      ),
+    headline: z
+      .string()
+      .nullable()
+      .describe('The headline on their profile. Null for an invited person and when not set.'),
+    image: z.string().nullable().describe('The same value as `imageUrl`.'),
+    imageAssetId: idSchema
+      .nullable()
+      .describe(
+        'The asset of the profile photo the person set in this organization. Null without one.',
+      ),
+    imageUrl: z
+      .string()
+      .nullable()
+      .describe(
+        'The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.',
+      ),
+    team: z
+      .boolean()
+      .describe(
+        'Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.',
+      ),
+    roleName: z
+      .string()
+      .nullable()
+      .describe(
+        'The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.',
+      ),
   })
   .strict();
 export type CommentAuthor = z.infer<typeof commentAuthorSchema>;
@@ -280,7 +306,10 @@ export type Subscription = z.output<typeof subscriptionSchema>;
 export const subscriptionViewSchema = z
   .object({
     state: subscriptionStateSchema,
-    mutedUntil: z.coerce.date().nullable(),
+    mutedUntil: z.coerce
+      .date()
+      .nullable()
+      .describe('When a mute ends. Null for a mute without an end, and when following.'),
   })
   .strict();
 export type SubscriptionView = z.output<typeof subscriptionViewSchema>;
@@ -558,27 +587,88 @@ export const messageSchema = z
   .strict();
 export type Message = z.output<typeof messageSchema>;
 
-export const messageFileSchema = z.object({ assetId: idSchema, url: z.string() }).strict();
-export type MessageFile = z.output<typeof messageFileSchema>;
-
-export const messageViewSchema = messageSchema
-  .extend({
-    sender: commentAuthorSchema,
-    attachments: z.array(messageFileSchema),
-    reactions: reactionCountsSchema,
-    viewerReaction: reactionEmojiSchema.nullable(),
-    mentions: z.array(mentionViewSchema),
+export const messageFileSchema = z
+  .object({
+    assetId: idSchema.describe('The uploaded image.'),
+    url: z
+      .string()
+      .describe(
+        'A signed link to the file. It stops working after a while; read the message again for a new one.',
+      ),
   })
   .strict();
-export type MessageView = z.output<typeof messageViewSchema>;
+export type MessageFile = z.output<typeof messageFileSchema>;
 
-export const liveMessageSchema = messageViewSchema.omit({ viewerReaction: true });
-export type LiveMessage = z.output<typeof liveMessageSchema>;
+export const messageListItemSchema = z
+  .object({
+    id: idSchema,
+    communityId: idSchema.describe('The community the chat is in.'),
+    chatId: idSchema,
+    orgUserId: idSchema.describe('The org user id of the sender.'),
+    body: z
+      .string()
+      .describe(
+        'The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.',
+      ),
+    replyToId: idSchema
+      .nullable()
+      .describe('The message in the same chat this one answers. Null when it answers none.'),
+    clientId: z
+      .uuid()
+      .nullable()
+      .describe(
+        'The id the sender gave the send, to recognize a repeat. Null when none was given.',
+      ),
+    editedAt: z.coerce
+      .date()
+      .nullable()
+      .describe('When the sender last edited it. Null when never.'),
+    deletedAt: z.coerce
+      .date()
+      .nullable()
+      .describe('When it was deleted. Null for a message that is up.'),
+    createdAt: z.coerce.date().describe('When it was sent.'),
+    updatedAt: z.coerce.date().describe('When it last changed: sent, edited or deleted.'),
+    sender: commentAuthorSchema.describe(
+      'The sender: name, profile photo and, when they are team in the community, the name of their role there.',
+    ),
+    attachments: z
+      .array(messageFileSchema)
+      .describe(
+        'The ready images attached to the message, in the order they were attached. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.',
+      ),
+    reactions: reactionCountsSchema.describe(
+      'How many people reacted with each emoji. An emoji nobody used is absent.',
+    ),
+    viewerReaction: reactionEmojiSchema
+      .nullable()
+      .describe("The caller's own reaction to the message. Null when they have none."),
+    mentions: z
+      .array(mentionViewSchema)
+      .describe(
+        'The participants the body mentions, each with the name to show for their token, in the order they were first mentioned. Empty for a deleted message.',
+      ),
+  })
+  .strict();
+export type MessageListItem = z.output<typeof messageListItemSchema>;
+
+export const messageDetailSchema = messageListItemSchema;
+export type MessageDetail = z.output<typeof messageDetailSchema>;
 
 export const chatUnreadSummarySchema = z
   .object({
-    unread: z.number().int().min(0),
-    requests: z.number().int().min(0),
+    unread: z
+      .number()
+      .int()
+      .min(0)
+      .describe(
+        "The caller's unread total in the community: the unread messages in their chats that are neither muted nor requests to them, plus one for each pending request to them.",
+      ),
+    requests: z
+      .number()
+      .int()
+      .min(0)
+      .describe('How many pending message requests to the caller the community holds.'),
   })
   .strict();
 export type ChatUnreadSummary = z.output<typeof chatUnreadSummarySchema>;
@@ -586,13 +676,103 @@ export type ChatUnreadSummary = z.output<typeof chatUnreadSummarySchema>;
 export const chatLastMessageSchema = z
   .object({
     id: idSchema,
-    orgUserId: idSchema,
-    body: z.string(),
-    createdAt: z.coerce.date(),
-    deletedAt: z.coerce.date().nullable(),
+    orgUserId: idSchema.describe('The org user id of the sender.'),
+    body: z
+      .string()
+      .describe(
+        'The text. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.',
+      ),
+    createdAt: z.coerce.date().describe('When it was sent.'),
+    deletedAt: z.coerce
+      .date()
+      .nullable()
+      .describe('When it was deleted. Null for a message that is up.'),
   })
   .strict();
 export type ChatLastMessage = z.output<typeof chatLastMessageSchema>;
+
+export const chatListItemSchema = z
+  .object({
+    id: idSchema,
+    communityId: idSchema.describe('The community the chat is in.'),
+    kind: chatKindSchema.describe(
+      '`direct` for a chat between two people, `group` for one started with three or more.',
+    ),
+    status: chatStatusSchema.describe(
+      '`pending` for a direct chat that is a message request not yet accepted, `open` otherwise. `closed` is not assigned by any operation.',
+    ),
+    createdBy: idSchema
+      .nullable()
+      .describe(
+        'The org user id of the person who started it. Null when they left the organization.',
+      ),
+    lockedAt: z.coerce
+      .date()
+      .nullable()
+      .describe('When a moderator locked it. Null for a chat that is not locked.'),
+    lockedBy: idSchema
+      .nullable()
+      .describe('The org user id of the moderator who locked it. Null when not locked.'),
+    createdAt: z.coerce.date(),
+    updatedAt: z.coerce
+      .date()
+      .describe(
+        'When the chat last changed: a message sent, edited or deleted, a person joining or leaving, a lock. The chat list is sorted by it.',
+      ),
+    participants: z
+      .array(commentAuthorSchema)
+      .describe(
+        'The people in the chat now, the caller included, ordered by org user id. Each has their name, profile photo and, when they are team in the community, the name of their role there. A person who left the chat is absent.',
+      ),
+    request: z
+      .boolean()
+      .describe(
+        'True for a pending direct chat someone else started: a message request waiting for the caller to accept it.',
+      ),
+    lastReadMessageId: idSchema
+      .nullable()
+      .describe('The newest message the caller marked read. Null when they marked none.'),
+    unread: z
+      .number()
+      .int()
+      .min(0)
+      .describe(
+        'How many messages from other people, not deleted, were sent after the one the caller last marked read.',
+      ),
+    subscription: subscriptionViewSchema
+      .nullable()
+      .describe(
+        "The caller's mute on this chat while it applies. Null when there is none or it ran out.",
+      ),
+    lastMessage: chatLastMessageSchema
+      .nullable()
+      .describe(
+        'The newest message in the chat, deleted or not. Null for a chat without messages.',
+      ),
+  })
+  .strict();
+export type ChatListItem = z.output<typeof chatListItemSchema>;
+
+export const chatDetailSchema = chatListItemSchema;
+export type ChatDetail = z.output<typeof chatDetailSchema>;
+
+export const chatsQuerySchema = z
+  .object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    requests: z.boolean().optional(),
+    with: idSchema.optional(),
+  })
+  .strict();
+export type ChatsQuery = z.infer<typeof chatsQuerySchema>;
+
+export const messagesQuerySchema = z
+  .object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+  })
+  .strict();
+export type MessagesQuery = z.infer<typeof messagesQuerySchema>;
 
 export const messageAttachmentSchema = z
   .object({
@@ -664,10 +844,10 @@ export type DigestRun = z.output<typeof digestRunSchema>;
 export const chatLiveEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ready'), heartbeatMs: z.number().int() }).strict(),
   z
-    .object({ type: z.literal('message.created'), chatId: idSchema, message: liveMessageSchema })
+    .object({ type: z.literal('message.created'), chatId: idSchema, message: messageDetailSchema })
     .strict(),
   z
-    .object({ type: z.literal('message.updated'), chatId: idSchema, message: liveMessageSchema })
+    .object({ type: z.literal('message.updated'), chatId: idSchema, message: messageDetailSchema })
     .strict(),
   z
     .object({
@@ -691,8 +871,7 @@ export const chatLiveEventSchema = z.discriminatedUnion('type', [
     .object({
       type: z.literal('chat.updated'),
       chatId: idSchema,
-      chat: chatSchema,
-      participants: z.array(commentAuthorSchema),
+      chat: chatDetailSchema,
     })
     .strict(),
   z.object({ type: z.literal('chat.removed'), chatId: idSchema }).strict(),

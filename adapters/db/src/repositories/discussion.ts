@@ -1,10 +1,5 @@
 import type { DbExecutor } from "../client.js";
 import type {
-  ChatInboxRow,
-  ChatListQuery,
-  ChatMemberStates,
-  ChatUnread,
-  ChatUnreadSummary,
   DiscussionRepository,
   FeedQuery,
   MessageReactions,
@@ -215,30 +210,8 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     return chatQueries.findChat(this.db, orgId, id);
   }
 
-  listChatsForUser(
-    orgId: string,
-    communityId: string,
-    orgUserId: string,
-    query: ChatListQuery,
-  ): Promise<Page<ChatInboxRow>> {
-    return chatQueries.listChatsForUser(this.db, orgId, communityId, orgUserId, query);
-  }
-
-  chatInboxRow(orgId: string, chatId: string, orgUserId: string): Promise<ChatInboxRow | null> {
-    return chatQueries.chatInboxRow(this.db, orgId, chatId, orgUserId);
-  }
-
   activeChatParticipants(orgId: string, chatId: string): Promise<string[]> {
     return chatQueries.activeChatParticipants(this.db, orgId, chatId);
-  }
-
-  chatUnreadSummary(
-    orgId: string,
-    communityId: string,
-    orgUserId: string,
-    at: Date,
-  ): Promise<ChatUnreadSummary> {
-    return chatQueries.chatUnreadSummary(this.db, orgId, communityId, orgUserId, at);
   }
 
   chatMemberStates(
@@ -300,12 +273,8 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     return chatQueries.findMessage(this.db, orgId, id);
   }
 
-  listMessages(
-    orgId: string,
-    chatId: string,
-    query: Pick<FeedQuery, "page" | "pageSize">,
-  ): Promise<Page<Message>> {
-    return chatQueries.listMessages(this.db, orgId, chatId, query);
+  latestMessageBody(orgId: string, chatId: string): Promise<string | null> {
+    return chatQueries.latestMessageBody(this.db, orgId, chatId);
   }
 
   attachToMessage(
@@ -315,10 +284,6 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     assetIds: string[],
   ): Promise<void> {
     return chatQueries.attachToMessage(this.db, orgId, communityId, messageId, assetIds);
-  }
-
-  messageAttachmentsOf(orgId: string, messageIds: string[]): Promise<Record<string, string[]>> {
-    return chatQueries.messageAttachmentsOf(this.db, orgId, messageIds);
   }
 
   setMessageReaction(
@@ -390,14 +355,6 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     orgUserId: string,
   ): Promise<MessageFlag | null> {
     return chatQueries.findMessageFlag(this.db, orgId, messageId, orgUserId);
-  }
-
-  listOpenMessageFlags(orgId: string, communityId: string, limit?: number): Promise<MessageFlag[]> {
-    return chatQueries.listOpenMessageFlags(this.db, orgId, communityId, limit);
-  }
-
-  messagesByIds(orgId: string, ids: string[]): Promise<Message[]> {
-    return chatQueries.messagesByIds(this.db, orgId, ids);
   }
 
   chatSummaries(

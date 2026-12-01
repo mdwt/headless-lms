@@ -117,7 +117,6 @@ const NAMES = [
   'list_flags',
   'list_posts',
   'get_post',
-  'get_message_moderation_queue',
   'approve_post',
   'dismiss_post_flags',
   'remove_post',

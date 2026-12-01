@@ -104,8 +104,6 @@ const KNOWN_VIOLATIONS = {
         "ContentRepository.listEvents",
         "ContentRepository.listBundles",
         "ContentRepository.listCommunities",
-        "DiscussionRepository.listChatsForUser",
-        "DiscussionRepository.listMessages",
         "EntitlementsRepository.list",
         "EntitlementsRepository.listSpaceMembers",
       ],

@@ -14,6 +14,7 @@ import {
   DrizzleIdentityRepository,
   DrizzleMemberRepository,
   DrizzleOrganizationsQueries,
+  DrizzleChatsQueries,
   DrizzleOrganizationsRepository,
   DrizzleOutboxAppender,
   DrizzleOutboxStore,
@@ -62,6 +63,8 @@ import {
   DiscussionItemTitles,
   DiscussionServiceImpl,
   type AuthorPermissionReader,
+  chatsQueryAccess,
+  type ChatsQueries,
   PostServiceImpl,
   SubscriptionServiceImpl,
   discussionJobs,
@@ -99,6 +102,7 @@ import {
   assetsRecurringJobs,
   createFileUrls,
   createSignedFileUrls,
+  createFileLinks,
 } from '@headless-lms/core/assets';
 import { IntegrationsServiceImpl } from '@headless-lms/core/integrations';
 import {
@@ -287,6 +291,7 @@ export interface Container {
     posts: GuardedQueries<PostsQueries>;
     flags: GuardedQueries<FlagsQueries>;
     comments: GuardedQueries<CommentsQueries>;
+    chats: GuardedQueries<ChatsQueries>;
   };
   // Reporting read layer (composed cross-context reads; owns no domain rules).
   reporting: {
@@ -599,14 +604,19 @@ export async function buildContainer(
     scheduler: automationEngine,
     logger: discussionLogger,
   });
+  const chatsQueries = new DrizzleChatsQueries(db, {
+    roles: orgRoleSet(options?.roles),
+    fileUrls,
+    fileLinks: createFileLinks(storage, config.deliveryExpirySeconds),
+  });
   const chats = new ChatServiceImpl({
     repo: discussionReads,
+    queries: chatsQueries,
     access: entitlements,
     content,
     authors,
     profiles: organizations,
     images: assets,
-    fileUrls,
     uow: discussionUow,
     ...(pubsub && { pubsub }),
     ...(options?.live && { live: options.live }),
@@ -684,6 +694,7 @@ export async function buildContainer(
       new DrizzleCommentsQueries(db, { roles: orgRoleSet(options?.roles), fileUrls }),
       commentsQueryAccess,
     ),
+    chats: guardQueries<ChatsQueries>(chatsQueries, chatsQueryAccess),
   };
 
   const reporting = {

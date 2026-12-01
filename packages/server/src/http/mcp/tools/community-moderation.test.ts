@@ -101,12 +101,6 @@ const cases: ToolCase[] = [
     returns: POST,
   },
   {
-    tool: 'get_message_moderation_queue',
-    args: { communityId: 'cmy_1' },
-    service: 'chats.messageQueue',
-    expected: ['cmy_1', OWNER],
-  },
-  {
     tool: 'approve_post',
     args: { postId: 'pst_1' },
     service: 'posts.approve',
@@ -136,22 +130,26 @@ const cases: ToolCase[] = [
   },
   {
     tool: 'dismiss_message_flags',
-    args: { communityId: 'cmy_1', messageId: 'msg_1', resolution: 'dismissed' },
+    args: { messageId: 'msg_1', resolution: 'dismissed' },
     service: 'chats.resolveMessageFlags',
-    expected: ['msg_1', 'dismissed', 'cmy_1', OWNER],
+    expected: ['msg_1', 'dismissed', OWNER],
     returns: undefined,
   },
   {
     tool: 'lock_chat',
-    args: { communityId: 'cmy_1', chatId: 'cht_1' },
+    args: { chatId: 'cht_1' },
     service: 'chats.lock',
-    expected: ['cht_1', 'cmy_1', OWNER],
+    expected: ['cht_1', OWNER],
+    returns: { id: 'cht_1', lockedAt: '2026-11-05T09:00:00.000Z' },
+    shown: undefined,
   },
   {
     tool: 'unlock_chat',
-    args: { communityId: 'cmy_1', chatId: 'cht_1' },
+    args: { chatId: 'cht_1' },
     service: 'chats.unlock',
-    expected: ['cht_1', 'cmy_1', OWNER],
+    expected: ['cht_1', OWNER],
+    returns: { id: 'cht_1', lockedAt: null },
+    shown: undefined,
   },
 ];
 
@@ -161,7 +159,6 @@ describe('community moderation tools', () => {
       ['list_flags', 'read', true, false],
       ['list_posts', 'read', true, false],
       ['get_post', 'read', true, false],
-      ['get_message_moderation_queue', 'read', true, false],
       ['approve_post', 'write', true, false],
       ['dismiss_post_flags', 'write', true, false],
       ['remove_post', 'destructive', true, false],

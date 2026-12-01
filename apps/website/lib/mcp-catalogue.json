@@ -4037,23 +4037,6 @@
       ]
     },
     {
-      "name": "get_message_moderation_queue",
-      "title": "Get message moderation queue",
-      "description": "The messages in a community's chats with open flags, with the flags and the chat each is in. Holds at most the 100 oldest open flags.",
-      "group": "Community moderation",
-      "kind": "read",
-      "idempotent": true,
-      "openWorld": false,
-      "fields": [
-        {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        }
-      ]
-    },
-    {
       "name": "approve_post",
       "title": "Approve post",
       "description": "Publish a post that is awaiting review. Needs communities:moderate on its community. Returns the post as get_post reads it afterwards.",
@@ -4130,7 +4113,7 @@
     {
       "name": "dismiss_message_flags",
       "title": "Dismiss message flags",
-      "description": "Close every open flag on a chat message and leave it up.",
+      "description": "Resolve every open flag on a chat message as dismissed and leave the message up. Needs communities:moderate on the message's community. Returns nothing.",
       "group": "Community moderation",
       "kind": "write",
       "idempotent": true,
@@ -4143,12 +4126,6 @@
           "description": "`dismissed` closes the open flags and leaves the message up. Deleting the message or locking the chat resolves its flags as `deleted` or `locked` instead."
         },
         {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
-        {
           "name": "messageId",
           "type": "string",
           "required": true,
@@ -4159,18 +4136,12 @@
     {
       "name": "lock_chat",
       "title": "Lock chat",
-      "description": "Stop everyone sending or editing messages in a chat until it is unlocked. Its open message flags are resolved as locked.",
+      "description": "Stop everyone sending or editing messages in a chat until it is unlocked. The open flags on its messages are resolved as locked. Locking a locked chat changes nothing. Needs communities:moderate on the chat's community. Returns nothing.",
       "group": "Community moderation",
       "kind": "destructive",
       "idempotent": true,
       "openWorld": false,
       "fields": [
-        {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
         {
           "name": "chatId",
           "type": "string",
@@ -4182,18 +4153,12 @@
     {
       "name": "unlock_chat",
       "title": "Unlock chat",
-      "description": "Let the participants of a locked chat send messages again.",
+      "description": "Let the participants of a locked chat send and edit messages again. Flags resolved by the lock stay resolved. Needs communities:moderate on the chat's community. Returns nothing.",
       "group": "Community moderation",
       "kind": "write",
       "idempotent": true,
       "openWorld": false,
       "fields": [
-        {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
         {
           "name": "chatId",
           "type": "string",
