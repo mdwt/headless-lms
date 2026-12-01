@@ -723,6 +723,11 @@ describe('activities', () => {
     const repo = makeRepo();
     const reordered = [makeModule()];
     vi.mocked(repo.findModule).mockResolvedValue(makeModule());
+    vi.mocked(repo.listActivities).mockResolvedValue([
+      makeActivity({ id: 'act1' }),
+      makeActivity({ id: 'act2', seq: 1 }),
+      makeActivity({ id: 'act9', moduleId: 'm2' }),
+    ]);
     vi.mocked(repo.reorderActivities).mockResolvedValue(reordered);
 
     const { svc, appended } = build(repo);
@@ -737,6 +742,28 @@ describe('activities', () => {
         data: reordered[0],
       },
     ]);
+  });
+  it('refuses an activity order that is not every activity of the module once', async () => {
+    const repo = makeRepo();
+    vi.mocked(repo.findModule).mockResolvedValue(makeModule());
+    vi.mocked(repo.listActivities).mockResolvedValue([
+      makeActivity({ id: 'act1' }),
+      makeActivity({ id: 'act2', seq: 1 }),
+    ]);
+    const { svc, append } = build(repo);
+
+    for (const ids of [
+      ['act1'],
+      ['act1', 'act2', 'act2'],
+      ['act1', 'act3'],
+      ['act1', 'act2', 'act3'],
+    ]) {
+      await expect(svc.reorderActivities('m1', ids, ownerIn('org1'))).rejects.toThrow(
+        ConflictError,
+      );
+    }
+    expect(repo.reorderActivities).not.toHaveBeenCalled();
+    expect(append).not.toHaveBeenCalled();
   });
 });
 

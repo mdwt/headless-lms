@@ -538,6 +538,25 @@ export class ContentService
     const { courseId } = await this.writableModule(moduleId, actor);
     const orgId = actor.orgId;
     const module = await this.uow.run(async ({ content, outbox }) => {
+      const currentIds = new Set(
+        (await content.listActivities(orgId, { courseIds: [courseId] }, []))
+          .filter((activity) => activity.moduleId === moduleId)
+          .map((activity) => activity.id),
+      );
+      const requestedIds = new Set(orderedIds);
+      if (
+        requestedIds.size !== orderedIds.length ||
+        requestedIds.size !== currentIds.size ||
+        !orderedIds.every((id) => currentIds.has(id))
+      ) {
+        this.logger.warn('activity reorder rejected — id set mismatch', {
+          orgId,
+          moduleId,
+          orderedIds,
+          currentIds: [...currentIds],
+        });
+        throw new ConflictError("Ordered activity ids do not match the module's activities");
+      }
       const reordered = await content.reorderActivities(orgId, courseId, moduleId, orderedIds);
       const found = reordered.find((m) => m.id === moduleId);
       if (!found) {
