@@ -49,7 +49,7 @@ Only Better Auth writes the auth provider's `ba_` tables, which hold accounts, s
 
 ## Events
 
-- `user.created` — a person is created.
-- `user.updated` — a person's details change.
-- `user.login` — a person signs in.
-- `user.logout` — a person signs out.
+- `identity.user.created` — a person is created.
+- `identity.user.updated` — a person's details change.
+
+`identity.user.deleted` is declared, and nothing emits it.

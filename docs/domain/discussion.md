@@ -192,15 +192,15 @@ comments to one space.
 
 ## Events
 
-- `comment.created` — a comment was posted.
-- `comment.published` — a pending comment was approved.
-- `comment.reported` — a comment was flagged.
-- `comment.removed` — a comment's body stopped being served; names who removed
+- `discussion.comment.created` — a comment was posted.
+- `discussion.comment.published` — a pending comment was approved.
+- `discussion.comment.reported` — a comment was flagged.
+- `discussion.comment.removed` — a comment's body stopped being served; names who removed
   it, so an author's removal and a moderator's are distinguishable.
-- `comment.restored` — a removed comment is served again. It names the comment
+- `discussion.comment.restored` — a removed comment is served again. It names the comment
   and who restored it, and carries no mentions.
-- `comment.updated` — a comment was edited; names the people it newly mentions.
-- `comment.reaction.added` — a comment got its first reaction of a kind from a
+- `discussion.comment.updated` — a comment was edited; names the people it newly mentions.
+- `discussion.comment.reaction.added` — a comment got its first reaction of a kind from a
   person.
 
 Each names the comment, its author, and the activity or post it attaches to. A
@@ -278,22 +278,22 @@ chats, managing space members and join requests, and resolving flags. A person i
 community when their role there, or their org role, is a team role; the
 community's DM settings say whom team and members may message.
 
-Events, in addition to the comment events: `post.created`, `post.updated`,
-`post.published`, `post.removed`, `post.reported`, `chat.created`,
-`chat.updated`, `chat.participant.added`, `message.sent`, `message.updated`,
-`message.deleted`, `message.reported`, `post.reaction.added`,
-`message.reaction.added`, `chat.read`, `message.reactions.changed`,
-`chat.muted` and `digest.due`. A publish names everyone a post or
+Events, in addition to the comment events: `discussion.post.created`, `discussion.post.updated`,
+`discussion.post.published`, `discussion.post.removed`, `discussion.post.reported`, `discussion.chat.created`,
+`discussion.chat.updated`, `discussion.chat.participant.added`, `discussion.message.sent`, `discussion.message.updated`,
+`discussion.message.deleted`, `discussion.message.reported`, `discussion.post.reaction.added`,
+`discussion.message.reaction.added`, `discussion.chat.read`, `discussion.message.reactions.changed`,
+`discussion.chat.muted` and `discussion.digest.due`. A publish names everyone a post or
 message mentions, an edit only the people it newly mentions, and a reaction
-event fires for a person's first reaction of a kind. `chat.read` fires when a
-participant's read mark moves forward, `message.reactions.changed` whenever a
-member's reaction on a message changes or is withdrawn, and `chat.muted` when
+event fires for a person's first reaction of a kind. `discussion.chat.read` fires when a
+participant's read mark moves forward, `discussion.message.reactions.changed` whenever a
+member's reaction on a message changes or is withdrawn, and `discussion.chat.muted` when
 a member mutes a chat or clears the mute. These three are a member's own state
-and have no public form: they are not automation triggers or webhook events. `digest.due` fires when a
+and have no public form: they are not automation triggers or webhook events. `discussion.digest.due` fires when a
 community's digest schedule comes round. A transition the row does not store,
 such as the status a post had before it published, is
 `metadata.previousStatus`. A comment on a post is created published, so of the
-publishing events it emits `comment.created` only.
+publishing events it emits `discussion.comment.created` only.
 
 ## Tables
 
@@ -312,7 +312,7 @@ Discussion writes these tables:
 A worked example for context. Discussion is enabled on a course with review off.
 
 A student opens a video and asks a question. Access is resolved first — they
-hold an active grant — and the comment is created published; `comment.created`
+hold an active grant — and the comment is created published; `discussion.comment.created`
 is emitted. James, Instructor on the course, replies. He is team on the
 course, so his reply carries the badge "Instructor", or the org's name for the
 role, whenever the comments are read. Another student reacts to it; reacting
@@ -330,7 +330,7 @@ Review is then turned on for the course. The existing comments are unchanged.
 The next learner's question is created pending: they see it marked as awaiting
 review, nobody else does, and nobody can reply to it. James's next comment is
 created published, because he holds `courses:moderate` there. He approves the
-question from the comments he moderates and `comment.published` is emitted. The same learner's next question is
+question from the comments he moderates and `discussion.comment.published` is emitted. The same learner's next question is
 pending again.
 
 When the cohort closes, the introduction lesson's comments are set to hidden

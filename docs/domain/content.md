@@ -119,23 +119,28 @@ Content writes these tables:
 
 Per type. For the course type:
 
-- `course.created`, `course.updated`, `course.published`, `course.unpublished`, `course.deleted`
-- `module.created`, `module.updated`, `module.deleted`
-- `activity.created`, `activity.updated`, `activity.deleted`
-- `course.activity.published` — an activity of a published course went live: it was created live, or its draft mark was cleared. It is the first activity publish event; an activity in a draft course, or a draft activity, emits none.
+- `content.course.created`, `content.course.updated`, `content.course.deleted` — publishing and unpublishing are an `updated` carrying the new status.
+- `content.course.module.created`, `content.course.module.updated`, `content.course.module.deleted`, `content.course.modules.reordered`
+- `content.course.activity.created`, `content.course.activity.updated`, `content.course.activity.deleted`, `content.course.activities.reordered`
+- `content.course.activity.published` — an activity of a published course went live: it was created live, or its draft mark was cleared. It is the first activity publish event; an activity in a draft course, or a draft activity, emits none.
+
+For the download type:
+
+- `content.download.created`, `content.download.updated`, `content.download.deleted`
+- `content.download.asset.added`, `content.download.asset.removed`, `content.download.asset.renamed`, `content.download.assets.reordered` — a file was added to the download, taken out of it, given another display name, or the files were put in another order.
 
 For the community type:
 
-- `community.created`, `community.updated`, `community.deleted` — publishing and unpublishing are an `updated` carrying the new status; a change to the DM settings or the digest schedule is an `updated` too.
-- `community.space.created`, `community.space.updated`, `community.space.deleted` — a change to a space's topics or links is an `updated` on the space.
-- `community.spaces.reordered`
+- `content.community.created`, `content.community.updated`, `content.community.deleted` — publishing and unpublishing are an `updated` carrying the new status; a change to the DM settings or the digest schedule is an `updated` too.
+- `content.community.space.created`, `content.community.space.updated`, `content.community.space.deleted` — a change to a space's topics or links is an `updated` on the space.
+- `content.community.spaces.reordered`
 
 For the event type:
 
-- `event.created`, `event.updated`, `event.deleted` — publishing, unpublishing and canceling are each an `updated` carrying the new status. An `updated` names the previous status, type, start and end, and whether the location changed, so a change that matters to attendees can be told from one that doesn't. The location and the recording never leave the system with these events.
-- `event.starting_soon` — the event, how soon (a day or an hour) and when it starts, emitted by the reminder job.
+- `content.event.created`, `content.event.updated`, `content.event.deleted` — publishing, unpublishing and canceling are each an `updated` carrying the new status. An `updated` names the previous status, type, start and end, and whether the location changed, so a change that matters to attendees can be told from one that doesn't. The location and the recording never leave the system with these events.
+- `content.event.starting_soon` — the event, how soon (a day or an hour) and when it starts, emitted by the reminder job.
 
-Other types emit their own equivalents (e.g. `episode.published`, `issue.published`). The bundle emits `bundle.created`, `bundle.updated`, `bundle.deleted`.
+Other types will emit their own equivalents. The bundle emits `content.bundle.created`, `content.bundle.updated` and `content.bundle.deleted`, and `content.bundle.item.added` and `content.bundle.item.removed` when an item is put in it or taken out.
 
 ## Mutable structure
 

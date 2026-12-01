@@ -200,6 +200,7 @@ Better Auth writes the organizations and memberships in its `ba_organization` an
 
 - `organization.created`, `organization.updated`, `organization.deleted`
 - `organization.user.linked`, `organization.user.deleted` — an org user was added or removed, with their org role. `deleted` also stands for every row the database deleted or set to null with the org user, such as their grants, assignments, reactions and the record of who removed a post; none of those emits an event of its own.
+- `organization.user.updated` — an invited org user accepted their invite and is now active, with the org role the invite carries.
 - `organization.invite.created`, `organization.invite.accepted`, `organization.invite.canceled` — with the role the invite carries. Every acceptance emits `accepted`.
 - `organization.student.created`, `organization.student.linked`, `organization.student.deleted` — an org user with the org role Member was created, linked to an account, or deleted. `linked` means they can sign in.
 - `organization.role.updated` — a role was renamed, changed or reset, with what it was before and after.
@@ -214,4 +215,4 @@ The organization is the tenant root. Every org-scoped record across the system b
 
 ## Build state
 
-The permission list, the default set, org roles, assignments on the org and on content items, effective permissions, the no-escalation rules, ownership transfer, invites, removal and signing in on a domain are built and **persisted**. Every method a person can reach checks a permission. API keys carry a role and app tokens carry scopes, and both are limited to their creator's current permissions. The platform key and the platform account are built. `organization.user.updated` is declared, and nothing emits it.
+The permission list, the default set, org roles, assignments on the org and on content items, effective permissions, the no-escalation rules, ownership transfer, invites, removal and signing in on a domain are built and **persisted**. Every method a person can reach checks a permission. API keys carry a role and app tokens carry scopes, and both are limited to their creator's current permissions. The platform key and the platform account are built.

@@ -36,6 +36,6 @@ Integrations saves a connection's credentials in the shared credential store, `c
 
 ## Events
 
-- `connection.created` — a service is connected.
-- `connection.updated` — a connection's credentials or configuration change.
-- `connection.removed` — a connection is disconnected.
+- `integration.connection.created` — a service is connected.
+- `integration.connection.updated` — a connection's credentials or configuration change.
+- `integration.connection.removed` — a connection is disconnected.

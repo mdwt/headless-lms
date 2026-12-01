@@ -72,6 +72,12 @@ Assets writes one table:
 
 - `assets` — the registry of stored files, both sources.
 
+## Events
+
+- `asset.created` — an upload was requested and its asset registered as pending.
+- `asset.ready` — an upload was confirmed and its asset is ready.
+- `asset.deleted` — an asset was removed: by a person, by the hourly sweep, or because a member file failed its check when confirmed.
+
 ## Build state
 
 Built and **persisted**, including both sources, the member upload path, file links on every read that returns a file, the deletion rule and the sweep.
