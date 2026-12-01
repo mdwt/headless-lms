@@ -485,11 +485,23 @@ export type ListRolesResponse = ListRolesResponses[keyof ListRolesResponses];
 
 export type CreateRoleData = {
   body: {
+    /**
+     * The key of the deployment role the new role starts from, such as `moderator`; not `owner` or `member`.
+     */
     base: string;
     name: string;
     description?: string;
+    /**
+     * Where the role can be given: `org`, or a content type (`course`, `download`, `community`, `event`).
+     */
     levels?: Array<"org" | "course" | "download" | "community" | "event">;
+    /**
+     * Whether the role's holders are shown as team.
+     */
     team?: boolean;
+    /**
+     * Changes to the role's permissions: `true` gives the permission, `false` takes it away. A permission left out keeps the setting it has, which for a new role is the base role's. A permission that does not fit the role's levels is not held.
+     */
     permissions?: {
       [key: string]: boolean;
     };
@@ -896,8 +908,17 @@ export type UpdateRoleData = {
   body: {
     name?: string;
     description?: string;
+    /**
+     * Where the role can be given: `org`, or a content type (`course`, `download`, `community`, `event`).
+     */
     levels?: Array<"org" | "course" | "download" | "community" | "event">;
+    /**
+     * Whether the role's holders are shown as team.
+     */
     team?: boolean;
+    /**
+     * Changes to the role's permissions: `true` gives the permission, `false` takes it away. A permission left out keeps the setting it has, which for a new role is the base role's. A permission that does not fit the role's levels is not held.
+     */
     permissions?: {
       [key: string]: boolean;
     };
@@ -1686,6 +1707,9 @@ export type GetPersonResponse = GetPersonResponses[keyof GetPersonResponses];
 
 export type SetOrgRoleData = {
   body: {
+    /**
+     * The key of the role to give, such as `member`, `instructor` or a role the organization added.
+     */
     roleKey: string;
   };
   path: {
@@ -2014,6 +2038,9 @@ export type UnassignRoleResponse = UnassignRoleResponses[keyof UnassignRoleRespo
 
 export type AssignRoleData = {
   body: {
+    /**
+     * The key of the role to give, such as `member`, `instructor` or a role the organization added.
+     */
     roleKey: string;
   };
   path: {
@@ -2311,9 +2338,15 @@ export type ListRoleHoldersResponse = ListRoleHoldersResponses[keyof ListRoleHol
 export type CreateInviteData = {
   body: {
     email: string;
+    /**
+     * The org role the invite gives; `member` when left out.
+     */
     roleKey?: string;
     firstName?: string;
     lastName?: string;
+    /**
+     * Whether the invite link is emailed; `true` when left out. Without the email the person is still invited and can be given access and roles.
+     */
     sendEmail?: boolean;
     /**
      * The domain the invite link opens, for a role with no permissions: one of the organization's apps (409 otherwise). Absent → the app that serves courses. An invite for a role with permissions opens the admin app.

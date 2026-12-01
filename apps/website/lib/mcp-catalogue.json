@@ -2151,19 +2151,19 @@
           "name": "levels",
           "type": "\"org\" | \"course\" | \"download\" | \"community\" | \"event\"[]",
           "required": false,
-          "description": null
+          "description": "Where the role can be given: `org`, or a content type (`course`, `download`, `community`, `event`)."
         },
         {
           "name": "team",
           "type": "boolean",
           "required": false,
-          "description": null
+          "description": "Whether the role's holders are shown as team."
         },
         {
           "name": "permissions",
           "type": "object",
           "required": false,
-          "description": null
+          "description": "Changes to the role's permissions: `true` gives the permission, `false` takes it away. A permission left out keeps the setting it has, which for a new role is the base role's. A permission that does not fit the role's levels is not held."
         }
       ]
     },
@@ -2180,7 +2180,7 @@
           "name": "base",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The key of the deployment role the new role starts from, such as `moderator`; not `owner` or `member`."
         },
         {
           "name": "name",
@@ -2198,19 +2198,19 @@
           "name": "levels",
           "type": "\"org\" | \"course\" | \"download\" | \"community\" | \"event\"[]",
           "required": false,
-          "description": null
+          "description": "Where the role can be given: `org`, or a content type (`course`, `download`, `community`, `event`)."
         },
         {
           "name": "team",
           "type": "boolean",
           "required": false,
-          "description": null
+          "description": "Whether the role's holders are shown as team."
         },
         {
           "name": "permissions",
           "type": "object",
           "required": false,
-          "description": null
+          "description": "Changes to the role's permissions: `true` gives the permission, `false` takes it away. A permission left out keeps the setting it has, which for a new role is the base role's. A permission that does not fit the role's levels is not held."
         }
       ]
     },
@@ -2372,7 +2372,7 @@
           "name": "roleKey",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The key of the role to give, such as `member`, `instructor` or a role the organization added."
         },
         {
           "name": "orgUserId",
@@ -2395,7 +2395,7 @@
           "name": "roleKey",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The key of the role to give, such as `member`, `instructor` or a role the organization added."
         },
         {
           "name": "orgUserId",
@@ -2453,7 +2453,7 @@
           "name": "roleKey",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "The org role the invite gives; `member` when left out."
         },
         {
           "name": "firstName",
@@ -2471,7 +2471,7 @@
           "name": "sendEmail",
           "type": "boolean",
           "required": false,
-          "description": null
+          "description": "Whether the invite link is emailed; `true` when left out. Without the email the person is still invited and can be given access and roles."
         },
         {
           "name": "domain",

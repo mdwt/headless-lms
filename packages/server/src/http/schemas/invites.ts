@@ -4,10 +4,17 @@ import { domainSchema, emailSchema, roleKeySchema } from '@headless-lms/core/sch
 
 export const CreateInvite = z.object({
   email: emailSchema,
-  roleKey: roleKeySchema.default('member'),
+  roleKey: roleKeySchema
+    .default('member')
+    .describe('The org role the invite gives; `member` when left out.'),
   firstName: z.string().trim().min(1).optional(),
   lastName: z.string().trim().min(1).optional(),
-  sendEmail: z.boolean().default(true),
+  sendEmail: z
+    .boolean()
+    .default(true)
+    .describe(
+      'Whether the invite link is emailed; `true` when left out. Without the email the person is still invited and can be given access and roles.',
+    ),
   domain: domainSchema
     .optional()
     .describe(

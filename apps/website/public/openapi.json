@@ -1101,7 +1101,8 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64,
-                    "pattern": "^[a-z][a-zA-Z0-9_]*$"
+                    "pattern": "^[a-z][a-zA-Z0-9_]*$",
+                    "description": "The key of the deployment role the new role starts from, such as `moderator`; not `owner` or `member`."
                   },
                   "name": {
                     "type": "string",
@@ -1133,16 +1134,19 @@
                           ]
                         }
                       ]
-                    }
+                    },
+                    "description": "Where the role can be given: `org`, or a content type (`course`, `download`, `community`, `event`)."
                   },
                   "team": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "description": "Whether the role's holders are shown as team."
                   },
                   "permissions": {
                     "type": "object",
                     "additionalProperties": {
                       "type": "boolean"
-                    }
+                    },
+                    "description": "Changes to the role's permissions: `true` gives the permission, `false` takes it away. A permission left out keeps the setting it has, which for a new role is the base role's. A permission that does not fit the role's levels is not held."
                   }
                 },
                 "required": [
@@ -1800,16 +1804,19 @@
                           ]
                         }
                       ]
-                    }
+                    },
+                    "description": "Where the role can be given: `org`, or a content type (`course`, `download`, `community`, `event`)."
                   },
                   "team": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "description": "Whether the role's holders are shown as team."
                   },
                   "permissions": {
                     "type": "object",
                     "additionalProperties": {
                       "type": "boolean"
-                    }
+                    },
+                    "description": "Changes to the role's permissions: `true` gives the permission, `false` takes it away. A permission left out keeps the setting it has, which for a new role is the base role's. A permission that does not fit the role's levels is not held."
                   }
                 },
                 "additionalProperties": false
@@ -3688,7 +3695,8 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64,
-                    "pattern": "^[a-z][a-zA-Z0-9_]*$"
+                    "pattern": "^[a-z][a-zA-Z0-9_]*$",
+                    "description": "The key of the role to give, such as `member`, `instructor` or a role the organization added."
                   }
                 },
                 "required": [
@@ -4060,7 +4068,8 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64,
-                    "pattern": "^[a-z][a-zA-Z0-9_]*$"
+                    "pattern": "^[a-z][a-zA-Z0-9_]*$",
+                    "description": "The key of the role to give, such as `member`, `instructor` or a role the organization added."
                   }
                 },
                 "required": [
@@ -5076,6 +5085,7 @@
                   },
                   "roleKey": {
                     "default": "member",
+                    "description": "The org role the invite gives; `member` when left out.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 64,
@@ -5091,6 +5101,7 @@
                   },
                   "sendEmail": {
                     "default": true,
+                    "description": "Whether the invite link is emailed; `true` when left out. Without the email the person is still invited and can be given access and roles.",
                     "type": "boolean"
                   },
                   "domain": {
