@@ -46,7 +46,7 @@ export async function appsRoutes(app: FastifyInstance, container: Container): Pr
       operationId: 'listApps',
       tags,
       summary: "The organization's apps",
-      description: `Requires \`organizations:read\`. An app is a frontend the organization runs on a domain; it serves courses, the community, or both. Links in emails, invites and calendar files use the domain of the app that serves what the link is about.`,
+      description: `Requires \`organizations:read\`. An app is a frontend the organization runs on a domain; it serves courses, the community, or both. Links in emails, invites and calendar files use the domain of the app that serves what the link is about. Returns every app, not paged: apps that serve courses first, then by id.`,
       response: { 200: AppList, ...refusals(403) },
     },
     handler: async (req) =>
@@ -102,7 +102,7 @@ export async function appsRoutes(app: FastifyInstance, container: Container): Pr
       operationId: 'deleteApp',
       tags,
       summary: 'Delete an app',
-      description: `Requires \`organizations:write\`. Deletes the app and emits \`organization.app.deleted\`. Its domain stops reaching the organization, and frees up for another app.`,
+      description: `Requires \`organizations:write\`. Deletes the app and emits \`organization.app.deleted\`. Its domain stops reaching the organization, and frees up for another app. 403 without the permission. 404 when the organization has no app with this id.`,
       params: AppIdParam,
       response: { 204: z.void(), ...refusals(403, 404) },
     },
