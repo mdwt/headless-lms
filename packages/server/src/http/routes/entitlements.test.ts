@@ -301,7 +301,7 @@ describe('enrollment series route', () => {
       { date: '2026-10-01', count: 0 },
       { date: '2026-10-02', count: 3 },
     ]);
-    expect(calls).toEqual([['listEnrollmentSeries', { days: 30 }, SCOPE]]);
+    expect(calls).toEqual([['listEnrollmentSeries', { days: 30 }, { ...SCOPE, types: 'all' }]]);
   });
 
   it("counts one item's grants for a progress:read holder on it", async () => {
@@ -319,7 +319,9 @@ describe('enrollment series route', () => {
     expect(own.statusCode).toBe(200);
     expect(other.statusCode).toBe(403);
     expect(all.statusCode).toBe(403);
-    expect(calls).toEqual([['listEnrollmentSeries', { days: 7, contentId: 'crs_1' }, SCOPE]]);
+    expect(calls).toEqual([
+      ['listEnrollmentSeries', { days: 7, contentId: 'crs_1' }, { ...SCOPE, types: ['course'] }],
+    ]);
   });
 
   it('refuses a window outside 1 to 365 days', async () => {

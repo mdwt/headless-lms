@@ -77,7 +77,7 @@ export const peopleTools: Tool[] = [
     name: 'get_enrollment_trend',
     title: 'Get enrollment trend',
     description:
-      'Grants made per day for the last days (default 30, at most 365), one point per UTC day, days without a grant included. Without contentId: every grant of the organization, which needs analytics:read. With contentId: only the grants that open that course, download, community or event, to it or to a bundle that holds it, which needs progress:read on it. A grant made active again counts on that day.',
+      'Grants made per day for the last days (default 30, at most 365), one point per UTC day, days without a grant included. Without contentId: every grant of the organization, which needs analytics:read. With contentId: only the grants that open that course, community or event, to it or to a bundle that holds it, which needs progress:read on a course, events:read on an event or communities:moderate on a community. A grant made active again counts on that day.',
     kind: 'read',
     idempotent: true,
     openWorld: false,

@@ -1,5 +1,6 @@
 import type {
   CommunityPeopleScope,
+  EnrollmentSeriesScope,
   EntitlementsQueries,
   GrantScope,
   GrantsScope,
@@ -65,7 +66,7 @@ export class DrizzleEntitlementsQueries implements EntitlementsQueries {
 
   listEnrollmentSeries(
     query: EnrollmentSeriesQuery,
-    scope: QueryScope,
+    scope: EnrollmentSeriesScope,
   ): Promise<EnrollmentPoint[]> {
     return listEnrollmentSeries(this.db, query, scope);
   }

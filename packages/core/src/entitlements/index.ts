@@ -5,6 +5,7 @@ export { opensSpace, seesSpace } from './rules.js';
 export { entitlementsQueryAccess } from './queries.js';
 export type {
   CommunityPeopleScope,
+  EnrollmentSeriesScope,
   EntitlementsQueries,
   GrantScope,
   GrantsScope,

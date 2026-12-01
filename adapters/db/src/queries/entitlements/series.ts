@@ -1,9 +1,10 @@
 import { sql } from "drizzle-orm";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
-import type { QueryScope } from "@headless-lms/core/shared/queries";
+import type { EnrollmentSeriesScope } from "@headless-lms/core/entitlements";
 import type { EnrollmentPoint, EnrollmentSeriesQuery } from "@headless-lms/core/types";
 import { grantOpens } from "../access.js";
 import type { QueryDb } from "../db.js";
+import { textArray } from "../organizations/sql.js";
 
 type PointRecord = {
   date: string;
@@ -14,7 +15,7 @@ type PointRecord = {
 export async function listEnrollmentSeries(
   db: QueryDb,
   query: EnrollmentSeriesQuery,
-  scope: QueryScope,
+  scope: EnrollmentSeriesScope,
 ): Promise<EnrollmentPoint[]> {
   const orgId = scope.orgId;
   const contentId = query.contentId;
@@ -30,7 +31,10 @@ export async function listEnrollmentSeries(
         contentId === undefined
           ? sql`true`
           : sql`exists (
-              select 1 from content_items ci where ci.org_id = ${orgId} and ci.id = ${contentId}
+              select 1 from content_items ci
+              where ci.org_id = ${orgId}
+                and ci.id = ${contentId}
+                ${scope.types === "all" ? sql`` : sql`and ci.type = any(${textArray(scope.types)})`}
             )`
       } as found
     ) item

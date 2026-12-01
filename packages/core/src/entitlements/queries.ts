@@ -6,6 +6,7 @@ import type {
   CommunityMembersQuery,
   CourseLearnersPage,
   CourseLearnersQuery,
+  ContentType,
   EnrollmentPoint,
   EnrollmentSeriesQuery,
   EntitlementListItem,
@@ -14,6 +15,7 @@ import type {
   EventAttendee,
   EventAttendeesQuery,
   Page,
+  Permission,
   SpaceMemberDetail,
   SpaceMembersPage,
   SpaceMembersQuery,
@@ -30,6 +32,10 @@ export interface GrantScope extends QueryScope {
   people: boolean;
   events: PermissionReach;
   courses: PermissionReach;
+}
+
+export interface EnrollmentSeriesScope extends QueryScope {
+  types: ContentType[] | 'all';
 }
 
 export interface CommunityPeopleScope extends QueryScope {
@@ -51,7 +57,10 @@ export interface EntitlementsQueries {
     query: CourseLearnersQuery,
     scope: QueryScope,
   ): Promise<CourseLearnersPage>;
-  listEnrollmentSeries(query: EnrollmentSeriesQuery, scope: QueryScope): Promise<EnrollmentPoint[]>;
+  listEnrollmentSeries(
+    query: EnrollmentSeriesQuery,
+    scope: EnrollmentSeriesScope,
+  ): Promise<EnrollmentPoint[]>;
   listCommunityMembers(
     communityId: string,
     query: CommunityMembersQuery,
@@ -72,6 +81,29 @@ export interface EntitlementsQueries {
 
 function scopeOf(actor: Actor): QueryScope {
   return { orgId: actor.orgId, viewerId: actor.id };
+}
+
+const ITEM_PEOPLE_READERS: readonly [ContentType, Permission][] = [
+  ['course', 'progress:read'],
+  ['event', 'events:read'],
+  ['community', 'communities:moderate'],
+];
+
+function enrollmentSeriesScope(actor: Actor, query: EnrollmentSeriesQuery): EnrollmentSeriesScope {
+  if (query.contentId === undefined) {
+    actor.permissions.require('analytics:read');
+    return { ...scopeOf(actor), types: 'all' };
+  }
+  const contentId = query.contentId;
+  const types = ITEM_PEOPLE_READERS.filter(([, permission]) =>
+    actor.permissions.has(permission, contentId),
+  ).map(([type]) => type);
+  if (types.length === 0) {
+    throw new ForbiddenError(
+      'You need progress:read on this course, events:read on this event or communities:moderate on this community',
+    );
+  }
+  return { ...scopeOf(actor), types };
 }
 
 function communityPeopleScope(actor: Actor): CommunityPeopleScope {
@@ -119,14 +151,7 @@ export const entitlementsQueryAccess: QueryAccess<EntitlementsQueries> = {
     actor.permissions.require('progress:read', courseId);
     return scopeOf(actor);
   },
-  listEnrollmentSeries: (actor, query) => {
-    if (query.contentId === undefined) {
-      actor.permissions.require('analytics:read');
-    } else {
-      actor.permissions.require('progress:read', query.contentId);
-    }
-    return scopeOf(actor);
-  },
+  listEnrollmentSeries: enrollmentSeriesScope,
   listCommunityMembers: communityPeopleScope,
   listSpaceMembers: communityPeopleScope,
   getSpaceMember: communityPeopleScope,

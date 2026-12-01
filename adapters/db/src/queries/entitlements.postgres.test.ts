@@ -2,7 +2,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { createFileUrls } from "@headless-lms/core/assets";
-import type { GrantScope, GrantsScope } from "@headless-lms/core/entitlements";
+import type {
+  EnrollmentSeriesScope,
+  GrantScope,
+  GrantsScope,
+} from "@headless-lms/core/entitlements";
 import { orgRoleSet } from "@headless-lms/core/organizations";
 import {
   courseLearnersPageSchema,
@@ -828,8 +832,10 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
   });
 
   describe("listEnrollmentSeries", () => {
+    const seriesScope: EnrollmentSeriesScope = { ...scope, types: "all" };
+
     it("counts the grants made on each day of the window, with a point for every day", async () => {
-      const series = await queries.listEnrollmentSeries({ days: 3 }, scope);
+      const series = await queries.listEnrollmentSeries({ days: 3 }, seriesScope);
 
       for (const point of series) {
         expect(enrollmentPointSchema.parse(point)).toEqual(point);
@@ -842,8 +848,8 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
     });
 
     it("reaches as far back as the days asked for", async () => {
-      const month = await queries.listEnrollmentSeries({ days: 30 }, scope);
-      const longer = await queries.listEnrollmentSeries({ days: 45 }, scope);
+      const month = await queries.listEnrollmentSeries({ days: 30 }, seriesScope);
+      const longer = await queries.listEnrollmentSeries({ days: 45 }, seriesScope);
       const total = (points: { count: number }[]) =>
         points.reduce((sum, point) => sum + point.count, 0);
 
@@ -851,14 +857,17 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
       expect(total(month)).toBe(3);
       expect(longer).toHaveLength(45);
       expect(total(longer)).toBe(4);
-      expect(await queries.listEnrollmentSeries({ days: 1 }, scope)).toHaveLength(1);
+      expect(await queries.listEnrollmentSeries({ days: 1 }, seriesScope)).toHaveLength(1);
     });
 
     it("counts for one item the grants to it and to a bundle that holds it, whatever their status", async () => {
-      const trend = await queries.listEnrollmentSeries({ days: 3, contentId: items.trend }, scope);
+      const trend = await queries.listEnrollmentSeries(
+        { days: 3, contentId: items.trend },
+        seriesScope,
+      );
       const course = await queries.listEnrollmentSeries(
         { days: 3, contentId: items.course },
-        scope,
+        seriesScope,
       );
 
       expect(trend.map((point) => point.count)).toEqual([1, 0, 2]);
@@ -870,7 +879,7 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
       try {
         const direct = await queries.listEnrollmentSeries(
           { days: 3, contentId: items.trend },
-          scope,
+          seriesScope,
         );
         expect(direct.map((point) => point.count)).toEqual([1, 0, 1]);
       } finally {
@@ -883,14 +892,14 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
 
     it("answers not found for an item the organization does not have", async () => {
       await expect(
-        queries.listEnrollmentSeries({ days: 7, contentId: genId("course") }, scope),
+        queries.listEnrollmentSeries({ days: 7, contentId: genId("course") }, seriesScope),
       ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it("reads one organization only", async () => {
       const theirs = await queries.listEnrollmentSeries(
         { days: 2 },
-        { orgId: elsewhere, viewerId: "ou_viewer" },
+        { orgId: elsewhere, viewerId: "ou_viewer", types: "all" },
       );
 
       expect(theirs.map((point) => point.count)).toEqual([0, 1]);

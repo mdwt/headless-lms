@@ -198,14 +198,35 @@ describe('entitlementsQueryAccess', () => {
     ).toThrow(ForbiddenError);
   });
 
-  it('listEnrollmentSeries needs analytics:read for the organization and progress:read for one item', () => {
+  it('listEnrollmentSeries needs analytics:read for the organization and the people permission of one item', () => {
     const analyst = actorWith({ ...who, org: ['analytics:read'] });
     const instructor = actorWith({ ...who, content: { crs_1: ['progress:read'] } });
+    const host = actorWith({ ...who, content: { evn_1: ['events:read'] } });
+    const moderator = actorWith({ ...who, content: { cmy_1: ['communities:moderate'] } });
+    const staff = actorWith({ ...who, org: ['events:read', 'progress:read'] });
 
-    expect(entitlementsQueryAccess.listEnrollmentSeries(analyst, { days: 30 })).toEqual(base);
+    expect(entitlementsQueryAccess.listEnrollmentSeries(analyst, { days: 30 })).toEqual({
+      ...base,
+      types: 'all',
+    });
     expect(
       entitlementsQueryAccess.listEnrollmentSeries(instructor, { days: 7, contentId: 'crs_1' }),
-    ).toEqual(base);
+    ).toEqual({ ...base, types: ['course'] });
+    expect(
+      entitlementsQueryAccess.listEnrollmentSeries(host, { days: 7, contentId: 'evn_1' }),
+    ).toEqual({ ...base, types: ['event'] });
+    expect(
+      entitlementsQueryAccess.listEnrollmentSeries(moderator, { days: 7, contentId: 'cmy_1' }),
+    ).toEqual({ ...base, types: ['community'] });
+    expect(
+      entitlementsQueryAccess.listEnrollmentSeries(staff, { days: 7, contentId: 'dwn_1' }),
+    ).toEqual({ ...base, types: ['course', 'event'] });
+    expect(() =>
+      entitlementsQueryAccess.listEnrollmentSeries(
+        actorWith({ ...who, content: { cmy_1: ['communities:read'] } }),
+        { days: 7, contentId: 'cmy_1' },
+      ),
+    ).toThrow(ForbiddenError);
     expect(() => entitlementsQueryAccess.listEnrollmentSeries(instructor, { days: 30 })).toThrow(
       ForbiddenError,
     );
