@@ -139,8 +139,8 @@ const COMMUNITY_ANALYTICS: CommunityAnalytics = {
   messagesSent: 140,
   flagsRaised: 3,
   flagsResolved: 2,
-  grantsLapsed: 4,
-  grantsRenewed: 1,
+  lapsedGrantHolders: 4,
+  renewedGrantHolders: 1,
 };
 
 const calls: unknown[][] = [];

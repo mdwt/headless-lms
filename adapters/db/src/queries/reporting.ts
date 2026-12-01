@@ -33,8 +33,8 @@ type CommunityAnalyticsRecord = {
   messages_sent: number;
   flags_raised: number;
   flags_resolved: number;
-  grants_lapsed: number;
-  grants_renewed: number;
+  lapsed_grant_holders: number;
+  renewed_grant_holders: number;
 };
 
 export class DrizzleReportingQueries implements ReportingQueries {
@@ -84,10 +84,11 @@ export class DrizzleReportingQueries implements ReportingQueries {
     const community = sql`${communityId}`;
     const result = await this.db.execute<CommunityAnalyticsRecord>(sql`
       with lapsed as (
-        select e.org_user_id
+        select distinct e.org_user_id
         from entitlements e
         where e.org_id = ${orgId}
           and ${grantStatus(sql`e`)} = 'expired'
+          and e.expires_at > now() - interval '30 days'
           and ${grantOpens(sql`e`, community)}
       ),
       author as (
@@ -138,12 +139,12 @@ export class DrizzleReportingQueries implements ReportingQueries {
         ) as messages_sent,
         (select count(*)::int from flag) as flags_raised,
         (select count(*)::int from flag where flag.resolved_at is not null) as flags_resolved,
-        (select count(*)::int from lapsed) as grants_lapsed,
+        (select count(*)::int from lapsed) as lapsed_grant_holders,
         (
-          select count(distinct l.org_user_id)::int
+          select count(*)::int
           from lapsed l
           where ${holdsActiveGrant(orgId, sql`l.org_user_id`, community)}
-        ) as grants_renewed
+        ) as renewed_grant_holders
     `);
     const [row] = result.rows;
     if (!row?.found) {
@@ -156,8 +157,8 @@ export class DrizzleReportingQueries implements ReportingQueries {
       messagesSent: row.messages_sent,
       flagsRaised: row.flags_raised,
       flagsResolved: row.flags_resolved,
-      grantsLapsed: row.grants_lapsed,
-      grantsRenewed: row.grants_renewed,
+      lapsedGrantHolders: row.lapsed_grant_holders,
+      renewedGrantHolders: row.renewed_grant_holders,
     };
   }
 }

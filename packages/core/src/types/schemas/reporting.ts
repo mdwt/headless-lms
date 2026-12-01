@@ -34,11 +34,11 @@ export const communityAnalyticsSchema = z
       "Flags ever raised on the community's posts, comments and chat messages, resolved or not.",
     ),
     flagsResolved: count().describe('Of those flags, the ones that are resolved.'),
-    grantsLapsed: count().describe(
-      'Grants that open the community, to it or to a bundle that holds it now, that are expired: not revoked and past `expiresAt`.',
+    lapsedGrantHolders: count().describe(
+      'People who had a grant that opens the community, to it or to a bundle that holds it now, expire in the last 30 days: not revoked, with `expiresAt` in that window and past. Each person counts once, however many of their grants expired.',
     ),
-    grantsRenewed: count().describe(
-      'People who hold such an expired grant and can open the community now through another, active grant. Each person counts once.',
+    renewedGrantHolders: count().describe(
+      'Of the people in `lapsedGrantHolders`, those who hold an active grant that opens the community now. Each person counts once.',
     ),
   })
   .strict();
