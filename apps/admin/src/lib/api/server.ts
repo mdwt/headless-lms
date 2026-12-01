@@ -115,8 +115,6 @@ function eventRange(filter: string | undefined): { from?: string; to?: string } 
   return {};
 }
 
-const ROLE_HOLDERS_PAGE_SIZE = 100;
-
 const EXCERPT_LENGTH = 600;
 
 function excerptOf(body: string): string {
@@ -367,9 +365,9 @@ const reads = {
   async listRoles(): Promise<OrgRole[]> {
     return await Roles.listRoles(await authHeaders());
   },
-  async roleHolders(contentId: string): Promise<Paginated<RoleHolder>> {
+  async roleHolders(contentId: string, params: ListParams): Promise<Paginated<RoleHolder>> {
     return await People.listRoleHolders(
-      { contentId, page: 1, pageSize: ROLE_HOLDERS_PAGE_SIZE },
+      { contentId, page: params.page, pageSize: params.pageSize },
       await authHeaders(),
     );
   },

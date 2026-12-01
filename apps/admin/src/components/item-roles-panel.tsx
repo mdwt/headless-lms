@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { Suspense, useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import type { ColumnDef } from "@tanstack/react-table";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -9,11 +10,15 @@ import { toast } from "sonner";
 import { UserCog } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { DataTable } from "@/components/data-table/data-table";
+import { RowActions } from "@/components/data-table/row-actions";
+import { useDataTable } from "@/components/data-table/use-data-table";
 import { FormDialog } from "@/components/forms/form-dialog";
 import { Field } from "@/components/forms/field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useRemoteOptions } from "@/components/ui/use-remote-options";
 import {
   Select,
@@ -22,7 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { ContentType, OrgRole } from "@/lib/api/types";
+import type { ContentType, ListParams, OrgRole } from "@/lib/api/types";
 
 import {
   assignRoleAction,
@@ -47,29 +52,99 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
-export function ItemRolesPanel({
-  contentId,
-  contentType,
-  contentNoun,
-  rows,
-  roles,
-  canWrite,
-  memberIds,
-}: {
+function sameParams(a: ListParams, b: ListParams): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function columnsFor(
+  canWrite: boolean,
+  nonMembers: Set<string> | null,
+  onRemove: (row: ItemRoleRow) => void,
+): ColumnDef<ItemRoleRow, unknown>[] {
+  return [
+    {
+      id: "name",
+      header: "Person",
+      enableSorting: false,
+      enableHiding: false,
+      cell: ({ row }) => (
+        <div className="flex min-w-0 flex-col">
+          <span className="truncate font-medium text-ink">{row.original.name}</span>
+          {row.original.email ? (
+            <span className="truncate text-xs text-ink-3">{row.original.email}</span>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      id: "role",
+      header: "Role",
+      enableSorting: false,
+      cell: ({ row }) => (
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="neutral">{row.original.roleName}</Badge>
+          {nonMembers?.has(row.original.orgUserId) ? (
+            <Badge variant="warning">Not a member yet</Badge>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      id: "actions",
+      header: () => <span className="sr-only">Actions</span>,
+      enableSorting: false,
+      enableHiding: false,
+      meta: { align: "right" },
+      cell: ({ row }) =>
+        canWrite ? (
+          <RowActions label={`Actions for ${row.original.name}`}>
+            <DropdownMenuItem variant="danger" onSelect={() => onRemove(row.original)}>
+              Remove role
+            </DropdownMenuItem>
+          </RowActions>
+        ) : null,
+    },
+  ];
+}
+
+interface ItemRolesPanelProps {
   contentId: string;
   contentType: ContentType;
   contentNoun: string;
   rows: ItemRoleRow[];
+  total: number;
+  params: ListParams;
   roles: OrgRole[];
   canWrite: boolean;
   memberIds?: string[] | null;
-}) {
+}
+
+function ItemRolesPanelInner({
+  contentId,
+  contentType,
+  contentNoun,
+  rows,
+  total,
+  params,
+  roles,
+  canWrite,
+  memberIds,
+}: ItemRolesPanelProps) {
   const router = useRouter();
+  const table = useDataTable({ pageSize: params.pageSize, initialSort: params.sort });
   const [giving, setGiving] = useState(false);
   const [removing, setRemoving] = useState<ItemRoleRow | null>(null);
   const [pending, startTransition] = useTransition();
-  const members = useMemo(() => (memberIds ? new Set(memberIds) : null), [memberIds]);
   const community = contentType === "community";
+  const nonMembers = useMemo(() => {
+    if (!community || !memberIds) return null;
+    const members = new Set(memberIds);
+    return new Set(rows.filter((row) => !members.has(row.orgUserId)).map((row) => row.orgUserId));
+  }, [community, memberIds, rows]);
+  const columns = useMemo(
+    () => columnsFor(canWrite, nonMembers, setRemoving),
+    [canWrite, nonMembers],
+  );
   const offered = roles.filter((r) => r.givable && r.levels.includes(contentType));
   const canGive = canWrite && offered.length > 0;
 
@@ -104,66 +179,21 @@ export function ItemRolesPanel({
         ) : null}
       </div>
 
-      {rows.length === 0 ? (
-        <div className="flex min-h-[30vh] flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-line px-6 text-center">
-          <span className="flex size-11 items-center justify-center rounded-full bg-well text-ink-3">
-            <UserCog className="size-5" />
-          </span>
-          <div className="flex flex-col gap-1.5">
-            <h3 className="text-base font-medium tracking-tight text-ink">No roles given here</h3>
-            <p className="max-w-[44ch] text-sm text-pretty text-ink-3">
-              People given a role on this {contentNoun} will appear here.
-            </p>
-          </div>
-        </div>
-      ) : (
-        <div className="-mx-4 -my-2 overflow-x-auto sm:-mx-6 lg:-mx-8">
-          <div className="inline-block min-w-full px-4 py-2 align-middle sm:px-6 lg:px-8">
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr className="text-left text-xs font-medium whitespace-nowrap text-ink-3">
-                  <th scope="col" className="px-3 pb-3">
-                    Person
-                  </th>
-                  <th scope="col" className="px-3 pb-3">
-                    Role
-                  </th>
-                  <th scope="col" className="px-3 pb-3">
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={row.orgUserId} className="border-t border-line align-middle">
-                    <td className="px-3 py-3.5">
-                      <div className="flex flex-col">
-                        <span className="font-medium text-ink">{row.name}</span>
-                        {row.email ? <span className="text-ink-4">{row.email}</span> : null}
-                      </div>
-                    </td>
-                    <td className="px-3 py-3.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant="neutral">{row.roleName}</Badge>
-                        {community && members && !members.has(row.orgUserId) ? (
-                          <Badge variant="warning">Not a member yet</Badge>
-                        ) : null}
-                      </div>
-                    </td>
-                    <td className="px-3 py-3.5 text-right">
-                      {canWrite ? (
-                        <Button variant="ghost" size="sm" onClick={() => setRemoving(row)}>
-                          Remove
-                        </Button>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+      <DataTable<ItemRoleRow>
+        columns={columns}
+        rows={rows}
+        total={total}
+        state={table}
+        isLoading={false}
+        isFetching={!sameParams(table.params, params) || pending}
+        isError={false}
+        refetch={() => router.refresh()}
+        getRowId={(row) => row.orgUserId}
+        searchable={false}
+        emptyIcon={<UserCog />}
+        emptyTitle="No roles given here"
+        emptyDescription={`People given a role on this ${contentNoun} will appear here.`}
+      />
 
       {canGive ? (
         <GiveRoleDialog
@@ -190,6 +220,14 @@ export function ItemRolesPanel({
         onConfirm={() => removing && onRemove(removing)}
       />
     </section>
+  );
+}
+
+export function ItemRolesPanel(props: ItemRolesPanelProps) {
+  return (
+    <Suspense fallback={null}>
+      <ItemRolesPanelInner {...props} />
+    </Suspense>
   );
 }
 
