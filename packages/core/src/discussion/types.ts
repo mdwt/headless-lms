@@ -1,9 +1,15 @@
 // discussion context — DTOs, owned by @headless-lms/core/types.
 export type {
+  ActivityCommentsPage,
+  CommentActivity,
+  CommentCounts,
+  CommentPost,
   CommentsConfig,
-  CommentReportSummary,
-  CommentListItem,
+  CommentsPage,
+  CommentsSort,
+  CommentThreadsQuery,
   CommentView,
+  FlagView,
   ListCommentsQuery,
   Page,
   ReactionCounts,

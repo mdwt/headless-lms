@@ -13,8 +13,7 @@ import { cache } from "react";
  * per-call `headers` option — never `client.setConfig` with request state.
  * `configureSdk` only sets the (constant) baseUrl and the error mapping.
  *
- * The module→activity tree is composed here from two reads (see
- * lib/api/compose); the other reads return the resource as the API serves it.
+ * Each read returns the resource as the API serves it.
  *
  * Only SSR-prefetched **read** methods live here. Mutations and the browser-side
  * upload flow (presigned PUT straight to storage) stay client-side and are
@@ -36,12 +35,13 @@ import {
   Integrations,
   Notifications,
   People,
+  Posts,
+  Progress,
   Reporting,
   Roles,
 } from "@headless-lms/sdk";
 
-import { toQuery } from "./shared";
-import { buildModuleTree } from "./compose";
+import { assetsQuery, toQuery } from "./shared";
 import { authHeaders } from "./server-call";
 import { ApiError } from "./http";
 import type {
@@ -50,7 +50,6 @@ import type {
   ConnectedApp,
   OrgApp,
   Automation,
-  AutomationKind,
   AutomationRunsPage,
   BundleRow,
   AutomationTriggerInfo,
@@ -62,13 +61,13 @@ import type {
   CourseLearnerSort,
   CourseLearnersPage,
   Download,
-  DownloadAsset,
+  DownloadDetail,
   EnrollmentSeries,
   Entitlement,
   EventAnalytics,
   EventAttendee,
-  EventFile,
   EventItem,
+  EventListItem,
   IntegrationConnection,
   ListParams,
   OrgRole,
@@ -77,17 +76,18 @@ import type {
   NotificationCategoryList,
   NotificationTypeInfo,
   ModuleTree,
-  OverviewStats,
+  Overview,
   Paginated,
   CommentsPage,
   Community,
   CommunityMember,
   CommunityModeration,
+  ModerationFlag,
   QueuePerson,
   Space,
   SpaceMemberStatus,
   SpaceMembersPage,
-  StudentAnalytics,
+  PersonProgress,
   Webhook,
 } from "./types";
 import type { PermissionDefinition } from "@/lib/permissions";
@@ -99,9 +99,9 @@ function eventRange(filter: string | undefined): { from?: string; to?: string } 
   return {};
 }
 
-const ROLE_HOLDERS_PAGE_SIZE = 100;
-
 const EXCERPT_LENGTH = 600;
+
+const FLAGS_PAGE_SIZE = 100;
 
 function excerptOf(body: string): string {
   return body.length > EXCERPT_LENGTH ? `${body.slice(0, EXCERPT_LENGTH).trimEnd()}…` : body;
@@ -121,6 +121,7 @@ const LEARNER_SORTS = ["name", "grantedAt", "lastActivityAt", "progress"] as con
 
 const PEOPLE_SORTS = [
   "name",
+  "role",
   "status",
   "joinedAt",
   "invitedAt",
@@ -142,10 +143,59 @@ function peopleQuery(params: ListParams): PeopleQuery {
   };
 }
 
+const COMMENT_SORTS = ["createdAt", "updatedAt", "status", "title"] as const;
+const COMMENT_STATUSES = ["pending", "published", "removed"] as const;
+
+type CommentsQuery = NonNullable<Parameters<typeof Discussion.listComments>[0]>;
+
+function commentsQuery(params: ListParams): CommentsQuery {
+  const sort = params.sort?.[0];
+  const key = sort ? COMMENT_SORTS.find((known) => known === sort.id) : undefined;
+  const status = params.filters?.status?.[0];
+  const flagged = params.filters?.flagged?.[0];
+  return {
+    page: params.page,
+    pageSize: params.pageSize,
+    search: params.search || undefined,
+    sort: key && sort ? (sort.desc ? `-${key}` : key) : undefined,
+    status: COMMENT_STATUSES.find((known) => known === status),
+    flagged: flagged === "true" || flagged === "false" ? flagged : undefined,
+  };
+}
+
+const RUN_SORTS = ["startedAt", "finishedAt", "status"] as const;
+const RUN_STATUSES = ["running", "completed", "failed"] as const;
+
+type AutomationRunsQuery = Omit<Parameters<typeof Automations.listAutomationRuns>[0], "id">;
+
+function runsQuery(params: ListParams): AutomationRunsQuery {
+  const sort = params.sort?.[0];
+  const key = sort ? RUN_SORTS.find((known) => known === sort.id) : undefined;
+  const status = params.filters?.status?.[0];
+  return {
+    page: params.page,
+    pageSize: params.pageSize,
+    sort: key && sort ? (sort.desc ? `-${key}` : key) : undefined,
+    status: RUN_STATUSES.find((known) => known === status),
+  };
+}
+
 function learnerSort(params: ListParams): CourseLearnerSort | undefined {
   const sort = params.sort?.[0];
   if (!sort || !LEARNER_SORTS.some((key) => key === sort.id)) return undefined;
   return `${sort.desc ? "-" : ""}${sort.id}` as CourseLearnerSort;
+}
+
+const CATALOG_SORTS = ["title", "slug", "status", "category", "createdAt", "updatedAt"] as const;
+const BUNDLE_SORTS = ["name", "createdAt", "updatedAt"] as const;
+
+function knownSort<Key extends string>(
+  params: ListParams,
+  keys: readonly Key[],
+): Key | `-${Key}` | undefined {
+  const sort = params.sort?.[0];
+  const key = sort ? keys.find((known) => known === sort.id) : undefined;
+  return key ? (sort?.desc ? `-${key}` : key) : undefined;
 }
 
 const LEARNER_STATUSES = ["active", "expired", "revoked"] as const;
@@ -157,14 +207,14 @@ function learnerStatus(params: ListParams): (typeof LEARNER_STATUSES)[number] | 
 
 const reads = {
   // reporting
-  async overview(): Promise<OverviewStats> {
+  async overview(): Promise<Overview> {
     return await Reporting.getOverview(await authHeaders());
   },
   async enrollmentSeries(days: number): Promise<EnrollmentSeries> {
     return await Entitlements.listEnrollmentSeries({ days }, await authHeaders());
   },
   async courseAnalytics(courseId: string): Promise<CourseAnalytics> {
-    return await Reporting.getCourseAnalytics({ id: courseId }, await authHeaders());
+    return await Progress.getCourseAnalytics({ id: courseId }, await authHeaders());
   },
   async courseEnrollmentSeries(courseId: string, days: number): Promise<EnrollmentSeries> {
     return await Entitlements.listEnrollmentSeries(
@@ -188,18 +238,16 @@ const reads = {
 
   // courses
   async listCourses(params: ListParams): Promise<Paginated<Course>> {
-    return await Content.listCourses(toQuery(params, ["status", "category"]), await authHeaders());
+    return await Content.listCourses(
+      { ...toQuery(params, ["status", "category"]), sort: knownSort(params, CATALOG_SORTS) },
+      await authHeaders(),
+    );
   },
   async getCourse(id: string): Promise<Course> {
     return await Content.getCourse({ id }, await authHeaders());
   },
   async moduleTree(courseId: string): Promise<ModuleTree[]> {
-    const headers = await authHeaders();
-    const [modules, activities] = await Promise.all([
-      Content.listModules({ courseId }, headers),
-      Content.listActivityOutline({ courseId, keys: "title,published" }, headers),
-    ]);
-    return buildModuleTree(modules, activities);
+    return await Content.listModules({ courseId }, await authHeaders());
   },
   async getActivity(courseId: string, activityId: string): Promise<Activity | null> {
     try {
@@ -210,51 +258,26 @@ const reads = {
     }
   },
   // bundles
-  /** Rows joined with their item contentIds — count column + edit-dialog seed. */
   async listBundles(params: ListParams): Promise<Paginated<BundleRow>> {
-    const page = await Content.listBundles(toQuery(params, []), await authHeaders());
-    return {
-      ...page,
-      rows: page.rows.map((b) => ({ ...b, contentIds: b.items.map((item) => item.contentId) })),
-    };
+    return await Content.listBundles(
+      { ...toQuery(params, []), sort: knownSort(params, BUNDLE_SORTS) },
+      await authHeaders(),
+    );
   },
 
   // downloads
   async listDownloads(params: ListParams): Promise<Paginated<Download>> {
     return await Content.listDownloads(
-      toQuery(params, ["status", "category"]),
+      { ...toQuery(params, ["status", "category"]), sort: knownSort(params, CATALOG_SORTS) },
       await authHeaders(),
     );
   },
-  async getDownload(downloadId: string): Promise<Download> {
+  async getDownload(downloadId: string): Promise<DownloadDetail> {
     return await Content.getDownload({ downloadId }, await authHeaders());
-  },
-  async listDownloadAssets(downloadId: string): Promise<DownloadAsset[]> {
-    return await Content.listDownloadAssets({ downloadId }, await authHeaders());
-  },
-  /** Header stats for one download, composed from its assets + grants. */
-  async downloadStats(
-    downloadId: string,
-    withGrants: boolean,
-  ): Promise<{ assetCount: number; totalSize: number; entitledCount: number | null }> {
-    const [assets, entitled] = await Promise.all([
-      this.listDownloadAssets(downloadId),
-      withGrants
-        ? Entitlements.listEntitlements(
-            { contentId: downloadId, status: "active", page: 1, pageSize: 1 },
-            await authHeaders(),
-          )
-        : Promise.resolve(null),
-    ]);
-    return {
-      assetCount: assets.length,
-      totalSize: assets.reduce((sum, a) => sum + a.size, 0),
-      entitledCount: entitled?.total ?? null,
-    };
   },
 
   // events
-  async listEvents(params: ListParams): Promise<Paginated<EventItem>> {
+  async listEvents(params: ListParams): Promise<Paginated<EventListItem>> {
     const sort = params.sort?.[0];
     const status = params.filters?.status?.[0];
     return await Events.listEvents(
@@ -277,9 +300,6 @@ const reads = {
   async getEvent(eventId: string): Promise<EventItem> {
     return await Events.getEvent({ eventId }, await authHeaders());
   },
-  async listEventAssets(eventId: string): Promise<EventFile[]> {
-    return await Events.listEventAssets({ eventId }, await authHeaders());
-  },
   async eventAttendees(eventId: string, params: ListParams): Promise<Paginated<EventAttendee>> {
     return await Events.listEventAttendees(
       { eventId, page: params.page, pageSize: params.pageSize },
@@ -300,8 +320,8 @@ const reads = {
   async getPerson(orgUserId: string): Promise<Person> {
     return await People.getPerson({ orgUserId }, await authHeaders());
   },
-  async studentAnalytics(id: string): Promise<StudentAnalytics> {
-    return await Reporting.getStudentAnalytics({ id }, await authHeaders());
+  async personProgress(orgUserId: string): Promise<PersonProgress> {
+    return await Progress.getPersonProgress({ orgUserId }, await authHeaders());
   },
   async studentEntitlements(
     orgUserId: string,
@@ -331,17 +351,11 @@ const reads = {
   },
 
   // discussion (the comment list; settings ride on the course payload)
-  /** The staff comment list, scoped to one course. `status` and `reported` are
-   *  the two facets the Comments tab exposes; `reported` goes over the wire as
-   *  a string because query values always do. */
+  /** The staff comment list, scoped to one course. `status` and `flagged` are
+   *  the two facets the Comments tab exposes. */
   async listComments(courseId: string, params: ListParams): Promise<CommentsPage> {
-    const { reported, ...query } = toQuery(params, ["status", "reported"]);
     return await Discussion.listComments(
-      {
-        ...query,
-        courseId,
-        ...(reported === undefined ? {} : { reported: String(reported) }),
-      },
+      { ...commentsQuery(params), courseId },
       await authHeaders(),
     );
   },
@@ -353,9 +367,9 @@ const reads = {
   async grantableRoles(): Promise<OrgRole[]> {
     return await Roles.listRoles({ grantable: "true" }, await authHeaders());
   },
-  async roleHolders(contentId: string): Promise<Paginated<RoleHolder>> {
+  async roleHolders(contentId: string, params: ListParams): Promise<Paginated<RoleHolder>> {
     return await People.listRoleHolders(
-      { contentId, page: 1, pageSize: ROLE_HOLDERS_PAGE_SIZE },
+      { contentId, page: params.page, pageSize: params.pageSize },
       await authHeaders(),
     );
   },
@@ -370,27 +384,11 @@ const reads = {
   async getCommunity(communityId: string): Promise<Community> {
     return await Communities.getCommunity({ communityId }, await authHeaders());
   },
-  async isCommunityMember(communityId: string): Promise<boolean> {
-    try {
-      await Communities.getMemberCommunityHome({ communityId }, await authHeaders());
-      return true;
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 404) return false;
-      throw err;
-    }
-  },
   async communitySpaces(communityId: string): Promise<Space[]> {
-    return await Communities.listCommunitySpaces({ communityId }, await authHeaders());
+    return await Communities.listSpaces({ communityId }, await authHeaders());
   },
   async getSpace(communityId: string, spaceId: string): Promise<Space> {
     return await Communities.getSpace({ communityId, spaceId }, await authHeaders());
-  },
-  async communityMemberCount(communityId: string): Promise<number> {
-    const page = await Communities.listCommunityMembers(
-      { communityId, page: 1, pageSize: 1 },
-      await authHeaders(),
-    );
-    return page.total;
   },
   async communityMembers(
     communityId: string,
@@ -423,69 +421,89 @@ const reads = {
       await authHeaders(),
     );
   },
-  async communityModeration(
-    communityId: string,
-    spaces: { id: string; name: string }[],
-    limit: number,
-  ): Promise<CommunityModeration> {
+  async communityModeration(communityId: string, limit: number): Promise<CommunityModeration> {
     const headers = await authHeaders();
-    const [queue, messages] = await Promise.all([
-      Communities.getCommunityQueue({ communityId, limit }, headers),
-      Communities.getCommunityMessageQueue({ communityId }, headers),
+    const [pending, flags] = await Promise.all([
+      Posts.listPosts(
+        { communityId, status: "pending", sort: "createdAt", page: 1, pageSize: limit },
+        headers,
+      ),
+      Communities.listFlags({ communityId, page: 1, pageSize: FLAGS_PAGE_SIZE }, headers),
     ]);
-    const spaceById = new Map(
-      spaces.map((space) => [space.id, { id: space.id, name: space.name }]),
-    );
-    const spaceOf = (spaceId: string) => spaceById.get(spaceId) ?? { id: spaceId, name: "Space" };
-    const postById = new Map(queue.flaggedPosts.map((post) => [post.id, post]));
-    const flagsByPost = Map.groupBy(queue.flags, (flag) => flag.postId);
-    const flagsByComment = Map.groupBy(queue.commentFlags, (flag) => flag.comment.id);
-    const totals = queue.counts.reduce(
-      (sum, c) => ({
-        pending: sum.pending + c.pending,
-        flaggedPosts: sum.flaggedPosts + c.flaggedPosts,
-        flaggedComments: sum.flaggedComments + c.flaggedComments,
-      }),
-      { pending: 0, flaggedPosts: 0, flaggedComments: 0 },
-    );
+    const flagged = [...Map.groupBy(flags.rows, (flag) => `${flag.type}:${flag.item.id}`).values()];
+    const reasons = (group: ModerationFlag[]) => group.map((flag) => flag.reason);
     return {
-      pending: queue.pending.map((post) => ({
+      pending: pending.rows.map((post) => ({
         id: post.id,
-        space: spaceOf(post.spaceId),
+        status: post.status,
+        space: post.space,
         author: personOf(post.author),
         title: post.title,
         excerpt: excerptOf(post.body),
         createdAt: post.createdAt,
         flags: [],
       })),
-      flaggedPosts: [...flagsByPost].flatMap(([postId, flags]) => {
-        const post = postById.get(postId);
-        return post
+      flaggedPosts: flagged.flatMap((group) => {
+        const [flag] = group;
+        return flag.type === "post"
           ? [
               {
-                id: post.id,
-                space: spaceOf(post.spaceId),
-                author: personOf(post.author),
-                title: post.title,
-                excerpt: excerptOf(post.body),
-                createdAt: post.createdAt,
-                flags: flags.map((flag) => flag.reason),
+                id: flag.item.id,
+                status: flag.item.status,
+                space: flag.space,
+                author: personOf(flag.item.author),
+                title: flag.item.title,
+                excerpt: excerptOf(flag.item.body),
+                createdAt: flag.item.createdAt,
+                flags: reasons(group),
               },
             ]
           : [];
       }),
-      flaggedComments: [...flagsByComment].map(([, flags]) => ({
-        id: flags[0].comment.id,
-        space: spaceOf(flags[0].comment.spaceId),
-        author: personOf(flags[0].comment.author),
-        title: null,
-        excerpt: excerptOf(flags[0].comment.body),
-        createdAt: null,
-        flags: flags.map((flag) => flag.reason),
-      })),
-      totals,
+      flaggedComments: flagged.flatMap((group) => {
+        const [flag] = group;
+        return flag.type === "comment"
+          ? [
+              {
+                id: flag.item.id,
+                status: flag.item.status,
+                space: flag.space,
+                author: personOf(flag.item.author),
+                title: null,
+                excerpt: excerptOf(flag.item.body),
+                createdAt: flag.item.createdAt,
+                flags: reasons(group),
+              },
+            ]
+          : [];
+      }),
+      messages: flagged.flatMap((group) => {
+        const [flag] = group;
+        return flag.type === "message"
+          ? [
+              {
+                id: flag.item.id,
+                author: personOf(flag.item.author),
+                excerpt: excerptOf(flag.item.body),
+                createdAt: flag.item.createdAt,
+                flags: reasons(group),
+                chat: {
+                  id: flag.chat.id,
+                  kind: flag.chat.kind,
+                  locked: flag.chat.lockedAt !== null,
+                  participantCount: flag.chat.participantCount,
+                },
+              },
+            ]
+          : [];
+      }),
+      totals: {
+        pending: pending.total,
+        flaggedPosts: flags.counts.post,
+        flaggedComments: flags.counts.comment,
+        flaggedMessages: flags.counts.message,
+      },
       limit,
-      messages: messages.entries,
     };
   },
 
@@ -509,7 +527,7 @@ const reads = {
 
   // media library (assets) — list only; uploads stay client-side
   async listAssets(params: ListParams): Promise<Paginated<Asset>> {
-    return await Assets.listAssets(toQuery(params, ["kind"]), await authHeaders());
+    return await Assets.listAssets(assetsQuery(params), await authHeaders());
   },
 
   // integrations
@@ -521,14 +539,11 @@ const reads = {
   },
 
   // automations
-  async listAutomations(kind?: AutomationKind): Promise<Automation[]> {
-    return await Automations.listAutomations({ kind }, await authHeaders());
+  async listAutomations(): Promise<Automation[]> {
+    return await Automations.listAutomations(await authHeaders());
   },
   async listAutomationRuns(id: string, params: ListParams): Promise<AutomationRunsPage> {
-    return await Automations.listAutomationRuns(
-      { id, ...toQuery(params, ["status"]) },
-      await authHeaders(),
-    );
+    return await Automations.listAutomationRuns({ id, ...runsQuery(params) }, await authHeaders());
   },
   async listWebhooks(): Promise<Webhook[]> {
     return await Automations.listWebhooks(await authHeaders());

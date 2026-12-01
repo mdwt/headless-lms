@@ -196,9 +196,9 @@ function SpaceRow({
                 {space.capacity} {space.capacity === 1 ? "seat" : "seats"}
               </Badge>
             )}
-            {space.settings.requireReview && <Badge variant="warning">Posts reviewed</Badge>}
-            {!space.settings.comments && <Badge variant="neutral">Comments off</Badge>}
-            {!space.settings.reactions && <Badge variant="neutral">Reactions off</Badge>}
+            {space.settings?.requireReview && <Badge variant="warning">Posts reviewed</Badge>}
+            {space.settings?.comments === false && <Badge variant="neutral">Comments off</Badge>}
+            {space.settings?.reactions === false && <Badge variant="neutral">Reactions off</Badge>}
             {space.topics.length > 0 && (
               <Badge variant="outline" className="tabular-nums">
                 {space.topics.length} {space.topics.length === 1 ? "topic" : "topics"}

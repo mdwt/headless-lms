@@ -54,28 +54,16 @@ function build(options: {
 }) {
   const asked: unknown[][] = [];
   const svc = new MemberReportServiceImpl({
-    repo: {
-      spaceMemberCounts: async () => ({}),
-      eventFaces: async () => ({}),
-      directEventGrants: async () => [],
-      events: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
-    },
     content: {
       listSpaces: async () => SPACES,
       findCommunity: async () => ({ settings: { digest: options.digest ?? null } }),
     } as unknown as ContentServicePort,
-    progress: {} as never,
     fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
-    apps: { of: async () => [] },
     access: {
       isCommunityMember: async () => options.member ?? true,
       openSpaceIds: async () => options.openSpaces ?? ['spc_announcements', 'spc_practice'],
-      spaceStandings: async () => ({}),
-      hasAccess: async () => false,
       listAccessibleContent: async () => [],
       openCommunityIds: async () => [],
-      opensEverySpace: async () => false,
-      everySpaceOpeners: async () => [],
     },
     people: {
       systemActor: (orgId) => actorWith({ id: 'system', orgId, owner: true }),
@@ -90,7 +78,6 @@ function build(options: {
       discussion: { titlesFor: async () => ({}) },
       content: { titlesFor: async () => ({}) },
     },
-    subscriptions: { viewerSubscriptions: async () => ({}) },
     notificationCategories: {
       community: { get: async () => ({ categories: COMMUNITY, source: 'stored' }) },
       org: { get: async () => ({ categories: ORG, source: 'default' }) },

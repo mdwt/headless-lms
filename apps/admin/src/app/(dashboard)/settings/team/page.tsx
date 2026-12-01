@@ -19,7 +19,7 @@ export default async function MembersPage({
   const [{ rows, total }, roles] = await Promise.all([
     serverApi.listPeople(params, {
       team: "true",
-      ...(params.filters?.roleKey?.length ? { orgRole: params.filters.roleKey.join(",") } : {}),
+      ...(params.filters?.role?.length ? { orgRole: params.filters.role.join(",") } : {}),
       ...(params.filters?.status?.length ? { status: params.filters.status.join(",") } : {}),
     }),
     permissions.has("roles:read") ? serverApi.listRoles() : Promise.resolve([]),

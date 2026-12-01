@@ -15,7 +15,7 @@ export type CommunityMailDeps = {
   content: Pick<
     ContentService,
     | 'findCommunity'
-    | 'getSpace'
+    | 'lookupSpace'
     | 'listCommunitiesById'
     | 'findCourse'
     | 'findDownload'
@@ -60,7 +60,7 @@ export function communityMail(deps: CommunityMailDeps): {
       return (await deps.content.findCommunity(communityId, system(orgId)))?.title ?? null;
     },
     async space(orgId, spaceId) {
-      const space = await deps.content.getSpace(spaceId, system(orgId));
+      const space = await deps.content.lookupSpace(orgId, spaceId);
       return space
         ? { name: space.name, communityId: space.communityId, capacity: space.capacity }
         : null;

@@ -9,13 +9,13 @@ import type {
 } from "@headless-lms/core/types";
 import { communityMember, communityMemberWith, opensEverySpace } from "../access.js";
 import type { QueryDb } from "../db.js";
+import { covers, standingOf } from "../reach.js";
 import { personCtes, textArray } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
 import {
   communityPerson,
   personMatches,
   toCommunityPerson,
-  viewerStanding,
   type CommunityPersonRecord,
 } from "./community-person.js";
 import type { EntitlementsQueryPorts } from "./grants.js";
@@ -76,9 +76,10 @@ export async function listCommunityMembers(
   const defaults = ports.roles.defaults;
   const org = sql`${orgId}`;
   const community = sql`${communityId}`;
-  const sees = scope.moderates
-    ? sql`true`
-    : communityMemberWith(viewerStanding(scope), org, sql`${scope.viewerId}`, sql`c.id`);
+  const sees = sql`(
+    ${covers(scope.moderates, sql`c.id`)}
+    or ${communityMemberWith(standingOf(scope), org, sql`${scope.viewerId}`, sql`c.id`)}
+  )`;
   const conditions = conditionsOf(orgId, query);
   const result = await db.execute<CommunityMemberRecord>(sql`
     with ${personCtes(orgId)},

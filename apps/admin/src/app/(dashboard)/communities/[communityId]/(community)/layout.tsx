@@ -15,15 +15,14 @@ export default async function CommunityLayout({
   const { communityId } = await params;
   await requirePermission(["communities:read", "communities:moderate"], communityId);
 
-  const [community, spaces, memberCount] = await Promise.all([
-    serverApi.getCommunity(communityId),
-    serverApi.communitySpaces(communityId),
-    serverApi.communityMemberCount(communityId),
-  ]);
+  const community = await serverApi.getCommunity(communityId);
 
   return (
     <div className="flex flex-col gap-8">
-      <CommunityHeader community={community} stats={{ spaceCount: spaces.length, memberCount }} />
+      <CommunityHeader
+        community={community}
+        stats={{ spaceCount: community.spaceCount, memberCount: community.memberCount }}
+      />
       {children}
     </div>
   );

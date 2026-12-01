@@ -111,9 +111,38 @@ describe('the OpenAPI contract', () => {
     expect(body.properties!.scheduledAt).toMatchObject({ format: 'date-time' });
   });
 
-  it('names the community settings change for what it changes', () => {
+  it('changes the settings of a community through its one update', () => {
     const ids = operations.map((op) => op.operationId);
-    expect(ids).toContain('patchCommunitySettings');
-    expect(ids).not.toContain('patchCommunityDmSettings');
+    expect(ids).not.toContain('patchCommunitySettings');
+    expect(ids).not.toContain('publishCommunity');
+    expect(ids).not.toContain('unpublishCommunity');
+    const update = operations.find((op) => op.operationId === 'updateCommunity')!;
+    const body = update.requestBody!.content['application/json']!.schema as JsonSchema;
+    expect(Object.keys(body.properties!)).toContain('settings');
+  });
+
+  it('serves events, communities and spaces at one URL each', () => {
+    const ids = operations.map((op) => op.operationId);
+    for (const gone of [
+      'listMemberEvents',
+      'getMemberEvent',
+      'listEventAssets',
+      'getMemberCommunityHome',
+      'getMemberSpace',
+      'listCommunitySpaces',
+    ]) {
+      expect(ids).not.toContain(gone);
+    }
+    for (const kept of [
+      'listEvents',
+      'getEvent',
+      'getEventCalendar',
+      'listCommunities',
+      'getCommunity',
+      'listSpaces',
+      'getSpace',
+    ]) {
+      expect(ids).toContain(kept);
+    }
   });
 });

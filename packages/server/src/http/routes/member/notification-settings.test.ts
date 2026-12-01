@@ -49,6 +49,7 @@ const device = {
   auth: null,
   appId: 'com.app',
   environment: 'production',
+  lastSeenAt: '2026-11-03T12:00:00.000Z',
 };
 
 function record(method: string, result: (...args: unknown[]) => unknown = () => undefined) {
@@ -93,10 +94,15 @@ const container = {
   },
   notificationSettings: { set: record('set') },
   devices: {
-    list: record('list', () => [{ ...device, lastSeenAt: '2026-11-03T12:00:00.000Z' }]),
-    register: record('register', () => device),
+    register: record('register', () => ({ id: 'dev_1' })),
     remove: record('remove'),
     pushConfig: () => ({ vapidPublicKey: 'BPub' }),
+  },
+  queries: {
+    identity: {
+      listDevices: record('listDevices', () => [device]),
+      getDevice: record('getDevice', () => device),
+    },
   },
 } as unknown as Container;
 
@@ -208,8 +214,10 @@ describe('member device routes', () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual(device);
     expect(last('register')).toEqual([body, MEMBER]);
+    expect(last('getDevice')).toEqual(['dev_1', MEMBER]);
     const list = await app.inject({ method: 'GET', url: '/api/member/devices' });
-    expect(list.json()).toEqual([{ ...device, lastSeenAt: '2026-11-03T12:00:00.000Z' }]);
+    expect(list.json()).toEqual([device]);
+    expect(last('listDevices')).toEqual([SARAH]);
   });
 
   it('answers 422 for a registration identity refuses, and 400 for an unknown provider', async () => {

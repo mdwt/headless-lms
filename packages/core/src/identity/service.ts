@@ -1,5 +1,5 @@
 import type { IdentityRepository, IdentityService, IdentityUnitOfWork } from './ports.js';
-import type { User, UserProfile, UserProfileView } from './model.js';
+import type { User } from './model.js';
 import type {
   MemberActor,
   RequestedOn,
@@ -29,7 +29,6 @@ export class IdentityServiceImpl implements IdentityService {
   private readonly uow: IdentityUnitOfWork;
   private readonly mailer: Pick<Mailer, 'send'>;
   private readonly images: MemberImageReader & Pick<AssetFiles, 'syncPublicImages'>;
-  private readonly fileUrls: FileUrls;
   private readonly sessions: () => Pick<SessionAdmin, 'confirmEmail'>;
 
   constructor(input: {
@@ -46,7 +45,6 @@ export class IdentityServiceImpl implements IdentityService {
     this.logger = input.logger ?? noopLogger;
     this.uow = input.uow;
     this.images = input.images;
-    this.fileUrls = input.fileUrls;
     this.sessions = input.sessions;
   }
 
@@ -168,35 +166,6 @@ export class IdentityServiceImpl implements IdentityService {
     );
   }
 
-  async profileOf(actor: MemberActor): Promise<UserProfileView> {
-    const userId = actor.userId;
-    const stored = await this.repo.findProfile(userId);
-    if (stored) {
-      return this.view(actor.orgId, actor.id, stored);
-    }
-    const never = new Date(0);
-    return {
-      userId,
-      displayName: null,
-      headline: null,
-      bio: null,
-      imageAssetOrgId: null,
-      imageAssetId: null,
-      imageUrl: null,
-      extra: {},
-      createdAt: never,
-      updatedAt: never,
-    };
-  }
-
-  private view(orgId: string, orgUserId: string, profile: UserProfile): UserProfileView {
-    const imageAssetId = profile.imageAssetOrgId === orgId ? profile.imageAssetId : null;
-    return {
-      ...profile,
-      imageUrl: imageAssetId ? this.fileUrls.publicImage(orgId, orgUserId, imageAssetId) : null,
-    };
-  }
-
   async displayName(userId: string | null): Promise<string> {
     if (userId === null) {
       return UNNAMED_MEMBER;
@@ -213,7 +182,7 @@ export class IdentityServiceImpl implements IdentityService {
     return composed || UNNAMED_MEMBER;
   }
 
-  async updateProfile(patch: UpdateProfileInput, actor: MemberActor): Promise<UserProfileView> {
+  async updateProfile(patch: UpdateProfileInput, actor: MemberActor): Promise<void> {
     const orgId = actor.orgId;
     const userId = actor.userId;
     const orgUserId = actor.id;
@@ -243,6 +212,5 @@ export class IdentityServiceImpl implements IdentityService {
         profile.imageAssetOrgId === orgId && profile.imageAssetId ? [profile.imageAssetId] : [],
       );
     }
-    return this.view(orgId, orgUserId, profile);
   }
 }

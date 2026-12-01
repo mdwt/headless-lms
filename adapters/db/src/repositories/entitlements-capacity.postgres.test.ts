@@ -58,15 +58,9 @@ describe.skipIf(!url)("grants to an event on Postgres", () => {
         findBundleItems: (orgId, query) => content.findBundleItems(orgId, query),
         listCommunitiesWithBundles: (orgIds, query) =>
           content.listCommunitiesWithBundles(orgIds, query),
-        getSpace: async () => null,
+        lookupSpace: async () => null,
         listSpaces: async () => [],
-        getEvent: async (eventId) => {
-          const event = await content.findEventById(org, eventId);
-          if (!event) {
-            throw new Error("missing event");
-          }
-          return event;
-        },
+        lookupEvent: (orgId, eventId) => content.findEventById(orgId, eventId),
       },
       permissions: { holders: async () => [], systemActor: () => system },
       uow: new DrizzleUnitOfWork(db, (tx: Tx) => ({

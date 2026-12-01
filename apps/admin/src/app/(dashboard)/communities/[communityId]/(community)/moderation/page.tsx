@@ -14,7 +14,7 @@ export default async function CommunityModerationTab({
 }) {
   const { communityId } = await params;
   await requirePermission("communities:moderate", communityId);
-  if (!(await serverApi.isCommunityMember(communityId))) {
+  if (!(await serverApi.getCommunity(communityId)).member) {
     return (
       <EmptyState
         icon={<ShieldCheck />}
@@ -23,8 +23,7 @@ export default async function CommunityModerationTab({
       />
     );
   }
-  const spaces = await serverApi.communitySpaces(communityId);
-  const moderation = await serverApi.communityModeration(communityId, spaces, QUEUE_STEP);
+  const moderation = await serverApi.communityModeration(communityId, QUEUE_STEP);
 
   return <ModerationQueue communityId={communityId} moderation={moderation} />;
 }

@@ -404,13 +404,21 @@ function store(
       }
       return assignments.splice(i, 1)[0]!;
     },
-    countHolders: async (_orgId, key, level) =>
-      assignments.filter(
+    countHolders: async (orgId, key, level) => {
+      if (level === undefined) {
+        const assigned = new Set(
+          assignments.filter((a) => a.roleKey === key).map((a) => a.orgUserId),
+        );
+        const invited = [...invites.values()].filter(
+          (i) => i.orgId === orgId && i.roleKey === key && i.status === 'pending',
+        );
+        return assigned.size + invited.length;
+      }
+      return assignments.filter(
         (a) =>
-          a.roleKey === key &&
-          (level === undefined ||
-            (level === 'org' ? a.contentId === null : a.contentType === level)),
-      ).length,
+          a.roleKey === key && (level === 'org' ? a.contentId === null : a.contentType === level),
+      ).length;
+    },
     ownerOrgUserId: async () => assignments.find((a) => a.roleKey === OWNER_KEY)?.orgUserId ?? null,
     roleKeyUsage: async () => {
       const out = new Map<
@@ -897,6 +905,28 @@ describe('roles', () => {
     await w.service.unassignRole(s.james.orgUser.id, 'crs_1', owner);
     await w.service.deleteRole(ta, owner);
     expect(w.storedRoles.some((r) => r.key === ta)).toBe(false);
+  });
+
+  it('refuses deleting a role that a pending invite carries', async () => {
+    const owner = await w.actor(s.sarah.orgUser.id);
+    const coach = await w.service.createRole(
+      { base: 'instructor', name: 'Coach', levels: ['org'] },
+      owner,
+    );
+    await w.service.createInvite(
+      { email: 'ivy@example.com', roleKey: coach, sendEmail: false },
+      owner,
+      s.sarah.person.id,
+    );
+    const ivy = w.findByEmail('ivy@example.com');
+    expect(w.assignments.some((a) => a.roleKey === coach)).toBe(false);
+    const refusal = w.service.deleteRole(coach, owner);
+    await expect(refusal).rejects.toBeInstanceOf(OrganizationRuleError);
+    await expect(refusal).rejects.toThrow(/held by 1 person/);
+    expect(w.storedRoles.some((r) => r.key === coach)).toBe(true);
+    await w.service.cancelInvite(ivy.id, owner);
+    await w.service.deleteRole(coach, owner);
+    expect(w.storedRoles.some((r) => r.key === coach)).toBe(false);
   });
 
   it('refuses deleting a deployment role, and resets one', async () => {

@@ -12,7 +12,7 @@ import type {
   ActivitySettings,
   Course,
   CourseSettings,
-  Module,
+  ModuleTree,
   SaveActivityInput,
 } from "@/lib/api/types";
 
@@ -36,13 +36,13 @@ function revalidateBuilder(): void {
 export async function reorderModulesAction(
   courseId: string,
   orderedIds: string[],
-): Promise<Module[]> {
+): Promise<ModuleTree[]> {
   const modules = await Content.reorderModules({ courseId, orderedIds }, await authHeaders());
   revalidateBuilder();
   return modules;
 }
 
-export async function createModuleAction(courseId: string, title: string): Promise<Module[]> {
+export async function createModuleAction(courseId: string, title: string): Promise<ModuleTree[]> {
   const modules = await Content.createModule({ courseId, title }, await authHeaders());
   revalidateBuilder();
   return modules;
@@ -52,13 +52,16 @@ export async function updateModuleAction(
   courseId: string,
   moduleId: string,
   title: string,
-): Promise<Module[]> {
+): Promise<ModuleTree[]> {
   const modules = await Content.updateModule({ courseId, moduleId, title }, await authHeaders());
   revalidateBuilder();
   return modules;
 }
 
-export async function deleteModuleAction(courseId: string, moduleId: string): Promise<Module[]> {
+export async function deleteModuleAction(
+  courseId: string,
+  moduleId: string,
+): Promise<ModuleTree[]> {
   const modules = await Content.deleteModule({ courseId, moduleId }, await authHeaders());
   revalidateBuilder();
   return modules;
@@ -70,7 +73,7 @@ export async function reorderActivitiesAction(
   courseId: string,
   moduleId: string,
   orderedIds: string[],
-): Promise<Module[]> {
+): Promise<ModuleTree[]> {
   const modules = await Content.reorderActivities(
     { courseId, moduleId, orderedIds },
     await authHeaders(),
@@ -83,7 +86,7 @@ export async function saveActivityAction(
   courseId: string,
   moduleId: string,
   activity: SaveActivityInput,
-): Promise<Module[]> {
+): Promise<ModuleTree[]> {
   // Activities are uniform: the body is just the opaque settings + assets.
   const body = { settings: activity.settings as JsonValueInput, assetIds: activity.assetIds };
   const modules = activity.id
@@ -157,7 +160,7 @@ export async function deleteActivityAction(
   courseId: string,
   moduleId: string,
   activityId: string,
-): Promise<Module[]> {
+): Promise<ModuleTree[]> {
   const modules = await Content.deleteActivity(
     { courseId, moduleId, activityId },
     await authHeaders(),
@@ -180,39 +183,39 @@ export async function setCoursePublishedAction(
 
 /**
  * Duplicate a course by composing existing endpoints: create the course, copy
- * its settings and thumbnail, then recreate every module and activity in seq
- * order (activities carry their settings blob and asset links verbatim).
+ * its settings and thumbnail, then recreate every module and activity in
+ * order (activities carry their settings blob and their files verbatim).
  */
 export async function duplicateCourseAction(courseId: string): Promise<Course> {
   const headers = await authHeaders();
-  const [course, modules, activities, links] = await Promise.all([
+  const [course, modules, activities] = await Promise.all([
     Content.getCourse({ id: courseId }, headers),
     Content.listModules({ courseId }, headers),
     Content.listActivities({ courseId }, headers),
-    Content.listActivityAssets({ courseId }, headers),
   ]);
 
-  const copy = await Content.createCourse(
+  const created = await Content.createCourse(
     { title: `${course.title} (copy)`, description: course.description, category: course.category },
     headers,
   );
-  await Content.updateCourseSettings({ id: copy.id, ...course.settings }, headers);
-  if (course.thumbnailAssetId) {
-    await Content.updateCourse({ id: copy.id, thumbnailAssetId: course.thumbnailAssetId }, headers);
-  }
+  const copy = await Content.updateCourse(
+    {
+      id: created.id,
+      settings: course.settings,
+      ...(course.thumbnailAssetId ? { thumbnailAssetId: course.thumbnailAssetId } : {}),
+    },
+    headers,
+  );
 
   const copiedModuleIds = new Set<string>();
-  for (const mod of [...modules].sort((a, b) => a.seq - b.seq)) {
-    const created = await Content.createModule({ courseId: copy.id, title: mod.title }, headers);
-    const newModule = created.find((m) => !copiedModuleIds.has(m.id));
+  for (const mod of modules) {
+    const tree = await Content.createModule({ courseId: copy.id, title: mod.title }, headers);
+    const newModule = tree.find((m) => !copiedModuleIds.has(m.id));
     if (!newModule) throw new Error("Couldn't resolve the duplicated module");
     copiedModuleIds.add(newModule.id);
 
-    const moduleActivities = activities
-      .filter((a) => a.moduleId === mod.id)
-      .sort((a, b) => a.seq - b.seq);
-    for (const activity of moduleActivities) {
-      const assetIds = links.filter((l) => l.activityId === activity.id).map((l) => l.assetId);
+    for (const activity of activities.filter((a) => a.moduleId === mod.id)) {
+      const assetIds = activity.files.map((file) => file.assetId);
       const original = (activity.settings ?? {}) as ActivitySettings;
       const settings: ActivitySettings = { ...original, published: activityPublished(original) };
       await Content.createActivity(
@@ -232,20 +235,17 @@ export async function duplicateCourseAction(courseId: string): Promise<Course> {
 }
 
 /**
- * Course settings tab. Settings live in their own store behind
- * `PATCH /courses/:id/settings` — a partial patch, so omitted keys keep their
- * stored value. Returns the complete settings the server stored.
+ * Course settings tab. `settings` on a course update is a partial patch, so
+ * omitted keys keep their stored value. Returns the complete settings the
+ * server stored.
  */
 export async function updateCourseSettingsAction(
   courseId: string,
   settings: Partial<CourseSettings>,
 ): Promise<CourseSettings> {
-  const updated = await Content.updateCourseSettings(
-    { id: courseId, ...settings },
-    await authHeaders(),
-  );
+  const course = await Content.updateCourse({ id: courseId, settings }, await authHeaders());
   revalidateBuilder();
-  return updated;
+  return course.settings;
 }
 
 /** Edit course details (title / category / description) from the builder sheet. */

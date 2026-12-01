@@ -1,22 +1,9 @@
-import {
-  eventSight,
-  type ContentServicePort,
-  type EventSight,
-  type EventView,
-  type SpaceDetail,
-  type SpaceView,
-} from '../../content/index.js';
+import type { ContentServicePort } from '../../content/index.js';
 import { NotFoundError } from '../../shared/errors.js';
-import { seesSpace, type EntitlementsService, type SpaceMember } from '../../entitlements/index.js';
-import type { ProgressService } from '../../progress/index.js';
+import type { EntitlementsService } from '../../entitlements/index.js';
 import type { FileUrls } from '../../assets/index.js';
-import { servesCommunity } from '../../organizations/index.js';
-import type { OrgApps, OrganizationService } from '../../organizations/index.js';
-import { PERMISSION_KEYS } from '../../types/schemas/organizations.js';
-import type {
-  ItemTitles as DiscussionItemTitles,
-  SubscriptionService,
-} from '../../discussion/index.js';
+import type { OrganizationService } from '../../organizations/index.js';
+import type { ItemTitles as DiscussionItemTitles } from '../../discussion/index.js';
 import type { ItemTitles as ContentItemTitles } from '../../content/index.js';
 import type { MemberActor, NotificationSettingsService } from '../../identity/index.js';
 import {
@@ -34,20 +21,7 @@ import type {
   SubjectRef,
 } from '../../types/index.js';
 import type { Actor } from '../../shared/actor.js';
-import type { EventFile, Page, Permission } from '../../types/index.js';
 import type {
-  ActivityView,
-  CommunityHome,
-  CommunityHomeLink,
-  CommunityHomeSpace,
-  CourseProgressView,
-  CourseView,
-  DownloadFile,
-  DownloadView,
-  MemberEvent,
-  MemberEventSummary,
-  MemberEventsQuery,
-  Module,
   NotificationItemView,
   NotificationView,
   NotificationsView,
@@ -57,16 +31,8 @@ import type {
   OrgNotificationSettingsView,
   SettingsChannelView,
 } from './model.js';
-import type { MemberReportRepository, MemberReportService } from './ports.js';
-import { eventCalendar } from './calendar.js';
-import {
-  attendeeFace,
-  orgImageAssetId,
-  peopleById,
-  shownName,
-  type EventFaces,
-} from '../events/index.js';
-import type { OrgUserProfile } from '../../organizations/index.js';
+import type { MemberReportService } from './ports.js';
+import { orgImageAssetId, peopleById, shownName } from '../events/index.js';
 
 function refKey(ref: SubjectRef): string {
   return `${ref.type}:${ref.id}`;
@@ -85,108 +51,51 @@ function itemView(
     : { type: ref.type, id: ref.id, title: found.title };
 }
 
-function isActivityPublished(settings: unknown): boolean {
-  return (settings as { published?: boolean } | null)?.published !== false;
-}
-
 type MemberAccess = Pick<
   EntitlementsService,
-  | 'isCommunityMember'
-  | 'openSpaceIds'
-  | 'spaceStandings'
-  | 'hasAccess'
-  | 'listAccessibleContent'
-  | 'openCommunityIds'
-  | 'opensEverySpace'
-  | 'everySpaceOpeners'
+  'isCommunityMember' | 'openSpaceIds' | 'listAccessibleContent' | 'openCommunityIds'
 >;
 
-type MemberContent = Pick<
-  ContentServicePort,
-  | 'findCourse'
-  | 'listCourseModules'
-  | 'listCourseActivityViews'
-  | 'listCourseActivities'
-  | 'findDownload'
-  | 'listDownloadAssets'
-  | 'findCommunity'
-  | 'listSpaces'
-  | 'getSpace'
-  | 'findEvent'
-  | 'findEvents'
-  | 'eventFilesFor'
->;
+type MemberContent = Pick<ContentServicePort, 'findDownload' | 'findCommunity' | 'listSpaces'>;
 
 type MemberPeople = Pick<OrganizationService, 'systemActor' | 'getOrgUserProfilesByIds'>;
 
-type Owner = 'course' | 'download' | 'community' | 'event';
-
-const READ_OF = {
-  course: 'courses:read',
-  download: 'downloads:read',
-  community: 'communities:read',
-  event: 'events:read',
-} as const satisfies Record<Owner, Permission>;
-
-const EVENT_FACES = 10;
-
-interface SeenEvent {
-  event: EventView;
-  sight: EventSight;
-  attending: boolean;
-}
-
 export type MemberReportServiceParams = {
-  repo: MemberReportRepository;
   content: MemberContent;
-  progress: Pick<ProgressService, 'get' | 'listByTargets'>;
   fileUrls: FileUrls;
   access: MemberAccess;
   people: MemberPeople;
   notifications: Pick<NotificationsService, 'list' | 'get' | 'unreadCounts'>;
   titles: { discussion: DiscussionItemTitles; content: ContentItemTitles };
-  subscriptions: Pick<SubscriptionService, 'viewerSubscriptions'>;
   notificationCategories: {
     community: Pick<NotificationCategoryService, 'get'>;
     org: Pick<NotificationCategoryService, 'get'>;
   };
   notificationSettings: Pick<NotificationSettingsService, 'get'>;
   channels: Pick<ChannelRegistry, 'list'>;
-  apps: Pick<OrgApps, 'of'>;
-  now?: () => Date;
 };
 
 export class MemberReportServiceImpl implements MemberReportService {
-  private readonly repo: MemberReportRepository;
   private readonly content: MemberContent;
-  private readonly progress: Pick<ProgressService, 'get' | 'listByTargets'>;
   private readonly fileUrls: FileUrls;
   private readonly access: MemberAccess;
   private readonly people: MemberPeople;
   private readonly notificationList: Pick<NotificationsService, 'list' | 'get' | 'unreadCounts'>;
   private readonly titles: MemberReportServiceParams['titles'];
-  private readonly subscriptions: Pick<SubscriptionService, 'viewerSubscriptions'>;
   private readonly notificationCategories: MemberReportServiceParams['notificationCategories'];
   private readonly notificationSettings: Pick<NotificationSettingsService, 'get'>;
   private readonly channels: Pick<ChannelRegistry, 'list'>;
-  private readonly apps: Pick<OrgApps, 'of'>;
-  private readonly now: () => Date;
 
   constructor(params: MemberReportServiceParams) {
-    this.repo = params.repo;
     this.content = params.content;
-    this.progress = params.progress;
     this.fileUrls = params.fileUrls;
     this.access = params.access;
     this.people = params.people;
     this.notificationList = params.notifications;
     this.titles = params.titles;
-    this.subscriptions = params.subscriptions;
     this.notificationCategories = params.notificationCategories;
     this.notificationSettings = params.notificationSettings;
     this.channels = params.channels;
-    this.apps = params.apps;
-    this.now = params.now ?? (() => new Date());
   }
 
   private system(actor: Actor): Actor {
@@ -359,450 +268,4 @@ export class MemberReportServiceImpl implements MemberReportService {
       };
     });
   }
-
-  private async opensCourse(courseId: string, actor: Actor): Promise<CourseView | null> {
-    const reads = actor.permissions.has('courses:read', courseId);
-    if (!reads && !(await this.access.hasAccess(actor.orgId, actor.id, courseId))) {
-      return null;
-    }
-    const course = await this.content.findCourse(courseId, this.system(actor));
-    return course && (reads || course.status === 'published') ? course : null;
-  }
-
-  private async opensDownload(downloadId: string, actor: Actor): Promise<DownloadView | null> {
-    const reads = actor.permissions.has('downloads:read', downloadId);
-    if (!reads && !(await this.access.hasAccess(actor.orgId, actor.id, downloadId))) {
-      return null;
-    }
-    const download = await this.content.findDownload(downloadId, this.system(actor));
-    return download && (reads || download.status === 'published') ? download : null;
-  }
-
-  async listCourses(actor: Actor): Promise<CourseView[]> {
-    const ids = await this.access.listAccessibleContent(actor.orgId, actor.id, 'course');
-    const system = this.system(actor);
-    const courses = await Promise.all(ids.map((id) => this.content.findCourse(id, system)));
-    return courses.filter((c): c is CourseView => c !== null && c.status === 'published');
-  }
-
-  private async requireCourse(courseId: string, actor: Actor): Promise<CourseView> {
-    const course = await this.opensCourse(courseId, actor);
-    if (!course) {
-      throw new NotFoundError('Course', courseId);
-    }
-    return course;
-  }
-
-  getCourse(courseId: string, actor: Actor): Promise<CourseView> {
-    return this.requireCourse(courseId, actor);
-  }
-
-  async listModules(courseId: string, actor: Actor): Promise<Module[]> {
-    await this.requireCourse(courseId, actor);
-    return this.content.listCourseModules(courseId, this.system(actor));
-  }
-
-  async listActivities(courseId: string, actor: Actor): Promise<ActivityView[]> {
-    await this.requireCourse(courseId, actor);
-    const activities = await this.content.listCourseActivityViews(courseId, this.system(actor));
-    return activities.filter((a) => isActivityPublished(a.settings));
-  }
-
-  async courseProgress(courseId: string, actor: Actor): Promise<CourseProgressView> {
-    await this.requireCourse(courseId, actor);
-    const orgId = actor.orgId;
-    const courseActivities = await this.content.listCourseActivities(courseId, this.system(actor));
-    const ids = courseActivities.filter((a) => isActivityPublished(a.settings)).map((a) => a.id);
-    const records = await this.progress.listByTargets(orgId, actor.id, ids);
-    const activities: CourseProgressView['activities'] = {};
-    const positions: CourseProgressView['positions'] = {};
-    let done = 0;
-    for (const r of records) {
-      if (r.targetType !== 'activity') {
-        continue;
-      }
-      activities[r.targetId] = r.completedAt ? 'completed' : 'in-progress';
-      if (r.completedAt) {
-        done += 1;
-      }
-      if (r.position != null) {
-        positions[r.targetId] = r.position;
-      }
-    }
-    const courseRecord = await this.progress.get(orgId, {
-      orgUserId: actor.id,
-      targetType: 'course',
-      targetId: courseId,
-    });
-    return {
-      activities,
-      percent: ids.length > 0 ? Math.round((done / ids.length) * 100) : 0,
-      completed: courseRecord?.completedAt != null,
-      positions,
-    };
-  }
-
-  async listDownloads(actor: Actor): Promise<DownloadView[]> {
-    const ids = await this.access.listAccessibleContent(actor.orgId, actor.id, 'download');
-    const system = this.system(actor);
-    const rows = await Promise.all(ids.map((id) => this.content.findDownload(id, system)));
-    return rows.filter((d): d is DownloadView => d !== null && d.status === 'published');
-  }
-
-  async getDownload(
-    downloadId: string,
-    actor: Actor,
-  ): Promise<{ download: DownloadView; assets: DownloadFile[] }> {
-    const download = await this.opensDownload(downloadId, actor);
-    if (!download) {
-      throw new NotFoundError('Download', downloadId);
-    }
-    const assets = await this.content.listDownloadAssets(downloadId, this.system(actor));
-    return { download, assets };
-  }
-
-  private async seeEvents(ids: string[], actor: Actor): Promise<SeenEvent[]> {
-    if (ids.length === 0) {
-      return [];
-    }
-    const system = this.system(actor);
-    const [events, attended] = await Promise.all([
-      this.content.findEvents(ids, system),
-      ids.length === 1
-        ? this.access
-            .hasAccess(actor.orgId, actor.id, ids[0]!)
-            .then((attending) => (attending ? [ids[0]!] : []))
-        : this.access.listAccessibleContent(actor.orgId, actor.id, 'event'),
-    ]);
-    const attending = new Set(attended);
-    const byId = new Map(events.map((event) => [event.id, event]));
-    return ids.flatMap((id) => {
-      const event = byId.get(id);
-      if (!event) {
-        return [];
-      }
-      const sight = eventSight(event, {
-        canRead: actor.permissions.has('events:read', id),
-        attending: attending.has(id),
-      });
-      return sight ? [{ event, sight, attending: attending.has(id) }] : [];
-    });
-  }
-
-  private async requireEvent(eventId: string, actor: Actor): Promise<SeenEvent> {
-    const [seen] = await this.seeEvents([eventId], actor);
-    if (!seen) {
-      throw new NotFoundError('Event', eventId);
-    }
-    return seen;
-  }
-
-  private async eventSummaries(
-    seen: SeenEvent[],
-    actor: Actor,
-    now: Date,
-  ): Promise<MemberEventSummary[]> {
-    const ids = seen.map((item) => item.event.id);
-    const attended = seen.filter((item) => item.attending).map((item) => item.event.id);
-    const [faces, direct] = await Promise.all([
-      this.repo.eventFaces(actor.orgId, ids, EVENT_FACES),
-      attended.length > 0
-        ? this.repo.directEventGrants(actor.orgId, actor.id, attended)
-        : Promise.resolve([]),
-    ]);
-    const leaves = new Set(direct);
-    const persons = await peopleById(
-      this.people,
-      actor.orgId,
-      Object.values(faces).flatMap((entry) => entry.rows.map((row) => row.orgUserId)),
-    );
-    return seen.map((item) =>
-      this.eventSummary(
-        item,
-        faces[item.event.id] ?? { total: 0, rows: [] },
-        persons,
-        leaves.has(item.event.id),
-        actor,
-        now,
-      ),
-    );
-  }
-
-  private eventSummary(
-    seen: SeenEvent,
-    faces: EventFaces,
-    persons: Map<string, OrgUserProfile>,
-    canLeave: boolean,
-    actor: Actor,
-    now: Date,
-  ): MemberEventSummary {
-    const { event, sight, attending } = seen;
-    const id = event.id;
-    const canOpen = sight !== 'public';
-    const capacity = event.settings.capacity;
-    const attendeeCount = faces.total;
-    const ended = event.endsAt.getTime() <= now.getTime();
-    const recording =
-      sight === 'read' || (sight === 'attendee' && ended && event.settings.replay)
-        ? event.recording
-        : null;
-    const writes = actor.permissions.has('events:write', id);
-    const canManageAttendees = actor.permissions.has('access:write') || writes;
-    return {
-      orgId: event.orgId,
-      id,
-      type: event.type,
-      title: event.title,
-      thumbnailAssetId: event.thumbnailAssetId,
-      thumbnailUrl: event.thumbnailUrl,
-      status: event.status,
-      startsAt: event.startsAt,
-      endsAt: event.endsAt,
-      timeZone: event.timeZone,
-      location: canOpen ? event.location : null,
-      recording,
-      settings: {
-        type: event.settings.type,
-        capacity,
-        replay: event.settings.replay,
-      },
-      attendeeCount,
-      attendees: faces.rows.map((row) =>
-        attendeeFace(actor.orgId, row, persons.get(row.orgUserId), this.fileUrls),
-      ),
-      placesLeft: capacity === null ? null : Math.max(capacity - attendeeCount, 0),
-      viewer: {
-        attending,
-        canRegister:
-          event.status === 'published' &&
-          !attending &&
-          event.settings.type === 'public' &&
-          event.startsAt.getTime() > now.getTime() &&
-          (capacity === null || attendeeCount < capacity),
-        canOpen,
-        canLeave,
-        canManageAttendees,
-        canAddAttendees: canManageAttendees && event.status === 'published' && !ended,
-        canEdit: writes,
-        canCancel: writes,
-        canDelete: actor.permissions.has('events:delete', id),
-      },
-    };
-  }
-
-  async getEvent(eventId: string, actor: Actor): Promise<MemberEvent> {
-    const seen = await this.requireEvent(eventId, actor);
-    const now = this.now();
-    const [[summary], files] = await Promise.all([
-      this.eventSummaries([seen], actor, now),
-      seen.sight === 'public'
-        ? Promise.resolve({} as Record<string, EventFile[]>)
-        : this.content.eventFilesFor([eventId], this.system(actor)),
-    ]);
-    return { ...summary!, description: seen.event.description, files: files[eventId] ?? [] };
-  }
-
-  async listEvents(query: MemberEventsQuery, actor: Actor): Promise<Page<MemberEventSummary>> {
-    const now = this.now();
-    const reads = actor.permissions.where('events:read');
-    const page = await this.repo.events(
-      actor.orgId,
-      query,
-      { orgUserId: actor.id, readAll: reads.org, readIds: reads.content },
-      now,
-    );
-    const rows = await this.eventSummaries(await this.seeEvents(page.rows, actor), actor, now);
-    return { ...page, rows };
-  }
-
-  async eventCalendar(eventId: string, actor: Actor): Promise<string> {
-    const { event, sight } = await this.requireEvent(eventId, actor);
-    const domain = servesCommunity(await this.apps.of(actor.orgId))?.domain;
-    return eventCalendar(event, {
-      ...(domain && { pageUrl: `${domain}/events/${encodeURIComponent(event.id)}` }),
-      withLocation: sight !== 'public',
-      now: this.now(),
-    });
-  }
-
-  async communityHome(communityId: string, actor: Actor): Promise<CommunityHome> {
-    if (!(await this.access.isCommunityMember(communityId, actor))) {
-      throw new NotFoundError('Community', communityId);
-    }
-    const system = this.system(actor);
-    const community = await this.content.findCommunity(communityId, system);
-    if (!community) {
-      throw new NotFoundError('Community', communityId);
-    }
-    const [spaces, everySpace] = await Promise.all([
-      this.content.listSpaces(communityId, system),
-      this.access.opensEverySpace(actor, communityId),
-    ]);
-    const itemRole = actor.permissions.roleOn(communityId);
-    const orgRole = actor.permissions.roleOn();
-    const role = itemRole.team || !orgRole.team ? itemRole : orgRole;
-    return {
-      communityId,
-      title: community.title,
-      description: community.description,
-      thumbnailUrl: showsImages(community.status, communityId, actor)
-        ? community.thumbnailUrl
-        : null,
-      dm: community.settings.dm,
-      spaces: await this.homeSpaces(
-        actor,
-        communityId,
-        spaces,
-        everySpace,
-        showsImages(community.status, communityId, actor),
-      ),
-      viewer: {
-        permissions: PERMISSION_KEYS.filter((p) => actor.permissions.has(p, communityId)),
-        opensEverySpace: everySpace,
-        team: itemRole.team || orgRole.team,
-        roleName: role.name,
-        canCreateEvents: actor.permissions.has('events:write'),
-      },
-    };
-  }
-
-  async communitySpace(
-    communityId: string,
-    spaceId: string,
-    actor: Actor,
-  ): Promise<CommunityHomeSpace> {
-    if (!(await this.access.isCommunityMember(communityId, actor))) {
-      throw new NotFoundError('Space', spaceId);
-    }
-    const system = this.system(actor);
-    const [space, community] = await Promise.all([
-      this.content.getSpace(spaceId, system),
-      this.content.findCommunity(communityId, system),
-    ]);
-    if (!space || space.communityId !== communityId || !community) {
-      throw new NotFoundError('Space', spaceId);
-    }
-    const everySpace = await this.access.opensEverySpace(actor, communityId);
-    const [view] = await this.homeSpaces(
-      actor,
-      communityId,
-      [space],
-      everySpace,
-      showsImages(community.status, communityId, actor),
-    );
-    if (!view) {
-      throw new NotFoundError('Space', spaceId);
-    }
-    return view;
-  }
-
-  private async homeSpaces(
-    actor: Actor,
-    communityId: string,
-    spaces: SpaceView[],
-    everySpace: boolean,
-    images: boolean,
-  ): Promise<CommunityHomeSpace[]> {
-    const orgId = actor.orgId;
-    const excluding = await this.access.everySpaceOpeners(orgId, communityId);
-    const [openIds, counts, standings, subscribed] = await Promise.all([
-      this.access.openSpaceIds(communityId, actor),
-      this.repo.spaceMemberCounts(orgId, communityId, excluding),
-      this.access.spaceStandings(communityId, actor),
-      this.subscriptions.viewerSubscriptions(
-        orgId,
-        actor.id,
-        'space',
-        spaces.map((space) => space.id),
-        new Date(),
-      ),
-    ]);
-    const open = new Set(openIds);
-    const seen = spaces.filter((space) =>
-      seesSpace(everySpace, space.accessRule, standings[space.id]),
-    );
-    return Promise.all(
-      seen.map(async (space): Promise<CommunityHomeSpace> => {
-        const memberCount = counts[space.id] ?? 0;
-        const base = {
-          id: space.id,
-          name: space.name,
-          memberCount,
-          accessRule: space.accessRule,
-          standing: standingOf(space, open.has(space.id), memberCount, standings[space.id]),
-          coverUrl: images ? space.coverUrl : null,
-          backgroundUrl: images ? space.backgroundUrl : null,
-          iconUrl: images ? space.iconUrl : null,
-        };
-        if (!open.has(space.id)) {
-          return { ...base, locked: true };
-        }
-        return {
-          ...base,
-          locked: false,
-          description: space.description,
-          capacity: space.capacity,
-          settings: space.settings,
-          topics: space.topics.map((topic) => ({ id: topic.id, name: topic.name })),
-          links: await this.linkViews(actor, space.links),
-          subscription: subscribed[space.id] ?? null,
-        };
-      }),
-    );
-  }
-
-  private async linkViews(actor: Actor, links: SpaceDetail['links']): Promise<CommunityHomeLink[]> {
-    const system = this.system(actor);
-    const shown = (type: keyof typeof READ_OF, id: string, status: string) =>
-      status === 'published' || actor.permissions.has(READ_OF[type], id);
-    const views = await Promise.all(
-      links.map(async (link): Promise<CommunityHomeLink | null> => {
-        const course = await this.content.findCourse(link.contentId, system);
-        if (course) {
-          return shown('course', link.contentId, course.status)
-            ? { id: link.id, contentId: link.contentId, type: 'course', title: course.title }
-            : null;
-        }
-        const download = await this.content.findDownload(link.contentId, system);
-        if (download) {
-          return shown('download', link.contentId, download.status)
-            ? { id: link.id, contentId: link.contentId, type: 'download', title: download.title }
-            : null;
-        }
-        const community = await this.content.findCommunity(link.contentId, system);
-        if (community) {
-          return shown('community', link.contentId, community.status)
-            ? { id: link.id, contentId: link.contentId, type: 'community', title: community.title }
-            : null;
-        }
-        return null;
-      }),
-    );
-    return views.filter((view): view is CommunityHomeLink => view !== null);
-  }
-}
-
-function showsImages(status: string, communityId: string, actor: Actor): boolean {
-  return status === 'published' || actor.permissions.has('communities:read', communityId);
-}
-
-function standingOf(
-  space: SpaceDetail,
-  open: boolean,
-  memberCount: number,
-  status: SpaceMember['status'] | undefined,
-): CommunityHomeSpace['standing'] {
-  if (space.accessRule === 'all_members' || (open && status !== 'active')) {
-    return 'open';
-  }
-  if (status === 'active') {
-    return 'member';
-  }
-  if (status === 'requested' || status === 'invited') {
-    return status;
-  }
-  if (space.capacity !== null && memberCount >= space.capacity) {
-    return 'full';
-  }
-  return 'none';
 }

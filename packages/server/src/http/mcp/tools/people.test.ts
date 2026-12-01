@@ -52,6 +52,49 @@ const LEARNER = {
   lastActivityAt: null,
   completedAt: null,
 };
+const OVERVIEW = {
+  publishedCourses: 3,
+  draftCourses: 1,
+  peopleWithAccess: 12,
+  grantsExpiringSoon: 2,
+  upcomingEvents: 4,
+};
+const COURSE_ANALYTICS = {
+  courseId: 'crs_1',
+  enrolled: 4,
+  started: 3,
+  completed: 1,
+  avgProgress: 42,
+  activities: [
+    {
+      activityId: 'act_1',
+      title: 'Greetings',
+      moduleId: 'mod_1',
+      moduleTitle: 'Week 1',
+      started: 3,
+      completed: 2,
+    },
+  ],
+};
+const PERSON_PROGRESS = {
+  orgUserId: 'ou_9',
+  enrolled: 1,
+  started: 1,
+  completed: 0,
+  avgProgress: 25,
+  courses: [
+    {
+      courseId: 'crs_1',
+      title: 'Spanish Basics',
+      totalActivities: 4,
+      completedActivities: 1,
+      progress: 25,
+      startedAt: NOW,
+      lastActivityAt: NOW,
+      completedAt: null,
+    },
+  ],
+};
 const SERIES = [
   { date: '2026-11-10', count: 0 },
   { date: '2026-11-11', count: 2 },
@@ -85,7 +128,13 @@ const cases: ToolCase[] = [
     expected: [{ orgUserId: 'ou_9', bundleId: 'bnd_1' }, OWNER],
     returns: { ...ENTITLEMENT, status: 'revoked', revokedAt: NOW },
   },
-  { tool: 'get_dashboard', args: {}, service: 'reporting.admin.overview', expected: [OWNER] },
+  {
+    tool: 'get_overview',
+    args: {},
+    service: 'queries.reporting.getOverview',
+    expected: [OWNER],
+    returns: OVERVIEW,
+  },
   {
     tool: 'get_enrollment_trend',
     args: { days: 7 },
@@ -105,8 +154,9 @@ const cases: ToolCase[] = [
   {
     tool: 'get_course_analytics',
     args: { courseId: 'crs_1' },
-    service: 'reporting.admin.courseAnalytics',
+    service: 'queries.progress.getCourseAnalytics',
     expected: ['crs_1', OWNER],
+    returns: COURSE_ANALYTICS,
   },
   {
     tool: 'list_course_learners',
@@ -122,10 +172,11 @@ const cases: ToolCase[] = [
     },
   },
   {
-    tool: 'get_student_analytics',
-    args: { id: 'ou_9' },
-    service: 'reporting.admin.studentAnalytics',
+    tool: 'get_person_progress',
+    args: { orgUserId: 'ou_9' },
+    service: 'queries.progress.getPersonProgress',
     expected: ['ou_9', OWNER],
+    returns: PERSON_PROGRESS,
   },
 ];
 
@@ -135,11 +186,11 @@ describe('student, access and analytics tools', () => {
       ['list_access', 'read', true, false],
       ['grant_access', 'write', false, false],
       ['revoke_access', 'destructive', false, false],
-      ['get_dashboard', 'read', true, false],
+      ['get_overview', 'read', true, false],
       ['get_enrollment_trend', 'read', true, false],
       ['get_course_analytics', 'read', true, false],
       ['list_course_learners', 'read', true, false],
-      ['get_student_analytics', 'read', true, false],
+      ['get_person_progress', 'read', true, false],
     ]);
   });
 

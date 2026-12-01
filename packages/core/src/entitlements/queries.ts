@@ -1,6 +1,6 @@
 import type { Actor } from '../shared/actor.js';
 import { ForbiddenError } from '../shared/errors.js';
-import type { QueryAccess, QueryScope } from '../shared/queries.js';
+import type { PermissionReach, QueryAccess, QueryScope } from '../shared/queries.js';
 import type {
   CommunityMemberListItem,
   CommunityMembersQuery,
@@ -10,6 +10,7 @@ import type {
   EnrollmentSeriesQuery,
   EntitlementListItem,
   EntitlementsQuery,
+  EventAnalytics,
   EventAttendee,
   EventAttendeesQuery,
   Page,
@@ -25,8 +26,8 @@ export interface GrantsScope extends QueryScope {
 }
 
 export interface CommunityPeopleScope extends QueryScope {
-  reads: boolean;
-  moderates: boolean;
+  reads: PermissionReach;
+  moderates: PermissionReach;
   people: boolean;
 }
 
@@ -60,17 +61,18 @@ export interface EntitlementsQueries {
     orgUserId: string,
     scope: CommunityPeopleScope,
   ): Promise<SpaceMemberDetail>;
+  getEventAnalytics(eventId: string, scope: QueryScope): Promise<EventAnalytics>;
 }
 
 function scopeOf(actor: Actor): QueryScope {
   return { orgId: actor.orgId, viewerId: actor.id };
 }
 
-function communityPeopleScope(actor: Actor, communityId: string): CommunityPeopleScope {
+function communityPeopleScope(actor: Actor): CommunityPeopleScope {
   return {
     ...scopeOf(actor),
-    reads: actor.permissions.has('communities:read', communityId),
-    moderates: actor.permissions.has('communities:moderate', communityId),
+    reads: actor.permissions.where('communities:read'),
+    moderates: actor.permissions.where('communities:moderate'),
     people: actor.permissions.has('people:read'),
   };
 }
@@ -115,4 +117,8 @@ export const entitlementsQueryAccess: QueryAccess<EntitlementsQueries> = {
   listCommunityMembers: communityPeopleScope,
   listSpaceMembers: communityPeopleScope,
   getSpaceMember: communityPeopleScope,
+  getEventAnalytics: (actor, eventId) => {
+    actor.permissions.require('events:read', eventId);
+    return scopeOf(actor);
+  },
 };

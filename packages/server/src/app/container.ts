@@ -2,23 +2,32 @@
 import {
   createDb,
   type DatabasePoolOptions,
+  DrizzleAssetsQueries,
   DrizzleAssetsRepository,
+  DrizzleAutomationsQueries,
   DrizzleAutomationsRepository,
   DrizzleConnectionsRepository,
   DrizzleContentRepository,
   DrizzleCredentialStore,
-  DrizzleAdminRepository,
   DrizzleDiscussionRepository,
   DrizzleEntitlementsRepository,
+  DrizzleFlagsQueries,
+  DrizzleIdentityQueries,
   DrizzleIdentityRepository,
-  DrizzleMemberRepository,
+  DrizzleIntegrationsQueries,
   DrizzleOrganizationsQueries,
+  DrizzleChatsQueries,
+  DrizzleContentQueries,
   DrizzleEntitlementsQueries,
   DrizzleOrganizationsRepository,
   DrizzleOutboxAppender,
   DrizzleOutboxStore,
+  DrizzlePostsQueries,
   DrizzleProgressRepository,
   DrizzleUnitOfWork,
+  DrizzleCommentsQueries,
+  DrizzleProgressQueries,
+  DrizzleReportingQueries,
 } from '@headless-lms/adapter-db';
 import { InMemoryEventBus } from '@headless-lms/adapter-defaults/events';
 import {
@@ -44,6 +53,8 @@ import {
   ContentItemTitles,
   ContentService,
   contentJobs,
+  contentQueryAccess,
+  type ContentQueries,
 } from '@headless-lms/core/content';
 import {
   EntitlementsServiceImpl,
@@ -52,7 +63,12 @@ import {
   entitlementsRecurringJobs,
   type EntitlementsQueries,
 } from '@headless-lms/core/entitlements';
-import { ProgressServiceImpl } from '@headless-lms/core/progress';
+import {
+  ProgressServiceImpl,
+  progressQueryAccess,
+  type ProgressQueries,
+} from '@headless-lms/core/progress';
+import { reportingQueryAccess, type ReportingQueries } from '@headless-lms/core/reporting';
 import {
   type ChatHub,
   type ChatHubOptions,
@@ -62,15 +78,26 @@ import {
   DiscussionItemTitles,
   DiscussionServiceImpl,
   type AuthorPermissionReader,
+  chatsQueryAccess,
+  type ChatsQueries,
   PostServiceImpl,
   SubscriptionServiceImpl,
   discussionJobs,
   discussionRecurringJobs,
+  createPostFileUrls,
+  flagsQueryAccess,
+  postsQueryAccess,
+  type FlagsQueries,
+  type PostsQueries,
+  commentsQueryAccess,
+  type CommentsQueries,
 } from '@headless-lms/core/discussion';
 import {
   DevicesServiceImpl,
   IdentityServiceImpl,
   NotificationSettingsServiceImpl,
+  identityQueryAccess,
+  type IdentityQueries,
   type SessionAdmin,
 } from '@headless-lms/core/identity';
 import {
@@ -89,10 +116,17 @@ import {
 import {
   AssetsServiceImpl,
   assetsJobs,
+  assetsQueryAccess,
   assetsRecurringJobs,
+  createAssetLinks,
   createFileUrls,
+  type AssetsQueries,
 } from '@headless-lms/core/assets';
-import { IntegrationsServiceImpl } from '@headless-lms/core/integrations';
+import {
+  IntegrationsServiceImpl,
+  integrationsQueryAccess,
+  type IntegrationsQueries,
+} from '@headless-lms/core/integrations';
 import {
   AutomationsServiceImpl,
   DEFAULT_COMMUNITY_CATEGORIES,
@@ -103,7 +137,9 @@ import {
   NotificationsServiceImpl,
   RECIPIENT_RULES,
   SchedulerChatDebounce,
+  automationsQueryAccess,
   notificationJobs,
+  type AutomationsQueries,
   type NotificationCategories,
 } from '@headless-lms/core/automations';
 import { buildNotificationRegistries, configuredPushSender } from './notification-channels.js';
@@ -113,7 +149,6 @@ import { communityMail } from './community-mail.js';
 import { installationOrigins } from './installation-origins.js';
 import { createMailerSources } from './mailer-sources.js';
 import { notificationReads } from './notification-reads.js';
-import { AdminReportServiceImpl } from '@headless-lms/core/reporting/admin';
 import { MemberReportServiceImpl } from '@headless-lms/core/reporting/member';
 import { Mailer, type MailerLookups } from '@headless-lms/core/shared/mailer';
 import { guardQueries, type GuardedQueries } from '@headless-lms/core/shared/queries';
@@ -275,12 +310,22 @@ export interface Container {
   devices: DevicesServiceImpl;
   notificationList: NotificationsServiceImpl;
   queries: {
+    assets: GuardedQueries<AssetsQueries>;
+    automations: GuardedQueries<AutomationsQueries>;
+    identity: GuardedQueries<IdentityQueries>;
+    integrations: GuardedQueries<IntegrationsQueries>;
     organizations: GuardedQueries<OrganizationsQueries>;
+    posts: GuardedQueries<PostsQueries>;
+    flags: GuardedQueries<FlagsQueries>;
+    comments: GuardedQueries<CommentsQueries>;
+    chats: GuardedQueries<ChatsQueries>;
+    content: GuardedQueries<ContentQueries>;
     entitlements: GuardedQueries<EntitlementsQueries>;
+    progress: GuardedQueries<ProgressQueries>;
+    reporting: GuardedQueries<ReportingQueries>;
   };
   // Reporting read layer (composed cross-context reads; owns no domain rules).
   reporting: {
-    admin: AdminReportServiceImpl;
     member: MemberReportServiceImpl;
   };
   storage: ObjectStorage;
@@ -331,7 +376,6 @@ export async function buildContainer(
   const assetsLogger = logger.child({ name: 'assets' });
   const integrationsLogger = logger.child({ name: 'integrations' });
   const automationsLogger = logger.child({ name: 'automations' });
-  const reportingLogger = logger.child({ name: 'reporting' });
   const outboxLogger = logger.child({ name: 'outbox' });
 
   // Outbound adapters
@@ -564,7 +608,6 @@ export async function buildContainer(
     outbox: new DrizzleOutboxAppender(tx, outboxLogger),
   }));
   const progress = new ProgressServiceImpl({
-    repo: new DrizzleProgressRepository(db, progressLogger),
     content,
     access: entitlements,
     system: organizations,
@@ -582,22 +625,26 @@ export async function buildContainer(
     access: entitlements,
     content,
     authors,
-    profiles: organizations,
     images: assets,
-    fileUrls,
     bodies,
     uow: discussionUow,
     scheduler: automationEngine,
     logger: discussionLogger,
   });
+  const assetLinks = createAssetLinks(storage, config.deliveryExpirySeconds);
+  const chatsQueries = new DrizzleChatsQueries(db, {
+    roles: orgRoleSet(options?.roles),
+    fileUrls,
+    links: assetLinks,
+  });
   const chats = new ChatServiceImpl({
     repo: discussionReads,
+    queries: chatsQueries,
     access: entitlements,
     content,
     authors,
     profiles: organizations,
     images: assets,
-    fileUrls,
     uow: discussionUow,
     ...(pubsub && { pubsub }),
     ...(options?.live && { live: options.live }),
@@ -611,7 +658,6 @@ export async function buildContainer(
     spaces: entitlements,
     authors,
     profiles: organizations,
-    fileUrls,
     uow: discussionUow,
     logger: discussionLogger,
   });
@@ -651,35 +697,78 @@ export async function buildContainer(
   };
 
   const queries: Container['queries'] = {
+    assets: guardQueries<AssetsQueries>(
+      new DrizzleAssetsQueries(db, { links: assetLinks }),
+      assetsQueryAccess,
+    ),
+    automations: guardQueries<AutomationsQueries>(
+      new DrizzleAutomationsQueries(db),
+      automationsQueryAccess,
+    ),
+    identity: guardQueries<IdentityQueries>(
+      new DrizzleIdentityQueries(db, { fileUrls }),
+      identityQueryAccess,
+    ),
+    integrations: guardQueries<IntegrationsQueries>(
+      new DrizzleIntegrationsQueries(db),
+      integrationsQueryAccess,
+    ),
     organizations: guardQueries<OrganizationsQueries>(
       new DrizzleOrganizationsQueries(db, { roles: orgRoleSet(options?.roles), fileUrls }),
       organizationsQueryAccess,
+    ),
+    posts: guardQueries<PostsQueries>(
+      new DrizzlePostsQueries(db, {
+        roles: orgRoleSet(options?.roles),
+        fileUrls,
+        files: createPostFileUrls({ fileUrls, links: assetLinks }),
+        bodies,
+      }),
+      postsQueryAccess,
+    ),
+    flags: guardQueries<FlagsQueries>(
+      new DrizzleFlagsQueries(db, {
+        roles: orgRoleSet(options?.roles),
+        fileUrls,
+        links: assetLinks,
+      }),
+      flagsQueryAccess,
+    ),
+    comments: guardQueries<CommentsQueries>(
+      new DrizzleCommentsQueries(db, { roles: orgRoleSet(options?.roles), fileUrls }),
+      commentsQueryAccess,
+    ),
+    chats: guardQueries<ChatsQueries>(chatsQueries, chatsQueryAccess),
+    content: guardQueries<ContentQueries>(
+      new DrizzleContentQueries(db, {
+        roles: orgRoleSet(options?.roles),
+        fileUrls,
+        links: assetLinks,
+      }),
+      contentQueryAccess,
     ),
     entitlements: guardQueries<EntitlementsQueries>(
       new DrizzleEntitlementsQueries(db, { roles: orgRoleSet(options?.roles), fileUrls }),
       entitlementsQueryAccess,
     ),
+    progress: guardQueries<ProgressQueries>(new DrizzleProgressQueries(db), progressQueryAccess),
+    reporting: guardQueries<ReportingQueries>(
+      new DrizzleReportingQueries(db),
+      reportingQueryAccess,
+    ),
   };
 
   const reporting = {
-    admin: new AdminReportServiceImpl({
-      repo: new DrizzleAdminRepository(db, reportingLogger),
-      events: content,
-    }),
     member: new MemberReportServiceImpl({
-      repo: new DrizzleMemberRepository(db, reportingLogger),
       content,
-      progress,
       fileUrls,
       access: entitlements,
       people: organizations,
       notifications: notificationList,
       titles: itemTitles,
-      subscriptions,
       notificationCategories,
       notificationSettings,
       channels: notificationRegistries.channels,
-      apps,
     }),
   };
 

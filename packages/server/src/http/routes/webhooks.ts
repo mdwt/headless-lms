@@ -6,7 +6,8 @@ import {
   CreatedWebhook,
   CreateWebhookBody,
   UpdateWebhookBody,
-  Webhook,
+  WebhookDetail,
+  WebhookList,
   WebhookSecret,
   refusals,
 } from '../schemas/index.js';
@@ -19,6 +20,7 @@ const DELIVERY_DESCRIPTION =
 export async function webhooksRoutes(app: FastifyInstance, container: Container): Promise<void> {
   const r = app.withTypeProvider<ZodTypeProvider>();
   const automations = container.automations;
+  const queries = container.queries.automations;
   const tags = ['Automations'];
 
   r.route({
@@ -29,13 +31,11 @@ export async function webhooksRoutes(app: FastifyInstance, container: Container)
       operationId: 'listWebhooks',
       tags,
       summary: "List the organization's webhooks",
-      description: `Requires \`automations:read\`. Signing secrets are not included.`,
-      response: { 200: z.array(Webhook), ...refusals(403) },
+      description:
+        'Requires `automations:read`; 403 without it. Returns every webhook of the organization with its URL, subscribed events, description and enabled flag, newest first. The list is not paged and takes no filter. Signing secrets are not included.',
+      response: { 200: WebhookList, ...refusals(403) },
     },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return automations.listWebhooks(actor);
-    },
+    handler: async (req) => queries.listWebhooks(await resolveActor(container, req)),
   });
 
   r.route({
@@ -46,14 +46,14 @@ export async function webhooksRoutes(app: FastifyInstance, container: Container)
       operationId: 'createWebhook',
       tags,
       summary: 'Create a webhook',
-      description: `Requires \`automations:write\`. ${DELIVERY_DESCRIPTION}`,
+      description: `Requires \`automations:write\`; 403 without it, and 403 when the caller may not read an event it subscribes to. Creates an enabled webhook with a new signing secret and emits \`automation.created\`. Returns the webhook as \`getWebhook\` reads it, plus \`secret\`, which no other response of the webhook carries. 400 when the body is invalid or an event is reserved or not an event the system emits. ${DELIVERY_DESCRIPTION}`,
       body: CreateWebhookBody,
       response: { 201: CreatedWebhook, ...refusals(400, 403) },
     },
     handler: async (req, reply) => {
       const actor = await resolveActor(container, req);
-      const webhook = await automations.createWebhook(req.body, actor);
-      return reply.code(201).send(webhook);
+      const { id, secret } = await automations.createWebhook(req.body, actor);
+      return reply.code(201).send({ ...(await queries.getWebhook(id, actor)), secret });
     },
   });
 
@@ -65,14 +65,12 @@ export async function webhooksRoutes(app: FastifyInstance, container: Container)
       operationId: 'getWebhook',
       tags,
       summary: 'Get a webhook',
-      description: `Requires \`automations:read\`. The signing secret is not included.`,
+      description:
+        "Requires `automations:read`; 403 without it. Returns one webhook in the shape of a row of the webhook list. The signing secret is not included. 404 when the organization has no webhook with that id; a workflow's id answers 404 too.",
       params: AutomationIdParam,
-      response: { 200: Webhook, ...refusals(403, 404) },
+      response: { 200: WebhookDetail, ...refusals(403, 404) },
     },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return automations.getWebhook(req.params.id, actor);
-    },
+    handler: async (req) => queries.getWebhook(req.params.id, await resolveActor(container, req)),
   });
 
   r.route({
@@ -83,14 +81,16 @@ export async function webhooksRoutes(app: FastifyInstance, container: Container)
       operationId: 'updateWebhook',
       tags,
       summary: "Change a webhook's URL, events, description or enabled flag",
-      description: `Requires \`automations:write\`. Changes only the fields sent. 400 when an event is reserved or unknown.`,
+      description:
+        'Requires `automations:write`; 403 without it, and 403 when the caller may not read an event it subscribes to. Changes only the fields sent; the signing secret stays. Emits `automation.enabled` or `automation.disabled` when only `enabled` is sent, `automation.updated` otherwise. Returns the webhook as `getWebhook` reads it afterwards. 400 when the body is invalid or an event is reserved or not an event the system emits. 404 when the organization has no webhook with that id.',
       params: AutomationIdParam,
       body: UpdateWebhookBody,
-      response: { 200: Webhook, ...refusals(400, 403, 404) },
+      response: { 200: WebhookDetail, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return automations.updateWebhook(req.params.id, req.body, actor);
+      await automations.updateWebhook(req.params.id, req.body, actor);
+      return queries.getWebhook(req.params.id, actor);
     },
   });
 

@@ -58,8 +58,8 @@ const PLACEMENT: SpaceMemberDetail = {
 const SCOPE = {
   orgId: ORG.id,
   viewerId: 'ou_emma',
-  reads: false,
-  moderates: true,
+  reads: { org: false, content: [] },
+  moderates: { org: false, content: ['cmy_1'] },
   people: false,
 };
 
@@ -71,6 +71,7 @@ const port: EntitlementsQueries = {
   listEventAttendees: unused,
   listCourseLearners: unused,
   listEnrollmentSeries: unused,
+  getEventAnalytics: unused,
   listCommunityMembers: record('listCommunityMembers', (communityId, query) => {
     if (communityId === 'cmy_x') {
       throw new NotFoundError('Community', 'cmy_x');
@@ -126,24 +127,6 @@ const container = {
     refuse: record('refuse', () => undefined),
     leave: record('leave', () => undefined),
   },
-  posts: {
-    moderationQueue: record('moderationQueue', () => ({
-      pending: [],
-      flags: [],
-      flaggedPosts: [],
-      commentFlags: [],
-    })),
-    communityModerationQueue: record('communityModerationQueue', () => ({
-      pending: [],
-      flags: [],
-      flaggedPosts: [],
-      commentFlags: [],
-      counts: [{ spaceId: 'spc_1', pending: 3, flaggedPosts: 1, flaggedComments: 0 }],
-    })),
-    resolveFlags: record('resolvePostFlags', () => undefined),
-  },
-  discussion: { resolveReports: record('resolveReports', () => undefined) },
-  chats: { resolveMessageFlags: record('resolveMessageFlags', () => undefined) },
 } as unknown as Container;
 
 let app: FastifyInstance;
@@ -328,62 +311,21 @@ describe('community moderation routes', () => {
     expect(calls).toEqual([]);
   });
 
-  it('passes the community of the path to the queue and every flag resolution', async () => {
-    const queue = await app.inject({
-      method: 'GET',
-      url: '/api/communities/cmy_1/spaces/spc_1/queue',
-    });
-    expect(queue.statusCode).toBe(200);
-    expect(last('moderationQueue')).toEqual(['cmy_1', 'spc_1', EMMA]);
-    const post = await app.inject({
-      method: 'POST',
-      url: '/api/communities/cmy_1/posts/pst_1/flags/resolve',
-      payload: { resolution: 'dismissed' },
-    });
-    const comment = await app.inject({
-      method: 'POST',
-      url: '/api/communities/cmy_1/comments/cmt_1/flags/resolve',
-      payload: { resolution: 'dismissed' },
-    });
-    const message = await app.inject({
-      method: 'POST',
-      url: '/api/communities/cmy_1/messages/msg_1/flags/resolve',
-      payload: { resolution: 'dismissed' },
-    });
-    expect([post.statusCode, comment.statusCode, message.statusCode]).toEqual([204, 204, 204]);
-    expect(last('resolvePostFlags')).toEqual(['pst_1', 'dismissed', 'cmy_1', EMMA]);
-    expect(last('resolveReports')).toEqual(['cmt_1', { communityId: 'cmy_1' }, EMMA]);
-    expect(last('resolveMessageFlags')).toEqual(['msg_1', 'dismissed', 'cmy_1', EMMA]);
-  });
-
-  it('accepts only a dismissal when resolving post flags', async () => {
-    const res = await app.inject({
-      method: 'POST',
-      url: '/api/communities/cmy_1/posts/pst_1/flags/resolve',
-      payload: { resolution: 'removed' },
-    });
-    expect(res.statusCode).toBe(400);
-  });
-
-  it("serves the whole community's queue with each space's counts", async () => {
-    const res = await app.inject({ method: 'GET', url: '/api/communities/cmy_1/queue' });
-    expect(res.statusCode).toBe(200);
-    expect(res.json().counts).toEqual([
-      { spaceId: 'spc_1', pending: 3, flaggedPosts: 1, flaggedComments: 0 },
-    ]);
-    expect(last('communityModerationQueue')).toEqual(['cmy_1', EMMA, 100]);
-    const limited = await app.inject({
-      method: 'GET',
-      url: '/api/communities/cmy_1/queue?limit=20',
-    });
-    expect(limited.statusCode).toBe(200);
-    expect(last('communityModerationQueue')).toEqual(['cmy_1', EMMA, 20]);
-    for (const limit of ['0', '101']) {
-      const refused = await app.inject({
-        method: 'GET',
-        url: `/api/communities/cmy_1/queue?limit=${limit}`,
-      });
-      expect(refused.statusCode, limit).toBe(400);
+  it('no longer serves the queues or the post, comment, message and chat commands under the community', async () => {
+    for (const [method, url] of [
+      ['GET', '/api/communities/cmy_1/queue'],
+      ['GET', '/api/communities/cmy_1/spaces/spc_1/queue'],
+      ['POST', '/api/communities/cmy_1/posts/pst_1/approve'],
+      ['POST', '/api/communities/cmy_1/posts/pst_1/remove'],
+      ['POST', '/api/communities/cmy_1/posts/pst_1/restore'],
+      ['POST', '/api/communities/cmy_1/posts/pst_1/flags/resolve'],
+      ['POST', '/api/communities/cmy_1/comments/cmt_1/remove'],
+      ['POST', '/api/communities/cmy_1/comments/cmt_1/flags/resolve'],
+      ['POST', '/api/communities/cmy_1/messages/msg_1/flags/resolve'],
+      ['POST', '/api/communities/cmy_1/chats/cht_1/lock'],
+    ] as const) {
+      const res = await app.inject({ method, url });
+      expect(res.statusCode, url).toBe(404);
     }
   });
 

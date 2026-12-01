@@ -1,10 +1,5 @@
-import { and, asc, desc, eq, gte, ne, sql, type SQL } from "drizzle-orm";
-import type {
-  AutomationRun,
-  AutomationRunsQuery,
-  NewAutomationRun,
-  Page,
-} from "@headless-lms/core/automations";
+import { and, eq, gte, ne, sql } from "drizzle-orm";
+import type { AutomationRun, NewAutomationRun } from "@headless-lms/core/automations";
 import type { DbExecutor } from "../../client.js";
 import { automationRuns } from "../../schema/automations.js";
 
@@ -54,12 +49,6 @@ function toAutomationRun(row: RunRow): AutomationRun {
     updatedAt: row.updatedAt,
   };
 }
-
-const sortColumns = {
-  startedAt: automationRuns.startedAt,
-  finishedAt: automationRuns.finishedAt,
-  status: automationRuns.status,
-} as const;
 
 export async function insertRun(
   db: DbExecutor,
@@ -139,54 +128,6 @@ export async function recordRunOutcome(
     .where(and(eq(automationRuns.orgId, orgId), eq(automationRuns.id, id)))
     .returning(runSelection);
   return updated ? toAutomationRun(updated) : null;
-}
-
-export async function listRuns(
-  db: DbExecutor,
-  orgId: string,
-  automationId: string,
-  query: AutomationRunsQuery,
-): Promise<Page<AutomationRun>> {
-  const conditions: SQL[] = [
-    eq(automationRuns.orgId, orgId),
-    eq(automationRuns.automationId, automationId),
-  ];
-  if (query.status) {
-    conditions.push(eq(automationRuns.status, query.status));
-  }
-  const where = and(...conditions);
-
-  let orderBy: SQL;
-  if (query.sort) {
-    const isDesc = query.sort.startsWith("-");
-    const field = (isDesc ? query.sort.slice(1) : query.sort) as keyof typeof sortColumns;
-    const col = sortColumns[field] ?? automationRuns.startedAt;
-    orderBy = isDesc ? desc(col) : asc(col);
-  } else {
-    orderBy = desc(automationRuns.startedAt);
-  }
-
-  const offset = (query.page - 1) * query.pageSize;
-
-  const rows = await db
-    .select(runSelection)
-    .from(automationRuns)
-    .where(where)
-    .orderBy(orderBy)
-    .limit(query.pageSize)
-    .offset(offset);
-
-  const [{ total } = { total: 0 }] = await db
-    .select({ total: sql<number>`cast(count(*) as int)` })
-    .from(automationRuns)
-    .where(where);
-
-  return {
-    rows: rows.map(toAutomationRun),
-    total,
-    page: query.page,
-    pageSize: query.pageSize,
-  };
 }
 
 export async function recentRecipients(

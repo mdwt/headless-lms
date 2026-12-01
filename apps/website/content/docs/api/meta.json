@@ -12,16 +12,16 @@
     "communities",
     "events",
     "profile",
-    "posts",
-    "chats",
     "progress",
     "discussion",
-    "assets",
+    "posts",
     "entitlements",
     "automations",
     "reporting",
+    "assets",
     "integrations",
     "access",
+    "chats",
     "platform"
   ]
 }

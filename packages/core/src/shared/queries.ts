@@ -1,4 +1,6 @@
-import type { Actor } from './actor.js';
+import type { Actor, EffectivePermissions } from './actor.js';
+
+export type PermissionReach = ReturnType<EffectivePermissions['where']>;
 
 export interface QueryScope {
   orgId: string;

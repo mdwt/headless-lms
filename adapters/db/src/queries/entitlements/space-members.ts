@@ -13,13 +13,13 @@ import type {
 } from "@headless-lms/core/types";
 import { opensEverySpace, opensSpaceWith } from "../access.js";
 import type { QueryDb } from "../db.js";
+import { covers, standingOf } from "../reach.js";
 import { personCtes, toDate } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
 import {
   communityPerson,
   personMatches,
   toCommunityPerson,
-  viewerStanding,
   type CommunityPersonRecord,
 } from "./community-person.js";
 import type { EntitlementsQueryPorts } from "./grants.js";
@@ -76,9 +76,10 @@ export async function listSpaceMembers(
   const orgId = scope.orgId;
   const defaults = ports.roles.defaults;
   const org = sql`${orgId}`;
-  const sees = scope.moderates
-    ? sql`true`
-    : opensSpaceWith(viewerStanding(scope), org, sql`${scope.viewerId}`, sql`s.id`);
+  const sees = sql`(
+    ${covers(scope.moderates, sql`s.community_id`)}
+    or ${opensSpaceWith(standingOf(scope), org, sql`${scope.viewerId}`, sql`s.id`)}
+  )`;
   const search = query.search?.trim();
   const result = await db.execute<SpaceMemberRecord>(sql`
     with ${personCtes(orgId)},
@@ -100,7 +101,7 @@ export async function listSpaceMembers(
         and sm.space_id = ${spaceId}
         and sm.community_id = ${communityId}
         and v.found
-        ${scope.moderates ? sql`` : sql`and sm.status = 'active'`}
+        and (${covers(scope.moderates, sql`sm.community_id`)} or sm.status = 'active')
         and not ${opensEverySpace(defaults, org, sql`sm.org_user_id`, sql`sm.community_id`)}
     ),
     searched as (
@@ -161,15 +162,14 @@ export async function getSpaceMember(
   const orgId = scope.orgId;
   const defaults = ports.roles.defaults;
   const viewer = sql`${scope.viewerId}`;
-  const sees = scope.moderates
-    ? sql`true`
-    : sql`(
-        sm.org_user_id = ${viewer}
-        or (
-          sm.status = 'active'
-          and ${opensSpaceWith(viewerStanding(scope), sql`${orgId}`, viewer, sql`sm.space_id`)}
-        )
-      )`;
+  const sees = sql`(
+    ${covers(scope.moderates, sql`sm.community_id`)}
+    or sm.org_user_id = ${viewer}
+    or (
+      sm.status = 'active'
+      and ${opensSpaceWith(standingOf(scope), sql`${orgId}`, viewer, sql`sm.space_id`)}
+    )
+  )`;
   const result = await db.execute<PlacementRecord>(sql`
     with ${personCtes(orgId)}
     select sm.id, sm.status, sm.source, sm.created_at, sm.updated_at,

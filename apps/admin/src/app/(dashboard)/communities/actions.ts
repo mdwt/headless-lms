@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { Communities, Content, Notifications } from "@headless-lms/sdk";
+import { Chats, Communities, Content, Discussion, Notifications, Posts } from "@headless-lms/sdk";
 
 import { serverApi } from "@/lib/api/server";
 import { authHeaders } from "@/lib/api/server-call";
@@ -56,9 +56,7 @@ export async function setCommunityPublishedAction(
   communityId: string,
   status: CommunityStatus,
 ): Promise<void> {
-  const headers = await authHeaders();
-  if (status === "published") await Communities.publishCommunity({ communityId }, headers);
-  else await Communities.unpublishCommunity({ communityId }, headers);
+  await Communities.updateCommunity({ communityId, status }, await authHeaders());
   revalidateCommunity();
 }
 
@@ -77,8 +75,8 @@ export async function patchDmSettingsAction(
   communityId: string,
   patch: Partial<DmSettings>,
 ): Promise<DmSettings> {
-  const community = await Communities.patchCommunitySettings(
-    { communityId, ...patch },
+  const community = await Communities.updateCommunity(
+    { communityId, settings: patch },
     await authHeaders(),
   );
   revalidateCommunity();
@@ -89,8 +87,8 @@ export async function patchDigestScheduleAction(
   communityId: string,
   digest: DigestSchedule | null,
 ): Promise<DigestSchedule | null> {
-  const community = await Communities.patchCommunitySettings(
-    { communityId, digest },
+  const community = await Communities.updateCommunity(
+    { communityId, settings: { digest } },
     await authHeaders(),
   );
   revalidateCommunity();
@@ -187,8 +185,7 @@ export async function loadModerationAction(
   communityId: string,
   limit: number,
 ): Promise<CommunityModeration> {
-  const spaces = await Communities.listCommunitySpaces({ communityId }, await authHeaders());
-  return serverApi.communityModeration(communityId, spaces, limit);
+  return serverApi.communityModeration(communityId, limit);
 }
 
 export async function searchLinkableContentAction(
@@ -237,52 +234,33 @@ export async function moveSpaceMemberAction(
 
 export type PostMove = "approve" | "remove" | "restore" | "dismiss";
 
-export async function moderatePostAction(
-  communityId: string,
-  postId: string,
-  move: PostMove,
-): Promise<void> {
+export async function moderatePostAction(postId: string, move: PostMove): Promise<void> {
   const headers = await authHeaders();
-  const params = { communityId, postId };
-  if (move === "approve") await Communities.approveCommunityPost(params, headers);
-  else if (move === "remove") await Communities.removeCommunityPost(params, headers);
-  else if (move === "restore") await Communities.restoreCommunityPost(params, headers);
-  else await Communities.resolveCommunityPostFlags({ ...params, resolution: "dismissed" }, headers);
+  if (move === "approve") await Posts.approvePost({ postId }, headers);
+  else if (move === "remove") await Posts.removePost({ postId }, headers);
+  else if (move === "restore") await Posts.restorePost({ postId }, headers);
+  else await Posts.resolvePostFlags({ postId, resolution: "dismissed" }, headers);
   revalidateCommunity();
 }
 
-export async function moderateCommentAction(
-  communityId: string,
-  commentId: string,
-  move: "remove" | "dismiss",
-): Promise<void> {
+export async function moderateCommentAction(commentId: string, move: PostMove): Promise<void> {
   const headers = await authHeaders();
-  const params = { communityId, commentId };
-  if (move === "remove") await Communities.removeCommunityComment(params, headers);
-  else
-    await Communities.resolveCommunityCommentFlags({ ...params, resolution: "dismissed" }, headers);
+  if (move === "approve") await Discussion.approveComment({ commentId }, headers);
+  else if (move === "remove") await Discussion.removeComment({ commentId }, headers);
+  else if (move === "restore") await Discussion.restoreComment({ commentId }, headers);
+  else await Discussion.resolveCommentFlags({ commentId, resolution: "dismissed" }, headers);
   revalidateCommunity();
 }
 
-export async function dismissMessageFlagsAction(
-  communityId: string,
-  messageId: string,
-): Promise<void> {
-  await Communities.resolveCommunityMessageFlags(
-    { communityId, messageId, resolution: "dismissed" },
-    await authHeaders(),
-  );
+export async function dismissMessageFlagsAction(messageId: string): Promise<void> {
+  await Chats.resolveMessageFlags({ messageId, resolution: "dismissed" }, await authHeaders());
   revalidateCommunity();
 }
 
-export async function setChatLockedAction(
-  communityId: string,
-  chatId: string,
-  locked: boolean,
-): Promise<void> {
+export async function setChatLockedAction(chatId: string, locked: boolean): Promise<void> {
   const headers = await authHeaders();
-  if (locked) await Communities.lockCommunityChat({ communityId, chatId }, headers);
-  else await Communities.unlockCommunityChat({ communityId, chatId }, headers);
+  if (locked) await Chats.lockChat({ chatId }, headers);
+  else await Chats.unlockChat({ chatId }, headers);
   revalidateCommunity();
 }
 

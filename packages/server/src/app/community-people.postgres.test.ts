@@ -116,7 +116,9 @@ describe.skipIf(!url)('community people and the caller, end to end on Postgres',
     const owner = await call('GET', '/api/organizations/people?status=active');
     sarah = (owner.json() as { rows: { id: string }[] }).rows[0]!.id;
     community = await created('/api/communities', { title: 'Spring cohort' });
-    expect((await call('POST', `/api/communities/${community}/publish`)).statusCode).toBe(200);
+    expect(
+      (await call('PATCH', `/api/communities/${community}`, { status: 'published' })).statusCode,
+    ).toBe(200);
     space = await created(`/api/communities/${community}/spaces`, {
       name: 'Clinic',
       accessRule: 'by_request',
@@ -145,6 +147,8 @@ describe.skipIf(!url)('community people and the caller, end to end on Postgres',
     ]);
     expect(page.rows.map((row) => row.email)).toEqual([emails.sarah, emails.james]);
     expect(page.rows[0]).toMatchObject({ roleName: 'Owner', displayName: 'Sarah Lee' });
+    const detail = await call('GET', `/api/communities/${community}`);
+    expect((detail.json() as { memberCount: number }).memberCount).toBe(page.total);
   });
 
   it('keeps who can still be placed in a space with notInSpace', async () => {

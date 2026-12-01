@@ -9,7 +9,6 @@ import {
   CreateOrganization,
   CreateRole,
   Invite,
-  NotificationCategoryDefaults,
   NotificationCategoryList,
   NotificationChannelInfos,
   NotificationListScopeQuery,
@@ -581,24 +580,6 @@ export async function organizationsRoutes(
       const actor = await resolveActor(container, req);
       await container.notificationCategories.org.reset(actor.orgId, actor);
       return reply.code(204).send();
-    },
-  });
-
-  r.route({
-    method: 'GET',
-    url: '/api/notification-categories/defaults',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'getDefaultNotificationCategories',
-      tags: notificationTags,
-      summary: 'Get the default notification categories',
-      description: `Requires one of \`notification_categories:read\`, \`communities:read\`. The default org list (\`scope=org\`, which needs \`notification_categories:read\`) or community list (\`scope=community\`, which also takes \`communities:read\` on any community), offering only the configured channels.`,
-      querystring: NotificationListScopeQuery,
-      response: { 200: NotificationCategoryDefaults, ...refusals(403) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return { categories: container.notificationCatalog.defaults(actor, req.query.scope) };
     },
   });
 }

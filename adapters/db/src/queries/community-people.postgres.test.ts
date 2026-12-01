@@ -13,6 +13,7 @@ import { NotFoundError } from "@headless-lms/core/shared/errors";
 import { genId } from "@headless-lms/core/shared/id";
 import type { CommunityMembersQuery, SpaceMembersQuery } from "@headless-lms/core/types";
 import { runMigrations } from "../migrate.js";
+import { DrizzleContentQueries } from "./content.js";
 import { DrizzleEntitlementsQueries } from "./entitlements.js";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -47,23 +48,24 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
   const photo = genId("asset");
   const fileUrls = createFileUrls((key) => `https://cdn.test/${key}`);
 
+  const nowhere = { org: false, content: [] };
+  const everywhere = { org: true, content: [] };
   const staff: CommunityPeopleScope = {
     orgId: org,
     viewerId: people.sarah,
-    reads: true,
-    moderates: true,
+    reads: everywhere,
+    moderates: everywhere,
     people: true,
   };
   const as = (
     viewer: keyof typeof people,
-    held: Partial<Pick<CommunityPeopleScope, "reads" | "moderates" | "people">> = {},
+    held: { reads?: boolean; moderates?: boolean; people?: boolean } = {},
   ): CommunityPeopleScope => ({
     orgId: org,
     viewerId: people[viewer],
-    reads: false,
-    moderates: false,
-    people: false,
-    ...held,
+    reads: held.reads ? { org: false, content: [cohort] } : nowhere,
+    moderates: held.moderates ? { org: false, content: [cohort] } : nowhere,
+    people: held.people ?? false,
   });
   const page = { page: 1, pageSize: 20 };
   const nameOf = (orgUserId: string) =>
@@ -394,19 +396,23 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       for (const stranger of ["liam", "noah", "ruby"] as const) {
         await expect(members({}, as(stranger))).rejects.toBeInstanceOf(NotFoundError);
       }
+      const elsewhereOnly = { org: false, content: [draft] };
+      await expect(
+        members({}, { ...as("liam"), reads: elsewhereOnly, moderates: elsewhereOnly }),
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it("does not find an unknown community or one of another organization", async () => {
       await expect(members({}, staff, "cmy_missing")).rejects.toBeInstanceOf(NotFoundError);
       await expect(
-        members({}, { ...staff, orgId: elsewhere, reads: false, moderates: false }),
+        members({}, { ...staff, orgId: elsewhere, reads: nowhere, moderates: nowhere }),
       ).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it("reads one organization only", async () => {
       const there = await members(
         {},
-        { orgId: elsewhere, viewerId: outsider, reads: false, moderates: false, people: true },
+        { orgId: elsewhere, viewerId: outsider, reads: nowhere, moderates: nowhere, people: true },
       );
 
       expect(there.rows.map((row) => [row.orgUserId, row.firstName, row.email])).toEqual([
@@ -522,6 +528,29 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       expect(second).toMatchObject({ total: 9, page: 2, pageSize: 4 });
       expect(beyond).toEqual({ rows: [], total: 9, page: 4, pageSize: 4 });
       expect(await members({ search: "nobody" })).toEqual({ rows: [], total: 0, ...page });
+    });
+  });
+
+  describe("the member count of a community", () => {
+    it("counts the people listCommunityMembers lists, in a published and in a draft community", async () => {
+      const content = new DrizzleContentQueries(drizzle(pool), {
+        roles: orgRoleSet(),
+        fileUrls,
+        links: { sign: async (key) => key },
+      });
+      const communityScope = {
+        orgId: org,
+        viewerId: people.sarah,
+        reads: everywhere,
+        moderates: everywhere,
+      };
+
+      for (const id of [cohort, draft]) {
+        const detail = await content.getCommunity(id, communityScope);
+        expect(detail.memberCount).toBe((await members({}, staff, id)).total);
+      }
+      expect((await content.getCommunity(cohort, communityScope)).memberCount).toBe(9);
+      expect((await content.getCommunity(draft, communityScope)).memberCount).toBe(1);
     });
   });
 

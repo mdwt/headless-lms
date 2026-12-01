@@ -10,11 +10,8 @@ export type {
   AutomationRunStatus,
   AutomationActionResult,
   AutomationRun,
-  Webhook,
-  CreatedWebhook,
   WebhookSecret,
   DeliverWebhookInput,
-  Page,
 } from '../types/index.js';
 
 /** Rejected at authoring time: automation.* is reserved to avoid a self-triggering loop. */

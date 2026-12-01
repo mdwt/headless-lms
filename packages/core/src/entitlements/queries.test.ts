@@ -22,6 +22,7 @@ const entries: [string, (actor: Actor) => unknown][] = [
     'listEnrollmentSeries',
     (actor) => entitlementsQueryAccess.listEnrollmentSeries(actor, { days: 30 }),
   ],
+  ['getEventAnalytics', (actor) => entitlementsQueryAccess.getEventAnalytics(actor, 'evn_1')],
 ];
 
 const communityEntries: [string, (actor: Actor) => unknown][] = [
@@ -50,13 +51,13 @@ describe('entitlementsQueryAccess', () => {
     it('refuses nobody and leaves membership to the statement', () => {
       expect(scopeOf(actorWith(who))).toEqual({
         ...base,
-        reads: false,
-        moderates: false,
+        reads: { org: false, content: [] },
+        moderates: { org: false, content: [] },
         people: false,
       });
     });
 
-    it('passes what the caller holds on that community, and whether they may see people', () => {
+    it('passes where the caller reads and moderates communities, and whether they may see people', () => {
       const moderator = actorWith({
         ...who,
         org: ['people:read'],
@@ -64,8 +65,18 @@ describe('entitlementsQueryAccess', () => {
       });
       const reader = actorWith({ ...who, org: ['communities:read'] });
 
-      expect(scopeOf(moderator)).toEqual({ ...base, reads: false, moderates: true, people: true });
-      expect(scopeOf(reader)).toEqual({ ...base, reads: true, moderates: false, people: false });
+      expect(scopeOf(moderator)).toEqual({
+        ...base,
+        reads: { org: false, content: ['cmy_2'] },
+        moderates: { org: false, content: ['cmy_1'] },
+        people: true,
+      });
+      expect(scopeOf(reader)).toEqual({
+        ...base,
+        reads: { org: true, content: [] },
+        moderates: { org: false, content: [] },
+        people: false,
+      });
     });
   });
 
@@ -183,6 +194,18 @@ describe('entitlementsQueryAccess', () => {
     ).toThrow(ForbiddenError);
     expect(() =>
       entitlementsQueryAccess.listEnrollmentSeries(instructor, { days: 30, contentId: 'crs_2' }),
+    ).toThrow(ForbiddenError);
+  });
+
+  it('getEventAnalytics needs events:read on the event or the org', () => {
+    const host = actorWith({ ...who, content: { evn_1: ['events:read'] } });
+    const staff = actorWith({ ...who, org: ['events:read'] });
+
+    expect(entitlementsQueryAccess.getEventAnalytics(host, 'evn_1')).toEqual(base);
+    expect(entitlementsQueryAccess.getEventAnalytics(staff, 'evn_2')).toEqual(base);
+    expect(() => entitlementsQueryAccess.getEventAnalytics(host, 'evn_2')).toThrow(ForbiddenError);
+    expect(() =>
+      entitlementsQueryAccess.getEventAnalytics(actorWith({ org: ['analytics:read'] }), 'evn_1'),
     ).toThrow(ForbiddenError);
   });
 });

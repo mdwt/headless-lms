@@ -1,8 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
-import type { CommunityPeopleScope } from "@headless-lms/core/entitlements";
 import type { RoleDefinition } from "@headless-lms/core/organizations";
 import { contains } from "../../repositories/contains.js";
-import type { CommunityStandingOf } from "../access.js";
 import { personBadge } from "../organizations/sql.js";
 import type { EntitlementsQueryPorts } from "./grants.js";
 
@@ -38,13 +36,6 @@ export function communityPerson(
     join org_users cp_org_user on cp_org_user.org_id = ${orgId} and cp_org_user.id = cp_badge.id
     left join user_profiles cp_profile on cp_profile.user_id = cp_org_user.user_id
   )`;
-}
-
-export function viewerStanding(scope: CommunityPeopleScope): CommunityStandingOf {
-  return () => ({
-    reads: scope.reads ? sql`true` : sql`false`,
-    moderates: scope.moderates ? sql`true` : sql`false`,
-  });
 }
 
 export function toCommunityPerson(

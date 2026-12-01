@@ -15,7 +15,7 @@ import { genId } from "@headless-lms/core/shared/id";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type { PeopleQuery, PeopleSort, Permission, PersonListItem } from "@headless-lms/core/types";
 import { runMigrations } from "../migrate.js";
-import { DrizzleAdminRepository } from "../repositories/admin.js";
+import { DrizzleProgressQueries } from "./progress.js";
 import { DrizzleOrganizationsQueries } from "./organizations.js";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -543,15 +543,15 @@ describe.skipIf(!url)("organizations queries on Postgres", () => {
       expect(page.rows[1]!.lastActiveAt).toEqual(new Date("2026-04-01T09:00:00Z"));
     });
 
-    it("shows the average progress the person's own analytics show", async () => {
-      const admin = new DrizzleAdminRepository(drizzle(pool));
+    it("shows the average progress the person's own progress shows", async () => {
+      const progress = new DrizzleProgressQueries(drizzle(pool));
 
       for (const id of [people.james, people.oliver, people.liam, people.sarah]) {
-        const [person, analytics] = await Promise.all([
+        const [person, own] = await Promise.all([
           queries.getPerson(id, scope),
-          admin.studentAnalytics(org, id),
+          progress.getPersonProgress(id, scope),
         ]);
-        expect(person.avgProgress).toBe(analytics?.avgProgress);
+        expect(person.avgProgress).toBe(own.avgProgress);
       }
     });
 

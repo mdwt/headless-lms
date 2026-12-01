@@ -11,16 +11,10 @@ import { toast } from "sonner";
 import { RowActions } from "@/components/data-table/row-actions";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { activityPublished } from "@/lib/api/compose";
-import type { ActivityNode, ActivitySettings } from "@/lib/api/types";
+import type { ActivityNode } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
 import { deleteActivityAction, setActivityPublishedAction } from "../actions";
-
-/** Read the opaque settings blob as the admin-side shape. */
-function settingsOf(activity: ActivityNode): ActivitySettings {
-  return (activity.settings ?? {}) as ActivitySettings;
-}
 
 function ActivityIcon() {
   return (
@@ -49,9 +43,8 @@ export function ItemRow({
     disabled: !canEdit,
   });
 
-  const settings = settingsOf(item);
-  const published = activityPublished(settings);
-  const title = settings.title?.trim() || "Untitled activity";
+  const published = item.published;
+  const title = item.title ?? "Untitled activity";
 
   function onTogglePublish() {
     const next = !published;

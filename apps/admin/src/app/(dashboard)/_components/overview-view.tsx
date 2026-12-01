@@ -4,7 +4,7 @@ import Link from "@/components/ui/link";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/data-table/states";
-import type { EnrollmentSeries, OverviewStats } from "@/lib/api/types";
+import type { EnrollmentSeries, Overview } from "@/lib/api/types";
 
 import { type EnrollmentRangeKey } from "./enrollment-ranges";
 import { EnrollmentsChart } from "./enrollments-chart";
@@ -18,18 +18,18 @@ function greeting(): string {
   return "Good evening";
 }
 
-const STAT_CONFIG: { key: keyof OverviewStats; label: string }[] = [
+const STAT_CONFIG: { key: keyof Overview; label: string }[] = [
   { key: "publishedCourses", label: "Published courses" },
   { key: "draftCourses", label: "Draft courses" },
-  { key: "activeStudents", label: "Active students" },
-  { key: "expiringSoon", label: "Expiring soon" },
+  { key: "peopleWithAccess", label: "People with access" },
+  { key: "grantsExpiringSoon", label: "Expiring soon" },
   { key: "upcomingEvents", label: "Upcoming events" },
 ];
 
 interface OverviewViewProps {
   user: { id: string; name: string; email: string; image: string | null };
   organization: string;
-  stats: OverviewStats | null;
+  stats: Overview | null;
   enrollments: EnrollmentSeries | null;
   range: EnrollmentRangeKey;
   canCreateCourse: boolean;
@@ -79,8 +79,8 @@ export function OverviewView({
                   <FocusPanel
                     href="/entitlements"
                     title="Expiring soon"
-                    description="Active entitlements lapsing within 30 days."
-                    count={overview.expiringSoon}
+                    description="Active entitlements lapsing within 14 days."
+                    count={overview.grantsExpiringSoon}
                   />
                 ) : null}
                 {canSeeEvents ? (

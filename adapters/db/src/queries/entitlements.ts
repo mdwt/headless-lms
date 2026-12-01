@@ -13,6 +13,7 @@ import type {
   EnrollmentSeriesQuery,
   EntitlementListItem,
   EntitlementsQuery,
+  EventAnalytics,
   EventAttendee,
   EventAttendeesQuery,
   Page,
@@ -23,6 +24,7 @@ import type {
 import type { QueryDb } from "./db.js";
 import { listEventAttendees } from "./entitlements/attendees.js";
 import { listCommunityMembers } from "./entitlements/community-members.js";
+import { getEventAnalytics } from "./entitlements/event-analytics.js";
 import { listGrants, type EntitlementsQueryPorts } from "./entitlements/grants.js";
 import { listCourseLearners } from "./entitlements/learners.js";
 import { listEnrollmentSeries } from "./entitlements/series.js";
@@ -87,5 +89,9 @@ export class DrizzleEntitlementsQueries implements EntitlementsQueries {
     scope: CommunityPeopleScope,
   ): Promise<SpaceMemberDetail> {
     return getSpaceMember(this.db, this.ports, communityId, spaceId, orgUserId, scope);
+  }
+
+  getEventAnalytics(eventId: string, scope: QueryScope): Promise<EventAnalytics> {
+    return getEventAnalytics(this.db, eventId, scope);
   }
 }

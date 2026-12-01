@@ -1,18 +1,8 @@
 // automations context — ports. AutomationDispatch/Executor/Engine and the
 // WebhookSender contract are owned by @headless-lms/core/types and re-exported
 // here so every adapter implementation shares one definition.
+import type { Automation, AutomationKind, AutomationRun, WebhookSecret } from './model.js';
 import type {
-  Automation,
-  AutomationKind,
-  AutomationRun,
-  CreatedWebhook,
-  Page,
-  Webhook,
-  WebhookSecret,
-} from './model.js';
-import type {
-  AutomationRunsQuery,
-  AutomationsQuery,
   AvailableActions,
   AvailableTriggers,
   CreateAutomationInput,
@@ -151,6 +141,11 @@ export interface NotificationsService {
   markAllRead(filter: NotificationFilter, actor: MemberActor): Promise<{ marked: number }>;
 }
 
+export interface CreatedWebhookSecret {
+  id: string;
+  secret: string;
+}
+
 /** A run row before persistence assigns its id and event_id. */
 export type NewAutomationRun = Omit<AutomationRun, 'id' | 'eventId'>;
 
@@ -162,21 +157,12 @@ export interface AutomationsService {
   availableActions(actor: Actor): AvailableActions;
   /** The domain event types an automation may react to. */
   availableTriggers(actor: Actor): AvailableTriggers;
-  list(query: AutomationsQuery | undefined, actor: Actor): Promise<Automation[]>;
-  get(id: string, actor: Actor): Promise<Automation>;
   create(input: CreateAutomationInput, actor: Actor): Promise<Automation>;
   update(id: string, input: UpdateAutomationInput, actor: Actor): Promise<Automation>;
   delete(id: string, actor: Actor): Promise<void>;
-  listRuns(
-    automationId: string,
-    query: AutomationRunsQuery,
-    actor: Actor,
-  ): Promise<Page<AutomationRun>>;
   rerun(automationId: string, runId: string, actor: Actor): Promise<AutomationRun>;
-  listWebhooks(actor: Actor): Promise<Webhook[]>;
-  getWebhook(id: string, actor: Actor): Promise<Webhook>;
-  createWebhook(input: CreateWebhookInput, actor: Actor): Promise<CreatedWebhook>;
-  updateWebhook(id: string, input: UpdateWebhookInput, actor: Actor): Promise<Webhook>;
+  createWebhook(input: CreateWebhookInput, actor: Actor): Promise<CreatedWebhookSecret>;
+  updateWebhook(id: string, input: UpdateWebhookInput, actor: Actor): Promise<void>;
   deleteWebhook(id: string, actor: Actor): Promise<void>;
   revealWebhookSecret(id: string, actor: Actor): Promise<WebhookSecret>;
   rotateWebhookSecret(id: string, actor: Actor): Promise<WebhookSecret>;
@@ -189,7 +175,6 @@ export interface AutomationsRepository {
   /** Returns the deleted row (the event snapshot), or null if it didn't exist. */
   delete(orgId: string, id: string): Promise<Automation | null>;
   findById(orgId: string, id: string): Promise<Automation | null>;
-  listByOrg(orgId: string, kind?: AutomationKind): Promise<Automation[]>;
   /** All rows whose triggers include `trigger`, enabled and disabled alike — the service filters to `enabled`. */
   listByTrigger(orgId: string, trigger: string): Promise<Automation[]>;
   listSchedules(): Promise<ScheduledAutomation[]>;
@@ -207,11 +192,6 @@ export interface AutomationsRepository {
       finishedAt: Date;
     },
   ): Promise<AutomationRun | null>;
-  listRuns(
-    orgId: string,
-    automationId: string,
-    query: AutomationRunsQuery,
-  ): Promise<Page<AutomationRun>>;
   recentRecipients(
     orgId: string,
     automationId: string,

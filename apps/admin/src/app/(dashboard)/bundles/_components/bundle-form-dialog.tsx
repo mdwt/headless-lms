@@ -53,7 +53,10 @@ export function BundleFormDialog({
   // identical data, and depending on it would wipe in-progress edits.
   useEffect(() => {
     if (!open) return;
-    reset({ name: bundle?.name ?? "", contentIds: bundle?.contentIds ?? [] });
+    reset({
+      name: bundle?.name ?? "",
+      contentIds: bundle?.items.map((item) => item.contentId) ?? [],
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, bundle?.id]);
 
@@ -62,12 +65,13 @@ export function BundleFormDialog({
     startTransition(async () => {
       try {
         if (isEdit && bundle) {
-          const before = new Set(bundle.contentIds);
+          const held = bundle.items.map((item) => item.contentId);
+          const before = new Set(held);
           const after = new Set(values.contentIds);
           await updateBundleAction(bundle.id, {
             name: name !== bundle.name ? name : undefined,
             addContentIds: values.contentIds.filter((id) => !before.has(id)),
-            removeContentIds: bundle.contentIds.filter((id) => !after.has(id)),
+            removeContentIds: held.filter((id) => !after.has(id)),
           });
         } else {
           await createBundleAction({ name, contentIds: values.contentIds });

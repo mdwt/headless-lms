@@ -239,10 +239,8 @@ describe('updateProfile', () => {
     const repo = fakeRepo({ findUserById: vi.fn().mockResolvedValue(PROVISIONED) });
     const { service } = build(repo);
 
-    const profile = await service.updateProfile(photo, memberOf('usr_invited', 'ou_1', 'org-1'));
+    await service.updateProfile(photo, memberOf('usr_invited', 'ou_1', 'org-1'));
 
-    expect(profile.imageAssetId).toBe('ast_1');
-    expect(profile.imageUrl).toBe(fileUrls.publicImage('org-1', 'ou_1', 'ast_1'));
     expect(repo.upsertProfile).toHaveBeenCalledWith('usr_invited', {
       ...photo,
       imageAssetOrgId: 'org-1',
@@ -287,14 +285,12 @@ describe('updateProfile', () => {
     const ownsImage = vi.fn(async () => false);
     const { service } = build(repo, { ownsImage });
 
-    const profile = await service.updateProfile(
+    await service.updateProfile(
       {
         imageAssetId: null,
       },
       memberOf('usr_invited', 'ou_1', 'org-1'),
     );
-
-    expect(profile.imageUrl).toBeNull();
 
     expect(ownsImage).not.toHaveBeenCalled();
     expect(repo.upsertProfile).toHaveBeenCalledWith('usr_invited', {
@@ -304,49 +300,11 @@ describe('updateProfile', () => {
   });
 });
 
-describe('profileOf', () => {
-  const stored = {
-    userId: 'usr_invited',
-    displayName: 'Sarah',
-    headline: null,
-    bio: null,
-    imageAssetOrgId: 'org-1',
-    imageAssetId: 'ast_1',
-    extra: {},
-    createdAt: new Date('2026-01-01'),
-    updatedAt: new Date('2026-01-01'),
-  };
-
-  it('signs the photo inside the org it belongs to', async () => {
-    const repo = fakeRepo({ findProfile: vi.fn().mockResolvedValue(stored) });
-
-    const profile = await build(repo).service.profileOf(memberOf('usr_invited', 'ou_1', 'org-1'));
-
-    expect(profile).toEqual({
-      ...stored,
-      imageUrl: fileUrls.publicImage('org-1', 'ou_1', 'ast_1'),
-    });
-  });
-
-  it('serves no photo URL in another org', async () => {
-    const repo = fakeRepo({ findProfile: vi.fn().mockResolvedValue(stored) });
-
-    const profile = await build(repo).service.profileOf(memberOf('usr_invited', 'ou_1', 'org-2'));
-
-    expect(profile.imageAssetId).toBe('ast_1');
-    expect(profile.imageUrl).toBeNull();
-  });
-
-  it('serves an empty profile without a photo URL when none is stored', async () => {
-    const profile = await build().service.profileOf(memberOf('usr_invited', 'ou_1', 'org-1'));
-
-    expect(profile).toMatchObject({ userId: 'usr_invited', imageAssetId: null, imageUrl: null });
-  });
-
-  it('stores a saved photo under the org of the request and signs it there', async () => {
+describe('updateProfile in another organization', () => {
+  it('stores a saved photo under the org of the request', async () => {
     const repo = fakeRepo({ findUserById: vi.fn().mockResolvedValue(PROVISIONED) });
 
-    const profile = await build(repo).service.updateProfile(
+    await build(repo).service.updateProfile(
       { imageAssetId: 'ast_1' },
       memberOf('usr_invited', 'ou_1', 'org-2'),
     );
@@ -355,7 +313,6 @@ describe('profileOf', () => {
       imageAssetId: 'ast_1',
       imageAssetOrgId: 'org-2',
     });
-    expect(profile.imageUrl).toBe(fileUrls.publicImage('org-2', 'ou_1', 'ast_1'));
   });
 });
 

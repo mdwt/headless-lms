@@ -34,9 +34,9 @@ function contentReader(content: DrizzleContentRepository): ContentReader {
     findBundleItems: (orgId, query) => content.findBundleItems(orgId, query),
     listCommunitiesWithBundles: (orgIds, query) =>
       content.listCommunitiesWithBundles(orgIds, query),
-    getSpace: (spaceId, actor) => content.findSpace(actor.orgId, spaceId),
+    lookupSpace: (orgId, spaceId) => content.findSpace(orgId, spaceId),
     listSpaces: (communityId, actor) => content.listSpaces(actor.orgId, communityId),
-    getEvent: async () => {
+    lookupEvent: async () => {
       throw new Error("not used");
     },
   };
@@ -323,8 +323,8 @@ describe.skipIf(!url)("access resolution on Postgres", () => {
     const reader = contentReader(content);
     const deleting = serviceOn(false, {
       ...reader,
-      getSpace: async (spaceId, actor) => {
-        const read = await reader.getSpace(spaceId, actor);
+      lookupSpace: async (orgId, spaceId) => {
+        const read = await reader.lookupSpace(orgId, spaceId);
         if (spaceId === doomed) {
           await pool.query("delete from spaces where org_id = $1 and id = $2", [org, doomed]);
         }

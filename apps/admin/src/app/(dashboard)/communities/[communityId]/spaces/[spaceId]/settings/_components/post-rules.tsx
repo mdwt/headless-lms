@@ -39,7 +39,7 @@ export function PostRules({
         const space = await updateSpaceAction(communityId, spaceId, {
           settings: { [key]: checked },
         });
-        setValue(space.settings);
+        if (space.settings) setValue(space.settings);
       } catch (err) {
         setValue(previous);
         toast.error("Couldn't save", { description: (err as Error).message });

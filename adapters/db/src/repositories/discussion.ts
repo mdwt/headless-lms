@@ -1,21 +1,11 @@
 import type { DbExecutor } from "../client.js";
 import type {
-  BookmarkQuery,
-  ChatInboxRow,
-  ChatListQuery,
   ChatMemberStates,
   ChatUnread,
-  ChatUnreadSummary,
-  CommentCounts,
-  CommentReactions,
   DiscussionRepository,
-  FeedQuery,
   MessageReactions,
-  PageQuery,
   PostGuard,
   PostPatch,
-  PostReactions,
-  PostThreadsQuery,
   PublishedPost,
   ReactionChange,
 } from "@headless-lms/core/discussion";
@@ -23,16 +13,14 @@ import type {
   Chat,
   ChatUser,
   Comment,
-  CommentReport,
+  CommentFlag,
+  CommentFlagResolution,
   DigestRun,
-  FlaggedComment,
-  ListCommentsQuery,
   Logger,
   MentionItemType,
   Message,
   MessageFlag,
   MessageFlagResolution,
-  Page,
   Post,
   PostFlag,
   PostFlagResolution,
@@ -78,26 +66,6 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     return commentQueries.updateComment(this.db, orgId, id, patch);
   }
 
-  listCommentsByActivity(orgId: string, activityId: string): Promise<Comment[]> {
-    return commentQueries.listCommentsByActivity(this.db, orgId, activityId);
-  }
-
-  listCommentThreadsByPost(
-    orgId: string,
-    postId: string,
-    query: PostThreadsQuery,
-  ): Promise<Page<Comment>> {
-    return commentQueries.listCommentThreadsByPost(this.db, orgId, postId, query);
-  }
-
-  commentReactionsOf(
-    orgId: string,
-    commentIds: string[],
-    viewerId: string,
-  ): Promise<Record<string, CommentReactions>> {
-    return commentQueries.commentReactionsOf(this.db, orgId, commentIds, viewerId);
-  }
-
   setCommentReaction(
     orgId: string,
     commentId: string,
@@ -107,48 +75,28 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     return commentQueries.setCommentReaction(this.db, orgId, commentId, orgUserId, emoji);
   }
 
-  insertCommentReport(orgId: string, report: CommentReport): Promise<CommentReport | null> {
-    return commentQueries.insertCommentReport(this.db, orgId, report);
+  insertCommentFlag(orgId: string, flag: CommentFlag): Promise<CommentFlag | null> {
+    return commentQueries.insertCommentFlag(this.db, orgId, flag);
   }
 
-  listOpenCommentFlagsForSpaces(
+  findCommentFlag(
     orgId: string,
-    spaceIds: string[],
-    limit: number,
-  ): Promise<FlaggedComment[]> {
-    return commentQueries.listOpenCommentFlagsForSpaces(this.db, orgId, spaceIds, limit);
+    commentId: string,
+    orgUserId: string,
+  ): Promise<CommentFlag | null> {
+    return commentQueries.findCommentFlag(this.db, orgId, commentId, orgUserId);
   }
 
-  flaggedCommentCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>> {
-    return commentQueries.flaggedCommentCounts(this.db, orgId, spaceIds);
-  }
-
-  publishedCommentCounts(orgId: string, postIds: string[]): Promise<Record<string, number>> {
-    return commentQueries.publishedCommentCounts(this.db, orgId, postIds);
-  }
-
-  listOpenCommentReports(orgId: string, commentIds: string[]): Promise<CommentReport[]> {
-    return commentQueries.listOpenCommentReports(this.db, orgId, commentIds);
-  }
-
-  resolveCommentReports(
+  resolveCommentFlags(
     orgId: string,
     commentId: string,
     resolved: {
       resolvedAt: Date;
       resolvedBy: string;
-      resolution: "dismissed" | "removed";
+      resolution: CommentFlagResolution;
     },
   ): Promise<void> {
-    return commentQueries.resolveCommentReports(this.db, orgId, commentId, resolved);
-  }
-
-  listComments(
-    orgId: string,
-    query: ListCommentsQuery,
-    activityTitles: Record<string, string>,
-  ): Promise<Page<Comment> & { counts: CommentCounts }> {
-    return commentQueries.listComments(this.db, orgId, query, activityTitles);
+    return commentQueries.resolveCommentFlags(this.db, orgId, commentId, resolved);
   }
 
   insertPost(orgId: string, post: Post): Promise<Post> {
@@ -185,44 +133,6 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     return postQueries.publishedPostsBetween(this.db, orgId, communityId, from, to);
   }
 
-  listPublishedPosts(orgId: string, spaceIds: string[], query: FeedQuery): Promise<Page<Post>> {
-    return postQueries.listPublishedPosts(this.db, orgId, spaceIds, query);
-  }
-
-  listPostsByAuthor(
-    orgId: string,
-    orgUserId: string,
-    spaceIds: string[],
-    query: PageQuery,
-  ): Promise<Page<Post>> {
-    return postQueries.listPostsByAuthor(this.db, orgId, orgUserId, spaceIds, query);
-  }
-
-  listBookmarkedPosts(
-    orgId: string,
-    orgUserId: string,
-    spaceIds: string[],
-    query: BookmarkQuery,
-  ): Promise<Page<Post>> {
-    return postQueries.listBookmarkedPosts(this.db, orgId, orgUserId, spaceIds, query);
-  }
-
-  listPendingPosts(orgId: string, spaceIds: string[], limit: number): Promise<Post[]> {
-    return postQueries.listPendingPosts(this.db, orgId, spaceIds, limit);
-  }
-
-  pendingPostCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>> {
-    return postQueries.pendingPostCounts(this.db, orgId, spaceIds);
-  }
-
-  postReactionsOf(
-    orgId: string,
-    postIds: string[],
-    viewerId: string,
-  ): Promise<Record<string, PostReactions>> {
-    return postQueries.postReactionsOf(this.db, orgId, postIds, viewerId);
-  }
-
   setPostReaction(
     orgId: string,
     postId: string,
@@ -240,10 +150,6 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     return postQueries.unbookmarkPost(this.db, orgId, postId, orgUserId);
   }
 
-  bookmarkedPostsAmong(orgId: string, postIds: string[], orgUserId: string): Promise<string[]> {
-    return postQueries.bookmarkedPostsAmong(this.db, orgId, postIds, orgUserId);
-  }
-
   topicsInUse(orgId: string, spaceId: string, topicIds: string[]): Promise<string[]> {
     return postQueries.topicsInUse(this.db, orgId, spaceId, topicIds);
   }
@@ -258,14 +164,6 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
 
   findPostFlag(orgId: string, postId: string, orgUserId: string): Promise<PostFlag | null> {
     return postQueries.findPostFlag(this.db, orgId, postId, orgUserId);
-  }
-
-  listOpenPostFlags(orgId: string, spaceIds: string[], limit: number): Promise<PostFlag[]> {
-    return postQueries.listOpenPostFlags(this.db, orgId, spaceIds, limit);
-  }
-
-  flaggedPostCounts(orgId: string, spaceIds: string[]): Promise<Record<string, number>> {
-    return postQueries.flaggedPostCounts(this.db, orgId, spaceIds);
   }
 
   resolvePostFlags(
@@ -310,30 +208,8 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     return chatQueries.findChat(this.db, orgId, id);
   }
 
-  listChatsForUser(
-    orgId: string,
-    communityId: string,
-    orgUserId: string,
-    query: ChatListQuery,
-  ): Promise<Page<ChatInboxRow>> {
-    return chatQueries.listChatsForUser(this.db, orgId, communityId, orgUserId, query);
-  }
-
-  chatInboxRow(orgId: string, chatId: string, orgUserId: string): Promise<ChatInboxRow | null> {
-    return chatQueries.chatInboxRow(this.db, orgId, chatId, orgUserId);
-  }
-
   activeChatParticipants(orgId: string, chatId: string): Promise<string[]> {
     return chatQueries.activeChatParticipants(this.db, orgId, chatId);
-  }
-
-  chatUnreadSummary(
-    orgId: string,
-    communityId: string,
-    orgUserId: string,
-    at: Date,
-  ): Promise<ChatUnreadSummary> {
-    return chatQueries.chatUnreadSummary(this.db, orgId, communityId, orgUserId, at);
   }
 
   chatMemberStates(
@@ -395,12 +271,8 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     return chatQueries.findMessage(this.db, orgId, id);
   }
 
-  listMessages(
-    orgId: string,
-    chatId: string,
-    query: Pick<FeedQuery, "page" | "pageSize">,
-  ): Promise<Page<Message>> {
-    return chatQueries.listMessages(this.db, orgId, chatId, query);
+  latestMessageBody(orgId: string, chatId: string): Promise<string | null> {
+    return chatQueries.latestMessageBody(this.db, orgId, chatId);
   }
 
   attachToMessage(
@@ -410,10 +282,6 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     assetIds: string[],
   ): Promise<void> {
     return chatQueries.attachToMessage(this.db, orgId, communityId, messageId, assetIds);
-  }
-
-  messageAttachmentsOf(orgId: string, messageIds: string[]): Promise<Record<string, string[]>> {
-    return chatQueries.messageAttachmentsOf(this.db, orgId, messageIds);
   }
 
   setMessageReaction(
@@ -485,14 +353,6 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     orgUserId: string,
   ): Promise<MessageFlag | null> {
     return chatQueries.findMessageFlag(this.db, orgId, messageId, orgUserId);
-  }
-
-  listOpenMessageFlags(orgId: string, communityId: string, limit?: number): Promise<MessageFlag[]> {
-    return chatQueries.listOpenMessageFlags(this.db, orgId, communityId, limit);
-  }
-
-  messagesByIds(orgId: string, ids: string[]): Promise<Message[]> {
-    return chatQueries.messagesByIds(this.db, orgId, ids);
   }
 
   chatSummaries(
