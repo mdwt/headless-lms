@@ -299,7 +299,7 @@ export class PostServiceImpl implements PostService {
       this.logger.error('scheduled post has no space', { orgId, postId, spaceId: post.spaceId });
       return;
     }
-    const author = await this.authors.actorFor(orgId, post.orgUserId);
+    const author = post.orgUserId ? await this.authors.actorFor(orgId, post.orgUserId) : null;
     const refused = author === null || !(await this.submittable(post, space, author));
     const patch =
       author === null || refused
@@ -456,9 +456,9 @@ export class PostServiceImpl implements PostService {
       throw new ConflictError('This post was not removed');
     }
     const now = new Date();
-    const author = (await this.authors.permissionsOfMany(orgId, [post.orgUserId])).get(
-      post.orgUserId,
-    );
+    const author = post.orgUserId
+      ? (await this.authors.permissionsOfMany(orgId, [post.orgUserId])).get(post.orgUserId)
+      : undefined;
     const skips = author !== undefined && skipsReview(author, { communityId: post.communityId });
     const updated = await this.uow.run(async ({ discussion, outbox }) => {
       const next = await this.mustUpdate(

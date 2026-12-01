@@ -339,23 +339,11 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
   }
 
   async deleteOrgUser(orgId: string, id: string): Promise<OrgUser | null> {
-    try {
-      const [row] = await this.db
-        .delete(orgUsers)
-        .where(and(eq(orgUsers.orgId, orgId), eq(orgUsers.id, id)))
-        .returning();
-      return row ?? null;
-    } catch (err) {
-      if (pgErrorFields(err)?.code === "23503") {
-        throw Object.assign(
-          new ConflictError(
-            "This person has written posts, comments or messages and cannot be deleted",
-          ),
-          { cause: err },
-        );
-      }
-      throw err;
-    }
+    const [row] = await this.db
+      .delete(orgUsers)
+      .where(and(eq(orgUsers.orgId, orgId), eq(orgUsers.id, id)))
+      .returning();
+    return row ?? null;
   }
 
   async createApp(app: App): Promise<App> {

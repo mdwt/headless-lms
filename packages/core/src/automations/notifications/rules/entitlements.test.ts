@@ -64,7 +64,7 @@ function fakeReads(world: World = {}): NotificationReads {
     message: async () => null,
     postsPublished: async () => [],
     unreadInChat: async () => ({ count: 0, latest: null }),
-    displayName: async (_o, id) => NAMES[id] ?? 'A member',
+    displayName: async (_o, id) => (id ? NAMES[id] : undefined) ?? 'A member',
     userIdsOf: async (_o, ids) =>
       Object.fromEntries(ids.filter((id) => NAMES[id]).map((id) => [id, `usr_${id.slice(3)}`])),
     space: async () => ({

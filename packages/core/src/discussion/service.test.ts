@@ -128,7 +128,7 @@ export function fakeRepo() {
                   ? c.postId === target.postId
                   : c.activityId === target.activityId),
             )
-            .map((c) => c.orgUserId),
+            .flatMap((c) => (c.orgUserId ? [c.orgUserId] : [])),
         ),
       ].sort();
     },

@@ -24,7 +24,7 @@ export const progressRecords = pgTable(
   {
     orgId: text("org_id")
       .notNull()
-      .references(() => organizations.id),
+      .references(() => organizations.id, { onDelete: "cascade" }),
     id: text("id")
       .notNull()
       .$defaultFn(() => genId("progress")),
@@ -50,7 +50,7 @@ export const progressRecords = pgTable(
     orgUserFk: foreignKey({
       columns: [t.orgId, t.orgUserId],
       foreignColumns: [orgUsers.orgId, orgUsers.id],
-    }),
+    }).onDelete("cascade"),
   }),
 );
 

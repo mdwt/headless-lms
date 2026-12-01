@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull } from "drizzle-orm";
 import type { DbExecutor } from "../../client.js";
 import type {
   Comment,
@@ -81,10 +81,11 @@ export async function commenterIds(
           ? eq(comments.postId, target.postId)
           : eq(comments.activityId, target.activityId),
         eq(comments.status, "published"),
+        isNotNull(comments.orgUserId),
       ),
     )
     .orderBy(asc(comments.orgUserId));
-  return rows.map((row) => row.orgUserId);
+  return rows.flatMap((row) => (row.orgUserId ? [row.orgUserId] : []));
 }
 
 export async function updateComment(

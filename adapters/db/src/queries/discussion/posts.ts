@@ -56,8 +56,8 @@ type PostRecord = Counted & {
   community_id: string;
   space_id: string;
   space_name: string;
-  org_user_id: string;
-  author: PersonBadgeRecord;
+  org_user_id: string | null;
+  author: PersonBadgeRecord | null;
   topic_id: string | null;
   title: string;
   body: string;
@@ -204,7 +204,7 @@ async function toPost(
     spaceId: row.space_id,
     space: { id: row.space_id, name: row.space_name },
     orgUserId: row.org_user_id,
-    author: toAuthor(orgId, row.author, ports.fileUrls),
+    author: row.author ? toAuthor(orgId, row.author, ports.fileUrls) : null,
     topicId: row.topic_id,
     title: row.title,
     body: row.body,

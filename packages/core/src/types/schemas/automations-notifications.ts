@@ -84,7 +84,7 @@ export const notificationListItemSchema = z
       ),
     actor: notificationActorSchema
       .nullable()
-      .describe('Who acted. Null when no one did, or the person was deleted'),
+      .describe('Who acted. Null when no one did, or the person was removed from the organization.'),
     subject: notificationItemSchema
       .nullable()
       .describe(

@@ -75,7 +75,7 @@ export interface NotificationReads extends Omit<CommunityMailReads, 'recentMessa
   message(
     orgId: string,
     messageId: string,
-  ): Promise<{ orgUserId: string; chatId: string; body: string } | null>;
+  ): Promise<{ orgUserId: string | null; chatId: string; body: string } | null>;
   postsPublished(
     orgId: string,
     communityId: string,
@@ -97,7 +97,7 @@ export interface NotificationReads extends Omit<CommunityMailReads, 'recentMessa
     orgUserId: string,
   ): Promise<{
     count: number;
-    latest: { messageId: string; senderOrgUserId: string; body: string } | null;
+    latest: { messageId: string; senderOrgUserId: string | null; body: string } | null;
   }>;
 }
 

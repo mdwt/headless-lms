@@ -38,7 +38,7 @@ export interface ChatsQueryPorts {
 
 interface LastMessageRecord {
   id: string;
-  orgUserId: string;
+  orgUserId: string | null;
   body: string;
   createdAt: string;
   deletedAt: string | null;
@@ -271,7 +271,7 @@ type MessageRecord = Counted & {
   id: string;
   community_id: string;
   chat_id: string;
-  org_user_id: string;
+  org_user_id: string | null;
   body: string;
   reply_to_id: string | null;
   client_id: string | null;
@@ -279,7 +279,7 @@ type MessageRecord = Counted & {
   deleted_at: Date | string | null;
   created_at: Date | string;
   updated_at: Date | string;
-  sender: PersonBadgeRecord;
+  sender: PersonBadgeRecord | null;
   attachments: AttachmentRecord[];
   reactions: ReactionCounts;
   viewer_reaction: string | null;
@@ -436,7 +436,7 @@ async function readMessages(
       deletedAt: toDate(row.deleted_at),
       createdAt: toDate(row.created_at),
       updatedAt: toDate(row.updated_at),
-      sender: toAuthor(orgId, row.sender, ports.fileUrls),
+      sender: row.sender ? toAuthor(orgId, row.sender, ports.fileUrls) : null,
       attachments: row.attachments.flatMap((file) => {
         const url = links.get(file.key);
         return url === undefined ? [] : [{ assetId: file.assetId, url }];

@@ -204,6 +204,13 @@
       "when": 1796120470793,
       "tag": "0028_drop_content_access",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796123475514,
+      "tag": "0029_cascade_foreign_keys",
+      "breakpoints": true
     }
   ]
 }

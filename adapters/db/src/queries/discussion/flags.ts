@@ -42,7 +42,7 @@ type FlagRecord = Counted & {
   item_id: string;
   body: string;
   item_created_at: Date | string;
-  author: PersonBadgeRecord;
+  author: PersonBadgeRecord | null;
 } & (
     | {
         type: "post";
@@ -84,7 +84,7 @@ async function toFlag(
   const item = {
     id: row.item_id,
     body: row.body,
-    author: toAuthor(orgId, row.author, ports.fileUrls),
+    author: row.author ? toAuthor(orgId, row.author, ports.fileUrls) : null,
     createdAt: toDate(row.item_created_at),
   };
   switch (row.type) {

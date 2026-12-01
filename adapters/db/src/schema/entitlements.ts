@@ -20,7 +20,7 @@ export const entitlements = pgTable(
   {
     orgId: text("org_id")
       .notNull()
-      .references(() => organizations.id),
+      .references(() => organizations.id, { onDelete: "cascade" }),
     id: text("id")
       .notNull()
       .$defaultFn(() => genId("entitlement")),
@@ -79,7 +79,7 @@ export const spaceMembers = pgTable(
   {
     orgId: text("org_id")
       .notNull()
-      .references(() => organizations.id),
+      .references(() => organizations.id, { onDelete: "cascade" }),
     id: text("id")
       .notNull()
       .$defaultFn(() => genId("spaceMember")),
@@ -121,7 +121,7 @@ export const entitlementExpiryNotices = pgTable(
   {
     orgId: text("org_id")
       .notNull()
-      .references(() => organizations.id),
+      .references(() => organizations.id, { onDelete: "cascade" }),
     entitlementId: text("entitlement_id").notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     notifiedAt: timestamp("notified_at", { withTimezone: true }).notNull().defaultNow(),
@@ -140,7 +140,7 @@ export const entitlementEndingSoonNotices = pgTable(
   {
     orgId: text("org_id")
       .notNull()
-      .references(() => organizations.id),
+      .references(() => organizations.id, { onDelete: "cascade" }),
     entitlementId: text("entitlement_id").notNull(),
     communityId: text("community_id").notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),

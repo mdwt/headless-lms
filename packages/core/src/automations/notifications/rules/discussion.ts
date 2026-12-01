@@ -165,7 +165,7 @@ async function commentLists(
     postId: string | null;
     activityId: string | null;
     parentId: string | null;
-    orgUserId: string;
+    orgUserId: string | null;
     body: string;
     mentionedOrgUserIds: string[];
   },
@@ -286,7 +286,11 @@ const postPublished: RecipientRule = async (event, reads) => {
       authorName,
       excerpt: text,
     },
-    audience: { reason: 'space_member', spaceId: post.spaceId, exclude },
+    audience: {
+      reason: 'space_member',
+      spaceId: post.spaceId,
+      exclude: exclude.filter((id): id is string => id !== null),
+    },
   });
   return lists;
 };
@@ -298,7 +302,7 @@ async function awaitingReview(
     id: string;
     communityId: string;
     spaceId: string;
-    orgUserId: string;
+    orgUserId: string | null;
     title: string;
     status: string;
   },
@@ -665,7 +669,7 @@ function chatPending(event: DomainEvent, status: string): boolean {
 async function chatMentions(
   event: DomainEvent,
   reads: NotificationReads,
-  message: { id: string; chatId: string; orgUserId: string; body: string },
+  message: { id: string; chatId: string; orgUserId: string | null; body: string },
   mentioned: string[],
 ): Promise<RecipientList[]> {
   const orgId = event.orgId;

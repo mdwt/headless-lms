@@ -46,14 +46,14 @@ export interface CommunityMailReads {
     orgId: string,
     item: { contentId: string } | { bundleId: string },
   ): Promise<{ title: string; type: string } | null>;
-  displayName(orgId: string, orgUserId: string): Promise<string>;
+  displayName(orgId: string, orgUserId: string | null): Promise<string>;
   postText(body: string): string;
   followerIds(orgId: string, postId: string): Promise<string[]>;
   comment(
     orgId: string,
     commentId: string,
   ): Promise<{
-    orgUserId: string;
+    orgUserId: string | null;
     postId: string | null;
     activityId: string | null;
     parentId: string | null;
@@ -66,7 +66,7 @@ export interface CommunityMailReads {
     title: string;
     body: string;
     spaceId: string;
-    orgUserId: string;
+    orgUserId: string | null;
     communityId: string;
   } | null>;
   chat(

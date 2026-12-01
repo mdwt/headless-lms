@@ -45,7 +45,7 @@ type CommentRecord = {
   body: string | null;
   activity: CommentActivity | null;
   post: CommentPost | null;
-  author: PersonBadgeRecord;
+  author: PersonBadgeRecord | null;
   author_email: string | null;
   remover: PersonBadgeRecord | null;
   reactions: ReactionCounts;
@@ -166,7 +166,7 @@ function shaped(ports: CommentsQueryPorts, scope: CommentsScope) {
         'id', l.post_id, 'title', l.post_title,
         'spaceId', l.space_id, 'communityId', l.community_id
       ) end as post,
-      to_jsonb(author) as author,
+      case when author.id is not null then to_jsonb(author) end as author,
       writer.email as author_email,
       case when remover.id is not null then to_jsonb(remover) end as remover,
       coalesce(reacted.counts, '{}'::jsonb) as reactions,
@@ -222,7 +222,7 @@ function toView(ports: CommentsQueryPorts, orgId: string, row: CommentRecord): C
     parentId: row.parent_id,
     activity: row.activity,
     post: row.post,
-    author: toAuthor(orgId, row.author, ports.fileUrls),
+    author: row.author ? toAuthor(orgId, row.author, ports.fileUrls) : null,
     authorEmail: row.author_email,
     body: row.body,
     status: row.status,

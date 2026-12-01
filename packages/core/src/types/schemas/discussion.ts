@@ -34,7 +34,7 @@ export const commentSchema = z
     postId: idSchema.nullable(),
     communityId: idSchema.nullable(),
     parentId: idSchema.nullable(),
-    orgUserId: idSchema,
+    orgUserId: idSchema.nullable(),
     body: z.string(),
     status: commentStatusSchema,
     removedBy: idSchema.nullable(),
@@ -191,9 +191,11 @@ export const commentViewSchema = z
       .describe(
         'The post the comment is on, with its space and community. Null for a comment on an activity.',
       ),
-    author: commentAuthorSchema.describe(
-      "The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.",
-    ),
+    author: commentAuthorSchema
+      .nullable()
+      .describe(
+        "The person who wrote it. `team` and `roleName` are their badge on the comment's course or community. Null when the person was removed from the organization.",
+      ),
     authorEmail: emailSchema
       .nullable()
       .describe(
@@ -323,7 +325,7 @@ export const postSchema = z
     id: idSchema,
     communityId: idSchema,
     spaceId: idSchema,
-    orgUserId: idSchema,
+    orgUserId: idSchema.nullable(),
     topicId: idSchema.nullable(),
     title: z.string(),
     body: z.string(),
@@ -371,10 +373,16 @@ export const postListItemSchema = z
     communityId: idSchema,
     spaceId: idSchema,
     space: postSpaceRefSchema.describe('The space the post is in.'),
-    orgUserId: idSchema.describe('The org user id of the author.'),
-    author: commentAuthorSchema.describe(
-      'The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.',
-    ),
+    orgUserId: idSchema
+      .nullable()
+      .describe(
+        'The org user id of the author. Null when the person was removed from the organization.',
+      ),
+    author: commentAuthorSchema
+      .nullable()
+      .describe(
+        'The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo. Null when the person was removed from the organization.',
+      ),
     topicId: idSchema
       .nullable()
       .describe("One of the space's topics. Null when the post is under no topic."),
@@ -575,7 +583,7 @@ export const messageSchema = z
     id: idSchema,
     communityId: idSchema,
     chatId: idSchema,
-    orgUserId: idSchema,
+    orgUserId: idSchema.nullable(),
     body: z.string(),
     replyToId: idSchema.nullable(),
     clientId: z.uuid().nullable(),
@@ -604,7 +612,11 @@ export const messageListItemSchema = z
     id: idSchema,
     communityId: idSchema.describe('The community the chat is in.'),
     chatId: idSchema,
-    orgUserId: idSchema.describe('The org user id of the sender.'),
+    orgUserId: idSchema
+      .nullable()
+      .describe(
+        'The org user id of the sender. Null when the person was removed from the organization.',
+      ),
     body: z
       .string()
       .describe(
@@ -629,9 +641,11 @@ export const messageListItemSchema = z
       .describe('When it was deleted. Null for a message that is up.'),
     createdAt: z.coerce.date().describe('When it was sent.'),
     updatedAt: z.coerce.date().describe('When it last changed: sent, edited or deleted.'),
-    sender: commentAuthorSchema.describe(
-      'The sender: name, profile photo and, when they are team in the community, the name of their role there.',
-    ),
+    sender: commentAuthorSchema
+      .nullable()
+      .describe(
+        'The sender: name, profile photo and, when they are team in the community, the name of their role there. Null when the person was removed from the organization.',
+      ),
     attachments: z
       .array(messageFileSchema)
       .describe(
@@ -682,7 +696,11 @@ export type ChatUnreadSummary = z.output<typeof chatUnreadSummarySchema>;
 export const chatLastMessageSchema = z
   .object({
     id: idSchema,
-    orgUserId: idSchema.describe('The org user id of the sender.'),
+    orgUserId: idSchema
+      .nullable()
+      .describe(
+        'The org user id of the sender. Null when the person was removed from the organization.',
+      ),
     body: z
       .string()
       .describe(
@@ -909,9 +927,11 @@ export type FlagItemType = z.infer<typeof flagItemTypeSchema>;
 
 const flagFields = flagViewSchema.shape;
 
-const flaggedItemAuthor = commentAuthorSchema.describe(
-  'The person who wrote the flagged item, with the badge of their role on the community.',
-);
+const flaggedItemAuthor = commentAuthorSchema
+  .nullable()
+  .describe(
+    'The person who wrote the flagged item, with the badge of their role on the community. Null when the person was removed from the organization.',
+  );
 
 export const postFlagListItemSchema = z
   .object({

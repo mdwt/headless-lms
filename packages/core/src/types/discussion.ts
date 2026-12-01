@@ -83,7 +83,7 @@ export interface Comment {
   readonly postId: string | null;
   readonly communityId: string | null;
   readonly parentId: string | null;
-  readonly orgUserId: string;
+  readonly orgUserId: string | null;
   body: string;
   status: CommentStatus;
   removedBy: string | null;

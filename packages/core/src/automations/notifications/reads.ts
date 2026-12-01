@@ -145,6 +145,9 @@ export function communityMailReads(deps: CommunityMailDeps): {
       return found && { title: found.title, type: found.type };
     },
     async displayName(orgId, orgUserId) {
+      if (orgUserId === null) {
+        return UNNAMED_MEMBER;
+      }
       return (await deps.texts.displayNames(orgId, [orgUserId]))[orgUserId] ?? UNNAMED_MEMBER;
     },
     postText: (body) => deps.bodies.parse(body).text,
@@ -269,14 +272,18 @@ export function notificationReads(deps: NotificationReadsDeps): NotificationRead
     async postsPublished(orgId, communityId, from, to) {
       const posts = await deps.posts.publishedBetween(orgId, communityId, from, to);
       const [authorNames, spaceNames] = await Promise.all([
-        deps.texts.displayNames(orgId, [...new Set(posts.map((post) => post.orgUserId))]),
+        deps.texts.displayNames(orgId, [
+          ...new Set(posts.flatMap((post) => (post.orgUserId ? [post.orgUserId] : []))),
+        ]),
         deps.texts.spaceNames(orgId, [...new Set(posts.map((post) => post.spaceId))]),
       ]);
       return posts.map((post) => ({
         postId: post.postId,
         spaceId: post.spaceId,
         title: post.title,
-        authorName: authorNames[post.orgUserId] ?? UNNAMED_MEMBER,
+        authorName: post.orgUserId
+          ? (authorNames[post.orgUserId] ?? UNNAMED_MEMBER)
+          : UNNAMED_MEMBER,
         spaceName: spaceNames[post.spaceId] ?? '',
         commentCount: post.commentCount,
       }));

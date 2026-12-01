@@ -364,6 +364,45 @@ describe('AssetsService', () => {
     await expect(svc.remove('asset_used', uploader('ou_2'))).rejects.toThrow(ForbiddenError);
   });
 
+  it('refuses removing a file a reader reports in use, though no key refuses it', async () => {
+    const { repo, assets } = fakeRepo();
+    const { uow } = fakeUow(repo);
+    const storage = fakeStorage();
+    const photo = { assetsInUse: vi.fn(async (_o: string, ids: string[]) => ids) };
+    const svc = new AssetsServiceImpl({
+      storage,
+      repo,
+      uow,
+      content: () => ({ contentTypeOf: async () => null }),
+      usage: () => [photo],
+      memberImageMaxBytes: 1000,
+      memberFileMaxBytes: 4000,
+    });
+    const now = new Date();
+    assets.push({
+      orgId: 'org-1',
+      id: 'asset_photo',
+      key: 'org/org-1/image/asset_photo/me.png',
+      kind: 'image',
+      source: 'member',
+      filename: 'me.png',
+      contentType: 'image/png',
+      size: 10,
+      status: 'ready',
+      uploadedBy: 'ou_1',
+      contentId: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await expect(svc.remove('asset_photo', uploader('ou_1'))).rejects.toThrow(
+      'This file is still in use',
+    );
+    expect(photo.assetsInUse).toHaveBeenCalledWith('org-1', ['asset_photo']);
+    expect(await repo.findById('org-1', 'asset_photo')).not.toBeNull();
+    expect(storage.remove).not.toHaveBeenCalled();
+  });
+
   it('lets the uploader remove their own unreferenced upload', async () => {
     const { svc, repo, storage } = service();
     const ticket = await svc.requestUpload(

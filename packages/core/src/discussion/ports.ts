@@ -376,7 +376,7 @@ export interface PublishedPost {
   postId: string;
   spaceId: string;
   title: string;
-  orgUserId: string;
+  orgUserId: string | null;
   commentCount: number;
 }
 
@@ -487,7 +487,7 @@ export interface ChatLiveViews {
 
 export interface ChatUnread {
   count: number;
-  latest: { messageId: string; senderOrgUserId: string; body: string } | null;
+  latest: { messageId: string; senderOrgUserId: string | null; body: string } | null;
 }
 
 export interface MessageReactions {

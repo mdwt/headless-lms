@@ -348,6 +348,9 @@ export class AssetsServiceImpl implements AssetsService {
     if (!own) {
       actor.permissions.require('media:delete');
     }
+    if (asset && (await this.inUse(orgId, asset.id))) {
+      throw new ConflictError('This file is still in use');
+    }
     if (!asset || !(await this.discard(orgId, asset))) {
       throw new NotFoundError('Asset', id);
     }
@@ -419,6 +422,13 @@ export class AssetsServiceImpl implements AssetsService {
       });
     }
     return removed + stray + orphans.length;
+  }
+
+  private async inUse(orgId: string, assetId: string): Promise<boolean> {
+    const used = await Promise.all(
+      this.usage().map((reader) => reader.assetsInUse(orgId, [assetId])),
+    );
+    return used.some((ids) => ids.includes(assetId));
   }
 
   private async unreferencedMemberUploads(orgId: string, before: Date): Promise<Asset[]> {
