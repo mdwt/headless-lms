@@ -5094,11 +5094,11 @@
                         "invited",
                         "active"
                       ],
-                      "description": "`invited` until the person accepts their invite, `active` from then on."
+                      "description": "`invited` until the person accepts an invite, `active` from then on. An invited person whose invite was cancelled stays `invited`, with `invitedAt` null, while they hold a grant or a role on a content item; they can join only on a new invite."
                     },
                     "joinedAt": {
                       "nullable": true,
-                      "description": "When the person joined the organization. Null for an invited person.",
+                      "description": "When the person became active in the organization: when they accepted their invite, or when they were added already active. Null for an invited person.",
                       "type": "string",
                       "format": "date-time"
                     },
@@ -16966,7 +16966,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "Requires `communities:write` on the community (403 otherwise). Removes the link; the linked content itself is untouched, and a link the space does not have changes nothing. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 404 when the space is not in the community.",
+        "description": "Requires `communities:write` on the community (403 otherwise). Removes the link; the linked content itself is untouched. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 404 when the space is not in the community or has no such link.",
         "parameters": [
           {
             "schema": {
@@ -28967,7 +28967,7 @@
         "tags": [
           "Events"
         ],
-        "description": "Requires `events:write` on the event (403 otherwise). Sets the name the file shows under in this event; null shows the filename. The library file keeps its name, and a file that is not attached changes nothing. Returns the event as `getEvent` does. 404 when the event does not exist.",
+        "description": "Requires `events:write` on the event (403 otherwise). Sets the name the file shows under in this event; null shows the filename. The library file keeps its name. Returns the event as `getEvent` does. 404 when the event does not exist or the file is not attached to it.",
         "requestBody": {
           "required": true,
           "content": {
@@ -29533,7 +29533,7 @@
         "tags": [
           "Events"
         ],
-        "description": "Requires `events:write` on the event (403 otherwise). Takes the file off the event; the library file itself stays, and a file that is not attached changes nothing. Returns the event as `getEvent` does. 404 when the event does not exist.",
+        "description": "Requires `events:write` on the event (403 otherwise). Takes the file off the event; the library file itself stays. Returns the event as `getEvent` does. 404 when the event does not exist or the file is not attached to it.",
         "parameters": [
           {
             "schema": {

@@ -4202,7 +4202,7 @@ export class Communities {
   /**
    * Remove a link from a space
    *
-   * Requires `communities:write` on the community (403 otherwise). Removes the link; the linked content itself is untouched, and a link the space does not have changes nothing. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 404 when the space is not in the community.
+   * Requires `communities:write` on the community (403 otherwise). Removes the link; the linked content itself is untouched. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 404 when the space is not in the community or has no such link.
    */
   public static removeSpaceLink<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5251,7 +5251,7 @@ export class Events {
   /**
    * Remove a file from an event
    *
-   * Requires `events:write` on the event (403 otherwise). Takes the file off the event; the library file itself stays, and a file that is not attached changes nothing. Returns the event as `getEvent` does. 404 when the event does not exist.
+   * Requires `events:write` on the event (403 otherwise). Takes the file off the event; the library file itself stays. Returns the event as `getEvent` does. 404 when the event does not exist or the file is not attached to it.
    */
   public static removeEventAsset<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5287,7 +5287,7 @@ export class Events {
   /**
    * Set a file's display name within an event
    *
-   * Requires `events:write` on the event (403 otherwise). Sets the name the file shows under in this event; null shows the filename. The library file keeps its name, and a file that is not attached changes nothing. Returns the event as `getEvent` does. 404 when the event does not exist.
+   * Requires `events:write` on the event (403 otherwise). Sets the name the file shows under in this event; null shows the filename. The library file keeps its name. Returns the event as `getEvent` does. 404 when the event does not exist or the file is not attached to it.
    */
   public static renameEventAsset<ThrowOnError extends boolean = false>(
     parameters: {

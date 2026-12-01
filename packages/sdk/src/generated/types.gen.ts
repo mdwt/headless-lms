@@ -2353,11 +2353,11 @@ export type CreateInviteResponses = {
      */
     image: string | null;
     /**
-     * `invited` until the person accepts their invite, `active` from then on.
+     * `invited` until the person accepts an invite, `active` from then on. An invited person whose invite was cancelled stays `invited`, with `invitedAt` null, while they hold a grant or a role on a content item; they can join only on a new invite.
      */
     status: "invited" | "active";
     /**
-     * When the person joined the organization. Null for an invited person.
+     * When the person became active in the organization: when they accepted their invite, or when they were added already active. Null for an invited person.
      */
     joinedAt: string | null;
     /**
