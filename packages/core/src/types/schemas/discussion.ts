@@ -47,16 +47,42 @@ export type CommentInput = z.input<typeof commentSchema>;
 
 export const commentAuthorSchema = z
   .object({
-    id: idSchema,
-    firstName: z.string().nullable(),
-    lastName: z.string().nullable(),
-    displayName: z.string().nullable(),
-    headline: z.string().nullable(),
-    image: z.string().nullable(),
-    imageAssetId: idSchema.nullable(),
-    imageUrl: z.string().nullable(),
-    team: z.boolean(),
-    roleName: z.string().nullable(),
+    id: idSchema.describe('The org user id: the person in this organization.'),
+    firstName: z.string().nullable().describe('Null for an invited person and when not set.'),
+    lastName: z.string().nullable().describe('Null for an invited person and when not set.'),
+    displayName: z
+      .string()
+      .nullable()
+      .describe(
+        'The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.',
+      ),
+    headline: z
+      .string()
+      .nullable()
+      .describe('The headline on their profile. Null for an invited person and when not set.'),
+    image: z.string().nullable().describe('The same value as `imageUrl`.'),
+    imageAssetId: idSchema
+      .nullable()
+      .describe(
+        'The asset of the profile photo the person set in this organization. Null without one.',
+      ),
+    imageUrl: z
+      .string()
+      .nullable()
+      .describe(
+        'The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.',
+      ),
+    team: z
+      .boolean()
+      .describe(
+        'Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.',
+      ),
+    roleName: z
+      .string()
+      .nullable()
+      .describe(
+        'The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.',
+      ),
   })
   .strict();
 export type CommentAuthor = z.infer<typeof commentAuthorSchema>;
@@ -200,7 +226,10 @@ export type Subscription = z.output<typeof subscriptionSchema>;
 export const subscriptionViewSchema = z
   .object({
     state: subscriptionStateSchema,
-    mutedUntil: z.coerce.date().nullable(),
+    mutedUntil: z.coerce
+      .date()
+      .nullable()
+      .describe('When a mute ends. Null for a mute without an end, and when following.'),
   })
   .strict();
 export type SubscriptionView = z.output<typeof subscriptionViewSchema>;
@@ -419,7 +448,7 @@ export const messageListItemSchema = z
       .nullable()
       .describe('When it was deleted. Null for a message that is up.'),
     createdAt: z.coerce.date().describe('When it was sent.'),
-    updatedAt: z.coerce.date(),
+    updatedAt: z.coerce.date().describe('When it last changed: sent, edited or deleted.'),
     sender: commentAuthorSchema.describe(
       'The sender: name, profile photo and, when they are team in the community, the name of their role there.',
     ),
@@ -437,7 +466,7 @@ export const messageListItemSchema = z
     mentions: z
       .array(mentionViewSchema)
       .describe(
-        'The participants the body mentions, each with the name to show for their token, ordered by org user id. Empty for a deleted message.',
+        'The participants the body mentions, each with the name to show for their token, in the order they were first mentioned. Empty for a deleted message.',
       ),
   })
   .strict();
