@@ -1,4 +1,4 @@
-import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { ActionInvocationError } from '@headless-lms/core/integrations';
 import { isResponseSerializationError } from 'fastify-type-provider-zod';
 import { classifyError } from '../errors.js';
@@ -70,4 +70,25 @@ export function notFoundHandler(request: FastifyRequest, reply: FastifyReply) {
   return reply
     .status(404)
     .send({ error: 'not_found', message: `No route for ${request.method} ${request.url}` });
+}
+
+const FRAMEWORK_REFUSALS: Record<string, string> = {
+  FST_ERR_BAD_URL: 'The path is not a valid URL',
+  FST_ERR_MAX_PARAM_LENGTH: 'A path parameter is longer than 100 characters',
+};
+
+export function frameworkErrorHandler(
+  error: FastifyError,
+  request: FastifyRequest,
+  reply: FastifyReply,
+) {
+  const message = FRAMEWORK_REFUSALS[error.code] ?? 'The request could not be processed';
+  request.log.info(
+    { status: 400, error: 'bad_request', message, cause: error.code },
+    `${request.method} unmatched route refused`,
+  );
+  return reply
+    .header('x-request-id', request.id)
+    .status(400)
+    .send({ error: 'bad_request', message });
 }

@@ -11259,7 +11259,7 @@ export type GetEventCalendarError = GetEventCalendarErrors[keyof GetEventCalenda
 
 export type GetEventCalendarResponses = {
   /**
-   * `text/calendar`, one VEVENT
+   * An iCalendar file with one VEVENT
    */
   200: string;
 };
@@ -18868,6 +18868,14 @@ export type CreateModuleErrors = {
   /**
    * Default Response
    */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
   500: {
     error: string;
     message?: string;
@@ -19801,9 +19809,11 @@ export type ReorderActivitiesResponse =
 export type CreateActivityData = {
   body: {
     /**
-     * The whole settings of the activity: free-form JSON holding its title, content, completion rule and `published` (false makes it a draft). Leaving it out stores null.
+     * The whole settings of the activity: a free-form JSON object holding its title, content, completion rule and `published` (false makes it a draft). Leaving it out, or null, stores null.
      */
-    settings?: JsonValueInput;
+    settings?: {
+      [key: string]: JsonValueInput;
+    } | null;
     /**
      * The ready library files the activity uses, in order. Leaving it out records none.
      */
@@ -22744,7 +22754,7 @@ export type ListCourseLearnersResponses = {
        */
       completedActivities: number;
       /**
-       * 0 to 100: completed published activities over the total. 0 for a course with none.
+       * 0 to 100: completed published activities over the total, rounded. 0 for a course with none.
        */
       progress: number;
       /**

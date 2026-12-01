@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { assetKindSchema } from './assets.js';
 import { activityCommentsRuleSchema, commentSettingsSchema } from './discussion.js';
-import { idSchema, jsonValueSchema } from './shared.js';
+import { idSchema, jsonRecordSchema, jsonValueSchema } from './shared.js';
 
 export const contentTypeSchema = z.enum(['course', 'download', 'community', 'event']);
 export type ContentType = z.infer<typeof contentTypeSchema>;
@@ -310,7 +310,7 @@ export type ActivityAssetInput = z.input<typeof activityAssetSchema>;
 
 export const saveActivityInputSchema = z
   .object({
-    settings: jsonValueSchema.optional(),
+    settings: jsonRecordSchema.nullable().optional(),
     assetIds: z.array(idSchema).optional(),
   })
   .strict();
