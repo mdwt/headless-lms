@@ -1,5 +1,4 @@
 import { sql, type SQL } from "drizzle-orm";
-import { CONTENT_SETTINGS_NAMESPACE } from "@headless-lms/core/content";
 import {
   MENTION_PATTERN,
   notificationExcerpt,
@@ -19,21 +18,11 @@ import type {
   Reason,
   Scope,
 } from "@headless-lms/core/types";
-import {
-  communityMember,
-  covers,
-  grantIsActive,
-  holdsActiveGrant,
-  opensSpace,
-  viewerStanding,
-  type Standing,
-} from "../access.js";
+import { communityMember, covers, viewerStanding, type Standing } from "../access.js";
 import { notificationFilter } from "../../sql/notification-filter.js";
 import type { AutomationsQueryPorts } from "../automations.js";
 import type { QueryDb } from "../db.js";
-import { postVisible } from "../discussion/post-visible.js";
-import { eventSeen, eventTypeOf } from "../event-sight.js";
-import { grantOpensLesson } from "../lessons.js";
+import { postStatusShown } from "../discussion/post-visible.js";
 import { personBadge } from "../organizations/sql.js";
 import { toDate } from "../../sql/values.js";
 import { pagedSelect, type Counted, type PageRequest } from "../page.js";
@@ -106,10 +95,6 @@ function activityTitle(activity: SQL): SQL<string> {
     then ${activity}.settings ->> 'title' else '' end`;
 }
 
-function postShown(v: Viewer, post: SQL): SQL {
-  return postVisible(v.standing, post);
-}
-
 function chatTitle(v: Viewer, chatId: SQL): SQL<string | null> {
   const name = personBadge(v.ports.roles.defaults, v.org, sql`ct_part.org_user_id`, sql`null`);
   return sql<string | null>`(
@@ -127,7 +112,6 @@ function chatTitle(v: Viewer, chatId: SQL): SQL<string | null> {
       and ct_part.left_at is null
     left join lateral ${name} ct_name on true
     where ct_chat.org_id = ${v.org} and ct_chat.id = ${chatId}
-    having bool_or(ct_part.org_user_id = ${v.viewer})
   )`;
 }
 
@@ -146,7 +130,6 @@ function mentionNames(v: Viewer, body: SQL): SQL<Record<string, string>> {
 
 function itemOf(v: Viewer, type: SQL, id: SQL): SQL {
   const { org, viewer, scope } = v;
-  const grantOpens = (contentId: SQL) => holdsActiveGrant(org, viewer, contentId);
   return sql`(
     select it_found.title, it_found.body,
       case when it_found.body is null then null
@@ -155,71 +138,35 @@ function itemOf(v: Viewer, type: SQL, id: SQL): SQL {
       select it_course.title, null::text as body
       from courses it_course
       where ${type} = 'course' and it_course.org_id = ${org} and it_course.id = ${id}
-        and (
-          ${covers(scope.courses.reads, sql`it_course.id`)}
-          or (it_course.status = 'published' and ${grantOpens(sql`it_course.id`)})
-        )
       union all
       select ${activityTitle(sql`it_activity`)}, null
       from activities it_activity
-      left join courses it_held
-        on it_held.org_id = it_activity.org_id and it_held.id = it_activity.course_id
       where ${type} = 'activity' and it_activity.org_id = ${org} and it_activity.id = ${id}
-        and (
-          ${covers(scope.courses.reads, sql`it_activity.course_id`)}
-          or ${grantOpensLesson(org, viewer, sql`it_held`, sql`it_activity`)}
-        )
       union all
       select it_download.title, null
       from downloads it_download
       where ${type} = 'download' and it_download.org_id = ${org} and it_download.id = ${id}
-        and (
-          ${covers(scope.downloads, sql`it_download.id`)}
-          or (it_download.status = 'published' and ${grantOpens(sql`it_download.id`)})
-        )
       union all
       select it_event.title, null
       from events it_event
-      left join settings it_event_settings
-        on it_event_settings.org_id = it_event.org_id
-        and it_event_settings.namespace = ${CONTENT_SETTINGS_NAMESPACE}
-        and it_event_settings.scope_id = it_event.id
       where ${type} = 'event' and it_event.org_id = ${org} and it_event.id = ${id}
-        and ${eventSeen(
-          sql`it_event.status`,
-          eventTypeOf(sql`it_event_settings`),
-          covers(scope.events, sql`it_event.id`),
-          grantOpens(sql`it_event.id`),
-        )}
       union all
       select it_bundle.name, null
       from bundles it_bundle
       where ${type} = 'bundle' and it_bundle.org_id = ${org} and it_bundle.id = ${id}
-        and (
-          ${scope.bundles ? sql`true` : sql`false`}
-          or exists (
-            select 1 from entitlements it_bundle_grant
-            where it_bundle_grant.org_id = it_bundle.org_id
-              and it_bundle_grant.org_user_id = ${viewer}
-              and it_bundle_grant.bundle_id = it_bundle.id
-              and ${grantIsActive(sql`it_bundle_grant`)}
-          )
-        )
       union all
       select it_community.title, null
       from communities it_community
       where ${type} = 'community' and it_community.org_id = ${org} and it_community.id = ${id}
-        and ${communityMember(v.standing, sql`it_community.id`)}
       union all
       select it_space.name, null
       from spaces it_space
       where ${type} = 'space' and it_space.org_id = ${org} and it_space.id = ${id}
-        and ${opensSpace(v.standing, sql`it_space.id`)}
       union all
       select it_post.title, null
       from posts it_post
       where ${type} = 'post' and it_post.org_id = ${org} and it_post.id = ${id}
-        and ${postShown(v, sql`it_post`)}
+        and ${postStatusShown(v.standing, sql`it_post`)}
       union all
       select coalesce(it_on_post.title, ${activityTitle(sql`it_lesson`)}), it_comment.body
       from comments it_comment
@@ -227,14 +174,11 @@ function itemOf(v: Viewer, type: SQL, id: SQL): SQL {
         on it_comment.post_id is not null
         and it_on_post.org_id = it_comment.org_id
         and it_on_post.id = it_comment.post_id
-        and ${postShown(v, sql`it_on_post`)}
+        and ${postStatusShown(v.standing, sql`it_on_post`)}
       left join activities it_lesson
         on it_comment.post_id is null
         and it_lesson.org_id = it_comment.org_id
         and it_lesson.id = it_comment.activity_id
-      left join courses it_lesson_course
-        on it_lesson_course.org_id = it_lesson.org_id
-        and it_lesson_course.id = it_lesson.course_id
       where ${type} = 'comment' and it_comment.org_id = ${org} and it_comment.id = ${id}
         and (
           it_comment.status = 'published'
@@ -249,16 +193,7 @@ function itemOf(v: Viewer, type: SQL, id: SQL): SQL {
           )
           or (it_comment.org_user_id = ${viewer} and it_comment.status = 'pending')
         )
-        and (
-          it_on_post.id is not null
-          or (
-            it_lesson.id is not null
-            and (
-              ${covers(scope.courses.reads, sql`it_lesson.course_id`)}
-              or ${grantOpensLesson(org, viewer, sql`it_lesson_course`, sql`it_lesson`)}
-            )
-          )
-        )
+        and (it_on_post.id is not null or it_lesson.id is not null)
       union all
       select it_message_chat.title, it_message.body
       from messages it_message

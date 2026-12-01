@@ -295,19 +295,19 @@ describe.skipIf(!url)("assets queries on Postgres", () => {
       expect((await names({ sort: "-createdAt" }))[0]).toBe("workbook.pdf");
     });
 
-    it("lists member uploads on request, with a link only on the caller's own", async () => {
+    it("lists member uploads on request, each ready one with a link to show it, none to download it", async () => {
       const page = await list({ source: "member" });
 
       expect(page.rows.map((row) => row.filename)).toEqual(["notes.pdf", "essay.pdf", "emma.png"]);
-      expect(page.rows.every((row) => row.url === null && row.downloadUrl === null)).toBe(true);
-
-      const asUploader = await list({ source: "member" }, { ...asSarah, viewerId: james });
-      expect(asUploader.rows.map((row) => row.url)).toEqual([
+      expect(page.rows.map((row) => row.url)).toEqual([
         `https://storage.test/org/${org}/document/${files.jamesNotes}/notes.pdf`,
         null,
-        null,
+        `https://storage.test/org/${org}/image/${files.emmaPhoto}/emma.png`,
       ]);
-      expect(asUploader.rows[0]?.downloadUrl).toBeNull();
+      expect(page.rows.every((row) => row.downloadUrl === null)).toBe(true);
+
+      const asUploader = await list({ source: "member" }, { ...asSarah, viewerId: james });
+      expect(asUploader.rows).toEqual(page.rows);
     });
 
     it("shows a caller without the whole library only the files of the items they may write", async () => {
@@ -364,7 +364,7 @@ describe.skipIf(!url)("assets queries on Postgres", () => {
       expect(assetDetailSchema.parse(found)).toEqual(found);
     });
 
-    it("reads a member upload for its uploader with a link, and for staff without one", async () => {
+    it("reads a member upload with its link for its uploader and for staff", async () => {
       const own = await queries.getAsset(files.emmaPhoto, asEmma);
       const staff = await queries.getAsset(files.emmaPhoto, asSarah);
 
@@ -375,7 +375,7 @@ describe.skipIf(!url)("assets queries on Postgres", () => {
         url: `https://storage.test/org/${org}/image/${files.emmaPhoto}/emma.png`,
         downloadUrl: null,
       });
-      expect(staff).toEqual({ ...own, url: null });
+      expect(staff).toEqual(own);
       expect(await queries.getAsset(files.emmaDraft, asEmma)).toMatchObject({
         status: "pending",
         url: null,

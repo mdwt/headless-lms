@@ -49,6 +49,7 @@ type CommentRecord = {
   activity: CommentActivity | null;
   post: CommentPost | null;
   author: PersonBadgeRecord | null;
+  author_email: string | null;
   remover: PersonBadgeRecord | null;
   reactions: ReactionCounts;
   viewer_reaction: string | null;
@@ -170,6 +171,7 @@ function shaped(ports: CommentsQueryPorts, scope: CommentsScope, moderation = fa
         'spaceId', l.space_id, 'communityId', l.community_id
       ) end as post,
       case when author.id is not null then to_jsonb(author) end as author,
+      writer.email as author_email,
       case when remover.id is not null then to_jsonb(remover) end as remover,
       coalesce(reacted.counts, '{}'::jsonb) as reactions,
       reacted.viewer as viewer_reaction,
@@ -177,6 +179,7 @@ function shaped(ports: CommentsQueryPorts, scope: CommentsScope, moderation = fa
       ${moderation ? sql`, coalesce(flagged.open, '[]'::jsonb) as flags` : sql``}`,
     joins: sql`
       left join lateral ${badgeOf(sql`l.org_user_id`)} author on true
+      left join person writer on writer.id = l.org_user_id
       left join lateral ${badgeOf(sql`l.removed_by`)} remover on true
       left join lateral (
         select jsonb_object_agg(tally.emoji, tally.total) as counts,
@@ -227,6 +230,7 @@ function toComment(ports: CommentsQueryPorts, orgId: string, row: CommentRecord)
     activity: row.activity,
     post: row.post,
     author: row.author ? toAuthor(orgId, row.author, ports.fileUrls) : null,
+    authorEmail: row.author_email,
     body: row.body,
     status: row.status,
     removedBy: row.remover ? toAuthor(orgId, row.remover, ports.fileUrls) : null,

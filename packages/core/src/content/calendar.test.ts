@@ -76,8 +76,8 @@ describe('eventCalendar', () => {
     expect(ics).toContain('LOCATION:The Library');
   });
 
-  it('writes no location and no meeting link when the entry has no location', () => {
-    const ics = eventCalendar({ ...ENTRY, location: null }, NOW);
+  it('writes no location and no meeting link when the event has neither a venue nor a meeting', () => {
+    const ics = eventCalendar({ ...ENTRY, location: { venue: null, online: null } }, NOW);
     expect(ics).not.toContain('LOCATION');
     expect(ics).not.toContain('CONFERENCE');
     expect(ics).toContain('SUMMARY:Conversation practice\r\n');

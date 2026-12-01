@@ -349,13 +349,13 @@ describe.skipIf(!url)("event queries on Postgres", () => {
       ]);
     });
 
-    it("shows a member published public events without location and recording, with every setting", async () => {
+    it("shows a member published public events with their location, recording and every setting", async () => {
       const page = await list(member(people.oliver));
 
       expect(titles(page.rows)).toEqual(["Welcome call", "Office hours", "Conversation practice"]);
       expect(page.total).toBe(3);
       for (const row of page.rows) {
-        expect(row).toMatchObject({ location: null, recording: null, attending: false });
+        expect(row).toMatchObject({ location: venue, recording, attending: false });
         expect(row.settings.notifications).toBe(true);
         expect(eventListItemSchema.parse(row)).toEqual(row);
       }
@@ -384,18 +384,18 @@ describe.skipIf(!url)("event queries on Postgres", () => {
     it("does not count a revoked or an expired grant as attending", async () => {
       for (const viewer of [people.oliver, people.liam]) {
         const page = await list(member(viewer), { search: "conversation" });
-        expect(page.rows[0]).toMatchObject({ attending: false, location: null, attendeeCount: 2 });
+        expect(page.rows[0]).toMatchObject({ attending: false, location: venue, attendeeCount: 2 });
       }
     });
 
-    it("gives an attendee the recording once the event has ended with replay on", async () => {
+    it("gives every caller who sees an event its recording, before the end and with replay off too", async () => {
       const page = await list(member(people.james));
       const recordings = Object.fromEntries(page.rows.map((row) => [row.title, row.recording]));
 
       expect(recordings).toEqual({
         "Welcome call": recording,
-        "Office hours": null,
-        "Conversation practice": null,
+        "Office hours": recording,
+        "Conversation practice": recording,
         "Grammar workshop": null,
       });
       expect(page.rows.find((row) => row.id === events.workshop)?.settings).toEqual({
@@ -508,13 +508,14 @@ describe.skipIf(!url)("event queries on Postgres", () => {
       expect(event).toMatchObject({ attendeeCount: 2, placesLeft: 1, attending: false });
     });
 
-    it("gives the files to an attendee and withholds them from a member who only sees it", async () => {
+    it("gives the files and the location to an attendee and to a member who only sees it", async () => {
       const attendee = await queries.getEvent(events.talk, member(people.james));
       const visitor = await queries.getEvent(events.talk, member(people.oliver));
 
       expect(attendee.files).toHaveLength(2);
       expect(attendee).toMatchObject({ attending: true, location: venue });
-      expect(visitor).toMatchObject({ attending: false, location: null, files: [] });
+      expect(visitor).toMatchObject({ attending: false, location: venue });
+      expect(visitor.files).toEqual(attendee.files);
       expect(eventDetailSchema.parse(visitor)).toEqual(visitor);
     });
 
@@ -552,10 +553,10 @@ describe.skipIf(!url)("event queries on Postgres", () => {
       });
     });
 
-    it("withholds the location as the event does and is not found for a hidden event", async () => {
+    it("gives the location to every caller who sees the event and is not found for a hidden event", async () => {
       const entry = await queries.getEventCalendarEntry(events.talk, member(people.oliver));
 
-      expect(entry.location).toBeNull();
+      expect(entry.location).toEqual(venue);
       await expect(
         queries.getEventCalendarEntry(events.draft, member(people.oliver)),
       ).rejects.toThrow(NotFoundError);

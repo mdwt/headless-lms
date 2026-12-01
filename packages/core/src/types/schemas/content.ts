@@ -497,6 +497,13 @@ export const downloadDetailSchema = downloadListItemSchema
     files: z
       .array(downloadFileSchema)
       .describe('The files of the download, in order. Empty for a download without files.'),
+    accessCount: z
+      .number()
+      .int()
+      .min(0)
+      .describe(
+        'How many people hold an active grant to the download, directly or through a bundle. Returned to every caller who may read the download.',
+      ),
   })
   .strict();
 export type DownloadDetail = z.output<typeof downloadDetailSchema>;

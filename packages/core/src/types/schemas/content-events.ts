@@ -26,15 +26,13 @@ export const eventListItemSchema = eventSchema
       '`draft`: only holders of `events:read` on it see it. `published`: open for attendees. `canceled`: final. An event that has ended keeps its status; compare `endsAt` with the current time',
     ),
     timeZone: z.string().describe('The IANA time zone the times were set in'),
-    location: eventLocationSchema
-      .nullable()
-      .describe(
-        'Null when the caller neither attends the event nor holds `events:read` on it, and so sees it only because it is published and public',
-      ),
+    location: eventLocationSchema.describe(
+      'The venue and the online meeting, returned to every caller who sees the event',
+    ),
     recording: eventRecordingSchema
       .nullable()
       .describe(
-        'Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true',
+        'The recording, returned to every caller who sees the event. Null when no recording is set',
       ),
     settings: eventSettingsSchema,
     attendeeCount: z
@@ -65,7 +63,7 @@ export const eventDetailSchema = eventListItemSchema
     files: z
       .array(eventFileSchema)
       .describe(
-        'The attached files in order, each with a signed download link that expires. Empty when the caller neither attends the event nor holds `events:read` on it',
+        'The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files',
       ),
   })
   .strict();

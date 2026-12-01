@@ -5,11 +5,9 @@ import { SCHEDULE_FIRED } from './run-event.js';
 import {
   communityScope,
   contentReach,
-  reachOf,
   scopeOf,
   type CommunityScope,
   type ContentReach,
-  type PermissionReach,
   type QueryAccess,
   type QueryScope,
 } from '../shared/queries.js';
@@ -32,9 +30,6 @@ import type {
 
 export interface NotificationsScope extends CommunityScope {
   courses: ContentReach;
-  downloads: PermissionReach;
-  events: PermissionReach;
-  bundles: boolean;
 }
 
 export interface RunsScope extends QueryScope {
@@ -78,9 +73,6 @@ function notificationsScope(actor: Actor): NotificationsScope {
   return {
     ...communityScope(actor),
     courses: contentReach(actor, 'courses:read', 'courses:moderate'),
-    downloads: reachOf(actor, 'downloads:read'),
-    events: reachOf(actor, 'events:read'),
-    bundles: actor.permissions.has('bundles:read'),
   };
 }
 

@@ -22,7 +22,7 @@ import type { Container } from '../../app/container.js';
 import { resolveActor } from '../scope.js';
 
 const SEES = `A caller sees an event they hold \`events:read\` on in any status, a published or canceled event an active grant opens to them, and a published \`public\` event.`;
-const WITHHELD = `\`location\` is null and \`files\` is empty for a caller who neither attends nor holds \`events:read\` on the event; \`recording\` is null for them, and for an attendee until the event has ended with \`settings.replay\` on;`;
+const SHOWN = `Every caller who sees the event gets its \`location\` and \`recording\`.`;
 const RETURNS = `Returns the event as \`getEvent\` does.`;
 
 export async function eventsRoutes(app: FastifyInstance, container: Container): Promise<void> {
@@ -38,7 +38,7 @@ export async function eventsRoutes(app: FastifyInstance, container: Container): 
       operationId: 'listEvents',
       tags: ['Events'],
       summary: 'List events',
-      description: `Needs no permission. ${SEES} Every other event is left out. Each row is the event with its cover URL, \`attendeeCount\`, \`placesLeft\`, the first 10 attendees with name and photo, and \`attending\` for the caller; the attached files are on \`getEvent\` only. ${WITHHELD} Filters: \`search\` (title contains), \`status\`, \`from\` and \`to\` (the events that overlap the range), \`when\` (\`upcoming\` or \`past\`), \`attending\`, and \`permitted\` (the events the caller holds \`events:read\` on). Sort: \`startsAt\` (default, earliest first) or \`title\`, with \`-\` in front for descending. 400 for a query value outside these.`,
+      description: `Needs no permission. ${SEES} Every other event is left out. Each row is the event with its cover URL, \`attendeeCount\`, \`placesLeft\`, the first 10 attendees with name and photo, and \`attending\` for the caller; the attached files are on \`getEvent\` only. ${SHOWN} Filters: \`search\` (title contains), \`status\`, \`from\` and \`to\` (the events that overlap the range), \`when\` (\`upcoming\` or \`past\`), \`attending\`, and \`permitted\` (the events the caller holds \`events:read\` on). Sort: \`startsAt\` (default, earliest first) or \`title\`, with \`-\` in front for descending. 400 for a query value outside these.`,
       querystring: EventsQuery,
       response: { 200: EventsPage, ...refusals(400, 403) },
     },
@@ -53,7 +53,7 @@ export async function eventsRoutes(app: FastifyInstance, container: Container): 
       operationId: 'getEvent',
       tags: ['Events'],
       summary: 'Get an event',
-      description: `Needs no permission. ${SEES} Returns the event with its cover URL, \`attendeeCount\`, \`placesLeft\`, the first 10 attendees with name and photo, \`attending\` for the caller, and the attached files in order, each with a signed download link. ${WITHHELD} 404 when the event does not exist or the caller does not see it.`,
+      description: `Needs no permission. ${SEES} Returns the event with its cover URL, \`attendeeCount\`, \`placesLeft\`, the first 10 attendees with name and photo, \`attending\` for the caller, and the attached files in order, each with a signed download link. ${SHOWN} 404 when the event does not exist or the caller does not see it.`,
       params: EventIdParam,
       response: { 200: EventDetail, ...refusals(403, 404) },
     },
@@ -69,7 +69,7 @@ export async function eventsRoutes(app: FastifyInstance, container: Container): 
       operationId: 'getEventCalendar',
       tags: ['Events'],
       summary: 'Download an event as a calendar file',
-      description: `Needs no permission. ${SEES} Returns an iCalendar file with one VEVENT: the title, the start and end, and the address of the event page when the organization has an app that serves events. The venue or the meeting link is included when \`getEvent\` returns \`location\` to the caller. A canceled event carries \`STATUS:CANCELLED\`. 404 when the event does not exist or the caller does not see it.`,
+      description: `Needs no permission. ${SEES} Returns an iCalendar file with one VEVENT: the title, the start and end, and the address of the event page when the organization has an app that serves events. The venue and the meeting link are included when the event has them. A canceled event carries \`STATUS:CANCELLED\`. 404 when the event does not exist or the caller does not see it.`,
       params: EventIdParam,
       response: {
         200: z.string().describe('`text/calendar`, one VEVENT'),

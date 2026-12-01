@@ -13298,7 +13298,7 @@
                       },
                       "subscription": {
                         "nullable": true,
-                        "description": "The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then",
+                        "description": "The caller's mute on the space while it applies, also while the space is locked for them. Null without one and once it has run out",
                         "type": "object",
                         "properties": {
                           "state": {
@@ -13819,7 +13819,7 @@
                     },
                     "subscription": {
                       "nullable": true,
-                      "description": "The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then",
+                      "description": "The caller's mute on the space while it applies, also while the space is locked for them. Null without one and once it has run out",
                       "type": "object",
                       "properties": {
                         "state": {
@@ -14311,7 +14311,7 @@
                       },
                       "subscription": {
                         "nullable": true,
-                        "description": "The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then",
+                        "description": "The caller's mute on the space while it applies, also while the space is locked for them. Null without one and once it has run out",
                         "type": "object",
                         "properties": {
                           "state": {
@@ -14801,7 +14801,7 @@
                     },
                     "subscription": {
                       "nullable": true,
-                      "description": "The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then",
+                      "description": "The caller's mute on the space while it applies, also while the space is locked for them. Null without one and once it has run out",
                       "type": "object",
                       "properties": {
                         "state": {
@@ -15335,7 +15335,7 @@
                     },
                     "subscription": {
                       "nullable": true,
-                      "description": "The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then",
+                      "description": "The caller's mute on the space while it applies, also while the space is locked for them. Null without one and once it has run out",
                       "type": "object",
                       "properties": {
                         "state": {
@@ -16038,7 +16038,7 @@
                     },
                     "subscription": {
                       "nullable": true,
-                      "description": "The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then",
+                      "description": "The caller's mute on the space while it applies, also while the space is locked for them. Null without one and once it has run out",
                       "type": "object",
                       "properties": {
                         "state": {
@@ -16774,7 +16774,7 @@
                     },
                     "subscription": {
                       "nullable": true,
-                      "description": "The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then",
+                      "description": "The caller's mute on the space while it applies, also while the space is locked for them. Null without one and once it has run out",
                       "type": "object",
                       "properties": {
                         "state": {
@@ -17272,7 +17272,7 @@
                     },
                     "subscription": {
                       "nullable": true,
-                      "description": "The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then",
+                      "description": "The caller's mute on the space while it applies, also while the space is locked for them. Null without one and once it has run out",
                       "type": "object",
                       "properties": {
                         "state": {
@@ -17762,7 +17762,7 @@
                     },
                     "subscription": {
                       "nullable": true,
-                      "description": "The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then",
+                      "description": "The caller's mute on the space while it applies, also while the space is locked for them. Null without one and once it has run out",
                       "type": "object",
                       "properties": {
                         "state": {
@@ -17997,7 +17997,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "For a member of the community; anyone else gets 404, as for a community that does not exist, a holder of `communities:moderate` who is not a member included. A member is a person an active grant opens the published community to, directly or through a bundle, or who holds `communities:read` on it. Each row is one person with their name, display name, headline, bio and photo, whether they are shown as team in the community and under which role name, and whether they open every space. There is no email: the email of a person is read through the people and grant reads. An invited person is listed without their profile. Filters: `search`, `team`, `notInSpace` and `excluding`. Sorted by `sort`, by display name when absent, and paged.",
+        "description": "For a member of the community; anyone else gets 404, as for a community that does not exist, a holder of `communities:moderate` who is not a member included. A member is a person an active grant opens the published community to, directly or through a bundle, or who holds `communities:read` on it. Each row is one person with their name, display name, headline, bio, photo and email, whether they are shown as team in the community and under which role name, and whether they open every space. Every caller who may read the list gets the email of each person. An invited person is listed without their profile, with the email of their invite. Filters: `search`, `team`, `notInSpace` and `excluding`. Sorted by `sort`, by display name when absent, and paged.",
         "parameters": [
           {
             "schema": {
@@ -18031,7 +18031,7 @@
             "in": "query",
             "name": "search",
             "required": false,
-            "description": "Keeps people whose first name, last name, full name or display name contains this text, ignoring case. Emails are not searched, so an invited person, who has no name here yet, never matches."
+            "description": "Keeps people whose first name, last name, full name, display name or email contains this text, ignoring case."
           },
           {
             "schema": {
@@ -18149,6 +18149,11 @@
                             "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
                             "type": "string"
                           },
+                          "email": {
+                            "nullable": true,
+                            "description": "The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
+                            "type": "string"
+                          },
                           "team": {
                             "type": "boolean",
                             "description": "Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role."
@@ -18171,6 +18176,7 @@
                           "headline",
                           "bio",
                           "image",
+                          "email",
                           "team",
                           "roleName",
                           "opensEverySpace"
@@ -18360,7 +18366,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "For a caller who can open the space; anyone else gets 404, as for a space that does not exist. `communities:moderate` counts only for a member of the community. Each row is one placement with its status, source and dates, and the person joined in: name, display name, headline, bio, photo, and whether they are shown as team and under which role name. A member with `communities:moderate` sees every placement, removed ones included; any other caller sees `active` placements only. There is no email: the email of a person is read through the people and grant reads. Placements of a person who no longer holds an active grant to the community are left out while `active`. People who open every space of the community are not listed. `counts` gives the placements per status among those the caller may see and `search` matches, whatever `status` is. Filters: `status` and `search`. Sorted by `sort`, oldest placement first when absent, and paged.",
+        "description": "For a caller who can open the space; anyone else gets 404, as for a space that does not exist. `communities:moderate` counts only for a member of the community. Each row is one placement with its status, source and dates, and the person joined in: name, display name, headline, bio, photo, email, and whether they are shown as team and under which role name. A member with `communities:moderate` sees every placement, removed ones included; any other caller sees `active` placements only. Every caller who may read the list gets the email of each person. Placements of a person who no longer holds an active grant to the community are left out while `active`. People who open every space of the community are not listed. `counts` gives the placements per status among those the caller may see and `search` matches, whatever `status` is. Filters: `status` and `search`. Sorted by `sort`, oldest placement first when absent, and paged.",
         "parameters": [
           {
             "schema": {
@@ -18394,7 +18400,7 @@
             "in": "query",
             "name": "search",
             "required": false,
-            "description": "Keeps placements whose person has a first name, last name, full name or display name that contains this text, ignoring case. Emails are not searched."
+            "description": "Keeps placements whose person has a first name, last name, full name, display name or email that contains this text, ignoring case."
           },
           {
             "schema": {
@@ -18491,6 +18497,11 @@
                             "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
                             "type": "string"
                           },
+                          "email": {
+                            "nullable": true,
+                            "description": "The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
+                            "type": "string"
+                          },
                           "team": {
                             "type": "boolean",
                             "description": "Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role."
@@ -18539,6 +18550,7 @@
                           "headline",
                           "bio",
                           "image",
+                          "email",
                           "team",
                           "roleName",
                           "status",
@@ -18843,6 +18855,11 @@
                       "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
                       "type": "string"
                     },
+                    "email": {
+                      "nullable": true,
+                      "description": "The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
+                      "type": "string"
+                    },
                     "team": {
                       "type": "boolean",
                       "description": "Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role."
@@ -18891,6 +18908,7 @@
                     "headline",
                     "bio",
                     "image",
+                    "email",
                     "team",
                     "roleName",
                     "status",
@@ -19163,6 +19181,11 @@
                       "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
                       "type": "string"
                     },
+                    "email": {
+                      "nullable": true,
+                      "description": "The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
+                      "type": "string"
+                    },
                     "team": {
                       "type": "boolean",
                       "description": "Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role."
@@ -19211,6 +19234,7 @@
                     "headline",
                     "bio",
                     "image",
+                    "email",
                     "team",
                     "roleName",
                     "status",
@@ -19472,6 +19496,11 @@
                       "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
                       "type": "string"
                     },
+                    "email": {
+                      "nullable": true,
+                      "description": "The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
+                      "type": "string"
+                    },
                     "team": {
                       "type": "boolean",
                       "description": "Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role."
@@ -19520,6 +19549,7 @@
                     "headline",
                     "bio",
                     "image",
+                    "email",
                     "team",
                     "roleName",
                     "status",
@@ -19991,6 +20021,11 @@
                       "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
                       "type": "string"
                     },
+                    "email": {
+                      "nullable": true,
+                      "description": "The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
+                      "type": "string"
+                    },
                     "team": {
                       "type": "boolean",
                       "description": "Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role."
@@ -20039,6 +20074,7 @@
                     "headline",
                     "bio",
                     "image",
+                    "email",
                     "team",
                     "roleName",
                     "status",
@@ -20291,6 +20327,11 @@
                       "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
                       "type": "string"
                     },
+                    "email": {
+                      "nullable": true,
+                      "description": "The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
+                      "type": "string"
+                    },
                     "team": {
                       "type": "boolean",
                       "description": "Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role."
@@ -20339,6 +20380,7 @@
                     "headline",
                     "bio",
                     "image",
+                    "email",
                     "team",
                     "roleName",
                     "status",
@@ -20591,6 +20633,11 @@
                       "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
                       "type": "string"
                     },
+                    "email": {
+                      "nullable": true,
+                      "description": "The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
+                      "type": "string"
+                    },
                     "team": {
                       "type": "boolean",
                       "description": "Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role."
@@ -20639,6 +20686,7 @@
                     "headline",
                     "bio",
                     "image",
+                    "email",
                     "team",
                     "roleName",
                     "status",
@@ -21749,6 +21797,12 @@
                         "additionalProperties": false
                       },
                       "description": "The files of the download, in order. Empty for a download without files."
+                    },
+                    "accessCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "How many people hold an active grant to the download, directly or through a bundle. Returned to every caller who may read the download."
                     }
                   },
                   "required": [
@@ -21766,7 +21820,8 @@
                     "thumbnailUrl",
                     "fileCount",
                     "totalSize",
-                    "files"
+                    "files",
+                    "accessCount"
                   ],
                   "additionalProperties": false
                 }
@@ -21928,7 +21983,7 @@
         "tags": [
           "Content"
         ],
-        "description": "For a caller who holds `downloads:read` on the download, or holds an active grant that opens it while it is published. Returns the download with its cover URL and its files in order, each with its name, size, media type and a signed link that saves it. 404 when the download does not exist or the caller cannot see it. 403 for a person who has not accepted their invite to the organization.",
+        "description": "For a caller who holds `downloads:read` on the download, or holds an active grant that opens it while it is published. Returns the download with its cover URL and its files in order, each with its name, size, media type and a signed link that saves it. `accessCount` is the number of people who hold an active grant to it, directly or through a bundle, for every caller who may read the download. 404 when the download does not exist or the caller cannot see it. 403 for a person who has not accepted their invite to the organization.",
         "parameters": [
           {
             "schema": {
@@ -22068,6 +22123,12 @@
                         "additionalProperties": false
                       },
                       "description": "The files of the download, in order. Empty for a download without files."
+                    },
+                    "accessCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "How many people hold an active grant to the download, directly or through a bundle. Returned to every caller who may read the download."
                     }
                   },
                   "required": [
@@ -22085,7 +22146,8 @@
                     "thumbnailUrl",
                     "fileCount",
                     "totalSize",
-                    "files"
+                    "files",
+                    "accessCount"
                   ],
                   "additionalProperties": false
                 }
@@ -22424,6 +22486,12 @@
                         "additionalProperties": false
                       },
                       "description": "The files of the download, in order. Empty for a download without files."
+                    },
+                    "accessCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "How many people hold an active grant to the download, directly or through a bundle. Returned to every caller who may read the download."
                     }
                   },
                   "required": [
@@ -22441,7 +22509,8 @@
                     "thumbnailUrl",
                     "fileCount",
                     "totalSize",
-                    "files"
+                    "files",
+                    "accessCount"
                   ],
                   "additionalProperties": false
                 }
@@ -22967,6 +23036,12 @@
                         "additionalProperties": false
                       },
                       "description": "The files of the download, in order. Empty for a download without files."
+                    },
+                    "accessCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "How many people hold an active grant to the download, directly or through a bundle. Returned to every caller who may read the download."
                     }
                   },
                   "required": [
@@ -22984,7 +23059,8 @@
                     "thumbnailUrl",
                     "fileCount",
                     "totalSize",
-                    "files"
+                    "files",
+                    "accessCount"
                   ],
                   "additionalProperties": false
                 }
@@ -23336,6 +23412,12 @@
                         "additionalProperties": false
                       },
                       "description": "The files of the download, in order. Empty for a download without files."
+                    },
+                    "accessCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "How many people hold an active grant to the download, directly or through a bundle. Returned to every caller who may read the download."
                     }
                   },
                   "required": [
@@ -23353,7 +23435,8 @@
                     "thumbnailUrl",
                     "fileCount",
                     "totalSize",
-                    "files"
+                    "files",
+                    "accessCount"
                   ],
                   "additionalProperties": false
                 }
@@ -23711,6 +23794,12 @@
                         "additionalProperties": false
                       },
                       "description": "The files of the download, in order. Empty for a download without files."
+                    },
+                    "accessCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "How many people hold an active grant to the download, directly or through a bundle. Returned to every caller who may read the download."
                     }
                   },
                   "required": [
@@ -23728,7 +23817,8 @@
                     "thumbnailUrl",
                     "fileCount",
                     "totalSize",
-                    "files"
+                    "files",
+                    "accessCount"
                   ],
                   "additionalProperties": false
                 }
@@ -24037,6 +24127,12 @@
                         "additionalProperties": false
                       },
                       "description": "The files of the download, in order. Empty for a download without files."
+                    },
+                    "accessCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "How many people hold an active grant to the download, directly or through a bundle. Returned to every caller who may read the download."
                     }
                   },
                   "required": [
@@ -24054,7 +24150,8 @@
                     "thumbnailUrl",
                     "fileCount",
                     "totalSize",
-                    "files"
+                    "files",
+                    "accessCount"
                   ],
                   "additionalProperties": false
                 }
@@ -24216,7 +24313,7 @@
         "tags": [
           "Events"
         ],
-        "description": "Needs no permission. A caller sees an event they hold `events:read` on in any status, a published or canceled event an active grant opens to them, and a published `public` event. Every other event is left out. Each row is the event with its cover URL, `attendeeCount`, `placesLeft`, the first 10 attendees with name and photo, and `attending` for the caller; the attached files are on `getEvent` only. `location` is null and `files` is empty for a caller who neither attends nor holds `events:read` on the event; `recording` is null for them, and for an attendee until the event has ended with `settings.replay` on; Filters: `search` (title contains), `status`, `from` and `to` (the events that overlap the range), `when` (`upcoming` or `past`), `attending`, and `permitted` (the events the caller holds `events:read` on). Sort: `startsAt` (default, earliest first) or `title`, with `-` in front for descending. 400 for a query value outside these.",
+        "description": "Needs no permission. A caller sees an event they hold `events:read` on in any status, a published or canceled event an active grant opens to them, and a published `public` event. Every other event is left out. Each row is the event with its cover URL, `attendeeCount`, `placesLeft`, the first 10 attendees with name and photo, and `attending` for the caller; the attached files are on `getEvent` only. Every caller who sees the event gets its `location` and `recording`. Filters: `search` (title contains), `status`, `from` and `to` (the events that overlap the range), `when` (`upcoming` or `past`), `attending`, and `permitted` (the events the caller holds `events:read` on). Sort: `startsAt` (default, earliest first) or `title`, with `-` in front for descending. 400 for a query value outside these.",
         "parameters": [
           {
             "schema": {
@@ -24410,8 +24507,6 @@
                             "type": "string"
                           },
                           "location": {
-                            "nullable": true,
-                            "description": "Null when the caller neither attends the event nor holds `events:read` on it, and so sees it only because it is published and public",
                             "type": "object",
                             "properties": {
                               "venue": {
@@ -24505,11 +24600,12 @@
                               "venue",
                               "online"
                             ],
-                            "additionalProperties": false
+                            "additionalProperties": false,
+                            "description": "The venue and the online meeting, returned to every caller who sees the event"
                           },
                           "recording": {
                             "nullable": true,
-                            "description": "Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true",
+                            "description": "The recording, returned to every caller who sees the event. Null when no recording is set",
                             "type": "object",
                             "properties": {
                               "url": {
@@ -25034,8 +25130,6 @@
                       "type": "string"
                     },
                     "location": {
-                      "nullable": true,
-                      "description": "Null when the caller neither attends the event nor holds `events:read` on it, and so sees it only because it is published and public",
                       "type": "object",
                       "properties": {
                         "venue": {
@@ -25129,11 +25223,12 @@
                         "venue",
                         "online"
                       ],
-                      "additionalProperties": false
+                      "additionalProperties": false,
+                      "description": "The venue and the online meeting, returned to every caller who sees the event"
                     },
                     "recording": {
                       "nullable": true,
-                      "description": "Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true",
+                      "description": "The recording, returned to every caller who sees the event. Null when no recording is set",
                       "type": "object",
                       "properties": {
                         "url": {
@@ -25304,7 +25399,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The attached files in order, each with a signed download link that expires. Empty when the caller neither attends the event nor holds `events:read` on it"
+                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files"
                     }
                   },
                   "required": [
@@ -25465,7 +25560,7 @@
         "tags": [
           "Events"
         ],
-        "description": "Needs no permission. A caller sees an event they hold `events:read` on in any status, a published or canceled event an active grant opens to them, and a published `public` event. Returns the event with its cover URL, `attendeeCount`, `placesLeft`, the first 10 attendees with name and photo, `attending` for the caller, and the attached files in order, each with a signed download link. `location` is null and `files` is empty for a caller who neither attends nor holds `events:read` on the event; `recording` is null for them, and for an attendee until the event has ended with `settings.replay` on; 404 when the event does not exist or the caller does not see it.",
+        "description": "Needs no permission. A caller sees an event they hold `events:read` on in any status, a published or canceled event an active grant opens to them, and a published `public` event. Returns the event with its cover URL, `attendeeCount`, `placesLeft`, the first 10 attendees with name and photo, `attending` for the caller, and the attached files in order, each with a signed download link. Every caller who sees the event gets its `location` and `recording`. 404 when the event does not exist or the caller does not see it.",
         "parameters": [
           {
             "schema": {
@@ -25547,8 +25642,6 @@
                       "type": "string"
                     },
                     "location": {
-                      "nullable": true,
-                      "description": "Null when the caller neither attends the event nor holds `events:read` on it, and so sees it only because it is published and public",
                       "type": "object",
                       "properties": {
                         "venue": {
@@ -25642,11 +25735,12 @@
                         "venue",
                         "online"
                       ],
-                      "additionalProperties": false
+                      "additionalProperties": false,
+                      "description": "The venue and the online meeting, returned to every caller who sees the event"
                     },
                     "recording": {
                       "nullable": true,
-                      "description": "Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true",
+                      "description": "The recording, returned to every caller who sees the event. Null when no recording is set",
                       "type": "object",
                       "properties": {
                         "url": {
@@ -25817,7 +25911,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The attached files in order, each with a signed download link that expires. Empty when the caller neither attends the event nor holds `events:read` on it"
+                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files"
                     }
                   },
                   "required": [
@@ -26283,8 +26377,6 @@
                       "type": "string"
                     },
                     "location": {
-                      "nullable": true,
-                      "description": "Null when the caller neither attends the event nor holds `events:read` on it, and so sees it only because it is published and public",
                       "type": "object",
                       "properties": {
                         "venue": {
@@ -26378,11 +26470,12 @@
                         "venue",
                         "online"
                       ],
-                      "additionalProperties": false
+                      "additionalProperties": false,
+                      "description": "The venue and the online meeting, returned to every caller who sees the event"
                     },
                     "recording": {
                       "nullable": true,
-                      "description": "Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true",
+                      "description": "The recording, returned to every caller who sees the event. Null when no recording is set",
                       "type": "object",
                       "properties": {
                         "url": {
@@ -26553,7 +26646,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The attached files in order, each with a signed download link that expires. Empty when the caller neither attends the event nor holds `events:read` on it"
+                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files"
                     }
                   },
                   "required": [
@@ -26938,7 +27031,7 @@
         "tags": [
           "Events"
         ],
-        "description": "Needs no permission. A caller sees an event they hold `events:read` on in any status, a published or canceled event an active grant opens to them, and a published `public` event. Returns an iCalendar file with one VEVENT: the title, the start and end, and the address of the event page when the organization has an app that serves events. The venue or the meeting link is included when `getEvent` returns `location` to the caller. A canceled event carries `STATUS:CANCELLED`. 404 when the event does not exist or the caller does not see it.",
+        "description": "Needs no permission. A caller sees an event they hold `events:read` on in any status, a published or canceled event an active grant opens to them, and a published `public` event. Returns an iCalendar file with one VEVENT: the title, the start and end, and the address of the event page when the organization has an app that serves events. The venue and the meeting link are included when the event has them. A canceled event carries `STATUS:CANCELLED`. 404 when the event does not exist or the caller does not see it.",
         "parameters": [
           {
             "schema": {
@@ -27199,8 +27292,6 @@
                       "type": "string"
                     },
                     "location": {
-                      "nullable": true,
-                      "description": "Null when the caller neither attends the event nor holds `events:read` on it, and so sees it only because it is published and public",
                       "type": "object",
                       "properties": {
                         "venue": {
@@ -27294,11 +27385,12 @@
                         "venue",
                         "online"
                       ],
-                      "additionalProperties": false
+                      "additionalProperties": false,
+                      "description": "The venue and the online meeting, returned to every caller who sees the event"
                     },
                     "recording": {
                       "nullable": true,
-                      "description": "Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true",
+                      "description": "The recording, returned to every caller who sees the event. Null when no recording is set",
                       "type": "object",
                       "properties": {
                         "url": {
@@ -27469,7 +27561,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The attached files in order, each with a signed download link that expires. Empty when the caller neither attends the event nor holds `events:read` on it"
+                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files"
                     }
                   },
                   "required": [
@@ -27787,8 +27879,6 @@
                       "type": "string"
                     },
                     "location": {
-                      "nullable": true,
-                      "description": "Null when the caller neither attends the event nor holds `events:read` on it, and so sees it only because it is published and public",
                       "type": "object",
                       "properties": {
                         "venue": {
@@ -27882,11 +27972,12 @@
                         "venue",
                         "online"
                       ],
-                      "additionalProperties": false
+                      "additionalProperties": false,
+                      "description": "The venue and the online meeting, returned to every caller who sees the event"
                     },
                     "recording": {
                       "nullable": true,
-                      "description": "Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true",
+                      "description": "The recording, returned to every caller who sees the event. Null when no recording is set",
                       "type": "object",
                       "properties": {
                         "url": {
@@ -28057,7 +28148,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The attached files in order, each with a signed download link that expires. Empty when the caller neither attends the event nor holds `events:read` on it"
+                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files"
                     }
                   },
                   "required": [
@@ -28375,8 +28466,6 @@
                       "type": "string"
                     },
                     "location": {
-                      "nullable": true,
-                      "description": "Null when the caller neither attends the event nor holds `events:read` on it, and so sees it only because it is published and public",
                       "type": "object",
                       "properties": {
                         "venue": {
@@ -28470,11 +28559,12 @@
                         "venue",
                         "online"
                       ],
-                      "additionalProperties": false
+                      "additionalProperties": false,
+                      "description": "The venue and the online meeting, returned to every caller who sees the event"
                     },
                     "recording": {
                       "nullable": true,
-                      "description": "Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true",
+                      "description": "The recording, returned to every caller who sees the event. Null when no recording is set",
                       "type": "object",
                       "properties": {
                         "url": {
@@ -28645,7 +28735,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The attached files in order, each with a signed download link that expires. Empty when the caller neither attends the event nor holds `events:read` on it"
+                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files"
                     }
                   },
                   "required": [
@@ -28969,8 +29059,6 @@
                       "type": "string"
                     },
                     "location": {
-                      "nullable": true,
-                      "description": "Null when the caller neither attends the event nor holds `events:read` on it, and so sees it only because it is published and public",
                       "type": "object",
                       "properties": {
                         "venue": {
@@ -29064,11 +29152,12 @@
                         "venue",
                         "online"
                       ],
-                      "additionalProperties": false
+                      "additionalProperties": false,
+                      "description": "The venue and the online meeting, returned to every caller who sees the event"
                     },
                     "recording": {
                       "nullable": true,
-                      "description": "Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true",
+                      "description": "The recording, returned to every caller who sees the event. Null when no recording is set",
                       "type": "object",
                       "properties": {
                         "url": {
@@ -29239,7 +29328,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The attached files in order, each with a signed download link that expires. Empty when the caller neither attends the event nor holds `events:read` on it"
+                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files"
                     }
                   },
                   "required": [
@@ -29514,8 +29603,6 @@
                       "type": "string"
                     },
                     "location": {
-                      "nullable": true,
-                      "description": "Null when the caller neither attends the event nor holds `events:read` on it, and so sees it only because it is published and public",
                       "type": "object",
                       "properties": {
                         "venue": {
@@ -29609,11 +29696,12 @@
                         "venue",
                         "online"
                       ],
-                      "additionalProperties": false
+                      "additionalProperties": false,
+                      "description": "The venue and the online meeting, returned to every caller who sees the event"
                     },
                     "recording": {
                       "nullable": true,
-                      "description": "Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true",
+                      "description": "The recording, returned to every caller who sees the event. Null when no recording is set",
                       "type": "object",
                       "properties": {
                         "url": {
@@ -29784,7 +29872,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The attached files in order, each with a signed download link that expires. Empty when the caller neither attends the event nor holds `events:read` on it"
+                      "description": "The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files"
                     }
                   },
                   "required": [
@@ -33209,7 +33297,7 @@
         "tags": [
           "Notifications"
         ],
-        "description": "For any active member of the organization; no permission is needed, and each caller reads only their own notifications shown in the app. Sorted by when they were sent, newest first; there is no other sort. Filters combine with AND and the values of one filter with OR: `scope` (`org` for the org list, `community` for every community), `communityId` (one community; with `includeOrg=true` the org list as well), `category`, `reason` (matches a notification with any of the reasons), `type` and `unread=true`. A notification in a community you can no longer open is left out of the rows, `total` and `unreadCount`. Each row joins in the community's title, the space's name, the person who acted with their name, photo and team badge in that community, and the current title, or for a comment or a message the excerpt, of the subject and its parent. A subject, parent or space you can no longer open, or that was deleted, is null. `display` is the text stored when it was sent. `unreadCount` counts the unread notifications matching the filters across every page. 400 for `includeOrg` without `communityId` or with `scope`, `communityId` with `scope=org`, or an unknown filter. 403 for a caller who is not an active member of the organization.",
+        "description": "For any active member of the organization; no permission is needed, and each caller reads only their own notifications shown in the app. Sorted by when they were sent, newest first; there is no other sort. Filters combine with AND and the values of one filter with OR: `scope` (`org` for the org list, `community` for every community), `communityId` (one community; with `includeOrg=true` the org list as well), `category`, `reason` (matches a notification with any of the reasons), `type` and `unread=true`. A notification in a community you can no longer open is left out of the rows, `total` and `unreadCount`. Each row joins in the community's title, the space's name, the person who acted with their name, photo and team badge in that community, and the current title, or for a comment or a message the excerpt, of the subject and its parent. The subject, parent and space are returned also when you can no longer open them; one that was deleted is null, and so are a deleted message and a comment or post that is not published, unless you wrote it or moderate where it is, as the comment and post reads show them. `display` is the text stored when it was sent. `unreadCount` counts the unread notifications matching the filters across every page. 400 for `includeOrg` without `communityId` or with `scope`, `communityId` with `scope=org`, or an unknown filter. 403 for a caller who is not an active member of the organization.",
         "parameters": [
           {
             "schema": {
@@ -33414,7 +33502,7 @@
                           },
                           "space": {
                             "nullable": true,
-                            "description": "The space it happened in. Null outside a space and when you can no longer open it",
+                            "description": "The space it happened in. Null outside a space and when the space was deleted",
                             "type": "object",
                             "properties": {
                               "id": {
@@ -33471,7 +33559,7 @@
                           },
                           "subject": {
                             "nullable": true,
-                            "description": "What the notification is about, with its current title or excerpt. Null when you can no longer open it or it was deleted",
+                            "description": "What the notification is about, with its current title or excerpt, also when you can no longer open it. Null when it was deleted, for a deleted message, for a comment or post that is not published unless you wrote it or moderate where it is, as the comment and post reads show them",
                             "type": "object",
                             "properties": {
                               "type": {
@@ -33515,7 +33603,7 @@
                           },
                           "parent": {
                             "nullable": true,
-                            "description": "The subject's container, such as a comment's post. Null when there is none, when you can no longer open it or when it was deleted",
+                            "description": "The subject's container, such as a comment's post, also when you can no longer open it. Null when there is none, and in the cases `subject` is null",
                             "type": "object",
                             "properties": {
                               "type": {
@@ -33997,7 +34085,7 @@
                     },
                     "space": {
                       "nullable": true,
-                      "description": "The space it happened in. Null outside a space and when you can no longer open it",
+                      "description": "The space it happened in. Null outside a space and when the space was deleted",
                       "type": "object",
                       "properties": {
                         "id": {
@@ -34054,7 +34142,7 @@
                     },
                     "subject": {
                       "nullable": true,
-                      "description": "What the notification is about, with its current title or excerpt. Null when you can no longer open it or it was deleted",
+                      "description": "What the notification is about, with its current title or excerpt, also when you can no longer open it. Null when it was deleted, for a deleted message, for a comment or post that is not published unless you wrote it or moderate where it is, as the comment and post reads show them",
                       "type": "object",
                       "properties": {
                         "type": {
@@ -34098,7 +34186,7 @@
                     },
                     "parent": {
                       "nullable": true,
-                      "description": "The subject's container, such as a comment's post. Null when there is none, when you can no longer open it or when it was deleted",
+                      "description": "The subject's container, such as a comment's post, also when you can no longer open it. Null when there is none, and in the cases `subject` is null",
                       "type": "object",
                       "properties": {
                         "type": {
@@ -37182,6 +37270,13 @@
                             ],
                             "additionalProperties": false
                           },
+                          "authorEmail": {
+                            "nullable": true,
+                            "description": "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
+                            "type": "string",
+                            "format": "email",
+                            "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
+                          },
                           "body": {
                             "type": "string",
                             "description": "The text, also when the comment is removed."
@@ -37404,6 +37499,7 @@
                           "activity",
                           "post",
                           "author",
+                          "authorEmail",
                           "body",
                           "status",
                           "removedBy",
@@ -37801,6 +37897,13 @@
                             ],
                             "additionalProperties": false
                           },
+                          "authorEmail": {
+                            "nullable": true,
+                            "description": "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
+                            "type": "string",
+                            "format": "email",
+                            "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
+                          },
                           "body": {
                             "nullable": true,
                             "description": "The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).",
@@ -37931,6 +38034,7 @@
                           "activity",
                           "post",
                           "author",
+                          "authorEmail",
                           "body",
                           "status",
                           "removedBy",
@@ -38342,6 +38446,13 @@
                       ],
                       "additionalProperties": false
                     },
+                    "authorEmail": {
+                      "nullable": true,
+                      "description": "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
+                      "type": "string",
+                      "format": "email",
+                      "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
+                    },
                     "body": {
                       "nullable": true,
                       "description": "The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).",
@@ -38472,6 +38583,7 @@
                     "activity",
                     "post",
                     "author",
+                    "authorEmail",
                     "body",
                     "status",
                     "removedBy",
@@ -38830,6 +38942,13 @@
                             ],
                             "additionalProperties": false
                           },
+                          "authorEmail": {
+                            "nullable": true,
+                            "description": "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
+                            "type": "string",
+                            "format": "email",
+                            "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
+                          },
                           "body": {
                             "nullable": true,
                             "description": "The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).",
@@ -38960,6 +39079,7 @@
                           "activity",
                           "post",
                           "author",
+                          "authorEmail",
                           "body",
                           "status",
                           "removedBy",
@@ -39341,6 +39461,13 @@
                       ],
                       "additionalProperties": false
                     },
+                    "authorEmail": {
+                      "nullable": true,
+                      "description": "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
+                      "type": "string",
+                      "format": "email",
+                      "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
+                    },
                     "body": {
                       "nullable": true,
                       "description": "The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).",
@@ -39471,6 +39598,7 @@
                     "activity",
                     "post",
                     "author",
+                    "authorEmail",
                     "body",
                     "status",
                     "removedBy",
@@ -39847,6 +39975,13 @@
                       ],
                       "additionalProperties": false
                     },
+                    "authorEmail": {
+                      "nullable": true,
+                      "description": "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
+                      "type": "string",
+                      "format": "email",
+                      "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
+                    },
                     "body": {
                       "nullable": true,
                       "description": "The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).",
@@ -39977,6 +40112,7 @@
                     "activity",
                     "post",
                     "author",
+                    "authorEmail",
                     "body",
                     "status",
                     "removedBy",
@@ -40306,6 +40442,13 @@
                       ],
                       "additionalProperties": false
                     },
+                    "authorEmail": {
+                      "nullable": true,
+                      "description": "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
+                      "type": "string",
+                      "format": "email",
+                      "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
+                    },
                     "body": {
                       "nullable": true,
                       "description": "The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).",
@@ -40436,6 +40579,7 @@
                     "activity",
                     "post",
                     "author",
+                    "authorEmail",
                     "body",
                     "status",
                     "removedBy",
@@ -40765,6 +40909,13 @@
                       ],
                       "additionalProperties": false
                     },
+                    "authorEmail": {
+                      "nullable": true,
+                      "description": "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
+                      "type": "string",
+                      "format": "email",
+                      "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
+                    },
                     "body": {
                       "nullable": true,
                       "description": "The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).",
@@ -40895,6 +41046,7 @@
                     "activity",
                     "post",
                     "author",
+                    "authorEmail",
                     "body",
                     "status",
                     "removedBy",
@@ -41224,6 +41376,13 @@
                       ],
                       "additionalProperties": false
                     },
+                    "authorEmail": {
+                      "nullable": true,
+                      "description": "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
+                      "type": "string",
+                      "format": "email",
+                      "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
+                    },
                     "body": {
                       "nullable": true,
                       "description": "The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).",
@@ -41354,6 +41513,7 @@
                     "activity",
                     "post",
                     "author",
+                    "authorEmail",
                     "body",
                     "status",
                     "removedBy",
@@ -41705,6 +41865,13 @@
                       ],
                       "additionalProperties": false
                     },
+                    "authorEmail": {
+                      "nullable": true,
+                      "description": "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
+                      "type": "string",
+                      "format": "email",
+                      "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
+                    },
                     "body": {
                       "nullable": true,
                       "description": "The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).",
@@ -41835,6 +42002,7 @@
                     "activity",
                     "post",
                     "author",
+                    "authorEmail",
                     "body",
                     "status",
                     "removedBy",
@@ -42162,6 +42330,13 @@
                       ],
                       "additionalProperties": false
                     },
+                    "authorEmail": {
+                      "nullable": true,
+                      "description": "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
+                      "type": "string",
+                      "format": "email",
+                      "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
+                    },
                     "body": {
                       "nullable": true,
                       "description": "The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).",
@@ -42292,6 +42467,7 @@
                     "activity",
                     "post",
                     "author",
+                    "authorEmail",
                     "body",
                     "status",
                     "removedBy",
@@ -42640,6 +42816,13 @@
                       ],
                       "additionalProperties": false
                     },
+                    "authorEmail": {
+                      "nullable": true,
+                      "description": "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
+                      "type": "string",
+                      "format": "email",
+                      "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
+                    },
                     "body": {
                       "nullable": true,
                       "description": "The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).",
@@ -42770,6 +42953,7 @@
                     "activity",
                     "post",
                     "author",
+                    "authorEmail",
                     "body",
                     "status",
                     "removedBy",
@@ -43122,6 +43306,13 @@
                       ],
                       "additionalProperties": false
                     },
+                    "authorEmail": {
+                      "nullable": true,
+                      "description": "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
+                      "type": "string",
+                      "format": "email",
+                      "pattern": "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
+                    },
                     "body": {
                       "nullable": true,
                       "description": "The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).",
@@ -43252,6 +43443,7 @@
                     "activity",
                     "post",
                     "author",
+                    "authorEmail",
                     "body",
                     "status",
                     "removedBy",
@@ -53521,7 +53713,7 @@
                         },
                         "url": {
                           "nullable": true,
-                          "description": "A short-lived signed URL that shows the file: of a ready library file, and of a ready member upload when its uploader reads it. Null while pending, and for a member upload read by anyone else, which is served with what it is attached to.",
+                          "description": "A short-lived signed URL that shows the file, returned to every caller who may read the asset. Null while pending.",
                           "type": "string"
                         },
                         "downloadUrl": {
@@ -53749,7 +53941,7 @@
         "tags": [
           "Assets"
         ],
-        "description": "Returns a page of assets, each with its media class, size, status, uploader, the content item it was uploaded for and signed links to a ready library file. With `media:read` it lists the whole library, or with `source: member` people's own uploads. Without `media:read` it needs `contentId` and lists the library files uploaded for that course, download, community or event to a caller who holds its write permission; a member's own upload is never listed through that permission. 403 when `contentId` is absent, `source` is `member`, or the caller holds no content write permission at all. 404 when the caller holds a content write permission but not the one of that item: an item of another type, another item, or none with that id. The filters `search`, `kind`, `source` and `contentId` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is newest first. 400 when a query parameter is invalid.",
+        "description": "Returns a page of assets, each with its media class, size, status, uploader, the content item it was uploaded for, a signed link that shows each ready file and a signed link that downloads a ready library file. With `media:read` it lists the whole library, or with `source: member` people's own uploads. Without `media:read` it needs `contentId` and lists the library files uploaded for that course, download, community or event to a caller who holds its write permission; a member's own upload is never listed through that permission. 403 when `contentId` is absent, `source` is `member`, or the caller holds no content write permission at all. 404 when the caller holds a content write permission but not the one of that item: an item of another type, another item, or none with that id. The filters `search`, `kind`, `source` and `contentId` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is newest first. 400 when a query parameter is invalid.",
         "parameters": [
           {
             "schema": {
@@ -53915,7 +54107,7 @@
                           },
                           "url": {
                             "nullable": true,
-                            "description": "A short-lived signed URL that shows the file: of a ready library file, and of a ready member upload when its uploader reads it. Null while pending, and for a member upload read by anyone else, which is served with what it is attached to.",
+                            "description": "A short-lived signed URL that shows the file, returned to every caller who may read the asset. Null while pending.",
                             "type": "string"
                           },
                           "downloadUrl": {
@@ -54215,7 +54407,7 @@
                     },
                     "url": {
                       "nullable": true,
-                      "description": "A short-lived signed URL that shows the file: of a ready library file, and of a ready member upload when its uploader reads it. Null while pending, and for a member upload read by anyone else, which is served with what it is attached to.",
+                      "description": "A short-lived signed URL that shows the file, returned to every caller who may read the asset. Null while pending.",
                       "type": "string"
                     },
                     "downloadUrl": {
@@ -54490,7 +54682,7 @@
                     },
                     "url": {
                       "nullable": true,
-                      "description": "A short-lived signed URL that shows the file: of a ready library file, and of a ready member upload when its uploader reads it. Null while pending, and for a member upload read by anyone else, which is served with what it is attached to.",
+                      "description": "A short-lived signed URL that shows the file, returned to every caller who may read the asset. Null while pending.",
                       "type": "string"
                     },
                     "downloadUrl": {

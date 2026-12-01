@@ -80,7 +80,7 @@ export const notificationListItemSchema = z
       .object({ id: idSchema, name: z.string() })
       .nullable()
       .describe(
-        'The space it happened in. Null outside a space and when you can no longer open it',
+        'The space it happened in. Null outside a space and when the space was deleted',
       ),
     actor: notificationActorSchema
       .nullable()
@@ -88,12 +88,12 @@ export const notificationListItemSchema = z
     subject: notificationItemSchema
       .nullable()
       .describe(
-        'What the notification is about, with its current title or excerpt. Null when you can no longer open it or it was deleted',
+        'What the notification is about, with its current title or excerpt, also when you can no longer open it. Null when it was deleted, for a deleted message, for a comment or post that is not published unless you wrote it or moderate where it is, as the comment and post reads show them',
       ),
     parent: notificationItemSchema
       .nullable()
       .describe(
-        "The subject's container, such as a comment's post. Null when there is none, when you can no longer open it or when it was deleted",
+        "The subject's container, such as a comment's post, also when you can no longer open it. Null when there is none, and in the cases `subject` is null",
       ),
     createdAt: z.coerce.date(),
     readAt: z.coerce.date().nullable().describe('When you first marked it read. Null while unread'),

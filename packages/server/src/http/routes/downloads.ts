@@ -51,7 +51,7 @@ export async function downloadsRoutes(app: FastifyInstance, container: Container
       operationId: 'getDownload',
       tags: ['Content'],
       summary: 'Get a download with its files',
-      description: `For a caller who holds \`downloads:read\` on the download, or holds an active grant that opens it while it is published. Returns the download with its cover URL and its files in order, each with its name, size, media type and a signed link that saves it. 404 when the download does not exist or the caller cannot see it. ${NOT_ACTIVE}`,
+      description: `For a caller who holds \`downloads:read\` on the download, or holds an active grant that opens it while it is published. Returns the download with its cover URL and its files in order, each with its name, size, media type and a signed link that saves it. \`accessCount\` is the number of people who hold an active grant to it, directly or through a bundle, for every caller who may read the download. 404 when the download does not exist or the caller cannot see it. ${NOT_ACTIVE}`,
       params: DownloadIdParam,
       response: { 200: DownloadDetail, ...refusals(403, 404) },
     },

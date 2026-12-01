@@ -64,9 +64,6 @@ describe.skipIf(!url)("notification queries on Postgres", () => {
     viewerId,
     communities: { reads: none, moderates: none },
     courses: { reads: none, moderates: none },
-    downloads: none,
-    events: none,
-    bundles: false,
     ...over,
   });
   const everywhere = { org: true, content: [] };
@@ -77,9 +74,6 @@ describe.skipIf(!url)("notification queries on Postgres", () => {
   const asOliver = member(people.oliver.id, {
     communities: { reads: everywhere, moderates: none },
     courses: { reads: everywhere, moderates: none },
-    downloads: everywhere,
-    events: everywhere,
-    bundles: true,
   });
   const asZoe: NotificationsScope = { ...member(zoe.id), orgId: elsewhere };
   const page = (over: Partial<NotificationsQuery> = {}): NotificationsQuery => ({
@@ -558,7 +552,7 @@ describe.skipIf(!url)("notification queries on Postgres", () => {
     expect(lessonComment!.actor).toMatchObject({ team: false, roleName: null });
   });
 
-  it("titles each item the caller can still open, and gives null for the rest", async () => {
+  it("titles each item that exists, also one the caller can no longer open, and gives null for the rest", async () => {
     const rows = await sarahs();
     const subject = (key: string) => rows[key]!.subject;
 
@@ -574,8 +568,8 @@ describe.skipIf(!url)("notification queries on Postgres", () => {
       title: "Welcome everyone",
       excerpt: null,
     });
-    expect(subject("secretPost")).toBeNull();
-    expect(rows.secretPost!.space).toBeNull();
+    expect(subject("secretPost")).toMatchObject({ type: "post", title: "Staff notes" });
+    expect(rows.secretPost!.space).toEqual({ id: spaces.secret, name: "Staff room" });
     expect(subject("pendingPost")).toBeNull();
     expect(subject("pendingComment")).toBeNull();
     expect(subject("message")).toEqual({
@@ -587,25 +581,25 @@ describe.skipIf(!url)("notification queries on Postgres", () => {
     expect(rows.message!.parent).toMatchObject({ type: "chat", title: "James Park" });
     expect(subject("deletedMessage")).toBeNull();
     expect(rows.deletedMessage!.parent).toMatchObject({ type: "chat", title: "Group chat" });
-    expect(subject("othersChat")).toBeNull();
+    expect(subject("othersChat")?.title.split(", ").sort()).toEqual(["Emma S", "James Park"]);
     expect(subject("course")).toMatchObject({ title: "Spanish basics", excerpt: null });
-    expect(subject("draftCourse")).toBeNull();
+    expect(subject("draftCourse")).toMatchObject({ title: "Spanish advanced" });
     expect(subject("lesson")).toMatchObject({ title: "Rolling your Rs" });
-    expect(subject("hiddenLesson")).toBeNull();
+    expect(subject("hiddenLesson")).toMatchObject({ title: "Coming soon" });
     expect(subject("lessonComment")).toEqual({
       type: "comment",
       id: comments.lesson,
       title: "Rolling your Rs",
       excerpt: "Great lesson",
     });
-    expect(subject("download")).toBeNull();
+    expect(subject("download")).toMatchObject({ title: "Verb workbook" });
     expect(subject("meetup")).toMatchObject({ title: "Open meetup" });
-    expect(subject("briefing")).toBeNull();
+    expect(subject("briefing")).toMatchObject({ title: "Staff briefing" });
     expect(subject("starter")).toMatchObject({ title: "Starter pack" });
-    expect(subject("lockedBundle")).toBeNull();
+    expect(subject("lockedBundle")).toMatchObject({ title: "Teacher pack" });
   });
 
-  it("gives no title to a comment on a lesson a grant does not open", async () => {
+  it("titles a comment on a lesson also while the course is a draft or the lesson unpublished", async () => {
     const lessonComment = async () => (await sarahs()).lessonComment!.subject;
     const during = async (change: string, restore: string) => {
       await pool.query(change, [org, items.basics, items.lesson]);
@@ -621,7 +615,7 @@ describe.skipIf(!url)("notification queries on Postgres", () => {
         "update courses set status = 'draft' where org_id = $1 and id = $2 and $3::text is not null",
         "update courses set status = 'published' where org_id = $1 and id = $2 and $3::text is not null",
       ),
-    ).toBeNull();
+    ).toMatchObject({ title: "Rolling your Rs" });
     expect(
       await during(
         `update activities set settings = settings || '{"published": false}'
@@ -629,11 +623,11 @@ describe.skipIf(!url)("notification queries on Postgres", () => {
         `update activities set settings = settings - 'published'
          where org_id = $1 and course_id = $2 and id = $3`,
       ),
-    ).toBeNull();
+    ).toMatchObject({ title: "Rolling your Rs" });
     expect(await lessonComment()).toMatchObject({ title: "Rolling your Rs" });
   });
 
-  it("titles a bundle only for a grant to the bundle itself, not to an item in it", async () => {
+  it("titles a bundle and a download whatever grants the caller holds", async () => {
     const grantId = genId("entitlement");
     await pool.query(
       `insert into entitlements (org_id, id, org_user_id, content_id, status, source)
@@ -643,7 +637,7 @@ describe.skipIf(!url)("notification queries on Postgres", () => {
     try {
       const rows = await sarahs();
       expect(rows.download!.subject).toMatchObject({ title: "Verb workbook" });
-      expect(rows.lockedBundle!.subject).toBeNull();
+      expect(rows.lockedBundle!.subject).toMatchObject({ title: "Teacher pack" });
       expect(rows.starter!.subject).toMatchObject({ title: "Starter pack" });
     } finally {
       await pool.query("delete from entitlements where org_id = $1 and id = $2", [org, grantId]);

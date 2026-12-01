@@ -111,7 +111,7 @@ export const spaceListItemSchema = spaceSchema
     subscription: subscriptionDetailSchema
       .nullable()
       .describe(
-        "The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then",
+        "The caller's mute on the space while it applies, also while the space is locked for them. Null without one and once it has run out",
       ),
   })
   .strict();

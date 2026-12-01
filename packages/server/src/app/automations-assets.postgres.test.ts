@@ -553,10 +553,10 @@ describe.skipIf(!url)(
         expect(photo).toMatchObject({ status: 'ready', size: 150, downloadUrl: null });
         expect(photo.url).toMatch(/^https:\/\/storage\.test\/get\/.*me\.png$/);
         expect((await call(james, 'GET', own)).json()).toEqual(photo);
-        expect((await call(sarah, 'GET', own)).json()).toEqual({ ...photo, url: null });
+        expect((await call(sarah, 'GET', own)).json()).toEqual(photo);
         expect((await call(sarah, 'GET', '/api/assets?source=member')).json()).toMatchObject({
           total: 1,
-          rows: [{ id: photo.id, url: null }],
+          rows: [{ id: photo.id, url: photo.url }],
         });
 
         expect((await call(james, 'GET', '/api/assets')).statusCode).toBe(403);

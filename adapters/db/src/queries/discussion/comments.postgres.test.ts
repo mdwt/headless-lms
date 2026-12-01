@@ -494,7 +494,7 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
       });
     });
 
-    it("joins the author with their badge, the activity, reactions and mentions", async () => {
+    it("joins the author with their badge and email, the activity, reactions and mentions", async () => {
       const page = await threadOn(activities.greetings, as.james);
       const [question, answer] = page.rows;
 
@@ -519,6 +519,7 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
           team: false,
           roleName: null,
         },
+        authorEmail: emailOf("james"),
         body: "When do we use usted?",
         status: "published",
         removedBy: null,
@@ -562,7 +563,7 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
       expect(forEmma.total).toBe(5);
     });
 
-    it("shows a moderator of the course every held comment, and a removed one without its body, flags or email", async () => {
+    it("shows a moderator of the course every held comment, and a removed one without its body or flags", async () => {
       const page = await threadOn(activities.greetings, as.sarah);
       const byId = new Map(page.rows.map((row) => [row.id, row]));
 
@@ -571,7 +572,6 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
       for (const row of page.rows) {
         expect(commentListItemSchema.parse(row)).toEqual(row);
         expect(row).not.toHaveProperty("flags");
-        expect(row).not.toHaveProperty("authorEmail");
       }
     });
 
@@ -694,7 +694,7 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
   });
 
   describe("listPostComments", () => {
-    it("lists a post's threads with the post, the community badge and no flags for a member", async () => {
+    it("lists a post's threads with the post, the community badge, the author's email and no flags for a member", async () => {
       const page = await threadUnder(posts.welcome, as.isla);
       const [hello, reply] = page.rows;
 
@@ -707,6 +707,7 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
       expect(reply).toMatchObject({
         parentId: ids.p1,
         author: { id: people.liam, team: true, roleName: "Moderator" },
+        authorEmail: emailOf("liam"),
       });
     });
 
@@ -828,8 +829,8 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
       ]);
       for (const row of page.rows) {
         expect(commentModerationItemSchema.parse(row)).toEqual(row);
-        expect(row).not.toHaveProperty("authorEmail");
       }
+      expect(byId.get(ids.c1)?.authorEmail).toBe(emailOf("james"));
       expect(byId.get(ids.c1)).toMatchObject({
         reactions: { "👍": 2, "🎉": 1 },
         viewerReaction: "👍",

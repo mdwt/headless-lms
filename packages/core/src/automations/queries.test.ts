@@ -84,9 +84,6 @@ describe('automationsQueryAccess', () => {
       viewerId: 'ou_james',
       communities: { reads: none, moderates: none },
       courses: { reads: none, moderates: none },
-      downloads: none,
-      events: none,
-      bundles: false,
     });
   });
 
@@ -100,7 +97,6 @@ describe('automationsQueryAccess', () => {
 
     const scope = automationsQueryAccess.getMemberNotificationUnreadCounts(moderator);
 
-    expect(scope.bundles).toBe(true);
     expect(scope.communities.reads).toEqual({ org: false, content: ['cmy_1'] });
     expect(scope.communities.moderates).toEqual({ org: false, content: ['cmy_1'] });
     expect(scope.courses.reads).toEqual({ org: false, content: ['crs_1'] });

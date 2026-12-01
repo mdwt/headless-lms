@@ -158,8 +158,7 @@ export class DrizzleAssetsQueries implements AssetsQueries {
         columns: sql`paged.org_id, paged.id, paged.key, paged.kind, paged.source, paged.filename,
           paged.content_type, paged.size, paged.status, paged.uploaded_by, paged.content_id,
           paged.created_at, paged.updated_at,
-          (paged.status = 'ready'
-            and (paged.source = 'library' or paged.uploaded_by = ${scope.viewerId})) as shown,
+          paged.status = 'ready' as shown,
           (paged.status = 'ready' and paged.source = 'library') as downloadable`,
       })}
     `);

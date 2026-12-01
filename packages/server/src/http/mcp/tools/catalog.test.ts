@@ -32,6 +32,7 @@ const DOWNLOAD = {
       url: 'https://files.example.com/ast_1',
     },
   ],
+  accessCount: 3,
 };
 const BUNDLE = {
   orgId: 'org_1',

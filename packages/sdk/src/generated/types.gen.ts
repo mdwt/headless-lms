@@ -5708,7 +5708,7 @@ export type ListSpacesResponses = {
      */
     full: boolean;
     /**
-     * The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then
+     * The caller's mute on the space while it applies, also while the space is locked for them. Null without one and once it has run out
      */
     subscription: {
       state: "following" | "muted";
@@ -5892,7 +5892,7 @@ export type CreateSpaceResponses = {
      */
     full: boolean;
     /**
-     * The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then
+     * The caller's mute on the space while it applies, also while the space is locked for them. Null without one and once it has run out
      */
     subscription: {
       state: "following" | "muted";
@@ -6067,7 +6067,7 @@ export type ReorderSpacesResponses = {
      */
     full: boolean;
     /**
-     * The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then
+     * The caller's mute on the space while it applies, also while the space is locked for them. Null without one and once it has run out
      */
     subscription: {
       state: "following" | "muted";
@@ -6300,7 +6300,7 @@ export type GetSpaceResponses = {
      */
     full: boolean;
     /**
-     * The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then
+     * The caller's mute on the space while it applies, also while the space is locked for them. Null without one and once it has run out
      */
     subscription: {
       state: "following" | "muted";
@@ -6501,7 +6501,7 @@ export type UpdateSpaceResponses = {
      */
     full: boolean;
     /**
-     * The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then
+     * The caller's mute on the space while it applies, also while the space is locked for them. Null without one and once it has run out
      */
     subscription: {
       state: "following" | "muted";
@@ -6682,7 +6682,7 @@ export type SetSpaceTopicsResponses = {
      */
     full: boolean;
     /**
-     * The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then
+     * The caller's mute on the space while it applies, also while the space is locked for them. Null without one and once it has run out
      */
     subscription: {
       state: "following" | "muted";
@@ -6939,7 +6939,7 @@ export type AddSpaceLinkResponses = {
      */
     full: boolean;
     /**
-     * The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then
+     * The caller's mute on the space while it applies, also while the space is locked for them. Null without one and once it has run out
      */
     subscription: {
       state: "following" | "muted";
@@ -7105,7 +7105,7 @@ export type RemoveSpaceLinkResponses = {
      */
     full: boolean;
     /**
-     * The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then
+     * The caller's mute on the space while it applies, also while the space is locked for them. Null without one and once it has run out
      */
     subscription: {
       state: "following" | "muted";
@@ -7280,7 +7280,7 @@ export type ReorderSpaceLinksResponses = {
      */
     full: boolean;
     /**
-     * The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then
+     * The caller's mute on the space while it applies, also while the space is locked for them. Null without one and once it has run out
      */
     subscription: {
       state: "following" | "muted";
@@ -7313,7 +7313,7 @@ export type ListCommunityMembersData = {
      */
     pageSize?: number;
     /**
-     * Keeps people whose first name, last name, full name or display name contains this text, ignoring case. Emails are not searched, so an invited person, who has no name here yet, never matches.
+     * Keeps people whose first name, last name, full name, display name or email contains this text, ignoring case.
      */
     search?: string;
     /**
@@ -7424,6 +7424,10 @@ export type ListCommunityMembersResponses = {
        */
       image: string | null;
       /**
+       * The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.
+       */
+      email: string | null;
+      /**
        * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
        */
       team: boolean;
@@ -7463,7 +7467,7 @@ export type ListSpaceMembersData = {
      */
     pageSize?: number;
     /**
-     * Keeps placements whose person has a first name, last name, full name or display name that contains this text, ignoring case. Emails are not searched.
+     * Keeps placements whose person has a first name, last name, full name, display name or email that contains this text, ignoring case.
      */
     search?: string;
     /**
@@ -7568,6 +7572,10 @@ export type ListSpaceMembersResponses = {
        * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
+      /**
+       * The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.
+       */
+      email: string | null;
       /**
        * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
        */
@@ -7722,6 +7730,10 @@ export type AddSpaceMemberResponses = {
      */
     image: string | null;
     /**
+     * The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.
+     */
+    email: string | null;
+    /**
      * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
      */
     team: boolean;
@@ -7861,6 +7873,10 @@ export type InviteSpaceMemberResponses = {
      * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
      */
     image: string | null;
+    /**
+     * The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.
+     */
+    email: string | null;
     /**
      * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
      */
@@ -8004,6 +8020,10 @@ export type ApproveSpaceRequestResponses = {
      * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
      */
     image: string | null;
+    /**
+     * The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.
+     */
+    email: string | null;
     /**
      * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
      */
@@ -8231,6 +8251,10 @@ export type RemoveSpaceMemberResponses = {
      */
     image: string | null;
     /**
+     * The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.
+     */
+    email: string | null;
+    /**
      * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
      */
     team: boolean;
@@ -8371,6 +8395,10 @@ export type RequestSpaceMembershipResponses = {
      */
     image: string | null;
     /**
+     * The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.
+     */
+    email: string | null;
+    /**
      * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
      */
     team: boolean;
@@ -8509,6 +8537,10 @@ export type AcceptSpaceInviteResponses = {
      * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
      */
     image: string | null;
+    /**
+     * The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.
+     */
+    email: string | null;
     /**
      * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
      */
@@ -8985,6 +9017,10 @@ export type CreateDownloadResponses = {
        */
       url: string;
     }>;
+    /**
+     * How many people hold an active grant to the download, directly or through a bundle. Returned to every caller who may read the download.
+     */
+    accessCount: number;
   };
 };
 
@@ -9201,6 +9237,10 @@ export type GetDownloadResponses = {
        */
       url: string;
     }>;
+    /**
+     * How many people hold an active grant to the download, directly or through a bundle. Returned to every caller who may read the download.
+     */
+    accessCount: number;
   };
 };
 
@@ -9366,6 +9406,10 @@ export type UpdateDownloadResponses = {
        */
       url: string;
     }>;
+    /**
+     * How many people hold an active grant to the download, directly or through a bundle. Returned to every caller who may read the download.
+     */
+    accessCount: number;
   };
 };
 
@@ -9528,6 +9572,10 @@ export type AddDownloadAssetResponses = {
        */
       url: string;
     }>;
+    /**
+     * How many people hold an active grant to the download, directly or through a bundle. Returned to every caller who may read the download.
+     */
+    accessCount: number;
   };
 };
 
@@ -9687,6 +9735,10 @@ export type ReorderDownloadAssetsResponses = {
        */
       url: string;
     }>;
+    /**
+     * How many people hold an active grant to the download, directly or through a bundle. Returned to every caller who may read the download.
+     */
+    accessCount: number;
   };
 };
 
@@ -9837,6 +9889,10 @@ export type RemoveDownloadAssetResponses = {
        */
       url: string;
     }>;
+    /**
+     * How many people hold an active grant to the download, directly or through a bundle. Returned to every caller who may read the download.
+     */
+    accessCount: number;
   };
 };
 
@@ -9992,6 +10048,10 @@ export type RenameDownloadAssetResponses = {
        */
       url: string;
     }>;
+    /**
+     * How many people hold an active grant to the download, directly or through a bundle. Returned to every caller who may read the download.
+     */
+    accessCount: number;
   };
 };
 
@@ -10125,7 +10185,7 @@ export type ListEventsResponses = {
        */
       thumbnailUrl: string | null;
       /**
-       * Null when the caller neither attends the event nor holds `events:read` on it, and so sees it only because it is published and public
+       * The venue and the online meeting, returned to every caller who sees the event
        */
       location: {
         /**
@@ -10158,9 +10218,9 @@ export type ListEventsResponses = {
            */
           details: string | null;
         } | null;
-      } | null;
+      };
       /**
-       * Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true
+       * The recording, returned to every caller who sees the event. Null when no recording is set
        */
       recording: {
         /**
@@ -10384,7 +10444,7 @@ export type CreateEventResponses = {
      */
     thumbnailUrl: string | null;
     /**
-     * Null when the caller neither attends the event nor holds `events:read` on it, and so sees it only because it is published and public
+     * The venue and the online meeting, returned to every caller who sees the event
      */
     location: {
       /**
@@ -10417,9 +10477,9 @@ export type CreateEventResponses = {
          */
         details: string | null;
       } | null;
-    } | null;
+    };
     /**
-     * Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true
+     * The recording, returned to every caller who sees the event. Null when no recording is set
      */
     recording: {
       /**
@@ -10479,7 +10539,7 @@ export type CreateEventResponses = {
      */
     attending: boolean;
     /**
-     * The attached files in order, each with a signed download link that expires. Empty when the caller neither attends the event nor holds `events:read` on it
+     * The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files
      */
     files: Array<{
       orgId: string;
@@ -10669,7 +10729,7 @@ export type GetEventResponses = {
      */
     thumbnailUrl: string | null;
     /**
-     * Null when the caller neither attends the event nor holds `events:read` on it, and so sees it only because it is published and public
+     * The venue and the online meeting, returned to every caller who sees the event
      */
     location: {
       /**
@@ -10702,9 +10762,9 @@ export type GetEventResponses = {
          */
         details: string | null;
       } | null;
-    } | null;
+    };
     /**
-     * Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true
+     * The recording, returned to every caller who sees the event. Null when no recording is set
      */
     recording: {
       /**
@@ -10764,7 +10824,7 @@ export type GetEventResponses = {
      */
     attending: boolean;
     /**
-     * The attached files in order, each with a signed download link that expires. Empty when the caller neither attends the event nor holds `events:read` on it
+     * The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files
      */
     files: Array<{
       orgId: string;
@@ -10980,7 +11040,7 @@ export type UpdateEventResponses = {
      */
     thumbnailUrl: string | null;
     /**
-     * Null when the caller neither attends the event nor holds `events:read` on it, and so sees it only because it is published and public
+     * The venue and the online meeting, returned to every caller who sees the event
      */
     location: {
       /**
@@ -11013,9 +11073,9 @@ export type UpdateEventResponses = {
          */
         details: string | null;
       } | null;
-    } | null;
+    };
     /**
-     * Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true
+     * The recording, returned to every caller who sees the event. Null when no recording is set
      */
     recording: {
       /**
@@ -11075,7 +11135,7 @@ export type UpdateEventResponses = {
      */
     attending: boolean;
     /**
-     * The attached files in order, each with a signed download link that expires. Empty when the caller neither attends the event nor holds `events:read` on it
+     * The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files
      */
     files: Array<{
       orgId: string;
@@ -11275,7 +11335,7 @@ export type CancelEventResponses = {
      */
     thumbnailUrl: string | null;
     /**
-     * Null when the caller neither attends the event nor holds `events:read` on it, and so sees it only because it is published and public
+     * The venue and the online meeting, returned to every caller who sees the event
      */
     location: {
       /**
@@ -11308,9 +11368,9 @@ export type CancelEventResponses = {
          */
         details: string | null;
       } | null;
-    } | null;
+    };
     /**
-     * Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true
+     * The recording, returned to every caller who sees the event. Null when no recording is set
      */
     recording: {
       /**
@@ -11370,7 +11430,7 @@ export type CancelEventResponses = {
      */
     attending: boolean;
     /**
-     * The attached files in order, each with a signed download link that expires. Empty when the caller neither attends the event nor holds `events:read` on it
+     * The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files
      */
     files: Array<{
       orgId: string;
@@ -11506,7 +11566,7 @@ export type AddEventAssetResponses = {
      */
     thumbnailUrl: string | null;
     /**
-     * Null when the caller neither attends the event nor holds `events:read` on it, and so sees it only because it is published and public
+     * The venue and the online meeting, returned to every caller who sees the event
      */
     location: {
       /**
@@ -11539,9 +11599,9 @@ export type AddEventAssetResponses = {
          */
         details: string | null;
       } | null;
-    } | null;
+    };
     /**
-     * Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true
+     * The recording, returned to every caller who sees the event. Null when no recording is set
      */
     recording: {
       /**
@@ -11601,7 +11661,7 @@ export type AddEventAssetResponses = {
      */
     attending: boolean;
     /**
-     * The attached files in order, each with a signed download link that expires. Empty when the caller neither attends the event nor holds `events:read` on it
+     * The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files
      */
     files: Array<{
       orgId: string;
@@ -11733,7 +11793,7 @@ export type ReorderEventAssetsResponses = {
      */
     thumbnailUrl: string | null;
     /**
-     * Null when the caller neither attends the event nor holds `events:read` on it, and so sees it only because it is published and public
+     * The venue and the online meeting, returned to every caller who sees the event
      */
     location: {
       /**
@@ -11766,9 +11826,9 @@ export type ReorderEventAssetsResponses = {
          */
         details: string | null;
       } | null;
-    } | null;
+    };
     /**
-     * Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true
+     * The recording, returned to every caller who sees the event. Null when no recording is set
      */
     recording: {
       /**
@@ -11828,7 +11888,7 @@ export type ReorderEventAssetsResponses = {
      */
     attending: boolean;
     /**
-     * The attached files in order, each with a signed download link that expires. Empty when the caller neither attends the event nor holds `events:read` on it
+     * The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files
      */
     files: Array<{
       orgId: string;
@@ -11952,7 +12012,7 @@ export type RemoveEventAssetResponses = {
      */
     thumbnailUrl: string | null;
     /**
-     * Null when the caller neither attends the event nor holds `events:read` on it, and so sees it only because it is published and public
+     * The venue and the online meeting, returned to every caller who sees the event
      */
     location: {
       /**
@@ -11985,9 +12045,9 @@ export type RemoveEventAssetResponses = {
          */
         details: string | null;
       } | null;
-    } | null;
+    };
     /**
-     * Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true
+     * The recording, returned to every caller who sees the event. Null when no recording is set
      */
     recording: {
       /**
@@ -12047,7 +12107,7 @@ export type RemoveEventAssetResponses = {
      */
     attending: boolean;
     /**
-     * The attached files in order, each with a signed download link that expires. Empty when the caller neither attends the event nor holds `events:read` on it
+     * The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files
      */
     files: Array<{
       orgId: string;
@@ -12175,7 +12235,7 @@ export type RenameEventAssetResponses = {
      */
     thumbnailUrl: string | null;
     /**
-     * Null when the caller neither attends the event nor holds `events:read` on it, and so sees it only because it is published and public
+     * The venue and the online meeting, returned to every caller who sees the event
      */
     location: {
       /**
@@ -12208,9 +12268,9 @@ export type RenameEventAssetResponses = {
          */
         details: string | null;
       } | null;
-    } | null;
+    };
     /**
-     * Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true
+     * The recording, returned to every caller who sees the event. Null when no recording is set
      */
     recording: {
       /**
@@ -12270,7 +12330,7 @@ export type RenameEventAssetResponses = {
      */
     attending: boolean;
     /**
-     * The attached files in order, each with a signed download link that expires. Empty when the caller neither attends the event nor holds `events:read` on it
+     * The attached files in order, each with a signed download link that expires, returned to every caller who sees the event. Empty when the event has no files
      */
     files: Array<{
       orgId: string;
@@ -13741,7 +13801,7 @@ export type ListMemberNotificationsResponses = {
         title: string;
       } | null;
       /**
-       * The space it happened in. Null outside a space and when you can no longer open it
+       * The space it happened in. Null outside a space and when the space was deleted
        */
       space: {
         id: string;
@@ -13770,7 +13830,7 @@ export type ListMemberNotificationsResponses = {
         roleName: string | null;
       } | null;
       /**
-       * What the notification is about, with its current title or excerpt. Null when you can no longer open it or it was deleted
+       * What the notification is about, with its current title or excerpt, also when you can no longer open it. Null when it was deleted, for a deleted message, for a comment or post that is not published unless you wrote it or moderate where it is, as the comment and post reads show them
        */
       subject: {
         /**
@@ -13799,7 +13859,7 @@ export type ListMemberNotificationsResponses = {
         excerpt: string | null;
       } | null;
       /**
-       * The subject's container, such as a comment's post. Null when there is none, when you can no longer open it or when it was deleted
+       * The subject's container, such as a comment's post, also when you can no longer open it. Null when there is none, and in the cases `subject` is null
        */
       parent: {
         /**
@@ -14037,7 +14097,7 @@ export type GetMemberNotificationResponses = {
       title: string;
     } | null;
     /**
-     * The space it happened in. Null outside a space and when you can no longer open it
+     * The space it happened in. Null outside a space and when the space was deleted
      */
     space: {
       id: string;
@@ -14066,7 +14126,7 @@ export type GetMemberNotificationResponses = {
       roleName: string | null;
     } | null;
     /**
-     * What the notification is about, with its current title or excerpt. Null when you can no longer open it or it was deleted
+     * What the notification is about, with its current title or excerpt, also when you can no longer open it. Null when it was deleted, for a deleted message, for a comment or post that is not published unless you wrote it or moderate where it is, as the comment and post reads show them
      */
     subject: {
       /**
@@ -14095,7 +14155,7 @@ export type GetMemberNotificationResponses = {
       excerpt: string | null;
     } | null;
     /**
-     * The subject's container, such as a comment's post. Null when there is none, when you can no longer open it or when it was deleted
+     * The subject's container, such as a comment's post, also when you can no longer open it. Null when there is none, and in the cases `subject` is null
      */
     parent: {
       /**
@@ -15434,6 +15494,10 @@ export type ListCommentsResponses = {
         roleName: string | null;
       } | null;
       /**
+       * The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.
+       */
+      authorEmail: string | null;
+      /**
        * The text, also when the comment is removed.
        */
       body: string;
@@ -15767,6 +15831,10 @@ export type ListActivityCommentsResponses = {
         roleName: string | null;
       } | null;
       /**
+       * The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.
+       */
+      authorEmail: string | null;
+      /**
        * The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).
        */
       body: string | null;
@@ -16042,6 +16110,10 @@ export type CreateActivityCommentResponses = {
       roleName: string | null;
     } | null;
     /**
+     * The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.
+     */
+    authorEmail: string | null;
+    /**
      * The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).
      */
     body: string | null;
@@ -16291,6 +16363,10 @@ export type ListPostCommentsResponses = {
          */
         roleName: string | null;
       } | null;
+      /**
+       * The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.
+       */
+      authorEmail: string | null;
       /**
        * The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).
        */
@@ -16552,6 +16628,10 @@ export type CreatePostCommentResponses = {
       roleName: string | null;
     } | null;
     /**
+     * The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.
+     */
+    authorEmail: string | null;
+    /**
      * The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).
      */
     body: string | null;
@@ -16797,6 +16877,10 @@ export type EditCommentResponses = {
       roleName: string | null;
     } | null;
     /**
+     * The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.
+     */
+    authorEmail: string | null;
+    /**
      * The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).
      */
     body: string | null;
@@ -17035,6 +17119,10 @@ export type RemoveCommentResponses = {
        */
       roleName: string | null;
     } | null;
+    /**
+     * The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.
+     */
+    authorEmail: string | null;
     /**
      * The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).
      */
@@ -17275,6 +17363,10 @@ export type RestoreCommentResponses = {
       roleName: string | null;
     } | null;
     /**
+     * The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.
+     */
+    authorEmail: string | null;
+    /**
      * The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).
      */
     body: string | null;
@@ -17513,6 +17605,10 @@ export type ApproveCommentResponses = {
        */
       roleName: string | null;
     } | null;
+    /**
+     * The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.
+     */
+    authorEmail: string | null;
     /**
      * The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).
      */
@@ -17753,6 +17849,10 @@ export type ClearCommentReactionResponses = {
        */
       roleName: string | null;
     } | null;
+    /**
+     * The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.
+     */
+    authorEmail: string | null;
     /**
      * The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).
      */
@@ -17999,6 +18099,10 @@ export type SetCommentReactionResponses = {
       roleName: string | null;
     } | null;
     /**
+     * The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.
+     */
+    authorEmail: string | null;
+    /**
      * The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).
      */
     body: string | null;
@@ -18244,6 +18348,10 @@ export type FlagCommentResponses = {
       roleName: string | null;
     } | null;
     /**
+     * The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.
+     */
+    authorEmail: string | null;
+    /**
      * The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).
      */
     body: string | null;
@@ -18487,6 +18595,10 @@ export type ResolveCommentFlagsResponses = {
        */
       roleName: string | null;
     } | null;
+    /**
+     * The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.
+     */
+    authorEmail: string | null;
     /**
      * The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).
      */
@@ -22885,7 +22997,7 @@ export type ListAssetsResponses = {
        */
       contentId: string | null;
       /**
-       * A short-lived signed URL that shows the file: of a ready library file, and of a ready member upload when its uploader reads it. Null while pending, and for a member upload read by anyone else, which is served with what it is attached to.
+       * A short-lived signed URL that shows the file, returned to every caller who may read the asset. Null while pending.
        */
       url: string | null;
       /**
@@ -23026,7 +23138,7 @@ export type RequestUploadResponses = {
        */
       contentId: string | null;
       /**
-       * A short-lived signed URL that shows the file: of a ready library file, and of a ready member upload when its uploader reads it. Null while pending, and for a member upload read by anyone else, which is served with what it is attached to.
+       * A short-lived signed URL that shows the file, returned to every caller who may read the asset. Null while pending.
        */
       url: string | null;
       /**
@@ -23166,7 +23278,7 @@ export type ConfirmAssetResponses = {
      */
     contentId: string | null;
     /**
-     * A short-lived signed URL that shows the file: of a ready library file, and of a ready member upload when its uploader reads it. Null while pending, and for a member upload read by anyone else, which is served with what it is attached to.
+     * A short-lived signed URL that shows the file, returned to every caller who may read the asset. Null while pending.
      */
     url: string | null;
     /**
@@ -23366,7 +23478,7 @@ export type GetAssetResponses = {
      */
     contentId: string | null;
     /**
-     * A short-lived signed URL that shows the file: of a ready library file, and of a ready member upload when its uploader reads it. Null while pending, and for a member upload read by anyone else, which is served with what it is attached to.
+     * A short-lived signed URL that shows the file, returned to every caller who may read the asset. Null while pending.
      */
     url: string | null;
     /**

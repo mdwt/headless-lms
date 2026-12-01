@@ -17,17 +17,12 @@ export default async function DownloadLayout({
 }) {
   const { downloadId } = await params;
 
-  const { permissions } = await requirePermission("downloads:read", downloadId);
-  const [download, grantCount] = await Promise.all([
-    found(serverApi.getDownload(downloadId)),
-    permissions.has("access:read") && permissions.has("people:read")
-      ? serverApi.activeGrantCount(downloadId)
-      : undefined,
-  ]);
+  await requirePermission("downloads:read", downloadId);
+  const download = await found(serverApi.getDownload(downloadId));
 
   return (
     <div className="flex flex-col gap-8">
-      <DownloadHeader download={download} grantCount={grantCount} />
+      <DownloadHeader download={download} />
       {children}
     </div>
   );

@@ -20,6 +20,7 @@ import {
 } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { toDate } from "../../sql/values.js";
+import { personCtes } from "../organizations/sql.js";
 import { pagedSelect, toPage, type Counted } from "../page.js";
 import {
   communityPerson,
@@ -90,7 +91,8 @@ export async function listSpaceMembers(
   )`;
   const search = query.search?.trim();
   const result = await db.execute<SpaceMemberRecord>(sql`
-    with viewer as (
+    with ${personCtes(orgId)},
+    viewer as (
       select exists (
         select 1 from spaces s
         where s.org_id = ${orgId}
@@ -131,7 +133,7 @@ export async function listSpaceMembers(
       },
       columns: sql`m.id, m.status, m.source, m.created_at, m.updated_at,
         m.org_user_id, m.first_name, m.last_name, m.display_name, m.headline, m.bio,
-        m.image_asset_id, m.team, m.role_name`,
+        m.image_asset_id, m.email, m.team, m.role_name`,
       joins: sql`left join matched m on m.id = paged.id`,
     })}
   `);
@@ -169,9 +171,10 @@ export async function getSpaceMember(
     )
   )`;
   const result = await db.execute<PlacementRecord>(sql`
+    with ${personCtes(orgId)}
     select sm.id, sm.status, sm.source, sm.created_at, sm.updated_at,
       cp.org_user_id, cp.first_name, cp.last_name, cp.display_name, cp.headline, cp.bio,
-      cp.image_asset_id, cp.team, cp.role_name
+      cp.image_asset_id, cp.email, cp.team, cp.role_name
     from space_members sm
     join lateral ${communityPerson(defaults, orgId, sql`sm.org_user_id`, sql`sm.community_id`)} cp on true
     where sm.org_id = ${orgId}

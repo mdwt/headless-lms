@@ -12,11 +12,12 @@ _openapi:
     headings: []
     contents:
       - content: "Returns a page of assets, each with its media class, size, status,
-          uploader, the content item it was uploaded for and signed links to a
-          ready library file. With `media:read` it lists the whole library, or
-          with `source: member` people's own uploads. Without `media:read` it
-          needs `contentId` and lists the library files uploaded for that
-          course, download, community or event to a caller who holds its write
+          uploader, the content item it was uploaded for, a signed link that
+          shows each ready file and a signed link that downloads a ready library
+          file. With `media:read` it lists the whole library, or with `source:
+          member` people's own uploads. Without `media:read` it needs
+          `contentId` and lists the library files uploaded for that course,
+          download, community or event to a caller who holds its write
           permission; a member's own upload is never listed through that
           permission. 403 when `contentId` is absent, `source` is `member`, or
           the caller holds no content write permission at all. 404 when the

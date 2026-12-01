@@ -10,6 +10,7 @@ import type {
 import { communityMember, opensEverySpace, personStanding, viewerStanding } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { textArray } from "../../sql/values.js";
+import { personCtes } from "../organizations/sql.js";
 import { pagedSelect, toPage, type Counted } from "../page.js";
 import {
   communityPerson,
@@ -78,7 +79,8 @@ export async function listCommunityMembers(
   const sees = communityMember(viewerStanding(scope), sql`c.id`);
   const conditions = conditionsOf(orgId, query);
   const result = await db.execute<CommunityMemberRecord>(sql`
-    with viewer as (
+    with ${personCtes(orgId)},
+    viewer as (
       select exists (
         select 1 from communities c
         where c.org_id = ${orgId} and c.id = ${communityId} and ${sees}
@@ -105,7 +107,7 @@ export async function listCommunityMembers(
       request: query,
       counted: { found: sql`(select v.found from viewer v)` },
       columns: sql`m.org_user_id, m.first_name, m.last_name, m.display_name, m.headline, m.bio,
-        m.image_asset_id, m.team, m.role_name, m.opens_every_space`,
+        m.image_asset_id, m.email, m.team, m.role_name, m.opens_every_space`,
       joins: sql`left join matched m on m.org_user_id = paged.org_user_id`,
     })}
   `);

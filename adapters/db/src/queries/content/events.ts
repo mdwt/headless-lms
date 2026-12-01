@@ -61,7 +61,7 @@ type EventRecord = Counted & {
   starts_at: Date | string;
   ends_at: Date | string;
   time_zone: string;
-  location: EventLocation | null;
+  location: EventLocation;
   recording: EventRecording | null;
   settings_type: EventType;
   settings_capacity: number | null;
@@ -139,7 +139,7 @@ const filesOf = sql`left join lateral (
     order by ea.seq, ea.id) as rows
   from event_assets ea
   join assets fa on fa.org_id = ea.org_id and fa.id = ea.asset_id and fa.status = 'ready'
-  where ea.org_id = m.org_id and ea.event_id = m.id and (m.reads or m.attending)
+  where ea.org_id = m.org_id and ea.event_id = m.id
 ) files on true`;
 
 async function readEvents(
@@ -181,9 +181,7 @@ async function readEvents(
       columns: sql`m.org_id, m.id, m.title, m.description, m.thumbnail_asset_id,
         thumb.key as thumbnail_key,
         m.status, m.starts_at, m.ends_at, m.time_zone,
-        case when m.reads or m.attending then m.location end as location,
-        case when m.reads or (m.attending and m.ends_at <= now() and m.settings_replay)
-          then m.recording end as recording,
+        m.location, m.recording,
         m.settings_type, m.settings_capacity,
         m.settings_notifications,
         m.settings_replay, m.created_at, m.updated_at,

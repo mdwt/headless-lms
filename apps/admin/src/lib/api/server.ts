@@ -353,14 +353,6 @@ const reads = {
     return await Content.getDownload({ downloadId }, await authHeaders());
   },
 
-  async activeGrantCount(contentId: string): Promise<number> {
-    const page = await Entitlements.listEntitlements(
-      { contentId, status: "active", page: 1, pageSize: 1 },
-      await authHeaders(),
-    );
-    return page.total;
-  },
-
   // events
   async listEvents(params: ListParams): Promise<Paginated<EventListItem>> {
     const sort = params.sort?.[0];

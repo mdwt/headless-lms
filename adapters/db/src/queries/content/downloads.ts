@@ -10,7 +10,7 @@ import type {
   Page,
 } from "@headless-lms/core/types";
 import { contains } from "../../sql/contains.js";
-import { covers } from "../access.js";
+import { covers, openItems } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { toDate } from "../../sql/values.js";
 import { pagedSelect, toPage, type Counted, type PageRequest } from "../page.js";
@@ -38,6 +38,7 @@ type DownloadRecord = Counted & {
 
 type DownloadDetailRecord = DownloadRecord & {
   files: ListedFile[];
+  access_count: number;
 };
 
 const SORTS: Record<string, SQL> = {
@@ -168,7 +169,12 @@ export async function getDownload(
   const request = { page: 1, pageSize: 1 };
   const result = await db.execute<DownloadDetailRecord>(
     downloadsSql(scope, { id: downloadId }, request, {
-      columns: sql`coalesce(listed.files, '[]'::json) as files`,
+      columns: sql`coalesce(listed.files, '[]'::json) as files,
+        (
+          select count(distinct holder.org_user_id)::int
+          from ${openItems(sql`${scope.orgId}`)} holder
+          where holder.content_id = d.id
+        ) as access_count`,
       joins: sql`left join lateral (
         select json_agg(json_build_object(
             'assetId', f.id,
@@ -197,5 +203,6 @@ export async function getDownload(
         url: await ports.links.sign(key, file.displayName ?? file.filename),
       })),
     ),
+    accessCount: row.access_count,
   };
 }

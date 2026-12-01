@@ -60,7 +60,7 @@ export const assetListItemSchema = z
       .string()
       .nullable()
       .describe(
-        'A short-lived signed URL that shows the file: of a ready library file, and of a ready member upload when its uploader reads it. Null while pending, and for a member upload read by anyone else, which is served with what it is attached to.',
+        'A short-lived signed URL that shows the file, returned to every caller who may read the asset. Null while pending.',
       ),
     downloadUrl: z
       .string()

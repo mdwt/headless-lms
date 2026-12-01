@@ -11,6 +11,7 @@ const PERSON = {
   headline: null,
   bio: null,
   image: null,
+  email: 'james@example.com',
   team: false,
   roleName: null,
 };

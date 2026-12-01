@@ -35,7 +35,7 @@ export const eventTools: Tool[] = [
     name: 'get_event',
     title: 'Get event',
     description:
-      'One event with its times, time zone, location, recording, settings (event type, capacity, notifications, replay), attendee count, places left, the first 10 attendees, whether the caller attends, and its attached files in order with download links. The location and files are withheld from a caller who neither attends nor holds events:read on it. Fails when the event does not exist or the caller does not see it.',
+      'One event with its times, time zone, location, recording, settings (event type, capacity, notifications, replay), attendee count, places left, the first 10 attendees, whether the caller attends, and its attached files in order with download links. Every caller who sees the event gets its location, recording and files. Fails when the event does not exist or the caller does not see it.',
     kind: 'read',
     idempotent: true,
     openWorld: false,

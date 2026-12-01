@@ -41,6 +41,7 @@ const SARAH: CommunityMemberListItem = {
   headline: 'Potter',
   bio: null,
   image: null,
+  email: 'sarah@example.com',
   team: false,
   roleName: null,
   opensEverySpace: false,

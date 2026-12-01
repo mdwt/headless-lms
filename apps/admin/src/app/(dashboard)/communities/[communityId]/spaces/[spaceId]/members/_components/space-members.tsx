@@ -182,7 +182,7 @@ function SpaceMembersInner({
         toolbar={
           activeCount > members.pageSize || search ? (
             <UrlSearch
-              placeholder="Search by name…"
+              placeholder="Search by name or email…"
               label="Search members"
               resetKeys={MEMBER_PAGE_KEYS}
             />
@@ -342,14 +342,17 @@ function MemberRow({
   detail: string;
   actions: ReactNode;
 }) {
-  const { name } = personLines(member);
+  const { name, email } = personLines(member);
   return (
     <li className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-center gap-3">
         <NameAvatar name={name} image={member.image} className="size-8" />
         <div className="flex min-w-0 flex-col">
           <p className="truncate text-sm font-medium text-ink">{name}</p>
-          <p className="truncate text-sm text-ink-4">{detail}</p>
+          <p className="truncate text-sm text-ink-4">
+            {email ? `${email} · ` : ""}
+            {detail}
+          </p>
         </div>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-1.5">{actions}</div>
@@ -379,6 +382,7 @@ function PlaceDialog({
       (await searchSpaceCandidatesAction(communityId, spaceId, search)).map((c) => ({
         value: c.id,
         label: c.name,
+        description: c.email ?? undefined,
       })),
     mode !== null,
   );
@@ -410,7 +414,7 @@ function PlaceDialog({
             onSearch={candidates.onSearch}
             searching={candidates.searching}
             placeholder="Select a person"
-            searchPlaceholder="Search by name…"
+            searchPlaceholder="Search by name or email…"
             emptyText="No community members to place."
           />
         </Field>

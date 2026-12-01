@@ -124,9 +124,10 @@ const DOWNLOAD: DownloadDetail = {
       url: 'https://signed.test/ast_pdf?as=workbook.pdf',
     },
   ],
+  accessCount: 3,
 };
 const DOWNLOAD_SHOWN = { ...DOWNLOAD, createdAt: WHEN, updatedAt: WHEN };
-const { files: _files, ...DOWNLOAD_ROW } = DOWNLOAD;
+const { files: _files, accessCount: _accessCount, ...DOWNLOAD_ROW } = DOWNLOAD;
 const BUNDLE: BundleDetail = {
   orgId: ORG.id,
   id: 'bun_1',

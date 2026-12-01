@@ -320,6 +320,7 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
         headline: "Founder",
         bio: "Teaches Spanish.",
         image: fileUrls.publicImage(org, people.sarah, photo),
+        email: emailOf("sarah"),
         team: true,
         roleName: "Owner",
         opensEverySpace: true,
@@ -332,6 +333,7 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
         headline: null,
         bio: null,
         image: null,
+        email: emailOf("james"),
         team: false,
         roleName: null,
         opensEverySpace: false,
@@ -349,7 +351,7 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       expect(rows.get("zoe")).toMatchObject({ displayName: "Zed", team: false });
     });
 
-    it("keeps an invited person's profile back", async () => {
+    it("keeps an invited person's profile back and gives the email of their invite", async () => {
       const isla = (await members()).rows.find((row) => row.orgUserId === people.isla);
 
       expect(isla).toEqual({
@@ -360,6 +362,7 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
         headline: null,
         bio: null,
         image: null,
+        email: emailOf("isla").toUpperCase(),
         team: false,
         roleName: null,
         opensEverySpace: false,
@@ -417,14 +420,14 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       await expect(members({}, as("james"), draft)).rejects.toBeInstanceOf(NotFoundError);
     });
 
-    it("searches names, never emails", async () => {
+    it("searches names and emails", async () => {
       expect(await memberNames({ search: "PARK" })).toEqual(["james"]);
       expect(await memberNames({ search: "james pa" })).toEqual(["james"]);
       expect(await memberNames({ search: "  profe " })).toEqual(["sarah"]);
       expect(await memberNames({ search: "lee" })).toEqual(["sarah"]);
       expect(await memberNames({ search: "moore" })).toEqual([]);
-      expect(await memberNames({ search: `emma.${run}` })).toEqual([]);
-      expect(await memberNames({ search: `isla.${run}` })).toEqual([]);
+      expect(await memberNames({ search: `emma.${run}` })).toEqual(["emma"]);
+      expect(await memberNames({ search: `isla.${run}` })).toEqual(["isla"]);
       expect(await memberNames({ search: "100%" })).toEqual([]);
     });
 
@@ -642,6 +645,7 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
         headline: null,
         bio: null,
         image: null,
+        email: emailOf("james"),
         team: false,
         roleName: null,
         status: "active",
@@ -681,14 +685,14 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       expect(revoked.total).toBe(1);
     });
 
-    it("searches names and counts among the matches", async () => {
+    it("searches names and emails and counts among the matches", async () => {
       const lucy = await placed({ search: "dunn" });
 
       expect(lucy.rows.map((row) => nameOf(row.orgUserId))).toEqual(["lucy"]);
       expect(lucy.total).toBe(1);
       expect(lucy.counts).toEqual({ ...none, active: 1 });
       expect(await placedNames({ search: "stone" })).toEqual(["emma"]);
-      expect(await placedNames({ search: `emma.${run}` })).toEqual([]);
+      expect(await placedNames({ search: `emma.${run}` })).toEqual(["emma"]);
       expect(await placedNames({ search: "tom", status: "active" })).toEqual([]);
     });
 

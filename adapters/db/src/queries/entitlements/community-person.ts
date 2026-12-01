@@ -12,6 +12,7 @@ export type CommunityPersonRecord = {
   headline: string | null;
   bio: string | null;
   image_asset_id: string | null;
+  email: string | null;
   team: boolean;
   role_name: string | null;
 };
@@ -25,8 +26,9 @@ export function communityPerson(
   return sql`(
     select cp_badge.id as org_user_id,
       cp_badge.first_name, cp_badge.last_name, cp_badge.display_name, cp_badge.headline,
-      cp_badge.bio, cp_badge.image_asset_id, cp_badge.team, cp_badge.role_name
+      cp_badge.bio, cp_badge.image_asset_id, cp_person.email, cp_badge.team, cp_badge.role_name
     from ${personBadge(defaults, sql`${orgId}`, orgUserId, communityId)} cp_badge
+    join person cp_person on cp_person.id = cp_badge.id
   )`;
 }
 
@@ -45,6 +47,7 @@ export function toCommunityPerson(
     image: row.image_asset_id
       ? ports.fileUrls.publicImage(orgId, row.org_user_id, row.image_asset_id)
       : null,
+    email: row.email,
     team: row.team,
     roleName: row.role_name,
   };
@@ -56,5 +59,6 @@ export function personMatches(person: SQL, search: string): SQL {
     or ${contains(sql`${person}.last_name`, search)}
     or ${contains(sql`concat_ws(' ', ${person}.first_name, ${person}.last_name)`, search)}
     or ${contains(sql`${person}.display_name`, search)}
+    or ${contains(sql`${person}.email`, search)}
   )`;
 }

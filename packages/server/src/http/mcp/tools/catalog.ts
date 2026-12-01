@@ -40,7 +40,7 @@ export const catalogTools: Tool[] = [
     name: 'get_download',
     title: 'Get download',
     description:
-      'One download with its files in order: display name, filename, size, media type and a signed link for each.',
+      'One download with its files in order: display name, filename, size, media type and a signed link for each. accessCount is the number of people who hold an active grant to it, directly or through a bundle.',
     kind: 'read',
     idempotent: true,
     openWorld: false,

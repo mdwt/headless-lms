@@ -21,6 +21,7 @@ const COMMENT: CommentListItem = {
   activity: { id: 'act_1', title: 'Greetings', courseId: 'crs_1', courseTitle: 'Spanish Basics' },
   post: null,
   author: SARAH,
+  authorEmail: 'sarah@example.com',
   body: 'When do we use usted?',
   status: 'published',
   removedBy: null,

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { assetKindSchema } from './assets.js';
-import { idSchema, jsonValueSchema, pageSchema } from './shared.js';
+import { emailSchema, idSchema, jsonValueSchema, pageSchema } from './shared.js';
 
 export const commentStatusSchema = z.enum(['pending', 'published', 'removed']);
 export type CommentStatus = z.infer<typeof commentStatusSchema>;
@@ -194,6 +194,11 @@ export const commentListItemSchema = z
       .nullable()
       .describe(
         "The person who wrote it. `team` and `roleName` are their badge on the comment's course or community. Null when the person was removed from the organization.",
+      ),
+    authorEmail: emailSchema
+      .nullable()
+      .describe(
+        "The author's email, returned to every caller who may read the comment. For an invited author, the email on the organization's own invite. Null when the author was removed from the organization, and for an invited author whose invite is gone.",
       ),
     body: z
       .string()

@@ -309,6 +309,12 @@ const communityPersonFields = {
     .describe(
       'The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.',
     ),
+  email: z
+    .string()
+    .nullable()
+    .describe(
+      "The person's email, returned to every caller who may read the list. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
+    ),
   team: z
     .boolean()
     .describe(

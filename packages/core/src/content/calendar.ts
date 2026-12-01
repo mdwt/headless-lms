@@ -81,14 +81,12 @@ export function eventCalendar(event: EventCalendarEntry, now: Date): string {
   if (event.status === 'canceled') {
     lines.push('STATUS:CANCELLED');
   }
-  if (event.location) {
-    const location = where(event.location);
-    if (location) {
-      lines.push(`LOCATION:${text(location)}`);
-    }
-    if (event.location.online) {
-      lines.push(`CONFERENCE;VALUE=URI:${event.location.online.url}`);
-    }
+  const location = where(event.location);
+  if (location) {
+    lines.push(`LOCATION:${text(location)}`);
+  }
+  if (event.location.online) {
+    lines.push(`CONFERENCE;VALUE=URI:${event.location.online.url}`);
   }
   lines.push('END:VEVENT', 'END:VCALENDAR');
   return `${lines.map(fold).join('\r\n')}\r\n`;

@@ -131,8 +131,8 @@ async function readSpaces(
       place.status as standing,
       not coalesce(access.opens, false) as locked,
       coalesce(s.capacity is not null and seated.total >= s.capacity, false) as "full",
-      case when access.opens then sub.state end as subscription_state,
-      case when access.opens then sub.muted_until end as muted_until
+      sub.state as subscription_state,
+      sub.muted_until
     from community
     ${spaceId === undefined ? sql`left join` : sql`join`} spaces s
       on s.org_id = community.org_id

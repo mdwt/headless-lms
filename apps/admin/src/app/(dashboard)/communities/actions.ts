@@ -218,12 +218,12 @@ export async function searchSpaceCandidatesAction(
   communityId: string,
   spaceId: string,
   search: string,
-): Promise<{ id: string; name: string }[]> {
+): Promise<{ id: string; name: string; email: string | null }[]> {
   const page = await Communities.listCommunityMembers(
     { communityId, page: 1, pageSize: 20, search: search || undefined, notInSpace: spaceId },
     await authHeaders(),
   );
-  return page.rows.map((m) => ({ id: m.orgUserId, name: personLines(m, "Member").name }));
+  return page.rows.map((m) => ({ id: m.orgUserId, ...personLines(m, "Member") }));
 }
 
 export async function moveSpaceMemberAction(

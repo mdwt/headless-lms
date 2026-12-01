@@ -20,13 +20,7 @@ import { DownloadTabsNav } from "./download-tabs-nav";
 // tab nav. Rendered by the download layout above every tab. Unlike the course
 // header, publish/delete live here directly instead of a separate
 // `*-header-actions` file — this task's shell doesn't need the extra split.
-export function DownloadHeader({
-  download,
-  grantCount,
-}: {
-  download: DownloadDetail;
-  grantCount?: number;
-}) {
+export function DownloadHeader({ download }: { download: DownloadDetail }) {
   const permissions = usePermissions();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -79,12 +73,8 @@ export function DownloadHeader({
             <span className="tabular-nums">{formatNumber(download.fileCount)} files</span>
             <Dot />
             <span className="tabular-nums">{formatBytes(download.totalSize)}</span>
-            {grantCount !== undefined ? (
-              <>
-                <Dot />
-                <span className="tabular-nums">{formatNumber(grantCount)} granted</span>
-              </>
-            ) : null}
+            <Dot />
+            <span className="tabular-nums">{formatNumber(download.accessCount)} entitled</span>
             <Dot />
             <span>Updated {relativeTime(download.updatedAt)}</span>
           </div>
