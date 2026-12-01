@@ -133,7 +133,7 @@ export class DrizzleReportingQueries implements ReportingQueries {
           where ou.org_id = ${orgId}
             and ${communityMember(personStanding(this.ports.roles.defaults, orgId, sql`ou.id`), community)}
         ) as member_count,
-        (select count(*)::int from author) as active_members,
+        (select count(author.org_user_id)::int from author) as active_members,
         (
           select count(*)::int from messages m
           where m.org_id = ${orgId} and m.community_id = ${community}
