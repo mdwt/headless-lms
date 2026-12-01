@@ -1,5 +1,8 @@
+import { z } from 'zod';
 import {
   AutomationDetail,
+  AvailableAction,
+  AvailableTriggers,
   AutomationIdParam,
   WebhookIdParam,
   AutomationsPage,
@@ -21,22 +24,28 @@ export const automationTools: Tool[] = [
   defineTool({
     name: 'list_automation_triggers',
     title: 'List workflow triggers',
-    description: 'The events that can start a workflow.',
+    description:
+      'Every event a workflow or webhook can react to, each with its type, label, category and description, in catalog order. A workflow can also run on a schedule: trigger, which is not listed. Needs automations:read.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
     input: noInput,
+    output: AvailableTriggers,
     call: (_input, { container, caller }) => container.automations.availableTriggers(caller.actor),
   }),
   defineTool({
     name: 'list_automation_actions',
     title: 'List workflow actions',
-    description: 'The actions a workflow can run, with the settings each one takes.',
+    description:
+      'Every action a workflow step can use, the built-in ones first and then those of each integration the deployment supports, each with its type, a one-line description, the JSON Schema of its input and its source. A step that names an integration action runs only while the organization has an active connection to it. Needs automations:read.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
     input: noInput,
-    call: (_input, { container, caller }) => container.automations.availableActions(caller.actor),
+    output: z.object({ actions: z.array(AvailableAction) }),
+    call: async (_input, { container, caller }) => ({
+      actions: await container.automations.availableActions(caller.actor),
+    }),
   }),
   defineTool({
     name: 'list_automations',
