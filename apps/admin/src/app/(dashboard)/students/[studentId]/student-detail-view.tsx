@@ -10,7 +10,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Pagination } from "@/components/data-table/pagination";
 import { RowActions } from "@/components/data-table/row-actions";
 import { useDataTable } from "@/components/data-table/use-data-table";
-import { EntitlementStatusBadge } from "@/components/status-badge";
+import { EntitlementStatusBadge, ItemRoleBadges, RoleBadge } from "@/components/status-badge";
 import { NameAvatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -296,6 +296,10 @@ function StudentHeader({
               {state === "not_invited" && <Badge variant="neutral">Not invited</Badge>}
             </div>
             {person.email ? <p className="truncate text-sm text-ink-3">{person.email}</p> : null}
+            <div className="flex flex-wrap items-center gap-1.5 pt-1" aria-label="Roles">
+              <RoleBadge name={student.orgRole.name} isOwner={student.isOwner} />
+              {student.items.length > 0 ? <ItemRoleBadges items={student.items} /> : null}
+            </div>
             {since ? (
               <p className="text-xs text-ink-4">
                 {pending ? "Added" : "Joined"} {formatDate(since)}
