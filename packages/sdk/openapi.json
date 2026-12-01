@@ -11277,7 +11277,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "Requires `communities:write` on the community (403 otherwise). Changes only the fields sent. `status` publishes or unpublishes it: publishing makes it visible to its members and its cover and space images public, unpublishing hides it again and deletes nothing. `thumbnailAssetId` must be a ready library image; null clears it. `settings` changes only the settings sent: the direct-message settings decide who may message whom from then on, and `digest` sets when the community digest goes out, or null stops it; the first digest after a change goes out at the next slot. Emits `content.community.updated`. Returns the community as `getCommunity` does. 400 when the body is invalid. 403 also when `thumbnailAssetId` names a file that was not uploaded for the community and the caller lacks `media:read`. 404 when the community does not exist. 409 when `thumbnailAssetId` is not a ready library file.",
+        "description": "Requires `communities:write` on the community (403 otherwise). Changes only the fields sent. `status` publishes or unpublishes it: publishing makes it visible to its members and its cover and space images public, unpublishing hides it again and deletes nothing. `thumbnailAssetId` must be a ready library image; null clears it. `settings` changes only the settings sent: the direct-message settings decide who may message whom from then on, and `digest` sets when the community digest goes out, or null stops it; the first digest after a change goes out at the next slot. Emits `content.community.updated`. Returns the community as `getCommunity` does. 400 when the body is invalid. 403 also when `thumbnailAssetId` names a file that was not uploaded for the community and the caller lacks `media:read`. 404 when the community does not exist. 409 when `thumbnailAssetId` is not a ready library image.",
         "requestBody": {
           "required": true,
           "content": {
@@ -15020,7 +15020,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "Requires `communities:write` on the space's community (403 otherwise). Changes only the fields sent; `settings` merges into the current settings. `coverAssetId`, `backgroundAssetId` and `iconAssetId` take ready library images, or null to clear one; in a published community the images are public. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid or an `all_members` space would have a capacity. 403 also when an image was not uploaded for the community and the caller lacks `media:read`. 404 when the space does not exist. 409 when an image is not a ready library file.",
+        "description": "Requires `communities:write` on the space's community (403 otherwise). Changes only the fields sent; `settings` merges into the current settings. `coverAssetId`, `backgroundAssetId` and `iconAssetId` take ready library images, or null to clear one; in a published community the images are public. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid or an `all_members` space would have a capacity. 403 also when an image was not uploaded for the community and the caller lacks `media:read`. 404 when the space does not exist. 409 when an image is not a ready library image.",
         "requestBody": {
           "required": true,
           "content": {
@@ -26106,7 +26106,7 @@
         "tags": [
           "Events"
         ],
-        "description": "Requires `events:write` on the event (403 otherwise). Changes only the fields sent; `status` publishes or unpublishes it, and `settings` merges into the current settings. `thumbnailAssetId` must be a ready library image; null clears it. Emits `content.event.updated` with the previous status, type and times; publishing or moving a published event schedules its reminders a day and an hour before the start, and unpublishing cancels them. Returns the event as `getEvent` does. 400 when the body is invalid or the event would end before it starts. 403 also when `thumbnailAssetId` names a file that was not uploaded for the event and the caller lacks `media:read`. 404 when the event does not exist. 409 `canceled` when the event is canceled; 409 `conflict` when `thumbnailAssetId` is not a ready library file.",
+        "description": "Requires `events:write` on the event (403 otherwise). Changes only the fields sent; `status` publishes or unpublishes it, and `settings` merges into the current settings. `thumbnailAssetId` must be a ready library image; null clears it. Emits `content.event.updated` with the previous status, type and times; publishing or moving a published event schedules its reminders a day and an hour before the start, and unpublishing cancels them. Returns the event as `getEvent` does. 400 when the body is invalid or the event would end before it starts. 403 also when `thumbnailAssetId` names a file that was not uploaded for the event and the caller lacks `media:read`. 404 when the event does not exist. 409 `canceled` when the event is canceled; 409 `conflict` when `thumbnailAssetId` is not a ready library image.",
         "requestBody": {
           "required": true,
           "content": {
