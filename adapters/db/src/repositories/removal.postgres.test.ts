@@ -126,7 +126,7 @@ describe.skipIf(!url)("removing a person and deleting an organization on Postgre
     );
     await sql(
       `insert into comment_flags (org_id, id, comment_id, org_user_id) values ($1, $2, $3, $4)`,
-      [org, genId("commentFlag"), comment, people.emma],
+      [org, genId("commentReport"), comment, people.emma],
     );
     await sql(
       `insert into mentions (org_id, item_type, item_id, org_user_id) values ($1, 'post', $2, $3)`,
