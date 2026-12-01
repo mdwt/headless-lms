@@ -127,8 +127,6 @@ import type {
   DeleteDownloadResponses,
   DeleteEventErrors,
   DeleteEventResponses,
-  DeleteMemberUploadErrors,
-  DeleteMemberUploadResponses,
   DeleteModuleErrors,
   DeleteModuleResponses,
   DeleteRoleErrors,
@@ -145,8 +143,6 @@ import type {
   EditChatMessageResponses,
   EditCommentErrors,
   EditCommentResponses,
-  FinalizeMemberUploadErrors,
-  FinalizeMemberUploadResponses,
   FlagMessageErrors,
   FlagMessageResponses,
   FlagPostErrors,
@@ -181,8 +177,6 @@ import type {
   GetCourseEnrollmentSeriesResponses,
   GetCourseErrors,
   GetCourseResponses,
-  GetDefaultNotificationCategoriesErrors,
-  GetDefaultNotificationCategoriesResponses,
   GetDownloadErrors,
   GetDownloadResponses,
   GetEnrollmentSeriesErrors,
@@ -448,8 +442,6 @@ import type {
   ReportCommentResponses,
   ReportProgressErrors,
   ReportProgressResponses,
-  RequestMemberUploadErrors,
-  RequestMemberUploadResponses,
   RequestSpaceMembershipErrors,
   RequestSpaceMembershipResponses,
   RequestUploadErrors,
@@ -1567,36 +1559,6 @@ export class Notifications {
   }
 
   /**
-   * Get the default notification categories
-   *
-   * Requires one of `notification_categories:read`, `communities:read`. The default org list (`scope=org`, which needs `notification_categories:read`) or community list (`scope=community`, which also takes `communities:read` on any community), offering only the configured channels.
-   */
-  public static getDefaultNotificationCategories<ThrowOnError extends boolean = false>(
-    parameters: {
-      scope: "org" | "community";
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    GetDefaultNotificationCategoriesResponses,
-    GetDefaultNotificationCategoriesErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams([parameters], [{ args: [{ in: "query", key: "scope" }] }]);
-    return (options?.client ?? client).get<
-      GetDefaultNotificationCategoriesResponses,
-      GetDefaultNotificationCategoriesErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/notification-categories/defaults",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
    * Go back to the default notification categories for a community
    *
    * Requires `communities:write`. On the community. Removes the stored list; the default applies again.
@@ -2095,7 +2057,7 @@ export class Notifications {
   /**
    * List the devices you registered for push notifications
    *
-   * For anyone signed in to the organization. Each app install or browser that registered, most recently seen first. A device not seen for 30 days receives no push until it registers again.
+   * For anyone signed in to the organization; no permission is needed. Returns each app install or browser the caller registered in this organization, most recently seen first. The list is not paged and takes no filter. A device not seen for 30 days receives no push until it registers again.
    */
   public static listMemberDevices<ThrowOnError extends boolean = false>(
     options?: Options<never, ThrowOnError>,
@@ -2115,14 +2077,20 @@ export class Notifications {
   /**
    * Register this device for push notifications, or refresh it
    *
-   * For anyone signed in to the organization. Call it after sign-in and on every launch. A new token adds a device, a known token is refreshed, and a token another person registered moves to you. A browser sends its push subscription endpoint as `token` with its `keys`; an iOS app sends its bundle id as `appId` and its APNs `environment`. 422 when the provider is not configured, an `apns` `appId` is not one of the configured bundle ids, a `webpush` device has no `keys`, or `keys` or `environment` come with a provider they do not apply to.
+   * For anyone signed in to the organization; no permission is needed. Call it after sign-in and on every launch. A new token adds a device, a known token is refreshed and its `lastSeenAt` set to now, and a token another person registered moves to you. A browser sends its push subscription endpoint as `token` with its `keys`; an iOS app sends its bundle id as `appId` and its APNs `environment`. Returns the device in the shape of a row of the device list. 400 when the body is invalid. 422 when the provider is not configured, an `apns` `appId` is not one of the configured bundle ids, a `webpush` device has no `keys`, or `keys` or `environment` come with a provider they do not apply to.
    */
   public static registerMemberDevice<ThrowOnError extends boolean = false>(
     parameters: {
       provider: "apns" | "fcm" | "webpush";
       token: string;
       keys?: {
+        /**
+         * The `p256dh` key of the push subscription.
+         */
         p256dh: string;
+        /**
+         * The `auth` secret of the push subscription.
+         */
         auth: string;
       };
       appId?: string;
@@ -6731,7 +6699,7 @@ export class Profile {
   /**
    * Read your profile
    *
-   * For any active member of the organization. The profile is yours across organizations; `imageUrl` is set only when the photo was uploaded in this organization. Before you save one, every field is empty.
+   * For any active member of the organization; no permission is needed. Returns the caller's own profile: display name, headline, bio, photo and the free-form `extra`. The profile is the same in every organization the person is in, except the photo: `imageAssetId` and `imageUrl` are set only when the photo was uploaded in this organization. Before the first save every field is empty and both dates are null.
    */
   public static getMemberProfile<ThrowOnError extends boolean = false>(
     options?: Options<never, ThrowOnError>,
@@ -6751,7 +6719,7 @@ export class Profile {
   /**
    * Update your profile
    *
-   * For a member of the organization. Changes only the fields sent; null clears one. 404 when `imageAssetId` is not a finalized image you uploaded here.
+   * For any active member of the organization; no permission is needed. Changes only the fields sent; null clears one. Setting `imageAssetId` publishes that image as the profile photo in this organization, and clearing it withdraws the published copy. Returns the profile as `getMemberProfile` reads it afterwards. 400 when the body is invalid. 404 when `imageAssetId` is not a ready image the caller uploaded here as a member upload.
    */
   public static updateMemberProfile<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -9013,265 +8981,6 @@ export class Discussion {
   }
 }
 
-export class Assets {
-  /**
-   * Register a file you are about to upload and get a presigned upload URL
-   *
-   * For a member of the organization. Any file type. A raster image (PNG, JPEG, GIF, WebP, AVIF) can be your profile photo, a post cover or a message attachment; any upload can be shown in the body of your post. The asset is yours: only you can finalize it or attach it. You can delete it while nothing references it.
-   */
-  public static requestMemberUpload<ThrowOnError extends boolean = false>(
-    parameters: {
-      filename: string;
-      contentType: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<RequestMemberUploadResponses, RequestMemberUploadErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "body", key: "filename" },
-            { in: "body", key: "contentType" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      RequestMemberUploadResponses,
-      RequestMemberUploadErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/uploads",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Confirm an upload you started
-   *
-   * Uploader only; anyone else gets 404. Reads the stored size and content type. A file whose stored type differs from the declared one, or that is over its size limit (`MEMBER_IMAGE_MAX_BYTES` for images, `MEMBER_FILE_MAX_BYTES` for any other file), is discarded and answered with 409. A finalized file moves where the upload URL no longer reaches; finalizing it again returns it unchanged.
-   */
-  public static finalizeMemberUpload<ThrowOnError extends boolean = false>(
-    parameters: {
-      id: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    FinalizeMemberUploadResponses,
-    FinalizeMemberUploadErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
-    return (options?.client ?? client).post<
-      FinalizeMemberUploadResponses,
-      FinalizeMemberUploadErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/uploads/{id}/finalize",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Delete an upload of yours that nothing references
-   *
-   * Uploader only; anyone else gets 404. 409 while a profile, post or message still uses it.
-   */
-  public static deleteMemberUpload<ThrowOnError extends boolean = false>(
-    parameters: {
-      id: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<DeleteMemberUploadResponses, DeleteMemberUploadErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
-    return (options?.client ?? client).delete<
-      DeleteMemberUploadResponses,
-      DeleteMemberUploadErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/uploads/{id}",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Register a library asset and get a presigned upload URL
-   *
-   * Requires one of `media:write`, `courses:write`, `downloads:write`, `communities:write`. `media:write` uploads to the library; the write permission of a content item uploads for that item when `contentId` names it, and the asset records it. The asset stays pending until you upload the file and confirm it. 404 when `contentId` is not a content item of the organization.
-   */
-  public static requestUpload<ThrowOnError extends boolean = false>(
-    parameters: {
-      filename: string;
-      contentType: string;
-      contentId?: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<RequestUploadResponses, RequestUploadErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "body", key: "filename" },
-            { in: "body", key: "contentType" },
-            { in: "body", key: "contentId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      RequestUploadResponses,
-      RequestUploadErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/uploads",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Confirm a library upload completed
-   *
-   * Requires one of `media:read`, `courses:write`, `downloads:write`, `communities:write`. `media:read` reaches every file; the write permission of a content item reaches the files uploaded for it. Captures the stored size and content type: a pending library upload becomes ready; a ready one is returned unchanged. A member upload is finalized only by its uploader and is answered with 403.
-   */
-  public static confirmAsset<ThrowOnError extends boolean = false>(
-    parameters: {
-      id: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ConfirmAssetResponses, ConfirmAssetErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
-    return (options?.client ?? client).post<
-      ConfirmAssetResponses,
-      ConfirmAssetErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/assets/{id}/confirm",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Browse the organization's media library
-   *
-   * Requires one of `media:read`, `courses:write`, `downloads:write`, `communities:write`. `media:read` lists the whole library, `source: member` members' uploads; the write permission of a content item lists the files uploaded for it, named by `contentId`.
-   */
-  public static listAssets<ThrowOnError extends boolean = false>(
-    parameters?: {
-      page?: number;
-      pageSize?: number;
-      search?: string;
-      sort?: string;
-      kind?: "image" | "video" | "audio" | "document";
-      source?: "library" | "member";
-      contentId?: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ListAssetsResponses, ListAssetsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "query", key: "page" },
-            { in: "query", key: "pageSize" },
-            { in: "query", key: "search" },
-            { in: "query", key: "sort" },
-            { in: "query", key: "kind" },
-            { in: "query", key: "source" },
-            { in: "query", key: "contentId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).get<
-      ListAssetsResponses,
-      ListAssetsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/assets",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Delete an asset nothing references
-   *
-   * Requires `media:delete`. Removes the row and the stored file. 409 while content still uses it.
-   */
-  public static deleteAsset<ThrowOnError extends boolean = false>(
-    parameters: {
-      id: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<DeleteAssetResponses, DeleteAssetErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
-    return (options?.client ?? client).delete<
-      DeleteAssetResponses,
-      DeleteAssetErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/assets/{id}",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Get an asset's metadata
-   *
-   * Requires one of `media:read`, `courses:write`, `downloads:write`, `communities:write`. `media:read` reaches every file; the write permission of a content item reaches the files uploaded for it.
-   */
-  public static getAsset<ThrowOnError extends boolean = false>(
-    parameters: {
-      id: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetAssetResponses, GetAssetErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
-    return (options?.client ?? client).get<GetAssetResponses, GetAssetErrors, ThrowOnError, "data">(
-      {
-        responseStyle: "data",
-        url: "/api/assets/{id}",
-        ...options,
-        ...params,
-      },
-    );
-  }
-}
-
 export class Entitlements {
   /**
    * List entitlements
@@ -9414,17 +9123,13 @@ export class Entitlements {
 
 export class Automations {
   /**
-   * List automations
+   * List the organization's workflows
    *
-   * Requires `automations:read`. Optionally only workflows or only webhooks.
+   * Requires `automations:read`; 403 without it. Returns every workflow of the organization with its triggers, ordered actions, filter and enabled flag, newest first. The list is not paged and takes no filter. Webhooks are not in it; they are read at `/api/automations/webhooks`.
    */
   public static listAutomations<ThrowOnError extends boolean = false>(
-    parameters?: {
-      kind?: "workflow" | "webhook";
-    },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListAutomationsResponses, ListAutomationsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "query", key: "kind" }] }]);
     return (options?.client ?? client).get<
       ListAutomationsResponses,
       ListAutomationsErrors,
@@ -9434,14 +9139,13 @@ export class Automations {
       responseStyle: "data",
       url: "/api/automations",
       ...options,
-      ...params,
     });
   }
 
   /**
-   * Create a workflow automation
+   * Create a workflow
    *
-   * Requires `automations:write`. 400 when a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available.
+   * Requires `automations:write`; 403 without it, and 403 when an action is `grantAccess` and the caller lacks `access:write`. Creates an enabled workflow, emits `automation.created` and registers its schedules. Returns the workflow as `getAutomation` reads it. 400 when the body is invalid, a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available.
    */
   public static createAutomation<ThrowOnError extends boolean = false>(
     parameters: {
@@ -9543,9 +9247,9 @@ export class Automations {
   }
 
   /**
-   * Delete a workflow automation
+   * Delete a workflow
    *
-   * Requires `automations:delete`. Webhooks are deleted through the webhook endpoints (409). Its runs stay readable.
+   * Requires `automations:delete`; 403 without it. Deletes the workflow, emits `automation.deleted` and removes its schedules. Its runs stay readable. 404 when the organization has no automation with that id. 409 when the id is a webhook, which is deleted through the webhook endpoints.
    */
   public static deleteAutomation<ThrowOnError extends boolean = false>(
     parameters: {
@@ -9568,9 +9272,9 @@ export class Automations {
   }
 
   /**
-   * Get an automation
+   * Get a workflow
    *
-   * Requires `automations:read`. Workflows and webhooks alike.
+   * Requires `automations:read`; 403 without it. Returns one workflow in the shape of a row of the workflow list. 404 when the organization has no workflow with that id; a webhook's id answers 404 too, because a webhook is read at `/api/automations/webhooks/{id}`.
    */
   public static getAutomation<ThrowOnError extends boolean = false>(
     parameters: {
@@ -9593,9 +9297,9 @@ export class Automations {
   }
 
   /**
-   * Update a workflow automation
+   * Update a workflow
    *
-   * Requires `automations:write`. Webhooks change through the webhook endpoints (409). 400 when a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available.
+   * Requires `automations:write`; 403 without it, and 403 when an action is `grantAccess` and the caller lacks `access:write`. Changes only the fields sent and registers its schedules again. Emits `automation.enabled` or `automation.disabled` when only `enabled` is sent, `automation.updated` otherwise. Returns the workflow as `getAutomation` reads it afterwards. 400 when the body is invalid, a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available. 404 when the organization has no automation with that id. 409 when the id is a webhook, which changes through the webhook endpoints.
    */
   public static updateAutomation<ThrowOnError extends boolean = false>(
     parameters: {
@@ -9651,18 +9355,17 @@ export class Automations {
   }
 
   /**
-   * List an automation's runs
+   * List the runs of a workflow or the deliveries of a webhook
    *
-   * Requires `automations:read`. A deleted automation's runs remain reachable as an audit trail, so an unknown id answers an empty page rather than 404. A run's event carries the fields a webhook delivery of that event would.
+   * Requires `automations:read`; 403 without it. Returns a page of the runs of one workflow, or of the deliveries of one webhook, each with its status, the result of every action and the event that started it. The event carries the fields a webhook delivery of that event would. `status` keeps runs with that status. `sort` lists the sort keys; the default is latest start first. Runs stay after their automation is deleted, so an unknown id answers an empty page, not 404. 400 when a query parameter is invalid.
    */
   public static listAutomationRuns<ThrowOnError extends boolean = false>(
     parameters: {
       id: string;
       page?: number;
       pageSize?: number;
-      search?: string;
-      sort?: string;
       status?: "running" | "completed" | "failed";
+      sort?: "startedAt" | "-startedAt" | "finishedAt" | "-finishedAt" | "status" | "-status";
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListAutomationRunsResponses, ListAutomationRunsErrors, ThrowOnError, "data"> {
@@ -9674,9 +9377,8 @@ export class Automations {
             { in: "path", key: "id" },
             { in: "query", key: "page" },
             { in: "query", key: "pageSize" },
-            { in: "query", key: "search" },
-            { in: "query", key: "sort" },
             { in: "query", key: "status" },
+            { in: "query", key: "sort" },
           ],
         },
       ],
@@ -9697,7 +9399,7 @@ export class Automations {
   /**
    * Run a finished run again
    *
-   * Requires `automations:write`. Dispatches the same run again with the automation's current steps; the new outcome replaces the run's previous one. For a webhook this resends the delivery to its current URL. A run that is still running can't be rerun (409).
+   * Requires `automations:write`; 403 without it, and 403 when an action is `grantAccess` and the caller lacks `access:write`. Puts the run back to running, emits `automation.run.started` and dispatches it with its original event and the automation's current actions; the new outcome replaces the run's previous one. For a webhook this resends the delivery to its current URL. Returns the run as a row of the runs list reads it afterwards. 404 when the run or its automation does not exist. 409 when the run is still running.
    */
   public static rerunAutomationRun<ThrowOnError extends boolean = false>(
     parameters: {
@@ -9733,7 +9435,7 @@ export class Automations {
   /**
    * List the organization's webhooks
    *
-   * Requires `automations:read`. Signing secrets are not included.
+   * Requires `automations:read`; 403 without it. Returns every webhook of the organization with its URL, subscribed events, description and enabled flag, newest first. The list is not paged and takes no filter. Signing secrets are not included.
    */
   public static listWebhooks<ThrowOnError extends boolean = false>(
     options?: Options<never, ThrowOnError>,
@@ -9753,7 +9455,7 @@ export class Automations {
   /**
    * Create a webhook
    *
-   * Requires `automations:write`. `url` must be a public address: localhost and private network addresses are refused when saved and when delivering. Each subscribed event is POSTed to `url` as the JSON event envelope (`id`, `type`, `version`, `orgId`, `occurredAt`, `data`), signed per the Standard Webhooks spec: `webhook-id` (the event id, stable across retries), `webhook-timestamp` (unix seconds) and `webhook-signature` (`v1,` + base64 HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}`, keyed with the base64-decoded part of the `whsec_` secret). Any non-2xx response or timeout is a failed attempt and is retried. Deliveries are the webhook's automation runs: `GET /api/automations/{id}/runs`.
+   * Requires `automations:write`; 403 without it, and 403 when the caller may not read an event it subscribes to. Creates an enabled webhook with a new signing secret and emits `automation.created`. Returns the webhook as `getWebhook` reads it, plus `secret`, which no other response of the webhook carries. 400 when the body is invalid or an event is reserved or not an event the system emits. `url` must be a public address: localhost and private network addresses are refused when saved and when delivering. Each subscribed event is POSTed to `url` as the JSON event envelope (`id`, `type`, `version`, `orgId`, `occurredAt`, `data`), signed per the Standard Webhooks spec: `webhook-id` (the event id, stable across retries), `webhook-timestamp` (unix seconds) and `webhook-signature` (`v1,` + base64 HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}`, keyed with the base64-decoded part of the `whsec_` secret). Any non-2xx response or timeout is a failed attempt and is retried. Deliveries are the webhook's automation runs: `GET /api/automations/{id}/runs`.
    */
   public static createWebhook<ThrowOnError extends boolean = false>(
     parameters: {
@@ -9821,7 +9523,7 @@ export class Automations {
   /**
    * Get a webhook
    *
-   * Requires `automations:read`. The signing secret is not included.
+   * Requires `automations:read`; 403 without it. Returns one webhook in the shape of a row of the webhook list. The signing secret is not included. 404 when the organization has no webhook with that id; a workflow's id answers 404 too.
    */
   public static getWebhook<ThrowOnError extends boolean = false>(
     parameters: {
@@ -9846,7 +9548,7 @@ export class Automations {
   /**
    * Change a webhook's URL, events, description or enabled flag
    *
-   * Requires `automations:write`. Changes only the fields sent. 400 when an event is reserved or unknown.
+   * Requires `automations:write`; 403 without it, and 403 when the caller may not read an event it subscribes to. Changes only the fields sent; the signing secret stays. Emits `automation.enabled` or `automation.disabled` when only `enabled` is sent, `automation.updated` otherwise. Returns the webhook as `getWebhook` reads it afterwards. 400 when the body is invalid or an event is reserved or not an event the system emits. 404 when the organization has no webhook with that id.
    */
   public static updateWebhook<ThrowOnError extends boolean = false>(
     parameters: {
@@ -10131,6 +9833,171 @@ export class Reporting {
   }
 }
 
+export class Assets {
+  /**
+   * Register a file you are about to upload and get a presigned upload URL
+   *
+   * Registers a pending asset, emits `asset.created` and returns the asset as `getAsset` reads it, with the presigned request that stores its bytes. Send the file to `uploadUrl`, then confirm the asset. Who may upload what: a library file (`source` absent or `library`) needs `media:write`, or, when `contentId` names a course, download, community or event, the write permission of that item (`courses:write`, `downloads:write`, `communities:write`, `events:write`); 403 without one. A member upload (`source: member`) needs no permission: any active member of the organization registers a file of their own, of any type. A raster image (PNG, JPEG, GIF, WebP, AVIF) can be their profile photo, a post cover or a message attachment, and any upload can be shown in the body of their post. Only the uploader can confirm it or attach it. 400 when the body is invalid or `contentId` comes with `source: member`. 404 when `contentId` is not a content item of the organization.
+   */
+  public static requestUpload<ThrowOnError extends boolean = false>(
+    parameters: {
+      filename: string;
+      contentType: string;
+      source?: "library" | "member";
+      contentId?: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<RequestUploadResponses, RequestUploadErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "body", key: "filename" },
+            { in: "body", key: "contentType" },
+            { in: "body", key: "source" },
+            { in: "body", key: "contentId" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).post<
+      RequestUploadResponses,
+      RequestUploadErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/uploads",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    });
+  }
+
+  /**
+   * Confirm an upload completed
+   *
+   * Reads the stored size and content type, makes a pending asset `ready` and emits `asset.ready`. A ready asset is returned unchanged, and so is a pending one whose file has not arrived yet. Returns the asset as `getAsset` reads it afterwards. Who may confirm what: a library file needs `media:read`, or the write permission of the content item it was uploaded for; 403 without one. A member upload is confirmed only by its uploader, with no permission: its file moves where the upload URL no longer reaches, and a file whose stored type differs from the declared one, or that is over its size limit (`MEMBER_IMAGE_MAX_BYTES` for images, `MEMBER_FILE_MAX_BYTES` for any other file), is deleted and answered with 400. For a member upload of someone else, 403 with `media:read` and 404 without. 404 when the organization has no asset with that id.
+   */
+  public static confirmAsset<ThrowOnError extends boolean = false>(
+    parameters: {
+      id: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<ConfirmAssetResponses, ConfirmAssetErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
+    return (options?.client ?? client).post<
+      ConfirmAssetResponses,
+      ConfirmAssetErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/assets/{id}/confirm",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Browse the organization's uploaded files
+   *
+   * Returns a page of assets, each with its media class, size, status, uploader, the content item it was uploaded for and signed links to a ready library file. With `media:read` it lists the whole library, or with `source: member` people's own uploads. Without `media:read` it needs `contentId` and the write permission of that course, download, community or event, and lists the library files uploaded for it; 403 otherwise. The filters `search`, `kind`, `source` and `contentId` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is newest first. 400 when a query parameter is invalid.
+   */
+  public static listAssets<ThrowOnError extends boolean = false>(
+    parameters?: {
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      sort?: "filename" | "-filename" | "size" | "-size" | "createdAt" | "-createdAt";
+      kind?: "image" | "video" | "audio" | "document";
+      source?: "library" | "member";
+      contentId?: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<ListAssetsResponses, ListAssetsErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "sort" },
+            { in: "query", key: "kind" },
+            { in: "query", key: "source" },
+            { in: "query", key: "contentId" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).get<
+      ListAssetsResponses,
+      ListAssetsErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/assets",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Delete an asset nothing references
+   *
+   * Deletes the asset and its stored file, with any public copy of it, and emits `asset.deleted`. Who may delete what: anyone deletes a member upload of their own; every other asset needs `media:delete`, 403 without it. 404 when the organization has no asset with that id. 409 while a content item, a profile, a post or a message still uses it.
+   */
+  public static deleteAsset<ThrowOnError extends boolean = false>(
+    parameters: {
+      id: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<DeleteAssetResponses, DeleteAssetErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
+    return (options?.client ?? client).delete<
+      DeleteAssetResponses,
+      DeleteAssetErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/assets/{id}",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Get an asset
+   *
+   * Returns one asset in the shape of a row of the asset list. `media:read` reads every asset of the organization; the write permission of a content item reads the files uploaded for it; anyone reads a member upload of their own, with a signed link to it once it is ready. 404 when the organization has no asset with that id, and for an asset the caller may not read.
+   */
+  public static getAsset<ThrowOnError extends boolean = false>(
+    parameters: {
+      id: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<GetAssetResponses, GetAssetErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
+    return (options?.client ?? client).get<GetAssetResponses, GetAssetErrors, ThrowOnError, "data">(
+      {
+        responseStyle: "data",
+        url: "/api/assets/{id}",
+        ...options,
+        ...params,
+      },
+    );
+  }
+}
+
 export class Integrations {
   /**
    * List the integrations this deployment supports
@@ -10160,7 +10027,7 @@ export class Integrations {
   /**
    * List the organization's integration connections
    *
-   * Requires `integrations:read`. Secrets are never returned.
+   * Requires `integrations:read`; 403 without it. Returns every connection of the organization with its integration, configuration and active flag, ordered by integration id. The list is not paged and takes no filter. Neither the secrets nor a reference to them are returned.
    */
   public static listConnections<ThrowOnError extends boolean = false>(
     options?: Options<never, ThrowOnError>,
@@ -10180,7 +10047,7 @@ export class Integrations {
   /**
    * Connect an integration
    *
-   * Requires `integrations:write`. Stores the secrets encrypted; they are never returned. 400 when the integration is unknown or the config is invalid; 409 when the organization already has a connection to it.
+   * Requires `integrations:write`; 403 without it. Creates an active connection to the integration, stores its secrets encrypted and emits `integration.connection.created`. Returns the connection as `getConnection` reads it; the secrets are never returned. 400 when the body is invalid, the integration is unknown or the config does not fit the config schema of the integration. 409 when the organization already has a connection to it.
    */
   public static connectIntegration<ThrowOnError extends boolean = false>(
     parameters: {
@@ -10257,7 +10124,7 @@ export class Integrations {
   /**
    * Get a connection
    *
-   * Requires `integrations:read`. Secrets are never returned.
+   * Requires `integrations:read`; 403 without it. Returns one connection in the shape of a row of the connection list. Neither the secrets nor a reference to them are returned. 404 when the organization has no connection with that id.
    */
   public static getConnection<ThrowOnError extends boolean = false>(
     parameters: {
@@ -10282,7 +10149,7 @@ export class Integrations {
   /**
    * Change a connection's configuration or active flag
    *
-   * Requires `integrations:write`. 400 when the config is invalid for the integration.
+   * Requires `integrations:write`; 403 without it. Changes only the fields sent and emits `integration.connection.updated`. Returns the connection as `getConnection` reads it afterwards. 400 when the body is invalid or the config does not fit the config schema of the integration. 404 when the organization has no connection with that id.
    */
   public static configureConnection<ThrowOnError extends boolean = false>(
     parameters: {
@@ -10327,7 +10194,7 @@ export class Integrations {
   /**
    * Replace a connection's secrets
    *
-   * Requires `integrations:write`. The new secrets replace the stored ones.
+   * Requires `integrations:write`; 403 without it. Replaces the stored secrets with the ones sent and emits `integration.connection.updated`. Returns the connection as `getConnection` reads it afterwards; the secrets are never returned. 400 when the body is invalid. 404 when the organization has no connection with that id.
    */
   public static reconnectIntegration<ThrowOnError extends boolean = false>(
     parameters: {

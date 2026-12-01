@@ -2924,104 +2924,6 @@ export type ReplaceOrgNotificationCategoriesResponses = {
 export type ReplaceOrgNotificationCategoriesResponse =
   ReplaceOrgNotificationCategoriesResponses[keyof ReplaceOrgNotificationCategoriesResponses];
 
-export type GetDefaultNotificationCategoriesData = {
-  body?: never;
-  path?: never;
-  query: {
-    scope: "org" | "community";
-  };
-  url: "/api/notification-categories/defaults";
-};
-
-export type GetDefaultNotificationCategoriesErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type GetDefaultNotificationCategoriesError =
-  GetDefaultNotificationCategoriesErrors[keyof GetDefaultNotificationCategoriesErrors];
-
-export type GetDefaultNotificationCategoriesResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    categories: Array<{
-      key: string;
-      covers: Array<{
-        type: string;
-        reasons: Array<
-          | "subject"
-          | "post_author"
-          | "comment_author"
-          | "message_author"
-          | "follower"
-          | "thread_participant"
-          | "mentioned"
-          | "participant"
-          | "space_member"
-          | "community_member"
-          | "course_member"
-          | "event_member"
-          | "moderator"
-        >;
-      }>;
-      channels: {
-        [key: string]: {
-          default: boolean;
-          locked: boolean;
-        };
-      };
-      perSpace?: boolean;
-      spaceDefaults?: {
-        [key: string]: {
-          [key: string]: boolean;
-        };
-      };
-    }>;
-  };
-};
-
-export type GetDefaultNotificationCategoriesResponse =
-  GetDefaultNotificationCategoriesResponses[keyof GetDefaultNotificationCategoriesResponses];
-
 export type GetAppData = {
   body?: never;
   path?: never;
@@ -12427,15 +12329,39 @@ export type GetMemberProfileResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The person the profile belongs to. A person has one profile across the organizations they are in.
+     */
     userId: string;
+    /**
+     * Null when not set.
+     */
     displayName: string | null;
+    /**
+     * Null when not set.
+     */
     headline: string | null;
+    /**
+     * Null when not set.
+     */
     bio: string | null;
+    /**
+     * The asset of the profile photo. Null when no photo is set and when the photo was uploaded in another organization.
+     */
     imageAssetId: string | null;
-    extra: JsonValue;
-    createdAt: string;
-    updatedAt: string;
+    /**
+     * The public URL of the profile photo. Null when `imageAssetId` is.
+     */
     imageUrl: string | null;
+    extra: JsonValue;
+    /**
+     * When the profile was first saved. Null before that.
+     */
+    createdAt: string | null;
+    /**
+     * When the profile was last saved. Null before the first save.
+     */
+    updatedAt: string | null;
   };
 };
 
@@ -12443,11 +12369,20 @@ export type GetMemberProfileResponse = GetMemberProfileResponses[keyof GetMember
 
 export type UpdateMemberProfileData = {
   body: {
+    /**
+     * Null clears it.
+     */
     displayName?: string | null;
+    /**
+     * Null clears it.
+     */
     headline?: string | null;
+    /**
+     * Null clears it.
+     */
     bio?: string | null;
     /**
-     * A finalized image you uploaded through `requestMemberUpload`; null clears it
+     * A ready image you uploaded in this organization as a member upload (`requestUpload` with `source: member`); null clears the photo
      */
     imageAssetId?: string | null;
     extra?: JsonValueInput;
@@ -12514,15 +12449,39 @@ export type UpdateMemberProfileResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The person the profile belongs to. A person has one profile across the organizations they are in.
+     */
     userId: string;
+    /**
+     * Null when not set.
+     */
     displayName: string | null;
+    /**
+     * Null when not set.
+     */
     headline: string | null;
+    /**
+     * Null when not set.
+     */
     bio: string | null;
+    /**
+     * The asset of the profile photo. Null when no photo is set and when the photo was uploaded in another organization.
+     */
     imageAssetId: string | null;
-    extra: JsonValue;
-    createdAt: string;
-    updatedAt: string;
+    /**
+     * The public URL of the profile photo. Null when `imageAssetId` is.
+     */
     imageUrl: string | null;
+    extra: JsonValue;
+    /**
+     * When the profile was first saved. Null before that.
+     */
+    createdAt: string | null;
+    /**
+     * When the profile was last saved. Null before the first save.
+     */
+    updatedAt: string | null;
   };
 };
 
@@ -13987,7 +13946,7 @@ export type CreatePostData = {
     topicId: string | null;
     extra?: JsonValueInput;
     /**
-     * A finalized image you uploaded through `requestMemberUpload`
+     * A ready image you uploaded through `requestUpload` with `source: member`
      */
     coverAssetId: string | null;
     /**
@@ -16973,7 +16932,7 @@ export type StartDirectChatData = {
      */
     body: string | null;
     /**
-     * Up to 10 finalized images you uploaded through `requestMemberUpload`
+     * Up to 10 ready images you uploaded through `requestUpload` with `source: member`
      */
     assetIds?: Array<string>;
   };
@@ -17540,7 +17499,7 @@ export type SendChatMessageData = {
      */
     replyToId?: string | null;
     /**
-     * Up to 10 finalized images you uploaded through `requestMemberUpload`
+     * Up to 10 ready images you uploaded through `requestUpload` with `source: member`
      */
     assetIds?: Array<string>;
     /**
@@ -19901,299 +19860,6 @@ export type ApproveMemberCommentResponses = {
 export type ApproveMemberCommentResponse =
   ApproveMemberCommentResponses[keyof ApproveMemberCommentResponses];
 
-export type RequestMemberUploadData = {
-  body: {
-    filename: string;
-    /**
-     * Any type. Only `image/png`, `image/jpeg`, `image/gif`, `image/webp` and `image/avif` count as images (a profile photo, a post cover, a message attachment); every other type is a file a post can show. The stored type and size are checked when the upload is finalized.
-     */
-    contentType: string;
-  };
-  path?: never;
-  query?: never;
-  url: "/api/member/uploads";
-};
-
-export type RequestMemberUploadErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type RequestMemberUploadError = RequestMemberUploadErrors[keyof RequestMemberUploadErrors];
-
-export type RequestMemberUploadResponses = {
-  /**
-   * Default Response
-   */
-  201: {
-    asset: {
-      orgId: string;
-      id: string;
-      /**
-       * The media class, derived by the server from the content type.
-       */
-      kind: "image" | "video" | "audio" | "document";
-      /**
-       * Where the file came from: `library` is the org's media, `member` is a person's own upload.
-       */
-      source: "library" | "member";
-      filename: string;
-      contentType: string;
-      size: number;
-      status: "pending" | "ready";
-      uploadedBy: string;
-      contentId: string | null;
-      createdAt: string;
-      updatedAt: string;
-      /**
-       * A short-lived signed URL that shows a ready library file. `null` while pending and for a member upload, which is served with what it is attached to.
-       */
-      url: string | null;
-      /**
-       * The same file as a download saved under its filename. `null` when `url` is.
-       */
-      downloadUrl: string | null;
-    };
-    uploadUrl: string;
-    method: "PUT";
-    expiresInSeconds: number;
-    headers: {
-      [key: string]: string;
-    };
-  };
-};
-
-export type RequestMemberUploadResponse =
-  RequestMemberUploadResponses[keyof RequestMemberUploadResponses];
-
-export type FinalizeMemberUploadData = {
-  body?: never;
-  path: {
-    id: string;
-  };
-  query?: never;
-  url: "/api/member/uploads/{id}/finalize";
-};
-
-export type FinalizeMemberUploadErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type FinalizeMemberUploadError =
-  FinalizeMemberUploadErrors[keyof FinalizeMemberUploadErrors];
-
-export type FinalizeMemberUploadResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    /**
-     * The media class, derived by the server from the content type.
-     */
-    kind: "image" | "video" | "audio" | "document";
-    /**
-     * Where the file came from: `library` is the org's media, `member` is a person's own upload.
-     */
-    source: "library" | "member";
-    filename: string;
-    contentType: string;
-    size: number;
-    status: "pending" | "ready";
-    uploadedBy: string;
-    contentId: string | null;
-    createdAt: string;
-    updatedAt: string;
-    /**
-     * A short-lived signed URL that shows a ready library file. `null` while pending and for a member upload, which is served with what it is attached to.
-     */
-    url: string | null;
-    /**
-     * The same file as a download saved under its filename. `null` when `url` is.
-     */
-    downloadUrl: string | null;
-  };
-};
-
-export type FinalizeMemberUploadResponse =
-  FinalizeMemberUploadResponses[keyof FinalizeMemberUploadResponses];
-
-export type DeleteMemberUploadData = {
-  body?: never;
-  path: {
-    id: string;
-  };
-  query?: never;
-  url: "/api/member/uploads/{id}";
-};
-
-export type DeleteMemberUploadErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type DeleteMemberUploadError = DeleteMemberUploadErrors[keyof DeleteMemberUploadErrors];
-
-export type DeleteMemberUploadResponses = {
-  /**
-   * Default Response
-   */
-  204: unknown;
-};
-
 export type ListMemberDownloadsData = {
   body?: never;
   path?: never;
@@ -21970,12 +21636,33 @@ export type ListMemberDevicesResponses = {
    */
   200: Array<{
     id: string;
+    /**
+     * The push service the device registered with: `apns` for iOS, `fcm` for Android, `webpush` for a browser.
+     */
     provider: "apns" | "fcm" | "webpush";
+    /**
+     * The APNs device token, the FCM registration token, or the Web Push endpoint URL.
+     */
     token: string;
+    /**
+     * The Web Push subscription key of the browser. Null for `apns` and `fcm`.
+     */
     p256dh: string | null;
+    /**
+     * The Web Push authentication secret of the browser. Null for `apns` and `fcm`.
+     */
     auth: string | null;
+    /**
+     * The iOS bundle id or Android package name it registered with. Null when none was sent.
+     */
     appId: string | null;
+    /**
+     * The APNs environment of an `apns` device. Null for other providers and when not sent.
+     */
     environment: "production" | "sandbox";
+    /**
+     * When the device last registered. A device not seen for 30 days receives no push until it registers again.
+     */
     lastSeenAt: string;
   }>;
 };
@@ -21985,6 +21672,9 @@ export type ListMemberDevicesResponse =
 
 export type RegisterMemberDeviceData = {
   body: {
+    /**
+     * The push service: `apns` for iOS, `fcm` for Android, `webpush` for a browser.
+     */
     provider: "apns" | "fcm" | "webpush";
     /**
      * The APNs device token, the FCM registration token, or the Web Push endpoint URL
@@ -21994,7 +21684,13 @@ export type RegisterMemberDeviceData = {
      * The Web Push subscription keys; webpush only
      */
     keys?: {
+      /**
+       * The `p256dh` key of the push subscription.
+       */
       p256dh: string;
+      /**
+       * The `auth` secret of the push subscription.
+       */
       auth: string;
     };
     /**
@@ -22002,7 +21698,7 @@ export type RegisterMemberDeviceData = {
      */
     appId?: string;
     /**
-     * apns only
+     * The APNs environment the token belongs to; apns only
      */
     environment?: "production" | "sandbox";
   };
@@ -22077,12 +21773,34 @@ export type RegisterMemberDeviceResponses = {
    */
   200: {
     id: string;
+    /**
+     * The push service the device registered with: `apns` for iOS, `fcm` for Android, `webpush` for a browser.
+     */
     provider: "apns" | "fcm" | "webpush";
+    /**
+     * The APNs device token, the FCM registration token, or the Web Push endpoint URL.
+     */
     token: string;
+    /**
+     * The Web Push subscription key of the browser. Null for `apns` and `fcm`.
+     */
     p256dh: string | null;
+    /**
+     * The Web Push authentication secret of the browser. Null for `apns` and `fcm`.
+     */
     auth: string | null;
+    /**
+     * The iOS bundle id or Android package name it registered with. Null when none was sent.
+     */
     appId: string | null;
+    /**
+     * The APNs environment of an `apns` device. Null for other providers and when not sent.
+     */
     environment: "production" | "sandbox";
+    /**
+     * When the device last registered. A device not seen for 30 days receives no push until it registers again.
+     */
+    lastSeenAt: string;
   };
 };
 
@@ -22092,6 +21810,9 @@ export type RegisterMemberDeviceResponse =
 export type RemoveMemberDeviceData = {
   body?: never;
   path: {
+    /**
+     * The id of one of your devices.
+     */
     deviceId: string;
   };
   query?: never;
@@ -22198,6 +21919,9 @@ export type GetMemberPushConfigResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The `applicationServerKey` for `pushManager.subscribe`. Null when Web Push is not configured.
+     */
     vapidPublicKey: string | null;
   };
 };
@@ -24028,28 +23752,11 @@ export type RevokeEntitlementResponse =
 export type ListAutomationsData = {
   body?: never;
   path?: never;
-  query?: {
-    kind?: "workflow" | "webhook";
-  };
+  query?: never;
   url: "/api/automations";
 };
 
 export type ListAutomationsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
   /**
    * Default Response
    */
@@ -24083,19 +23790,42 @@ export type ListAutomationsResponses = {
    * Default Response
    */
   200: Array<{
+    /**
+     * The organization the workflow belongs to.
+     */
     orgId: string;
     id: string;
     name: string;
-    kind: "workflow" | "webhook";
+    /**
+     * Null when none was given.
+     */
     description: string | null;
+    /**
+     * What starts the workflow: event types such as `entitlement.created`, and schedules written as `schedule:` followed by a cron expression.
+     */
     triggers: Array<string>;
+    /**
+     * The steps of the workflow, run in this order.
+     */
     actions: Array<{
+      /**
+       * The action type: a built-in one such as `sendEmail`, or `<integrationId>.<actionId>` for an action of an integration.
+       */
       type: string;
+      /**
+       * Free-form JSON: the settings of this step, in the shape the input schema of its action type declares.
+       */
       input: {
         [key: string]: JsonValue;
       };
     }>;
+    /**
+     * A disabled workflow starts no runs.
+     */
     enabled: boolean;
+    /**
+     * Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null runs it for every event of its triggers.
+     */
     filter: {
       [key: string]: JsonValue;
     } | null;
@@ -24110,13 +23840,22 @@ export type CreateAutomationData = {
   body: {
     name: string;
     description?: string;
+    /**
+     * What starts the workflow: event types the system emits, and schedules written as `schedule:` followed by a cron expression. Duplicates are dropped.
+     */
     triggers: Array<string>;
+    /**
+     * The steps, run in this order. Each names an action type and gives its `input`, free-form JSON in the shape the input schema of that action type declares.
+     */
     actions: Array<{
       type: string;
       input: {
         [key: string]: JsonValueInput;
       };
     }>;
+    /**
+     * Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null or absent runs it for every event of its triggers.
+     */
     filter?: {
       [key: string]: JsonValueInput;
     } | null;
@@ -24175,19 +23914,42 @@ export type CreateAutomationResponses = {
    * Default Response
    */
   201: {
+    /**
+     * The organization the workflow belongs to.
+     */
     orgId: string;
     id: string;
     name: string;
-    kind: "workflow" | "webhook";
+    /**
+     * Null when none was given.
+     */
     description: string | null;
+    /**
+     * What starts the workflow: event types such as `entitlement.created`, and schedules written as `schedule:` followed by a cron expression.
+     */
     triggers: Array<string>;
+    /**
+     * The steps of the workflow, run in this order.
+     */
     actions: Array<{
+      /**
+       * The action type: a built-in one such as `sendEmail`, or `<integrationId>.<actionId>` for an action of an integration.
+       */
       type: string;
+      /**
+       * Free-form JSON: the settings of this step, in the shape the input schema of its action type declares.
+       */
       input: {
         [key: string]: JsonValue;
       };
     }>;
+    /**
+     * A disabled workflow starts no runs.
+     */
     enabled: boolean;
+    /**
+     * Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null runs it for every event of its triggers.
+     */
     filter: {
       [key: string]: JsonValue;
     } | null;
@@ -24309,6 +24071,9 @@ export type ListAutomationTriggersResponse =
 export type DeleteAutomationData = {
   body?: never;
   path: {
+    /**
+     * The id of the workflow or webhook.
+     */
     id: string;
   };
   query?: never;
@@ -24385,6 +24150,9 @@ export type DeleteAutomationResponses = {
 export type GetAutomationData = {
   body?: never;
   path: {
+    /**
+     * The id of the workflow or webhook.
+     */
     id: string;
   };
   query?: never;
@@ -24448,19 +24216,42 @@ export type GetAutomationResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The organization the workflow belongs to.
+     */
     orgId: string;
     id: string;
     name: string;
-    kind: "workflow" | "webhook";
+    /**
+     * Null when none was given.
+     */
     description: string | null;
+    /**
+     * What starts the workflow: event types such as `entitlement.created`, and schedules written as `schedule:` followed by a cron expression.
+     */
     triggers: Array<string>;
+    /**
+     * The steps of the workflow, run in this order.
+     */
     actions: Array<{
+      /**
+       * The action type: a built-in one such as `sendEmail`, or `<integrationId>.<actionId>` for an action of an integration.
+       */
       type: string;
+      /**
+       * Free-form JSON: the settings of this step, in the shape the input schema of its action type declares.
+       */
       input: {
         [key: string]: JsonValue;
       };
     }>;
+    /**
+     * A disabled workflow starts no runs.
+     */
     enabled: boolean;
+    /**
+     * Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null runs it for every event of its triggers.
+     */
     filter: {
       [key: string]: JsonValue;
     } | null;
@@ -24475,19 +24266,34 @@ export type UpdateAutomationData = {
   body: {
     name?: string;
     description?: string;
+    /**
+     * What starts the workflow: event types the system emits, and schedules written as `schedule:` followed by a cron expression. Duplicates are dropped.
+     */
     triggers?: Array<string>;
+    /**
+     * The steps, run in this order. Each names an action type and gives its `input`, free-form JSON in the shape the input schema of that action type declares.
+     */
     actions?: Array<{
       type: string;
       input: {
         [key: string]: JsonValueInput;
       };
     }>;
+    /**
+     * Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null or absent runs it for every event of its triggers.
+     */
     filter?: {
       [key: string]: JsonValueInput;
     } | null;
+    /**
+     * A disabled workflow starts no runs.
+     */
     enabled?: boolean;
   };
   path: {
+    /**
+     * The id of the workflow or webhook.
+     */
     id: string;
   };
   query?: never;
@@ -24559,19 +24365,42 @@ export type UpdateAutomationResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The organization the workflow belongs to.
+     */
     orgId: string;
     id: string;
     name: string;
-    kind: "workflow" | "webhook";
+    /**
+     * Null when none was given.
+     */
     description: string | null;
+    /**
+     * What starts the workflow: event types such as `entitlement.created`, and schedules written as `schedule:` followed by a cron expression.
+     */
     triggers: Array<string>;
+    /**
+     * The steps of the workflow, run in this order.
+     */
     actions: Array<{
+      /**
+       * The action type: a built-in one such as `sendEmail`, or `<integrationId>.<actionId>` for an action of an integration.
+       */
       type: string;
+      /**
+       * Free-form JSON: the settings of this step, in the shape the input schema of its action type declares.
+       */
       input: {
         [key: string]: JsonValue;
       };
     }>;
+    /**
+     * A disabled workflow starts no runs.
+     */
     enabled: boolean;
+    /**
+     * Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null runs it for every event of its triggers.
+     */
     filter: {
       [key: string]: JsonValue;
     } | null;
@@ -24585,14 +24414,22 @@ export type UpdateAutomationResponse = UpdateAutomationResponses[keyof UpdateAut
 export type ListAutomationRunsData = {
   body?: never;
   path: {
+    /**
+     * The id of the workflow or webhook.
+     */
     id: string;
   };
   query?: {
     page?: number;
     pageSize?: number;
-    search?: string;
-    sort?: string;
+    /**
+     * Keeps runs with this status: `running`, `completed` or `failed`.
+     */
     status?: "running" | "completed" | "failed";
+    /**
+     * Sort key, with `-` in front for descending; `-startedAt` when absent. `startedAt`: when the run started. `finishedAt`: when it finished, running runs last. `status`: the status in alphabetical order, latest start first within one status.
+     */
+    sort?: "startedAt" | "-startedAt" | "finishedAt" | "-finishedAt" | "status" | "-status";
   };
   url: "/api/automations/{id}/runs";
 };
@@ -24647,31 +24484,76 @@ export type ListAutomationRunsResponses = {
    */
   200: {
     rows: Array<{
+      /**
+       * The organization the run belongs to.
+       */
       orgId: string;
       id: string;
+      /**
+       * The workflow or webhook that ran. Its runs stay after it is deleted.
+       */
       automationId: string;
+      /**
+       * The event type that started the run.
+       */
       trigger: string;
+      /**
+       * The id of the event that started the run.
+       */
       eventId: string;
+      /**
+       * The event that started the run, as a webhook delivery of it carries it. Its `data` is free-form JSON: the public fields of that event type, or null when the type has none or the stored event does not fit them.
+       */
       event: {
+        /**
+         * The event type, such as `entitlement.created`.
+         */
         type: string;
+        /**
+         * The version of the event type.
+         */
         version: number;
+        /**
+         * The event id. A webhook delivery carries it as `webhook-id`.
+         */
         id: string;
         orgId: string;
+        /**
+         * When the event happened.
+         */
         occurredAt: string;
         data: JsonValue;
-        metadata?: {
-          [key: string]: JsonValue;
-        };
       };
+      /**
+       * `running` until every action finished; `completed` when all of them succeeded, `failed` otherwise.
+       */
       status: "running" | "completed" | "failed";
+      /**
+       * One result per action that ran, in order. Empty while the run is running.
+       */
       actionResults: Array<{
+        /**
+         * The position of the action in the workflow, from 0.
+         */
         index: number;
+        /**
+         * The action type that ran.
+         */
         type: string;
         status: "completed" | "failed";
+        /**
+         * Why the action failed, or which recipients a completed action could not deliver to. Absent when nothing went wrong.
+         */
         error?: string;
+        /**
+         * The org user ids the action delivered to. Absent when it had no recipients.
+         */
         recipients?: Array<string>;
       }>;
       startedAt: string;
+      /**
+       * Null while the run is running.
+       */
       finishedAt: string | null;
       createdAt: string;
       updatedAt: string;
@@ -24688,7 +24570,13 @@ export type ListAutomationRunsResponse =
 export type RerunAutomationRunData = {
   body?: never;
   path: {
+    /**
+     * The id of the workflow or webhook the run belongs to.
+     */
     id: string;
+    /**
+     * The id of the run.
+     */
     runId: string;
   };
   query?: never;
@@ -24760,31 +24648,76 @@ export type RerunAutomationRunResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The organization the run belongs to.
+     */
     orgId: string;
     id: string;
+    /**
+     * The workflow or webhook that ran. Its runs stay after it is deleted.
+     */
     automationId: string;
+    /**
+     * The event type that started the run.
+     */
     trigger: string;
+    /**
+     * The id of the event that started the run.
+     */
     eventId: string;
+    /**
+     * The event that started the run, as a webhook delivery of it carries it. Its `data` is free-form JSON: the public fields of that event type, or null when the type has none or the stored event does not fit them.
+     */
     event: {
+      /**
+       * The event type, such as `entitlement.created`.
+       */
       type: string;
+      /**
+       * The version of the event type.
+       */
       version: number;
+      /**
+       * The event id. A webhook delivery carries it as `webhook-id`.
+       */
       id: string;
       orgId: string;
+      /**
+       * When the event happened.
+       */
       occurredAt: string;
       data: JsonValue;
-      metadata?: {
-        [key: string]: JsonValue;
-      };
     };
+    /**
+     * `running` until every action finished; `completed` when all of them succeeded, `failed` otherwise.
+     */
     status: "running" | "completed" | "failed";
+    /**
+     * One result per action that ran, in order. Empty while the run is running.
+     */
     actionResults: Array<{
+      /**
+       * The position of the action in the workflow, from 0.
+       */
       index: number;
+      /**
+       * The action type that ran.
+       */
       type: string;
       status: "completed" | "failed";
+      /**
+       * Why the action failed, or which recipients a completed action could not deliver to. Absent when nothing went wrong.
+       */
       error?: string;
+      /**
+       * The org user ids the action delivered to. Absent when it had no recipients.
+       */
       recipients?: Array<string>;
     }>;
     startedAt: string;
+    /**
+     * Null while the run is running.
+     */
     finishedAt: string | null;
     createdAt: string;
     updatedAt: string;
@@ -24835,11 +24768,29 @@ export type ListWebhooksResponses = {
    * Default Response
    */
   200: Array<{
+    /**
+     * The organization the webhook belongs to.
+     */
     orgId: string;
+    /**
+     * The webhook id. Its deliveries are the automation runs of this id.
+     */
     id: string;
+    /**
+     * The address each subscribed event is POSTed to.
+     */
     url: string;
+    /**
+     * The event types delivered to `url`, such as `entitlement.created`.
+     */
     events: Array<string>;
+    /**
+     * Null when none was given.
+     */
     description: string | null;
+    /**
+     * A disabled webhook receives no deliveries.
+     */
     enabled: boolean;
     createdAt: string;
     updatedAt: string;
@@ -24850,7 +24801,13 @@ export type ListWebhooksResponse = ListWebhooksResponses[keyof ListWebhooksRespo
 
 export type CreateWebhookData = {
   body: {
+    /**
+     * The http or https address each subscribed event is POSTed to. It must be a public address.
+     */
     url: string;
+    /**
+     * The event types to deliver, from the trigger list. Duplicates are dropped.
+     */
     events: Array<string>;
     description?: string;
   };
@@ -24908,14 +24865,35 @@ export type CreateWebhookResponses = {
    * Default Response
    */
   201: {
+    /**
+     * The organization the webhook belongs to.
+     */
     orgId: string;
+    /**
+     * The webhook id. Its deliveries are the automation runs of this id.
+     */
     id: string;
+    /**
+     * The address each subscribed event is POSTed to.
+     */
     url: string;
+    /**
+     * The event types delivered to `url`, such as `entitlement.created`.
+     */
     events: Array<string>;
+    /**
+     * Null when none was given.
+     */
     description: string | null;
+    /**
+     * A disabled webhook receives no deliveries.
+     */
     enabled: boolean;
     createdAt: string;
     updatedAt: string;
+    /**
+     * The signing secret, `whsec_` followed by the base64 key that signs each delivery.
+     */
     secret: string;
   };
 };
@@ -24925,6 +24903,9 @@ export type CreateWebhookResponse = CreateWebhookResponses[keyof CreateWebhookRe
 export type DeleteWebhookData = {
   body?: never;
   path: {
+    /**
+     * The id of the workflow or webhook.
+     */
     id: string;
   };
   query?: never;
@@ -24993,6 +24974,9 @@ export type DeleteWebhookResponses = {
 export type GetWebhookData = {
   body?: never;
   path: {
+    /**
+     * The id of the workflow or webhook.
+     */
     id: string;
   };
   query?: never;
@@ -25056,11 +25040,29 @@ export type GetWebhookResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The organization the webhook belongs to.
+     */
     orgId: string;
+    /**
+     * The webhook id. Its deliveries are the automation runs of this id.
+     */
     id: string;
+    /**
+     * The address each subscribed event is POSTed to.
+     */
     url: string;
+    /**
+     * The event types delivered to `url`, such as `entitlement.created`.
+     */
     events: Array<string>;
+    /**
+     * Null when none was given.
+     */
     description: string | null;
+    /**
+     * A disabled webhook receives no deliveries.
+     */
     enabled: boolean;
     createdAt: string;
     updatedAt: string;
@@ -25071,12 +25073,24 @@ export type GetWebhookResponse = GetWebhookResponses[keyof GetWebhookResponses];
 
 export type UpdateWebhookData = {
   body: {
+    /**
+     * The http or https address each subscribed event is POSTed to. It must be a public address.
+     */
     url?: string;
+    /**
+     * The event types to deliver, from the trigger list. Duplicates are dropped.
+     */
     events?: Array<string>;
     description?: string;
+    /**
+     * A disabled webhook receives no deliveries.
+     */
     enabled?: boolean;
   };
   path: {
+    /**
+     * The id of the workflow or webhook.
+     */
     id: string;
   };
   query?: never;
@@ -25140,11 +25154,29 @@ export type UpdateWebhookResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The organization the webhook belongs to.
+     */
     orgId: string;
+    /**
+     * The webhook id. Its deliveries are the automation runs of this id.
+     */
     id: string;
+    /**
+     * The address each subscribed event is POSTed to.
+     */
     url: string;
+    /**
+     * The event types delivered to `url`, such as `entitlement.created`.
+     */
     events: Array<string>;
+    /**
+     * Null when none was given.
+     */
     description: string | null;
+    /**
+     * A disabled webhook receives no deliveries.
+     */
     enabled: boolean;
     createdAt: string;
     updatedAt: string;
@@ -25156,6 +25188,9 @@ export type UpdateWebhookResponse = UpdateWebhookResponses[keyof UpdateWebhookRe
 export type GetWebhookSecretData = {
   body?: never;
   path: {
+    /**
+     * The id of the workflow or webhook.
+     */
     id: string;
   };
   query?: never;
@@ -25219,6 +25254,9 @@ export type GetWebhookSecretResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The signing secret, `whsec_` followed by the base64 key that signs each delivery.
+     */
     secret: string;
   };
 };
@@ -25228,6 +25266,9 @@ export type GetWebhookSecretResponse = GetWebhookSecretResponses[keyof GetWebhoo
 export type RotateWebhookSecretData = {
   body?: never;
   path: {
+    /**
+     * The id of the workflow or webhook.
+     */
     id: string;
   };
   query?: never;
@@ -25291,6 +25332,9 @@ export type RotateWebhookSecretResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The signing secret, `whsec_` followed by the base64 key that signs each delivery.
+     */
     secret: string;
   };
 };
@@ -25805,13 +25849,20 @@ export type GetStudentAnalyticsResponse =
 
 export type RequestUploadData = {
   body: {
+    /**
+     * The name of the file. A download of it is saved under this name.
+     */
     filename: string;
     /**
-     * The media class is derived from this.
+     * The MIME type of the file. The media class is derived from it. For a member upload any type is accepted, only `image/png`, `image/jpeg`, `image/gif`, `image/webp` and `image/avif` count as images, and the stored type and size are checked when the upload is confirmed.
      */
     contentType: string;
     /**
-     * The course, download or community the file is for.
+     * `library` registers a file of the organization's media. `member` registers a file of the caller's own: a profile photo, a post cover, a file shown in their post, a message attachment. `library` when absent.
+     */
+    source?: "library" | "member";
+    /**
+     * The course, download, community or event a library file is for; the asset records it. Not allowed with `source: member`.
      */
     contentId?: string;
   };
@@ -25877,37 +25928,73 @@ export type RequestUploadResponses = {
    * Default Response
    */
   201: {
+    /**
+     * The registered file, `pending` until it is confirmed.
+     */
     asset: {
+      /**
+       * The organization the file belongs to.
+       */
       orgId: string;
       id: string;
       /**
-       * The media class, derived by the server from the content type.
+       * The media class, derived by the server from the content type. A member upload is an `image` only when it is PNG, JPEG, GIF, WebP or AVIF.
        */
       kind: "image" | "video" | "audio" | "document";
       /**
-       * Where the file came from: `library` is the org's media, `member` is a person's own upload.
+       * Where the file came from: `library` is the organization's media, `member` is a person's own upload.
        */
       source: "library" | "member";
-      filename: string;
-      contentType: string;
-      size: number;
-      status: "pending" | "ready";
-      uploadedBy: string;
-      contentId: string | null;
-      createdAt: string;
-      updatedAt: string;
       /**
-       * A short-lived signed URL that shows a ready library file. `null` while pending and for a member upload, which is served with what it is attached to.
+       * The name the file was uploaded under.
+       */
+      filename: string;
+      /**
+       * The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed.
+       */
+      contentType: string;
+      /**
+       * The stored size in bytes. 0 while pending.
+       */
+      size: number;
+      /**
+       * `pending` from registering the upload until it is confirmed, `ready` afterwards.
+       */
+      status: "pending" | "ready";
+      /**
+       * The org user id of the person who registered the upload.
+       */
+      uploadedBy: string;
+      /**
+       * The course, download, community or event the file was uploaded for. Null for a library file uploaded for none and for every member upload.
+       */
+      contentId: string | null;
+      /**
+       * A short-lived signed URL that shows the file: of a ready library file, and of a ready member upload when its uploader reads it. Null while pending, and for a member upload read by anyone else, which is served with what it is attached to.
        */
       url: string | null;
       /**
-       * The same file as a download saved under its filename. `null` when `url` is.
+       * A short-lived signed URL that downloads a ready library file under its filename. Null while pending and for every member upload.
        */
       downloadUrl: string | null;
+      createdAt: string;
+      updatedAt: string;
     };
+    /**
+     * The presigned storage URL to send the bytes of the file to.
+     */
     uploadUrl: string;
+    /**
+     * The HTTP method to send them with.
+     */
     method: "PUT";
+    /**
+     * How long `uploadUrl` accepts the upload, in seconds from now.
+     */
     expiresInSeconds: number;
+    /**
+     * Headers to send with the upload, exactly as given.
+     */
     headers: {
       [key: string]: string;
     };
@@ -25919,6 +26006,9 @@ export type RequestUploadResponse = RequestUploadResponses[keyof RequestUploadRe
 export type ConfirmAssetData = {
   body?: never;
   path: {
+    /**
+     * The asset id.
+     */
     id: string;
   };
   query?: never;
@@ -25982,32 +26072,53 @@ export type ConfirmAssetResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The organization the file belongs to.
+     */
     orgId: string;
     id: string;
     /**
-     * The media class, derived by the server from the content type.
+     * The media class, derived by the server from the content type. A member upload is an `image` only when it is PNG, JPEG, GIF, WebP or AVIF.
      */
     kind: "image" | "video" | "audio" | "document";
     /**
-     * Where the file came from: `library` is the org's media, `member` is a person's own upload.
+     * Where the file came from: `library` is the organization's media, `member` is a person's own upload.
      */
     source: "library" | "member";
-    filename: string;
-    contentType: string;
-    size: number;
-    status: "pending" | "ready";
-    uploadedBy: string;
-    contentId: string | null;
-    createdAt: string;
-    updatedAt: string;
     /**
-     * A short-lived signed URL that shows a ready library file. `null` while pending and for a member upload, which is served with what it is attached to.
+     * The name the file was uploaded under.
+     */
+    filename: string;
+    /**
+     * The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed.
+     */
+    contentType: string;
+    /**
+     * The stored size in bytes. 0 while pending.
+     */
+    size: number;
+    /**
+     * `pending` from registering the upload until it is confirmed, `ready` afterwards.
+     */
+    status: "pending" | "ready";
+    /**
+     * The org user id of the person who registered the upload.
+     */
+    uploadedBy: string;
+    /**
+     * The course, download, community or event the file was uploaded for. Null for a library file uploaded for none and for every member upload.
+     */
+    contentId: string | null;
+    /**
+     * A short-lived signed URL that shows the file: of a ready library file, and of a ready member upload when its uploader reads it. Null while pending, and for a member upload read by anyone else, which is served with what it is attached to.
      */
     url: string | null;
     /**
-     * The same file as a download saved under its filename. `null` when `url` is.
+     * A short-lived signed URL that downloads a ready library file under its filename. Null while pending and for every member upload.
      */
     downloadUrl: string | null;
+    createdAt: string;
+    updatedAt: string;
   };
 };
 
@@ -26019,18 +26130,24 @@ export type ListAssetsData = {
   query?: {
     page?: number;
     pageSize?: number;
-    search?: string;
-    sort?: string;
     /**
-     * The media class, derived by the server from the content type.
+     * Keeps files whose filename contains this text, ignoring case.
+     */
+    search?: string;
+    /**
+     * Sort key, with `-` in front for descending; `-createdAt` when absent. `filename`: the filename, ignoring case. `size`: the stored size in bytes. `createdAt`: when the upload was registered.
+     */
+    sort?: "filename" | "-filename" | "size" | "-size" | "createdAt" | "-createdAt";
+    /**
+     * Keeps files of this media class: `image`, `video`, `audio` or `document`.
      */
     kind?: "image" | "video" | "audio" | "document";
     /**
-     * Defaults to `library`.
+     * `library` lists the organization's media, `member` lists people's own uploads. `library` when absent.
      */
     source?: "library" | "member";
     /**
-     * Only the files uploaded for this content item.
+     * The id of a course, download, community or event. Keeps the files uploaded for that item.
      */
     contentId?: string;
   };
@@ -26087,32 +26204,53 @@ export type ListAssetsResponses = {
    */
   200: {
     rows: Array<{
+      /**
+       * The organization the file belongs to.
+       */
       orgId: string;
       id: string;
       /**
-       * The media class, derived by the server from the content type.
+       * The media class, derived by the server from the content type. A member upload is an `image` only when it is PNG, JPEG, GIF, WebP or AVIF.
        */
       kind: "image" | "video" | "audio" | "document";
       /**
-       * Where the file came from: `library` is the org's media, `member` is a person's own upload.
+       * Where the file came from: `library` is the organization's media, `member` is a person's own upload.
        */
       source: "library" | "member";
-      filename: string;
-      contentType: string;
-      size: number;
-      status: "pending" | "ready";
-      uploadedBy: string;
-      contentId: string | null;
-      createdAt: string;
-      updatedAt: string;
       /**
-       * A short-lived signed URL that shows a ready library file. `null` while pending and for a member upload, which is served with what it is attached to.
+       * The name the file was uploaded under.
+       */
+      filename: string;
+      /**
+       * The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed.
+       */
+      contentType: string;
+      /**
+       * The stored size in bytes. 0 while pending.
+       */
+      size: number;
+      /**
+       * `pending` from registering the upload until it is confirmed, `ready` afterwards.
+       */
+      status: "pending" | "ready";
+      /**
+       * The org user id of the person who registered the upload.
+       */
+      uploadedBy: string;
+      /**
+       * The course, download, community or event the file was uploaded for. Null for a library file uploaded for none and for every member upload.
+       */
+      contentId: string | null;
+      /**
+       * A short-lived signed URL that shows the file: of a ready library file, and of a ready member upload when its uploader reads it. Null while pending, and for a member upload read by anyone else, which is served with what it is attached to.
        */
       url: string | null;
       /**
-       * The same file as a download saved under its filename. `null` when `url` is.
+       * A short-lived signed URL that downloads a ready library file under its filename. Null while pending and for every member upload.
        */
       downloadUrl: string | null;
+      createdAt: string;
+      updatedAt: string;
     }>;
     total: number;
     page: number;
@@ -26125,6 +26263,9 @@ export type ListAssetsResponse = ListAssetsResponses[keyof ListAssetsResponses];
 export type DeleteAssetData = {
   body?: never;
   path: {
+    /**
+     * The asset id.
+     */
     id: string;
   };
   query?: never;
@@ -26201,6 +26342,9 @@ export type DeleteAssetResponses = {
 export type GetAssetData = {
   body?: never;
   path: {
+    /**
+     * The asset id.
+     */
     id: string;
   };
   query?: never;
@@ -26264,32 +26408,53 @@ export type GetAssetResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The organization the file belongs to.
+     */
     orgId: string;
     id: string;
     /**
-     * The media class, derived by the server from the content type.
+     * The media class, derived by the server from the content type. A member upload is an `image` only when it is PNG, JPEG, GIF, WebP or AVIF.
      */
     kind: "image" | "video" | "audio" | "document";
     /**
-     * Where the file came from: `library` is the org's media, `member` is a person's own upload.
+     * Where the file came from: `library` is the organization's media, `member` is a person's own upload.
      */
     source: "library" | "member";
-    filename: string;
-    contentType: string;
-    size: number;
-    status: "pending" | "ready";
-    uploadedBy: string;
-    contentId: string | null;
-    createdAt: string;
-    updatedAt: string;
     /**
-     * A short-lived signed URL that shows a ready library file. `null` while pending and for a member upload, which is served with what it is attached to.
+     * The name the file was uploaded under.
+     */
+    filename: string;
+    /**
+     * The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed.
+     */
+    contentType: string;
+    /**
+     * The stored size in bytes. 0 while pending.
+     */
+    size: number;
+    /**
+     * `pending` from registering the upload until it is confirmed, `ready` afterwards.
+     */
+    status: "pending" | "ready";
+    /**
+     * The org user id of the person who registered the upload.
+     */
+    uploadedBy: string;
+    /**
+     * The course, download, community or event the file was uploaded for. Null for a library file uploaded for none and for every member upload.
+     */
+    contentId: string | null;
+    /**
+     * A short-lived signed URL that shows the file: of a ready library file, and of a ready member upload when its uploader reads it. Null while pending, and for a member upload read by anyone else, which is served with what it is attached to.
      */
     url: string | null;
     /**
-     * The same file as a download saved under its filename. `null` when `url` is.
+     * A short-lived signed URL that downloads a ready library file under its filename. Null while pending and for every member upload.
      */
     downloadUrl: string | null;
+    createdAt: string;
+    updatedAt: string;
   };
 };
 
@@ -26401,14 +26566,29 @@ export type ListConnectionsResponses = {
    * Default Response
    */
   200: Array<{
+    /**
+     * The organization the connection belongs to.
+     */
     orgId: string;
     id: string;
+    /**
+     * The integration this connects, such as `slack`: the `id` of one of the available integrations. An organization has at most one connection per integration.
+     */
     integrationId: string;
+    /**
+     * Free-form JSON: the configuration of the connection, in the shape the config schema of its integration declares. It holds no secret.
+     */
     config: {
       [key: string]: JsonValue;
     };
+    /**
+     * An inactive connection runs no action.
+     */
     active: boolean;
     createdAt: string;
+    /**
+     * When the configuration or the secrets last changed.
+     */
     updatedAt: string;
   }>;
 };
@@ -26417,10 +26597,19 @@ export type ListConnectionsResponse = ListConnectionsResponses[keyof ListConnect
 
 export type ConnectIntegrationData = {
   body: {
+    /**
+     * The `id` of one of the available integrations, such as `slack`.
+     */
     integrationId: string;
+    /**
+     * Free-form JSON: the secrets of the connection, such as API keys and tokens, in the shape the secrets schema of the integration declares. Stored encrypted and never returned.
+     */
     secrets: {
       [key: string]: JsonValueInput;
     };
+    /**
+     * Free-form JSON: the configuration, in the shape the config schema of the integration declares. Empty when absent.
+     */
     config?: {
       [key: string]: JsonValueInput;
     };
@@ -26487,14 +26676,29 @@ export type ConnectIntegrationResponses = {
    * Default Response
    */
   201: {
+    /**
+     * The organization the connection belongs to.
+     */
     orgId: string;
     id: string;
+    /**
+     * The integration this connects, such as `slack`: the `id` of one of the available integrations. An organization has at most one connection per integration.
+     */
     integrationId: string;
+    /**
+     * Free-form JSON: the configuration of the connection, in the shape the config schema of its integration declares. It holds no secret.
+     */
     config: {
       [key: string]: JsonValue;
     };
+    /**
+     * An inactive connection runs no action.
+     */
     active: boolean;
     createdAt: string;
+    /**
+     * When the configuration or the secrets last changed.
+     */
     updatedAt: string;
   };
 };
@@ -26505,6 +26709,9 @@ export type ConnectIntegrationResponse =
 export type DisconnectIntegrationData = {
   body?: never;
   path: {
+    /**
+     * The connection id.
+     */
     id: string;
   };
   query?: never;
@@ -26574,6 +26781,9 @@ export type DisconnectIntegrationResponses = {
 export type GetConnectionData = {
   body?: never;
   path: {
+    /**
+     * The connection id.
+     */
     id: string;
   };
   query?: never;
@@ -26637,14 +26847,29 @@ export type GetConnectionResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The organization the connection belongs to.
+     */
     orgId: string;
     id: string;
+    /**
+     * The integration this connects, such as `slack`: the `id` of one of the available integrations. An organization has at most one connection per integration.
+     */
     integrationId: string;
+    /**
+     * Free-form JSON: the configuration of the connection, in the shape the config schema of its integration declares. It holds no secret.
+     */
     config: {
       [key: string]: JsonValue;
     };
+    /**
+     * An inactive connection runs no action.
+     */
     active: boolean;
     createdAt: string;
+    /**
+     * When the configuration or the secrets last changed.
+     */
     updatedAt: string;
   };
 };
@@ -26653,12 +26878,21 @@ export type GetConnectionResponse = GetConnectionResponses[keyof GetConnectionRe
 
 export type ConfigureConnectionData = {
   body: {
+    /**
+     * Free-form JSON: the new configuration, in the shape the config schema of the integration declares. It replaces the stored one as a whole.
+     */
     config?: {
       [key: string]: JsonValueInput;
     };
+    /**
+     * An inactive connection runs no action.
+     */
     active?: boolean;
   };
   path: {
+    /**
+     * The connection id.
+     */
     id: string;
   };
   query?: never;
@@ -26722,14 +26956,29 @@ export type ConfigureConnectionResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The organization the connection belongs to.
+     */
     orgId: string;
     id: string;
+    /**
+     * The integration this connects, such as `slack`: the `id` of one of the available integrations. An organization has at most one connection per integration.
+     */
     integrationId: string;
+    /**
+     * Free-form JSON: the configuration of the connection, in the shape the config schema of its integration declares. It holds no secret.
+     */
     config: {
       [key: string]: JsonValue;
     };
+    /**
+     * An inactive connection runs no action.
+     */
     active: boolean;
     createdAt: string;
+    /**
+     * When the configuration or the secrets last changed.
+     */
     updatedAt: string;
   };
 };
@@ -26739,11 +26988,17 @@ export type ConfigureConnectionResponse =
 
 export type ReconnectIntegrationData = {
   body: {
+    /**
+     * Free-form JSON: the new secrets, in the shape the secrets schema of the integration declares. They replace the stored ones as a whole.
+     */
     secrets: {
       [key: string]: JsonValueInput;
     };
   };
   path: {
+    /**
+     * The connection id.
+     */
     id: string;
   };
   query?: never;
@@ -26808,14 +27063,29 @@ export type ReconnectIntegrationResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The organization the connection belongs to.
+     */
     orgId: string;
     id: string;
+    /**
+     * The integration this connects, such as `slack`: the `id` of one of the available integrations. An organization has at most one connection per integration.
+     */
     integrationId: string;
+    /**
+     * Free-form JSON: the configuration of the connection, in the shape the config schema of its integration declares. It holds no secret.
+     */
     config: {
       [key: string]: JsonValue;
     };
+    /**
+     * An inactive connection runs no action.
+     */
     active: boolean;
     createdAt: string;
+    /**
+     * When the configuration or the secrets last changed.
+     */
     updatedAt: string;
   };
 };
