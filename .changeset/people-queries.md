@@ -17,6 +17,7 @@ The people of an organization are one resource, read through queries.
 - `listRoleHolders`, `GET /api/organizations/content/:contentId/roles` (was `listRolesOn`): takes `page` and `pageSize` and returns a page (`rows`, `total`, `page`, `pageSize`) in place of an array. Each row has `orgUserId`, `roleKey`, `roleName`, `contentId`, `contentType`, `firstName`, `lastName`, `email`, `image` and `communityMember`.
 - `setOrgRole`, `assignRole` and `unassignRole` return the person as `getPerson` does, in place of the list of their assignments.
 - `listRoles`, `getRole`, `createRole`, `updateRole` and `resetRole` return the same role fields as before (`key`, `name`, `description`, `base`, `levels`, `team`, `permissions`, `system`, `added`, `customized`, `holders`, `givable`). `holders` now has one definition in all five: the people who hold the role as their org role, on their pending invite or on a content item, each counted once. Member is counted.
+- `deleteRole`, `DELETE /api/organizations/roles/:key`, is refused with a 409 while a pending invite carries the role, as it is while an assignment does. The count in the message is the people who hold the role, each counted once, plus the pending invites that carry it.
 - `image` on a person and on a role holder is the public URL of the profile photo the person set, or null. It was read from the sign-in provider's account before.
 
 **Removed**
