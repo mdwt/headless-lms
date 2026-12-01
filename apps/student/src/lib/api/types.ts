@@ -1,4 +1,5 @@
 import type {
+  GetCourseProgressResponse,
   GetMemberViewerResponse,
   ListActivityCommentsResponse,
   GetMemberCourseResponse,
@@ -16,6 +17,8 @@ export type Org = GetMemberOrgResponse;
 export type CourseSummary = ListMemberCoursesResponse[number];
 export type Module = ListMemberModulesResponse[number];
 export type Activity = ListMemberActivitiesResponse[number];
+/** The caller's own progress in one course. */
+export type CourseProgress = GetCourseProgressResponse;
 
 /** One activity's comments as the learner may see them. */
 export type ActivityComments = ListActivityCommentsResponse;

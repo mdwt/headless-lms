@@ -18,6 +18,7 @@ import { authHeaders } from "./server-call";
 import type {
   Activity,
   Course,
+  CourseProgress,
   CourseSummary,
   Download,
   DownloadDetail,
@@ -74,12 +75,9 @@ export const memberApi = {
   /** Progress is decoration on an otherwise-renderable page, so any failure
    *  (other than the 401 redirect) degrades to "no progress" rather than
    *  taking the page down. */
-  async courseProgress(courseId: string): Promise<{
-    activities: Record<string, "in-progress" | "completed">;
-    positions: Record<string, unknown>;
-  } | null> {
+  async courseProgress(courseId: string): Promise<CourseProgress | null> {
     const headers = await authHeaders();
-    return orNull(() => Progress.getMemberCourseProgress({ courseId }, headers));
+    return orNull(() => Progress.getCourseProgress({ courseId }, headers));
   },
   async listDownloads(): Promise<Download[]> {
     return await Content.listMemberDownloads(await authHeaders());
