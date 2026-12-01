@@ -25,6 +25,9 @@ importers:
       eslint:
         specifier: ^8.57.1
         version: 8.57.1
+      eslint-plugin-api-design:
+        specifier: link:./tools/eslint-plugin-api-design
+        version: link:tools/eslint-plugin-api-design
       prettier:
         specifier: ^3.4.2
         version: 3.9.1

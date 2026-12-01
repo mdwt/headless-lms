@@ -10,13 +10,9 @@ import {
   CommunitySpaceParam,
   DirectoryPage,
   DirectoryQuery,
-  OrgUserBody,
-  PageQuery,
   SetMute,
   SpaceIdParam,
   SpaceMember,
-  SpaceMemberParam,
-  SpaceMembersPage,
   refusals,
 } from '../../schemas/index.js';
 
@@ -90,31 +86,6 @@ export async function memberCommunityRoutes(
   });
 
   r.route({
-    method: 'GET',
-    url: '/api/member/communities/:communityId/spaces/:spaceId/members',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'listSpaceMembers',
-      tags,
-      summary: 'List the members of a space',
-      description:
-        'For anyone who can open the space. Members see the active members; holders of `communities:moderate` on the community also see open requests and invitations. Who opens every space holds no place, and is left out.',
-      params: CommunitySpaceParam,
-      querystring: PageQuery,
-      response: { 200: SpaceMembersPage, ...refusals(403, 404) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return container.entitlements.listSpaceMembers(
-        req.params.communityId,
-        req.params.spaceId,
-        req.query,
-        actor,
-      );
-    },
-  });
-
-  r.route({
     method: 'POST',
     url: '/api/member/communities/:communityId/spaces/:spaceId/requests',
     preHandler: app.requireOrgSession,
@@ -140,56 +111,6 @@ export async function memberCommunityRoutes(
 
   r.route({
     method: 'POST',
-    url: '/api/member/communities/:communityId/spaces/:spaceId/invites',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'inviteSpaceMember',
-      tags,
-      summary: 'Invite a person into a space you moderate',
-      description: `Requires \`communities:moderate\`. On the community, as its member. Invites another member into a \`by_invite\` space; they join when they accept. 403 when the person opens every space or is not a member of the community; 409 when the space is not invite-only or the person is already placed.`,
-      params: CommunitySpaceParam,
-      body: OrgUserBody,
-      response: { 201: SpaceMember, ...refusals(403, 404, 409) },
-    },
-    handler: async (req, reply) => {
-      const actor = await resolveActor(container, req);
-      const member = await container.entitlements.invite(
-        req.params.communityId,
-        req.params.spaceId,
-        req.body.orgUserId,
-        actor,
-      );
-      return reply.code(201).send(member);
-    },
-  });
-
-  r.route({
-    method: 'POST',
-    url: '/api/member/communities/:communityId/spaces/:spaceId/members',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'addSpaceMember',
-      tags,
-      summary: 'Add a person to a space you moderate',
-      description: `Requires \`communities:moderate\`. On the community, as its member. Places another member straight into the space, with no request or invitation. 403 when the person opens every space; 409 when the space is open to all members, the person is already placed, or the space is full.`,
-      params: CommunitySpaceParam,
-      body: OrgUserBody,
-      response: { 201: SpaceMember, ...refusals(403, 404, 409) },
-    },
-    handler: async (req, reply) => {
-      const actor = await resolveActor(container, req);
-      const member = await container.entitlements.addSpaceMember(
-        req.params.communityId,
-        req.params.spaceId,
-        req.body.orgUserId,
-        actor,
-      );
-      return reply.code(201).send(member);
-    },
-  });
-
-  r.route({
-    method: 'POST',
     url: '/api/member/communities/:communityId/spaces/:spaceId/accept',
     preHandler: app.requireOrgSession,
     schema: {
@@ -204,52 +125,6 @@ export async function memberCommunityRoutes(
     handler: async (req) => {
       const actor = await resolveActor(container, req);
       return container.entitlements.accept(req.params.communityId, req.params.spaceId, actor);
-    },
-  });
-
-  r.route({
-    method: 'POST',
-    url: '/api/member/communities/:communityId/spaces/:spaceId/members/:orgUserId/approve',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'approveSpaceRequest',
-      tags,
-      summary: "Approve a person's request to join a space you moderate",
-      description: `Requires \`communities:moderate\`. On the community, as its member. Makes the requester an active member. 404 when the person has no open request; 409 when the space is full or they are already a member.`,
-      params: SpaceMemberParam,
-      response: { 200: SpaceMember, ...refusals(403, 404, 409) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return container.entitlements.approve(
-        req.params.communityId,
-        req.params.spaceId,
-        req.params.orgUserId,
-        actor,
-      );
-    },
-  });
-
-  r.route({
-    method: 'POST',
-    url: '/api/member/communities/:communityId/spaces/:spaceId/members/:orgUserId/decline',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'declineSpaceRequest',
-      tags,
-      summary: "Decline a person's request to join a space you moderate",
-      description: `Requires \`communities:moderate\`. On the community, as its member. Closes the open request. 404 when the person has no open request; 409 when they are already a member.`,
-      params: SpaceMemberParam,
-      response: { 200: SpaceMember, ...refusals(403, 404, 409) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return container.entitlements.decline(
-        req.params.communityId,
-        req.params.spaceId,
-        req.params.orgUserId,
-        actor,
-      );
     },
   });
 
@@ -288,29 +163,6 @@ export async function memberCommunityRoutes(
     handler: async (req) => {
       const actor = await resolveActor(container, req);
       return container.entitlements.leave(req.params.communityId, req.params.spaceId, actor);
-    },
-  });
-
-  r.route({
-    method: 'POST',
-    url: '/api/member/communities/:communityId/spaces/:spaceId/members/:orgUserId/remove',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'removeSpaceMember',
-      tags,
-      summary: 'Remove a person from a space you moderate',
-      description: `Requires \`communities:moderate\`. On the community, as its member. Revokes the placement, whether it is a membership, a request or an invitation. 409 when the space is open to all members or the placement is already revoked.`,
-      params: SpaceMemberParam,
-      response: { 200: SpaceMember, ...refusals(403, 404, 409) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return container.entitlements.remove(
-        req.params.communityId,
-        req.params.spaceId,
-        req.params.orgUserId,
-        actor,
-      );
     },
   });
 

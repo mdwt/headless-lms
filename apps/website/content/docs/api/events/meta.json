@@ -18,21 +18,9 @@
     "removeEventAttendee",
     "getEventAnalytics",
     "listMemberEvents",
-    "createMemberEvent",
     "getMemberEvent",
-    "updateMemberEvent",
-    "deleteMemberEvent",
     "getEventCalendar",
-    "listMemberEventAttendees",
-    "addMemberEventAttendee",
-    "cancelMemberEvent",
-    "listMemberEventAssets",
-    "addMemberEventAsset",
-    "reorderMemberEventAssets",
-    "renameMemberEventAsset",
-    "removeMemberEventAsset",
     "registerForEvent",
-    "cancelEventRegistration",
-    "removeMemberEventAttendee"
+    "cancelEventRegistration"
   ]
 }

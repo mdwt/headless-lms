@@ -18,12 +18,10 @@ import {
   PostIdParam,
   PostView,
   Reactions,
-  ResolvePostFlags,
   SchedulePost,
   SetPostReactions,
   SetPostSubscription,
   SetReaction,
-  SpaceQueue,
   UpdatePost,
   refusals,
 } from '../../schemas/index.js';
@@ -110,25 +108,6 @@ export async function memberPostRoutes(app: FastifyInstance, container: Containe
     handler: async (req) => {
       const actor = await resolveActor(container, req);
       return posts.spaceFeed(req.params.communityId, req.params.spaceId, req.query, actor);
-    },
-  });
-
-  r.route({
-    method: 'GET',
-    url: '/api/member/communities/:communityId/spaces/:spaceId/queue',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'getSpaceQueue',
-      tags,
-      summary: 'The moderation queue of a space you moderate',
-      description:
-        'For a moderator who can open the space. Posts awaiting review, and the open flags on posts and on comments in the space. Each list holds at most the 100 oldest entries: pending posts by creation, flags by when they were raised; working the queue brings in the next ones.',
-      params: CommunitySpaceParam,
-      response: { 200: SpaceQueue, ...refusals(403, 404) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return posts.moderationQueue(req.params.communityId, req.params.spaceId, actor);
     },
   });
 
@@ -251,62 +230,6 @@ export async function memberPostRoutes(app: FastifyInstance, container: Containe
     handler: async (req) => {
       const actor = await resolveActor(container, req);
       return posts.unschedule(req.params.postId, actor);
-    },
-  });
-
-  r.route({
-    method: 'POST',
-    url: '/api/member/posts/:postId/approve',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'approvePost',
-      tags,
-      summary: 'Publish a post that awaits review in a space you moderate',
-      description:
-        'For a moderator who can open the space. 409 when the post is not awaiting review.',
-      params: PostIdParam,
-      response: { 200: PostView, ...refusals(403, 404, 409) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return posts.approve(req.params.postId, null, actor);
-    },
-  });
-
-  r.route({
-    method: 'POST',
-    url: '/api/member/posts/:postId/remove',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'removePost',
-      tags,
-      summary: 'Remove your post, or one in a space you moderate',
-      description:
-        "The author can remove their own post; anyone else needs `communities:moderate` on the community. Takes a published or pending post down; removing someone else's post resolves its open flags as `removed`. 409 when it is already removed or was never submitted.",
-      params: PostIdParam,
-      response: { 200: PostView, ...refusals(403, 404, 409) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return posts.remove(req.params.postId, null, actor);
-    },
-  });
-
-  r.route({
-    method: 'POST',
-    url: '/api/member/posts/:postId/restore',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'restorePost',
-      tags,
-      summary: 'Restore a removed post in a space you moderate',
-      description: 'For a moderator who can open the space. 409 when the post is not removed.',
-      params: PostIdParam,
-      response: { 200: PostView, ...refusals(403, 404, 409) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return posts.restore(req.params.postId, null, actor);
     },
   });
 
@@ -519,27 +442,6 @@ export async function memberPostRoutes(app: FastifyInstance, container: Containe
       const actor = await resolveActor(container, req);
       const flag = await posts.flag(req.params.postId, req.body.reason, actor);
       return reply.code(201).send(flag);
-    },
-  });
-
-  r.route({
-    method: 'POST',
-    url: '/api/member/posts/:postId/flags/resolve',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'resolvePostFlags',
-      tags,
-      summary: 'Dismiss the open flags on a post in a space you moderate',
-      description:
-        'For a moderator who can open the space. Closes every open flag and leaves the post up.',
-      params: PostIdParam,
-      body: ResolvePostFlags,
-      response: { 204: z.void(), ...refusals(403, 404) },
-    },
-    handler: async (req, reply) => {
-      const actor = await resolveActor(container, req);
-      await posts.resolveFlags(req.params.postId, req.body.resolution, null, actor);
-      return reply.code(204).send();
     },
   });
 
