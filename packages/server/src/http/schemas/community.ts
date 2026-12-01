@@ -1,18 +1,15 @@
 import { z } from 'zod';
 import {
+  communityDetailSchema,
+  communityListItemSchema,
+  communitySortSchema,
   communityStatusSchema,
-  communityViewSchema,
   createCommunityInputSchema,
   createSpaceInputSchema,
-  dmSettingsSchema,
   idSchema,
-  patchDmSettingsInputSchema,
-  permissionSchema,
-  patchCommunitySettingsInputSchema,
   setSpaceTopicsInputSchema,
-  spaceViewSchema,
+  spaceListItemSchema,
   spaceMemberSchema,
-  subscriptionViewSchema,
   updateCommunityInputSchema,
   updateSpaceInputSchema,
 } from '@headless-lms/core/schemas';
@@ -20,24 +17,35 @@ import type {
   CommunityAnalytics as DomainCommunityAnalytics,
   CommunityMember as DomainCommunityMember,
 } from '@headless-lms/core/reporting/admin';
-import type {
-  CommunityHome as DomainCommunityHome,
-  CommunityHomeSpace as DomainCommunityHomeSpace,
-  DirectoryEntry as DomainDirectoryEntry,
-} from '@headless-lms/core/reporting/member';
+import type { DirectoryEntry as DomainDirectoryEntry } from '@headless-lms/core/reporting/member';
+import type { CommunitiesQuery as DomainCommunitiesQuery } from '@headless-lms/core/types';
 import { ListQuery, OrgUserProfileSchema, PageQuery, paginated, type Matches } from './shared.js';
 
-export const Community = communityViewSchema;
+export const CommunityListItem = communityListItemSchema;
+export const CommunityDetail = communityDetailSchema;
 export const CommunitiesQuery = ListQuery.extend({
-  status: communityStatusSchema.optional(),
+  search: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .describe('Keeps communities whose title or description contains this text, ignoring case.'),
+  sort: communitySortSchema
+    .optional()
+    .describe(
+      'Sort key, with `-` in front for descending; `-createdAt` when absent. `title`, `slug` and `status` sort by that text, `createdAt` and `updatedAt` by that time.',
+    ),
+  status: communityStatusSchema
+    .optional()
+    .describe(
+      'Keeps communities with this status. A draft is only ever returned to a caller who holds `communities:read` or `communities:moderate` on it.',
+    ),
 });
-export const CommunitiesPage = paginated(Community);
+type _CommunitiesQueryMatches = Matches<DomainCommunitiesQuery, z.infer<typeof CommunitiesQuery>>;
+export const CommunitiesPage = paginated(CommunityListItem);
 export const CreateCommunity = createCommunityInputSchema;
 export const UpdateCommunity = updateCommunityInputSchema;
-export const PatchDmSettings = patchDmSettingsInputSchema;
-export const PatchCommunitySettings = patchCommunitySettingsInputSchema;
-export const DmSettings = dmSettingsSchema;
-export const SpaceDetail = spaceViewSchema;
+export const SpaceListItem = spaceListItemSchema;
 export const SpaceMember = spaceMemberSchema;
 export const SpaceMembersPage = paginated(SpaceMember);
 export const CreateSpace = createSpaceInputSchema;
@@ -139,86 +147,6 @@ export const DirectoryQuery = PageQuery.extend({
   search: z.string().trim().max(100).optional().describe('Matches part of a display name'),
 });
 export const DirectoryPage = paginated(DirectoryEntry);
-
-const CommunityHomeSpaceBase = z.object({
-  id: z.string(),
-  name: z.string(),
-  memberCount: z.number().int().describe('Active space members'),
-  accessRule: z.enum(['all_members', 'by_request', 'by_invite']),
-  standing: z
-    .enum(['open', 'member', 'requested', 'invited', 'full', 'none'])
-    .describe(
-      'Where the viewer stands with this space, and so which action it offers. `open`: the viewer can open it without joining (an all-members space, or the viewer opens every space). `member`: the viewer belongs to it. `requested`: the viewer asked to join and awaits a decision. `invited`: the viewer may accept or refuse an invitation. `full`: it is at capacity. `none`: none of these; ask to join a `by_request` space, or wait for an invitation to a `by_invite` one.',
-    ),
-  coverUrl: z.string().nullable(),
-  backgroundUrl: z.string().nullable(),
-  iconUrl: z.string().nullable(),
-});
-
-export const LockedCommunitySpace = CommunityHomeSpaceBase.extend({
-  locked: z
-    .literal(true)
-    .describe(
-      'The viewer cannot open this space. Only enough to request a place, accept an invite or contact the team is served; never its description, topics, links or settings',
-    ),
-});
-
-export const OpenCommunitySpace = CommunityHomeSpaceBase.extend({
-  locked: z.literal(false).describe('The viewer can open this space and read its feed'),
-  description: z.string().nullable(),
-  capacity: z.number().int().nullable(),
-  settings: z.object({
-    comments: z.boolean(),
-    reactions: z.boolean(),
-    requireReview: z.boolean(),
-  }),
-  topics: z.array(z.object({ id: z.string(), name: z.string() })),
-  links: z
-    .array(
-      z.object({
-        id: z.string(),
-        contentId: z.string(),
-        type: z.enum(['course', 'download', 'community']),
-        title: z.string(),
-      }),
-    )
-    .describe(
-      "Linked content that is published; a holder of the item's read permission also sees it unpublished",
-    ),
-  subscription: subscriptionViewSchema
-    .nullable()
-    .describe('Your mute on this space while it applies; null when none'),
-});
-
-export const CommunityHomeSpace = z
-  .discriminatedUnion('locked', [LockedCommunitySpace, OpenCommunitySpace])
-  .describe(
-    'A space as the viewer sees it. A by-invite space the viewer is not invited to or a member of is never served',
-  );
-type _HomeSpaceMatches = Matches<DomainCommunityHomeSpace, z.infer<typeof CommunityHomeSpace>> &
-  Matches<z.infer<typeof CommunityHomeSpace>, DomainCommunityHomeSpace>;
-
-export const CommunityHome = z.object({
-  communityId: z.string(),
-  title: z.string(),
-  description: z.string(),
-  thumbnailUrl: z.string().nullable(),
-  dm: dmSettingsSchema,
-  spaces: z.array(CommunityHomeSpace),
-  viewer: z
-    .object({
-      permissions: z.array(permissionSchema).describe('What the viewer holds on this community'),
-      opensEverySpace: z
-        .boolean()
-        .describe('The viewer opens every space, so holds no place in its spaces'),
-      team: z.boolean().describe('The viewer is shown as team here'),
-      roleName: z.string().describe("The name of the viewer's role here"),
-      canCreateEvents: z.boolean().describe('The viewer holds `events:write` on the org'),
-    })
-    .describe('The viewer in this community'),
-});
-type _HomeMatches = Matches<DomainCommunityHome, z.infer<typeof CommunityHome>> &
-  Matches<z.infer<typeof CommunityHome>, DomainCommunityHome>;
 
 export const CommunityAnalytics = z.object({
   memberCount: z.number().int(),

@@ -715,34 +715,13 @@ export const spaceViewSchema = spaceDetailSchema
   .strict();
 export type SpaceView = z.output<typeof spaceViewSchema>;
 
-export const listCommunitiesQuerySchema = z
-  .object({
-    page: z.number().int().min(1),
-    pageSize: z.number().int().min(1),
-    search: z.string().optional(),
-    sort: z.string().optional(),
-    status: communityStatusSchema.optional(),
-  })
-  .strict();
-export type ListCommunitiesQuery = z.infer<typeof listCommunitiesQuerySchema>;
-
 export const createCommunityInputSchema = z
   .object({
-    title: z.string().trim().min(1).max(200),
-    description: z.string().trim().max(5_000).optional(),
+    title: z.string().trim().min(1).max(200).describe('The slug is derived from it'),
+    description: z.string().trim().max(5_000).optional().describe('Empty when left out'),
   })
   .strict();
 export type CreateCommunityInput = z.infer<typeof createCommunityInputSchema>;
-
-export const updateCommunityInputSchema = z
-  .object({
-    title: z.string().trim().min(1).max(200).optional(),
-    description: z.string().trim().max(5_000).optional(),
-    status: communityStatusSchema.optional(),
-    thumbnailAssetId: idSchema.nullable().optional(),
-  })
-  .strict();
-export type UpdateCommunityInput = z.infer<typeof updateCommunityInputSchema>;
 
 export const patchDmSettingsInputSchema = dmSettingsSchema
   .extend({
@@ -764,13 +743,49 @@ export const patchCommunitySettingsInputSchema = patchDmSettingsInputSchema.exte
 });
 export type PatchCommunitySettingsInput = z.infer<typeof patchCommunitySettingsInputSchema>;
 
+export const updateCommunityInputSchema = z
+  .object({
+    title: z.string().trim().min(1).max(200).optional(),
+    description: z.string().trim().max(5_000).optional(),
+    status: communityStatusSchema
+      .optional()
+      .describe('`published` publishes the community, `draft` unpublishes it'),
+    thumbnailAssetId: idSchema.nullable().optional().describe('The cover image; null clears it'),
+    settings: patchCommunitySettingsInputSchema
+      .optional()
+      .describe(
+        'The direct-message settings and the digest schedule. Fields left out keep their value',
+      ),
+  })
+  .strict();
+export type UpdateCommunityInput = z.infer<typeof updateCommunityInputSchema>;
+
+const spaceAccessRuleInput = spaceAccessRuleSchema.describe(
+  '`all_members`: every member of the community opens the space. `by_request`: a member asks and a moderator approves. `by_invite`: a moderator invites or adds the member',
+);
+const spaceCapacityInput = z
+  .number()
+  .int()
+  .min(0)
+  .nullable()
+  .describe(
+    'The most active members the space takes; null for no limit. An `all_members` space takes none',
+  );
+const spaceSettingsInput = spaceSettingsSchema
+  .partial()
+  .describe(
+    'The defaults for posts in the space: whether comments and reactions are on, and whether a post waits for review before it is published',
+  );
+
 export const createSpaceInputSchema = z
   .object({
     name: z.string().trim().min(1).max(120),
-    description: z.string().trim().max(2_000).optional(),
-    accessRule: spaceAccessRuleSchema.optional(),
-    capacity: z.number().int().min(0).nullable().optional(),
-    settings: spaceSettingsSchema.partial().optional(),
+    description: z.string().trim().max(2_000).optional().describe('Empty when left out'),
+    accessRule: spaceAccessRuleInput.optional().describe('`all_members` when left out'),
+    capacity: spaceCapacityInput.optional(),
+    settings: spaceSettingsInput
+      .optional()
+      .describe('A setting left out takes its default: comments on, reactions on, no review'),
   })
   .strict();
 export type CreateSpaceInput = z.infer<typeof createSpaceInputSchema>;
@@ -779,12 +794,15 @@ export const updateSpaceInputSchema = z
   .object({
     name: z.string().trim().min(1).max(120).optional(),
     description: z.string().trim().max(2_000).optional(),
-    accessRule: spaceAccessRuleSchema.optional(),
-    capacity: z.number().int().min(0).nullable().optional(),
-    settings: spaceSettingsSchema.partial().optional(),
-    coverAssetId: idSchema.nullable().optional(),
-    backgroundAssetId: idSchema.nullable().optional(),
-    iconAssetId: idSchema.nullable().optional(),
+    accessRule: spaceAccessRuleInput.optional(),
+    capacity: spaceCapacityInput.optional(),
+    settings: spaceSettingsInput.optional().describe('Settings left out keep their value'),
+    coverAssetId: idSchema.nullable().optional().describe('A ready library image; null clears it'),
+    backgroundAssetId: idSchema
+      .nullable()
+      .optional()
+      .describe('A ready library image; null clears it'),
+    iconAssetId: idSchema.nullable().optional().describe('A ready library image; null clears it'),
   })
   .strict();
 export type UpdateSpaceInput = z.infer<typeof updateSpaceInputSchema>;
@@ -953,19 +971,6 @@ export type EventFile = z.output<typeof eventFileSchema>;
 export const eventSortSchema = z.enum(['startsAt', '-startsAt', 'title', '-title']);
 export type EventSort = z.infer<typeof eventSortSchema>;
 
-export const listEventsQuerySchema = z
-  .object({
-    page: z.number().int().min(1),
-    pageSize: z.number().int().min(1),
-    search: z.string().optional(),
-    sort: eventSortSchema.optional(),
-    status: eventStatusSchema.optional(),
-    from: z.coerce.date().optional(),
-    to: z.coerce.date().optional(),
-  })
-  .strict();
-export type ListEventsQuery = z.infer<typeof listEventsQuerySchema>;
-
 export const createEventInputSchema = z
   .object({
     title: z.string().trim().min(1).max(120),
@@ -1018,13 +1023,26 @@ export type EventAttendeeSource = z.infer<typeof eventAttendeeSourceSchema>;
 
 export const eventAttendeeSchema = z
   .object({
-    orgUserId: idSchema,
-    name: z.string(),
-    avatarUrl: z.string().nullable(),
+    orgUserId: idSchema.describe('The person who attends.'),
+    name: z
+      .string()
+      .describe(
+        'The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.',
+      ),
+    avatarUrl: z
+      .string()
+      .nullable()
+      .describe(
+        'The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.',
+      ),
     source: eventAttendeeSourceSchema.describe(
-      '`self`: registered themselves. `manual`: added by staff or an API client. `bundle`: attends only through a bundle',
+      'How they got their place. From their grant to the event itself: `self` registered themselves, `automation` a workflow granted it, `manual` anything else. `bundle`: they attend only through a grant to a bundle that holds the event.',
     ),
-    grantedAt: z.coerce.date(),
+    grantedAt: z.coerce
+      .date()
+      .describe(
+        'When their grant to the event was made; for `bundle`, when the earliest bundle grant that opens it was made.',
+      ),
   })
   .strict();
 export type EventAttendee = z.output<typeof eventAttendeeSchema>;
@@ -1035,61 +1053,6 @@ export const eventAttendeeFaceSchema = eventAttendeeSchema.pick({
   avatarUrl: true,
 });
 export type EventAttendeeFace = z.output<typeof eventAttendeeFaceSchema>;
-
-export const memberEventViewerSchema = z
-  .object({
-    attending: z.boolean().describe('The caller attends, directly or through a bundle'),
-    canRegister: z.boolean().describe('The caller may register now'),
-    canOpen: z.boolean().describe('The caller gets the location, files and recording'),
-    canLeave: z
-      .boolean()
-      .describe('The caller holds a direct grant they may give up; false through a bundle only'),
-    canManageAttendees: z.boolean().describe('The caller may add and remove attendees'),
-    canAddAttendees: z
-      .boolean()
-      .describe('The caller may add attendees now: they manage attendees and the event is open'),
-    canEdit: z.boolean(),
-    canCancel: z.boolean(),
-    canDelete: z.boolean(),
-  })
-  .strict();
-export type MemberEventViewer = z.output<typeof memberEventViewerSchema>;
-
-export const memberEventSchema = eventViewSchema
-  .omit({ createdAt: true, updatedAt: true, location: true, settings: true })
-  .extend({
-    location: eventLocationSchema
-      .nullable()
-      .describe('Null when the caller sees the event only because it is published and public'),
-    settings: eventSettingsSchema.omit({ notifications: true }),
-    files: z.array(eventFileSchema).describe('Empty when the caller cannot open the event'),
-    attendeeCount: z.number().int().min(0),
-    attendees: z.array(eventAttendeeFaceSchema).describe('Up to 10 attendees, for the avatars'),
-    placesLeft: z
-      .number()
-      .int()
-      .min(0)
-      .nullable()
-      .describe('Capacity less the attendees; null with no capacity'),
-    viewer: memberEventViewerSchema,
-  })
-  .strict();
-export type MemberEvent = z.output<typeof memberEventSchema>;
-
-export const memberEventSummarySchema = memberEventSchema
-  .omit({ description: true, files: true })
-  .describe('An event as listed: the event read without its description and files');
-export type MemberEventSummary = z.output<typeof memberEventSummarySchema>;
-
-export const memberEventsQuerySchema = z
-  .object({
-    page: z.number().int().min(1),
-    pageSize: z.number().int().min(1),
-    when: z.enum(['upcoming', 'past']).optional(),
-    attending: z.boolean().optional(),
-  })
-  .strict();
-export type MemberEventsQuery = z.infer<typeof memberEventsQuerySchema>;
 
 export const eventAnalyticsSchema = z
   .object({

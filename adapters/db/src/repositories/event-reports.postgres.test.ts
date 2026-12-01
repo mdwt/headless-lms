@@ -5,7 +5,6 @@ import { genId } from "@headless-lms/core/shared/id";
 import { runMigrations } from "../migrate.js";
 import { DrizzleContentRepository } from "./content.js";
 import { DrizzleAdminRepository } from "./admin.js";
-import { DrizzleMemberRepository } from "./member.js";
 
 const url = process.env.TEST_DATABASE_URL;
 const DAY = 86_400_000;
@@ -14,7 +13,6 @@ describe.skipIf(!url)("event reports on Postgres", () => {
   let pool: pg.Pool;
   let db: NodePgDatabase;
   let content: DrizzleContentRepository;
-  let member: DrizzleMemberRepository;
   let admin: DrizzleAdminRepository;
   const org = genId("organization");
   const people = {
@@ -28,9 +26,7 @@ describe.skipIf(!url)("event reports on Postgres", () => {
   const now = new Date();
   let upcoming: string;
   let hidden: string;
-  let past: string;
   let canceled: string;
-  let draft: string;
 
   async function event(
     title: string,
@@ -81,7 +77,6 @@ describe.skipIf(!url)("event reports on Postgres", () => {
     pool = new pg.Pool({ connectionString: url });
     db = drizzle(pool);
     content = new DrizzleContentRepository(db);
-    member = new DrizzleMemberRepository(db);
     admin = new DrizzleAdminRepository(db);
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
@@ -104,9 +99,9 @@ describe.skipIf(!url)("event reports on Postgres", () => {
     }
     upcoming = await event("Conversation practice", 3 * DAY, "published");
     hidden = await event("Hot seat with Emma", 2 * DAY, "published", "private");
-    past = await event("Last week's call", -7 * DAY, "published");
+    await event("Last week's call", -7 * DAY, "published");
     canceled = await event("Canceled call", 4 * DAY, "canceled");
-    draft = await event("Draft call", 5 * DAY, "draft");
+    await event("Draft call", 5 * DAY, "draft");
 
     await grant(people.james, { contentId: upcoming }, "self", "2026-05-01T09:00:00Z");
     await grant(people.emma, { contentId: upcoming }, "manual", "2026-05-02T09:00:00Z");
@@ -132,53 +127,6 @@ describe.skipIf(!url)("event reports on Postgres", () => {
     await pool?.end();
   });
 
-  it("lists each attendee once by grant date, a direct grant before the bundle", async () => {
-    const page = await member.eventAttendees(org, upcoming, { page: 1, pageSize: 20 });
-    expect(page.total).toBe(5);
-    expect(
-      page.rows.map((row) => [row.orgUserId, row.source, row.grantedAt.toISOString()]),
-    ).toEqual([
-      [people.lucy, "bundle", "2026-04-20T09:00:00.000Z"],
-      [people.james, "self", "2026-05-01T09:00:00.000Z"],
-      [people.emma, "manual", "2026-05-02T09:00:00.000Z"],
-      [people.tom, "automation", "2026-05-02T10:00:00.000Z"],
-      [people.olivia, "manual", "2026-05-03T09:00:00.000Z"],
-    ]);
-    const second = await admin.eventAttendees(org, upcoming, { page: 2, pageSize: 2 });
-    expect(second.rows.map((row) => row.orgUserId)).toEqual([people.emma, people.tom]);
-    expect(second.total).toBe(5);
-    const beyond = await admin.eventAttendees(org, upcoming, { page: 9, pageSize: 2 });
-    expect(beyond).toMatchObject({ rows: [], total: 5 });
-  });
-
-  it("reads the first attendees and the count of several events in one query", async () => {
-    const faces = await member.eventFaces(org, [upcoming, hidden, draft], 2);
-    expect(faces[upcoming]).toEqual({
-      total: 5,
-      rows: [{ orgUserId: people.lucy }, { orgUserId: people.james }],
-    });
-    expect(faces[hidden]).toEqual({
-      total: 1,
-      rows: [{ orgUserId: people.emma }],
-    });
-    expect(faces[draft]).toEqual({ total: 0, rows: [] });
-    await expect(member.eventFaces(org, [], 10)).resolves.toEqual({});
-  });
-
-  it("finds the caller's direct, current grants among events, never a bundle place", async () => {
-    await expect(member.directEventGrants(org, people.james, [upcoming, hidden])).resolves.toEqual([
-      upcoming,
-    ]);
-    await expect(member.directEventGrants(org, people.lucy, [upcoming])).resolves.toEqual([]);
-    await expect(member.directEventGrants(org, people.ben, [upcoming])).resolves.toEqual([]);
-  });
-
-  it("reads several events and their files by id", async () => {
-    const found = await content.findEventsByIds(org, [upcoming, past, "evn_missing"]);
-    expect(found.map((event) => event.id).sort()).toEqual([upcoming, past].sort());
-    await expect(content.listEventAssetsFor(org, [upcoming, past])).resolves.toEqual([]);
-  });
-
   it("counts the attendees by source, the revoked grants and the direct grants before the start", async () => {
     const event = await content.findEventById(org, upcoming);
     await expect(admin.eventAnalytics(org, upcoming, event!.startsAt)).resolves.toEqual({
@@ -196,39 +144,6 @@ describe.skipIf(!url)("event reports on Postgres", () => {
       { date: "2026-05-01", count: 1 },
       { date: "2026-05-02", count: 1 },
     ]);
-  });
-
-  const page = { page: 1, pageSize: 20 };
-  const reader = (orgUserId: string, readIds: string[] = [], readAll = false) => ({
-    orgUserId,
-    readAll,
-    readIds,
-  });
-
-  it("lists a member the upcoming published public events and the ones they attend, soonest first", async () => {
-    const forBen = await member.events(org, page, reader(people.ben), now);
-    expect(forBen.rows).toEqual([upcoming]);
-    const forEmma = await member.events(org, page, reader(people.emma), now);
-    expect(forEmma).toMatchObject({ rows: [hidden, upcoming, canceled], total: 3 });
-    const going = await member.events(org, { ...page, attending: true }, reader(people.emma), now);
-    expect(going.rows).toEqual([hidden, upcoming, canceled]);
-    const bensGoing = await member.events(
-      org,
-      { ...page, attending: true },
-      reader(people.ben),
-      now,
-    );
-    expect(bensGoing.rows).toEqual([]);
-  });
-
-  it("lists the ended events latest first, and every published or canceled one to a reader", async () => {
-    const ended = await member.events(org, { ...page, when: "past" }, reader(people.ben), now);
-    expect(ended.rows).toEqual([past]);
-    const all = await member.events(org, page, reader(people.ben, [], true), now);
-    expect(all.rows).toEqual([hidden, upcoming, canceled]);
-    expect(all.rows).not.toContain(draft);
-    const one = await member.events(org, page, reader(people.ben, [hidden]), now);
-    expect(one.rows).toEqual([hidden, upcoming]);
   });
 
   it("counts the published events that have not ended in the org overview", async () => {

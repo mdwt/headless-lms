@@ -3,9 +3,7 @@
   "description": "Reporting and analytics",
   "pages": [
     "getOverview",
-    "getEnrollmentSeries",
     "getCourseAnalytics",
-    "getCourseEnrollmentSeries",
     "listCourseLearners",
     "getStudentAnalytics"
   ]

@@ -1,4 +1,4 @@
-import type { NotificationCategory, NotificationTypeDeclaration } from '../types/index.js';
+import type { NotificationTypeDeclaration } from '../types/index.js';
 import type { ChannelRegistry, NotificationTypeRegistry } from '../shared/ports.js';
 import type { Actor } from '../shared/actor.js';
 import { ForbiddenError } from '../shared/errors.js';
@@ -10,7 +10,6 @@ export interface NotificationCatalogService {
     scope: CategoryListScope,
   ): Pick<NotificationTypeDeclaration, 'type' | 'scopes' | 'reasons'>[];
   channels(actor: Actor): { channel: string }[];
-  defaults(actor: Actor, scope: CategoryListScope): NotificationCategory[];
 }
 
 export type NotificationCatalogParams = {
@@ -38,11 +37,6 @@ export class NotificationCatalog implements NotificationCatalogService {
   channels(actor: Actor): { channel: string }[] {
     this.requireFor(actor, 'community');
     return this.channelRegistry.list().map((channel) => ({ channel }));
-  }
-
-  defaults(actor: Actor, scope: CategoryListScope): NotificationCategory[] {
-    this.requireFor(actor, scope);
-    return this.registry.defaults(scope);
   }
 
   private requireFor(actor: Actor, scope: CategoryListScope): void {

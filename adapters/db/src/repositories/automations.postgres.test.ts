@@ -149,45 +149,6 @@ describe.skipIf(!url)("DrizzleAutomationsRepository on Postgres", () => {
     expect(restarted).toMatchObject({ status: "running", actionResults: [], finishedAt: null });
   });
 
-  it("pages, filters and sorts an automation's runs", async () => {
-    const automation = await repo.insert(org, workflow(["message.sent"]));
-    const base = Date.parse("2026-11-01T00:00:00.000Z");
-    for (let i = 0; i < 5; i++) {
-      await repo.insertRun(
-        org,
-        run(automation.id, {
-          status: i % 2 === 0 ? "completed" : "failed",
-          startedAt: new Date(base + i * 60_000),
-          finishedAt: new Date(base + i * 60_000 + 1_000),
-        }),
-      );
-    }
-    const page = await repo.listRuns(org, automation.id, { page: 1, pageSize: 2 });
-    expect(page.total).toBe(5);
-    expect(page.rows.map((row) => row.startedAt.getTime())).toEqual([
-      base + 4 * 60_000,
-      base + 3 * 60_000,
-    ]);
-    const completed = await repo.listRuns(org, automation.id, {
-      page: 1,
-      pageSize: 10,
-      status: "completed",
-      sort: "startedAt",
-    });
-    expect(completed.total).toBe(3);
-    expect(completed.rows.map((row) => row.startedAt.getTime())).toEqual([
-      base,
-      base + 2 * 60_000,
-      base + 4 * 60_000,
-    ]);
-    await expect(repo.listRuns(other, automation.id, { page: 1, pageSize: 10 })).resolves.toEqual({
-      rows: [],
-      total: 0,
-      page: 1,
-      pageSize: 10,
-    });
-  });
-
   it("answers the recent recipients of completed runs for one chat", async () => {
     const automation = await repo.insert(org, workflow(["message.sent"]));
     const since = new Date(Date.now() - 60_000);
@@ -327,11 +288,10 @@ describe.skipIf(!url)("DrizzleAutomationsRepository on Postgres", () => {
       }),
     ).rejects.toThrow("roll back");
     await expect(repo.findById(org, automationId)).resolves.toBeNull();
-    await expect(repo.listRuns(org, automationId, { page: 1, pageSize: 10 })).resolves.toEqual({
-      rows: [],
-      total: 0,
-      page: 1,
-      pageSize: 10,
-    });
+    const runs = await pool.query(
+      "select 1 from automation_runs where org_id = $1 and automation_id = $2",
+      [org, automationId],
+    );
+    expect(runs.rowCount).toBe(0);
   });
 });

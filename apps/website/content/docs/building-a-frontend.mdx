@@ -87,13 +87,13 @@ Responses carry every file's URL in its file fields, so a frontend puts them str
 | File in a download                     | `url` on each of `files` of [`GET /api/downloads/{downloadId}`](/docs/api/content/getDownload)                        | The member can open the download, it is published, and it lists the file; with `downloads:read`, published or not. Saved under its display name                                   |
 | Cover of a post that is not published  | `coverUrl`                                                                                                            | Whoever can read the post                                                                                                                                                         |
 | Message attachment                     | `url` on each of `attachments`                                                                                        | The chat's participants while the message stands; holders of `communities:moderate` while it is flagged                                                                           |
-| Your own upload                        | `url` on a finalized upload                                                                                           | Only the person who uploaded it                                                                                                                                                   |
+| Your own upload                        | `url` on a confirmed upload                                                                                           | Only the person who uploaded it                                                                                                                                                   |
 
 Nobody else gets the URL.
 
 ```tsx
 <img src={course.thumbnailUrl} alt="" />
-<video src={activity.assetUrls[videoAssetId]} controls />
+<video src={activity.files[0].url} controls />
 <a href={file.url} download>
   {file.displayName ?? file.filename}
 </a>

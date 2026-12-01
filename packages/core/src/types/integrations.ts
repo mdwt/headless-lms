@@ -8,6 +8,8 @@ export type {
   ConfigureInput,
   ConnectInput,
   Connection,
+  ConnectionDetail,
+  ConnectionListItem,
   Validation,
 } from './schemas/integrations.js';
 

@@ -11,8 +11,6 @@ import type {
   DmSettings,
   Download,
   Event,
-  EventAsset,
-  EventFile,
   EventLead,
   EventView,
   Module,
@@ -44,10 +42,6 @@ import type {
   CreateDownloadInput,
   CreateEventInput,
   CreateSpaceInput,
-  ListCommunitiesQuery,
-  ListEventsQuery,
-  Page,
-  PatchCommunitySettingsInput,
   SetSpaceTopicsInput,
   UpdateBundleInput,
   UpdateCommunityInput,
@@ -60,7 +54,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { contentEvents } from './events.js';
 import { EVENT_LEADS, EVENT_STARTING_SOON_JOB } from './jobs.js';
 import type { Actor } from '../shared/actor.js';
-import type { AssetFiles, FileUrls, ReadyFile } from '../assets/index.js';
+import type { AssetFiles, FileUrls } from '../assets/index.js';
 import type { Logger, NewDomainEvent, Scheduler } from '../shared/ports.js';
 import {
   ConflictError,
@@ -252,11 +246,6 @@ export class ContentService
     return this.files.syncPublicImages(orgId, id, []);
   }
 
-  private async spaceView(space: SpaceDetail, published: boolean): Promise<SpaceView> {
-    const [view] = await this.spaceViews([space], published);
-    return view!;
-  }
-
   private async spaceViews(
     spaces: readonly SpaceDetail[],
     published: boolean,
@@ -289,48 +278,12 @@ export class ContentService
     return (await this.repo.findCommunityById(orgId, communityId))?.status === 'published';
   }
 
-  private async oneSpaceView(space: SpaceDetail): Promise<SpaceView> {
-    return this.spaceView(space, await this.communityPublished(space.orgId, space.communityId));
-  }
-
   private syncSpaceImages(space: Space, published: boolean): Promise<void> {
     return this.files.syncPublicImages(
       space.orgId,
       space.id,
       published ? spaceImageIds(space) : [],
     );
-  }
-
-  private async pageWithThumbnails<T extends WithThumbnail>(
-    page: Page<T>,
-  ): Promise<Page<T & { thumbnailUrl: string | null }>> {
-    return { ...page, rows: await this.withThumbnails(page.rows) };
-  }
-
-  private eventFiles(orgId: string, links: EventAsset[]): Promise<EventFile[]> {
-    return this.listedFiles(orgId, links);
-  }
-
-  private async listedFiles<T extends { assetId: string; displayName: string | null }>(
-    orgId: string,
-    links: T[],
-  ): Promise<(T & ReadyFile & { url: string })[]> {
-    const ready = await this.files.readyFiles(
-      orgId,
-      links.map((link) => link.assetId),
-    );
-    const urls = await this.files.fileLinks(
-      orgId,
-      links.flatMap((link) => {
-        const file = ready[link.assetId];
-        return file ? [{ assetId: link.assetId, saveAs: link.displayName ?? file.filename }] : [];
-      }),
-    );
-    return links.flatMap((link) => {
-      const file = ready[link.assetId];
-      const url = urls[link.assetId];
-      return file && url ? [{ ...link, ...file, url }] : [];
-    });
   }
 
   private async assertAttachable(
@@ -943,37 +896,17 @@ export class ContentService
     this.logger.debug('download assets reordered', { orgId, downloadId });
   }
 
-  async listEvents(query: ListEventsQuery, actor: Actor): Promise<Page<EventView>> {
-    const ids = this.visibleIds(actor, ['events:read'], 'events');
-    return this.pageWithThumbnails(await this.repo.listEvents(actor.orgId, query, ids));
-  }
-
-  async getEvent(id: string, actor: Actor): Promise<EventView> {
-    const event = await this.findEvent(id, actor);
-    if (!event) {
-      throw new NotFoundError('Event', id);
-    }
-    return event;
-  }
-
   async findEvent(id: string, actor: Actor): Promise<EventView | null> {
     this.require(actor, 'events:read', id);
     const event = await this.repo.findEventById(actor.orgId, id);
     return event ? this.withThumbnail(event) : null;
   }
 
-  async findEvents(ids: string[], actor: Actor): Promise<EventView[]> {
-    for (const id of ids) {
-      this.require(actor, 'events:read', id);
-    }
-    if (ids.length === 0) {
-      return [];
-    }
-    const found = await this.repo.findEventsByIds(actor.orgId, ids);
-    return this.withThumbnails(found);
+  lookupEvent(orgId: string, eventId: string): Promise<Event | null> {
+    return this.repo.findEventById(orgId, eventId);
   }
 
-  async createEvent(input: CreateEventInput, actor: Actor): Promise<EventView> {
+  async createEvent(input: CreateEventInput, actor: Actor): Promise<string> {
     this.require(actor, 'events:write');
     assertEventTimes(input.startsAt, input.endsAt);
     const orgId = actor.orgId;
@@ -994,10 +927,10 @@ export class ContentService
       title: event.title,
       actorId: actor.id,
     });
-    return this.withThumbnail(event);
+    return event.id;
   }
 
-  async updateEvent(id: string, patch: UpdateEventInput, actor: Actor): Promise<EventView> {
+  async updateEvent(id: string, patch: UpdateEventInput, actor: Actor): Promise<void> {
     this.require(actor, 'events:write', id);
     const orgId = actor.orgId;
     await this.assertAttachable(
@@ -1043,10 +976,9 @@ export class ContentService
     });
     await this.scheduleStartingSoon(orgId, previous, event);
     await this.syncThumbnail(event);
-    return this.withThumbnail(event);
   }
 
-  async cancelEvent(id: string, actor: Actor): Promise<EventView> {
+  async cancelEvent(id: string, actor: Actor): Promise<void> {
     this.require(actor, 'events:write', id);
     const orgId = actor.orgId;
     const event = await this.uow.run(async ({ content, outbox }) => {
@@ -1075,7 +1007,6 @@ export class ContentService
     this.logger.info('event canceled', { orgId, eventId: id, actorId: actor.id });
     await this.cancelStartingSoon(orgId, id);
     await this.syncThumbnail(event);
-    return this.withThumbnail(event);
   }
 
   async deleteEvent(id: string, actor: Actor): Promise<void> {
@@ -1183,38 +1114,7 @@ export class ContentService
     }
   }
 
-  async listEventAssets(eventId: string, actor: Actor): Promise<EventFile[]> {
-    this.require(actor, 'events:read', eventId);
-    const orgId = actor.orgId;
-    if (!(await this.repo.findEventById(orgId, eventId))) {
-      throw new NotFoundError('Event', eventId);
-    }
-    return this.eventFiles(orgId, await this.repo.listEventAssets(orgId, eventId));
-  }
-
-  async eventFilesFor(eventIds: string[], actor: Actor): Promise<Record<string, EventFile[]>> {
-    for (const id of eventIds) {
-      this.require(actor, 'events:read', id);
-    }
-    const byEvent: Record<string, EventFile[]> = Object.fromEntries(eventIds.map((id) => [id, []]));
-    if (eventIds.length === 0) {
-      return byEvent;
-    }
-    const files = await this.eventFiles(
-      actor.orgId,
-      await this.repo.listEventAssetsFor(actor.orgId, eventIds),
-    );
-    for (const file of files) {
-      byEvent[file.eventId]?.push(file);
-    }
-    return byEvent;
-  }
-
-  async addEventAsset(
-    eventId: string,
-    input: AddEventAssetInput,
-    actor: Actor,
-  ): Promise<EventFile[]> {
+  async addEventAsset(eventId: string, input: AddEventAssetInput, actor: Actor): Promise<void> {
     this.require(actor, 'events:write', eventId);
     const orgId = actor.orgId;
     await this.assertAttachable(
@@ -1224,26 +1124,20 @@ export class ContentService
       () => this.eventAssetIds(orgId, eventId),
       'An event',
     );
-    const assets = await this.uow.run(({ content }) =>
-      content.addEventAsset(orgId, eventId, input),
-    );
+    await this.uow.run(({ content }) => content.addEventAsset(orgId, eventId, input));
     this.logger.info('event asset added', {
       orgId,
       eventId,
       assetId: input.assetId,
       actorId: actor.id,
     });
-    return this.eventFiles(orgId, assets);
   }
 
-  async removeEventAsset(eventId: string, assetId: string, actor: Actor): Promise<EventFile[]> {
+  async removeEventAsset(eventId: string, assetId: string, actor: Actor): Promise<void> {
     this.require(actor, 'events:write', eventId);
     const orgId = actor.orgId;
-    const assets = await this.uow.run(({ content }) =>
-      content.removeEventAsset(orgId, eventId, assetId),
-    );
+    await this.uow.run(({ content }) => content.removeEventAsset(orgId, eventId, assetId));
     this.logger.info('event asset removed', { orgId, eventId, assetId, actorId: actor.id });
-    return this.eventFiles(orgId, assets);
   }
 
   async renameEventAsset(
@@ -1251,24 +1145,19 @@ export class ContentService
     assetId: string,
     displayName: string | null,
     actor: Actor,
-  ): Promise<EventFile[]> {
+  ): Promise<void> {
     this.require(actor, 'events:write', eventId);
     const orgId = actor.orgId;
-    const assets = await this.uow.run(({ content }) =>
+    await this.uow.run(({ content }) =>
       content.renameEventAsset(orgId, eventId, assetId, displayName),
     );
     this.logger.info('event asset renamed', { orgId, eventId, assetId, actorId: actor.id });
-    return this.eventFiles(orgId, assets);
   }
 
-  async reorderEventAssets(
-    eventId: string,
-    assetIds: string[],
-    actor: Actor,
-  ): Promise<EventFile[]> {
+  async reorderEventAssets(eventId: string, assetIds: string[], actor: Actor): Promise<void> {
     this.require(actor, 'events:write', eventId);
     const orgId = actor.orgId;
-    const assets = await this.uow.run(async ({ content }) => {
+    await this.uow.run(async ({ content }) => {
       const current = await content.listEventAssets(orgId, eventId);
       if (
         !sameIdSet(
@@ -1286,7 +1175,6 @@ export class ContentService
       return content.reorderEventAssets(orgId, eventId, assetIds);
     });
     this.logger.debug('event assets reordered', { orgId, eventId });
-    return this.eventFiles(orgId, assets);
   }
 
   // --- bundles --------------------------------------------------------------
@@ -1439,19 +1327,6 @@ export class ContentService
     return { accessRule, capacity, settings };
   }
 
-  async listCommunities(query: ListCommunitiesQuery, actor: Actor): Promise<Page<CommunityView>> {
-    const ids = this.visibleIds(actor, COMMUNITY_READERS, 'communities');
-    return this.pageWithThumbnails(await this.repo.listCommunities(actor.orgId, query, ids));
-  }
-
-  async getCommunity(id: string, actor: Actor): Promise<CommunityView> {
-    const community = await this.findCommunity(id, actor);
-    if (!community) {
-      throw new NotFoundError('Community', id);
-    }
-    return community;
-  }
-
   async findCommunity(id: string, actor: Actor): Promise<CommunityView | null> {
     this.requireAny(actor, COMMUNITY_READERS, id);
     const community = await this.repo.findCommunityById(actor.orgId, id);
@@ -1475,22 +1350,8 @@ export class ContentService
     return visible.length ? this.repo.findCommunitiesByIds(actor.orgId, visible) : [];
   }
 
-  async getSpace(spaceId: string, actor: Actor): Promise<SpaceView | null> {
-    const space = await this.repo.findSpace(actor.orgId, spaceId);
-    if (!space) {
-      return null;
-    }
-    this.require(actor, 'communities:read', space.communityId);
-    return this.oneSpaceView(space);
-  }
-
-  async getCommunitySpace(communityId: string, spaceId: string, actor: Actor): Promise<SpaceView> {
-    this.require(actor, 'communities:read', communityId);
-    const space = await this.repo.findSpace(actor.orgId, spaceId);
-    if (space?.communityId !== communityId) {
-      throw new NotFoundError('Space', spaceId);
-    }
-    return this.oneSpaceView(space);
+  lookupSpace(orgId: string, spaceId: string): Promise<SpaceDetail | null> {
+    return this.repo.findSpace(orgId, spaceId);
   }
 
   async listSpaces(communityId: string, actor: Actor): Promise<SpaceView[]> {
@@ -1509,7 +1370,7 @@ export class ContentService
     return community?.settings.dm ?? null;
   }
 
-  async createCommunity(input: CreateCommunityInput, actor: Actor): Promise<CommunityView> {
+  async createCommunity(input: CreateCommunityInput, actor: Actor): Promise<string> {
     this.require(actor, 'communities:write');
     const orgId = actor.orgId;
     const community = await this.uow.run(async ({ content, outbox }) => {
@@ -1528,14 +1389,10 @@ export class ContentService
       communityId: community.id,
       actorId: actor.id,
     });
-    return this.withThumbnail(community);
+    return community.id;
   }
 
-  async updateCommunity(
-    id: string,
-    patch: UpdateCommunityInput,
-    actor: Actor,
-  ): Promise<CommunityView> {
+  async updateCommunity(id: string, patch: UpdateCommunityInput, actor: Actor): Promise<void> {
     this.require(actor, 'communities:write', id);
     const orgId = actor.orgId;
     await this.assertAttachable(
@@ -1545,8 +1402,11 @@ export class ContentService
       async () => [(await this.repo.findCommunityById(orgId, id))?.thumbnailAssetId ?? null],
       'A community',
     );
+    const { settings, ...fields } = patch;
     const community = await this.uow.run(async ({ content, outbox }) => {
-      const updated = await content.updateCommunity(orgId, id, patch);
+      const changed = await content.updateCommunity(orgId, id, fields);
+      const updated =
+        changed && settings ? await content.patchCommunitySettings(orgId, id, settings) : changed;
       if (!updated) {
         this.logger.warn('community update rejected — not found', {
           orgId,
@@ -1564,7 +1424,12 @@ export class ContentService
       ]);
       return updated;
     });
-    this.logger.info('community updated', { orgId, communityId: id, actorId: actor.id });
+    this.logger.info('community updated', {
+      orgId,
+      communityId: id,
+      fields: Object.keys(patch),
+      actorId: actor.id,
+    });
     await this.syncThumbnail(community);
     if (patch.status !== undefined) {
       const spaces = await this.repo.listSpaces(orgId, id);
@@ -1572,15 +1437,6 @@ export class ContentService
         spaces.map((space) => this.syncSpaceImages(space, community.status === 'published')),
       );
     }
-    return this.withThumbnail(community);
-  }
-
-  publishCommunity(id: string, actor: Actor): Promise<CommunityView> {
-    return this.updateCommunity(id, { status: 'published' }, actor);
-  }
-
-  unpublishCommunity(id: string, actor: Actor): Promise<CommunityView> {
-    return this.updateCommunity(id, { status: 'draft' }, actor);
   }
 
   async deleteCommunity(id: string, actor: Actor): Promise<void> {
@@ -1618,45 +1474,7 @@ export class ContentService
     await Promise.all(spaceIds.map((spaceId) => this.files.syncPublicImages(orgId, spaceId, [])));
   }
 
-  async patchCommunitySettings(
-    id: string,
-    patch: PatchCommunitySettingsInput,
-    actor: Actor,
-  ): Promise<CommunityView> {
-    this.require(actor, 'communities:write', id);
-    const orgId = actor.orgId;
-    const community = await this.uow.run(async ({ content, outbox }) => {
-      const updated = await content.patchCommunitySettings(orgId, id, patch);
-      if (!updated) {
-        this.logger.warn('community settings patch rejected — not found', {
-          orgId,
-          communityId: id,
-          actorId: actor.id,
-        });
-        throw new NotFoundError('Community', id);
-      }
-      await outbox.append([
-        contentEvents.communityUpdated.make({
-          orgId,
-          data: updated,
-          metadata: actorMetadata(actor),
-        }),
-      ]);
-      return updated;
-    });
-    this.logger.info('community settings patched', {
-      orgId,
-      communityId: id,
-      actorId: actor.id,
-    });
-    return this.withThumbnail(community);
-  }
-
-  async createSpace(
-    communityId: string,
-    input: CreateSpaceInput,
-    actor: Actor,
-  ): Promise<SpaceView> {
+  async createSpace(communityId: string, input: CreateSpaceInput, actor: Actor): Promise<string> {
     this.require(actor, 'communities:write', communityId);
     const orgId = actor.orgId;
     const resolved = this.resolvedSpace(input);
@@ -1691,7 +1509,7 @@ export class ContentService
       spaceId: space.id,
       actorId: actor.id,
     });
-    return this.oneSpaceView(space);
+    return space.id;
   }
 
   async updateSpace(
@@ -1699,7 +1517,7 @@ export class ContentService
     spaceId: string,
     patch: UpdateSpaceInput,
     actor: Actor,
-  ): Promise<SpaceView> {
+  ): Promise<void> {
     this.require(actor, 'communities:write', communityId);
     const orgId = actor.orgId;
     await this.assertAttachable(
@@ -1743,9 +1561,7 @@ export class ContentService
       return updated;
     });
     this.logger.info('space updated', { orgId, communityId, spaceId, actorId: actor.id });
-    const published = await this.communityPublished(orgId, communityId);
-    await this.syncSpaceImages(space, published);
-    return this.spaceView(space, published);
+    await this.syncSpaceImages(space, await this.communityPublished(orgId, communityId));
   }
 
   async deleteSpace(communityId: string, spaceId: string, actor: Actor): Promise<void> {
@@ -1778,14 +1594,10 @@ export class ContentService
     await this.files.syncPublicImages(orgId, spaceId, []);
   }
 
-  async reorderSpaces(
-    communityId: string,
-    orderedIds: string[],
-    actor: Actor,
-  ): Promise<SpaceView[]> {
+  async reorderSpaces(communityId: string, orderedIds: string[], actor: Actor): Promise<void> {
     this.require(actor, 'communities:write', communityId);
     const orgId = actor.orgId;
-    const spaces = await this.uow.run(async ({ content, outbox }) => {
+    await this.uow.run(async ({ content, outbox }) => {
       const community = await content.findCommunityById(orgId, communityId);
       if (!community) {
         this.logger.warn('spaces reorder rejected — community not found', {
@@ -1812,11 +1624,8 @@ export class ContentService
           metadata: actorMetadata(actor),
         }),
       ]);
-      return reordered;
     });
     this.logger.info('spaces reordered', { orgId, communityId, actorId: actor.id });
-    const published = await this.communityPublished(orgId, communityId);
-    return this.spaceViews(spaces, published);
   }
 
   async setSpaceTopics(
@@ -1824,7 +1633,7 @@ export class ContentService
     spaceId: string,
     input: SetSpaceTopicsInput,
     actor: Actor,
-  ): Promise<SpaceView> {
+  ): Promise<void> {
     this.require(actor, 'communities:write', communityId);
     const orgId = actor.orgId;
     const names = input.topics.map((topic) => topic.name);
@@ -1852,7 +1661,7 @@ export class ContentService
     ) {
       throw new ConflictError(TOPIC_IN_USE);
     }
-    const space = await this.uow.run(async ({ content, outbox }) => {
+    await this.uow.run(async ({ content, outbox }) => {
       const locked = await content.lockSpace(orgId, spaceId);
       if (!locked || locked.communityId !== communityId) {
         throw notFound();
@@ -1865,10 +1674,8 @@ export class ContentService
           metadata: actorMetadata(actor),
         }),
       ]);
-      return updated;
     });
     this.logger.info('space topics set', { orgId, communityId, spaceId, actorId: actor.id });
-    return this.oneSpaceView(space);
   }
 
   async addSpaceLink(
@@ -1876,10 +1683,10 @@ export class ContentService
     spaceId: string,
     contentId: string,
     actor: Actor,
-  ): Promise<SpaceView> {
+  ): Promise<void> {
     this.require(actor, 'communities:write', communityId);
     const orgId = actor.orgId;
-    const space = await this.uow.run(async ({ content, outbox }) => {
+    await this.uow.run(async ({ content, outbox }) => {
       const current = await content.findSpace(orgId, spaceId);
       if (!current || current.communityId !== communityId) {
         this.logger.warn('space link add rejected — space not found', {
@@ -1901,7 +1708,6 @@ export class ContentService
           metadata: actorMetadata(actor),
         }),
       ]);
-      return updated;
     });
     this.logger.info('space link added', {
       orgId,
@@ -1910,7 +1716,6 @@ export class ContentService
       contentId,
       actorId: actor.id,
     });
-    return this.oneSpaceView(space);
   }
 
   async removeSpaceLink(
@@ -1918,10 +1723,10 @@ export class ContentService
     spaceId: string,
     linkId: string,
     actor: Actor,
-  ): Promise<SpaceView> {
+  ): Promise<void> {
     this.require(actor, 'communities:write', communityId);
     const orgId = actor.orgId;
-    const space = await this.uow.run(async ({ content, outbox }) => {
+    await this.uow.run(async ({ content, outbox }) => {
       const current = await content.findSpace(orgId, spaceId);
       if (!current || current.communityId !== communityId) {
         this.logger.warn('space link remove rejected — space not found', {
@@ -1940,7 +1745,6 @@ export class ContentService
           metadata: actorMetadata(actor),
         }),
       ]);
-      return updated;
     });
     this.logger.info('space link removed', {
       orgId,
@@ -1949,7 +1753,6 @@ export class ContentService
       linkId,
       actorId: actor.id,
     });
-    return this.oneSpaceView(space);
   }
 
   async reorderSpaceLinks(
@@ -1957,10 +1760,10 @@ export class ContentService
     spaceId: string,
     orderedIds: string[],
     actor: Actor,
-  ): Promise<SpaceView> {
+  ): Promise<void> {
     this.require(actor, 'communities:write', communityId);
     const orgId = actor.orgId;
-    const space = await this.uow.run(async ({ content, outbox }) => {
+    await this.uow.run(async ({ content, outbox }) => {
       const current = await content.findSpace(orgId, spaceId);
       if (!current || current.communityId !== communityId) {
         this.logger.warn('space links reorder rejected — space not found', {
@@ -1987,7 +1790,6 @@ export class ContentService
           metadata: actorMetadata(actor),
         }),
       ]);
-      return updated;
     });
     this.logger.info('space links reordered', {
       orgId,
@@ -1995,6 +1797,5 @@ export class ContentService
       spaceId,
       actorId: actor.id,
     });
-    return this.oneSpaceView(space);
   }
 }

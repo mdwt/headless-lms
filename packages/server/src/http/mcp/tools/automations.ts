@@ -1,11 +1,17 @@
+import { z } from 'zod';
 import {
+  AutomationDetail,
   AutomationIdParam,
+  AutomationList,
+  AutomationRunDetail,
   AutomationRunParams,
+  AutomationRunsPage,
   AutomationRunsQuery,
-  AutomationsQuery,
   CreateAutomationBody,
   UpdateAutomationBody,
   UpdateWebhookBody,
+  WebhookDetail,
+  WebhookList,
 } from '../../schemas/index.js';
 import { defineTool, noInput, type Tool } from '../tool.js';
 
@@ -32,61 +38,102 @@ export const automationTools: Tool[] = [
   }),
   defineTool({
     name: 'list_automations',
-    title: 'List workflows and webhooks',
+    title: 'List workflows',
     description:
-      'Workflows and webhooks with their triggers, ordered actions and enabled state. Filter by kind (workflow or webhook).',
+      'Every workflow of the organization, newest first, each with its triggers, ordered actions, filter and enabled state. Webhooks are not in this list; use list_webhooks. Needs automations:read.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
-    input: AutomationsQuery,
-    call: (input, { container, caller }) => container.automations.list(input, caller.actor),
+    input: noInput,
+    output: z.object({ automations: AutomationList }),
+    call: async (_input, { container, caller }) => ({
+      automations: await container.queries.automations.listAutomations(caller.actor),
+    }),
+  }),
+  defineTool({
+    name: 'list_webhooks',
+    title: 'List webhooks',
+    description:
+      'Every webhook of the organization, newest first, each with its URL, subscribed events, description and enabled state. Signing secrets are not included. Needs automations:read.',
+    kind: 'read',
+    idempotent: true,
+    openWorld: false,
+    input: noInput,
+    output: z.object({ webhooks: WebhookList }),
+    call: async (_input, { container, caller }) => ({
+      webhooks: await container.queries.automations.listWebhooks(caller.actor),
+    }),
+  }),
+  defineTool({
+    name: 'get_webhook',
+    title: 'Get webhook',
+    description:
+      'One webhook by its id, in the shape of a list_webhooks row. The signing secret is not included. Needs automations:read.',
+    kind: 'read',
+    idempotent: true,
+    openWorld: false,
+    input: AutomationIdParam,
+    output: WebhookDetail,
+    call: ({ id }, { container, caller }) =>
+      container.queries.automations.getWebhook(id, caller.actor),
   }),
   defineTool({
     name: 'list_automation_runs',
-    title: 'List workflow and webhook runs',
+    title: 'List workflow runs and webhook deliveries',
     description:
-      'Runs of one workflow or webhook, newest first, with the trigger event as a webhook would receive it and each action result.',
+      'Page through the runs of one workflow or the deliveries of one webhook, latest start first, each with its status, every action result and the trigger event as a webhook would receive it. Filter by status (running, completed or failed). Sort by startedAt, finishedAt or status, with - in front for descending. An unknown id gives an empty page. Needs automations:read.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
     input: AutomationRunsQuery.extend(AutomationIdParam.shape),
+    output: AutomationRunsPage,
     call: ({ id, ...query }, { container, caller }) =>
-      container.automations.listRuns(id, query, caller.actor),
+      container.queries.automations.listAutomationRuns(id, query, caller.actor),
   }),
   defineTool({
     name: 'create_automation',
     title: 'Create workflow',
     description:
-      'Create a workflow from triggers and ordered actions. Use list_automation_triggers and list_automation_actions for valid values.',
+      'Create a workflow from triggers and ordered actions. Use list_automation_triggers and list_automation_actions for valid values. Returns the workflow as get_automation reads it.',
     kind: 'write',
     idempotent: false,
     openWorld: false,
     input: CreateAutomationBody,
-    call: (input, { container, caller }) => container.automations.create(input, caller.actor),
+    output: AutomationDetail,
+    call: async (input, { container, caller }) => {
+      const { id } = await container.automations.create(input, caller.actor);
+      return container.queries.automations.getAutomation(id, caller.actor);
+    },
   }),
   defineTool({
     name: 'update_automation',
     title: 'Update workflow',
     description:
-      'Change a workflow name, description, triggers or actions, or turn it on and off with enabled. Fields left out stay as they are.',
+      'Change a workflow name, description, triggers, actions or filter, or turn it on and off with enabled. Fields left out stay as they are. Returns the workflow as get_automation reads it afterwards.',
     kind: 'write',
     idempotent: true,
     openWorld: false,
     input: UpdateAutomationBody.extend(AutomationIdParam.shape),
-    call: ({ id, ...patch }, { container, caller }) =>
-      container.automations.update(id, patch, caller.actor),
+    output: AutomationDetail,
+    call: async ({ id, ...patch }, { container, caller }) => {
+      await container.automations.update(id, patch, caller.actor);
+      return container.queries.automations.getAutomation(id, caller.actor);
+    },
   }),
   defineTool({
     name: 'rerun_automation_run',
     title: 'Re-run workflow or webhook run',
     description:
-      "Run a finished workflow or webhook run again with its original trigger event, using the automation's current actions. Emails and webhook deliveries are sent again. The new outcome replaces the run's previous one. A run still in progress can't be re-run.",
+      "Run a finished workflow or webhook run again with its original trigger event, using the automation's current actions. Emails and webhook deliveries are sent again. The new outcome replaces the run's previous one. A run still in progress can't be re-run. Returns the run as a list_automation_runs row reads it afterwards.",
     kind: 'write',
     idempotent: false,
     openWorld: true,
     input: AutomationRunParams,
-    call: ({ id, runId }, { container, caller }) =>
-      container.automations.rerun(id, runId, caller.actor),
+    output: AutomationRunDetail,
+    call: async ({ id, runId }, { container, caller }) => {
+      await container.automations.rerun(id, runId, caller.actor);
+      return container.queries.automations.getAutomationRun(id, runId, caller.actor);
+    },
   }),
   defineTool({
     name: 'delete_automation',
@@ -102,13 +149,16 @@ export const automationTools: Tool[] = [
     name: 'update_webhook',
     title: 'Update webhook',
     description:
-      'Change a webhook URL, events or description, or turn it on and off with enabled. Fields left out stay as they are.',
+      'Change a webhook URL, events or description, or turn it on and off with enabled. Fields left out stay as they are. Returns the webhook as get_webhook reads it afterwards.',
     kind: 'write',
     idempotent: true,
     openWorld: false,
     input: UpdateWebhookBody.extend(AutomationIdParam.shape),
-    call: ({ id, ...patch }, { container, caller }) =>
-      container.automations.updateWebhook(id, patch, caller.actor),
+    output: WebhookDetail,
+    call: async ({ id, ...patch }, { container, caller }) => {
+      await container.automations.updateWebhook(id, patch, caller.actor);
+      return container.queries.automations.getWebhook(id, caller.actor);
+    },
   }),
   defineTool({
     name: 'delete_webhook',

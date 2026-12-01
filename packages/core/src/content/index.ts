@@ -3,6 +3,7 @@ export { ContentService } from './service.js';
 export { CommunityNotificationCategories } from './notification-categories.js';
 export { ContentItemTitles, activityTitle } from './titles.js';
 export { eventSight, type EventSight } from './event-sight.js';
+export { eventCalendar } from './calendar.js';
 export { contentJobs, EVENT_LEADS, EVENT_STARTING_SOON_JOB } from './jobs.js';
 export type {
   BundlesService,
@@ -86,7 +87,6 @@ export type {
   UpdateDownloadInput,
   AddDownloadAssetInput,
   ReorderDownloadAssetsInput,
-  ListEventsQuery,
   CreateEventInput,
   UpdateEventInput,
   AddEventAssetInput,
@@ -98,19 +98,10 @@ export type {
   UpdateCommunityInput,
   CreateSpaceInput,
   UpdateSpaceInput,
-  ListCommunitiesQuery,
   PatchDmSettingsInput,
   PatchCommunitySettingsInput,
   SetSpaceTopicsInput,
 } from './types.js';
-export { contentQueryAccess } from './queries.js';
-export type {
-  ContentListScope,
-  ContentQueries,
-  DownloadDetailScope,
-  ItemReadScope,
-  ReadCover,
-} from './queries.js';
 export { contentEvents } from './events.js';
 export type {
   CourseCreated,
@@ -146,3 +137,13 @@ export type {
   CommunitySpacesReordered,
   ContentEvent,
 } from './events.js';
+export { contentQueryAccess } from './queries.js';
+export type {
+  CommunitiesScope,
+  ContentListScope,
+  ContentQueries,
+  DownloadDetailScope,
+  PermissionReach,
+  ReadScope,
+  SpacesScope,
+} from './queries.js';

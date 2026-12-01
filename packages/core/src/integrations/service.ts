@@ -34,7 +34,7 @@ import { integrationEvents } from './events.js';
 
 export type IntegrationsServiceParams = {
   registry: IntegrationsRegistry;
-  /** Read-only access (find/list) — runs outside any transaction. */
+  /** Read-only lookups — run outside any transaction. */
   repo: ConnectionsRepository;
   /** Atomic write scope: tx-bound connections repo + credential store + outbox. */
   uow: IntegrationsUnitOfWork;
@@ -211,20 +211,6 @@ export class IntegrationsServiceImpl implements IntegrationsService {
     if (!deleted) {
       throw new NotFoundError('Connection', id);
     }
-  }
-
-  async list(actor: Actor): Promise<Connection[]> {
-    actor.permissions.require('integrations:read');
-    return this.repo.list(actor.orgId);
-  }
-
-  async get(id: string, actor: Actor): Promise<Connection> {
-    actor.permissions.require('integrations:read');
-    const connection = await this.repo.findById(actor.orgId, id);
-    if (!connection) {
-      throw new NotFoundError('Connection', id);
-    }
-    return connection;
   }
 
   getByIntegration(orgId: string, integrationId: string): Promise<Connection | null> {

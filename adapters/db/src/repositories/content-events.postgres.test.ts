@@ -106,30 +106,6 @@ describe.skipIf(!url)("DrizzleContentRepository events on Postgres", () => {
     ).rejects.toThrow();
   });
 
-  it("lists the events that overlap a range, by status, search and sort", async () => {
-    const may = await repo.listEvents(org, {
-      page: 1,
-      pageSize: 20,
-      from: new Date("2026-05-01T00:00:00Z"),
-      to: new Date("2026-06-01T00:00:00Z"),
-    });
-    expect(may.rows.map((row) => row.title)).toEqual(["Conversation practice", "Office hours"]);
-    expect(may.total).toBe(2);
-
-    const latestFirst = await repo.listEvents(org, { page: 1, pageSize: 20, sort: "-startsAt" });
-    expect(latestFirst.rows[0]?.title).toBe("Short call");
-
-    const canceled = await repo.listEvents(org, { page: 1, pageSize: 20, status: "canceled" });
-    expect(canceled.rows.map((row) => row.title)).toEqual(["Workshop"]);
-
-    const searched = await repo.listEvents(org, { page: 1, pageSize: 20, search: "office" });
-    expect(searched.rows.map((row) => row.title)).toEqual(["Office hours"]);
-
-    const one = may.rows[0]!.id;
-    const scoped = await repo.listEvents(org, { page: 1, pageSize: 20 }, [one]);
-    expect(scoped.rows.map((row) => row.id)).toEqual([one]);
-  });
-
   it("keeps the attached files in order, renames, reorders and removes them", async () => {
     const event = await create("Q&A", "2026-08-01T09:00:00Z", "2026-08-01T10:00:00Z");
 

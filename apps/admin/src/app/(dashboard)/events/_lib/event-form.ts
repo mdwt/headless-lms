@@ -110,20 +110,22 @@ export const EMPTY_LOCATION: LocationValues = {
 
 const orNull = (value: string) => (value.trim() === "" ? null : value.trim());
 
-export function locationValuesOf(location: EventLocation): LocationValues {
-  const address = location.venue?.address;
+export function locationValuesOf(location: EventLocation | null): LocationValues {
+  const venue = location?.venue ?? null;
+  const online = location?.online ?? null;
+  const address = venue?.address;
   return {
-    inPerson: location.venue !== null,
-    venueName: location.venue?.name ?? "",
+    inPerson: venue !== null,
+    venueName: venue?.name ?? "",
     line1: address?.line1 ?? "",
     line2: address?.line2 ?? "",
     city: address?.city ?? "",
     region: address?.region ?? "",
     postalCode: address?.postalCode ?? "",
     country: address?.country ?? "",
-    online: location.online !== null,
-    url: location.online?.url ?? "",
-    details: location.online?.details ?? "",
+    online: online !== null,
+    url: online?.url ?? "",
+    details: online?.details ?? "",
   };
 }
 

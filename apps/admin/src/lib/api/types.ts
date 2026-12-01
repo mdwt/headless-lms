@@ -21,7 +21,6 @@ import type {
   GetEventAnalyticsResponse,
   GetEventResponse,
   GetCourseAnalyticsResponse,
-  GetEnrollmentSeriesResponse,
   GetOverviewResponse,
   GetStudentAnalyticsResponse,
   GetWebhookResponse,
@@ -42,17 +41,17 @@ import type {
   ListCourseLearnersData,
   ListCourseLearnersResponse,
   ListCommunitySpaceRosterResponse,
-  ListCommunitySpacesResponse,
   ListNotificationTypesResponse,
   ListCoursesResponse,
   ListDownloadsResponse,
+  ListEnrollmentSeriesResponse,
   ListEntitlementsResponse,
-  ListEventAssetsResponse,
   ListEventAttendeesResponse,
   ListEventsResponse,
   ListPeopleResponse,
   ListRoleHoldersResponse,
   ListRolesResponse,
+  ListSpacesResponse,
   ListModulesResponse,
   RequestUploadResponse,
 } from "@headless-lms/sdk";
@@ -78,10 +77,13 @@ export type DownloadAsset = DownloadDetail["files"][number];
 
 export type EventItem = GetEventResponse;
 export type EventStatus = EventItem["status"];
-export type EventSettings = EventItem["settings"];
-export type EventLocation = EventItem["location"];
+export type EventSettings = Omit<EventItem["settings"], "notifications"> & {
+  notifications: boolean;
+};
+export type EventLocation = NonNullable<EventItem["location"]>;
 export type EventRecording = NonNullable<EventItem["recording"]>;
-export type EventFile = ListEventAssetsResponse[number];
+export type EventFile = EventItem["files"][number];
+export type EventListItem = ListEventsResponse["rows"][number];
 export type EventsPage = ListEventsResponse;
 export type EventAttendeesPage = ListEventAttendeesResponse;
 export type EventAttendee = EventAttendeesPage["rows"][number];
@@ -147,18 +149,12 @@ export interface SaveActivityInput {
 /** An entitlement as the API stores and returns it from a grant or a revoke. */
 export type EntitlementRecord = GrantEntitlementResponse;
 
-export type EntitlementGrant = ListEntitlementsResponse["rows"][number];
-/** active|expired|revoked — `expired` is derived client-side from `expiresAt`. */
-export type EntitlementStatus = EntitlementGrant["status"] | "expired";
+/** A grant as the grant list serves it: its status now, its holder and what it opens. */
+export type Entitlement = ListEntitlementsResponse["rows"][number];
+export type EntitlementStatus = Entitlement["status"];
 
 /** The type of a single grantable, bundleable content item. */
 export type ContentType = "course" | "download" | "community" | "event";
-
-/** A grant row with its derived status and the id of what it opens. */
-export type Entitlement = Omit<EntitlementGrant, "status"> & {
-  status: EntitlementStatus;
-  content: { id: string; type: ContentType | "bundle"; title: string };
-};
 
 export type Person = ListPeopleResponse["rows"][number];
 export type PersonStatus = Person["status"];
@@ -167,7 +163,7 @@ export type OrgRole = ListRolesResponse[number];
 export type RoleHolder = ListRoleHoldersResponse["rows"][number];
 
 export type OverviewStats = GetOverviewResponse;
-export type EnrollmentSeries = GetEnrollmentSeriesResponse;
+export type EnrollmentSeries = ListEnrollmentSeriesResponse;
 export type EnrollmentPoint = EnrollmentSeries[number];
 export type CourseAnalytics = GetCourseAnalyticsResponse;
 export type CourseActivityEngagement = CourseAnalytics["activities"][number];
@@ -189,7 +185,6 @@ export type IntegrationStatus = "connected" | "inactive" | "not_connected";
 // --- automations ------------------------------------------------------------
 
 export type Automation = GetAutomationResponse;
-export type AutomationKind = Automation["kind"];
 export type AutomationAction = Automation["actions"][number];
 export type AutomationRunsPage = ListAutomationRunsResponse;
 export type AutomationRun = AutomationRunsPage["rows"][number];
@@ -230,9 +225,9 @@ export type DigestSchedule = NonNullable<Community["settings"]["digest"]>;
 export type CommunityAnalytics = GetCommunityAnalyticsResponse;
 export type CommunityMember = ListCommunityMembersResponse["rows"][number];
 
-export type Space = ListCommunitySpacesResponse[number];
+export type Space = ListSpacesResponse[number];
 export type SpaceAccessRule = Space["accessRule"];
-export type SpaceSettings = Space["settings"];
+export type SpaceSettings = NonNullable<Space["settings"]>;
 export type SpaceTopic = Space["topics"][number];
 export type SpaceLinkRow = Space["links"][number];
 

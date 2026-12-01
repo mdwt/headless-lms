@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
-import type { DownloadDetailScope, ItemReadScope } from "@headless-lms/core/content";
+import type { DownloadDetailScope, ReadScope } from "@headless-lms/core/content";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type {
   DownloadDetail,
@@ -14,7 +14,8 @@ import { openItems } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { toDate } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
-import { opensByGrant, seesItem, sortOf, thumbnailUrl, type ContentQueryPorts } from "./catalog.js";
+import { opensByGrant, seesItem, sortOf } from "./catalog.js";
+import { imageUrl, type ContentQueryPorts } from "./reach.js";
 
 type ListedFile = Omit<DownloadFile, "url"> & { key: string };
 
@@ -52,7 +53,7 @@ interface DownloadFilter extends Omit<ListDownloadsQuery, "page" | "pageSize"> {
   id?: string;
 }
 
-function conditionsOf(scope: ItemReadScope, filter: DownloadFilter): SQL[] {
+function conditionsOf(scope: ReadScope, filter: DownloadFilter): SQL[] {
   const download = sql`d`;
   const conditions: SQL[] = [sql`d.org_id = ${scope.orgId}`, seesItem(scope, download)];
   const search = filter.search?.trim();
@@ -78,7 +79,7 @@ function conditionsOf(scope: ItemReadScope, filter: DownloadFilter): SQL[] {
 }
 
 function downloadsSql(
-  scope: ItemReadScope,
+  scope: ReadScope,
   filter: DownloadFilter,
   request: PageRequest,
   detail?: { columns: SQL; joins: SQL },
@@ -135,12 +136,12 @@ async function toDownload(
     thumbnailAssetId: row.thumbnail_asset_id,
     createdAt: toDate(row.created_at),
     updatedAt: toDate(row.updated_at),
-    thumbnailUrl: await thumbnailUrl(ports, {
+    thumbnailUrl: await imageUrl(ports, {
       orgId: row.org_id,
-      id: row.id,
-      published: row.status === "published",
+      ownerId: row.id,
       assetId: row.thumbnail_asset_id,
       key: row.thumbnail_key,
+      shownPublicly: row.status === "published",
     }),
     fileCount: row.file_count,
     totalSize: row.total_size,
@@ -151,7 +152,7 @@ export async function listDownloads(
   db: QueryDb,
   ports: ContentQueryPorts,
   query: ListDownloadsQuery,
-  scope: ItemReadScope,
+  scope: ReadScope,
 ): Promise<Page<DownloadListItem>> {
   const { page, pageSize, ...filter } = query;
   const request = { page, pageSize };
@@ -204,7 +205,7 @@ export async function getDownload(
     files: await Promise.all(
       row.files.map(async ({ key, ...file }) => ({
         ...file,
-        url: await ports.signedUrls.signed({ key, saveAs: file.displayName ?? file.filename }),
+        url: await ports.links.sign(key, file.displayName ?? file.filename),
       })),
     ),
     accessCount: row.access_count,

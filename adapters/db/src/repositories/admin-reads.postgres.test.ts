@@ -333,38 +333,6 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
     });
   });
 
-  describe("course learners", () => {
-    it("find people who hold the course directly or through a bundle", async () => {
-      const glazing = genId("course");
-      const pass = genId("bundle");
-      await contentItem(glazing, "course");
-      await pool.query(
-        "insert into courses (org_id, id, title, slug) values ($1, $2, 'Glazing', $2)",
-        [org, glazing],
-      );
-      await pool.query("insert into bundles (org_id, id, name) values ($1, $2, 'Glaze Pass')", [
-        org,
-        pass,
-      ]);
-      await content.addBundleItem(org, pass, glazing);
-      const grant = (
-        orgUserId: string,
-        target: { contentId: string | null; bundleId: string | null },
-      ) =>
-        entitlementsRepo.insert(org, { orgUserId, ...target, expiresAt: null, source: "manual" });
-      await grant(people.oliver, { contentId: glazing, bundleId: null });
-      await grant(people.sophie, { contentId: null, bundleId: pass });
-      const reports = adminReportsOn(drizzle(pool));
-      const page = await reports.admin.courseLearners(
-        glazing,
-        { page: 1, pageSize: 20, sort: "name" },
-        reports.organizations.systemActor(org),
-      );
-      expect(page?.rows.map((row) => row.firstName)).toEqual(["Oliver", "Sophie"]);
-      expect(page?.counts).toEqual({ active: 2, expired: 0, revoked: 0 });
-    });
-  });
-
   describe("invited people", () => {
     it("keep their name and avatar hidden from the inviting org until they accept", async () => {
       const reports = adminReportsOn(drizzle(pool));

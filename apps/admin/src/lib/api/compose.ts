@@ -1,14 +1,6 @@
 /** Small readings of what the API serves, shared by the dashboard screens. */
 
-import type {
-  Activity,
-  ActivitySettings,
-  Course,
-  ContentType,
-  CourseSettings,
-  EntitlementGrant,
-  EntitlementStatus,
-} from "./types";
+import type { Activity, ActivitySettings, Course, ContentType, CourseSettings } from "./types";
 
 export function activityAssetUrls(activity: Pick<Activity, "files">): Record<string, string> {
   return Object.fromEntries(activity.files.map((file) => [file.assetId, file.url]));
@@ -21,13 +13,6 @@ export function courseSettingsOf(course: Course): CourseSettings {
 
 export function activityPublished(settings: Pick<ActivitySettings, "published">): boolean {
   return settings.published !== false;
-}
-
-/** active|expired|revoked — revoked wins; an elapsed expiry reads as expired. */
-export function entitlementStatusOf(grant: EntitlementGrant): EntitlementStatus {
-  if (grant.status === "revoked") return "revoked";
-  if (grant.expiresAt && new Date(grant.expiresAt).getTime() <= Date.now()) return "expired";
-  return "active";
 }
 
 const CONTENT_TYPE_BY_PREFIX: Record<string, ContentType> = {

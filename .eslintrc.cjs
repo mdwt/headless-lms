@@ -95,11 +95,7 @@ const KNOWN_VIOLATIONS = {
     {
       issue: 54,
       methods: [
-        "AssetsRepository.list",
-        "AutomationsRepository.listRuns",
         "AutomationsRepository.listNotifications",
-        "ContentRepository.listEvents",
-        "ContentRepository.listCommunities",
         "DiscussionRepository.listCommentThreadsByPost",
         "DiscussionRepository.listComments",
         "DiscussionRepository.listPublishedPosts",
@@ -107,20 +103,15 @@ const KNOWN_VIOLATIONS = {
         "DiscussionRepository.listBookmarkedPosts",
         "DiscussionRepository.listChatsForUser",
         "DiscussionRepository.listMessages",
-        "EntitlementsRepository.list",
         "EntitlementsRepository.listSpaceMembers",
       ],
     },
     {
       issue: 55,
       methods: [
-        "AdminReportRepository.courseLearners",
         "AdminReportRepository.communityMembers",
         "AdminReportRepository.spaceRoster",
-        "AdminReportRepository.eventAttendees",
         "MemberReportRepository.directory",
-        "MemberReportRepository.eventAttendees",
-        "MemberReportRepository.events",
       ],
     },
   ],

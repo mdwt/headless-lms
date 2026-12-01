@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { Events } from "@headless-lms/sdk";
+import { Entitlements, Events } from "@headless-lms/sdk";
 
 import { authHeaders } from "@/lib/api/server-call";
 import type {
@@ -78,12 +78,15 @@ export async function deleteEventAndRedirectAction(eventId: string): Promise<voi
 }
 
 export async function addEventAttendeeAction(eventId: string, orgUserId: string): Promise<void> {
-  await Events.addEventAttendee({ eventId, orgUserId }, await authHeaders());
+  await Entitlements.grantEntitlement(
+    { orgUserId, contentId: eventId, expiresAt: null },
+    await authHeaders(),
+  );
   revalidateEvent();
 }
 
 export async function removeEventAttendeeAction(eventId: string, orgUserId: string): Promise<void> {
-  await Events.removeEventAttendee({ eventId, orgUserId }, await authHeaders());
+  await Entitlements.revokeEntitlement({ orgUserId, contentId: eventId }, await authHeaders());
   revalidateEvent();
 }
 
@@ -92,9 +95,9 @@ export async function addEventAssetAction(
   assetId: string,
   displayName?: string,
 ): Promise<EventFile[]> {
-  const files = await Events.addEventAsset({ eventId, assetId, displayName }, await authHeaders());
+  const event = await Events.addEventAsset({ eventId, assetId, displayName }, await authHeaders());
   revalidateEvent();
-  return files;
+  return event.files;
 }
 
 export async function renameEventAssetAction(
@@ -102,28 +105,28 @@ export async function renameEventAssetAction(
   assetId: string,
   displayName: string | null,
 ): Promise<EventFile[]> {
-  const files = await Events.renameEventAsset(
+  const event = await Events.renameEventAsset(
     { eventId, assetId, displayName },
     await authHeaders(),
   );
   revalidateEvent();
-  return files;
+  return event.files;
 }
 
 export async function removeEventAssetAction(
   eventId: string,
   assetId: string,
 ): Promise<EventFile[]> {
-  const files = await Events.removeEventAsset({ eventId, assetId }, await authHeaders());
+  const event = await Events.removeEventAsset({ eventId, assetId }, await authHeaders());
   revalidateEvent();
-  return files;
+  return event.files;
 }
 
 export async function reorderEventAssetsAction(
   eventId: string,
   assetIds: string[],
 ): Promise<EventFile[]> {
-  const files = await Events.reorderEventAssets({ eventId, assetIds }, await authHeaders());
+  const event = await Events.reorderEventAssets({ eventId, assetIds }, await authHeaders());
   revalidateEvent();
-  return files;
+  return event.files;
 }

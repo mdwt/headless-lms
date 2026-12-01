@@ -1,15 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { MemberReportServiceImpl, type MemberReportServiceParams } from './service.js';
 import type { MemberReportRepository } from './index.js';
-import type {
-  Activity,
-  ContentServicePort,
-  Course,
-  Module,
-  SpaceDetail,
-  SpaceView,
-} from '../../content/index.js';
-import type { SpaceMember } from '../../entitlements/index.js';
+import type { Activity, ContentServicePort, Course, Module } from '../../content/index.js';
 import type { ProgressRecord, ProgressService } from '../../progress/index.js';
 import { createFileUrls } from '../../assets/index.js';
 import { actorWith, type OrgUserProfile } from '../../organizations/index.js';
@@ -19,11 +11,6 @@ import type { Actor } from '../../shared/actor.js';
 const SYSTEM: Actor = actorWith({ id: 'system', orgId: 'o1', owner: true });
 const stu: Actor = actorWith({ id: 'stu_1', orgId: 'o1' });
 const ownerActor: Actor = actorWith({ id: 'ou_owner', orgId: 'o1', owner: true });
-const modActor: Actor = actorWith({
-  id: 'ou_mod',
-  orgId: 'o1',
-  content: { cmy_1: ['communities:moderate'] },
-});
 function person(id: string, fields: Partial<OrgUserProfile>): OrgUserProfile {
   return {
     id,
@@ -134,11 +121,6 @@ function activity(id: string, seq: number, settings: unknown = {}): Activity {
 function fakeRepo(): MemberReportRepository {
   return {
     directory: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
-    spaceMemberCounts: async () => ({}),
-    eventAttendees: async () => ({ rows: [], total: 0, page: 1, pageSize: 10 }),
-    eventFaces: async () => ({}),
-    directEventGrants: async () => [],
-    events: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
   };
 }
 
@@ -165,27 +147,10 @@ function fakeContent(
 }
 
 const fileUrls = createFileUrls((key) => `https://cdn.test/${key}`);
-const COMMUNITY_APP = {
-  orgId: 'org_1',
-  id: 'app_1',
-  name: 'Club',
-  slug: 'club',
-  domain: 'https://app.test',
-  courses: true,
-  community: true,
-};
-
 const readers: Pick<
   MemberReportServiceParams,
-  | 'notifications'
-  | 'titles'
-  | 'subscriptions'
-  | 'notificationCategories'
-  | 'notificationSettings'
-  | 'channels'
-  | 'apps'
+  'notifications' | 'titles' | 'notificationCategories' | 'notificationSettings' | 'channels'
 > = {
-  apps: { of: async () => [COMMUNITY_APP] },
   notifications: {
     list: async () => ({ items: [], total: 0, unreadCount: 0 }),
     get: async () => null,
@@ -195,7 +160,6 @@ const readers: Pick<
     discussion: { titlesFor: async () => ({}) },
     content: { titlesFor: async () => ({}) },
   },
-  subscriptions: { viewerSubscriptions: async () => ({}) },
   notificationCategories: {
     community: { get: async () => ({ categories: [], source: 'default' }) },
     org: { get: async () => ({ categories: [], source: 'default' }) },
@@ -211,22 +175,17 @@ const deps: Pick<
   | 'people'
   | 'notifications'
   | 'titles'
-  | 'subscriptions'
   | 'notificationCategories'
   | 'notificationSettings'
   | 'channels'
-  | 'apps'
 > = {
   fileUrls,
   access: {
     isCommunityMember: async () => false,
     openSpaceIds: async () => [],
-    spaceStandings: async () => ({}),
     hasAccess: async () => false,
     listAccessibleContent: async () => [],
     openCommunityIds: async () => [],
-    opensEverySpace: async () => false,
-    everySpaceOpeners: async () => [],
   },
   people,
   ...readers,
@@ -262,18 +221,12 @@ function fakeContentService(over: Partial<ContentServicePort> = {}): ContentServ
     removeDownloadAsset: rejectMutation,
     renameDownloadAsset: rejectMutation,
     reorderDownloadAssets: rejectMutation,
-    listCommunities: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
     findCommunity: async () => null,
     listCommunitiesById: async () => [],
     communitiesWithDigest: async () => [],
     createCommunity: rejectMutation,
     updateCommunity: rejectMutation,
-    publishCommunity: rejectMutation,
-    unpublishCommunity: rejectMutation,
     deleteCommunity: rejectMutation,
-    patchCommunitySettings: rejectMutation,
-    getSpace: async () => null,
-    getCommunitySpace: async () => null,
     listSpaces: async () => [],
     getDmSettings: async () => null,
     createSpace: rejectMutation,
@@ -292,11 +245,6 @@ function fakeContentService(over: Partial<ContentServicePort> = {}): ContentServ
 function fakeEntitlementReader(over: Partial<MemberReportRepository> = {}): MemberReportRepository {
   return {
     directory: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
-    spaceMemberCounts: async () => ({}),
-    eventAttendees: async () => ({ rows: [], total: 0, page: 1, pageSize: 10 }),
-    eventFaces: async () => ({}),
-    directEventGrants: async () => [],
-    events: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
     ...over,
   };
 }
@@ -477,7 +425,6 @@ describe('file URLs', () => {
         ...deps.access,
         isCommunityMember: async () => true,
         openSpaceIds: async () => [],
-        spaceStandings: async () => ({}),
       },
       ...readers,
     });
@@ -698,240 +645,6 @@ describe('file URLs', () => {
   });
 });
 
-describe('community home', () => {
-  const student = stu;
-  const moderator = modActor;
-  const owner = ownerActor;
-  const everySpace = (actor: Actor) =>
-    actor.permissions.has('communities:read', 'cmy_1') ||
-    actor.permissions.has('communities:moderate', 'cmy_1');
-  const settings = { comments: true, reactions: true, requireReview: false };
-  let communityStatus: 'draft' | 'published' = 'published';
-  const topic = (spaceId: string) => ({
-    orgId: 'o1',
-    id: `top_${spaceId}`,
-    spaceId,
-    name: 'Wins',
-    seq: 0,
-    createdAt: AT,
-    updatedAt: AT,
-  });
-  const space = (
-    id: string,
-    accessRule: SpaceDetail['accessRule'],
-    over: Partial<SpaceView> = {},
-  ): SpaceView => ({
-    orgId: 'o1',
-    id,
-    communityId: 'cmy_1',
-    name: `Space ${id}`,
-    description: `About ${id}`,
-    seq: 0,
-    accessRule,
-    capacity: null,
-    settings,
-    coverAssetId: null,
-    backgroundAssetId: null,
-    iconAssetId: null,
-    coverUrl: null,
-    backgroundUrl: null,
-    iconUrl: null,
-    topics: [topic(id)],
-    links: [],
-    createdAt: AT,
-    updatedAt: AT,
-    ...over,
-  });
-  const link = (spaceId: string, contentId: string) => ({
-    orgId: 'o1',
-    id: `lnk_${contentId}`,
-    spaceId,
-    contentId,
-    seq: 0,
-    type: contentId.startsWith('d') ? ('download' as const) : ('course' as const),
-    title: contentId,
-    createdAt: AT,
-    updatedAt: AT,
-  });
-  const spaces = [
-    space('spc_all', 'all_members', {
-      links: [link('spc_all', 'c1'), link('spc_all', 'c_draft'), link('spc_all', 'd_draft')],
-    }),
-    space('spc_request', 'by_request', {
-      iconAssetId: 'ast_icon',
-      iconUrl: 'https://cdn.test/public/o1/spc_request/ast_icon',
-    }),
-    space('spc_secret', 'by_invite'),
-    space('spc_invited', 'by_invite'),
-    space('spc_joined', 'by_invite'),
-  ];
-  const build = (
-    standings: Record<string, SpaceMember['status']> = {},
-    muted: Record<string, { state: 'muted'; mutedUntil: Date | null }> = {},
-  ) =>
-    new MemberReportServiceImpl({
-      repo: fakeEntitlementReader({ spaceMemberCounts: async () => ({ spc_request: 4 }) }),
-      content: fakeContentService({
-        findCommunity: async (id) =>
-          id === 'cmy_1'
-            ? ({
-                id,
-                title: 'Founders',
-                description: '',
-                thumbnailUrl: null,
-                status: communityStatus,
-                settings: { dm: {} },
-              } as never)
-            : null,
-        listSpaces: async () => spaces,
-        getSpace: async (id) => spaces.find((row) => row.id === id) ?? null,
-        findCourse: async (id) =>
-          id === 'c1' || id === 'c_draft'
-            ? { ...course(id, id === 'c1' ? 'published' : 'draft'), thumbnailUrl: null }
-            : null,
-        findDownload: async (id) =>
-          id === 'd_draft' ? ({ id, title: 'Draft pack', status: 'draft' } as never) : null,
-      }),
-      progress: fakeProgress([]),
-      ...deps,
-      subscriptions: {
-        viewerSubscriptions: async (_o, orgUserId, itemType, itemIds) =>
-          orgUserId === student.id && itemType === 'space'
-            ? Object.fromEntries(itemIds.flatMap((id) => (muted[id] ? [[id, muted[id]]] : [])))
-            : {},
-      },
-      access: {
-        ...deps.access,
-        isCommunityMember: async () => true,
-        opensEverySpace: async (actor) => everySpace(actor),
-        openSpaceIds: async (_c, actor) =>
-          !everySpace(actor)
-            ? spaces
-                .filter((row) => row.accessRule === 'all_members' || standings[row.id] === 'active')
-                .map((row) => row.id)
-            : spaces.map((row) => row.id),
-        spaceStandings: async (_c, actor) => (everySpace(actor) ? {} : standings),
-      },
-    });
-
-  it("shows a space's images in a published community, and in a draft one only with communities:read", async () => {
-    const svc = build();
-    const iconUrl = 'https://cdn.test/public/o1/spc_request/ast_icon';
-    const icon = async (actor: Actor) =>
-      (await svc.communityHome('cmy_1', actor)).spaces.find((row) => row.id === 'spc_request')
-        ?.iconUrl;
-    expect(await icon(student)).toBe(iconUrl);
-    communityStatus = 'draft';
-    try {
-      expect(await icon(student)).toBeNull();
-      expect((await svc.communitySpace('cmy_1', 'spc_request', student)).iconUrl).toBeNull();
-      expect(await icon(owner)).toBe(iconUrl);
-    } finally {
-      communityStatus = 'published';
-    }
-  });
-
-  it('hides an uninvited by-invite space and locks a space the member cannot open', async () => {
-    const svc = build({ spc_invited: 'invited', spc_joined: 'active' });
-    const home = await svc.communityHome('cmy_1', student);
-    expect(home?.spaces.map((row) => row.id)).toEqual([
-      'spc_all',
-      'spc_request',
-      'spc_invited',
-      'spc_joined',
-    ]);
-    const byId = new Map(home!.spaces.map((row) => [row.id, row]));
-    expect(byId.get('spc_request')).toEqual({
-      id: 'spc_request',
-      name: 'Space spc_request',
-      memberCount: 4,
-      accessRule: 'by_request',
-      standing: 'none',
-      coverUrl: null,
-      backgroundUrl: null,
-      iconUrl: 'https://cdn.test/public/o1/spc_request/ast_icon',
-      locked: true,
-    });
-    expect(byId.get('spc_invited')).toEqual({
-      id: 'spc_invited',
-      name: 'Space spc_invited',
-      memberCount: 0,
-      accessRule: 'by_invite',
-      standing: 'invited',
-      coverUrl: null,
-      backgroundUrl: null,
-      iconUrl: null,
-      locked: true,
-    });
-    expect(byId.get('spc_joined')).toMatchObject({
-      locked: false,
-      standing: 'member',
-      description: 'About spc_joined',
-      topics: [{ id: 'top_spc_joined', name: 'Wins' }],
-    });
-  });
-
-  it('carries your mute on each space you can open and leaves it off a locked one', async () => {
-    const until = new Date('2030-01-01T00:00:00Z');
-    const svc = build(
-      {},
-      {
-        spc_all: { state: 'muted', mutedUntil: until },
-        spc_request: { state: 'muted', mutedUntil: null },
-      },
-    );
-    const home = await svc.communityHome('cmy_1', student);
-    const byId = new Map(home!.spaces.map((row) => [row.id, row]));
-    expect(byId.get('spc_all')).toMatchObject({
-      locked: false,
-      subscription: { state: 'muted', mutedUntil: until },
-    });
-    expect(byId.get('spc_request')).not.toHaveProperty('subscription');
-    expect(await svc.communitySpace('cmy_1', 'spc_all', moderator)).toMatchObject({
-      subscription: null,
-    });
-  });
-
-  it('serves a locked space by id as its landing view and a hidden one as missing', async () => {
-    const svc = build({ spc_invited: 'invited', spc_secret: 'revoked' });
-    await expect(svc.communitySpace('cmy_1', 'spc_secret', student)).rejects.toThrow(NotFoundError);
-    await expect(svc.communitySpace('cmy_1', 'spc_missing', student)).rejects.toThrow(
-      NotFoundError,
-    );
-    const locked = await svc.communitySpace('cmy_1', 'spc_request', student);
-    expect(locked).toMatchObject({ locked: true });
-    expect(locked).not.toHaveProperty('description');
-    expect(locked).not.toHaveProperty('topics');
-    expect(locked).not.toHaveProperty('links');
-    expect(locked).not.toHaveProperty('settings');
-    expect(await svc.communitySpace('cmy_1', 'spc_invited', student)).toMatchObject({
-      locked: true,
-      standing: 'invited',
-    });
-  });
-
-  it('shows every space unlocked to a moderator and to staff', async () => {
-    const svc = build();
-    for (const actor of [moderator, owner]) {
-      const home = await svc.communityHome('cmy_1', actor);
-      expect(home?.spaces.map((row) => [row.id, row.locked])).toEqual(
-        spaces.map((row) => [row.id, false]),
-      );
-    }
-  });
-
-  it('leaves out links to unpublished content for members, but not for staff', async () => {
-    const svc = build();
-    const linked = async (actor: Actor) => {
-      const view = await svc.communitySpace('cmy_1', 'spc_all', actor);
-      return view && !view.locked ? view.links.map((row) => row.contentId) : null;
-    };
-    expect(await linked(student)).toEqual(['c1']);
-    expect(await linked(moderator)).toEqual(['c1']);
-    expect(await linked(owner)).toEqual(['c1', 'c_draft', 'd_draft']);
-  });
-});
-
 describe('read permissions open content without a grant', () => {
   const james = actorWith({
     id: 'ou_james',
@@ -982,73 +695,16 @@ describe('a learner with a grant', () => {
     expect(seen.every((actor) => actor === SYSTEM)).toBe(true);
   });
 
-  it('opens their community home, with the viewer it sees there', async () => {
-    const getCommunity = vi.fn(async () => ({
-      id: 'cmy_1',
-      title: 'Spring cohort',
-      description: '',
-      thumbnailUrl: null,
-      status: 'published',
-      settings: { dm: {} },
-    }));
+  it('refuses the directory of a community to someone who is not a member', async () => {
     const svc = new MemberReportServiceImpl({
       repo: fakeRepo(),
-      content: fakeContentService({
-        findCommunity: getCommunity as never,
-        listSpaces: async () => [],
-      }),
-      progress: fakeProgress([]),
-      ...deps,
-      access: { ...deps.access, isCommunityMember: async () => true },
-    });
-    const home = await svc.communityHome('cmy_1', stu);
-    expect(home?.viewer).toEqual({
-      permissions: [],
-      opensEverySpace: false,
-      team: false,
-      roleName: 'Member',
-      canCreateEvents: false,
-    });
-    expect(getCommunity).toHaveBeenCalledWith('cmy_1', SYSTEM);
-    const emma = actorWith({
-      id: 'ou_emma',
-      orgId: 'o1',
-      content: { cmy_1: ['communities:moderate'] },
-      contentRoles: { cmy_1: { key: 'moderator', name: 'Moderator', team: true } },
-    });
-    const moderated = new MemberReportServiceImpl({
-      repo: fakeRepo(),
-      content: fakeContentService({
-        findCommunity: getCommunity as never,
-        listSpaces: async () => [],
-      }),
-      progress: fakeProgress([]),
-      ...deps,
-      access: {
-        ...deps.access,
-        isCommunityMember: async () => true,
-        opensEverySpace: async () => true,
-      },
-    });
-    expect((await moderated.communityHome('cmy_1', emma))?.viewer).toEqual({
-      permissions: ['communities:moderate'],
-      opensEverySpace: true,
-      team: true,
-      roleName: 'Moderator',
-      canCreateEvents: false,
-    });
-    const tom = actorWith({ id: 'ou_tom', orgId: 'o1', org: ['events:write'] });
-    expect((await moderated.communityHome('cmy_1', tom))?.viewer.canCreateEvents).toBe(true);
-  });
-
-  it('refuses a community home to someone who is not a member', async () => {
-    const svc = new MemberReportServiceImpl({
-      repo: fakeRepo(),
-      content: fakeContentService(),
+      content: fakeContentService({ findCommunity: async () => ({ id: 'cmy_1' }) as never }),
       progress: fakeProgress([]),
       ...deps,
     });
-    await expect(svc.communityHome('cmy_1', stu)).rejects.toThrow(NotFoundError);
+    await expect(svc.directory('cmy_1', { page: 1, pageSize: 20 }, stu)).rejects.toThrow(
+      NotFoundError,
+    );
   });
 });
 

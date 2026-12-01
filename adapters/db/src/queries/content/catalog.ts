@@ -1,6 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
-import type { FileUrls, SignedFileUrls } from "@headless-lms/core/assets";
-import type { ContentListScope, ItemReadScope, ReadCover } from "@headless-lms/core/content";
+import type { ContentListScope, ReadScope } from "@headless-lms/core/content";
 import type {
   ContentListItem,
   ContentType,
@@ -11,23 +10,10 @@ import { contains } from "../../repositories/contains.js";
 import { holdsActiveGrant } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { textArray } from "../organizations/sql.js";
+import { covers } from "./reach.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
 
-export interface ContentQueryPorts {
-  fileUrls: Pick<FileUrls, "publicImage">;
-  signedUrls: SignedFileUrls;
-}
-
-export const CONTENT_SETTINGS = "content";
-
-export function covers(reads: ReadCover, id: SQL): SQL {
-  if (reads === "all") {
-    return sql`true`;
-  }
-  return reads.length === 0 ? sql`false` : sql`${id} = any(${textArray(reads)})`;
-}
-
-export function opensByGrant(scope: ItemReadScope, item: SQL): SQL {
+export function opensByGrant(scope: ReadScope, item: SQL): SQL {
   return sql`(${item}.status = 'published' and ${holdsActiveGrant(
     sql`${scope.orgId}`,
     sql`${scope.viewerId}`,
@@ -35,7 +21,7 @@ export function opensByGrant(scope: ItemReadScope, item: SQL): SQL {
   )})`;
 }
 
-export function seesItem(scope: ItemReadScope, item: SQL): SQL {
+export function seesItem(scope: ReadScope, item: SQL): SQL {
   return sql`(${covers(scope.reads, sql`${item}.id`)} or ${opensByGrant(scope, item)})`;
 }
 
@@ -56,25 +42,6 @@ export function sortOf(sort: string | undefined, fallback: string): { key: strin
     key: chosen.replace(/^-/, ""),
     way: chosen.startsWith("-") ? sql`desc` : sql`asc`,
   };
-}
-
-export async function thumbnailUrl(
-  ports: ContentQueryPorts,
-  item: {
-    orgId: string;
-    id: string;
-    published: boolean;
-    assetId: string | null;
-    key: string | null;
-  },
-): Promise<string | null> {
-  if (!item.assetId) {
-    return null;
-  }
-  if (item.published) {
-    return ports.fileUrls.publicImage(item.orgId, item.id, item.assetId);
-  }
-  return item.key ? ports.signedUrls.signed({ key: item.key }) : null;
 }
 
 type ContentRecord = Counted & ContentListItem;

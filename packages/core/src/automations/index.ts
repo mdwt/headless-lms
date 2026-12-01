@@ -1,5 +1,8 @@
 // automations context — public surface. Re-export only what other contexts may use.
 export { AutomationsServiceImpl } from './service.js';
+export { automationsQueryAccess } from './queries.js';
+export type { AutomationsQueries } from './queries.js';
+export { publicRunEvent } from './run-event.js';
 export { cronMatches } from './schedule.js';
 export { NotificationsServiceImpl } from './notifications/service.js';
 export {
@@ -43,6 +46,7 @@ export type {
   AutomationDispatch,
   AutomationExecutor,
   AutomationEngine,
+  CreatedWebhookSecret,
   DeliveryDispatch,
   DeliveryExecutor,
   NewAutomation,
@@ -69,16 +73,11 @@ export type {
   AutomationRunStatus,
   AutomationActionResult,
   AutomationRun,
-  Webhook,
-  CreatedWebhook,
   WebhookSecret,
-  Page,
 } from './model.js';
 export type {
   CreateAutomationInput,
   UpdateAutomationInput,
-  AutomationsQuery,
-  AutomationRunsQuery,
   AvailableAction,
   AvailableActions,
   AvailableTriggers,

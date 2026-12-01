@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import type { ItemReadScope } from "@headless-lms/core/content";
+import type { ReadScope } from "@headless-lms/core/content";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type {
   ActivityDetail,
@@ -11,7 +11,8 @@ import type {
 } from "@headless-lms/core/types";
 import type { QueryDb } from "../db.js";
 import { toDate } from "../organizations/sql.js";
-import { activityIsPublished, covers, seesItem, type ContentQueryPorts } from "./catalog.js";
+import { activityIsPublished, seesItem } from "./catalog.js";
+import { covers, type ContentQueryPorts } from "./reach.js";
 
 type ModuleRecord = {
   org_id: string | null;
@@ -27,7 +28,7 @@ type ModuleRecord = {
 export async function listModules(
   db: QueryDb,
   courseId: string,
-  scope: ItemReadScope,
+  scope: ReadScope,
 ): Promise<ModuleListItem[]> {
   const published = activityIsPublished(sql`a`);
   const result = await db.execute<ModuleRecord>(sql`
@@ -98,7 +99,7 @@ async function readActivities(
   db: QueryDb,
   ports: ContentQueryPorts,
   courseId: string,
-  scope: ItemReadScope,
+  scope: ReadScope,
   activityId?: string,
 ): Promise<ActivityListItem[]> {
   const result = await db.execute<ActivityRecord>(sql`
@@ -148,7 +149,7 @@ async function readActivities(
       files: await Promise.all(
         row.files.map(async ({ key, ...file }) => ({
           ...file,
-          url: await ports.signedUrls.signed({ key }),
+          url: await ports.links.sign(key),
         })),
       ),
     })),
@@ -159,7 +160,7 @@ export function listActivities(
   db: QueryDb,
   ports: ContentQueryPorts,
   courseId: string,
-  scope: ItemReadScope,
+  scope: ReadScope,
 ): Promise<ActivityListItem[]> {
   return readActivities(db, ports, courseId, scope);
 }
@@ -169,7 +170,7 @@ export async function getActivity(
   ports: ContentQueryPorts,
   courseId: string,
   activityId: string,
-  scope: ItemReadScope,
+  scope: ReadScope,
 ): Promise<ActivityDetail> {
   const [activity] = await readActivities(db, ports, courseId, scope, activityId);
   if (!activity) {

@@ -71,7 +71,6 @@ export function adminReportsOn(
     people: organizations,
     spaces,
     events: { findEvent: async () => null },
-    fileUrls,
   });
   return { admin, organizations };
 }

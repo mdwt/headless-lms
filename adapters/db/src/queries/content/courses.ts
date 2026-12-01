@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
-import type { ItemReadScope } from "@headless-lms/core/content";
+import type { ReadScope } from "@headless-lms/core/content";
 import { courseSettingsDefaults } from "@headless-lms/core/schemas";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type {
@@ -15,16 +15,8 @@ import { holdsActiveGrant } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { toDate } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
-import {
-  CONTENT_SETTINGS,
-  activityIsPublished,
-  opensByGrant,
-  percentOf,
-  seesItem,
-  sortOf,
-  thumbnailUrl,
-  type ContentQueryPorts,
-} from "./catalog.js";
+import { activityIsPublished, opensByGrant, percentOf, seesItem, sortOf } from "./catalog.js";
+import { CONTENT_SETTINGS, imageUrl, type ContentQueryPorts } from "./reach.js";
 
 type CourseRecord = Counted & {
   org_id: string;
@@ -60,7 +52,7 @@ interface CourseFilter extends Omit<ListCoursesQuery, "page" | "pageSize"> {
   id?: string;
 }
 
-function conditionsOf(scope: ItemReadScope, filter: CourseFilter): SQL[] {
+function conditionsOf(scope: ReadScope, filter: CourseFilter): SQL[] {
   const course = sql`c`;
   const conditions: SQL[] = [sql`c.org_id = ${scope.orgId}`, seesItem(scope, course)];
   const search = filter.search?.trim();
@@ -99,12 +91,12 @@ async function toCourse(ports: ContentQueryPorts, row: CourseRecord): Promise<Co
     settings: { ...courseSettingsDefaults, ...row.settings },
     createdAt: toDate(row.created_at),
     updatedAt: toDate(row.updated_at),
-    thumbnailUrl: await thumbnailUrl(ports, {
+    thumbnailUrl: await imageUrl(ports, {
       orgId: row.org_id,
-      id: row.id,
-      published: row.status === "published",
+      ownerId: row.id,
       assetId: row.thumbnail_asset_id,
       key: row.thumbnail_key,
+      shownPublicly: row.status === "published",
     }),
     lessonCount: row.lesson_count,
     progress: row.granted
@@ -121,7 +113,7 @@ async function toCourse(ports: ContentQueryPorts, row: CourseRecord): Promise<Co
 async function readCourses(
   db: QueryDb,
   ports: ContentQueryPorts,
-  scope: ItemReadScope,
+  scope: ReadScope,
   filter: CourseFilter,
   request: PageRequest,
 ): Promise<Page<CourseListItem>> {
@@ -191,7 +183,7 @@ export function listCourses(
   db: QueryDb,
   ports: ContentQueryPorts,
   query: ListCoursesQuery,
-  scope: ItemReadScope,
+  scope: ReadScope,
 ): Promise<Page<CourseListItem>> {
   const { page, pageSize, ...filter } = query;
   return readCourses(db, ports, scope, filter, { page, pageSize });
@@ -201,7 +193,7 @@ export async function getCourse(
   db: QueryDb,
   ports: ContentQueryPorts,
   courseId: string,
-  scope: ItemReadScope,
+  scope: ReadScope,
 ): Promise<CourseDetail> {
   const found = await readCourses(db, ports, scope, { id: courseId }, { page: 1, pageSize: 1 });
   const [course] = found.rows;

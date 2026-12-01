@@ -142,6 +142,10 @@ function found<T>(name: string, id: string, known: string, value: T, ...rest: un
   return value;
 }
 
+async function unused(): Promise<never> {
+  throw new Error('not read by these routes');
+}
+
 const port: ContentQueries = {
   listContent: async (query, scope) => {
     calls.push(['listContent', query, scope]);
@@ -171,6 +175,13 @@ const port: ContentQueries = {
     return { rows: [BUNDLE], total: 1, page: query.page, pageSize: query.pageSize };
   },
   getBundle: async (id, scope) => found('getBundle', id, BUNDLE.id, BUNDLE, scope),
+  listEvents: unused,
+  getEvent: unused,
+  getEventCalendarEntry: unused,
+  listCommunities: unused,
+  getCommunity: unused,
+  listSpaces: unused,
+  getSpace: unused,
 };
 
 function command(name: string, result?: unknown) {
