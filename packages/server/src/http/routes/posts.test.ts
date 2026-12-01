@@ -62,7 +62,6 @@ const POST = {
   subscription: null,
   bookmarked: false,
   mentions: [],
-  flags: [{ id: 'pfl_1', reporter: person('ou_oliver', 'Oliver'), reason: 'rude', createdAt: AT }],
   createdAt: AT,
   updatedAt: AT,
 };
@@ -70,26 +69,24 @@ const POST = {
 const FLAGS = {
   rows: [
     {
-      id: 'pfl_1',
-      reporter: person('ou_oliver', 'Oliver'),
-      reason: 'rude',
-      createdAt: AT,
       type: 'post',
       item: {
         id: 'pst_1',
         title: 'Welcome',
-        body: 'Hola',
+        body: 'Hola <@ou_emma>',
         status: 'published',
         author: person('ou_emma', 'Emma'),
+        mentions: [{ orgUserId: 'ou_emma', name: 'Emma' }],
         createdAt: AT,
       },
       space: { id: 'spc_1', name: 'General' },
+      flags: [
+        { id: 'pfl_1', reporter: person('ou_oliver', 'Oliver'), reason: 'rude', createdAt: AT },
+        { id: 'pfl_2', reporter: person('ou_noah', 'Noah'), reason: '', createdAt: AT },
+      ],
+      flaggedAt: AT,
     },
     {
-      id: 'mfl_1',
-      reporter: person('ou_emma', 'Emma'),
-      reason: '',
-      createdAt: AT,
       type: 'message',
       item: {
         id: 'msg_1',
@@ -97,9 +94,12 @@ const FLAGS = {
         deletedAt: null,
         attachments: [{ assetId: 'ast_1', url: 'https://files.test/ast_1' }],
         author: person('ou_oliver', 'Oliver'),
+        mentions: [],
         createdAt: AT,
       },
       chat: { id: 'cht_1', kind: 'direct', lockedAt: null, participantCount: 2 },
+      flags: [{ id: 'mfl_1', reporter: person('ou_emma', 'Emma'), reason: '', createdAt: AT }],
+      flaggedAt: AT,
     },
   ],
   total: 2,
@@ -286,11 +286,12 @@ describe('post routes', () => {
     expect(res.statusCode).toBe(404);
   });
 
-  it('creates a post in the space of the path, then reads it back through the query', async () => {
+  it('creates a post in the space of the body, then reads it back through the query', async () => {
     const res = await app.inject({
       method: 'POST',
-      url: '/api/communities/cmy_1/spaces/spc_1/posts',
+      url: '/api/communities/cmy_1/posts',
       payload: {
+        spaceId: 'spc_1',
         title: 'Welcome',
         body: 'Hola',
         topicId: null,
@@ -331,7 +332,7 @@ describe('post routes', () => {
     ['POST', '/api/posts/pst_1/comments/open', undefined, 'openComments', ['pst_1', ACTOR]],
     [
       'PUT',
-      '/api/posts/pst_1/reactions',
+      '/api/posts/pst_1/reaction-policy',
       { enabled: false },
       'setReactions',
       ['pst_1', false, ACTOR],
@@ -443,6 +444,8 @@ describe('post routes', () => {
       ['PUT', '/api/member/posts/pst_1/reaction'],
       ['POST', '/api/member/posts/pst_1/bookmark'],
       ['POST', '/api/member/posts/pst_1/flags'],
+      ['POST', '/api/communities/cmy_1/spaces/spc_1/posts'],
+      ['PUT', '/api/posts/pst_1/reactions'],
     ] as const) {
       const res = await app.inject({ method, url });
       expect(res.statusCode, url).toBe(404);
@@ -454,7 +457,7 @@ describe('flag list route', () => {
   it('lists the open flags of a community through the query, with the filters of the query string', async () => {
     const res = await app.inject({
       method: 'GET',
-      url: '/api/communities/cmy_1/flags?type=comment&spaceId=spc_1&page=3&pageSize=10',
+      url: '/api/communities/cmy_1/flags?type=comment&spaceId=spc_1&itemId=pst_1&page=3&pageSize=10',
     });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual(FLAGS);
@@ -462,7 +465,11 @@ describe('flag list route', () => {
     expect(calls).toEqual([
       {
         method: 'listFlags',
-        args: ['cmy_1', { type: 'comment', spaceId: 'spc_1', page: 3, pageSize: 10 }, ACTOR],
+        args: [
+          'cmy_1',
+          { type: 'comment', spaceId: 'spc_1', itemId: 'pst_1', page: 3, pageSize: 10 },
+          ACTOR,
+        ],
       },
     ]);
   });

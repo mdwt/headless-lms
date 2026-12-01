@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CommentView } from '@headless-lms/core/types';
+import type { CommentModerationItem, CommentView } from '@headless-lms/core/types';
 import { OWNER, runCase, toolSpecs, type ToolCase } from '../test-support.js';
 import { commentTools } from './comments.js';
 
@@ -22,13 +22,23 @@ const COMMENT: CommentView = {
   activity: { id: 'act_1', title: 'Greetings', courseId: 'crs_1', courseTitle: 'Spanish Basics' },
   post: null,
   author: SARAH,
-  authorEmail: 'sarah@acme.test',
   body: 'When do we use usted?',
   status: 'published',
   removedBy: null,
   reactions: { '👍': 2 },
   viewerReaction: null,
   mentions: [],
+  createdAt: NOW,
+  updatedAt: NOW,
+};
+const SHOWN = {
+  ...COMMENT,
+  createdAt: NOW.toISOString(),
+  updatedAt: NOW.toISOString(),
+};
+const MODERATED: CommentModerationItem = {
+  ...COMMENT,
+  body: 'When do we use usted?',
   flags: [
     {
       id: 'crp_1',
@@ -37,14 +47,11 @@ const COMMENT: CommentView = {
       createdAt: NOW,
     },
   ],
-  createdAt: NOW,
-  updatedAt: NOW,
 };
-const SHOWN = {
-  ...COMMENT,
-  flags: COMMENT.flags?.map((flag) => ({ ...flag, createdAt: NOW.toISOString() })),
-  createdAt: NOW.toISOString(),
-  updatedAt: NOW.toISOString(),
+const SHOWN_MODERATED = {
+  ...SHOWN,
+  body: MODERATED.body,
+  flags: MODERATED.flags.map((flag) => ({ ...flag, createdAt: NOW.toISOString() })),
 };
 const getComment = {
   service: 'queries.comments.getComment',
@@ -62,14 +69,14 @@ const cases: ToolCase[] = [
       OWNER,
     ],
     returns: {
-      rows: [COMMENT],
+      rows: [MODERATED],
       total: 1,
       page: 1,
       pageSize: 20,
       counts: { pending: 0, published: 1, removed: 0, flagged: 1 },
     },
     shown: {
-      rows: [SHOWN],
+      rows: [SHOWN_MODERATED],
       total: 1,
       page: 1,
       pageSize: 20,

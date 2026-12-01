@@ -168,7 +168,6 @@ function world() {
         reactions: reactions.get(messageId) ?? {},
         viewerReaction: own.get(`${actor.id}:${messageId}`) ?? null,
         mentions: [],
-        flags: null,
       };
     },
     async getChat(chatId, actor): Promise<ChatDetail> {

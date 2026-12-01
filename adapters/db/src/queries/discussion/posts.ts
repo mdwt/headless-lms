@@ -27,7 +27,7 @@ import { communityMemberWith } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { personBadge, textArray, toDate, type PersonBadgeRecord } from "../organizations/sql.js";
 import { pageBounds, type Counted, type PageRequest } from "../page.js";
-import { badgeJson, toAuthor, toFlagView, type FlagRecord } from "./badge.js";
+import { badgeJson, toAuthor } from "./badge.js";
 import { postVisibleWith } from "./post-visible.js";
 import { standingOf } from "../reach.js";
 import { communityExists } from "./standing.js";
@@ -79,7 +79,6 @@ type PostRecord = Counted & {
   muted_until: Date | string | null;
   bookmarked: boolean;
   mentions: MentionView[];
-  flags: FlagRecord[] | null;
   created_at: Date | string;
   updated_at: Date | string;
 };
@@ -106,7 +105,7 @@ interface Ordering {
   column?: SQL;
 }
 
-function orderingOf(sort: PostsSort | undefined, viewerId: SQL, moderates: SQL): Ordering {
+function orderingOf(sort: PostsSort | undefined, viewerId: SQL): Ordering {
   const descending = sort?.startsWith("-") ?? false;
   const way = descending ? sql`desc` : sql`asc`;
   switch (sort?.replace(/^-/, "")) {
@@ -125,10 +124,10 @@ function orderingOf(sort: PostsSort | undefined, viewerId: SQL, moderates: SQL):
     case "flaggedAt":
       return {
         by: sql`m.flagged_at ${way} nulls last, m.id ${way}`,
-        column: sql`case when ${moderates} then (
+        column: sql`(
           select min(pf.created_at) from post_flags pf
           where pf.org_id = p.org_id and pf.post_id = p.id and pf.resolved_at is null
-        ) end as flagged_at`,
+        ) as flagged_at`,
       };
     default:
       return { by: sql`m.pinned desc, m.published_at desc nulls last, m.id desc` };
@@ -227,7 +226,6 @@ async function toPost(
       : null,
     bookmarked: row.bookmarked,
     mentions: row.mentions,
-    flags: row.flags?.map((flag) => toFlagView(orgId, flag, ports.fileUrls)) ?? null,
     createdAt: toDate(row.created_at),
     updatedAt: toDate(row.updated_at),
   };
@@ -244,8 +242,7 @@ async function readPosts(
   const orgId = sql`${scope.orgId}`;
   const viewerId = sql`${scope.viewerId}`;
   const standing = standingOf(scope.communities, scope);
-  const moderates = standing(sql`p.community_id`).moderates;
-  const ordering = orderingOf(filter.sort, viewerId, moderates);
+  const ordering = orderingOf(filter.sort, viewerId);
   const conditions = conditionsOf(filter, scope, viewerId);
   const found =
     filter.communityId !== undefined
@@ -316,14 +313,6 @@ async function readPosts(
         join lateral ${personBadge(defaults, orgId, sql`mn.org_user_id`, sql`null`)} mentioned on true
         where mn.org_id = p.org_id and mn.item_type = 'post' and mn.item_id = p.id
       ), '[]'::json) as mentions,
-      case when ${moderates} then coalesce((
-        select json_agg(json_build_object(
-            'id', pf.id, 'reason', pf.reason, 'createdAt', pf.created_at,
-            'reporter', ${badgeJson(defaults, orgId, sql`pf.org_user_id`, sql`p.community_id`)})
-          order by pf.created_at, pf.id)
-        from post_flags pf
-        where pf.org_id = p.org_id and pf.post_id = p.id and pf.resolved_at is null
-      ), '[]'::json) end as flags,
       p.created_at, p.updated_at
     from (select count(*)::int as total from matched) counted
     left join paged on true

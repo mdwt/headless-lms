@@ -329,7 +329,7 @@ describe.skipIf(!url)("posts queries on Postgres", () => {
       ).toEqual(["pending", "removed"]);
     });
 
-    it("filters and sorts by open flags for a moderator and refuses the filter to anyone else", async () => {
+    it("filters and sorts by open flags for a moderator and refuses both to anyone else", async () => {
       expect(await names(people.james, { flagged: true, sort: "flaggedAt" })).toEqual([
         "pending",
         "welcome",
@@ -344,10 +344,8 @@ describe.skipIf(!url)("posts queries on Postgres", () => {
       ]);
       await expect(list(people.emma, { flagged: true })).rejects.toThrow(ForbiddenError);
       await expect(list(people.emma, { flagged: false })).rejects.toThrow(ForbiddenError);
-      expect((await names(people.noah, { sort: "flaggedAt" })).sort()).toEqual([
-        "pinned",
-        "welcome",
-      ]);
+      await expect(list(people.noah, { sort: "flaggedAt" })).rejects.toThrow(ForbiddenError);
+      await expect(list(people.noah, { sort: "-flaggedAt" })).rejects.toThrow(ForbiddenError);
     });
 
     it("pages in the statement and counts every match", async () => {
@@ -407,7 +405,6 @@ describe.skipIf(!url)("posts queries on Postgres", () => {
         commentCount: 2,
         subscription: { state: "following", mutedUntil: null },
         bookmarked: true,
-        flags: null,
       });
       expect(post.publishedAt).toEqual(new Date("2026-11-02T09:00:00Z"));
       expect(post.mentions).toEqual([
@@ -450,16 +447,22 @@ describe.skipIf(!url)("posts queries on Postgres", () => {
       expect((await get(people.noah, posts.pinned)).coverUrl).toBeNull();
     });
 
-    it("shows a moderator the open flags, oldest first, with who raised them", async () => {
-      const post = await get(people.james, posts.welcome);
-      expect(post.flags).toMatchObject([
-        { reason: "rude", reporter: { id: people.oliver, firstName: "Oliver" } },
-        { reason: "", reporter: { id: people.noah, displayName: null } },
-      ]);
-      expect(post.flags?.[0]?.createdAt).toEqual(new Date("2026-11-08T09:00:00Z"));
-      expect((await get(people.james, posts.pinned)).flags).toEqual([]);
-      expect((await get(people.sarah, posts.pinned)).flags).toEqual([]);
-      expect((await get(people.oliver, posts.pinned)).flags).toBeNull();
+    it("returns the same post to a moderator and a member, with no flags on it", async () => {
+      const forModerator = await get(people.james, posts.welcome);
+      const forMember = await get(people.oliver, posts.welcome);
+      expect(forModerator).not.toHaveProperty("flags");
+      expect(forMember).not.toHaveProperty("flags");
+      expect({
+        ...forModerator,
+        viewerReaction: null,
+        bookmarked: false,
+        subscription: null,
+      }).toEqual({
+        ...forMember,
+        viewerReaction: null,
+        bookmarked: false,
+        subscription: null,
+      });
     });
 
     it("badges an author with their role on the community", async () => {

@@ -82,7 +82,6 @@ const MESSAGE: MessageDetail = {
   reactions: { '👍': 1 },
   viewerReaction: '👍',
   mentions: [{ orgUserId: 'ou_james', name: 'James Park' }],
-  flags: [{ id: 'mfl_1', reporter: SARAH, reason: 'spam', createdAt: AT }],
 };
 const at = AT.toISOString();
 const SHOWN_CHAT = {
@@ -95,7 +94,6 @@ const SHOWN_MESSAGE = {
   ...MESSAGE,
   createdAt: at,
   updatedAt: at,
-  flags: [{ id: 'mfl_1', reporter: SARAH, reason: 'spam', createdAt: at }],
 };
 const ROW = { id: 'cht_1', communityId: 'cmy_1' };
 

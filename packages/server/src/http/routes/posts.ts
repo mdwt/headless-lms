@@ -5,7 +5,6 @@ import type { Container } from '../../app/container.js';
 import { resolveActor } from '../scope.js';
 import {
   CommunityIdParam,
-  CommunitySpaceParam,
   CreatePost,
   FlagReason,
   FlagsPage,
@@ -43,7 +42,7 @@ export async function postsRoutes(app: FastifyInstance, container: Container): P
       tags,
       summary: 'List the posts of a community',
       description:
-        "For a member of the community: a person who holds `communities:read` on it, or an active grant to it while it is published. Returns the posts in the spaces the caller can open: published posts, the caller's own posts in every status and, for a holder of `communities:moderate` on the community, pending and removed posts. Each post comes with its space, its author and their badge, the reaction counts and the caller's own reaction, the number of published comments, the caller's follow or mute and bookmark, the people it mentions and links to its cover and the files its body shows; `flags` holds its open flags for a moderator and is null for anyone else. Filter with `status`, `spaceId`, `topicId`, `author`, `bookmarked` and `flagged`; a filter never refuses, it keeps fewer rows, except `flagged`, which requires `communities:moderate` on the community. Sort with `sort`; `pinned` when absent. 403 when `flagged` is sent without `communities:moderate`. 404 when the community does not exist or the caller is not a member of it.",
+        "For a member of the community: a person who holds `communities:read` on it, or an active grant to it while it is published. Returns the posts in the spaces the caller can open: published posts, the caller's own posts in every status and, for a holder of `communities:moderate` on the community, pending and removed posts. Each post comes with its space, its author and their badge, the reaction counts and the caller's own reaction, the number of published comments, the caller's follow or mute and bookmark, the people it mentions and links to its cover and the files its body shows. A moderator reads a post's flags through `listFlags`. Filter with `status`, `spaceId`, `topicId`, `author`, `bookmarked` and `flagged`; a filter never refuses, it keeps fewer rows, except `flagged`, which requires `communities:moderate` on the community. Sort with `sort`; `pinned` when absent; the `flaggedAt` sort requires `communities:moderate` on the community. 403 when `flagged` or the `flaggedAt` sort is sent without `communities:moderate`. 404 when the community does not exist or the caller is not a member of it.",
       params: CommunityIdParam,
       querystring: PostsQuery,
       response: { 200: PostsPage, ...refusals(400, 403, 404) },
@@ -56,22 +55,19 @@ export async function postsRoutes(app: FastifyInstance, container: Container): P
 
   r.route({
     method: 'POST',
-    url: '/api/communities/:communityId/spaces/:spaceId/posts',
+    url: '/api/communities/:communityId/posts',
     schema: {
       operationId: 'createPost',
       tags,
-      summary: 'Create a post in a space',
-      description: `For anyone who can open the space. \`mode\` decides the status: \`draft\`; \`scheduled\`, with a timer that submits it at \`scheduledAt\`; or on \`submit\` \`published\`, or \`pending\` when the space requires review and the caller does not hold \`communities:moderate\` on the community. Emits \`discussion.post.created\`, and \`discussion.post.published\` with the people the post mentions when it is published at once. ${RETURNS} 400 when a schedule has no time or a time that is not in the future, or the body shows more than 20 files. 404 when the caller cannot open the space, the space is not in this community, the topic is not one of the space's topics, or the cover or a file the body shows is not a finalized upload of the caller. 503 when the timer of a scheduled post could not be set; the post is then kept as a draft and \`details.postId\` names it, so open that draft instead of creating the post again.`,
-      params: CommunitySpaceParam,
+      summary: 'Create a post in a space of a community',
+      description: `For anyone who can open the space named by \`spaceId\`. \`mode\` decides the status: \`draft\`; \`scheduled\`, with a timer that submits it at \`scheduledAt\`; or on \`submit\` \`published\`, or \`pending\` when the space requires review and the caller does not hold \`communities:moderate\` on the community. Emits \`discussion.post.created\`, and \`discussion.post.published\` with the people the post mentions when it is published at once. ${RETURNS} 400 when a schedule has no time or a time that is not in the future, or the body shows more than 20 files. 404 when the caller cannot open the space, the space is not in this community, the topic is not one of the space's topics, or the cover or a file the body shows is not a finalized upload of the caller. 503 when the timer of a scheduled post could not be set; the post is then kept as a draft and \`details.postId\` names it, so open that draft instead of creating the post again.`,
+      params: CommunityIdParam,
       body: CreatePost,
       response: { 201: PostDetail, ...refusals(400, 403, 404, 503) },
     },
     handler: async (req, reply) => {
       const actor = await resolveActor(container, req);
-      const post = await posts.create(
-        { ...req.body, communityId: req.params.communityId, spaceId: req.params.spaceId },
-        actor,
-      );
+      const post = await posts.create({ ...req.body, communityId: req.params.communityId }, actor);
       req.log.info({ postId: post.id, status: post.status }, 'post created');
       return reply.code(201).send(await queries.posts.getPost(post.id, actor));
     },
@@ -84,7 +80,7 @@ export async function postsRoutes(app: FastifyInstance, container: Container): P
       operationId: 'getPost',
       tags,
       summary: 'Read a post',
-      description: `${READABLE} Returns the post with its space, its author and their badge, the reaction counts and the caller's own reaction, the number of published comments, the caller's follow or mute and bookmark, the people it mentions and links to its cover and the files its body shows. \`flags\` holds its open flags for a holder of \`communities:moderate\` on the community and is null for anyone else.`,
+      description: `${READABLE} Returns the post with its space, its author and their badge, the reaction counts and the caller's own reaction, the number of published comments, the caller's follow or mute and bookmark, the people it mentions and links to its cover and the files its body shows. A moderator reads its flags through \`listFlags\` with \`itemId\`.`,
       params: PostIdParam,
       response: { 200: PostDetail, ...refusals(403, 404) },
     },
@@ -296,7 +292,7 @@ export async function postsRoutes(app: FastifyInstance, container: Container): P
 
   r.route({
     method: 'PUT',
-    url: '/api/posts/:postId/reactions',
+    url: '/api/posts/:postId/reaction-policy',
     schema: {
       operationId: 'setPostReactionPolicy',
       tags,
@@ -416,7 +412,7 @@ export async function postsRoutes(app: FastifyInstance, container: Container): P
       tags,
       summary: 'Flag a post for the moderators',
       description:
-        "For anyone who can read the post (404 otherwise). Raises one flag per person on a post: it shows in the community's flag list and in the `flags` of the post for moderators, and emits `discussion.post.reported`. Flagging a post the caller already flagged changes nothing and emits nothing. Returns the post as `getPost` reads it afterwards; its `flags` is null for a caller who does not hold `communities:moderate` on the community.",
+        "For anyone who can read the post (404 otherwise). Raises one flag per person on a post: it shows in the community's flag list, and emits `discussion.post.reported`. Flagging a post the caller already flagged changes nothing and emits nothing. Returns the post as `getPost` reads it afterwards.",
       params: PostIdParam,
       body: FlagReason,
       response: { 200: PostDetail, ...refusals(403, 404) },
@@ -435,7 +431,7 @@ export async function postsRoutes(app: FastifyInstance, container: Container): P
       operationId: 'resolvePostFlags',
       tags,
       summary: 'Dismiss the open flags on a post',
-      description: `${MODERATOR} Closes every open flag on the post as \`dismissed\`, leaves the post up, and emits \`discussion.post.flags.resolved\`. With no open flag, nothing changes and no event follows. ${RETURNS} Its \`flags\` is empty.`,
+      description: `${MODERATOR} Closes every open flag on the post as \`dismissed\`, leaves the post up, and emits \`discussion.post.flags.resolved\`. With no open flag, nothing changes and no event follows. ${RETURNS}`,
       params: PostIdParam,
       body: ResolvePostFlags,
       response: { 200: PostDetail, ...refusals(403, 404) },
@@ -453,9 +449,9 @@ export async function postsRoutes(app: FastifyInstance, container: Container): P
     schema: {
       operationId: 'listFlags',
       tags: ['Communities'],
-      summary: 'List the open flags of a community',
+      summary: 'List the flagged items of a community',
       description:
-        'Requires `communities:moderate` on the community (403 otherwise), as a member of it: a holder of `communities:read` on it, or of an active grant to it while it is published (404 otherwise). One row per open flag on a post, on a comment on a post or on a chat message of the community. Each row carries who raised the flag, why and when, the flagged item with its author and their badge, and where the item is: the space of a post or comment, the chat of a message. A message comes with its text and files also when its sender deleted it, and a comment with its text also when it is removed. A flag on a post the caller cannot read, or on a comment on such a post, is left out. Filter with `type` and `spaceId`. The order is fixed: items in the order they were first flagged, oldest first, and all the open flags of an item next to each other, oldest first. `counts` gives the number of flagged posts, comments and messages. 404 when the community does not exist.',
+        'Requires `communities:moderate` on the community (403 otherwise), as a member of it: a holder of `communities:read` on it, or of an active grant to it while it is published (404 otherwise). One row per item with at least one open flag: a post, a comment on a post or a chat message of the community. Each row carries every open flag on the item, oldest first, with who raised it, why and when; `flaggedAt`, when the oldest was raised; the item with its author and their badge and the people its body mentions; and where the item is: the space of a post or comment, the chat of a message. A message comes with its text and files also when its sender deleted it, and a comment with its text also when it is removed. A post the caller cannot read, and a comment on such a post, is left out. Filter with `type`, `spaceId` and `itemId`. The order is fixed: by `flaggedAt`, oldest first. `total` and `counts` count flagged items, not flags. 404 when the community does not exist.',
       params: CommunityIdParam,
       querystring: FlagsQuery,
       response: { 200: FlagsPage, ...refusals(400, 403, 404) },

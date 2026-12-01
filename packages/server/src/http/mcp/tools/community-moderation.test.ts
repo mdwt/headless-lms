@@ -43,17 +43,12 @@ const POST = {
   subscription: null,
   bookmarked: false,
   mentions: [],
-  flags: [{ id: 'pfl_1', reporter: person('ou_oliver', 'Oliver'), reason: 'rude', createdAt: AT }],
   createdAt: AT,
   updatedAt: AT,
 };
 const FLAGS = {
   rows: [
     {
-      id: 'crp_1',
-      reporter: person('ou_oliver', 'Oliver'),
-      reason: 'spam',
-      createdAt: AT,
       type: 'comment',
       item: {
         id: 'cmt_1',
@@ -62,9 +57,14 @@ const FLAGS = {
         body: 'Buy now',
         status: 'published',
         author: person('ou_emma', 'Emma'),
+        mentions: [],
         createdAt: AT,
       },
       space: { id: 'spc_1', name: 'General' },
+      flags: [
+        { id: 'crp_1', reporter: person('ou_oliver', 'Oliver'), reason: 'spam', createdAt: AT },
+      ],
+      flaggedAt: AT,
     },
   ],
   total: 1,
@@ -89,7 +89,6 @@ const MESSAGE = {
   reactions: {},
   viewerReaction: null,
   mentions: [],
-  flags: [],
 };
 const getPost = {
   service: 'queries.posts.getPost',

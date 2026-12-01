@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { assetKindSchema } from './assets.js';
-import { idSchema, emailSchema, jsonValueSchema } from './shared.js';
+import { idSchema, jsonValueSchema } from './shared.js';
 
 export const commentStatusSchema = z.enum(['pending', 'published', 'removed']);
 export type CommentStatus = z.infer<typeof commentStatusSchema>;
@@ -196,16 +196,11 @@ export const commentViewSchema = z
       .describe(
         "The person who wrote it. `team` and `roleName` are their badge on the comment's course or community. Null when the person was removed from the organization.",
       ),
-    authorEmail: emailSchema
-      .nullable()
-      .describe(
-        "The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.",
-      ),
     body: z
       .string()
       .nullable()
       .describe(
-        'The text. Null for a removed comment, unless the caller moderates where the comment is.',
+        'The text. Null for a removed comment: its text is read only through the moderation list (`listComments`).',
       ),
     status: commentStatusSchema.describe(
       '`pending`: awaiting review, served to its author and to moderators only. `published`: served to everyone who can read where it is. `removed`: taken down; served without its body.',
@@ -226,19 +221,28 @@ export const commentViewSchema = z
     mentions: z
       .array(mentionViewSchema)
       .describe(
-        'The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment, unless the caller moderates where the comment is.',
-      ),
-    flags: z
-      .array(flagViewSchema)
-      .nullable()
-      .describe(
-        'The open flags on the comment, oldest first, for a caller who moderates where the comment is. Null for everyone else.',
+        'The people the body mentions as `<@orgUserId>`, with the name to show for each. Empty for a removed comment.',
       ),
     createdAt: z.coerce.date().describe('When it was written.'),
     updatedAt: z.coerce.date().describe('When it last changed.'),
   })
   .strict();
 export type CommentView = z.output<typeof commentViewSchema>;
+
+export const commentModerationItemSchema = commentViewSchema
+  .extend({
+    body: z.string().describe('The text, also when the comment is removed.'),
+    mentions: z
+      .array(mentionViewSchema)
+      .describe(
+        'The people the body mentions as `<@orgUserId>`, with the name to show for each, also when the comment is removed.',
+      ),
+    flags: z
+      .array(flagViewSchema)
+      .describe('The open flags on the comment, oldest first. Empty when it has none.'),
+  })
+  .strict();
+export type CommentModerationItem = z.output<typeof commentModerationItemSchema>;
 
 export const commentCountsSchema = z
   .object({
@@ -446,12 +450,6 @@ export const postListItemSchema = z
     mentions: z
       .array(mentionViewSchema)
       .describe('The people the title and body mention, each with the name to show for them.'),
-    flags: z
-      .array(flagViewSchema)
-      .nullable()
-      .describe(
-        'The open flags on the post, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the post has no open flag.',
-      ),
     createdAt: z.coerce.date(),
     updatedAt: z.coerce.date(),
   })
@@ -620,7 +618,7 @@ export const messageListItemSchema = z
     body: z
       .string()
       .describe(
-        'The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.',
+        'The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message: a moderator reads a flagged deleted message through the flags list.',
       ),
     replyToId: idSchema
       .nullable()
@@ -649,7 +647,7 @@ export const messageListItemSchema = z
     attachments: z
       .array(messageFileSchema)
       .describe(
-        'The ready images attached to the message, in the order they were attached. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.',
+        'The ready images attached to the message, in the order they were attached. Empty for a deleted message.',
       ),
     reactions: reactionCountsSchema.describe(
       'How many people reacted with each emoji. An emoji nobody used is absent.',
@@ -661,12 +659,6 @@ export const messageListItemSchema = z
       .array(mentionViewSchema)
       .describe(
         'The participants the body mentions, each with the name to show for their token, in the order they were first mentioned. Empty for a deleted message.',
-      ),
-    flags: z
-      .array(flagViewSchema)
-      .nullable()
-      .describe(
-        'The open flags on the message, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the message has no open flag.',
       ),
   })
   .strict();
@@ -701,11 +693,7 @@ export const chatLastMessageSchema = z
       .describe(
         'The org user id of the sender. Null when the person was removed from the organization.',
       ),
-    body: z
-      .string()
-      .describe(
-        'The text. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.',
-      ),
+    body: z.string().describe('The text. Empty for a deleted message.'),
     createdAt: z.coerce.date().describe('When it was sent.'),
     deletedAt: z.coerce
       .date()
@@ -925,17 +913,25 @@ export type ChatLiveEvent = z.output<typeof chatLiveEventSchema>;
 export const flagItemTypeSchema = z.enum(['post', 'comment', 'message']);
 export type FlagItemType = z.infer<typeof flagItemTypeSchema>;
 
-const flagFields = flagViewSchema.shape;
-
 const flaggedItemAuthor = commentAuthorSchema
   .nullable()
   .describe(
     'The person who wrote the flagged item, with the badge of their role on the community. Null when the person was removed from the organization.',
   );
 
-export const postFlagListItemSchema = z
+const flaggedItemMentions = z
+  .array(mentionViewSchema)
+  .describe(
+    'The people the body mentions as `<@orgUserId>`, with the name to show for each, in the order they were first mentioned.',
+  );
+
+const flaggedItemFields = {
+  flags: z.array(flagViewSchema).min(1).describe('Every open flag on the item, oldest first.'),
+  flaggedAt: z.coerce.date().describe('When the oldest open flag on the item was raised.'),
+};
+
+export const flaggedPostSchema = z
   .object({
-    ...flagFields,
     type: z.literal('post'),
     item: z
       .object({
@@ -944,17 +940,18 @@ export const postFlagListItemSchema = z
         body: z.string(),
         status: postStatusSchema,
         author: flaggedItemAuthor,
+        mentions: flaggedItemMentions,
         createdAt: z.coerce.date(),
       })
       .strict()
       .describe('The flagged post.'),
     space: postSpaceRefSchema.describe('The space the post is in.'),
+    ...flaggedItemFields,
   })
   .strict();
 
-export const commentFlagListItemSchema = z
+export const flaggedCommentSchema = z
   .object({
-    ...flagFields,
     type: z.literal('comment'),
     item: z
       .object({
@@ -964,17 +961,18 @@ export const commentFlagListItemSchema = z
         body: z.string().describe('The text of the comment, also when the comment is removed.'),
         status: commentStatusSchema,
         author: flaggedItemAuthor,
+        mentions: flaggedItemMentions,
         createdAt: z.coerce.date(),
       })
       .strict()
       .describe('The flagged comment on a post.'),
     space: postSpaceRefSchema.describe('The space of the post the comment is on.'),
+    ...flaggedItemFields,
   })
   .strict();
 
-export const messageFlagListItemSchema = z
+export const flaggedMessageSchema = z
   .object({
-    ...flagFields,
     type: z.literal('message'),
     item: z
       .object({
@@ -990,6 +988,7 @@ export const messageFlagListItemSchema = z
             'The files attached to the message, in the order they were attached, each with a signed link that expires. A file that is not ready is left out.',
           ),
         author: flaggedItemAuthor,
+        mentions: flaggedItemMentions,
         createdAt: z.coerce.date(),
       })
       .strict()
@@ -1010,15 +1009,16 @@ export const messageFlagListItemSchema = z
       })
       .strict()
       .describe('The chat the message is in.'),
+    ...flaggedItemFields,
   })
   .strict();
 
-export const flagListItemSchema = z.discriminatedUnion('type', [
-  postFlagListItemSchema,
-  commentFlagListItemSchema,
-  messageFlagListItemSchema,
+export const flaggedItemSchema = z.discriminatedUnion('type', [
+  flaggedPostSchema,
+  flaggedCommentSchema,
+  flaggedMessageSchema,
 ]);
-export type FlagListItem = z.output<typeof flagListItemSchema>;
+export type FlaggedItem = z.output<typeof flaggedItemSchema>;
 
 export const flagCountsSchema = z
   .object({
@@ -1035,6 +1035,7 @@ export const flagsQuerySchema = z
     pageSize: z.number().int().min(1),
     type: flagItemTypeSchema.optional(),
     spaceId: idSchema.optional(),
+    itemId: idSchema.optional(),
   })
   .strict();
 export type FlagsQuery = z.infer<typeof flagsQuerySchema>;

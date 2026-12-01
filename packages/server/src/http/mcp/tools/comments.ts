@@ -19,7 +19,7 @@ export const commentTools: Tool[] = [
     name: 'list_comments',
     title: 'List comments',
     description:
-      "Page through the comments you moderate: those on the activities of the courses you hold courses:moderate on and on the posts you can see in the communities you hold communities:moderate on, in every status. Each comment comes with its author and their badge, the activity and course or the post, space and community it is on, its body (also when removed), reaction counts, the people it mentions and its open flags with who raised each; a comment on an activity carries the author's email. A reply names its top-level comment in parentId. counts holds how many matching comments are pending, published, removed and flagged, whatever status and flagged are. Filter by search (text in the body), status, flagged (true: at least one open flag; false: none), courseId, communityId, activityId or orgUserId (the author). Sort by createdAt, updatedAt, status or title, with - in front for descending; newest first by default. Needs courses:moderate or communities:moderate somewhere.",
+      'Page through the comments you moderate: those on the activities of the courses you hold courses:moderate on and on the posts you can see in the communities you hold communities:moderate on, in every status. Each comment comes with its author and their badge, the activity and course or the post, space and community it is on, its body and mentions (also when removed), reaction counts and its open flags with who raised each, oldest first. A reply names its top-level comment in parentId. counts holds how many matching comments are pending, published, removed and flagged, whatever status and flagged are. Filter by search (text in the body), status, flagged (true: at least one open flag; false: none), courseId, communityId, activityId or orgUserId (the author). Sort by createdAt, updatedAt, status or title, with - in front for descending; newest first by default. Needs courses:moderate or communities:moderate somewhere.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
@@ -31,7 +31,7 @@ export const commentTools: Tool[] = [
   defineTool({
     name: 'create_activity_comment',
     title: 'Comment on an activity',
-    description: `Write a comment on an activity as yourself, or a reply when parentId names a published top-level comment on the same activity. Needs a grant that opens the course or courses:read on it, and discussion on for the activity. The comment waits for review when the course requires it and you do not hold courses:moderate there. ${RETURNS}`,
+    description: `Write a comment on an activity as yourself, or a reply when parentId names a published top-level comment on the same activity. Needs courses:read on the course, or a grant that opens it while the course and the activity are published, and discussion on for the activity. The comment waits for review when the course requires it and you do not hold courses:moderate there. ${RETURNS}`,
     kind: 'write',
     idempotent: false,
     openWorld: false,

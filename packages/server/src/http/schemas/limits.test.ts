@@ -63,6 +63,7 @@ describe('request limits', () => {
 
   it('reads post dates as RFC 3339 date-times only', () => {
     const post = {
+      spaceId: 'spc_1',
       title: 'Hello',
       body: '',
       topicId: null,

@@ -11,4 +11,3 @@ export function skipsReview(permissions: EffectivePermissions, item: ReviewedIte
 export function isTeam(permissions: EffectivePermissions, itemId: string): boolean {
   return permissions.roleOn(itemId).team || permissions.roleOn().team;
 }
-

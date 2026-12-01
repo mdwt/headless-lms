@@ -6,6 +6,7 @@ import {
   commentAuthorSchema,
   commentCountsSchema,
   commentFlagResolutionSchema,
+  commentModerationItemSchema,
   commentsSortSchema,
   commentStatusSchema,
   commentViewSchema,
@@ -51,6 +52,9 @@ export const SetMute = z.discriminatedUnion('state', [Muted, Unsubscribed]);
 
 export const CommentView = commentViewSchema;
 export type CommentView = z.infer<typeof CommentView>;
+
+export const CommentModerationItem = commentModerationItemSchema;
+export type CommentModerationItem = z.infer<typeof CommentModerationItem>;
 
 /** A course's comment settings. Stored under the course, carried on the course
  *  payload as `settings.comments`. */
@@ -190,7 +194,7 @@ export const CommentsQuery = ListQuery.extend({
 export type CommentsQuery = z.infer<typeof CommentsQuery>;
 type _CommentsQueryMatches = Matches<DomainListCommentsQuery, CommentsQuery>;
 
-export const CommentsPage = paginated(CommentView).extend({
+export const CommentsPage = paginated(CommentModerationItem).extend({
   counts: commentCountsSchema.describe(
     'How many comments are in each status, and how many carry an open flag, among those the other filters and the search keep, whatever `status` and `flagged` are.',
   ),

@@ -8,6 +8,7 @@ export type {
   CommentsPage,
   CommentsSort,
   CommentThreadsQuery,
+  CommentModerationItem,
   CommentView,
   FlagView,
   ListCommentsQuery,

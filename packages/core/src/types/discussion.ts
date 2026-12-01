@@ -35,7 +35,7 @@ export type {
   PostsSort,
   FlagCounts,
   FlagItemType,
-  FlagListItem,
+  FlaggedItem,
   FlagsQuery,
   PostBookmark,
   PostFlag,
@@ -52,6 +52,7 @@ export type {
   CommentSettings,
   CommentsConfig,
   CommentView,
+  CommentModerationItem,
   CommentActivity,
   CommentPost,
   CommentCounts,
@@ -62,6 +63,7 @@ export type {
 } from './schemas/discussion.js';
 import type {
   CommentCounts,
+  CommentModerationItem,
   CommentsConfig,
   CommentStatus,
   CommentView,
@@ -72,7 +74,7 @@ export interface ActivityCommentsPage extends Page<CommentView> {
   config: CommentsConfig;
 }
 
-export interface CommentsPage extends Page<CommentView> {
+export interface CommentsPage extends Page<CommentModerationItem> {
   counts: CommentCounts;
 }
 

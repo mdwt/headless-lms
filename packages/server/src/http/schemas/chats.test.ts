@@ -67,7 +67,6 @@ describe('chat schemas', () => {
     reactions: {},
     viewerReaction: null,
     mentions: [],
-    flags: null,
   };
 
   it('carries your mute as a subscription, or null', () => {
