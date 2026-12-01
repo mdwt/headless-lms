@@ -21,16 +21,16 @@ The table shows the product's default roles. Member holds no permissions, so a m
 
 The consent page starts with every view permission ticked and every other permission cleared. Change permissions are opt-in. Delete permissions sit apart under a warning and are never ticked for you.
 
-Some change and moderate permissions can also remove things: taking a file out of a download or an item out of a bundle, revoking someone's access, deleting a space or a space link, removing someone from a space, or taking down a post or a comment. The consent page says so next to each of them.
+Some change and moderate permissions can also remove things: deleting a course's modules and activities, taking down a lesson comment, taking a file out of a download or an item out of a bundle, revoking someone's access, deleting a space or a space link, taking down a post or a comment in a community, removing someone from a space, or locking a chat. The consent page says so next to each of them.
 
 ## Courses
 
 - `courses:read`, `courses:write` and `courses:delete` are the course and everything in it: modules, activities and files uploaded for it.
 - `courses:moderate` is the course's lesson comments: listing them, held ones included, approving, removing, restoring, replying and dismissing flags.
-- `progress:read` is the course's learners, their progress and the course's analytics.
+- `progress:read` is the course's learners, their progress, the grants to the course with their holders, and the course's analytics.
 
 ## Communities
 
 - `communities:read`, `communities:write` and `communities:delete` are the structure: the community itself, its messaging settings, and its spaces with their topics and links. Deleting a space is a change to the community, under `communities:write`.
-- `communities:moderate` is everything members post and who takes part: posts awaiting review, posts, comments, messages, flags, locked chats, space members and join requests.
-- Granting access to a community is an access grant, under `access:write`, like a course or a download. Listing the grants to it is `access:read`. Its member list is open to its members and to holders of `communities:read` or `communities:moderate` on it.
+- `communities:moderate` is everything members post and who takes part: posts awaiting review, posts, comments, messages, flags, locked chats, space members and join requests, plus the grants to the community with their holders and the community's analytics.
+- Granting access to a community is an access grant, under `access:write`, like a course or a download. Listing every grant needs `access:read` and `people:read`; `communities:moderate` on the community lists the grants to it. Its member list is open only to its members: the people a grant opens the published community to, and holders of `communities:read` on it. A holder of `communities:moderate` who is not a member gets not found.
