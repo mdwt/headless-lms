@@ -7,7 +7,7 @@
  * The returned URL is the staff library URL the confirm response carries, for
  * display in the editing session. The durable reference is the returned asset
  * `id`, which the editor persists on the media node; later reads of the
- * activity serve its URL in `assetUrls`.
+ * activity serve its URL in `files`.
  */
 
 import type { UploadedEditorFile } from "@headless-lms/editor";

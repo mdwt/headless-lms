@@ -1,26 +1,18 @@
-/**
- * Client-side composition over the bare-model API. The contract serves each
- * table as its own resource (modules, activities, activity→asset links,
- * entitlement grants); anything shaped for display — trees, joins, derived
- * status, settings defaults — is assembled here, never server-side.
- */
+/** Small readings of what the API serves, shared by the dashboard screens. */
 
 import type {
-  ActivityNode,
+  Activity,
   ActivitySettings,
   Course,
   ContentType,
   CourseSettings,
   EntitlementGrant,
   EntitlementStatus,
-  Module,
-  ModuleTree,
 } from "./types";
 
-/** Compose the module→activity tree from the modules and the course outline. */
-export function buildModuleTree(modules: Module[], activities: ActivityNode[]): ModuleTree[] {
-  const nodesByModule = Map.groupBy(activities, (activity) => activity.moduleId);
-  return modules.map((m) => ({ ...m, activities: nodesByModule.get(m.id) ?? [] }));
+/** The URL of each file an activity links, keyed by asset id, as the editor and renderer take them. */
+export function activityAssetUrls(activity: Pick<Activity, "files">): Record<string, string> {
+  return Object.fromEntries(activity.files.map((file) => [file.assetId, file.url]));
 }
 
 /** A course's settings — served complete, defaults filled server-side. */

@@ -13,11 +13,6 @@ import { cache } from "react";
  * per-call `headers` option — never `client.setConfig` with request state.
  * `configureSdk` only sets the (constant) baseUrl and the error mapping.
  *
- * The API serves bare model rows; every display shape the dashboard needs —
- * the module→activity tree, entitlement rows joined with student identity and
- * content titles, download assets joined with file metadata — is composed here
- * from multiple bare reads (see lib/api/compose).
- *
  * Only SSR-prefetched **read** methods live here. Mutations and the browser-side
  * upload flow (presigned PUT straight to storage) stay client-side and are
  * never prefetched. Query serialization goes through the
@@ -43,7 +38,7 @@ import {
 } from "@headless-lms/sdk";
 
 import { toQuery } from "./shared";
-import { buildModuleTree, entitlementStatusOf } from "./compose";
+import { entitlementStatusOf } from "./compose";
 import { authHeaders } from "./server-call";
 import { ApiError } from "./http";
 import type {
@@ -65,7 +60,7 @@ import type {
   CourseLearnerSort,
   CourseLearnersPage,
   Download,
-  DownloadAsset,
+  DownloadDetail,
   EnrollmentSeries,
   Entitlement,
   EntitlementGrant,
@@ -164,6 +159,18 @@ function learnerSort(params: ListParams): CourseLearnerSort | undefined {
   return `${sort.desc ? "-" : ""}${sort.id}` as CourseLearnerSort;
 }
 
+const CATALOG_SORTS = ["title", "slug", "status", "category", "createdAt", "updatedAt"] as const;
+const BUNDLE_SORTS = ["name", "createdAt", "updatedAt"] as const;
+
+function knownSort<Key extends string>(
+  params: ListParams,
+  keys: readonly Key[],
+): Key | `-${Key}` | undefined {
+  const sort = params.sort?.[0];
+  const key = sort ? keys.find((known) => known === sort.id) : undefined;
+  return key ? (sort?.desc ? `-${key}` : key) : undefined;
+}
+
 const LEARNER_STATUSES = ["active", "expired", "revoked"] as const;
 
 function learnerStatus(params: ListParams): (typeof LEARNER_STATUSES)[number] | undefined {
@@ -201,18 +208,16 @@ const reads = {
 
   // courses
   async listCourses(params: ListParams): Promise<Paginated<Course>> {
-    return await Content.listCourses(toQuery(params, ["status", "category"]), await authHeaders());
+    return await Content.listCourses(
+      { ...toQuery(params, ["status", "category"]), sort: knownSort(params, CATALOG_SORTS) },
+      await authHeaders(),
+    );
   },
   async getCourse(id: string): Promise<Course> {
     return await Content.getCourse({ id }, await authHeaders());
   },
   async moduleTree(courseId: string): Promise<ModuleTree[]> {
-    const headers = await authHeaders();
-    const [modules, activities] = await Promise.all([
-      Content.listModules({ courseId }, headers),
-      Content.listActivityOutline({ courseId, keys: "title,published" }, headers),
-    ]);
-    return buildModuleTree(modules, activities);
+    return await Content.listModules({ courseId }, await authHeaders());
   },
   async getActivity(courseId: string, activityId: string): Promise<Activity | null> {
     try {
@@ -223,47 +228,22 @@ const reads = {
     }
   },
   // bundles
-  /** Rows joined with their item contentIds — count column + edit-dialog seed. */
   async listBundles(params: ListParams): Promise<Paginated<BundleRow>> {
-    const page = await Content.listBundles(toQuery(params, []), await authHeaders());
-    return {
-      ...page,
-      rows: page.rows.map((b) => ({ ...b, contentIds: b.items.map((item) => item.contentId) })),
-    };
+    return await Content.listBundles(
+      { ...toQuery(params, []), sort: knownSort(params, BUNDLE_SORTS) },
+      await authHeaders(),
+    );
   },
 
   // downloads
   async listDownloads(params: ListParams): Promise<Paginated<Download>> {
     return await Content.listDownloads(
-      toQuery(params, ["status", "category"]),
+      { ...toQuery(params, ["status", "category"]), sort: knownSort(params, CATALOG_SORTS) },
       await authHeaders(),
     );
   },
-  async getDownload(downloadId: string): Promise<Download> {
+  async getDownload(downloadId: string): Promise<DownloadDetail> {
     return await Content.getDownload({ downloadId }, await authHeaders());
-  },
-  async listDownloadAssets(downloadId: string): Promise<DownloadAsset[]> {
-    return await Content.listDownloadAssets({ downloadId }, await authHeaders());
-  },
-  /** Header stats for one download, composed from its assets + grants. */
-  async downloadStats(
-    downloadId: string,
-    withGrants: boolean,
-  ): Promise<{ assetCount: number; totalSize: number; entitledCount: number | null }> {
-    const [assets, entitled] = await Promise.all([
-      this.listDownloadAssets(downloadId),
-      withGrants
-        ? Entitlements.listEntitlements(
-            { contentId: downloadId, status: "active", page: 1, pageSize: 1 },
-            await authHeaders(),
-          )
-        : Promise.resolve(null),
-    ]);
-    return {
-      assetCount: assets.length,
-      totalSize: assets.reduce((sum, a) => sum + a.size, 0),
-      entitledCount: entitled?.total ?? null,
-    };
   },
 
   // events

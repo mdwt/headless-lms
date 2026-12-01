@@ -27,8 +27,6 @@ import type {
   GetWebhookResponse,
   GrantEntitlementResponse,
   GetActivityResponse,
-  ListActivityAssetsResponse,
-  ListActivityOutlineResponse,
   ListAssetsResponse,
   ListAutomationActionsResponse,
   ListAutomationRunsResponse,
@@ -38,7 +36,6 @@ import type {
   ListAppsResponse,
   ListAvailableIntegrationsResponse,
   ListConnectedAppsResponse,
-  ListBundleItemsResponse,
   ListBundlesResponse,
   ListConnectionsResponse,
   ListCommunityMembersResponse,
@@ -48,7 +45,6 @@ import type {
   ListCommunitySpacesResponse,
   ListNotificationTypesResponse,
   ListCoursesResponse,
-  ListDownloadAssetsResponse,
   ListDownloadsResponse,
   ListEntitlementsResponse,
   ListEventAssetsResponse,
@@ -59,7 +55,6 @@ import type {
   ListRolesResponse,
   ListModulesResponse,
   RequestUploadResponse,
-  UpdateCourseSettingsResponse,
 } from "@headless-lms/sdk";
 
 // --- entities (straight from the SDK responses) ----------------------------
@@ -72,12 +67,15 @@ export type ApiKeyRole = ListApiKeyRolesResponse[number];
 export type Course = GetCourseResponse;
 export type CourseStatus = Course["status"];
 /** Course-wide delivery settings, served composed and complete on the course. */
-export type CourseSettings = UpdateCourseSettingsResponse;
+export type CourseSettings = Course["settings"];
 
-export type Download = GetDownloadResponse;
+/** A download as the list serves it, with its file count and size. */
+export type Download = ListDownloadsResponse["rows"][number];
 export type DownloadStatus = Download["status"];
-/** A download's file as the API serves it: the link row with its file's name, type, size and URL. */
-export type DownloadAsset = ListDownloadAssetsResponse[number];
+/** One download with its files and, for a caller who may see grants, how many people hold it. */
+export type DownloadDetail = GetDownloadResponse;
+/** A file of a download: its name, type, size, position and link. */
+export type DownloadAsset = DownloadDetail["files"][number];
 
 export type EventItem = GetEventResponse;
 export type EventStatus = EventItem["status"];
@@ -91,23 +89,19 @@ export type EventAttendee = EventAttendeesPage["rows"][number];
 export type EventAnalytics = GetEventAnalyticsResponse;
 
 export type Bundle = GetBundleResponse;
-/** Bare bundle→content link row, exactly as the API stores it. */
-export type BundleItem = ListBundleItemsResponse[number];
-/** A bundle as the list serves it, with what it contains, plus those items' ids. */
-export type BundleRow = ListBundlesResponse["rows"][number] & { contentIds: string[] };
+/** A bundle as the list serves it, with what it contains. */
+export type BundleRow = ListBundlesResponse["rows"][number];
 
-export type Module = ListModulesResponse[number];
+/** A module with its activities, as the API serves the course's module tree. */
+export type ModuleTree = ListModulesResponse[number];
+/** An activity in the module tree: its id, position, title, content format and published flag. */
+export type ActivityNode = ModuleTree["activities"][number];
 
 /**
  * An activity as the API serves it: a row whose content-specific data lives in
- * the opaque `settings` blob, with `assetUrls` for the files it links.
+ * the opaque `settings` blob, with the `files` it links.
  */
 export type Activity = GetActivityResponse;
-export type ActivityAssetLink = ListActivityAssetsResponse[number];
-export type ActivityNode = ListActivityOutlineResponse[number];
-
-/** The module→activity tree, composed client-side from the modules and the outline. */
-export type ModuleTree = Module & { activities: ActivityNode[] };
 
 /**
  * The activity's authored content, stored inside `settings.content`. `config`

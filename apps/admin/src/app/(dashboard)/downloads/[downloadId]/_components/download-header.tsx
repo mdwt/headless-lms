@@ -10,7 +10,7 @@ import { CourseStatusBadge } from "@/components/status-badge";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { usePermissions } from "@/lib/auth/permissions-context";
-import type { Download } from "@/lib/api/types";
+import type { Download, DownloadDetail } from "@/lib/api/types";
 import { formatBytes, formatNumber, relativeTime } from "@/lib/format";
 
 import { deleteDownloadAndRedirectAction, setDownloadPublishedAction } from "../../actions";
@@ -20,14 +20,7 @@ import { DownloadTabsNav } from "./download-tabs-nav";
 // tab nav. Rendered by the download layout above every tab. Unlike the course
 // header, publish/delete live here directly instead of a separate
 // `*-header-actions` file — this task's shell doesn't need the extra split.
-export function DownloadHeader({
-  download,
-  stats,
-}: {
-  download: Download;
-  /** Composed client-side from the assets + grants resources (not on the row). */
-  stats: { assetCount: number; totalSize: number; entitledCount: number | null };
-}) {
+export function DownloadHeader({ download }: { download: DownloadDetail }) {
   const permissions = usePermissions();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -77,13 +70,13 @@ export function DownloadHeader({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-ink-3">
             <CourseStatusBadge status={download.status} />
             <Dot />
-            <span className="tabular-nums">{formatNumber(stats.assetCount)} files</span>
+            <span className="tabular-nums">{formatNumber(download.fileCount)} files</span>
             <Dot />
-            <span className="tabular-nums">{formatBytes(stats.totalSize)}</span>
-            {stats.entitledCount !== null ? (
+            <span className="tabular-nums">{formatBytes(download.totalSize)}</span>
+            {download.accessCount !== null ? (
               <>
                 <Dot />
-                <span className="tabular-nums">{formatNumber(stats.entitledCount)} entitled</span>
+                <span className="tabular-nums">{formatNumber(download.accessCount)} entitled</span>
               </>
             ) : null}
             <Dot />
