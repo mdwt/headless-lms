@@ -97,7 +97,7 @@ export const PERMISSIONS = {
     group: 'people',
     label: 'See people',
     description:
-      "List the org's people and pending invites, with each person's roles, and open any person's record.",
+      "List the org's people and pending invites, with each person's roles, and open any person's record; see each person's grant count, average course progress and last activity, find people by exact email, filter for people without access to an item, and see a person's progress in every course they hold.",
     about: 'org',
     implies: ['progress:read'],
   },
