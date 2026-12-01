@@ -90,6 +90,20 @@ export class IntegrationsServiceImpl implements IntegrationsService {
     }
   }
 
+  private async verifySecrets(
+    integrationId: string,
+    secrets: Record<string, unknown>,
+  ): Promise<void> {
+    const integration = this.registry.get(integrationId);
+    const result = (await integration?.verifySecrets?.(secrets)) ?? { ok: true };
+    if (!result.ok) {
+      this.logger.warn('integration secrets refused', { integrationId, errors: result.errors });
+      throw new InvalidInputError(
+        `The ${integrationId} credentials were refused: ${result.errors.join('; ')}`,
+      );
+    }
+  }
+
   async connect(input: ConnectInput, actor: Actor): Promise<Connection> {
     actor.permissions.require('integrations:write');
     const orgId = actor.orgId;
@@ -103,6 +117,7 @@ export class IntegrationsServiceImpl implements IntegrationsService {
       });
       throw new AlreadyConnectedError(input.integrationId);
     }
+    await this.verifySecrets(input.integrationId, input.secrets);
     const connection = await this.uow.run(async ({ connections, credentials, outbox }) => {
       const credentialRef = await credentials.store(orgId, input.secrets);
       const at = new Date();
@@ -139,6 +154,7 @@ export class IntegrationsServiceImpl implements IntegrationsService {
     if (!connection) {
       throw new NotFoundError('Connection', id);
     }
+    await this.verifySecrets(connection.integrationId, secrets);
     const updated = await this.uow.run(async ({ connections, credentials, outbox }) => {
       await credentials.update(orgId, connection.credentialRef, secrets);
       const result = await connections.update(orgId, id, { updatedAt: new Date() });

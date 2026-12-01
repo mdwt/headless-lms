@@ -15,8 +15,9 @@ _openapi:
           connection to the integration, stores its secrets encrypted and emits
           `integration.connection.created`. Returns the connection as
           `getConnection` reads it; the secrets are never returned. 400 when the
-          body is invalid, the integration is unknown or the config does not fit
-          the config schema of the integration. 409 when the organization
+          body is invalid, the integration is unknown, the config does not fit
+          the config schema of the integration or the external service refuses
+          the secrets (Slack checks the bot token). 409 when the organization
           already has a connection to it.
 ---
 

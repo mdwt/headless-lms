@@ -67,7 +67,7 @@ export async function integrationsRoutes(
       tags,
       summary: 'Connect an integration',
       description:
-        'Requires `integrations:write`; 403 without it. Creates an active connection to the integration, stores its secrets encrypted and emits `integration.connection.created`. Returns the connection as `getConnection` reads it; the secrets are never returned. 400 when the body is invalid, the integration is unknown or the config does not fit the config schema of the integration. 409 when the organization already has a connection to it.',
+        'Requires `integrations:write`; 403 without it. Creates an active connection to the integration, stores its secrets encrypted and emits `integration.connection.created`. Returns the connection as `getConnection` reads it; the secrets are never returned. 400 when the body is invalid, the integration is unknown, the config does not fit the config schema of the integration or the external service refuses the secrets (Slack checks the bot token). 409 when the organization already has a connection to it.',
       body: ConnectRequest,
       response: { 201: ConnectionDetail, ...refusals(400, 403, 409) },
     },
@@ -122,7 +122,7 @@ export async function integrationsRoutes(
       tags,
       summary: "Replace a connection's secrets",
       description:
-        'Requires `integrations:write`; 403 without it. Replaces the stored secrets with the ones sent and emits `integration.connection.updated`. Returns the connection as `getConnection` reads it afterwards; the secrets are never returned. 400 when the body is invalid. 404 when the organization has no connection with that id.',
+        'Requires `integrations:write`; 403 without it. Replaces the stored secrets with the ones sent and emits `integration.connection.updated`. Returns the connection as `getConnection` reads it afterwards; the secrets are never returned. 400 when the body is invalid or the external service refuses the secrets, which leaves the stored ones in place. 404 when the organization has no connection with that id.',
       params: ConnectionIdParam,
       body: ReconnectRequest,
       response: { 200: ConnectionDetail, ...refusals(400, 403, 404) },

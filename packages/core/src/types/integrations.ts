@@ -54,6 +54,7 @@ export interface Integration {
   secretsSchema(): Record<string, unknown>;
   /** Validate a connection's config against this integration's schema. */
   validateConfig(config: unknown): Validation;
+  verifySecrets?(secrets: Record<string, unknown>): Promise<Validation>;
   /** The actions this integration can be invoked with (may be empty). */
   actions: Action[];
 }

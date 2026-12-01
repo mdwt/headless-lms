@@ -44,6 +44,8 @@ const slack: Integration = {
   configSchema: () => ({ type: 'object' }),
   secretsSchema: () => ({ type: 'object', required: ['botToken'] }),
   validateConfig: () => ({ ok: true }),
+  verifySecrets: async (secrets) =>
+    secrets['botToken'] === 'xoxb-good' ? { ok: true } : { ok: false, errors: ['invalid_auth'] },
   actions: [
     {
       id: 'postMessageToChannel',
@@ -187,6 +189,34 @@ describe('IntegrationsService', () => {
       ),
     ).rejects.toThrow(InvalidConfigError);
     expect(credentials.store).not.toHaveBeenCalled();
+  });
+
+  it('connect refuses secrets the integration does not accept, storing nothing', async () => {
+    const { svc, credentials, repo } = build();
+    await expect(
+      svc.connect(
+        { integrationId: 'slack', secrets: { botToken: 'xoxb-fake' }, config: {} },
+        ADMIN,
+      ),
+    ).rejects.toThrow(new InvalidInputError('The slack credentials were refused: invalid_auth'));
+    expect(credentials.store).not.toHaveBeenCalled();
+    expect(repo.insert).not.toHaveBeenCalled();
+    await expect(
+      svc.connect(
+        { integrationId: 'slack', secrets: { botToken: 'xoxb-good' }, config: {} },
+        ADMIN,
+      ),
+    ).resolves.toMatchObject({ integrationId: 'slack' });
+  });
+
+  it('reconnect refuses secrets the integration does not accept, keeping the stored ones', async () => {
+    const { svc, credentials } = build(
+      fakeRepo({ findById: vi.fn().mockResolvedValue({ ...SAMPLE, integrationId: 'slack' }) }),
+    );
+    await expect(svc.reconnect('con_1', { botToken: 'xoxb-fake' }, ADMIN)).rejects.toThrow(
+      InvalidInputError,
+    );
+    expect(credentials.update).not.toHaveBeenCalled();
   });
 
   it('connect rejects a second connection for the same integration', async () => {
@@ -397,7 +427,7 @@ describe('logging', () => {
       {
         integrationId: 'slack',
         config: {},
-        secrets: { botToken: 't' },
+        secrets: { botToken: 'xoxb-good' },
       },
       ADMIN,
     );
