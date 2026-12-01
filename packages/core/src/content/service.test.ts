@@ -367,6 +367,7 @@ describe('modules', () => {
     const repo = makeRepo();
     const created = makeModule({ id: 'm2', title: 'New Module', seq: 1 });
     const modules = [makeModule(), created];
+    vi.mocked(repo.findCourseById).mockResolvedValue(makeCourse());
     vi.mocked(repo.createModule).mockResolvedValue(modules);
 
     const { svc, appended } = build(repo);
@@ -382,6 +383,18 @@ describe('modules', () => {
         data: created,
       },
     ]);
+  });
+
+  it('throws NotFoundError and appends nothing when adding a module to a missing course', async () => {
+    const repo = makeRepo();
+    vi.mocked(repo.findCourseById).mockResolvedValue(null);
+
+    const { svc, append } = build(repo);
+    await expect(svc.createModule('missing', 'Week 1', ownerIn('org1'))).rejects.toThrow(
+      NotFoundError,
+    );
+    expect(repo.createModule).not.toHaveBeenCalled();
+    expect(append).not.toHaveBeenCalled();
   });
 
   it('appends course.module.updated with the updated snapshot', async () => {
@@ -870,6 +883,7 @@ describe('logging', () => {
     const repo = makeRepo();
     const module = makeModule();
     const activity = makeActivity();
+    vi.mocked(repo.findCourseById).mockResolvedValue(makeCourse());
     vi.mocked(repo.createModule).mockResolvedValue([module]);
     vi.mocked(repo.findActivity).mockResolvedValue(activity);
     vi.mocked(repo.deleteActivity).mockResolvedValue([module]);

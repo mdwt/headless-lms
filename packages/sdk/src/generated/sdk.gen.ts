@@ -3157,7 +3157,7 @@ export class Content {
   /**
    * Add a module
    *
-   * Requires `courses:write` on the course (403 otherwise). Adds an empty module after the last one and emits `content.course.module.created`. Returns the course's modules with their activities, as `listModules` reads them.
+   * Requires `courses:write` on the course (403 otherwise). Adds an empty module after the last one and emits `content.course.module.created`. Returns the course's modules with their activities, as `listModules` reads them. 404 when the course does not exist.
    */
   public static createModule<ThrowOnError extends boolean = false>(
     parameters: {

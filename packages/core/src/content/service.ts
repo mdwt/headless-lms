@@ -463,6 +463,10 @@ export class ContentService
     this.require(actor, 'courses:write', courseId);
     const orgId = actor.orgId;
     const created = await this.uow.run(async ({ content, outbox }) => {
+      if (!(await content.findCourseById(orgId, courseId))) {
+        this.logger.warn('module create rejected — course not found', { orgId, courseId });
+        throw new NotFoundError('Course', courseId);
+      }
       const all = await content.createModule(orgId, courseId, title);
       // The list is ordered by seq and the new module is appended at max(seq)+1.
       const module = all.at(-1);
