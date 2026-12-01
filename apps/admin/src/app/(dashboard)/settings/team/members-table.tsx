@@ -166,7 +166,7 @@ function MembersTableInner({
           ...(roles.length > 0
             ? [
                 {
-                  columnId: "roleKey",
+                  columnId: "role",
                   title: "Org role",
                   options: roles.map((r) => ({ label: r.name, value: r.key })),
                 },

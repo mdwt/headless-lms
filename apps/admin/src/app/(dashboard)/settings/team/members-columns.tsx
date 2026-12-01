@@ -104,9 +104,9 @@ export function memberColumns({
       },
     },
     {
-      id: "roleKey",
+      id: "role",
+      accessorFn: (m) => m.orgRole.name,
       header: ({ column }) => <ColumnHeader column={column} title="Org role" />,
-      enableSorting: false,
       cell: ({ row }) => {
         const m = row.original;
         return (
