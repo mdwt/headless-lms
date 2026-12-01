@@ -104,7 +104,7 @@ export const spaceListItemSchema = spaceSchema
       .int()
       .min(0)
       .describe(
-        'For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted',
+        'For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted',
       ),
     standing: spaceMemberStatusSchema
       .nullable()

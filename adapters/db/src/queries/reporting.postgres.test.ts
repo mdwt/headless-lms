@@ -3,6 +3,7 @@ import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { communityAnalyticsSchema, overviewSchema } from "@headless-lms/core/schemas";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
+import { orgRoleSet } from "@headless-lms/core/organizations";
 import { genId } from "@headless-lms/core/shared/id";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import { runMigrations } from "../migrate.js";
@@ -153,7 +154,7 @@ describe.skipIf(!url)("reporting queries on Postgres", () => {
   beforeAll(async () => {
     await runMigrations(url!);
     pool = new pg.Pool({ connectionString: url });
-    queries = new DrizzleReportingQueries(drizzle(pool));
+    queries = new DrizzleReportingQueries(drizzle(pool), { roles: orgRoleSet() });
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
     for (const id of [org, elsewhere, quiet]) {

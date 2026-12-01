@@ -2,9 +2,21 @@ import { sql } from "drizzle-orm";
 import type { ReportingQueries } from "@headless-lms/core/reporting";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
+import type { OrgRoleSet } from "@headless-lms/core/organizations";
 import type { CommunityAnalytics, Overview } from "@headless-lms/core/types";
-import { grantIsActive, grantOpens, grantStatus, holdsActiveGrant, openItems } from "./access.js";
+import {
+  communityMember,
+  grantIsActive,
+  grantOpens,
+  grantStatus,
+  holdsActiveGrant,
+  openItems,
+} from "./access.js";
 import type { QueryDb } from "./db.js";
+
+export interface ReportingQueryPorts {
+  roles: OrgRoleSet;
+}
 
 type OverviewRecord = {
   published_courses: number;
@@ -26,7 +38,10 @@ type CommunityAnalyticsRecord = {
 };
 
 export class DrizzleReportingQueries implements ReportingQueries {
-  constructor(private readonly db: QueryDb) {}
+  constructor(
+    private readonly db: QueryDb,
+    private readonly ports: ReportingQueryPorts,
+  ) {}
 
   async getOverview(scope: QueryScope): Promise<Overview> {
     const orgId = sql`${scope.orgId}`;
@@ -112,9 +127,9 @@ export class DrizzleReportingQueries implements ReportingQueries {
           where found.org_id = ${orgId} and found.id = ${community}
         ) as found,
         (
-          select count(distinct oi.org_user_id)::int
-          from ${openItems(orgId)} oi
-          where oi.content_id = ${community}
+          select count(*)::int from org_users ou
+          where ou.org_id = ${orgId}
+            and ${communityMember(this.ports.roles.defaults, orgId, sql`ou.id`, community)}
         ) as member_count,
         (select count(*)::int from author) as active_members,
         (

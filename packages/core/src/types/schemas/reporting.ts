@@ -22,7 +22,7 @@ export const communityAnalyticsSchema = z
   .object({
     communityId: idSchema,
     memberCount: count().describe(
-      'People an active grant opens the community to now, through a grant to it or to a bundle that holds it. Each person counts once. Someone who reads the community through a role and holds no grant is not counted.',
+      'The members of the community, as `listCommunityMembers` counts them: the people an active grant opens the published community to, directly or through a bundle, and the people who hold `communities:read` on it. Each person counts once.',
     ),
     activeMembers: count().describe(
       'People who wrote a post, a comment or a chat message in the community in the last 30 days, whatever its status now. Each person counts once.',

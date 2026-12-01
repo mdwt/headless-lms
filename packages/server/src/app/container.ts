@@ -742,7 +742,7 @@ export async function buildContainer(
     ),
     progress: guardQueries<ProgressQueries>(new DrizzleProgressQueries(db), progressQueryAccess),
     reporting: guardQueries<ReportingQueries>(
-      new DrizzleReportingQueries(db),
+      new DrizzleReportingQueries(db, { roles: orgRoleSet(options?.roles) }),
       reportingQueryAccess,
     ),
   };

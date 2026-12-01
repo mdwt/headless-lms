@@ -11,9 +11,9 @@ import type {
   SubscriptionState,
 } from "@headless-lms/core/types";
 import {
+  communityMember,
   communityMemberWith,
   holdsCommunityGrant,
-  openItems,
   opensEverySpace,
   opensEverySpaceWith,
   opensSpaceWith,
@@ -154,9 +154,10 @@ async function readSpaces(
       select ${opensSpaceWith(standing, org, viewer, sql`s.id`)} as opens
     ) access on true
     left join lateral (
-      select count(distinct a.org_user_id)::int as total
-      from ${openItems(org)} a
-      where a.content_id = community.id and community.published
+      select count(*)::int as total
+      from org_users ou
+      where ou.org_id = community.org_id
+        and ${communityMember(defaults, org, sql`ou.id`, sql`community.id`)}
     ) members on true
     left join lateral (
       select count(*)::int as total

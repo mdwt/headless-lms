@@ -15,6 +15,7 @@ import type { CommunityMembersQuery, SpaceMembersQuery } from "@headless-lms/cor
 import { runMigrations } from "../migrate.js";
 import { DrizzleContentQueries } from "./content.js";
 import { DrizzleEntitlementsQueries } from "./entitlements.js";
+import { DrizzleReportingQueries } from "./reporting.js";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -532,25 +533,54 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
   });
 
   describe("the member count of a community", () => {
-    it("counts the people listCommunityMembers lists, in a published and in a draft community", async () => {
-      const content = new DrizzleContentQueries(drizzle(pool), {
+    const content = () =>
+      new DrizzleContentQueries(drizzle(pool), {
         roles: orgRoleSet(),
         fileUrls,
         links: { sign: async (key) => key },
       });
-      const communityScope = {
-        orgId: org,
-        viewerId: people.sarah,
-        reads: everywhere,
-        moderates: everywhere,
-      };
+    const communityScope = {
+      orgId: org,
+      viewerId: people.sarah,
+      reads: everywhere,
+      moderates: everywhere,
+    };
 
+    it("counts the people listCommunityMembers lists, in a published and in a draft community", async () => {
       for (const id of [cohort, draft]) {
-        const detail = await content.getCommunity(id, communityScope);
+        const detail = await content().getCommunity(id, communityScope);
         expect(detail.memberCount).toBe((await members({}, staff, id)).total);
       }
-      expect((await content.getCommunity(cohort, communityScope)).memberCount).toBe(9);
-      expect((await content.getCommunity(draft, communityScope)).memberCount).toBe(1);
+      expect((await content().getCommunity(cohort, communityScope)).memberCount).toBe(9);
+      expect((await content().getCommunity(draft, communityScope)).memberCount).toBe(1);
+    });
+
+    it("gives the community analytics the same count", async () => {
+      const reporting = new DrizzleReportingQueries(drizzle(pool), { roles: orgRoleSet() });
+
+      for (const id of [cohort, draft]) {
+        const analytics = await reporting.getCommunityAnalytics(id, {
+          orgId: org,
+          viewerId: people.sarah,
+        });
+        expect(analytics.memberCount).toBe((await members({}, staff, id)).total);
+      }
+    });
+
+    it("gives a space open to every member the community's count", async () => {
+      const welcome = await content().getSpace(cohort, spaces.open, {
+        ...communityScope,
+        linked: {
+          course: everywhere,
+          download: everywhere,
+          community: everywhere,
+          event: everywhere,
+        },
+      });
+
+      expect(welcome.accessRule).toBe("all_members");
+      expect(welcome.memberCount).toBe((await members({}, staff, cohort)).total);
+      expect(welcome.memberCount).toBe(9);
     });
   });
 
