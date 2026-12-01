@@ -26,6 +26,15 @@ export interface AssetLinks {
   sign(key: string, saveAs?: string): Promise<string>;
 }
 
+const EXTENSION = /\.[A-Za-z0-9]{1,10}$/;
+
+export function savedName(key: string, name: string): string {
+  const extension = EXTENSION.exec(key)?.[0];
+  return extension && !name.toLowerCase().endsWith(extension.toLowerCase())
+    ? `${name}${extension}`
+    : name;
+}
+
 export function createAssetLinks(
   storage: Pick<ObjectStorage, 'presignDownload'>,
   expiresInSeconds: number,
@@ -35,7 +44,7 @@ export function createAssetLinks(
       storage.presignDownload({
         key,
         expiresInSeconds,
-        ...(saveAs === undefined ? {} : { downloadFilename: saveAs }),
+        ...(saveAs === undefined ? {} : { downloadFilename: savedName(key, saveAs) }),
       }),
   };
 }
