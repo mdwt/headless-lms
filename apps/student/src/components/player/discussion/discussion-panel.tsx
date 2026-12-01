@@ -59,7 +59,6 @@ export function DiscussionPanel({
 
   const config = panel.config;
   const nodes = groupComments(panel.comments);
-  const count = nodes.reduce((n, node) => n + 1 + node.replies.length, 0);
   const open = canPost(config);
 
   return (
@@ -68,7 +67,11 @@ export function DiscussionPanel({
         <h2 className="flex items-center gap-2 text-[15px] font-semibold text-ink">
           <MessageCircle className="size-4 text-ink-3" />
           Discussion
-          {count > 0 && <span className="font-normal text-ink-3 tabular-nums">{count}</span>}
+          {panel.total > 0 && (
+            <span className="font-normal text-ink-3 tabular-nums">
+              {panel.total} {panel.total === 1 ? "thread" : "threads"}
+            </span>
+          )}
         </h2>
 
         {open ? (

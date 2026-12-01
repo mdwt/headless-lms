@@ -169,6 +169,20 @@ describe("commentsReducer", () => {
     expect(confirmed.comments.map((c) => c.id)).toEqual(["cmt_9"]);
   });
 
+  it("counts a posted top-level comment in the total and a reply not", () => {
+    const loaded = commentsReducer(initialCommentsState, {
+      kind: "loaded",
+      view: pageOf([comment({ id: "first" })], { total: 1 }),
+    });
+    const posted = commentsReducer(loaded, { kind: "inserted", comment: mine({ id: "top" }) });
+    expect(posted.total).toBe(2);
+    const replied = commentsReducer(posted, {
+      kind: "inserted",
+      comment: mine({ id: "reply", parentId: "first" }),
+    });
+    expect(replied.total).toBe(2);
+  });
+
   it("replaces the comments with the pages read again after a removal", () => {
     const loaded = commentsReducer(initialCommentsState, {
       kind: "loaded",

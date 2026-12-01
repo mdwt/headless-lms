@@ -74,7 +74,12 @@ export function commentsReducer(
         error: action.message,
       };
     case "inserted":
-      return { ...state, comments: [...state.comments, action.comment], error: null };
+      return {
+        ...state,
+        comments: [...state.comments, action.comment],
+        total: action.comment.parentId === null ? state.total + 1 : state.total,
+        error: null,
+      };
     case "replaced":
       return { ...state, comments: mapOne(state.comments, action.id, () => action.comment) };
     case "reloaded": {
