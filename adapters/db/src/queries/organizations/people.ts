@@ -11,11 +11,11 @@ import type {
   PersonListItem,
 } from "@headless-lms/core/types";
 import { contains } from "../../sql/contains.js";
-import { holdsActiveGrant, openItems } from "../access.js";
+import { activeGrantHolders, openItems } from "../access.js";
 import { contentTitleOf } from "../content-title.js";
 import type { QueryDb } from "../db.js";
 import { pagedSelect, toPage, type Counted, type PageRequest } from "../page.js";
-import { courseProgressOf } from "../progress/sql.js";
+import { activityIsPublished, courseProgressPercent } from "../progress/sql.js";
 import {
   defaultRoleCte,
   holdsTeamRole,
@@ -60,14 +60,31 @@ const lastActive: Figure = (orgId, people) => sql`(
 )`;
 
 const avgProgress: Figure = (orgId, people) => sql`(
-  select held.org_user_id, round(avg(course_progress.progress))::int as value
+  select held.org_user_id,
+    round(avg(${courseProgressPercent(sql`coalesce(done.completed, 0)`, sql`coalesce(lesson.total, 0)`)}))::int as value
   from (
     select distinct ca.org_user_id, ca.content_id as course_id
     from ${openItems(sql`${orgId}`)} ca
     join courses c on c.org_id = ca.org_id and c.id = ca.content_id
     where ca.org_user_id in (select id from ${people})
   ) held
-  cross join lateral ${courseProgressOf(sql`${orgId}`, sql`held.org_user_id`, sql`held.course_id`)} course_progress
+  left join (
+    select a.course_id, count(*)::int as total
+    from activities a
+    where a.org_id = ${orgId} and ${activityIsPublished(sql`a`)}
+    group by a.course_id
+  ) lesson on lesson.course_id = held.course_id
+  left join (
+    select pr.org_user_id, a.course_id, count(*)::int as completed
+    from progress_records pr
+    join activities a on a.org_id = pr.org_id and a.id = pr.target_id
+    where pr.org_id = ${orgId}
+      and pr.target_type = 'activity'
+      and pr.completed_at is not null
+      and ${activityIsPublished(sql`a`)}
+      and pr.org_user_id in (select id from ${people})
+    group by pr.org_user_id, a.course_id
+  ) done on done.org_user_id = held.org_user_id and done.course_id = held.course_id
   group by held.org_user_id
 )`;
 
@@ -142,7 +159,7 @@ function conditionsOf(ports: OrganizationsQueryPorts, orgId: string, filter: Peo
   }
   if (filter.withoutAccessTo) {
     conditions.push(
-      sql`not ${holdsActiveGrant(sql`${orgId}`, sql`p.id`, sql`${filter.withoutAccessTo}`)}`,
+      sql`p.id not in ${activeGrantHolders(sql`${orgId}`, sql`${filter.withoutAccessTo}`)}`,
     );
   }
   return conditions;

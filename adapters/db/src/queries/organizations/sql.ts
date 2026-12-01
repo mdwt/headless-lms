@@ -108,7 +108,16 @@ export function holdsTeamRole(
   orgRoleKey: SQL,
 ): SQL {
   return sql`(
-    coalesce((select tr_org.team from ${resolvedRole(defaults, orgId, orgRoleKey)} tr_org), false)
+    ${orgRoleKey} in (
+      select tr_key.key
+      from (
+        select tr_default.key from ${defaultRoles(defaults, sql`tr_default`)}
+        union
+        select tr_stored.key from org_roles tr_stored where tr_stored.org_id = ${orgId}
+      ) tr_key
+      cross join lateral ${resolvedRole(defaults, orgId, sql`tr_key.key`)} tr_org
+      where tr_org.team
+    )
     or exists (
       select 1
       from role_assignments tr_held
