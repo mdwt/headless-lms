@@ -159,7 +159,7 @@ async function readActivities(
       files: await Promise.all(
         row.files.map(async ({ key, ...file }) => ({
           ...file,
-          url: await ports.links.sign(key),
+          url: await ports.links.sign(key, file.filename),
         })),
       ),
     })),

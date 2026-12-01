@@ -666,7 +666,7 @@ describe.skipIf(!url)("content queries on Postgres", () => {
           {
             assetId: files.video,
             seq: 0,
-            url: `https://signed.test/${org}/${files.video}`,
+            url: `https://signed.test/${org}/${files.video}?as=hello.mp4`,
             filename: "hello.mp4",
             contentType: "video/mp4",
             size: 5000,
@@ -675,7 +675,7 @@ describe.skipIf(!url)("content queries on Postgres", () => {
           {
             assetId: files.slides,
             seq: 1,
-            url: `https://signed.test/${org}/${files.slides}`,
+            url: `https://signed.test/${org}/${files.slides}?as=hello.pdf`,
             filename: "hello.pdf",
             contentType: "application/pdf",
             size: 300,

@@ -227,7 +227,11 @@ export const activityFileSchema = z
       .number()
       .int()
       .describe('The position of the file among the files of the activity, from 0.'),
-    url: z.string().describe('A signed link to the file. It expires; read the activity again.'),
+    url: z
+      .string()
+      .describe(
+        'A signed link to the file that saves it under `filename` when opened directly; images, video and audio still play inline. It expires; read the activity again.',
+      ),
     filename: z.string().describe('The name the file was uploaded with.'),
     contentType: z.string().describe('The media type stored with the file, such as `video/mp4`.'),
     size: z.number().int().min(0).describe('In bytes.'),

@@ -19014,7 +19014,7 @@ export type ListActivitiesResponses = {
        */
       seq: number;
       /**
-       * A signed link to the file. It expires; read the activity again.
+       * A signed link to the file that saves it under `filename` when opened directly; images, video and audio still play inline. It expires; read the activity again.
        */
       url: string;
       /**
@@ -19229,7 +19229,7 @@ export type GetActivityResponses = {
        */
       seq: number;
       /**
-       * A signed link to the file. It expires; read the activity again.
+       * A signed link to the file that saves it under `filename` when opened directly; images, video and audio still play inline. It expires; read the activity again.
        */
       url: string;
       /**

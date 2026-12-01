@@ -44324,7 +44324,7 @@
                             },
                             "url": {
                               "type": "string",
-                              "description": "A signed link to the file. It expires; read the activity again."
+                              "description": "A signed link to the file that saves it under `filename` when opened directly; images, video and audio still play inline. It expires; read the activity again."
                             },
                             "filename": {
                               "type": "string",
@@ -44610,7 +44610,7 @@
                           },
                           "url": {
                             "type": "string",
-                            "description": "A signed link to the file. It expires; read the activity again."
+                            "description": "A signed link to the file that saves it under `filename` when opened directly; images, video and audio still play inline. It expires; read the activity again."
                           },
                           "filename": {
                             "type": "string",
