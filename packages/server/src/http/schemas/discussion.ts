@@ -52,7 +52,6 @@ export const SetMute = z.discriminatedUnion('state', [Muted, Unsubscribed]);
 export const CommentView = commentViewSchema;
 export type CommentView = z.infer<typeof CommentView>;
 
-
 /** A course's comment settings. Stored under the course, carried on the course
  *  payload as `settings.comments`. */
 export const CommentSettings = z.object({

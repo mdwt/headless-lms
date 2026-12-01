@@ -5,9 +5,7 @@ import { inviteState } from "./invite-state";
 describe("inviteState", () => {
   it("is active for an active person, with or without a pending role-change invite", () => {
     expect(inviteState({ status: "active", invitedAt: null })).toBe("active");
-    expect(inviteState({ status: "active", invitedAt: "2026-11-01T09:00:00.000Z" })).toBe(
-      "active",
-    );
+    expect(inviteState({ status: "active", invitedAt: "2026-11-01T09:00:00.000Z" })).toBe("active");
   });
 
   it("is invited while an invited person's invite is pending", () => {

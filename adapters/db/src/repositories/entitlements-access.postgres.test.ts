@@ -360,9 +360,15 @@ describe.skipIf(!url)("access resolution on Postgres", () => {
     await insert(people.james, "requested");
     await insert(people.oliver, "requested");
     await expect(service.countActiveSpaceMembers(org, space)).resolves.toBe(1);
-    await expect(service.canOpenSpace(items.community, space, member(people.sarah))).resolves.toBe(true);
-    await expect(service.canOpenSpace(items.community, space, member(people.grace))).resolves.toBe(false);
-    await expect(service.canOpenSpace(items.community, space, member(people.oliver))).resolves.toBe(false);
+    await expect(service.canOpenSpace(items.community, space, member(people.sarah))).resolves.toBe(
+      true,
+    );
+    await expect(service.canOpenSpace(items.community, space, member(people.grace))).resolves.toBe(
+      false,
+    );
+    await expect(service.canOpenSpace(items.community, space, member(people.oliver))).resolves.toBe(
+      false,
+    );
   });
 
   it("gives the last place in a capped space to one of two concurrent approvals", async () => {

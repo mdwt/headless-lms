@@ -1,14 +1,4 @@
-import {
-  and,
-  arrayOverlaps,
-  eq,
-  inArray,
-  isNotNull,
-  isNull,
-  or,
-  sql,
-  type SQL,
-} from "drizzle-orm";
+import { and, arrayOverlaps, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { NewDelivery, NewNotification } from "@headless-lms/core/automations";
 import type {
   Delivery,

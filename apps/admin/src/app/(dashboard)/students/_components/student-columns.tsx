@@ -105,7 +105,9 @@ export function studentColumns({
               </DropdownMenuItem>
             ) : null}
             {onInvite && inviteState(row.original) === "not_invited" && row.original.email ? (
-              <DropdownMenuItem onClick={() => onInvite(row.original)}>Send invite</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => onInvite(row.original)}>
+                Send invite
+              </DropdownMenuItem>
             ) : null}
             {onRemove ? (
               <>

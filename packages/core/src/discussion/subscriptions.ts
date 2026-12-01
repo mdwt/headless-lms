@@ -127,7 +127,9 @@ export class SubscriptionServiceImpl implements SubscriptionService {
     if (itemIds.length === 0) {
       return {};
     }
-    const rows = await this.repo.subscriptionsForViewer(orgId, orgUserId, itemType, [...new Set(itemIds)]);
+    const rows = await this.repo.subscriptionsForViewer(orgId, orgUserId, itemType, [
+      ...new Set(itemIds),
+    ]);
     return Object.fromEntries(
       rows.flatMap((row) => {
         const view = activeSubscription(row, at);

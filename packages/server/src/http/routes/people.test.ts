@@ -233,15 +233,12 @@ describe('people routes', () => {
     'team=maybe',
     'pageSize=500',
     'status=',
-  ])(
-    'answers 400 to %s',
-    async (query) => {
-      const res = await app.inject({ method: 'GET', url: `${PEOPLE}?${query}` });
+  ])('answers 400 to %s', async (query) => {
+    const res = await app.inject({ method: 'GET', url: `${PEOPLE}?${query}` });
 
-      expect(res.statusCode).toBe(400);
-      expect(calls).toEqual([]);
-    },
-  );
+    expect(res.statusCode).toBe(400);
+    expect(calls).toEqual([]);
+  });
 
   it('opens one person, and answers 404 for an unknown id', async () => {
     const found = await app.inject({ method: 'GET', url: `${PEOPLE}/ou_james` });
