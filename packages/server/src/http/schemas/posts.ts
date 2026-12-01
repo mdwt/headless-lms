@@ -115,7 +115,7 @@ export const CreatePost = z
     coverAssetId: idSchema
       .nullable()
       .describe(
-        'A finalized image the caller uploaded through `requestMemberUpload`, or null for no cover.',
+        'A ready image the caller uploaded through `requestUpload` with `source: member`, or null for no cover.',
       ),
     mode: z
       .enum(['draft', 'submit', 'schedule'])
@@ -141,7 +141,7 @@ export const UpdatePost = z
       .nullable()
       .optional()
       .describe(
-        'A finalized image the caller uploaded through `requestMemberUpload`, or null to remove the cover.',
+        'A ready image the caller uploaded through `requestUpload` with `source: member`, or null to remove the cover.',
       ),
   })
   .strict()

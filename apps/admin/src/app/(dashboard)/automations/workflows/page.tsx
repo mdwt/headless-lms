@@ -21,10 +21,7 @@ export default async function WorkflowsPage({
 
   await requirePermission("automations:read");
 
-  const dataPromise = Promise.all([
-    serverApi.listAutomations("workflow"),
-    serverApi.automationTriggers(),
-  ]);
+  const dataPromise = Promise.all([serverApi.listAutomations(), serverApi.automationTriggers()]);
   const [all, triggers] = await dataPromise;
   const { rows, total } = shapeAutomationsList(all, params);
 

@@ -66,7 +66,6 @@ function fakeRepo(over?: Partial<ConnectionsRepository>): ConnectionsRepository 
     insert: vi.fn().mockImplementation((_org, c) => Promise.resolve(c)),
     findById: vi.fn().mockResolvedValue(SAMPLE),
     findByIntegration: vi.fn().mockResolvedValue(null),
-    list: vi.fn().mockResolvedValue([SAMPLE]),
     update: vi.fn().mockResolvedValue(SAMPLE),
     delete: vi.fn().mockResolvedValue(true),
     ...over,
@@ -392,8 +391,6 @@ describe('IntegrationsService permissions', () => {
     await expect(svc.reconnect('con_1', { apiKey: 'x' }, nobody)).rejects.toThrow(ForbiddenError);
     await expect(svc.configure('con_1', { active: false }, nobody)).rejects.toThrow(ForbiddenError);
     await expect(svc.disconnect('con_1', nobody)).rejects.toThrow(ForbiddenError);
-    await expect(svc.list(nobody)).rejects.toThrow(ForbiddenError);
-    await expect(svc.get('con_1', nobody)).rejects.toThrow(ForbiddenError);
     await expect(svc.invoke('con_1', 'x', {}, nobody)).rejects.toThrow(ForbiddenError);
     expect(repo.findById).not.toHaveBeenCalled();
   });
@@ -408,7 +405,6 @@ describe('IntegrationsService permissions', () => {
     await expect(
       svc.connect({ integrationId: 'stripe', secrets: { apiKey: 'x' } }, james),
     ).rejects.toThrow(ForbiddenError);
-    await expect(svc.list(james)).rejects.toThrow(ForbiddenError);
     await expect(svc.invoke('con_1', 'x', {}, james)).rejects.toThrow(ForbiddenError);
     expect(repo.findById).not.toHaveBeenCalled();
   });

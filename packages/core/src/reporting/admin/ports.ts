@@ -2,38 +2,15 @@
 import type { Actor, EffectivePermissions } from '../../shared/actor.js';
 import type { OrganizationService } from '../../organizations/index.js';
 import type {
-  CommunityAnalytics,
   CommunityMember,
   CommunityMembersQuery,
-  CourseAnalytics,
-  CourseEnrollmentPoint,
-  CourseLearnerRow,
-  CourseLearnersPage,
-  CourseLearnersQuery,
-  EnrollmentPoint,
-  EventAnalytics,
-  EventAttendee,
-  EventAttendeeRow,
-  OverviewStats,
   Page,
   SpaceRosterPage,
   SpaceRosterQuery,
   SpaceRosterRow,
-  StudentAnalytics,
 } from './model.js';
 
 export interface AdminReportService {
-  overview(actor: Actor): Promise<OverviewStats>;
-  enrollments(days: number, actor: Actor): Promise<EnrollmentPoint[]>;
-  courseAnalytics(courseId: string, actor: Actor): Promise<CourseAnalytics>;
-  courseEnrollments(courseId: string, days: number, actor: Actor): Promise<CourseEnrollmentPoint[]>;
-  courseLearners(
-    courseId: string,
-    query: CourseLearnersQuery,
-    actor: Actor,
-  ): Promise<CourseLearnersPage>;
-  studentAnalytics(id: string, actor: Actor): Promise<StudentAnalytics>;
-  communityAnalytics(communityId: string, actor: Actor): Promise<CommunityAnalytics>;
   communityMembers(
     communityId: string,
     query: CommunityMembersQuery,
@@ -45,12 +22,6 @@ export interface AdminReportService {
     query: SpaceRosterQuery,
     actor: Actor,
   ): Promise<SpaceRosterPage>;
-  eventAttendees(
-    eventId: string,
-    query: { page: number; pageSize: number },
-    actor: Actor,
-  ): Promise<Page<EventAttendee>>;
-  eventAnalytics(eventId: string, actor: Actor): Promise<EventAnalytics>;
 }
 
 export interface PermissionsReader {
@@ -67,21 +38,6 @@ export interface SpaceOpenersReader {
 }
 
 export interface AdminReportRepository {
-  overview(orgId: string): Promise<OverviewStats>;
-  enrollments(orgId: string, days: number): Promise<EnrollmentPoint[]>;
-  courseAnalytics(orgId: string, courseId: string): Promise<CourseAnalytics | null>;
-  courseEnrollments(
-    orgId: string,
-    courseId: string,
-    days: number,
-  ): Promise<CourseEnrollmentPoint[] | null>;
-  courseLearners(
-    orgId: string,
-    courseId: string,
-    query: CourseLearnersQuery & { people?: string[] },
-  ): Promise<CourseLearnersPage<CourseLearnerRow> | null>;
-  studentAnalytics(orgId: string, id: string): Promise<StudentAnalytics | null>;
-  communityAnalytics(orgId: string, communityId: string): Promise<CommunityAnalytics | null>;
   communityMembers(
     orgId: string,
     communityId: string,
@@ -93,14 +49,4 @@ export interface AdminReportRepository {
     spaceId: string,
     query: SpaceRosterQuery & { excluding: string[]; people?: string[] },
   ): Promise<SpaceRosterPage<SpaceRosterRow> | null>;
-  eventAttendees(
-    orgId: string,
-    eventId: string,
-    page: { page: number; pageSize: number },
-  ): Promise<Page<EventAttendeeRow>>;
-  eventAnalytics(
-    orgId: string,
-    eventId: string,
-    startsAt: Date,
-  ): Promise<Omit<EventAnalytics, 'capacity'>>;
 }

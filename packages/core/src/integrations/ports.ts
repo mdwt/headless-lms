@@ -40,8 +40,6 @@ export interface IntegrationsService {
   configure(id: string, input: ConfigureInput, actor: Actor): Promise<Connection>;
   /** Remove a connection and destroy its credential. */
   disconnect(id: string, actor: Actor): Promise<void>;
-  list(actor: Actor): Promise<Connection[]>;
-  get(id: string, actor: Actor): Promise<Connection>;
   /** The connection consumers (billing, automations) resolve an integration by id. */
   getByIntegration(orgId: string, integrationId: string): Promise<Connection | null>;
   /** Invoke one of a connection's actions with its credential revealed at point
@@ -59,7 +57,6 @@ export interface ConnectionsRepository {
   insert(orgId: string, connection: Connection): Promise<Connection>;
   findById(orgId: string, id: string): Promise<Connection | null>;
   findByIntegration(orgId: string, integrationId: string): Promise<Connection | null>;
-  list(orgId: string): Promise<Connection[]>;
   update(
     orgId: string,
     id: string,

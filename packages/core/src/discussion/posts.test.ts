@@ -414,8 +414,8 @@ function harness(options?: {
     repo: discussion,
     access: outsideTx('access', access),
     content: {
-      async getSpace(spaceId) {
-        return current.find((item) => item.id === spaceId) ?? null;
+      async lookupSpace(orgId, spaceId) {
+        return current.find((item) => item.orgId === orgId && item.id === spaceId) ?? null;
       },
     },
     authors,

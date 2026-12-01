@@ -1,12 +1,7 @@
 // HTTP routes for the dashboard (overview) context.
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
-import {
-  EnrollmentSeries,
-  EnrollmentSeriesQuery,
-  OverviewStats,
-  refusals,
-} from '../schemas/index.js';
+import { Overview, refusals } from '../schemas/index.js';
 import type { Container } from '../../app/container.js';
 import { resolveActor } from '../scope.js';
 
@@ -20,31 +15,12 @@ export async function dashboardRoutes(app: FastifyInstance, container: Container
     schema: {
       operationId: 'getOverview',
       tags: ['Reporting'],
-      summary: 'Back-office overview stats',
-      description: 'Requires `analytics:read`.',
-      response: { 200: OverviewStats, ...refusals(403) },
+      summary: "The organization's overview figures",
+      description:
+        'Requires `analytics:read` on the organization; 403 without it. Returns five counts over the whole organization: published courses, draft courses, people an active grant opens at least one content item to, active grants that expire within the next 14 days, and published events that have not ended. There is no filter and no sort.',
+      response: { 200: Overview, ...refusals(403) },
     },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return container.reporting.admin.overview(actor);
-    },
-  });
-
-  r.route({
-    method: 'GET',
-    url: '/api/overview/enrollments',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'getEnrollmentSeries',
-      tags: ['Reporting'],
-      summary: 'Enrollments granted per day over a trailing window',
-      description: 'Requires `analytics:read`.',
-      querystring: EnrollmentSeriesQuery,
-      response: { 200: EnrollmentSeries, ...refusals(403) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return container.reporting.admin.enrollments(req.query.days, actor);
-    },
+    handler: async (req) =>
+      container.queries.reporting.getOverview(await resolveActor(container, req)),
   });
 }

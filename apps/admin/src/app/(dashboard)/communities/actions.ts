@@ -56,9 +56,7 @@ export async function setCommunityPublishedAction(
   communityId: string,
   status: CommunityStatus,
 ): Promise<void> {
-  const headers = await authHeaders();
-  if (status === "published") await Communities.publishCommunity({ communityId }, headers);
-  else await Communities.unpublishCommunity({ communityId }, headers);
+  await Communities.updateCommunity({ communityId, status }, await authHeaders());
   revalidateCommunity();
 }
 
@@ -77,8 +75,8 @@ export async function patchDmSettingsAction(
   communityId: string,
   patch: Partial<DmSettings>,
 ): Promise<DmSettings> {
-  const community = await Communities.patchCommunitySettings(
-    { communityId, ...patch },
+  const community = await Communities.updateCommunity(
+    { communityId, settings: patch },
     await authHeaders(),
   );
   revalidateCommunity();
@@ -89,8 +87,8 @@ export async function patchDigestScheduleAction(
   communityId: string,
   digest: DigestSchedule | null,
 ): Promise<DigestSchedule | null> {
-  const community = await Communities.patchCommunitySettings(
-    { communityId, digest },
+  const community = await Communities.updateCommunity(
+    { communityId, settings: { digest } },
     await authHeaders(),
   );
   revalidateCommunity();

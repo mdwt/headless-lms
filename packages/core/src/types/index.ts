@@ -17,3 +17,4 @@ export * from './automations.js';
 export * from './discussion.js';
 export * from './notifications.js';
 export * from './apps.js';
+export * from './reporting.js';

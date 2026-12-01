@@ -2,7 +2,9 @@
 import {
   createDb,
   type DatabasePoolOptions,
+  DrizzleAssetsQueries,
   DrizzleAssetsRepository,
+  DrizzleAutomationsQueries,
   DrizzleAutomationsRepository,
   DrizzleConnectionsRepository,
   DrizzleContentRepository,
@@ -11,10 +13,14 @@ import {
   DrizzleDiscussionRepository,
   DrizzleEntitlementsRepository,
   DrizzleFlagsQueries,
+  DrizzleIdentityQueries,
   DrizzleIdentityRepository,
+  DrizzleIntegrationsQueries,
   DrizzleMemberRepository,
   DrizzleOrganizationsQueries,
   DrizzleChatsQueries,
+  DrizzleContentQueries,
+  DrizzleEntitlementsQueries,
   DrizzleOrganizationsRepository,
   DrizzleOutboxAppender,
   DrizzleOutboxStore,
@@ -22,6 +28,8 @@ import {
   DrizzleProgressRepository,
   DrizzleUnitOfWork,
   DrizzleCommentsQueries,
+  DrizzleProgressQueries,
+  DrizzleReportingQueries,
 } from '@headless-lms/adapter-db';
 import { InMemoryEventBus } from '@headless-lms/adapter-defaults/events';
 import {
@@ -47,13 +55,22 @@ import {
   ContentItemTitles,
   ContentService,
   contentJobs,
+  contentQueryAccess,
+  type ContentQueries,
 } from '@headless-lms/core/content';
 import {
   EntitlementsServiceImpl,
   entitlementsJobs,
+  entitlementsQueryAccess,
   entitlementsRecurringJobs,
+  type EntitlementsQueries,
 } from '@headless-lms/core/entitlements';
-import { ProgressServiceImpl } from '@headless-lms/core/progress';
+import {
+  ProgressServiceImpl,
+  progressQueryAccess,
+  type ProgressQueries,
+} from '@headless-lms/core/progress';
+import { reportingQueryAccess, type ReportingQueries } from '@headless-lms/core/reporting';
 import {
   type ChatHub,
   type ChatHubOptions,
@@ -81,6 +98,8 @@ import {
   DevicesServiceImpl,
   IdentityServiceImpl,
   NotificationSettingsServiceImpl,
+  identityQueryAccess,
+  type IdentityQueries,
   type SessionAdmin,
 } from '@headless-lms/core/identity';
 import {
@@ -99,11 +118,18 @@ import {
 import {
   AssetsServiceImpl,
   assetsJobs,
+  assetsQueryAccess,
   assetsRecurringJobs,
+  createAssetLinks,
   createFileUrls,
   createAssetLinks,
+  type AssetsQueries,
 } from '@headless-lms/core/assets';
-import { IntegrationsServiceImpl } from '@headless-lms/core/integrations';
+import {
+  IntegrationsServiceImpl,
+  integrationsQueryAccess,
+  type IntegrationsQueries,
+} from '@headless-lms/core/integrations';
 import {
   AutomationsServiceImpl,
   DEFAULT_COMMUNITY_CATEGORIES,
@@ -114,7 +140,9 @@ import {
   NotificationsServiceImpl,
   RECIPIENT_RULES,
   SchedulerChatDebounce,
+  automationsQueryAccess,
   notificationJobs,
+  type AutomationsQueries,
   type NotificationCategories,
 } from '@headless-lms/core/automations';
 import { buildNotificationRegistries, configuredPushSender } from './notification-channels.js';
@@ -286,11 +314,19 @@ export interface Container {
   devices: DevicesServiceImpl;
   notificationList: NotificationsServiceImpl;
   queries: {
+    assets: GuardedQueries<AssetsQueries>;
+    automations: GuardedQueries<AutomationsQueries>;
+    identity: GuardedQueries<IdentityQueries>;
+    integrations: GuardedQueries<IntegrationsQueries>;
     organizations: GuardedQueries<OrganizationsQueries>;
     posts: GuardedQueries<PostsQueries>;
     flags: GuardedQueries<FlagsQueries>;
     comments: GuardedQueries<CommentsQueries>;
     chats: GuardedQueries<ChatsQueries>;
+    content: GuardedQueries<ContentQueries>;
+    entitlements: GuardedQueries<EntitlementsQueries>;
+    progress: GuardedQueries<ProgressQueries>;
+    reporting: GuardedQueries<ReportingQueries>;
   };
   // Reporting read layer (composed cross-context reads; owns no domain rules).
   reporting: {
@@ -545,7 +581,6 @@ export async function buildContainer(
   const entitlements = new EntitlementsServiceImpl({
     repo: entitlementsRepo,
     content,
-    people: organizations,
     permissions: organizations,
     uow: entitlementsUow,
     logger: entitlementsLogger,
@@ -579,7 +614,6 @@ export async function buildContainer(
     outbox: new DrizzleOutboxAppender(tx, outboxLogger),
   }));
   const progress = new ProgressServiceImpl({
-    repo: new DrizzleProgressRepository(db, progressLogger),
     content,
     access: entitlements,
     system: organizations,
@@ -668,7 +702,24 @@ export async function buildContainer(
     content: new ContentItemTitles({ content, access: entitlements, organizations }),
   };
 
+  const assetLinks = createAssetLinks(storage, config.deliveryExpirySeconds);
   const queries: Container['queries'] = {
+    assets: guardQueries<AssetsQueries>(
+      new DrizzleAssetsQueries(db, { links: assetLinks }),
+      assetsQueryAccess,
+    ),
+    automations: guardQueries<AutomationsQueries>(
+      new DrizzleAutomationsQueries(db),
+      automationsQueryAccess,
+    ),
+    identity: guardQueries<IdentityQueries>(
+      new DrizzleIdentityQueries(db, { fileUrls }),
+      identityQueryAccess,
+    ),
+    integrations: guardQueries<IntegrationsQueries>(
+      new DrizzleIntegrationsQueries(db),
+      integrationsQueryAccess,
+    ),
     organizations: guardQueries<OrganizationsQueries>(
       new DrizzleOrganizationsQueries(db, { roles: orgRoleSet(options?.roles), fileUrls }),
       organizationsQueryAccess,
@@ -684,6 +735,8 @@ export async function buildContainer(
     ),
     flags: guardQueries<FlagsQueries>(
       new DrizzleFlagsQueries(db, {
+    content: guardQueries<ContentQueries>(
+      new DrizzleContentQueries(db, {
         roles: orgRoleSet(options?.roles),
         fileUrls,
         links: assetLinks,
@@ -695,6 +748,17 @@ export async function buildContainer(
       commentsQueryAccess,
     ),
     chats: guardQueries<ChatsQueries>(chatsQueries, chatsQueryAccess),
+      contentQueryAccess,
+    ),
+    entitlements: guardQueries<EntitlementsQueries>(
+      new DrizzleEntitlementsQueries(db, { fileUrls }),
+      entitlementsQueryAccess,
+    ),
+    progress: guardQueries<ProgressQueries>(new DrizzleProgressQueries(db), progressQueryAccess),
+    reporting: guardQueries<ReportingQueries>(
+      new DrizzleReportingQueries(db),
+      reportingQueryAccess,
+    ),
   };
 
   const reporting = {
@@ -703,23 +767,18 @@ export async function buildContainer(
       permissions: organizations,
       people: organizations,
       spaces: entitlements,
-      events: content,
-      fileUrls,
     }),
     member: new MemberReportServiceImpl({
       repo: new DrizzleMemberRepository(db, reportingLogger),
       content,
-      progress,
       fileUrls,
       access: entitlements,
       people: organizations,
       notifications: notificationList,
       titles: itemTitles,
-      subscriptions,
       notificationCategories,
       notificationSettings,
       channels: notificationRegistries.channels,
-      apps,
     }),
   };
 

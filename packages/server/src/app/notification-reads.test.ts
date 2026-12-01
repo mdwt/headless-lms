@@ -12,7 +12,7 @@ function deps(over: Partial<NotificationReadsDeps> = {}): NotificationReadsDeps 
   return {
     content: {
       findCommunity: reject,
-      getSpace: reject,
+      lookupSpace: reject,
       listCommunitiesById: reject,
       getActivity: reject,
       getModule: reject,
@@ -274,7 +274,7 @@ describe('notificationReads', () => {
         posts: { ...base.posts, publishedBetween },
         content: {
           ...base.content,
-          getSpace: async () =>
+          lookupSpace: async () =>
             ({ name: 'Announcements', communityId: 'cmy_1', capacity: null }) as never,
         },
         organizations: {

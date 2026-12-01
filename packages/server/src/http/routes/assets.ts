@@ -1,10 +1,11 @@
-// HTTP routes for the assets media library. Assets are stored under the org's
-// private prefix and served by signed storage URLs returned with each asset.
+// HTTP routes for uploaded files: the organization's media library and each
+// person's own uploads. Files are stored under the org's private prefix and
+// served by signed storage URLs returned with each asset.
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import {
-  Asset,
+  AssetDetail,
   AssetIdParam,
   AssetsPage,
   AssetsQuery,
@@ -18,6 +19,7 @@ import { resolveActor } from '../scope.js';
 export async function assetsRoutes(app: FastifyInstance, container: Container): Promise<void> {
   const r = app.withTypeProvider<ZodTypeProvider>();
   const assets = container.assets;
+  const queries = container.queries.assets;
   const tags = ['Assets'];
 
   r.route({
@@ -26,15 +28,16 @@ export async function assetsRoutes(app: FastifyInstance, container: Container): 
     schema: {
       operationId: 'requestUpload',
       tags,
-      summary: 'Register a library asset and get a presigned upload URL',
-      description: `Requires one of \`media:write\`, \`courses:write\`, \`downloads:write\`, \`communities:write\`. \`media:write\` uploads to the library; the write permission of a content item uploads for that item when \`contentId\` names it, and the asset records it. The asset stays pending until you upload the file and confirm it. 404 when \`contentId\` is not a content item of the organization.`,
+      summary: 'Register a file you are about to upload and get a presigned upload URL',
+      description:
+        'Registers a pending asset, emits `asset.created` and returns the asset as `getAsset` reads it, with the presigned request that stores its bytes. Send the file to `uploadUrl`, then confirm the asset. Who may upload what: a library file (`source` absent or `library`) needs `media:write`, or, when `contentId` names a course, download, community or event, the write permission of that item (`courses:write`, `downloads:write`, `communities:write`, `events:write`); 403 without one. A member upload (`source: member`) needs no permission: any active member of the organization registers a file of their own, of any type. A raster image (PNG, JPEG, GIF, WebP, AVIF) can be their profile photo, a post cover or a message attachment, and any upload can be shown in the body of their post. Only the uploader can confirm it or attach it. 400 when the body is invalid or `contentId` comes with `source: member`. 404 when `contentId` is not a content item of the organization.',
       body: RequestUpload,
-      response: { 201: UploadTicket, ...refusals(403, 404) },
+      response: { 201: UploadTicket, ...refusals(400, 403, 404) },
     },
     handler: async (req, reply) => {
       const actor = await resolveActor(container, req);
-      const ticket = await assets.requestUpload(req.body, actor);
-      return reply.code(201).send(ticket);
+      const { asset, ...upload } = await assets.requestUpload(req.body, actor);
+      return reply.code(201).send({ ...upload, asset: await queries.getAsset(asset.id, actor) });
     },
   });
 
@@ -44,14 +47,16 @@ export async function assetsRoutes(app: FastifyInstance, container: Container): 
     schema: {
       operationId: 'confirmAsset',
       tags,
-      summary: 'Confirm a library upload completed',
-      description: `Requires one of \`media:read\`, \`courses:write\`, \`downloads:write\`, \`communities:write\`. \`media:read\` reaches every file; the write permission of a content item reaches the files uploaded for it. Captures the stored size and content type: a pending library upload becomes ready; a ready one is returned unchanged. A member upload is finalized only by its uploader and is answered with 403.`,
+      summary: 'Confirm an upload completed',
+      description:
+        'Reads the stored size and content type, makes a pending asset `ready` and emits `asset.ready`. A ready asset is returned unchanged, and so is a pending one whose file has not arrived yet. Returns the asset as `getAsset` reads it afterwards. Who may confirm what: a library file needs `media:read`, or the write permission of the content item it was uploaded for; 403 without one. A member upload is confirmed only by its uploader, with no permission: its file moves where the upload URL no longer reaches, and a file whose stored type differs from the declared one, or that is over its size limit (`MEMBER_IMAGE_MAX_BYTES` for images, `MEMBER_FILE_MAX_BYTES` for any other file), is deleted and answered with 400. For a member upload of someone else, 403 with `media:read` and 404 without. 404 when the organization has no asset with that id.',
       params: AssetIdParam,
-      response: { 200: Asset, ...refusals(403, 404) },
+      response: { 200: AssetDetail, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return assets.confirm(req.params.id, actor);
+      await assets.confirm(req.params.id, actor);
+      return queries.getAsset(req.params.id, actor);
     },
   });
 
@@ -61,15 +66,13 @@ export async function assetsRoutes(app: FastifyInstance, container: Container): 
     schema: {
       operationId: 'listAssets',
       tags,
-      summary: "Browse the organization's media library",
-      description: `Requires one of \`media:read\`, \`courses:write\`, \`downloads:write\`, \`communities:write\`. \`media:read\` lists the whole library, \`source: member\` members' uploads; the write permission of a content item lists the files uploaded for it, named by \`contentId\`.`,
+      summary: "Browse the organization's uploaded files",
+      description:
+        "Returns a page of assets, each with its media class, size, status, uploader, the content item it was uploaded for and signed links to a ready library file. With `media:read` it lists the whole library, or with `source: member` people's own uploads. Without `media:read` it needs `contentId` and lists the library files uploaded for that course, download, community or event to a caller who holds its write permission; 403 when `contentId` is absent, `source` is `member`, or the caller holds no write permission on that item or across the organization. The filters `search`, `kind`, `source` and `contentId` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is newest first. 400 when a query parameter is invalid.",
       querystring: AssetsQuery,
-      response: { 200: AssetsPage, ...refusals(403) },
+      response: { 200: AssetsPage, ...refusals(400, 403) },
     },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return assets.list(req.query, actor);
-    },
+    handler: async (req) => queries.listAssets(req.query, await resolveActor(container, req)),
   });
 
   r.route({
@@ -78,15 +81,13 @@ export async function assetsRoutes(app: FastifyInstance, container: Container): 
     schema: {
       operationId: 'getAsset',
       tags,
-      summary: "Get an asset's metadata",
-      description: `Requires one of \`media:read\`, \`courses:write\`, \`downloads:write\`, \`communities:write\`. \`media:read\` reaches every file; the write permission of a content item reaches the files uploaded for it.`,
+      summary: 'Get an asset',
+      description:
+        'Returns one asset in the shape of a row of the asset list. `media:read` reads every asset of the organization; the write permission of a content item reads the files uploaded for it; anyone reads a member upload of their own, with a signed link to it once it is ready. 403 for a caller who is not an active member of the organization. 404 when the organization has no asset with that id, and for an asset the caller may not read.',
       params: AssetIdParam,
-      response: { 200: Asset, ...refusals(403, 404) },
+      response: { 200: AssetDetail, ...refusals(403, 404) },
     },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return assets.get(req.params.id, actor);
-    },
+    handler: async (req) => queries.getAsset(req.params.id, await resolveActor(container, req)),
   });
 
   r.route({
@@ -96,7 +97,8 @@ export async function assetsRoutes(app: FastifyInstance, container: Container): 
       operationId: 'deleteAsset',
       tags,
       summary: 'Delete an asset nothing references',
-      description: `Requires \`media:delete\`. Removes the row and the stored file. 409 while content still uses it.`,
+      description:
+        'Deletes the asset and its stored file, with any public copy of it, and emits `asset.deleted`. Who may delete what: anyone deletes a member upload of their own; every other asset needs `media:delete`, 403 without it. 404 when the organization has no asset with that id. 409 while a content item, a profile, a post or a message still uses it.',
       params: AssetIdParam,
       response: { 204: z.void(), ...refusals(403, 404, 409) },
     },

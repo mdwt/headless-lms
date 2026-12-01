@@ -9,26 +9,8 @@ import type {
   Reason,
   Scope,
   SubjectRef,
-  SubscriptionView,
 } from '../../types/index.js';
 
-export type {
-  EventAttendee,
-  MemberEvent,
-  MemberEventSummary,
-  MemberEventsQuery,
-} from '../../types/index.js';
-
-export type {
-  ActivityView,
-  CourseView,
-  DownloadFile,
-  DownloadView,
-  Module,
-} from '../../content/index.js';
-
-/** Per-course progress for the student surface. Derived on read against the
- *  current published structure — never stored. */
 export interface DirectoryRow {
   orgUserId: string;
   displayName: string | null;
@@ -55,80 +37,6 @@ export interface MemberViewer {
   orgRole: { key: string; name: string };
   permissions: Permission[];
   orgPermissions: Permission[];
-}
-
-export interface CommunityViewer {
-  permissions: Permission[];
-  opensEverySpace: boolean;
-  team: boolean;
-  roleName: string;
-  canCreateEvents: boolean;
-}
-
-export type { EventAttendeeRow, EventReader } from '../events/index.js';
-
-export interface CommunityHomeLink {
-  id: string;
-  contentId: string;
-  type: 'course' | 'download' | 'community';
-  title: string;
-}
-
-interface CommunityHomeSpaceBase {
-  id: string;
-  name: string;
-  memberCount: number;
-  accessRule: 'all_members' | 'by_request' | 'by_invite';
-  standing: 'open' | 'member' | 'requested' | 'invited' | 'full' | 'none';
-  coverUrl: string | null;
-  backgroundUrl: string | null;
-  iconUrl: string | null;
-}
-
-/** A space the viewer can see but not open: enough to request, accept or ask. */
-export interface LockedCommunitySpace extends CommunityHomeSpaceBase {
-  locked: true;
-}
-
-export interface OpenCommunitySpace extends CommunityHomeSpaceBase {
-  locked: false;
-  description: string | null;
-  capacity: number | null;
-  settings: { comments: boolean; reactions: boolean; requireReview: boolean };
-  topics: { id: string; name: string }[];
-  links: CommunityHomeLink[];
-  subscription: SubscriptionView | null;
-}
-
-export type CommunityHomeSpace = LockedCommunitySpace | OpenCommunitySpace;
-
-export interface CommunityHome {
-  communityId: string;
-  title: string;
-  description: string;
-  thumbnailUrl: string | null;
-  dm: {
-    enabled: boolean;
-    memberToMember: boolean;
-    memberToTeam: boolean;
-    teamToAnyone: boolean;
-    firstMessageIsRequest: boolean;
-    groupChats: boolean;
-    groupSize: number;
-  };
-  spaces: CommunityHomeSpace[];
-  viewer: CommunityViewer;
-}
-
-export interface CourseProgressView {
-  /** Keyed by activity id; absent key = not started. */
-  activities: Record<string, 'in-progress' | 'completed'>;
-  /** Integer 0–100: completed ÷ current published activities, rounded. */
-  percent: number;
-  /** The course target's own record says so. */
-  completed: boolean;
-  /** Per-activity reported state (the record's position map); absent key = none reported. */
-  positions: Record<string, unknown>;
 }
 
 export interface NotificationItemView {

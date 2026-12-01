@@ -1,4 +1,5 @@
 // Derived progress — never stored, always computed (handoff "Derived progress").
+import type { CourseProgress } from "./api/types";
 import type { Completion, Course, Lesson, LessonStatus } from "./types";
 
 export function lessonStatus(completion: Completion, lessonId: string): LessonStatus {
@@ -6,6 +7,22 @@ export function lessonStatus(completion: Completion, lessonId: string): LessonSt
 }
 
 /** Flattened lesson list across modules, in module/lesson order. */
+/** The API's per-activity statuses as a lookup by activity id. */
+export function completionOf(progress: CourseProgress | null): Completion {
+  return Object.fromEntries(
+    (progress?.activities ?? []).map((activity) => [activity.activityId, activity.status]),
+  );
+}
+
+/** The position the player last reported per activity, for the ones that have one. */
+export function positionsOf(progress: CourseProgress | null): Record<string, unknown> {
+  return Object.fromEntries(
+    (progress?.activities ?? []).flatMap((activity) =>
+      activity.position === null ? [] : [[activity.activityId, activity.position]],
+    ),
+  );
+}
+
 export function flattenLessons(course: Course): Lesson[] {
   return course.modules.flatMap((m) => m.lessons);
 }

@@ -5,7 +5,7 @@ import type { Container } from '../../../app/container.js';
 import type { FastifyRequest } from 'fastify';
 import { resolveActor, resolveCaller } from '../../scope.js';
 import {
-  Device,
+  DeviceDetail,
   DeviceIdParam,
   DeviceList,
   PushConfigView,
@@ -34,12 +34,11 @@ export async function memberDeviceRoutes(
       tags,
       summary: 'List the devices you registered for push notifications',
       description:
-        'For anyone signed in to the organization. Each app install or browser that registered, most recently seen first. A device not seen for 30 days receives no push until it registers again.',
+        'For anyone signed in to the organization; no permission is needed. Returns each app install or browser the caller registered in this organization, most recently seen first. The list is not paged and takes no filter. A device not seen for 30 days receives no push until it registers again. 403 for a caller who is not an active member of the organization.',
       response: { 200: DeviceList, ...refusals(403) },
     },
-    handler: async (req) => {
-      return container.devices.list(await memberOf(req));
-    },
+    handler: async (req) =>
+      container.queries.identity.listDevices(await resolveActor(container, req)),
   });
 
   r.route({
@@ -51,12 +50,14 @@ export async function memberDeviceRoutes(
       tags,
       summary: 'Register this device for push notifications, or refresh it',
       description:
-        'For anyone signed in to the organization. Call it after sign-in and on every launch. A new token adds a device, a known token is refreshed, and a token another person registered moves to you. A browser sends its push subscription endpoint as `token` with its `keys`; an iOS app sends its bundle id as `appId` and its APNs `environment`. 422 when the provider is not configured, an `apns` `appId` is not one of the configured bundle ids, a `webpush` device has no `keys`, or `keys` or `environment` come with a provider they do not apply to.',
+        'For anyone signed in to the organization; no permission is needed. Call it after sign-in and on every launch. A new token adds a device, a known token is refreshed and its `lastSeenAt` set to now, and a token another person registered moves to you. A browser sends its push subscription endpoint as `token` with its `keys`; an iOS app sends its bundle id as `appId` and its APNs `environment`. Returns the device in the shape of a row of the device list. 400 when the body is invalid. 403 for a caller who is not an active member of the organization. 422 when the provider is not configured, an `apns` `appId` is not one of the configured bundle ids, a `webpush` device has no `keys`, or `keys` or `environment` come with a provider they do not apply to.',
       body: RegisterDevice,
-      response: { 200: Device, ...refusals(400, 403, 422) },
+      response: { 200: DeviceDetail, ...refusals(400, 403, 422) },
     },
     handler: async (req) => {
-      return container.devices.register(req.body, await memberOf(req));
+      const member = await memberOf(req);
+      const { id } = await container.devices.register(req.body, member);
+      return container.queries.identity.getDevice(id, member);
     },
   });
 

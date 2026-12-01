@@ -99,7 +99,7 @@ export interface ActivityGetter {
 }
 
 export interface SpaceReader {
-  getSpace(spaceId: string, actor: Actor): Promise<SpaceDetail | null>;
+  lookupSpace(orgId: string, spaceId: string): Promise<SpaceDetail | null>;
   getDmSettings(communityId: string, actor: Actor): Promise<DmSettings | null>;
 }
 

@@ -65,7 +65,7 @@ const Attachments = z
   .array(idSchema)
   .max(10)
   .default([])
-  .describe('Up to 10 finalized images you uploaded through `requestMemberUpload`');
+  .describe('Up to 10 ready images you uploaded through `requestUpload` with `source: member`');
 
 export const StartDirectChat = z
   .object({

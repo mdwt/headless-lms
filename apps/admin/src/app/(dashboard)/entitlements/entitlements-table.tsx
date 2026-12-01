@@ -162,7 +162,7 @@ function EntitlementsTableInner({
         title="Revoke access?"
         description={
           revokeTarget
-            ? `${personLines(revokeTarget, "This student").name} will immediately lose access to ${revokeTarget.content.title}. You can reinstate it later.`
+            ? `${personLines(revokeTarget, "This student").name} will immediately lose access to ${revokeTarget.target.title}. You can reinstate it later.`
             : ""
         }
         confirmLabel="Revoke access"

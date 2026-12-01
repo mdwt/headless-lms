@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import editorModule from "@/editor.config";
 import { ForbiddenView } from "@/components/full-page-states";
 import { Button } from "@/components/ui/button";
+import { activityAssetUrls } from "@/lib/api/compose";
 import type { ActivitySettings } from "@/lib/api/types";
 import { formatContentType } from "@/lib/format";
 
@@ -54,7 +55,7 @@ export default async function ActivityPreviewPage({
               editor renders <code>{formatContentType(meta)}</code>. It can&apos;t be displayed.
             </p>
           ) : (
-            <Renderer config={stored.config} assetUrls={activity.assetUrls} />
+            <Renderer config={stored.config} assetUrls={activityAssetUrls(activity)} />
           )}
         </article>
       </main>

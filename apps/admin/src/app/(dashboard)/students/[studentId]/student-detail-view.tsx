@@ -30,8 +30,8 @@ import type {
   ListParams,
   Paginated,
   Person,
-  StudentAnalytics,
-  StudentCourseProgress,
+  PersonCourseProgress,
+  PersonProgress,
 } from "@/lib/api/types";
 
 import { GrantAccessDialog } from "../_components/grant-access-dialog";
@@ -49,12 +49,12 @@ export function StudentDetailView({
   student,
   entitlements,
   params,
-  analytics,
+  progress,
 }: {
   student: Person;
   entitlements: Paginated<Entitlement>;
   params: ListParams;
-  analytics: StudentAnalytics;
+  progress: PersonProgress;
 }) {
   const permissions = usePermissions();
   const canSeeAccess = permissions.has("access:read");
@@ -193,7 +193,7 @@ export function StudentDetailView({
         </TabsContent>
 
         <TabsContent value="analytics" className="flex flex-col gap-8">
-          <StudentAnalyticsPanel analytics={analytics} />
+          <PersonProgressPanel progress={progress} />
         </TabsContent>
       </Tabs>
 
@@ -207,7 +207,7 @@ export function StudentDetailView({
           revokeTarget ? (
             <>
               <span className="font-medium text-ink">{fullName(student)}</span> will immediately
-              lose access to {revokeTarget.content.title}. You can reinstate it later.
+              lose access to {revokeTarget.target.title}. You can reinstate it later.
             </>
           ) : (
             ""
@@ -328,7 +328,7 @@ function EntitlementRow({
     <li className="flex flex-col gap-3 py-4 first:pt-1 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
       <div className="flex min-w-0 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="truncate font-medium text-ink">{e.content.title}</span>
+          <span className="truncate font-medium text-ink">{e.target.title}</span>
           <EntitlementStatusBadge status={e.status} />
         </div>
         <p className="text-xs text-ink-3">
@@ -403,7 +403,7 @@ function ProgressCell({ progress }: { progress: number }) {
   );
 }
 
-function CourseProgressRow({ course }: { course: StudentCourseProgress }) {
+function CourseProgressRow({ course }: { course: PersonCourseProgress }) {
   return (
     <tr>
       <td className="py-2.5 pr-4">
@@ -430,12 +430,12 @@ function CourseProgressRow({ course }: { course: StudentCourseProgress }) {
  * over a per-course progress table, computed against the courses the student
  * currently holds an active entitlement to.
  */
-function StudentAnalyticsPanel({ analytics }: { analytics: StudentAnalytics }) {
+function PersonProgressPanel({ progress }: { progress: PersonProgress }) {
   const stats: { label: string; value: string }[] = [
-    { label: "Courses", value: String(analytics.enrolled) },
-    { label: "Started", value: String(analytics.started) },
-    { label: "Completed", value: String(analytics.completed) },
-    { label: "Avg. progress", value: `${analytics.avgProgress}%` },
+    { label: "Courses", value: String(progress.enrolled) },
+    { label: "Started", value: String(progress.started) },
+    { label: "Completed", value: String(progress.completed) },
+    { label: "Avg. progress", value: `${progress.avgProgress}%` },
   ];
 
   return (
@@ -453,7 +453,7 @@ function StudentAnalyticsPanel({ analytics }: { analytics: StudentAnalytics }) {
         </dl>
       </div>
 
-      {analytics.courses.length === 0 ? (
+      {progress.courses.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-line px-6 py-10 text-center">
           <h3 className="text-sm font-medium text-ink">No course access</h3>
           <p className="text-sm text-ink-3">
@@ -480,7 +480,7 @@ function StudentAnalyticsPanel({ analytics }: { analytics: StudentAnalytics }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {analytics.courses.map((c) => (
+                {progress.courses.map((c) => (
                   <CourseProgressRow key={c.courseId} course={c} />
                 ))}
               </tbody>

@@ -14,7 +14,7 @@ export default async function CommunityModerationTab({
 }) {
   const { communityId } = await params;
   await requirePermission("communities:moderate", communityId);
-  if (!(await serverApi.isCommunityMember(communityId))) {
+  if (!(await serverApi.getCommunity(communityId)).member) {
     return (
       <EmptyState
         icon={<ShieldCheck />}

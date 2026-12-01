@@ -18,7 +18,7 @@ type TitleReads = Pick<
   | 'getActivity'
   | 'findDownload'
   | 'findEvent'
-  | 'getSpace'
+  | 'lookupSpace'
   | 'findCommunity'
   | 'findBundle'
 > &
@@ -111,7 +111,7 @@ export class ContentItemTitles implements ItemTitles {
           : null;
       }
       case 'space': {
-        const space = await this.deps.content.getSpace(ref.id, system);
+        const space = await this.deps.content.lookupSpace(actor.orgId, ref.id);
         return space && (await this.deps.access.canOpenSpace(ref.id, actor)) ? space.name : null;
       }
       default:

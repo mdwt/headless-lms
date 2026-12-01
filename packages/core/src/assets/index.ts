@@ -17,9 +17,9 @@ export type {
   LibraryAssetReader,
   MemberImageReader,
   MemberUpload,
-  MemberUploadInput,
   MemberUploadReader,
   OrgDirectory,
+  PendingUpload,
   ReadyFile,
 } from './ports.js';
 export {
@@ -29,16 +29,7 @@ export {
   publicImagePrefix,
 } from './file-urls.js';
 export type { AssetLinks, FileUrls } from './file-urls.js';
+export { assetsQueryAccess } from './queries.js';
+export type { AssetReach, AssetScope, AssetsQueries } from './queries.js';
 export type { AssetCreated, AssetDeleted, AssetEvent, AssetReady } from './events.js';
-export type {
-  Asset,
-  AssetKind,
-  AssetSource,
-  AssetStatus,
-  AssetUrls,
-  AssetView,
-  AssetsQuery,
-  RequestUploadInput,
-  UploadTicket,
-  Page,
-} from './model.js';
+export type { Asset, AssetKind, AssetSource, AssetStatus, RequestUploadInput } from './model.js';

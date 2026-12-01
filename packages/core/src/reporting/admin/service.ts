@@ -2,24 +2,12 @@ import type { Actor } from '../../shared/actor.js';
 import { NotFoundError } from '../../shared/errors.js';
 import type { OrgUserProfile } from '../../organizations/index.js';
 import type { UserSort } from '../../identity/index.js';
-import type { EventsService } from '../../content/index.js';
-import type { FileUrls } from '../../assets/index.js';
 import type {
-  CommunityAnalytics,
   CommunityMember,
   CommunityMembersQuery,
-  CourseAnalytics,
-  CourseEnrollmentPoint,
-  CourseLearnersPage,
-  CourseLearnersQuery,
-  EnrollmentPoint,
-  EventAnalytics,
-  EventAttendee,
-  OverviewStats,
   Page,
   SpaceRosterPage,
   SpaceRosterQuery,
-  StudentAnalytics,
 } from './model.js';
 import type {
   AdminReportRepository,
@@ -28,15 +16,13 @@ import type {
   PermissionsReader,
   SpaceOpenersReader,
 } from './ports.js';
-import { attendeeView, peopleById } from '../events/index.js';
+import { peopleById } from '../events/index.js';
 
 export type AdminReportServiceParams = {
   repo: AdminReportRepository;
   permissions: PermissionsReader;
   people: PeopleReader;
   spaces: SpaceOpenersReader;
-  events: Pick<EventsService, 'findEvent'>;
-  fileUrls: Pick<FileUrls, 'publicImage'>;
 };
 
 export class AdminReportServiceImpl implements AdminReportService {
@@ -44,87 +30,12 @@ export class AdminReportServiceImpl implements AdminReportService {
   private readonly permissions: PermissionsReader;
   private readonly people: PeopleReader;
   private readonly spaces: SpaceOpenersReader;
-  private readonly events: Pick<EventsService, 'findEvent'>;
-  private readonly fileUrls: Pick<FileUrls, 'publicImage'>;
 
   constructor(params: AdminReportServiceParams) {
     this.repo = params.repo;
     this.permissions = params.permissions;
     this.people = params.people;
     this.spaces = params.spaces;
-    this.events = params.events;
-    this.fileUrls = params.fileUrls;
-  }
-
-  async overview(actor: Actor): Promise<OverviewStats> {
-    actor.permissions.require('analytics:read');
-    return this.repo.overview(actor.orgId);
-  }
-
-  async enrollments(days: number, actor: Actor): Promise<EnrollmentPoint[]> {
-    actor.permissions.require('analytics:read');
-    return this.repo.enrollments(actor.orgId, days);
-  }
-
-  async courseAnalytics(courseId: string, actor: Actor): Promise<CourseAnalytics> {
-    actor.permissions.require('progress:read', courseId);
-    return found(await this.repo.courseAnalytics(actor.orgId, courseId), 'Course', courseId);
-  }
-
-  async courseEnrollments(
-    courseId: string,
-    days: number,
-    actor: Actor,
-  ): Promise<CourseEnrollmentPoint[]> {
-    actor.permissions.require('progress:read', courseId);
-    return found(
-      await this.repo.courseEnrollments(actor.orgId, courseId, days),
-      'Course',
-      courseId,
-    );
-  }
-
-  async courseLearners(
-    courseId: string,
-    query: CourseLearnersQuery,
-    actor: Actor,
-  ): Promise<CourseLearnersPage> {
-    actor.permissions.require('progress:read', courseId);
-    const descending = query.sort?.startsWith('-') ?? false;
-    const byName = (query.sort?.replace(/^-/, '') ?? 'name') === 'name';
-    const people = await this.matching(
-      actor.orgId,
-      query.search,
-      byName ? nameSort(descending) : undefined,
-    );
-    const page = found(
-      await this.repo.courseLearners(actor.orgId, courseId, people ? { ...query, people } : query),
-      'Course',
-      courseId,
-    );
-    const persons = await peopleById(
-      this.people,
-      actor.orgId,
-      page.rows.map((row) => row.id),
-    );
-    return {
-      ...page,
-      rows: page.rows.map((row) => ({ ...row, ...profileOf(persons.get(row.id)) })),
-    };
-  }
-
-  async studentAnalytics(id: string, actor: Actor): Promise<StudentAnalytics> {
-    actor.permissions.require('people:read');
-    return found(await this.repo.studentAnalytics(actor.orgId, id), 'Student', id);
-  }
-
-  async communityAnalytics(communityId: string, actor: Actor): Promise<CommunityAnalytics> {
-    actor.permissions.require('communities:read', communityId);
-    return found(
-      await this.repo.communityAnalytics(actor.orgId, communityId),
-      'Community',
-      communityId,
-    );
   }
 
   async spaceRoster(
@@ -204,34 +115,6 @@ export class AdminReportServiceImpl implements AdminReportService {
     };
   }
 
-  async eventAttendees(
-    eventId: string,
-    query: { page: number; pageSize: number },
-    actor: Actor,
-  ): Promise<Page<EventAttendee>> {
-    actor.permissions.require('events:read', eventId);
-    found(await this.events.findEvent(eventId, actor), 'Event', eventId);
-    const page = await this.repo.eventAttendees(actor.orgId, eventId, query);
-    const persons = await peopleById(
-      this.people,
-      actor.orgId,
-      page.rows.map((row) => row.orgUserId),
-    );
-    return {
-      ...page,
-      rows: page.rows.map((row) =>
-        attendeeView(actor.orgId, row, persons.get(row.orgUserId), this.fileUrls),
-      ),
-    };
-  }
-
-  async eventAnalytics(eventId: string, actor: Actor): Promise<EventAnalytics> {
-    actor.permissions.require('events:read', eventId);
-    const event = found(await this.events.findEvent(eventId, actor), 'Event', eventId);
-    const figures = await this.repo.eventAnalytics(actor.orgId, eventId, event.startsAt);
-    return { ...figures, capacity: event.settings.capacity };
-  }
-
   private async matching(
     orgId: string,
     search: string | undefined,
@@ -251,10 +134,6 @@ function profileOf(
     email: person?.email ?? null,
     image: person?.image ?? null,
   };
-}
-
-function nameSort(descending: boolean): UserSort {
-  return descending ? '-firstName' : 'firstName';
 }
 
 function found<T>(value: T | null | undefined, what: string, id: string): T {

@@ -23,19 +23,19 @@ export async function setCourseThumbnailAction(
   return course;
 }
 
-/** Comment settings live on the course, so a write is a course settings patch
- *  carrying the whole `comments` block. */
+/** Comment settings live on the course, so a write is a course update whose
+ *  settings carry the whole `comments` block. */
 export async function setCommentsSettingsAction(
   courseId: string,
   comments: CommentSettings,
 ): Promise<CourseSettings> {
-  const settings = await Content.updateCourseSettings(
-    { id: courseId, comments },
+  const course = await Content.updateCourse(
+    { id: courseId, settings: { comments } },
     await authHeaders(),
   );
   revalidatePath("/courses/[courseId]/settings", "page");
   // Turning comments off (or requiring review) changes what the moderation
   // queue holds, so the Comments tab is stale too.
   revalidatePath("/courses/[courseId]/discussion", "page");
-  return settings;
+  return course.settings;
 }
