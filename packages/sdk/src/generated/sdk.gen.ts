@@ -3634,7 +3634,7 @@ export class Communities {
   /**
    * Get a community
    *
-   * Needs no permission. A caller sees a community they are a member of: one they hold `communities:read` on, in any status, and a published community an active grant opens to them. `communities:moderate` counts only inside a community the caller is a member of. Returns the community with its settings, its cover URL, `memberCount`, `spaceCount` and `member` for the caller. 404 when the community does not exist or the caller does not see it.
+   * Needs no permission. A caller sees a community they are a member of: one they hold `communities:read` on, in any status, and a published community an active grant opens to them. `communities:moderate` counts only inside a community the caller is a member of. Returns the community with its settings, its cover URL, `memberCount` and `spaceCount`. 404 when the community does not exist or the caller does not see it.
    */
   public static getCommunity<ThrowOnError extends boolean = false>(
     parameters: {

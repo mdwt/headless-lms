@@ -77,7 +77,7 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
       operationId: 'getCommunity',
       tags,
       summary: 'Get a community',
-      description: `Needs no permission. ${SEES} Returns the community with its settings, its cover URL, \`memberCount\`, \`spaceCount\` and \`member\` for the caller. 404 when the community does not exist or the caller does not see it.`,
+      description: `Needs no permission. ${SEES} Returns the community with its settings, its cover URL, \`memberCount\` and \`spaceCount\`. 404 when the community does not exist or the caller does not see it.`,
       params: CommunityIdParam,
       response: { 200: CommunityDetail, ...refusals(403, 404) },
     },
