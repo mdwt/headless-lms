@@ -120,7 +120,7 @@ describe.skipIf(!url)(
       });
 
     async function upload(as: Person, body: Record<string, unknown>, size: number) {
-      const res = await call(as, 'POST', '/api/uploads', body);
+      const res = await call(as, 'POST', '/api/assets', body);
       expect(res.statusCode).toBe(201);
       const ticket = res.json() as Ticket;
       stored.set(ticket.uploadUrl.replace('https://storage.test/put/', ''), {
@@ -524,12 +524,12 @@ describe.skipIf(!url)(
       });
 
       it('lets a member upload a file of their own on the same routes, and nothing else', async () => {
-        const refused = await call(james, 'POST', '/api/uploads', {
+        const refused = await call(james, 'POST', '/api/assets', {
           filename: 'intro.mp4',
           contentType: 'video/mp4',
         });
         expect(refused.statusCode).toBe(403);
-        const forItem = await call(james, 'POST', '/api/uploads', {
+        const forItem = await call(james, 'POST', '/api/assets', {
           filename: 'me.png',
           contentType: 'image/png',
           source: 'member',

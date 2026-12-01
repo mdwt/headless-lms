@@ -1,6 +1,6 @@
 /**
  * Editor media uploads, wired to the existing assets API — the same
- * three-step flow the media library uses: POST /api/uploads (mint asset +
+ * three-step flow the media library uses: POST /api/assets (mint asset +
  * presigned PUT ticket) → PUT the bytes to storage (XHR, real progress) →
  * POST /api/assets/:id/confirm.
  *
