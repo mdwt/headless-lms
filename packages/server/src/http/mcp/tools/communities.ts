@@ -53,7 +53,7 @@ export const communityTools: Tool[] = [
     name: 'list_spaces',
     title: 'List spaces',
     description:
-      'The spaces of a community the caller sees, in order, each with its access rule, capacity, post settings, topics, links, member count, and for the caller their standing, whether the space is locked or full, and their mute. A space the caller cannot open is locked and comes without its description, settings, topics and links. A by-invite space is left out unless the caller opens every space or holds a place in it.',
+      'The spaces of a community the caller sees, in order, each with its access rule, capacity, post settings, topics, links, member count, and for the caller their standing, whether the space is locked or full, and their mute. A space the caller cannot open comes back whole with locked true. A by-invite space is left out unless the caller opens every space or holds a place in it.',
     kind: 'read',
     idempotent: true,
     openWorld: false,

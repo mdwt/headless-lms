@@ -68,19 +68,14 @@ export type CommunitiesQuery = z.infer<typeof communitiesQuerySchema>;
 
 export const spaceListItemSchema = spaceSchema
   .extend({
-    description: z.string().nullable().describe('Null when the space is locked for the caller'),
     capacity: z
       .number()
       .int()
       .nullable()
       .describe(
-        'The most active members a `by_request` or `by_invite` space takes. Null without a limit, and when the space is locked for the caller',
+        'The most active members a `by_request` or `by_invite` space takes. Null without a limit',
       ),
-    settings: spaceSettingsSchema
-      .nullable()
-      .describe(
-        'The defaults for posts in the space. Null when the space is locked for the caller',
-      ),
+    settings: spaceSettingsSchema.describe('The defaults for posts in the space'),
     coverUrl: z
       .string()
       .nullable()
@@ -92,12 +87,12 @@ export const spaceListItemSchema = spaceSchema
     topics: z
       .array(spaceTopicSchema)
       .describe(
-        'The topics a post in the space may carry, in order. Empty when the space is locked',
+        'The topics a post in the space may carry, in order',
       ),
     links: z
       .array(spaceLinkViewSchema)
       .describe(
-        'The linked courses, downloads, communities and events, in order. A link to an item that is not published (a draft, or a canceled event) is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked',
+        'The linked courses, downloads, communities and events, in order. A link to an item that is not published (a draft, or a canceled event) is left out unless the caller holds the read permission of its type on it or `communities:read` on this community',
       ),
     memberCount: z
       .number()
@@ -122,7 +117,7 @@ export const spaceListItemSchema = spaceSchema
     subscription: subscriptionViewSchema
       .nullable()
       .describe(
-        "The caller's mute on the space while it applies. Null without one, once it has run out, and when the space is locked",
+        "The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then",
       ),
   })
   .strict();

@@ -51,11 +51,11 @@ type SpaceRecord = {
   id: string | null;
   community_id: string;
   name: string;
-  description: string | null;
+  description: string;
   seq: number;
   access_rule: SpaceAccessRule;
   capacity: number | null;
-  settings: SpaceSettings | null;
+  settings: SpaceSettings;
   cover_asset_id: string | null;
   background_asset_id: string | null;
   icon_asset_id: string | null;
@@ -116,10 +116,8 @@ async function readSpaces(
       s.cover_asset_id, s.background_asset_id, s.icon_asset_id,
       cover.key as cover_key, background.key as background_key, icon.key as icon_key,
       s.created_at, s.updated_at,
-      case when access.opens then s.description end as description,
-      case when access.opens then s.capacity end as capacity,
-      case when access.opens
-        then ${JSON.stringify(spaceSettingsDefaults)}::jsonb || s.settings end as settings,
+      s.description, s.capacity,
+      ${JSON.stringify(spaceSettingsDefaults)}::jsonb || coalesce(s.settings, '{}'::jsonb) as settings,
       coalesce(topics.rows, '[]'::json) as topics,
       coalesce(links.rows, '[]'::json) as links,
       case when s.access_rule = 'all_members' then coalesce(members.total, 0)
@@ -176,7 +174,7 @@ async function readSpaces(
           'updatedAt', t.updated_at)
         order by t.seq, t.id) as rows
       from space_topics t
-      where t.org_id = s.org_id and t.space_id = s.id and access.opens
+      where t.org_id = s.org_id and t.space_id = s.id
     ) topics on true
     left join lateral (
       select json_agg(json_build_object(
@@ -196,7 +194,7 @@ async function readSpaces(
       left join downloads download on download.org_id = sl.org_id and download.id = sl.content_id
       left join communities linked on linked.org_id = sl.org_id and linked.id = sl.content_id
       left join events event on event.org_id = sl.org_id and event.id = sl.content_id
-      where sl.org_id = s.org_id and sl.space_id = s.id and access.opens and ${linkShown(scope)}
+      where sl.org_id = s.org_id and sl.space_id = s.id and ${linkShown(scope)}
     ) links on true
     left join subscriptions sub
       on sub.org_id = s.org_id

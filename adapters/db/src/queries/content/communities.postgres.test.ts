@@ -52,7 +52,7 @@ describe.skipIf(!url)("community and space queries on Postgres", () => {
     workbook: genId("download"),
   };
   const images = { cover: genId("asset"), icon: genId("asset"), draft: genId("asset") };
-  const topics = { wins: genId("topic"), intros: genId("topic") };
+  const topics = { wins: genId("topic"), intros: genId("topic"), plans: genId("topic") };
   const links = {
     basics: genId("spaceLink"),
     advanced: genId("spaceLink"),
@@ -276,13 +276,14 @@ describe.skipIf(!url)("community and space queries on Postgres", () => {
     await item("courses", "course", items.basics, "Spanish Basics", "published");
     await item("courses", "course", items.advanced, "Spanish Advanced", "draft");
     await item("downloads", "download", items.workbook, "Workbook", "published");
-    for (const [id, name, seq] of [
-      [topics.wins, "Wins", 1],
-      [topics.intros, "Intros", 0],
+    for (const [id, spaceId, name, seq] of [
+      [topics.wins, spaces.lobby, "Wins", 1],
+      [topics.intros, spaces.lobby, "Intros", 0],
+      [topics.plans, spaces.inner, "Plans", 0],
     ] as const) {
       await pool.query(
         "insert into space_topics (org_id, id, space_id, name, seq) values ($1, $2, $3, $4, $5)",
-        [org, id, spaces.lobby, name, seq],
+        [org, id, spaceId, name, seq],
       );
     }
     for (const [id, contentId, seq] of [
@@ -531,7 +532,7 @@ describe.skipIf(!url)("community and space queries on Postgres", () => {
       });
     });
 
-    it("gives a member the spaces they can open in full and the others locked", async () => {
+    it("gives a member every field of the spaces they see, marking the ones they cannot open locked", async () => {
       const found = await queries.listSpaces(communities.cohort, member(people.liam));
 
       expect(found.map((row) => [row.name, row.locked, row.standing])).toEqual([
@@ -540,10 +541,9 @@ describe.skipIf(!url)("community and space queries on Postgres", () => {
         ["Secret", true, "invited"],
       ]);
       expect(found[1]).toMatchObject({
-        description: null,
-        capacity: null,
-        settings: null,
-        topics: [],
+        description: "About Inner circle",
+        capacity: 1,
+        settings: { comments: true, reactions: false, requireReview: true },
         links: [],
         subscription: null,
         memberCount: 1,
@@ -554,6 +554,7 @@ describe.skipIf(!url)("community and space queries on Postgres", () => {
         state: "muted",
         mutedUntil: new Date("2099-01-01T00:00:00Z"),
       });
+      expect(found[1]?.topics.map((topic) => topic.name)).toEqual(["Plans"]);
       for (const row of found) {
         expect(spaceListItemSchema.parse(row)).toEqual(row);
       }
