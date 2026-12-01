@@ -14,6 +14,8 @@ import type {
   AutomationRunListItem,
   AutomationRunSort,
   AutomationRunsQuery,
+  AutomationSort,
+  AutomationsQuery,
   NotificationDetail,
   NotificationListPage,
   NotificationsQuery,
@@ -21,6 +23,8 @@ import type {
   Page,
   WebhookDetail,
   WebhookListItem,
+  WebhookSort,
+  WebhooksQuery,
 } from "@headless-lms/core/types";
 import {
   getNotification,
@@ -28,11 +32,12 @@ import {
   listNotifications,
   type AutomationsQueryPorts,
 } from "./automations/notifications.js";
+import { contains } from "../repositories/contains.js";
 import type { QueryDb } from "./db.js";
-import { toDate } from "./organizations/sql.js";
+import { textArray, toDate } from "./organizations/sql.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "./page.js";
 
-type AutomationRecord = {
+type AutomationRecord = Counted & {
   org_id: string;
   id: string;
   name: string;
@@ -45,7 +50,7 @@ type AutomationRecord = {
   updated_at: Date | string;
 };
 
-type WebhookRecord = {
+type WebhookRecord = Counted & {
   org_id: string;
   id: string;
   url: string;
@@ -71,6 +76,82 @@ type RunRecord = Counted & {
   updated_at: Date | string;
 };
 
+function automationOrder(sort: AutomationSort = "-createdAt"): SQL {
+  const direction = sort.startsWith("-") ? sql`desc` : sql`asc`;
+  switch (sort.replace(/^-/, "")) {
+    case "name":
+      return sql`lower(a.name) ${direction}`;
+    case "trigger":
+      return sql`lower(coalesce(a.triggers[1], '')) ${direction}`;
+    case "steps":
+      return sql`jsonb_array_length(a.actions) ${direction}`;
+    case "updatedAt":
+      return sql`a.updated_at ${direction}`;
+    default:
+      return sql`a.created_at ${direction}`;
+  }
+}
+
+function webhookOrder(sort: WebhookSort = "-createdAt"): SQL {
+  const direction = sort.startsWith("-") ? sql`desc` : sql`asc`;
+  switch (sort.replace(/^-/, "")) {
+    case "url":
+      return sql`lower(a.url) ${direction}`;
+    case "events":
+      return sql`cardinality(a.events) ${direction}`;
+    case "updatedAt":
+      return sql`a.updated_at ${direction}`;
+    default:
+      return sql`a.created_at ${direction}`;
+  }
+}
+
+function anyContains(values: SQL, search: string): SQL {
+  return sql`exists (select 1 from unnest(${values}) as ac_value(text) where ${contains(sql`ac_value.text`, search)})`;
+}
+
+function automationConditions(query: Partial<AutomationsQuery>): SQL[] {
+  const conditions: SQL[] = [];
+  const search = query.search?.trim();
+  if (search) {
+    conditions.push(sql`(
+      ${contains(sql`a.name`, search)}
+      or ${contains(sql`coalesce(a.description, '')`, search)}
+      or ${anyContains(sql`a.triggers`, search)}
+      or exists (
+        select 1 from jsonb_array_elements(a.actions) as ac_action(step)
+        where ${contains(sql`ac_action.step ->> 'type'`, search)}
+      )
+    )`);
+  }
+  if (query.enabled !== undefined) {
+    conditions.push(sql`a.enabled = ${query.enabled}`);
+  }
+  if (query.trigger?.length) {
+    conditions.push(sql`a.triggers && ${textArray(query.trigger)}`);
+  }
+  return conditions;
+}
+
+function webhookConditions(query: Partial<WebhooksQuery>): SQL[] {
+  const conditions: SQL[] = [];
+  const search = query.search?.trim();
+  if (search) {
+    conditions.push(sql`(
+      ${contains(sql`a.url`, search)}
+      or ${contains(sql`coalesce(a.description, '')`, search)}
+      or ${anyContains(sql`a.events`, search)}
+    )`);
+  }
+  if (query.enabled !== undefined) {
+    conditions.push(sql`a.enabled = ${query.enabled}`);
+  }
+  if (query.event?.length) {
+    conditions.push(sql`a.events && ${textArray(query.event)}`);
+  }
+  return conditions;
+}
+
 function runOrder(sort: AutomationRunSort | undefined): SQL {
   const direction = sort?.startsWith("-") ? sql`desc` : sql`asc`;
   switch (sort?.replace(/^-/, "")) {
@@ -94,24 +175,28 @@ export class DrizzleAutomationsQueries implements AutomationsQueries {
     private readonly ports: AutomationsQueryPorts,
   ) {}
 
-  listAutomations(scope: QueryScope): Promise<AutomationListItem[]> {
-    return this.readAutomations(scope.orgId);
+  listAutomations(query: AutomationsQuery, scope: QueryScope): Promise<Page<AutomationListItem>> {
+    const { page, pageSize, ...filter } = query;
+    return this.readAutomations(scope.orgId, filter, { page, pageSize });
   }
 
   async getAutomation(id: string, scope: QueryScope): Promise<AutomationDetail> {
-    const [automation] = await this.readAutomations(scope.orgId, id);
+    const { rows } = await this.readAutomations(scope.orgId, { id }, { page: 1, pageSize: 1 });
+    const [automation] = rows;
     if (!automation) {
       throw new NotFoundError("Automation", id);
     }
     return automation;
   }
 
-  listWebhooks(scope: QueryScope): Promise<WebhookListItem[]> {
-    return this.readWebhooks(scope.orgId);
+  listWebhooks(query: WebhooksQuery, scope: QueryScope): Promise<Page<WebhookListItem>> {
+    const { page, pageSize, ...filter } = query;
+    return this.readWebhooks(scope.orgId, filter, { page, pageSize });
   }
 
   async getWebhook(id: string, scope: QueryScope): Promise<WebhookDetail> {
-    const [webhook] = await this.readWebhooks(scope.orgId, id);
+    const { rows } = await this.readWebhooks(scope.orgId, { id }, { page: 1, pageSize: 1 });
+    const [webhook] = rows;
     if (!webhook) {
       throw new NotFoundError("Webhook", id);
     }
@@ -163,16 +248,35 @@ export class DrizzleAutomationsQueries implements AutomationsQueries {
     return getUnreadCounts(this.db, this.ports, scope);
   }
 
-  private async readAutomations(orgId: string, id?: string): Promise<AutomationListItem[]> {
+  private async readAutomations(
+    orgId: string,
+    filter: Omit<Partial<AutomationsQuery>, "page" | "pageSize"> & { id?: string },
+    request: PageRequest,
+  ): Promise<Page<AutomationListItem>> {
+    const conditions = automationConditions(filter);
+    if (filter.id !== undefined) {
+      conditions.push(sql`a.id = ${filter.id}`);
+    }
     const result = await this.db.execute<AutomationRecord>(sql`
-      select a.org_id, a.id, a.name, a.description, a.triggers, a.actions, a.enabled, a.filter,
-        a.created_at, a.updated_at
-      from automations a
-      where a.org_id = ${orgId} and a.kind = 'workflow'
-        ${id === undefined ? sql`` : sql`and a.id = ${id}`}
-      order by a.created_at desc, a.id
+      with matched as (
+        select a.* from automations a
+        where a.org_id = ${orgId} and a.kind = 'workflow'
+          ${conditions.length > 0 ? sql`and ${sql.join(conditions, sql` and `)}` : sql``}
+      ),
+      paged as (
+        select a.*, (row_number() over (order by ${automationOrder(filter.sort)}, a.id))::int as ordinal
+        from matched a
+        order by ordinal
+        ${pageBounds(request)}
+      )
+      select counted.total, paged.ordinal as position,
+        paged.org_id, paged.id, paged.name, paged.description, paged.triggers, paged.actions,
+        paged.enabled, paged.filter, paged.created_at, paged.updated_at
+      from (select count(*)::int as total from matched) counted
+      left join paged on true
+      order by paged.ordinal
     `);
-    return result.rows.map((row) => ({
+    return toPage(result.rows, request, (row) => ({
       orgId: row.org_id,
       id: row.id,
       name: row.name,
@@ -186,16 +290,40 @@ export class DrizzleAutomationsQueries implements AutomationsQueries {
     }));
   }
 
-  private async readWebhooks(orgId: string, id?: string): Promise<WebhookListItem[]> {
+  private async readWebhooks(
+    orgId: string,
+    filter: Omit<Partial<WebhooksQuery>, "page" | "pageSize"> & { id?: string },
+    request: PageRequest,
+  ): Promise<Page<WebhookListItem>> {
+    const conditions = webhookConditions(filter);
+    if (filter.id !== undefined) {
+      conditions.push(sql`a.id = ${filter.id}`);
+    }
     const result = await this.db.execute<WebhookRecord>(sql`
-      select a.org_id, a.id, coalesce(a.actions -> 0 -> 'input' ->> 'url', a.name) as url,
-        a.triggers as events, a.description, a.enabled, a.created_at, a.updated_at
-      from automations a
-      where a.org_id = ${orgId} and a.kind = 'webhook'
-        ${id === undefined ? sql`` : sql`and a.id = ${id}`}
-      order by a.created_at desc, a.id
+      with webhook as (
+        select w.org_id, w.id, coalesce(w.actions -> 0 -> 'input' ->> 'url', w.name) as url,
+          w.triggers as events, w.description, w.enabled, w.created_at, w.updated_at
+        from automations w
+        where w.org_id = ${orgId} and w.kind = 'webhook'
+      ),
+      matched as (
+        select a.* from webhook a
+        ${conditions.length > 0 ? sql`where ${sql.join(conditions, sql` and `)}` : sql``}
+      ),
+      paged as (
+        select a.*, (row_number() over (order by ${webhookOrder(filter.sort)}, a.id))::int as ordinal
+        from matched a
+        order by ordinal
+        ${pageBounds(request)}
+      )
+      select counted.total, paged.ordinal as position,
+        paged.org_id, paged.id, paged.url, paged.events, paged.description, paged.enabled,
+        paged.created_at, paged.updated_at
+      from (select count(*)::int as total from matched) counted
+      left join paged on true
+      order by paged.ordinal
     `);
-    return result.rows.map((row) => ({
+    return toPage(result.rows, request, (row) => ({
       orgId: row.org_id,
       id: row.id,
       url: row.url,

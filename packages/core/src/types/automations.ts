@@ -15,6 +15,8 @@ export type {
   AutomationRunSort,
   AutomationRunsQuery,
   AutomationRunStatus,
+  AutomationSort,
+  AutomationsQuery,
   AutomationTrigger,
   AvailableAction,
   AvailableActions,
@@ -28,6 +30,8 @@ export type {
   WebhookDetail,
   WebhookListItem,
   WebhookSecret,
+  WebhookSort,
+  WebhooksQuery,
 } from './schemas/automations.js';
 
 export interface AutomationDispatch {

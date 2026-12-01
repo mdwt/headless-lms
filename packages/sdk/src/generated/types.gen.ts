@@ -20855,11 +20855,55 @@ export type RevokeEntitlementResponse =
 export type ListAutomationsData = {
   body?: never;
   path?: never;
-  query?: never;
+  query?: {
+    page?: number;
+    pageSize?: number;
+    /**
+     * Keeps workflows whose name, description, a trigger or the type of an action contains this text, ignoring case.
+     */
+    search?: string;
+    /**
+     * `true` keeps enabled workflows, `false` disabled ones.
+     */
+    enabled?: boolean;
+    /**
+     * Keeps workflows with at least one of these triggers: an event type or a `schedule:` trigger. Repeat the parameter or separate the values with commas.
+     */
+    trigger?: string | Array<string>;
+    /**
+     * Sort key, with `-` in front for descending; `-createdAt` when absent. `name`: the name, ignoring case. `trigger`: the first trigger, ignoring case. `steps`: how many actions. `createdAt` and `updatedAt`: that time.
+     */
+    sort?:
+      | "name"
+      | "-name"
+      | "trigger"
+      | "-trigger"
+      | "steps"
+      | "-steps"
+      | "createdAt"
+      | "-createdAt"
+      | "updatedAt"
+      | "-updatedAt";
+  };
   url: "/api/automations";
 };
 
 export type ListAutomationsErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
   /**
    * Default Response
    */
@@ -20892,49 +20936,54 @@ export type ListAutomationsResponses = {
   /**
    * Default Response
    */
-  200: Array<{
-    /**
-     * The organization the workflow belongs to.
-     */
-    orgId: string;
-    id: string;
-    name: string;
-    /**
-     * Null when none was given.
-     */
-    description: string | null;
-    /**
-     * What starts the workflow: event types such as `entitlement.created`, and schedules written as `schedule:` followed by a cron expression.
-     */
-    triggers: Array<string>;
-    /**
-     * The steps of the workflow, run in this order.
-     */
-    actions: Array<{
+  200: {
+    rows: Array<{
       /**
-       * The action type: a built-in one such as `sendEmail`, or `<integrationId>.<actionId>` for an action of an integration.
+       * The organization the workflow belongs to.
        */
-      type: string;
+      orgId: string;
+      id: string;
+      name: string;
       /**
-       * Free-form JSON: the settings of this step, in the shape the input schema of its action type declares.
+       * Null when none was given.
        */
-      input: {
+      description: string | null;
+      /**
+       * What starts the workflow: event types such as `entitlement.created`, and schedules written as `schedule:` followed by a cron expression.
+       */
+      triggers: Array<string>;
+      /**
+       * The steps of the workflow, run in this order.
+       */
+      actions: Array<{
+        /**
+         * The action type: a built-in one such as `sendEmail`, or `<integrationId>.<actionId>` for an action of an integration.
+         */
+        type: string;
+        /**
+         * Free-form JSON: the settings of this step, in the shape the input schema of its action type declares.
+         */
+        input: {
+          [key: string]: JsonValue;
+        };
+      }>;
+      /**
+       * A disabled workflow starts no runs.
+       */
+      enabled: boolean;
+      /**
+       * Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null runs it for every event of its triggers.
+       */
+      filter: {
         [key: string]: JsonValue;
-      };
+      } | null;
+      createdAt: string;
+      updatedAt: string;
     }>;
-    /**
-     * A disabled workflow starts no runs.
-     */
-    enabled: boolean;
-    /**
-     * Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null runs it for every event of its triggers.
-     */
-    filter: {
-      [key: string]: JsonValue;
-    } | null;
-    createdAt: string;
-    updatedAt: string;
-  }>;
+    total: number;
+    page: number;
+    pageSize: number;
+  };
 };
 
 export type ListAutomationsResponse = ListAutomationsResponses[keyof ListAutomationsResponses];
@@ -21839,11 +21888,53 @@ export type RerunAutomationRunResponse =
 export type ListWebhooksData = {
   body?: never;
   path?: never;
-  query?: never;
+  query?: {
+    page?: number;
+    pageSize?: number;
+    /**
+     * Keeps webhooks whose URL, description or a subscribed event contains this text, ignoring case.
+     */
+    search?: string;
+    /**
+     * `true` keeps enabled webhooks, `false` disabled ones.
+     */
+    enabled?: boolean;
+    /**
+     * Keeps webhooks subscribed to at least one of these event types. Repeat the parameter or separate the values with commas.
+     */
+    event?: string | Array<string>;
+    /**
+     * Sort key, with `-` in front for descending; `-createdAt` when absent. `url`: the URL, ignoring case. `events`: how many events it is subscribed to. `createdAt` and `updatedAt`: that time.
+     */
+    sort?:
+      | "url"
+      | "-url"
+      | "events"
+      | "-events"
+      | "createdAt"
+      | "-createdAt"
+      | "updatedAt"
+      | "-updatedAt";
+  };
   url: "/api/automations/webhooks";
 };
 
 export type ListWebhooksErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
   /**
    * Default Response
    */
@@ -21876,34 +21967,39 @@ export type ListWebhooksResponses = {
   /**
    * Default Response
    */
-  200: Array<{
-    /**
-     * The organization the webhook belongs to.
-     */
-    orgId: string;
-    /**
-     * The webhook id. Its deliveries are the automation runs of this id.
-     */
-    id: string;
-    /**
-     * The address each subscribed event is POSTed to.
-     */
-    url: string;
-    /**
-     * The event types delivered to `url`, such as `entitlement.created`.
-     */
-    events: Array<string>;
-    /**
-     * Null when none was given.
-     */
-    description: string | null;
-    /**
-     * A disabled webhook receives no deliveries.
-     */
-    enabled: boolean;
-    createdAt: string;
-    updatedAt: string;
-  }>;
+  200: {
+    rows: Array<{
+      /**
+       * The organization the webhook belongs to.
+       */
+      orgId: string;
+      /**
+       * The webhook id. Its deliveries are the automation runs of this id.
+       */
+      id: string;
+      /**
+       * The address each subscribed event is POSTed to.
+       */
+      url: string;
+      /**
+       * The event types delivered to `url`, such as `entitlement.created`.
+       */
+      events: Array<string>;
+      /**
+       * Null when none was given.
+       */
+      description: string | null;
+      /**
+       * A disabled webhook receives no deliveries.
+       */
+      enabled: boolean;
+      createdAt: string;
+      updatedAt: string;
+    }>;
+    total: number;
+    page: number;
+    pageSize: number;
+  };
 };
 
 export type ListWebhooksResponse = ListWebhooksResponses[keyof ListWebhooksResponses];

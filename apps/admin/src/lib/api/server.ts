@@ -186,6 +186,20 @@ function learnerSort(params: ListParams): CourseLearnerSort | undefined {
   return `${sort.desc ? "-" : ""}${sort.id}` as CourseLearnerSort;
 }
 
+const AUTOMATION_SORTS = ["name", "trigger", "steps", "createdAt", "updatedAt"] as const;
+const WEBHOOK_SORTS = ["url", "events", "createdAt", "updatedAt"] as const;
+
+function enabledFilter(params: ListParams): boolean | undefined {
+  const values = params.filters?.enabled ?? [];
+  if (values.length !== 1) return undefined;
+  return values[0] === "true" ? true : values[0] === "false" ? false : undefined;
+}
+
+function filterValues(params: ListParams, key: string): string[] | undefined {
+  const values = params.filters?.[key];
+  return values?.length ? values : undefined;
+}
+
 const CATALOG_SORTS = ["title", "slug", "status", "category", "createdAt", "updatedAt"] as const;
 const BUNDLE_SORTS = ["name", "createdAt", "updatedAt"] as const;
 
@@ -539,14 +553,34 @@ const reads = {
   },
 
   // automations
-  async listAutomations(): Promise<Automation[]> {
-    return await Automations.listAutomations(await authHeaders());
+  async listAutomations(params: ListParams): Promise<Paginated<Automation>> {
+    return await Automations.listAutomations(
+      {
+        page: params.page,
+        pageSize: params.pageSize,
+        search: params.search || undefined,
+        enabled: enabledFilter(params),
+        trigger: filterValues(params, "trigger"),
+        sort: knownSort(params, AUTOMATION_SORTS),
+      },
+      await authHeaders(),
+    );
   },
   async listAutomationRuns(id: string, params: ListParams): Promise<AutomationRunsPage> {
     return await Automations.listAutomationRuns({ id, ...runsQuery(params) }, await authHeaders());
   },
-  async listWebhooks(): Promise<Webhook[]> {
-    return await Automations.listWebhooks(await authHeaders());
+  async listWebhooks(params: ListParams): Promise<Paginated<Webhook>> {
+    return await Automations.listWebhooks(
+      {
+        page: params.page,
+        pageSize: params.pageSize,
+        search: params.search || undefined,
+        enabled: enabledFilter(params),
+        event: filterValues(params, "events"),
+        sort: knownSort(params, WEBHOOK_SORTS),
+      },
+      await authHeaders(),
+    );
   },
   async getWebhook(id: string): Promise<Webhook> {
     return await Automations.getWebhook({ id }, await authHeaders());

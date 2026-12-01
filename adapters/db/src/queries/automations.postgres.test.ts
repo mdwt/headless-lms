@@ -14,7 +14,12 @@ import {
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import { genId } from "@headless-lms/core/shared/id";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
-import type { AutomationRunsQuery } from "@headless-lms/core/types";
+import type {
+  AutomationRunsQuery,
+  AutomationSort,
+  AutomationsQuery,
+  WebhooksQuery,
+} from "@headless-lms/core/types";
 import { runMigrations } from "../migrate.js";
 import { DrizzleAutomationsQueries } from "./automations.js";
 
@@ -37,6 +42,8 @@ describe.skipIf(!url)("automations queries on Postgres", () => {
   const base = Date.parse("2026-11-01T09:00:00.000Z");
   const runs: string[] = [];
   const grantEvent = genId("event");
+
+  const page = <Q extends object>(query: Q = {} as Q) => ({ page: 1, pageSize: 20, ...query });
 
   async function automation(
     orgId: string,
@@ -235,9 +242,10 @@ describe.skipIf(!url)("automations queries on Postgres", () => {
 
   describe("listAutomations", () => {
     it("lists the workflows of the organization, newest first, and no webhook", async () => {
-      const rows = await queries.listAutomations(scope);
+      const { rows, total } = await queries.listAutomations(page(), scope);
 
       expect(rows.map((row) => row.id)).toEqual([reminder, welcome]);
+      expect(total).toBe(2);
       expect(rows[1]).toEqual({
         orgId: org,
         id: welcome,
@@ -257,15 +265,58 @@ describe.skipIf(!url)("automations queries on Postgres", () => {
     });
 
     it("keeps to the organization of the scope", async () => {
-      const rows = await queries.listAutomations(outside);
+      const { rows } = await queries.listAutomations(page(), outside);
 
       expect(rows.map((row) => row.id)).toEqual([foreign]);
+    });
+
+    it("searches the name, description, triggers and action types, ignoring case", async () => {
+      const found = async (search: string) =>
+        (await queries.listAutomations(page({ search }), scope)).rows.map((row) => row.id);
+
+      expect(await found("WELCOME")).toEqual([welcome]);
+      expect(await found("greets a new")).toEqual([welcome]);
+      expect(await found("progress.completed")).toEqual([reminder]);
+      expect(await found("slack.post")).toEqual([reminder]);
+      expect(await found("nothing like this")).toEqual([]);
+    });
+
+    it("filters by enabled and by trigger", async () => {
+      const ids = async (query: Partial<AutomationsQuery>) =>
+        (await queries.listAutomations(page(query), scope)).rows.map((row) => row.id);
+
+      expect(await ids({ enabled: true })).toEqual([welcome]);
+      expect(await ids({ enabled: false })).toEqual([reminder]);
+      expect(await ids({ trigger: ["progress.completed", "user.created"] })).toEqual([reminder]);
+      expect(await ids({ trigger: ["entitlement.created"], enabled: false })).toEqual([]);
+    });
+
+    it("sorts by name, first trigger, steps and dates, and pages in SQL", async () => {
+      const ids = async (sort: AutomationSort) =>
+        (await queries.listAutomations(page({ sort }), scope)).rows.map((row) => row.id);
+
+      expect(await ids("name")).toEqual([reminder, welcome]);
+      expect(await ids("-name")).toEqual([welcome, reminder]);
+      expect(await ids("trigger")).toEqual([welcome, reminder]);
+      expect(await ids("createdAt")).toEqual([welcome, reminder]);
+      const second = await queries.listAutomations(
+        page({ sort: "name", pageSize: 1, page: 2 }),
+        scope,
+      );
+      expect(second).toMatchObject({ total: 2, page: 2, pageSize: 1 });
+      expect(second.rows.map((row) => row.id)).toEqual([welcome]);
+      expect(await queries.listAutomations(page({ page: 3, pageSize: 1 }), scope)).toEqual({
+        rows: [],
+        total: 2,
+        page: 3,
+        pageSize: 1,
+      });
     });
   });
 
   describe("getAutomation", () => {
     it("reads one workflow in the shape of a list row", async () => {
-      const [, listed] = await queries.listAutomations(scope);
+      const [, listed] = (await queries.listAutomations(page(), scope)).rows;
       const automation = await queries.getAutomation(welcome, scope);
 
       expect(automation).toEqual(listed);
@@ -281,7 +332,7 @@ describe.skipIf(!url)("automations queries on Postgres", () => {
 
   describe("listWebhooks", () => {
     it("lists the webhooks of the organization, newest first, without their secret reference", async () => {
-      const rows = await queries.listWebhooks(scope);
+      const { rows } = await queries.listWebhooks(page(), scope);
 
       expect(rows).toEqual([
         {
@@ -312,15 +363,33 @@ describe.skipIf(!url)("automations queries on Postgres", () => {
     });
 
     it("keeps to the organization of the scope", async () => {
-      const rows = await queries.listWebhooks(outside);
+      const { rows } = await queries.listWebhooks(page(), outside);
 
       expect(rows.map((row) => row.id)).toEqual([foreignHook]);
+    });
+
+    it("searches the URL, description and events, filters by enabled and event, and sorts", async () => {
+      const ids = async (query: Partial<WebhooksQuery>) =>
+        (await queries.listWebhooks(page(query), scope)).rows.map((row) => row.id);
+
+      expect(await ids({ search: "HOOKS.example" })).toEqual([hook]);
+      expect(await ids({ search: "crm sync" })).toEqual([hook]);
+      expect(await ids({ search: "user.created" })).toEqual([pausedHook]);
+      expect(await ids({ enabled: true })).toEqual([hook]);
+      expect(await ids({ event: ["entitlement.revoked"] })).toEqual([hook]);
+      expect(await ids({ sort: "url" })).toEqual([hook, pausedHook]);
+      expect(await ids({ sort: "-events" })).toEqual([hook, pausedHook]);
+      expect(await ids({ sort: "createdAt" })).toEqual([hook, pausedHook]);
+      expect(await queries.listWebhooks(page({ pageSize: 1, page: 2 }), scope)).toMatchObject({
+        total: 2,
+        rows: [{ id: hook }],
+      });
     });
   });
 
   describe("getWebhook", () => {
     it("reads one webhook in the shape of a list row", async () => {
-      const [, listed] = await queries.listWebhooks(scope);
+      const [, listed] = (await queries.listWebhooks(page(), scope)).rows;
       const webhook = await queries.getWebhook(hook, scope);
 
       expect(webhook).toEqual(listed);

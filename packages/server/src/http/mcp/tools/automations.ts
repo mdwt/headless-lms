@@ -1,8 +1,8 @@
-import { z } from 'zod';
 import {
   AutomationDetail,
   AutomationIdParam,
-  AutomationList,
+  AutomationsPage,
+  AutomationsQuery,
   AutomationRunDetail,
   AutomationRunParams,
   AutomationRunsPage,
@@ -11,7 +11,8 @@ import {
   UpdateAutomationBody,
   UpdateWebhookBody,
   WebhookDetail,
-  WebhookList,
+  WebhooksPage,
+  WebhooksQuery,
 } from '../../schemas/index.js';
 import { defineTool, noInput, type Tool } from '../tool.js';
 
@@ -40,29 +41,27 @@ export const automationTools: Tool[] = [
     name: 'list_automations',
     title: 'List workflows',
     description:
-      'Every workflow of the organization, newest first, each with its triggers, ordered actions, filter and enabled state. Webhooks are not in this list; use list_webhooks. Needs automations:read.',
+      'Page through the workflows of the organization, each with its triggers, ordered actions, filter and enabled state. Search the name, description, triggers and action types; filter by enabled and by trigger; sort by name, trigger, steps, createdAt or updatedAt, with - in front for descending; newest first by default. Webhooks are not in this list; use list_webhooks. Needs automations:read.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
-    input: noInput,
-    output: z.object({ automations: AutomationList }),
-    call: async (_input, { container, caller }) => ({
-      automations: await container.queries.automations.listAutomations(caller.actor),
-    }),
+    input: AutomationsQuery,
+    output: AutomationsPage,
+    call: (input, { container, caller }) =>
+      container.queries.automations.listAutomations(input, caller.actor),
   }),
   defineTool({
     name: 'list_webhooks',
     title: 'List webhooks',
     description:
-      'Every webhook of the organization, newest first, each with its URL, subscribed events, description and enabled state. Signing secrets are not included. Needs automations:read.',
+      'Page through the webhooks of the organization, each with its URL, subscribed events, description and enabled state. Search the URL, description and events; filter by enabled and by event; sort by url, events, createdAt or updatedAt, with - in front for descending; newest first by default. Signing secrets are not included. Needs automations:read.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
-    input: noInput,
-    output: z.object({ webhooks: WebhookList }),
-    call: async (_input, { container, caller }) => ({
-      webhooks: await container.queries.automations.listWebhooks(caller.actor),
-    }),
+    input: WebhooksQuery,
+    output: WebhooksPage,
+    call: (input, { container, caller }) =>
+      container.queries.automations.listWebhooks(input, caller.actor),
   }),
   defineTool({
     name: 'get_webhook',

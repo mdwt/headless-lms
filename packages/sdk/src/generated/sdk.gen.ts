@@ -7034,11 +7034,44 @@ export class Automations {
   /**
    * List the organization's workflows
    *
-   * Requires `automations:read`; 403 without it. Returns every workflow of the organization with its triggers, ordered actions, filter and enabled flag, newest first. The list is not paged and takes no filter. Webhooks are not in it; they are read at `/api/automations/webhooks`.
+   * Requires `automations:read`; 403 without it. Returns a page of the workflows of the organization, each with its triggers, ordered actions, filter and enabled flag. Filters: `search` (name, description, triggers and action types), `enabled` and `trigger`. Sorted by `sort`, newest first when absent. Webhooks are not in it; they are read at `/api/automations/webhooks`. 400 when a parameter is invalid.
    */
   public static listAutomations<ThrowOnError extends boolean = false>(
+    parameters?: {
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      enabled?: boolean;
+      trigger?: string | Array<string>;
+      sort?:
+        | "name"
+        | "-name"
+        | "trigger"
+        | "-trigger"
+        | "steps"
+        | "-steps"
+        | "createdAt"
+        | "-createdAt"
+        | "updatedAt"
+        | "-updatedAt";
+    },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListAutomationsResponses, ListAutomationsErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "enabled" },
+            { in: "query", key: "trigger" },
+            { in: "query", key: "sort" },
+          ],
+        },
+      ],
+    );
     return (options?.client ?? client).get<
       ListAutomationsResponses,
       ListAutomationsErrors,
@@ -7048,6 +7081,7 @@ export class Automations {
       responseStyle: "data",
       url: "/api/automations",
       ...options,
+      ...params,
     });
   }
 
@@ -7344,11 +7378,42 @@ export class Automations {
   /**
    * List the organization's webhooks
    *
-   * Requires `automations:read`; 403 without it. Returns every webhook of the organization with its URL, subscribed events, description and enabled flag, newest first. The list is not paged and takes no filter. Signing secrets are not included.
+   * Requires `automations:read`; 403 without it. Returns a page of the webhooks of the organization, each with its URL, subscribed events, description and enabled flag. Filters: `search` (URL, description and events), `enabled` and `event`. Sorted by `sort`, newest first when absent. Signing secrets are not included. 400 when a parameter is invalid.
    */
   public static listWebhooks<ThrowOnError extends boolean = false>(
+    parameters?: {
+      page?: number;
+      pageSize?: number;
+      search?: string;
+      enabled?: boolean;
+      event?: string | Array<string>;
+      sort?:
+        | "url"
+        | "-url"
+        | "events"
+        | "-events"
+        | "createdAt"
+        | "-createdAt"
+        | "updatedAt"
+        | "-updatedAt";
+    },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListWebhooksResponses, ListWebhooksErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "page" },
+            { in: "query", key: "pageSize" },
+            { in: "query", key: "search" },
+            { in: "query", key: "enabled" },
+            { in: "query", key: "event" },
+            { in: "query", key: "sort" },
+          ],
+        },
+      ],
+    );
     return (options?.client ?? client).get<
       ListWebhooksResponses,
       ListWebhooksErrors,
@@ -7358,6 +7423,7 @@ export class Automations {
       responseStyle: "data",
       url: "/api/automations/webhooks",
       ...options,
+      ...params,
     });
   }
 

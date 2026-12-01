@@ -5,9 +5,15 @@ import { actorWith } from '../organizations/index.js';
 import { automationsQueryAccess } from './queries.js';
 
 const entries: [string, (actor: Actor) => unknown][] = [
-  ['listAutomations', (actor) => automationsQueryAccess.listAutomations(actor)],
+  [
+    'listAutomations',
+    (actor) => automationsQueryAccess.listAutomations(actor, { page: 1, pageSize: 20 }),
+  ],
   ['getAutomation', (actor) => automationsQueryAccess.getAutomation(actor, 'atm_1')],
-  ['listWebhooks', (actor) => automationsQueryAccess.listWebhooks(actor)],
+  [
+    'listWebhooks',
+    (actor) => automationsQueryAccess.listWebhooks(actor, { page: 1, pageSize: 20 }),
+  ],
   ['getWebhook', (actor) => automationsQueryAccess.getWebhook(actor, 'atm_2')],
   [
     'listAutomationRuns',
@@ -48,7 +54,9 @@ describe('automationsQueryAccess', () => {
   it('does not open workflows through a permission held on one course', () => {
     const instructor = actorWith({ content: { crs_1: ['courses:write', 'progress:read'] } });
 
-    expect(() => automationsQueryAccess.listAutomations(instructor)).toThrow(ForbiddenError);
+    expect(() =>
+      automationsQueryAccess.listAutomations(instructor, { page: 1, pageSize: 20 }),
+    ).toThrow(ForbiddenError);
   });
 
   it('opens the notification reads to any member, with what they read and moderate', () => {

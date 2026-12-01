@@ -143,6 +143,56 @@ export const automationRunsQuerySchema = z
   .strict();
 export type AutomationRunsQuery = z.infer<typeof automationRunsQuerySchema>;
 
+export const automationSortSchema = z.enum([
+  'name',
+  '-name',
+  'trigger',
+  '-trigger',
+  'steps',
+  '-steps',
+  'createdAt',
+  '-createdAt',
+  'updatedAt',
+  '-updatedAt',
+]);
+export type AutomationSort = z.infer<typeof automationSortSchema>;
+
+export const automationsQuerySchema = z
+  .object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    search: z.string().optional(),
+    enabled: z.boolean().optional(),
+    trigger: z.array(automationTriggerSchema).optional(),
+    sort: automationSortSchema.optional(),
+  })
+  .strict();
+export type AutomationsQuery = z.infer<typeof automationsQuerySchema>;
+
+export const webhookSortSchema = z.enum([
+  'url',
+  '-url',
+  'events',
+  '-events',
+  'createdAt',
+  '-createdAt',
+  'updatedAt',
+  '-updatedAt',
+]);
+export type WebhookSort = z.infer<typeof webhookSortSchema>;
+
+export const webhooksQuerySchema = z
+  .object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    search: z.string().optional(),
+    enabled: z.boolean().optional(),
+    event: z.array(automationTriggerSchema).optional(),
+    sort: webhookSortSchema.optional(),
+  })
+  .strict();
+export type WebhooksQuery = z.infer<typeof webhooksQuerySchema>;
+
 export const automationActionResultSchema = z
   .object({
     index: z.number().int().min(0),

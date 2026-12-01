@@ -2652,22 +2652,96 @@
     {
       "name": "list_automations",
       "title": "List workflows",
-      "description": "Every workflow of the organization, newest first, each with its triggers, ordered actions, filter and enabled state. Webhooks are not in this list; use list_webhooks. Needs automations:read.",
+      "description": "Page through the workflows of the organization, each with its triggers, ordered actions, filter and enabled state. Search the name, description, triggers and action types; filter by enabled and by trigger; sort by name, trigger, steps, createdAt or updatedAt, with - in front for descending; newest first by default. Webhooks are not in this list; use list_webhooks. Needs automations:read.",
       "group": "Workflows and webhooks",
       "kind": "read",
       "idempotent": true,
       "openWorld": false,
-      "fields": []
+      "fields": [
+        {
+          "name": "page",
+          "type": "integer",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "pageSize",
+          "type": "integer",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "search",
+          "type": "string",
+          "required": false,
+          "description": "Keeps workflows whose name, description, a trigger or the type of an action contains this text, ignoring case."
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "required": false,
+          "description": "`true` keeps enabled workflows, `false` disabled ones."
+        },
+        {
+          "name": "trigger",
+          "type": "string | string[]",
+          "required": false,
+          "description": "Keeps workflows with at least one of these triggers: an event type or a `schedule:` trigger. Repeat the parameter or separate the values with commas."
+        },
+        {
+          "name": "sort",
+          "type": "\"name\" | \"-name\" | \"trigger\" | \"-trigger\" | \"steps\" | \"-steps\" | \"createdAt\" | \"-createdAt\" | \"updatedAt\" | \"-updatedAt\"",
+          "required": false,
+          "description": "Sort key, with `-` in front for descending; `-createdAt` when absent. `name`: the name, ignoring case. `trigger`: the first trigger, ignoring case. `steps`: how many actions. `createdAt` and `updatedAt`: that time."
+        }
+      ]
     },
     {
       "name": "list_webhooks",
       "title": "List webhooks",
-      "description": "Every webhook of the organization, newest first, each with its URL, subscribed events, description and enabled state. Signing secrets are not included. Needs automations:read.",
+      "description": "Page through the webhooks of the organization, each with its URL, subscribed events, description and enabled state. Search the URL, description and events; filter by enabled and by event; sort by url, events, createdAt or updatedAt, with - in front for descending; newest first by default. Signing secrets are not included. Needs automations:read.",
       "group": "Workflows and webhooks",
       "kind": "read",
       "idempotent": true,
       "openWorld": false,
-      "fields": []
+      "fields": [
+        {
+          "name": "page",
+          "type": "integer",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "pageSize",
+          "type": "integer",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "search",
+          "type": "string",
+          "required": false,
+          "description": "Keeps webhooks whose URL, description or a subscribed event contains this text, ignoring case."
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "required": false,
+          "description": "`true` keeps enabled webhooks, `false` disabled ones."
+        },
+        {
+          "name": "event",
+          "type": "string | string[]",
+          "required": false,
+          "description": "Keeps webhooks subscribed to at least one of these event types. Repeat the parameter or separate the values with commas."
+        },
+        {
+          "name": "sort",
+          "type": "\"url\" | \"-url\" | \"events\" | \"-events\" | \"createdAt\" | \"-createdAt\" | \"updatedAt\" | \"-updatedAt\"",
+          "required": false,
+          "description": "Sort key, with `-` in front for descending; `-createdAt` when absent. `url`: the URL, ignoring case. `events`: how many events it is subscribed to. `createdAt` and `updatedAt`: that time."
+        }
+      ]
     },
     {
       "name": "get_webhook",

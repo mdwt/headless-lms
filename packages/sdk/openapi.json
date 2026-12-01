@@ -49284,102 +49284,260 @@
         "tags": [
           "Automations"
         ],
-        "description": "Requires `automations:read`; 403 without it. Returns every workflow of the organization with its triggers, ordered actions, filter and enabled flag, newest first. The list is not paged and takes no filter. Webhooks are not in it; they are read at `/api/automations/webhooks`.",
+        "description": "Requires `automations:read`; 403 without it. Returns a page of the workflows of the organization, each with its triggers, ordered actions, filter and enabled flag. Filters: `search` (name, description, triggers and action types), `enabled` and `trigger`. Sorted by `sort`, newest first when absent. Webhooks are not in it; they are read at `/api/automations/webhooks`. 400 when a parameter is invalid.",
+        "parameters": [
+          {
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "page",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "in": "query",
+            "name": "pageSize",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "description": "Keeps workflows whose name, description, a trigger or the type of an action contains this text, ignoring case."
+          },
+          {
+            "schema": {
+              "type": "boolean"
+            },
+            "in": "query",
+            "name": "enabled",
+            "required": false,
+            "description": "`true` keeps enabled workflows, `false` disabled ones."
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              ]
+            },
+            "in": "query",
+            "name": "trigger",
+            "required": false,
+            "description": "Keeps workflows with at least one of these triggers: an event type or a `schedule:` trigger. Repeat the parameter or separate the values with commas."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "-name",
+                "trigger",
+                "-trigger",
+                "steps",
+                "-steps",
+                "createdAt",
+                "-createdAt",
+                "updatedAt",
+                "-updatedAt"
+              ]
+            },
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "description": "Sort key, with `-` in front for descending; `-createdAt` when absent. `name`: the name, ignoring case. `trigger`: the first trigger, ignoring case. `steps`: how many actions. `createdAt` and `updatedAt`: that time."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Default Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "orgId": {
-                        "type": "string",
-                        "minLength": 1,
-                        "description": "The organization the workflow belongs to."
-                      },
-                      "id": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "name": {
-                        "type": "string"
-                      },
-                      "description": {
-                        "nullable": true,
-                        "description": "Null when none was given.",
-                        "type": "string"
-                      },
-                      "triggers": {
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "description": "What starts the workflow: event types such as `entitlement.created`, and schedules written as `schedule:` followed by a cron expression."
-                      },
-                      "actions": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "type": {
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "orgId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The organization the workflow belongs to."
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "nullable": true,
+                            "description": "Null when none was given.",
+                            "type": "string"
+                          },
+                          "triggers": {
+                            "type": "array",
+                            "items": {
                               "type": "string",
-                              "description": "The action type: a built-in one such as `sendEmail`, or `<integrationId>.<actionId>` for an action of an integration."
+                              "minLength": 1
                             },
-                            "input": {
+                            "description": "What starts the workflow: event types such as `entitlement.created`, and schedules written as `schedule:` followed by a cron expression."
+                          },
+                          "actions": {
+                            "type": "array",
+                            "items": {
                               "type": "object",
-                              "additionalProperties": {
-                                "$ref": "#/components/schemas/JsonValue"
+                              "properties": {
+                                "type": {
+                                  "type": "string",
+                                  "description": "The action type: a built-in one such as `sendEmail`, or `<integrationId>.<actionId>` for an action of an integration."
+                                },
+                                "input": {
+                                  "type": "object",
+                                  "additionalProperties": {
+                                    "$ref": "#/components/schemas/JsonValue"
+                                  },
+                                  "description": "Free-form JSON: the settings of this step, in the shape the input schema of its action type declares."
+                                }
                               },
-                              "description": "Free-form JSON: the settings of this step, in the shape the input schema of its action type declares."
+                              "required": [
+                                "type",
+                                "input"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "The steps of the workflow, run in this order."
+                          },
+                          "enabled": {
+                            "type": "boolean",
+                            "description": "A disabled workflow starts no runs."
+                          },
+                          "filter": {
+                            "nullable": true,
+                            "description": "Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null runs it for every event of its triggers.",
+                            "type": "object",
+                            "additionalProperties": {
+                              "$ref": "#/components/schemas/JsonValue"
                             }
                           },
-                          "required": [
-                            "type",
-                            "input"
-                          ],
-                          "additionalProperties": false
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
                         },
-                        "description": "The steps of the workflow, run in this order."
-                      },
-                      "enabled": {
-                        "type": "boolean",
-                        "description": "A disabled workflow starts no runs."
-                      },
-                      "filter": {
-                        "nullable": true,
-                        "description": "Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null runs it for every event of its triggers.",
-                        "type": "object",
-                        "additionalProperties": {
-                          "$ref": "#/components/schemas/JsonValue"
-                        }
-                      },
-                      "createdAt": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "updatedAt": {
-                        "type": "string",
-                        "format": "date-time"
+                        "required": [
+                          "orgId",
+                          "id",
+                          "name",
+                          "description",
+                          "triggers",
+                          "actions",
+                          "enabled",
+                          "filter",
+                          "createdAt",
+                          "updatedAt"
+                        ],
+                        "additionalProperties": false
                       }
                     },
-                    "required": [
-                      "orgId",
-                      "id",
-                      "name",
-                      "description",
-                      "triggers",
-                      "actions",
-                      "enabled",
-                      "filter",
-                      "createdAt",
-                      "updatedAt"
-                    ],
-                    "additionalProperties": false
-                  }
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -51599,69 +51757,225 @@
         "tags": [
           "Automations"
         ],
-        "description": "Requires `automations:read`; 403 without it. Returns every webhook of the organization with its URL, subscribed events, description and enabled flag, newest first. The list is not paged and takes no filter. Signing secrets are not included.",
+        "description": "Requires `automations:read`; 403 without it. Returns a page of the webhooks of the organization, each with its URL, subscribed events, description and enabled flag. Filters: `search` (URL, description and events), `enabled` and `event`. Sorted by `sort`, newest first when absent. Signing secrets are not included. 400 when a parameter is invalid.",
+        "parameters": [
+          {
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "in": "query",
+            "name": "page",
+            "required": false
+          },
+          {
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "in": "query",
+            "name": "pageSize",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "description": "Keeps webhooks whose URL, description or a subscribed event contains this text, ignoring case."
+          },
+          {
+            "schema": {
+              "type": "boolean"
+            },
+            "in": "query",
+            "name": "enabled",
+            "required": false,
+            "description": "`true` keeps enabled webhooks, `false` disabled ones."
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              ]
+            },
+            "in": "query",
+            "name": "event",
+            "required": false,
+            "description": "Keeps webhooks subscribed to at least one of these event types. Repeat the parameter or separate the values with commas."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "url",
+                "-url",
+                "events",
+                "-events",
+                "createdAt",
+                "-createdAt",
+                "updatedAt",
+                "-updatedAt"
+              ]
+            },
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "description": "Sort key, with `-` in front for descending; `-createdAt` when absent. `url`: the URL, ignoring case. `events`: how many events it is subscribed to. `createdAt` and `updatedAt`: that time."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Default Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "orgId": {
-                        "type": "string",
-                        "minLength": 1,
-                        "description": "The organization the webhook belongs to."
-                      },
-                      "id": {
-                        "type": "string",
-                        "minLength": 1,
-                        "description": "The webhook id. Its deliveries are the automation runs of this id."
-                      },
-                      "url": {
-                        "type": "string",
-                        "description": "The address each subscribed event is POSTed to."
-                      },
-                      "events": {
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "minLength": 1
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "orgId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The organization the webhook belongs to."
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The webhook id. Its deliveries are the automation runs of this id."
+                          },
+                          "url": {
+                            "type": "string",
+                            "description": "The address each subscribed event is POSTed to."
+                          },
+                          "events": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "description": "The event types delivered to `url`, such as `entitlement.created`."
+                          },
+                          "description": {
+                            "nullable": true,
+                            "description": "Null when none was given.",
+                            "type": "string"
+                          },
+                          "enabled": {
+                            "type": "boolean",
+                            "description": "A disabled webhook receives no deliveries."
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
                         },
-                        "description": "The event types delivered to `url`, such as `entitlement.created`."
-                      },
-                      "description": {
-                        "nullable": true,
-                        "description": "Null when none was given.",
-                        "type": "string"
-                      },
-                      "enabled": {
-                        "type": "boolean",
-                        "description": "A disabled webhook receives no deliveries."
-                      },
-                      "createdAt": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "updatedAt": {
-                        "type": "string",
-                        "format": "date-time"
+                        "required": [
+                          "orgId",
+                          "id",
+                          "url",
+                          "events",
+                          "description",
+                          "enabled",
+                          "createdAt",
+                          "updatedAt"
+                        ],
+                        "additionalProperties": false
                       }
                     },
-                    "required": [
-                      "orgId",
-                      "id",
-                      "url",
-                      "events",
-                      "description",
-                      "enabled",
-                      "createdAt",
-                      "updatedAt"
-                    ],
-                    "additionalProperties": false
-                  }
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }

@@ -7,11 +7,12 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import {
   AutomationDetail,
   AutomationIdParam,
-  AutomationList,
   AutomationRunDetail,
   AutomationRunParams,
   AutomationRunsPage,
   AutomationRunsQuery,
+  AutomationsPage,
+  AutomationsQuery,
   AvailableAction,
   AvailableTriggers,
   CreateAutomationBody,
@@ -36,10 +37,11 @@ export async function automationsRoutes(app: FastifyInstance, container: Contain
       tags,
       summary: "List the organization's workflows",
       description:
-        'Requires `automations:read`; 403 without it. Returns every workflow of the organization with its triggers, ordered actions, filter and enabled flag, newest first. The list is not paged and takes no filter. Webhooks are not in it; they are read at `/api/automations/webhooks`.',
-      response: { 200: AutomationList, ...refusals(403) },
+        'Requires `automations:read`; 403 without it. Returns a page of the workflows of the organization, each with its triggers, ordered actions, filter and enabled flag. Filters: `search` (name, description, triggers and action types), `enabled` and `trigger`. Sorted by `sort`, newest first when absent. Webhooks are not in it; they are read at `/api/automations/webhooks`. 400 when a parameter is invalid.',
+      querystring: AutomationsQuery,
+      response: { 200: AutomationsPage, ...refusals(400, 403) },
     },
-    handler: async (req) => queries.listAutomations(await resolveActor(container, req)),
+    handler: async (req) => queries.listAutomations(req.query, await resolveActor(container, req)),
   });
 
   // Before `/api/automations/:id` — otherwise `:id` would swallow these path segments.
