@@ -42,4 +42,20 @@ function sqlTexts(node) {
   return [];
 }
 
-module.exports = { sqlTexts };
+const PLACEHOLDER = "__t__";
+
+function sqlStatement(node) {
+  if (node.type === "TaggedTemplateExpression" && isSqlTag(node.tag)) {
+    return {
+      node,
+      text: node.quasi.quasis.map((quasi) => quasi.value.cooked ?? "").join(PLACEHOLDER),
+    };
+  }
+  if (node.type === "CallExpression" && isSqlRawCall(node)) {
+    const texts = sqlTexts(node).map(({ text }) => text);
+    return texts.length === 0 ? null : { node, text: texts.join(PLACEHOLDER) };
+  }
+  return null;
+}
+
+module.exports = { PLACEHOLDER, sqlStatement, sqlTexts };

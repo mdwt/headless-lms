@@ -109,6 +109,22 @@ tester.run("no-writes", plugin.rules["no-writes"], {
       code: "await db.execute(sql`insert into notifications (id) values (${id})`);",
       errors: [{ messageId: "sql" }],
     },
+    {
+      code: "await db.execute(sql`update ${schema.orgUsers} set status = 'active' where id = ${id}`);",
+      errors: [{ messageId: "sql", data: { statement: "update ${…} set" } }],
+    },
+    {
+      code: "await db.execute(sql`select id from notifications where id = ${id} for update`);",
+      errors: [{ messageId: "sql", data: { statement: "for update" } }],
+    },
+    {
+      code: "await db.execute(sql`select nextval('notifications_seq')`);",
+      errors: [{ messageId: "sql" }],
+    },
+    {
+      code: "await db.execute(sql`select set_config('app.org', ${orgId}, true)`);",
+      errors: [{ messageId: "sql" }],
+    },
   ],
 });
 
@@ -285,6 +301,34 @@ tester.run("get-calls-one-query", plugin.rules["get-calls-one-query"], {
         { messageId: "none", data: { endpoint: "tool a_tool" } },
         { messageId: "service", data: { endpoint: "tool a_tool", name: "things.list" } },
       ],
+    },
+    {
+      code:
+        "async function enrich(container, actor) { return container.things.owner(actor); }\n" +
+        route(
+          "GET",
+          "/api/things",
+          "async (req) => { const actor = await resolveActor(container, req); return { ...(await queries.listThings(req.query, actor)), owner: await enrich(container, actor) }; }",
+        ),
+      errors: [
+        { messageId: "service", data: { endpoint: "GET /api/things", name: "things.owner" } },
+      ],
+    },
+    {
+      code: route(
+        "GET",
+        "/api/things/:id",
+        "async (req) => container.queries[req.params.context].getThing(req.params.id, await resolveActor(container, req))",
+      ),
+      errors: [{ messageId: "none" }, { messageId: "opaque" }],
+    },
+    {
+      code: route(
+        "GET",
+        "/api/things/:id",
+        "async (req) => queries.getThing(req.params.id, await resolveActor(container, req)).then(container.things.touch)",
+      ),
+      errors: [{ messageId: "service", data: { endpoint: "GET /api/things/:id", name: "things.touch" } }],
     },
   ],
 });

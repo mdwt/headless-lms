@@ -148,18 +148,77 @@ function collectAliases(program) {
   return aliases;
 }
 
-function containerCalls(fn, aliases) {
+function collectHelpers(program) {
+  const helpers = new Map();
+  for (const statement of program.body) {
+    const declaration =
+      statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
+    if (!declaration) {
+      continue;
+    }
+    if (declaration.type === "FunctionDeclaration" && declaration.id) {
+      helpers.set(declaration.id.name, declaration);
+    }
+    if (declaration.type === "VariableDeclaration") {
+      for (const declarator of declaration.declarations) {
+        if (declarator.id.type === "Identifier" && isFunction(declarator.init)) {
+          helpers.set(declarator.id.name, declarator.init);
+        }
+      }
+    }
+  }
+  return helpers;
+}
+
+function computedOnContainer(node, aliases) {
+  let current = node;
+  while (current.type === "MemberExpression") {
+    if (current.computed && containerPath(chainOf(current.object), aliases) !== null) {
+      return true;
+    }
+    current = current.object;
+  }
+  return false;
+}
+
+function containerCalls(fn, { aliases, helpers }) {
   const calls = [];
-  (function walk(node) {
+  const visited = new Set();
+  const record = (node, path) => {
+    const query = path[0] === "queries";
+    if (!query || path.length === 3) {
+      calls.push({ node, query, name: path.join(".") });
+    }
+  };
+  function walkFunction(target) {
+    if (!target || visited.has(target)) {
+      return;
+    }
+    visited.add(target);
+    walk(target.body, target);
+  }
+  function walk(node, parent) {
     if (!node || typeof node.type !== "string") {
       return;
     }
-    if (node.type === "CallExpression" && node.callee.type === "MemberExpression") {
-      const path = containerPath(chainOf(node.callee), aliases);
-      if (path && path.length >= 2) {
-        const query = path[0] === "queries";
-        if (!query || path.length === 3) {
-          calls.push({ node, query, name: path.join(".") });
+    if (node.type === "CallExpression") {
+      if (node.callee.type === "MemberExpression") {
+        const path = containerPath(chainOf(node.callee), aliases);
+        if (path && path.length >= 2) {
+          record(node, path);
+        }
+      } else if (node.callee.type === "Identifier" && helpers.has(node.callee.name)) {
+        walkFunction(helpers.get(node.callee.name));
+      }
+    }
+    if (node.type === "MemberExpression" && !(parent && parent.type === "MemberExpression")) {
+      const isCallee = parent && parent.type === "CallExpression" && parent.callee === node;
+      if (computedOnContainer(node, aliases)) {
+        calls.push({ node, opaque: true });
+      } else if (!isCallee) {
+        const path = containerPath(chainOf(node), aliases);
+        if (path && path.length >= 2) {
+          record(node, path);
         }
       }
     }
@@ -169,12 +228,13 @@ function containerCalls(fn, aliases) {
       }
       const value = node[key];
       if (Array.isArray(value)) {
-        value.forEach(walk);
+        value.forEach((child) => walk(child, node));
       } else if (value && typeof value.type === "string") {
-        walk(value);
+        walk(value, node);
       }
     }
-  })(fn.body);
+  }
+  walkFunction(fn);
   return calls.sort((a, b) => a.node.range[0] - b.node.range[0]);
 }
 
@@ -281,10 +341,10 @@ function endpointRule({ side, description, messages, check }) {
     },
     create(context) {
       const exceptions = context.options[0]?.exceptions ?? [];
-      let aliases = new Map();
+      let file = { aliases: new Map(), helpers: new Map() };
       return {
         Program(program) {
-          aliases = collectAliases(program);
+          file = { aliases: collectAliases(program), helpers: collectHelpers(program) };
         },
         CallExpression(node) {
           const endpoint = endpointOf(node);
@@ -294,18 +354,38 @@ function endpointRule({ side, description, messages, check }) {
           if (exceptions.some((exception) => endpoint.matches(exception))) {
             return;
           }
-          check(context, endpoint, containerCalls(endpoint.fn, aliases));
+          const calls = containerCalls(endpoint.fn, file);
+          for (const call of calls.filter((one) => one.opaque)) {
+            context.report({
+              node: call.node,
+              messageId: "opaque",
+              data: { endpoint: endpoint.label },
+            });
+          }
+          check(
+            context,
+            endpoint,
+            calls.filter((one) => !one.opaque),
+          );
         },
       };
     },
   };
 }
 
+const OPAQUE =
+  "{{endpoint}} reaches the container through a computed member. Name the query or command it calls, so the rule can see it.";
+
+const LIMITS =
+  " The rule follows calls into functions declared in the same file and container aliases bound in it; a container passed under another name or reached from another module is not seen.";
+
 const getCallsOneQuery = endpointRule({
   side: "read",
   description:
-    "a GET route or a read MCP tool calls exactly one query and no service (docs/api-design.md, the short rule for agents)",
+    "a GET route or a read MCP tool calls exactly one query and no service (docs/api-design.md, the short rule for agents)." +
+    LIMITS,
   messages: {
+    opaque: OPAQUE,
     none: "{{endpoint}} calls no query. A read calls exactly one member of `container.queries.<context>` (docs/api-design.md).",
     many: "{{endpoint}} calls {{count}} queries. A read calls exactly one query; join what else it needs in that query's SQL (docs/api-design.md, rule 3).",
     service:
@@ -335,8 +415,10 @@ const getCallsOneQuery = endpointRule({
 const commandNotQuery = endpointRule({
   side: "write",
   description:
-    "a POST, PUT, PATCH or DELETE route, or a write MCP tool, calls one command first and then at most one query (docs/api-design.md, the short rule for agents)",
+    "a POST, PUT, PATCH or DELETE route, or a write MCP tool, calls one command first and then at most one query (docs/api-design.md, the short rule for agents)." +
+    LIMITS,
   messages: {
+    opaque: OPAQUE,
     none: "{{endpoint}} calls no command. A write calls one context's command (docs/api-design.md).",
     queryFirst:
       "{{endpoint}} calls `container.{{name}}` before its command. A write calls the command first and may then read the result back with one query (docs/api-design.md, rule 4).",
