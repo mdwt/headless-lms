@@ -25,8 +25,8 @@ import type {
 } from "@headless-lms/core/types";
 import { contains } from "../../repositories/contains.js";
 import { SETTINGS_NAMESPACE } from "../../repositories/content.js";
-import { holdsActiveGrant } from "../access.js";
 import type { QueryDb } from "../db.js";
+import { grantOpensLesson } from "../lessons.js";
 import { personBadge, personCtes, toDate, type PersonBadgeRecord } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
 import { toAuthor, toFlagView, type FlagRecord } from "./badge.js";
@@ -85,7 +85,7 @@ function lessonSide(scope: CommentsScope) {
         on cs.org_id = co.org_id and cs.namespace = ${SETTINGS_NAMESPACE} and cs.scope_id = co.id`,
     opens: sql`(
       ${covers(scope.courses.reads, courseId)}
-      or ${holdsActiveGrant(sql`${scope.orgId}`, sql`${scope.viewerId}`, courseId)}
+      or ${grantOpensLesson(sql`${scope.orgId}`, sql`${scope.viewerId}`, sql`co`, sql`a`)}
     )`,
     moderates: covers(scope.courses.moderates, courseId),
     enabled: sql`(${setting("enabled")} and ${rule} <> 'never')`,

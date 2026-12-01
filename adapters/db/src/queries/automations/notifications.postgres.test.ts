@@ -605,6 +605,34 @@ describe.skipIf(!url)("notification queries on Postgres", () => {
     expect(subject("lockedBundle")).toBeNull();
   });
 
+  it("gives no title to a comment on a lesson a grant does not open", async () => {
+    const lessonComment = async () => (await sarahs()).lessonComment!.subject;
+    const during = async (change: string, restore: string) => {
+      await pool.query(change, [org, items.basics, items.lesson]);
+      try {
+        return await lessonComment();
+      } finally {
+        await pool.query(restore, [org, items.basics, items.lesson]);
+      }
+    };
+
+    expect(
+      await during(
+        "update courses set status = 'draft' where org_id = $1 and id = $2 and $3::text is not null",
+        "update courses set status = 'published' where org_id = $1 and id = $2 and $3::text is not null",
+      ),
+    ).toBeNull();
+    expect(
+      await during(
+        `update activities set settings = settings || '{"published": false}'
+         where org_id = $1 and course_id = $2 and id = $3`,
+        `update activities set settings = settings - 'published'
+         where org_id = $1 and course_id = $2 and id = $3`,
+      ),
+    ).toBeNull();
+    expect(await lessonComment()).toMatchObject({ title: "Rolling your Rs" });
+  });
+
   it("titles what the caller reads or moderates without a grant", async () => {
     const asReader = await queries.listNotifications(page(), {
       ...asOliver,
