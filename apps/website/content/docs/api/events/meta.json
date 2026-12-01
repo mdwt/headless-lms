@@ -7,8 +7,8 @@
     "getEvent",
     "updateEvent",
     "deleteEvent",
+    "getEventCalendar",
     "cancelEvent",
-    "listEventAssets",
     "addEventAsset",
     "reorderEventAssets",
     "renameEventAsset",
@@ -17,9 +17,6 @@
     "addEventAttendee",
     "removeEventAttendee",
     "getEventAnalytics",
-    "listMemberEvents",
-    "getMemberEvent",
-    "getEventCalendar",
     "registerForEvent",
     "cancelEventRegistration"
   ]

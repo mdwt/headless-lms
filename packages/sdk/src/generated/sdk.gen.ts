@@ -201,8 +201,6 @@ import type {
   GetMemberChatUnreadResponses,
   GetMemberCommunityDirectoryErrors,
   GetMemberCommunityDirectoryResponses,
-  GetMemberCommunityHomeErrors,
-  GetMemberCommunityHomeResponses,
   GetMemberCommunityNotificationSettingsErrors,
   GetMemberCommunityNotificationSettingsResponses,
   GetMemberCourseErrors,
@@ -213,8 +211,6 @@ import type {
   GetMemberDirectChatResponses,
   GetMemberDownloadErrors,
   GetMemberDownloadResponses,
-  GetMemberEventErrors,
-  GetMemberEventResponses,
   GetMemberFeedErrors,
   GetMemberFeedResponses,
   GetMemberNotificationErrors,
@@ -229,8 +225,6 @@ import type {
   GetMemberProfileResponses,
   GetMemberPushConfigErrors,
   GetMemberPushConfigResponses,
-  GetMemberSpaceErrors,
-  GetMemberSpaceResponses,
   GetMemberViewerErrors,
   GetMemberViewerResponses,
   GetMyPermissionsErrors,
@@ -312,8 +306,6 @@ import type {
   ListCommunitySpaceMembersResponses,
   ListCommunitySpaceRosterErrors,
   ListCommunitySpaceRosterResponses,
-  ListCommunitySpacesErrors,
-  ListCommunitySpacesResponses,
   ListConnectedAppsErrors,
   ListConnectedAppsResponses,
   ListConnectionsErrors,
@@ -330,8 +322,6 @@ import type {
   ListDownloadsResponses,
   ListEntitlementsErrors,
   ListEntitlementsResponses,
-  ListEventAssetsErrors,
-  ListEventAssetsResponses,
   ListEventAttendeesErrors,
   ListEventAttendeesResponses,
   ListEventsErrors,
@@ -346,8 +336,6 @@ import type {
   ListMemberDevicesResponses,
   ListMemberDownloadsErrors,
   ListMemberDownloadsResponses,
-  ListMemberEventsErrors,
-  ListMemberEventsResponses,
   ListMemberModulesErrors,
   ListMemberModulesResponses,
   ListMemberNotificationsErrors,
@@ -370,6 +358,8 @@ import type {
   ListRoleHoldersResponses,
   ListRolesErrors,
   ListRolesResponses,
+  ListSpacesErrors,
+  ListSpacesResponses,
   ListWebhooksErrors,
   ListWebhooksResponses,
   LockCommunityChatErrors,
@@ -384,16 +374,12 @@ import type {
   ModerateRemoveCommentResponses,
   OpenPostCommentsErrors,
   OpenPostCommentsResponses,
-  PatchCommunitySettingsErrors,
-  PatchCommunitySettingsResponses,
   PinPostErrors,
   PinPostResponses,
   PostCommentErrors,
   PostCommentResponses,
   PublishCommentErrors,
   PublishCommentResponses,
-  PublishCommunityErrors,
-  PublishCommunityResponses,
   ReconnectIntegrationErrors,
   ReconnectIntegrationResponses,
   RefuseSpaceInviteErrors,
@@ -533,8 +519,6 @@ import type {
   UnlockCommunityChatResponses,
   UnpinPostErrors,
   UnpinPostResponses,
-  UnpublishCommunityErrors,
-  UnpublishCommunityResponses,
   UnschedulePostErrors,
   UnschedulePostResponses,
   UpdateActivityErrors,
@@ -3936,14 +3920,24 @@ export class Communities {
   /**
    * List communities
    *
-   * Requires one of `communities:read`, `communities:moderate`. Pages every community in the organization, drafts included, filtered by `status` and searched by title.
+   * Needs no permission. A caller sees a community they hold `communities:read` or `communities:moderate` on in any status, and a published community an active grant opens to them. Every other community is left out. Each row is the community with its settings, its cover URL, `memberCount`, `spaceCount` and `member` for the caller. Filters: `search` (title or description contains) and `status`. Sort: `title`, `slug`, `status`, `createdAt` or `updatedAt`, with `-` in front for descending; `-createdAt` when absent. 400 for a query value outside these.
    */
   public static listCommunities<ThrowOnError extends boolean = false>(
     parameters?: {
       page?: number;
       pageSize?: number;
       search?: string;
-      sort?: string;
+      sort?:
+        | "title"
+        | "-title"
+        | "slug"
+        | "-slug"
+        | "status"
+        | "-status"
+        | "createdAt"
+        | "-createdAt"
+        | "updatedAt"
+        | "-updatedAt";
       status?: "draft" | "published";
     },
     options?: Options<never, ThrowOnError>,
@@ -3978,7 +3972,7 @@ export class Communities {
   /**
    * Create a community
    *
-   * Requires `communities:write`. The community starts as a draft with the default direct-message settings and no spaces. Members see it once it is published and they hold it.
+   * Requires `communities:write` on the org (403 otherwise). Creates the community as a draft with the default direct-message settings, no digest schedule and no spaces; its slug is derived from the title. Emits `content.community.created`. Returns the community as `getCommunity` does. 400 when the body is invalid. 409 when another community of the organization has the same slug.
    */
   public static createCommunity<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4047,7 +4041,7 @@ export class Communities {
   /**
    * Get a community
    *
-   * Requires one of `communities:read`, `communities:moderate`. Any community of the organization, drafts included.
+   * Needs no permission. A caller sees a community they hold `communities:read` or `communities:moderate` on in any status, and a published community an active grant opens to them. Returns the community with its settings, its cover URL, `memberCount`, `spaceCount` and `member` for the caller. 404 when the community does not exist or the caller does not see it.
    */
   public static getCommunity<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4075,7 +4069,7 @@ export class Communities {
   /**
    * Update a community
    *
-   * Requires `communities:write`. Changes only the fields sent. `thumbnailAssetId` must be a ready library image (409 otherwise); null clears it. A file it does not already use must be uploaded for it, or the caller needs `media:read` (403 otherwise).
+   * Requires `communities:write` on the community (403 otherwise). Changes only the fields sent. `status` publishes or unpublishes it: publishing makes it visible to its members and its cover and space images public, unpublishing hides it again and deletes nothing. `thumbnailAssetId` must be a ready library image; null clears it. `settings` changes only the settings sent: the direct-message settings decide who may message whom from then on, and `digest` sets when the community digest goes out, or null stops it; the first digest after a change goes out at the next slot. Emits `content.community.updated`. Returns the community as `getCommunity` does. 400 when the body is invalid. 403 also when `thumbnailAssetId` names a file that was not uploaded for the community and the caller lacks `media:read`. 404 when the community does not exist. 409 when `thumbnailAssetId` is not a ready library file.
    */
   public static updateCommunity<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4084,6 +4078,36 @@ export class Communities {
       description?: string;
       status?: "draft" | "published";
       thumbnailAssetId?: string | null;
+      settings?: {
+        enabled?: boolean;
+        memberToMember?: boolean;
+        memberToTeam?: boolean;
+        teamToAnyone?: boolean;
+        firstMessageIsRequest?: boolean;
+        groupChats?: boolean;
+        /**
+         * The most people a group chat may hold, its creator included
+         */
+        groupSize?: number;
+        /**
+         * When the community digest goes out; null stops it
+         */
+        digest?: {
+          cadence: "daily" | "weekly";
+          /**
+           * The day a weekly digest goes out, 0 is Sunday; a daily digest ignores it
+           */
+          weekday: number;
+          /**
+           * The hour of the day it goes out, 0–23
+           */
+          hour: number;
+          /**
+           * The IANA time zone the weekday and hour are in, such as `Europe/Madrid`
+           */
+          timeZone: string;
+        } | null;
+      };
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<UpdateCommunityResponses, UpdateCommunityErrors, ThrowOnError, "data"> {
@@ -4097,6 +4121,7 @@ export class Communities {
             { in: "body", key: "description" },
             { in: "body", key: "status" },
             { in: "body", key: "thumbnailAssetId" },
+            { in: "body", key: "settings" },
           ],
         },
       ],
@@ -4116,136 +4141,6 @@ export class Communities {
         ...options?.headers,
         ...params.headers,
       },
-    });
-  }
-
-  /**
-   * Change the direct-message and digest settings of a community
-   *
-   * Requires `communities:write`. Changes only the settings sent; the rest keep their values. The direct-message settings decide who may message whom from then on. `digest` sets when the community digest goes out, or `null` stops it; the first digest after a change goes out at the next slot.
-   */
-  public static patchCommunitySettings<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      enabled?: boolean;
-      memberToMember?: boolean;
-      memberToTeam?: boolean;
-      teamToAnyone?: boolean;
-      firstMessageIsRequest?: boolean;
-      groupChats?: boolean;
-      groupSize?: number;
-      digest?: {
-        cadence: "daily" | "weekly";
-        /**
-         * The day a weekly digest goes out, 0 is Sunday; a daily digest ignores it
-         */
-        weekday: number;
-        /**
-         * The hour of the day it goes out, 0–23
-         */
-        hour: number;
-        /**
-         * The IANA time zone the weekday and hour are in, such as `Europe/Madrid`
-         */
-        timeZone: string;
-      } | null;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    PatchCommunitySettingsResponses,
-    PatchCommunitySettingsErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "body", key: "enabled" },
-            { in: "body", key: "memberToMember" },
-            { in: "body", key: "memberToTeam" },
-            { in: "body", key: "teamToAnyone" },
-            { in: "body", key: "firstMessageIsRequest" },
-            { in: "body", key: "groupChats" },
-            { in: "body", key: "groupSize" },
-            { in: "body", key: "digest" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).patch<
-      PatchCommunitySettingsResponses,
-      PatchCommunitySettingsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/communities/{communityId}/settings",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Publish a community
-   *
-   * Requires `communities:write`. Makes the community visible to the people who hold it.
-   */
-  public static publishCommunity<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<PublishCommunityResponses, PublishCommunityErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [{ args: [{ in: "path", key: "communityId" }] }],
-    );
-    return (options?.client ?? client).post<
-      PublishCommunityResponses,
-      PublishCommunityErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/communities/{communityId}/publish",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Unpublish a community
-   *
-   * Requires `communities:write`. Hides the community from members again; nothing in it is deleted.
-   */
-  public static unpublishCommunity<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<UnpublishCommunityResponses, UnpublishCommunityErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [{ args: [{ in: "path", key: "communityId" }] }],
-    );
-    return (options?.client ?? client).post<
-      UnpublishCommunityResponses,
-      UnpublishCommunityErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/communities/{communityId}/unpublish",
-      ...options,
-      ...params,
     });
   }
 
@@ -4318,21 +4213,21 @@ export class Communities {
   /**
    * List the spaces in a community
    *
-   * Requires one of `communities:read`, `communities:moderate`. Every space in order, with its topics and links.
+   * Needs no permission. For a caller who sees the community as `getCommunity` does. The spaces in order, each with its image URLs, topics, links with the type and title of what they link, `memberCount`, and for the caller `standing`, `locked`, `full` and `subscription`. A `by_invite` space is left out unless the caller opens every space of the community or holds a place in it that is not revoked. A space the caller cannot open comes back with `locked` true, without its description, capacity, settings, topics, links and subscription. 404 when the community does not exist or the caller does not see it.
    */
-  public static listCommunitySpaces<ThrowOnError extends boolean = false>(
+  public static listSpaces<ThrowOnError extends boolean = false>(
     parameters: {
       communityId: string;
     },
     options?: Options<never, ThrowOnError>,
-  ): RequestResult<ListCommunitySpacesResponses, ListCommunitySpacesErrors, ThrowOnError, "data"> {
+  ): RequestResult<ListSpacesResponses, ListSpacesErrors, ThrowOnError, "data"> {
     const params = buildClientParams(
       [parameters],
       [{ args: [{ in: "path", key: "communityId" }] }],
     );
     return (options?.client ?? client).get<
-      ListCommunitySpacesResponses,
-      ListCommunitySpacesErrors,
+      ListSpacesResponses,
+      ListSpacesErrors,
       ThrowOnError,
       "data"
     >({
@@ -4346,7 +4241,7 @@ export class Communities {
   /**
    * Create a space
    *
-   * Requires `communities:write`. The space is added last. An `all_members` space cannot have a capacity (409).
+   * Requires `communities:write` on the community (403 otherwise). Adds the space after the community's other spaces. Emits `content.community.space.created`. Returns the space as `getSpace` does. 400 when the body is invalid or an `all_members` space is given a capacity. 404 when the community does not exist.
    */
   public static createSpace<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4399,7 +4294,7 @@ export class Communities {
   /**
    * Reorder the spaces in a community
    *
-   * Requires `communities:write`. Send every space id of the community exactly once (409 otherwise).
+   * Requires `communities:write` on the community (403 otherwise). Sets the order of the spaces to the order of `ids`. Emits `content.community.spaces.reordered`. Returns the spaces as `listSpaces` does. 404 when the community does not exist. 409 when `ids` is not every space of the community exactly once.
    */
   public static reorderSpaces<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4476,7 +4371,7 @@ export class Communities {
   /**
    * Get a space
    *
-   * Requires `communities:read`. The space with its topics and links.
+   * Needs no permission. For a caller who sees the community as `getCommunity` does. The space with its image URLs, topics, links with the type and title of what they link, `memberCount`, and for the caller `standing`, `locked`, `full` and `subscription`. A space the caller cannot open comes back with `locked` true, without its description, capacity, settings, topics, links and subscription. 404 when the space is not in the community, the caller does not see the community, or it is a `by_invite` space and the caller neither opens every space nor holds a place in it that is not revoked.
    */
   public static getSpace<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4509,7 +4404,7 @@ export class Communities {
   /**
    * Update a space
    *
-   * Requires `communities:write`. Changes only the fields sent; `settings` merges into the current settings. An `all_members` space cannot have a capacity (409). `coverAssetId`, `backgroundAssetId` and `iconAssetId` take ready images from the media library, or null to clear one; without `media:read`, only images uploaded for the community (409 or 403 otherwise). In a published community the images are public.
+   * Requires `communities:write` on the community (403 otherwise). Changes only the fields sent; `settings` merges into the current settings. `coverAssetId`, `backgroundAssetId` and `iconAssetId` take ready library images, or null to clear one; in a published community the images are public. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid or an `all_members` space would have a capacity. 403 also when an image was not uploaded for the community and the caller lacks `media:read`. 404 when the space is not in the community. 409 when an image is not a ready library file.
    */
   public static updateSpace<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4570,7 +4465,7 @@ export class Communities {
   /**
    * Replace the topics on a space
    *
-   * Requires `communities:write`. The list replaces the current topics: an entry with an `id` keeps and renames that topic, one without adds a topic, and a topic left out is deleted. Names must be unique (409), and a topic that posts use cannot be deleted (409).
+   * Requires `communities:write` on the community (403 otherwise). The list replaces the current topics: an entry with an `id` keeps and renames that topic, one without adds a topic, and a topic left out is deleted. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid or two entries have the same name. 404 when the space is not in the community. 409 when a topic that posts use would be deleted.
    */
   public static setSpaceTopics<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4619,7 +4514,7 @@ export class Communities {
   /**
    * Link a course, download, or community into a space
    *
-   * Requires `communities:write`. The link is added last. Linking the same content twice is a 409.
+   * Requires `communities:write` on the community (403 otherwise). Adds the link after the space's other links. A link shows the item in the space and grants nothing. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid. 404 when the space is not in the community, or the content is not a course, download or community of the organization. 409 when the space already links that content.
    */
   public static addSpaceLink<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4662,7 +4557,7 @@ export class Communities {
   /**
    * Remove a link from a space
    *
-   * Requires `communities:write`. The linked content itself is untouched.
+   * Requires `communities:write` on the community (403 otherwise). Removes the link; the linked content itself is untouched, and a link the space does not have changes nothing. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 404 when the space is not in the community.
    */
   public static removeSpaceLink<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4700,7 +4595,7 @@ export class Communities {
   /**
    * Reorder the links in a space
    *
-   * Requires `communities:write`. Send every link id of the space exactly once (409 otherwise).
+   * Requires `communities:write` on the community (403 otherwise). Sets the order of the links to the order of `ids`. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid. 404 when the space is not in the community. 409 when `ids` is not every link of the space exactly once.
    */
   public static reorderSpaceLinks<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5600,75 +5495,6 @@ export class Communities {
   }
 
   /**
-   * The spaces a member can see in a community
-   *
-   * For a member of the community, through a grant or `communities:read` on it. Lists its spaces in order. Spaces the viewer can open come back in full; spaces they can see but not open come back locked, with only their name, count, rule and the viewer's standing. A by-invite space the viewer is not invited to or a member of is left out, unless the viewer opens every space. `viewer` carries the viewer's permissions on the community, whether they open every space, and their team flag and role name. 404 when the viewer is not a member.
-   */
-  public static getMemberCommunityHome<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    GetMemberCommunityHomeResponses,
-    GetMemberCommunityHomeErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams(
-      [parameters],
-      [{ args: [{ in: "path", key: "communityId" }] }],
-    );
-    return (options?.client ?? client).get<
-      GetMemberCommunityHomeResponses,
-      GetMemberCommunityHomeErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/communities/{communityId}/home",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * One space as a member sees it
-   *
-   * For a member of the community: the space with its topics, links, settings and where the viewer stands. A space the viewer cannot open comes back locked, without its content. 404 when the viewer is not a member, the space is not in the community, or it is a by-invite space the viewer is not invited to or a member of.
-   */
-  public static getMemberSpace<ThrowOnError extends boolean = false>(
-    parameters: {
-      communityId: string;
-      spaceId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetMemberSpaceResponses, GetMemberSpaceErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "spaceId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).get<
-      GetMemberSpaceResponses,
-      GetMemberSpaceErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/communities/{communityId}/spaces/{spaceId}",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
    * People in a community
    *
    * For a member of the community: everyone who holds it or holds `communities:read` on it, with their public profile, whether they are team here and under which role name, and whether they open every space. 404 when the viewer is not a member.
@@ -5923,7 +5749,7 @@ export class Events {
   /**
    * List events
    *
-   * Requires `events:read`. Every event the caller holds `events:read` on, drafts and canceled included. `from` and `to` keep the events that overlap the range.
+   * Needs no permission. A caller sees an event they hold `events:read` on in any status, a published or canceled event an active grant opens to them, and a published `public` event. Every other event is left out. Each row is the event with its cover URL, `attendeeCount`, `placesLeft`, the first 10 attendees with name and photo, and `attending` for the caller; the attached files are on `getEvent` only. `location` is null and `files` is empty for a caller who neither attends nor holds `events:read` on the event; `recording` is null for them, and for an attendee until the event has ended with `settings.replay` on; `settings.notifications` is null without `events:read`. Filters: `search` (title contains), `status`, `from` and `to` (the events that overlap the range), `when` (`upcoming` or `past`) and `attending`. Sort: `startsAt` (default, earliest first) or `title`, with `-` in front for descending. 400 for a query value outside these.
    */
   public static listEvents<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -5934,6 +5760,8 @@ export class Events {
       status?: "draft" | "published" | "canceled";
       from?: string;
       to?: string;
+      when?: "upcoming" | "past";
+      attending?: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListEventsResponses, ListEventsErrors, ThrowOnError, "data"> {
@@ -5949,6 +5777,8 @@ export class Events {
             { in: "query", key: "status" },
             { in: "query", key: "from" },
             { in: "query", key: "to" },
+            { in: "query", key: "when" },
+            { in: "query", key: "attending" },
           ],
         },
       ],
@@ -5969,7 +5799,7 @@ export class Events {
   /**
    * Create an event
    *
-   * Requires `events:write`. The event starts as a draft. 400 when it ends before it starts.
+   * Requires `events:write` on the org (403 otherwise). Creates the event as a draft with the settings sent; a setting left out takes its default. Emits `content.event.created`. Returns the event as `getEvent` does. 400 when the body is invalid or the event ends before it starts.
    */
   public static createEvent<ThrowOnError extends boolean = false>(
     parameters: {
@@ -6068,7 +5898,7 @@ export class Events {
   /**
    * Delete an event
    *
-   * Requires `events:delete`. Its attendees lose it; its library files survive.
+   * Requires `events:delete` on the event (403 otherwise). Deletes the event with its settings and cancels its reminders. Its attendees lose it, links to it from spaces go with it, and the library files it used stay. Emits `content.event.deleted`. 404 when the event does not exist.
    */
   public static deleteEvent<ThrowOnError extends boolean = false>(
     parameters: {
@@ -6093,7 +5923,7 @@ export class Events {
   /**
    * Get an event
    *
-   * Requires `events:read`.
+   * Needs no permission. A caller sees an event they hold `events:read` on in any status, a published or canceled event an active grant opens to them, and a published `public` event. Returns the event with its cover URL, `attendeeCount`, `placesLeft`, the first 10 attendees with name and photo, `attending` for the caller, and the attached files in order, each with a signed download link. `location` is null and `files` is empty for a caller who neither attends nor holds `events:read` on the event; `recording` is null for them, and for an attendee until the event has ended with `settings.replay` on; `settings.notifications` is null without `events:read`. 404 when the event does not exist or the caller does not see it.
    */
   public static getEvent<ThrowOnError extends boolean = false>(
     parameters: {
@@ -6115,7 +5945,7 @@ export class Events {
   /**
    * Update an event
    *
-   * Requires `events:write`. Changes only the fields sent; `status` publishes or unpublishes it. `thumbnailAssetId` must be a ready library image (409 `conflict` otherwise); null clears it. A file it does not already use must be uploaded for it, or the caller needs `media:read` (403 otherwise). 409 `canceled` when the event is canceled.
+   * Requires `events:write` on the event (403 otherwise). Changes only the fields sent; `status` publishes or unpublishes it, and `settings` merges into the current settings. `thumbnailAssetId` must be a ready library image; null clears it. Emits `content.event.updated` with the previous status, type and times; publishing or moving a published event schedules its reminders a day and an hour before the start, and unpublishing cancels them. Returns the event as `getEvent` does. 400 when the body is invalid or the event would end before it starts. 403 also when `thumbnailAssetId` names a file that was not uploaded for the event and the caller lacks `media:read`. 404 when the event does not exist. 409 `canceled` when the event is canceled; 409 `conflict` when `thumbnailAssetId` is not a ready library file.
    */
   public static updateEvent<ThrowOnError extends boolean = false>(
     parameters: {
@@ -6229,9 +6059,34 @@ export class Events {
   }
 
   /**
+   * Download an event as a calendar file
+   *
+   * Needs no permission. A caller sees an event they hold `events:read` on in any status, a published or canceled event an active grant opens to them, and a published `public` event. Returns an iCalendar file with one VEVENT: the title, the start and end, and the address of the event page when the organization has an app that serves events. The venue or the meeting link is included when `getEvent` returns `location` to the caller. A canceled event carries `STATUS:CANCELLED`. 404 when the event does not exist or the caller does not see it.
+   */
+  public static getEventCalendar<ThrowOnError extends boolean = false>(
+    parameters: {
+      eventId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<GetEventCalendarResponses, GetEventCalendarErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "eventId" }] }]);
+    return (options?.client ?? client).get<
+      GetEventCalendarResponses,
+      GetEventCalendarErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/events/{eventId}/calendar",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
    * Cancel an event
    *
-   * Requires `events:write`. Canceling is final. 409 `canceled` when it is already canceled.
+   * Requires `events:write` on the event (403 otherwise). Sets the status to `canceled`, which is final, and cancels its reminders. Emits `content.event.updated`, from which its attendees are notified. Returns the event as `getEvent` does. 404 when the event does not exist. 409 `canceled` when it is already canceled.
    */
   public static cancelEvent<ThrowOnError extends boolean = false>(
     parameters: {
@@ -6254,34 +6109,9 @@ export class Events {
   }
 
   /**
-   * List an event's files in order
-   *
-   * Requires `events:read`.
-   */
-  public static listEventAssets<ThrowOnError extends boolean = false>(
-    parameters: {
-      eventId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ListEventAssetsResponses, ListEventAssetsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "eventId" }] }]);
-    return (options?.client ?? client).get<
-      ListEventAssetsResponses,
-      ListEventAssetsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/events/{eventId}/assets",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
    * Attach a file to an event
    *
-   * Requires `events:write`. Added last. 409 when the file is not a ready library file or is already attached. A file not uploaded for the event needs `media:read` (403 otherwise). Returns the event's files.
+   * Requires `events:write` on the event (403 otherwise). Attaches the file after the event's other files. Returns the event as `getEvent` does. 403 also when the file was not uploaded for the event and the caller lacks `media:read`. 404 when the event does not exist. 409 when the file is not a ready library file or is already attached.
    */
   public static addEventAsset<ThrowOnError extends boolean = false>(
     parameters: {
@@ -6324,7 +6154,7 @@ export class Events {
   /**
    * Reorder an event's files
    *
-   * Requires `events:write`. Send every attached file id exactly once (409 otherwise). Returns the event's files.
+   * Requires `events:write` on the event (403 otherwise). Sets the order of the attached files to the order of `assetIds`. Returns the event as `getEvent` does. 404 when the event does not exist. 409 when `assetIds` is not every attached file exactly once.
    */
   public static reorderEventAssets<ThrowOnError extends boolean = false>(
     parameters: {
@@ -6365,7 +6195,7 @@ export class Events {
   /**
    * Remove a file from an event
    *
-   * Requires `events:write`. The library file itself survives. Returns the event's files.
+   * Requires `events:write` on the event (403 otherwise). Takes the file off the event; the library file itself stays, and a file that is not attached changes nothing. Returns the event as `getEvent` does. 404 when the event does not exist.
    */
   public static removeEventAsset<ThrowOnError extends boolean = false>(
     parameters: {
@@ -6401,7 +6231,7 @@ export class Events {
   /**
    * Set a file's display name within an event
    *
-   * Requires `events:write`. Null falls back to the filename. Returns the event's files.
+   * Requires `events:write` on the event (403 otherwise). Sets the name the file shows under in this event; null shows the filename. The library file keeps its name, and a file that is not attached changes nothing. Returns the event as `getEvent` does. 404 when the event does not exist.
    */
   public static renameEventAsset<ThrowOnError extends boolean = false>(
     parameters: {
@@ -6576,96 +6406,6 @@ export class Events {
     >({
       responseStyle: "data",
       url: "/api/events/{eventId}/analytics",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * List the events you can see
-   *
-   * For a member of the organization. The published `public` events, and the published and canceled events you attend; with `events:read`, every published and canceled event it covers. Each as the event read returns it.
-   */
-  public static listMemberEvents<ThrowOnError extends boolean = false>(
-    parameters?: {
-      page?: number;
-      pageSize?: number;
-      when?: "upcoming" | "past";
-      attending?: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<ListMemberEventsResponses, ListMemberEventsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "query", key: "page" },
-            { in: "query", key: "pageSize" },
-            { in: "query", key: "when" },
-            { in: "query", key: "attending" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).get<
-      ListMemberEventsResponses,
-      ListMemberEventsErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/events",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Get an event, with what you can do with it
-   *
-   * With `events:read` on the event or the org: the event in any status. As an attendee, directly or through a bundle: the published or canceled event, with the recording after the end when replay is on. Otherwise a published `public` event without its location, files and recording. 404 for anything else.
-   */
-  public static getMemberEvent<ThrowOnError extends boolean = false>(
-    parameters: {
-      eventId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetMemberEventResponses, GetMemberEventErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "eventId" }] }]);
-    return (options?.client ?? client).get<
-      GetMemberEventResponses,
-      GetMemberEventErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/events/{eventId}",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Download an event as a calendar file
-   *
-   * An iCalendar file with the title, the times and the event page. The location and the meeting link are included when the event read returns them. 404 when the event read does.
-   */
-  public static getEventCalendar<ThrowOnError extends boolean = false>(
-    parameters: {
-      eventId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetEventCalendarResponses, GetEventCalendarErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "eventId" }] }]);
-    return (options?.client ?? client).get<
-      GetEventCalendarResponses,
-      GetEventCalendarErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/events/{eventId}/calendar",
       ...options,
       ...params,
     });
