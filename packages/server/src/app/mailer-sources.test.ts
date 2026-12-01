@@ -21,27 +21,19 @@ const sources = createMailerSources({
     email === 'sarah@example.com'
       ? { id: 'usr_1', firstName: 'Sarah', lastName: null, email, image: 'x' }
       : null,
-  orgUsers: async (orgId, ids) =>
+  orgUser: async (orgId, orgUserId) =>
     orgId === 'org_acme'
-      ? [
-          {
-            id: 'ou_sarah',
-            status: 'active' as const,
-            firstName: 'Sarah',
-            lastName: 'Lee',
-            email: 'sarah@example.com',
-            image: 'x',
-          },
-          {
-            id: 'ou_invited',
-            status: 'invited' as const,
-            firstName: null,
-            lastName: null,
-            email: 'new@example.com',
-            image: null,
-          },
-        ].filter((person) => ids.includes(person.id))
-      : [],
+      ? ([
+          { id: 'ou_sarah', userId: 'usr_sarah', status: 'active' as const },
+          { id: 'ou_invited', userId: 'usr_invited', status: 'invited' as const },
+        ].find((orgUser) => orgUser.id === orgUserId) ?? null)
+      : null,
+  user: async (userId) =>
+    userId === 'usr_sarah'
+      ? { firstName: 'Sarah', lastName: 'Lee' }
+      : userId === 'usr_invited'
+        ? { firstName: 'Nina', lastName: 'Invited' }
+        : null,
 });
 
 describe('what the mailer reads', () => {

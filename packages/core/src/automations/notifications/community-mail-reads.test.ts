@@ -22,9 +22,7 @@ const reject = async (): Promise<never> => {
 function deps(over: Partial<CommunityMailDeps> = {}): CommunityMailDeps {
   return {
     content: {
-      findCommunity: reject,
       lookupSpace: reject,
-      findBundle: reject,
       listContentTitles: reject,
     },
     entitlements: {
@@ -195,13 +193,15 @@ describe('communityMail', () => {
     expect(grant).toHaveBeenCalledWith(input, SYSTEM);
   });
 
-  it('reads content titles as the system actor', async () => {
-    const getCommunity = vi.fn(async () => ({ title: 'Spring cohort' }) as never);
+  it('reads the community title and the stored space', async () => {
+    const listContentTitles = vi.fn(async () => [
+      { id: 'cmy_1', title: 'Spring cohort', type: 'community' as const },
+    ]);
     const lookupSpace = vi.fn(
       async () => ({ name: 'Practice', communityId: 'cmy_1', capacity: null }) as never,
     );
     const { mail } = communityMail(
-      deps({ content: content({ findCommunity: getCommunity, lookupSpace }) }),
+      deps({ content: content({ listContentTitles, lookupSpace }) }),
     );
 
     await expect(mail.communityTitle('org_1', 'cmy_1')).resolves.toBe('Spring cohort');
@@ -210,7 +210,7 @@ describe('communityMail', () => {
       communityId: 'cmy_1',
       capacity: null,
     });
-    expect(getCommunity).toHaveBeenCalledWith('cmy_1', SYSTEM);
+    expect(listContentTitles).toHaveBeenCalledWith('org_1', { ids: ['cmy_1'], type: ['community'] });
     expect(lookupSpace).toHaveBeenCalledWith('org_1', 'spc_1');
   });
 
@@ -218,10 +218,10 @@ describe('communityMail', () => {
     const { mail } = communityMail(
       deps({
         content: content({
-          findBundle: async () => ({ name: 'All access' }) as never,
-          listContentTitles: async () => [
-            { id: 'cmy_1', title: 'Spring cohort', type: 'community' as const },
-          ],
+          listContentTitles: async (_orgId, query) =>
+            query.ids?.includes('bnd_1')
+              ? [{ id: 'bnd_1', title: 'All access', type: 'bundle' as const }]
+              : [{ id: 'cmy_1', title: 'Spring cohort', type: 'community' as const }],
         }),
       }),
     );

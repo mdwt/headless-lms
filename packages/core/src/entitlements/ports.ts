@@ -1,6 +1,5 @@
 // entitlements context — ports.
 import type {
-  ContentType,
   Entitlement,
   GrantEntitlementInput,
   GrantSource,
@@ -69,10 +68,10 @@ export interface PermissionHolders {
 
 export interface ContentReader extends Pick<
   ContentServicePort,
-  'contentTypeOf' | 'listContentTitles' | 'findBundleItems' | 'listCommunitiesWithBundles'
+  'contentTypeOf' | 'findBundleItems' | 'listCommunitiesWithBundles'
 > {
   lookupSpace(orgId: string, spaceId: string): Promise<Space | null>;
-  listSpaces(communityId: string, actor: Actor): Promise<Space[]>;
+  lookupSpaces(orgId: string, communityId: string): Promise<Space[]>;
   lookupEvent(orgId: string, eventId: string): Promise<Event | null>;
 }
 
@@ -109,7 +108,7 @@ export interface EntitlementsService extends CommunityAccessReader {
    *  derive access from grants. */
   hasAccess(orgId: string, orgUserId: string, contentId: string): Promise<boolean>;
   /** Ids of the content this org user can open right now, optionally of one type. */
-  listAccessibleContent(orgId: string, orgUserId: string, type?: ContentType): Promise<string[]>;
+  listAccessibleContent(orgId: string, orgUserId: string): Promise<string[]>;
   holdsAnyGrant(orgId: string, orgUserId: string): Promise<boolean>;
   /** `communities:read` on the community, or a member of it holding `communities:moderate` on it. */
   opensEverySpace(actor: Actor, communityId: string): Promise<boolean>;

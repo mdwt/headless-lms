@@ -16,7 +16,7 @@ import type {
   ActivityGetter,
   Actor,
   AuthorPermissionReader,
-  AuthorProfileReader,
+  OrgUserReader,
   CommunityAccess,
   ContentAccessReader,
   DiscussionRepository,
@@ -26,7 +26,6 @@ import type {
   PostService,
 } from './ports.js';
 import { discussionEvents } from './events.js';
-import { authorsById } from './authors.js';
 import { keepAllowed, mentionTokens } from './mentions.js';
 import { skipsReview } from './rules.js';
 
@@ -50,7 +49,7 @@ export type DiscussionServiceParams = {
   posts: Pick<PostService, 'visible' | 'find'>;
   spaces: Pick<CommunityAccess, 'spaceOpenersAmong'>;
   authors: AuthorPermissionReader;
-  profiles: AuthorProfileReader;
+  orgUsers: OrgUserReader;
   uow: DiscussionUnitOfWork;
   logger?: Logger;
 };
@@ -62,7 +61,7 @@ export class DiscussionServiceImpl implements DiscussionService {
   private readonly posts: Pick<PostService, 'visible' | 'find'>;
   private readonly spaces: Pick<CommunityAccess, 'spaceOpenersAmong'>;
   private readonly authors: AuthorPermissionReader;
-  private readonly profiles: AuthorProfileReader;
+  private readonly orgUsers: OrgUserReader;
   private readonly uow: DiscussionUnitOfWork;
   private readonly logger: Logger;
 
@@ -73,7 +72,7 @@ export class DiscussionServiceImpl implements DiscussionService {
     this.posts = params.posts;
     this.spaces = params.spaces;
     this.authors = params.authors;
-    this.profiles = params.profiles;
+    this.orgUsers = params.orgUsers;
     this.uow = params.uow;
     this.logger = params.logger ?? noopLogger;
   }
@@ -111,7 +110,7 @@ export class DiscussionServiceImpl implements DiscussionService {
   }
 
   private async activityOf(orgId: string, activityId: string): Promise<Activity | null> {
-    return this.content.getActivity(activityId, this.system(orgId));
+    return this.content.lookupActivity(orgId, activityId);
   }
 
   private async opensCourse(actor: Actor, courseId: string): Promise<boolean> {
@@ -146,12 +145,13 @@ export class DiscussionServiceImpl implements DiscussionService {
       return [];
     }
     const [people, permissions] = await Promise.all([
-      authorsById(this.profiles, orgId, orgUserIds),
+      this.orgUsers.getOrgUsersByIds(orgId, orgUserIds),
       this.badgesOf(orgId, orgUserIds),
     ]);
+    const existing = new Set(people.map((person) => person.id));
     const opens = await Promise.all(
       orgUserIds.map(async (orgUserId) => {
-        if (!people[orgUserId]) {
+        if (!existing.has(orgUserId)) {
           return false;
         }
         return (

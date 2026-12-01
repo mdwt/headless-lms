@@ -9,13 +9,10 @@ const reject = async (): Promise<never> => {
 function deps(over: Partial<NotificationReadsDeps> = {}): NotificationReadsDeps {
   return {
     content: {
-      findCommunity: reject,
       lookupSpace: reject,
-      getActivity: reject,
-      getModule: reject,
-      findCourse: reject,
-      findEvent: reject,
-      findBundle: reject,
+      lookupActivity: reject,
+      lookupModule: reject,
+      lookupEvent: reject,
       listContentTitles: reject,
     },
     entitlements: {
@@ -110,17 +107,17 @@ describe('notificationReads', () => {
     });
   });
 
-  it('reads an event as the system and its attendees from entitlements', async () => {
-    const findEvent = vi.fn(async () => ({ id: 'evn_1' }) as never);
+  it('reads the stored event and its attendees from entitlements', async () => {
+    const lookupEvent = vi.fn(async () => ({ id: 'evn_1' }) as never);
     const grantedOrgUserIds = vi.fn(async () => ['ou_james', 'ou_emma']);
     const reads = notificationReads(
       deps({
-        content: { ...base.content, findEvent },
+        content: { ...base.content, lookupEvent },
         entitlements: { ...base.entitlements, grantedOrgUserIds },
       }),
     );
     await expect(reads.event('org_1', 'evn_1')).resolves.toEqual({ id: 'evn_1' });
-    expect(findEvent).toHaveBeenCalledWith('evn_1', { id: 'system', orgId: 'org_1' });
+    expect(lookupEvent).toHaveBeenCalledWith('org_1', 'evn_1');
     await expect(reads.eventAttendees('org_1', 'evn_1')).resolves.toEqual(['ou_james', 'ou_emma']);
     expect(grantedOrgUserIds).toHaveBeenCalledWith('org_1', 'evn_1');
   });
@@ -130,15 +127,18 @@ describe('notificationReads', () => {
       deps({
         content: {
           ...base.content,
-          getActivity: async () =>
+          lookupActivity: async () =>
             ({
               id: 'act_1',
               moduleId: 'mod_1',
               courseId: 'crs_1',
               settings: { title: 'Lesson 3' },
             }) as never,
-          getModule: async () => ({ id: 'mod_1', title: 'Week 1' }) as never,
-          findCourse: async () => ({ id: 'crs_1', title: 'Spanish in 90 Days' }) as never,
+          lookupModule: async () => ({ id: 'mod_1', title: 'Week 1' }) as never,
+          listContentTitles: async (_orgId, query) =>
+            query.ids?.includes('crs_1') && query.type?.includes('course')
+              ? [{ id: 'crs_1', title: 'Spanish in 90 Days', type: 'course' as const }]
+              : [],
         },
       }),
     );
@@ -168,13 +168,14 @@ describe('notificationReads', () => {
     const listContentTitles = vi.fn(async (_orgId: string, query: { ids?: string[] }) =>
       query.ids?.includes('evn_1')
         ? [{ id: 'evn_1', title: 'Conversation practice', type: 'event' as const }]
-        : [],
+        : query.ids?.includes('bun_1')
+          ? [{ id: 'bun_1', title: 'Everything', type: 'bundle' as const }]
+          : [],
     );
     const reads = notificationReads(
       deps({
         content: {
           ...base.content,
-          findBundle: async () => ({ id: 'bun_1', name: 'Everything' }) as never,
           listContentTitles,
         },
       }),
@@ -192,6 +193,7 @@ describe('notificationReads', () => {
       ids: ['evn_1'],
       type: ['course', 'download', 'community', 'event'],
     });
+    expect(listContentTitles).toHaveBeenCalledWith('org_1', { ids: ['bun_1'], type: ['bundle'] });
   });
 
   it('asks entitlements once for the content a deleted grant opened that its person no longer holds', async () => {
@@ -280,7 +282,10 @@ describe('notificationReads', () => {
   it('keeps the community mail reads', async () => {
     const reads = notificationReads(
       deps({
-        content: { ...base.content, findCommunity: async () => ({ title: 'Spring' }) as never },
+        content: {
+          ...base.content,
+          listContentTitles: async () => [{ id: 'cmy_1', title: 'Spring', type: 'community' }],
+        },
       }),
     );
     await expect(reads.communityTitle('org_1', 'cmy_1')).resolves.toBe('Spring');

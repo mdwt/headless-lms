@@ -619,11 +619,6 @@ export const communitySchema = z
   .strict();
 export type Community = z.output<typeof communitySchema>;
 
-export const communityViewSchema = communitySchema
-  .extend({ thumbnailUrl: z.string().nullable() })
-  .strict();
-export type CommunityView = z.output<typeof communityViewSchema>;
-
 export const spaceAccessRuleSchema = z.enum(['all_members', 'by_request', 'by_invite']);
 export type SpaceAccessRule = z.infer<typeof spaceAccessRuleSchema>;
 
@@ -705,15 +700,6 @@ export const spaceDetailSchema = spaceSchema.extend({
   links: z.array(spaceLinkViewSchema),
 });
 export type SpaceDetail = z.output<typeof spaceDetailSchema>;
-
-export const spaceViewSchema = spaceDetailSchema
-  .extend({
-    coverUrl: z.string().nullable(),
-    backgroundUrl: z.string().nullable(),
-    iconUrl: z.string().nullable(),
-  })
-  .strict();
-export type SpaceView = z.output<typeof spaceViewSchema>;
 
 export const createCommunityInputSchema = z
   .object({
@@ -941,8 +927,6 @@ export const eventSchema = z
   .strict();
 export type Event = z.output<typeof eventSchema>;
 
-export const eventViewSchema = eventSchema.extend({ thumbnailUrl: z.string().nullable() }).strict();
-export type EventView = z.output<typeof eventViewSchema>;
 
 export const eventAssetSchema = z
   .object({

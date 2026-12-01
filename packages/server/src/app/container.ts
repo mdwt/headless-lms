@@ -396,7 +396,8 @@ export async function buildContainer(
     organization: (orgId) => organizations.getById(orgId),
     apps: (orgId) => apps.of(orgId),
     person: (address) => identity.getUserByEmail(address),
-    orgUsers: (orgId, orgUserIds) => organizations.getOrgUserProfilesByIds(orgId, orgUserIds),
+    orgUser: (orgId, orgUserId) => organizations.getOrgUserById(orgId, orgUserId),
+    user: (userId) => identity.getUserById(userId),
   });
   const mailer = new Mailer(
     templates,
@@ -484,7 +485,6 @@ export async function buildContainer(
     people: identity,
     content: () => content,
     images: assets,
-    fileUrls,
     uow: organizationsUow,
     orgAdmin: () => {
       if (!orgAdminRef.current) {
@@ -514,7 +514,6 @@ export async function buildContainer(
     uow: contentUow,
     libraryAssets: assets,
     files: assets,
-    fileUrls,
     scheduler: automationEngine,
     postTopics: () => posts,
     logger: contentLogger,
@@ -639,7 +638,6 @@ export async function buildContainer(
     access: entitlements,
     content,
     authors,
-    profiles: organizations,
     images: assets,
     uow: discussionUow,
     ...(pubsub && { pubsub }),
@@ -653,7 +651,7 @@ export async function buildContainer(
     posts,
     spaces: entitlements,
     authors,
-    profiles: organizations,
+    orgUsers: organizations,
     uow: discussionUow,
     logger: discussionLogger,
   });

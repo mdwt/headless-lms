@@ -20,11 +20,18 @@ import type { NotificationReads, NotificationTexts } from '../ports.js';
 
 const CONTENT_TYPES: ContentType[] = ['course', 'download', 'community', 'event'];
 
+async function titleOf(
+  content: Pick<ContentService, 'listContentTitles'>,
+  orgId: string,
+  id: string,
+  type: ContentType | 'bundle',
+): Promise<string | null> {
+  const [found] = await content.listContentTitles(orgId, { ids: [id], type: [type] });
+  return found?.title ?? null;
+}
+
 export type CommunityMailDeps = {
-  content: Pick<
-    ContentService,
-    'findCommunity' | 'lookupSpace' | 'findBundle' | 'listContentTitles'
-  >;
+  content: Pick<ContentService, 'lookupSpace' | 'listContentTitles'>;
   entitlements: Pick<
     EntitlementsService,
     | 'communitiesOpenedBy'
@@ -48,7 +55,7 @@ export type CommunityMailDeps = {
 };
 
 export type NotificationReadsDeps = CommunityMailDeps & {
-  content: Pick<ContentService, 'getActivity' | 'getModule' | 'findCourse' | 'findEvent'>;
+  content: Pick<ContentService, 'lookupActivity' | 'lookupModule' | 'lookupEvent'>;
   entitlements: Pick<
     EntitlementsService,
     'communityMemberIds' | 'grantedOrgUserIds' | 'contentLostBy'
@@ -101,9 +108,8 @@ export function communityMailReads(deps: CommunityMailDeps): {
 } {
   const system = (orgId: string) => deps.organizations.systemActor(orgId);
   const mail: Omit<CommunityMailReads, 'recentMessageRecipients'> = {
-    async communityTitle(orgId, communityId) {
-      return (await deps.content.findCommunity(communityId, system(orgId)))?.title ?? null;
-    },
+    communityTitle: (orgId, communityId) =>
+      titleOf(deps.content, orgId, communityId, 'community'),
     async space(orgId, spaceId) {
       const space = await deps.content.lookupSpace(orgId, spaceId);
       return space
@@ -132,8 +138,8 @@ export function communityMailReads(deps: CommunityMailDeps): {
     },
     async contentInfo(orgId, item) {
       if ('bundleId' in item) {
-        const bundle = await deps.content.findBundle(item.bundleId, system(orgId));
-        return bundle ? { title: bundle.name, type: 'bundle' } : null;
+        const title = await titleOf(deps.content, orgId, item.bundleId, 'bundle');
+        return title === null ? null : { title, type: 'bundle' };
       }
       const found = await contentItemInfo(deps.content, orgId, item.contentId);
       return found && { title: found.title, type: found.type };
@@ -210,7 +216,6 @@ export function communityMailReads(deps: CommunityMailDeps): {
 
 export function notificationReads(deps: NotificationReadsDeps): NotificationReads {
   const { mail } = communityMailReads(deps);
-  const system = (orgId: string) => deps.organizations.systemActor(orgId);
   return {
     ...mail,
     async threadParticipants(orgId, item) {
@@ -229,26 +234,26 @@ export function notificationReads(deps: NotificationReadsDeps): NotificationRead
     switchedOn: (orgId, communityId, category, spaceId) =>
       deps.settings.switchedOn(orgId, communityId, category, spaceId),
     courseMembers: (orgId, courseId) => deps.entitlements.grantedOrgUserIds(orgId, courseId),
-    event: (orgId, eventId) => deps.content.findEvent(eventId, system(orgId)),
+    event: (orgId, eventId) => deps.content.lookupEvent(orgId, eventId),
     eventAttendees: (orgId, eventId) => deps.entitlements.grantedOrgUserIds(orgId, eventId),
     contentLostBy: (orgId, grant) => deps.entitlements.contentLostBy(orgId, grant),
     async activity(orgId, activityId) {
-      const activity = await deps.content.getActivity(activityId, system(orgId));
+      const activity = await deps.content.lookupActivity(orgId, activityId);
       if (!activity) {
         return null;
       }
-      const [module, course] = await Promise.all([
-        deps.content.getModule(activity.moduleId, system(orgId)),
-        deps.content.findCourse(activity.courseId, system(orgId)),
+      const [module, courseTitle] = await Promise.all([
+        deps.content.lookupModule(orgId, activity.moduleId),
+        titleOf(deps.content, orgId, activity.courseId, 'course'),
       ]);
-      if (!course) {
+      if (courseTitle === null) {
         return null;
       }
       return {
         title: activityTitle(activity),
         moduleTitle: module?.title ?? '',
-        courseId: course.id,
-        courseTitle: course.title,
+        courseId: activity.courseId,
+        courseTitle,
       };
     },
     async userIdsOf(orgId, orgUserIds) {

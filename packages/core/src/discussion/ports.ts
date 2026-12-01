@@ -27,7 +27,7 @@ import type {
   SubscriptionView,
 } from '../types/index.js';
 import type { CommunityDigest, DmSettings, SpaceDetail } from '../content/index.js';
-import type { OrgUserProfile } from '../organizations/index.js';
+import type { OrgUser } from '../organizations/index.js';
 import type { OutboxAppender, UnitOfWork } from '../shared/ports.js';
 import type { Actor, EffectivePermissions } from '../shared/actor.js';
 import type { Comment, CommentFlag } from './model.js';
@@ -40,8 +40,8 @@ export type PostCommentInput = {
   body: string;
 } & ({ activityId: string; postId?: undefined } | { postId: string; activityId?: undefined });
 
-export interface AuthorProfileReader {
-  getOrgUserProfilesByIds(orgId: string, ids: string[]): Promise<OrgUserProfile[]>;
+export interface OrgUserReader {
+  getOrgUsersByIds(orgId: string, ids: string[]): Promise<OrgUser[]>;
 }
 
 export interface DiscussionService {
@@ -85,7 +85,7 @@ export interface ContentAccessReader {
 }
 
 export interface ActivityGetter {
-  getActivity(activityId: string, actor: Actor): Promise<Activity | null>;
+  lookupActivity(orgId: string, activityId: string): Promise<Activity | null>;
   getCourseSettings(orgId: string, courseId: string): Promise<CourseSettings | null>;
 }
 
@@ -304,11 +304,6 @@ export interface DiscussionRepository {
     at: Date,
   ): Promise<string[]>;
   mentionsOfItem(orgId: string, itemType: MentionItemType, itemId: string): Promise<string[]>;
-  mentionsForItems(
-    orgId: string,
-    itemType: MentionItemType,
-    itemIds: string[],
-  ): Promise<Record<string, string[]>>;
   syncMentions(
     orgId: string,
     itemType: MentionItemType,

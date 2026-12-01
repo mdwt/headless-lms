@@ -82,9 +82,4 @@ describe.skipIf(!url)("activity outline on Postgres", () => {
       [lessons[4], {}],
     ]);
   });
-
-  it("keeps every setting without a key list", async () => {
-    const full = await content.listActivitiesForCourse(org, course);
-    expect(full[0]?.settings).toMatchObject({ content: { blocks: ["a".repeat(5000)] } });
-  });
 });

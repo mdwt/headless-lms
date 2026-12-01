@@ -32,12 +32,11 @@ class SlowCountRepository extends DrizzleEntitlementsRepository {
 function contentReader(content: DrizzleContentRepository): ContentReader {
   return {
     contentTypeOf: (orgId, contentId) => content.contentTypeOf(orgId, contentId),
-    listContentTitles: (orgId, query) => content.listContentTitles(orgId, query),
     findBundleItems: (orgId, query) => content.findBundleItems(orgId, query),
     listCommunitiesWithBundles: (orgIds, query) =>
       content.listCommunitiesWithBundles(orgIds, query),
     lookupSpace: (orgId, spaceId) => content.findSpace(orgId, spaceId),
-    listSpaces: (communityId, actor) => content.listSpaces(actor.orgId, communityId),
+    lookupSpaces: (orgId, communityId) => content.listSpaces(orgId, communityId),
     lookupEvent: async () => {
       throw new Error("not used");
     },
@@ -182,9 +181,6 @@ describe.skipIf(!url)("access resolution on Postgres", () => {
     expect((await service.listAccessibleContent(org, people.james)).sort()).toEqual(
       [items.course, items.community, items.inBundle].sort(),
     );
-    await expect(service.listAccessibleContent(org, people.james, "course")).resolves.toEqual([
-      items.course,
-    ]);
     await expect(service.grantedOrgUserIds(org, items.course)).resolves.toEqual(
       await viewHolders(items.course),
     );

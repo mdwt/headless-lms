@@ -32,7 +32,6 @@ import type { ChatsQueries } from './queries/chats.js';
 import type { CommunityScope } from './queries/scope.js';
 import type {
   AuthorPermissionReader,
-  AuthorProfileReader,
   ChatLiveReads,
   ChatMemberStates,
   DiscussionRepository,
@@ -56,7 +55,6 @@ export type ChatServiceParams = {
   access: CommunityAccess;
   content: Pick<SpaceReader, 'getDmSettings'>;
   authors: AuthorPermissionReader;
-  profiles: AuthorProfileReader;
   images: MemberImageReader;
   uow: DiscussionUnitOfWork;
   pubsub?: PubSub;
@@ -79,7 +77,6 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
   private readonly access: CommunityAccess;
   private readonly content: Pick<SpaceReader, 'getDmSettings'>;
   private readonly authors: AuthorPermissionReader;
-  private readonly profiles: AuthorProfileReader;
   private readonly images: MemberImageReader;
   private readonly uow: DiscussionUnitOfWork;
   private readonly pubsub: PubSub | null;
@@ -92,7 +89,6 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     this.access = params.access;
     this.content = params.content;
     this.authors = params.authors;
-    this.profiles = params.profiles;
     this.images = params.images;
     this.uow = params.uow;
     this.pubsub = params.pubsub ?? null;

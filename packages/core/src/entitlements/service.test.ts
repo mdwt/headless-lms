@@ -167,13 +167,6 @@ function fakeContent(over?: Partial<ContentReader>): ContentReader {
     contentTypeOf: vi.fn(async (_orgId: string, id: string) =>
       id.startsWith('evn_') ? ('event' as const) : ('course' as const),
     ),
-    listContentTitles: vi.fn(async (_orgId: string, query: { ids?: string[] }) =>
-      (query.ids ?? []).map((id) => ({
-        id,
-        type: id.startsWith('b') ? ('bundle' as const) : ('course' as const),
-        title: `Title ${id}`,
-      })),
-    ),
     findBundleItems: vi.fn().mockResolvedValue([]),
     listCommunitiesWithBundles: vi.fn(async (orgIds: string[], query: { ids?: string[] }) =>
       orgIds.flatMap((orgId) =>
@@ -186,7 +179,7 @@ function fakeContent(over?: Partial<ContentReader>): ContentReader {
       ),
     ),
     lookupSpace: vi.fn().mockResolvedValue(SPACE),
-    listSpaces: vi.fn().mockResolvedValue([SPACE]),
+    lookupSpaces: vi.fn().mockResolvedValue([SPACE]),
     lookupEvent: vi.fn().mockResolvedValue(EVENT),
     ...over,
   };
@@ -415,7 +408,6 @@ describe('EntitlementsService', () => {
           updatedAt: new Date(),
         },
       ]),
-      listContentTitles: vi.fn().mockResolvedValue([{ id: 'c2', type: 'download', title: 'Kit' }]),
     });
     const repo = fakeRepo({
       listGrantTargets: vi.fn().mockResolvedValue([
@@ -426,13 +418,7 @@ describe('EntitlementsService', () => {
     const { svc } = build(repo, content);
     expect(await svc.listAccessibleContent('org-1', 's1')).toEqual(['c1', 'c2']);
     expect(content.findBundleItems).toHaveBeenCalledWith('org-1', { bundleIds: ['b1'] });
-    expect(content.listContentTitles).not.toHaveBeenCalled();
-    expect(await svc.listAccessibleContent('org-1', 's1', 'download')).toEqual(['c2']);
     expect(repo.listGrantTargets).toHaveBeenCalledWith('org-1', 's1');
-    expect(content.listContentTitles).toHaveBeenCalledWith('org-1', {
-      ids: ['c1', 'c2'],
-      type: ['download'],
-    });
   });
 
   it('lists only the direct grants without asking content when no bundle is held', async () => {
@@ -618,7 +604,7 @@ describe('community access', () => {
         lookupSpace: vi.fn(async (_orgId: string, id: string) =>
           id === 'spc_hidden' ? hidden : id === 'spc_joined' ? joined : open,
         ),
-        listSpaces: vi.fn().mockResolvedValue([open, joined, hidden]),
+        lookupSpaces: vi.fn().mockResolvedValue([open, joined, hidden]),
       }),
     );
     await expect(svc.canOpenSpace('spc_open', student)).resolves.toBe(true);
@@ -631,7 +617,7 @@ describe('community access', () => {
     const hidden = { ...SPACE, id: 'spc_hidden', accessRule: 'by_invite' as const };
     const { svc } = build(
       fakeRepo(),
-      fakeContent({ listSpaces: vi.fn().mockResolvedValue([SPACE, hidden]) }),
+      fakeContent({ lookupSpaces: vi.fn().mockResolvedValue([SPACE, hidden]) }),
     );
     await expect(svc.canOpenSpace('spc_1', moderator)).resolves.toBe(true);
     await expect(svc.openSpaceIds('cmy_1', moderator)).resolves.toEqual(['spc_1', 'spc_hidden']);
@@ -1166,7 +1152,7 @@ describe('open spaces', () => {
     const repo = fakeRepo({ activeSpaceIds: vi.fn().mockResolvedValue(['spc_joined']) });
     const { svc } = build(
       repo,
-      fakeContent({ listSpaces: vi.fn().mockResolvedValue([open, joined, SPACE]) }),
+      fakeContent({ lookupSpaces: vi.fn().mockResolvedValue([open, joined, SPACE]) }),
     );
     await expect(svc.openSpacesFor('cmy_1', student)).resolves.toEqual([open, joined]);
   });

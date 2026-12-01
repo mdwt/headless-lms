@@ -26,7 +26,7 @@ import { ConflictError, InvalidInputError } from "@headless-lms/core/shared/erro
 import { isUniqueViolation, pgErrorFields, translateDbErrors } from "./pg-errors.js";
 import * as roles from "./organizations/roles.js";
 import * as settings from "./organizations/settings.js";
-import { findInvitesByEmails, findOrgUsers } from "./organizations/people.js";
+import { findOrgUsers } from "./organizations/people.js";
 
 const APP_TAKEN: Record<string, { code: string; message: string }> = {
   apps_domain_uq: { code: "domain_taken", message: "That domain is already in use" },
@@ -242,10 +242,6 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
       )
       .limit(1);
     return row ? toInvite(row) : null;
-  }
-
-  findInvitesByEmails(orgId: string, emails: string[]): Promise<Invite[]> {
-    return findInvitesByEmails(this.db, orgId, emails);
   }
 
   async setInviteToken(

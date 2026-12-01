@@ -30,7 +30,7 @@ import type {
   MessageFlag,
   Subscription,
 } from '../types/index.js';
-import { discussionRepository, profileReader } from './testing.js';
+import { discussionRepository } from './testing.js';
 
 function mentionStore() {
   const rows: { itemType: string; itemId: string; orgUserId: string; createdAt: Date }[] = [];
@@ -39,13 +39,6 @@ function mentionStore() {
   const repo = {
     async mentionsOfItem(_orgId, itemType, itemId) {
       return of(itemType, itemId).map((row) => row.orgUserId);
-    },
-    async mentionsForItems(_orgId, itemType, itemIds) {
-      return Object.fromEntries(
-        itemIds
-          .map((itemId) => [itemId, of(itemType, itemId).map((row) => row.orgUserId)] as const)
-          .filter(([, people]) => people.length > 0),
-      );
     },
     async syncMentions(_orgId, itemType, itemId, orgUserIds, at) {
       for (const row of of(itemType, itemId)) {
@@ -649,27 +642,6 @@ function harness(options?: {
       },
     },
     authors: outsideTx('authors', authors),
-    profiles: profileReader(async (_orgId, orgUserIds) =>
-      Object.fromEntries(
-        orgUserIds.map((id) => [
-          id,
-          {
-            id,
-            status: 'active' as const,
-            bio: null,
-            firstName: id,
-            lastName: null,
-            email: `${id}@example.com`,
-            image: null,
-            displayName: id === member.id ? 'Sarah' : null,
-            headline: null,
-            imageAssetOrgId: id === member.id ? 'org_elsewhere' : id === other.id ? ORG : null,
-            imageAssetId:
-              id === member.id ? 'ast_photo' : id === other.id ? 'ast_other_photo' : null,
-          },
-        ]),
-      ),
-    ),
     images: outsideTx('images', options?.images ?? { ownsImage: async () => true }),
     uow,
     ...(options?.pubsub && { pubsub: options.pubsub }),
