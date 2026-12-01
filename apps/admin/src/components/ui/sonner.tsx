@@ -4,14 +4,15 @@ import type { CSSProperties } from "react";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 
 /**
- * One toast system for every mutation outcome. Top-right, flat surface,
+ * One toast system for every mutation outcome. Bottom-right, clear of the page
+ * header's actions, flat surface,
  * brand/danger accents matched to the design tokens (no default sonner look).
  */
 function Toaster(props: ToasterProps) {
   return (
     <Sonner
-      position="top-right"
-      offset={{ top: 64, right: 16, bottom: 16, left: 16 }}
+      position="bottom-right"
+      offset={{ top: 16, right: 16, bottom: 16, left: 16 }}
       gap={10}
       toastOptions={{
         classNames: {
