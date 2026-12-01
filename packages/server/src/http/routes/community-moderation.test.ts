@@ -239,6 +239,15 @@ describe('community moderation routes', () => {
     expect(last('resolveMessageFlags')).toEqual(['msg_1', 'dismissed', 'cmy_1', EMMA]);
   });
 
+  it('accepts only a dismissal when resolving post flags', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/communities/cmy_1/posts/pst_1/flags/resolve',
+      payload: { resolution: 'removed' },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
   it("serves the whole community's queue with each space's counts", async () => {
     const res = await app.inject({ method: 'GET', url: '/api/communities/cmy_1/queue' });
     expect(res.statusCode).toBe(200);

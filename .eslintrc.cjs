@@ -1,3 +1,6 @@
+const fs = require("node:fs");
+const path = require("node:path");
+
 const CONTEXTS = [
   "identity",
   "organizations",
@@ -61,7 +64,80 @@ const ADAPTER_RESTRICTED_IMPORTS = {
 };
 
 const REPOSITORIES = "adapters/db/src/repositories";
+const QUERIES = "adapters/db/src/queries";
 const REPOSITORY_TESTS = ["**/*.test.ts", "**/testing.ts"];
+
+const SCHEMA_DIR = path.join(__dirname, "adapters/db/src/schema");
+const SCHEMA_MODULES = fs
+  .readdirSync(SCHEMA_DIR)
+  .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts") && file !== "index.ts")
+  .map((file) => file.replace(/\.ts$/, ""));
+const TABLE_MODULES = Object.fromEntries(
+  SCHEMA_MODULES.flatMap((module) =>
+    [
+      ...fs
+        .readFileSync(path.join(SCHEMA_DIR, `${module}.ts`), "utf8")
+        .matchAll(/\bpg(?:Table|View)\(\s*["']([a-z0-9_]+)["']/g),
+    ].map((match) => [match[1], module]),
+  ),
+);
+
+const QUERY_FORBIDDEN_SCHEMA = ["better-auth", "credentials"];
+const QUERY_SCHEMA = SCHEMA_MODULES.filter((module) => !QUERY_FORBIDDEN_SCHEMA.includes(module));
+
+const REPOSITORY_SQL_REASON =
+  "A repository reads and writes only its own context's tables; a read that joins another context's tables is a query (docs/api-design.md, rules 1 and 3).";
+const QUERY_SECRETS_REASON =
+  "A query never reads the auth provider's tables or stored credentials (docs/api-design.md, rule 4).";
+
+const KNOWN_VIOLATIONS = {
+  pagedRepositoryMethods: [
+    {
+      issue: 54,
+      methods: [
+        "AssetsRepository.list",
+        "AutomationsRepository.listRuns",
+        "AutomationsRepository.listNotifications",
+        "ContentRepository.listCourses",
+        "ContentRepository.listContent",
+        "ContentRepository.listDownloads",
+        "ContentRepository.listEvents",
+        "ContentRepository.listBundles",
+        "ContentRepository.listCommunities",
+        "DiscussionRepository.listCommentThreadsByPost",
+        "DiscussionRepository.listComments",
+        "DiscussionRepository.listPublishedPosts",
+        "DiscussionRepository.listPostsByAuthor",
+        "DiscussionRepository.listBookmarkedPosts",
+        "DiscussionRepository.listChatsForUser",
+        "DiscussionRepository.listMessages",
+        "EntitlementsRepository.list",
+        "EntitlementsRepository.listSpaceMembers",
+      ],
+    },
+    {
+      issue: 55,
+      methods: [
+        "AdminReportRepository.courseLearners",
+        "AdminReportRepository.listStudents",
+        "AdminReportRepository.communityMembers",
+        "AdminReportRepository.spaceRoster",
+        "AdminReportRepository.eventAttendees",
+        "MemberReportRepository.directory",
+        "MemberReportRepository.eventAttendees",
+        "MemberReportRepository.events",
+      ],
+    },
+  ],
+  foreignSqlInRepositories: [{ issue: 54, files: ["content-title.ts"], schema: ["content"] }],
+};
+
+const KNOWN_PAGED_REPOSITORY_METHODS = KNOWN_VIOLATIONS.pagedRepositoryMethods.flatMap(
+  ({ methods }) => methods,
+);
+const KNOWN_FOREIGN_SQL = KNOWN_VIOLATIONS.foreignSqlInRepositories;
+
+const sqlTablesRule = (allow, reason) => ["error", { tables: TABLE_MODULES, allow, reason }];
 
 const REPOSITORY_FOLDERS = ["identity", "organizations", "discussion", "automations"];
 
@@ -80,7 +156,11 @@ const repositorySchemaRule = (schemaModules, message, folder) => [
           `./${f}/*`,
           `../${f}/*`,
         ]),
-        message: "a context's query modules are imported only by that context's repository",
+        message: "a context's repository modules are imported only by that context's repository",
+      },
+      {
+        group: ["**/queries/*", "**/queries/**"],
+        message: "a repository serves commands and never uses a query (docs/api-design.md, rule 4)",
       },
     ],
   },
@@ -136,7 +216,7 @@ module.exports = {
   root: true,
   parser: "@typescript-eslint/parser",
   parserOptions: { ecmaVersion: 2022, sourceType: "module" },
-  plugins: ["@typescript-eslint"],
+  plugins: ["@typescript-eslint", "api-design"],
   extends: ["eslint:recommended", "plugin:@typescript-eslint/recommended"],
   rules: {
     curly: ["error", "all"],
@@ -252,6 +332,7 @@ module.exports = {
           [],
           "a repository reads only its own context's tables; import its context's schema module, never the schema index",
         ),
+        "api-design/sql-tables": sqlTablesRule([], REPOSITORY_SQL_REASON),
       },
     },
     ...REPOSITORY_SCHEMA.map(({ files, schema, owner, message }) => ({
@@ -264,8 +345,68 @@ module.exports = {
             `a repository reads only its own context's tables: ${owner} imports only schema/${schema.join(", schema/")}`,
           owner,
         ),
+        "api-design/sql-tables": sqlTablesRule(schema, REPOSITORY_SQL_REASON),
       },
     })),
+    ...KNOWN_FOREIGN_SQL.map(({ files, schema }) => ({
+      files: files.map((f) => `${REPOSITORIES}/${f}`),
+      rules: { "api-design/sql-tables": sqlTablesRule(schema, REPOSITORY_SQL_REASON) },
+    })),
+    {
+      files: [`${QUERIES}/**/*.ts`],
+      excludedFiles: REPOSITORY_TESTS,
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: ADAPTER_RESTRICTED_IMPORTS.paths,
+            patterns: [
+              ...ADAPTER_RESTRICTED_IMPORTS.patterns,
+              {
+                group: ["**/schema/index.js"],
+                message: "import the schema modules a query reads, never the schema index",
+              },
+              {
+                group: QUERY_FORBIDDEN_SCHEMA.map((module) => `**/schema/${module}.js`),
+                message: QUERY_SECRETS_REASON,
+              },
+            ],
+          },
+        ],
+        "api-design/sql-tables": sqlTablesRule(QUERY_SCHEMA, QUERY_SECRETS_REASON),
+        "api-design/no-writes": "error",
+      },
+    },
+    {
+      files: ["packages/core/src/**/*.ts"],
+      excludedFiles: ["**/*.test.ts", "**/testing.ts"],
+      rules: {
+        "api-design/no-paged-repository": ["error", { known: KNOWN_PAGED_REPOSITORY_METHODS }],
+      },
+    },
+    {
+      files: ["packages/server/src/http/**/*.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            paths: [
+              {
+                name: "@headless-lms/editor",
+                message: "the editor contract is React-bound; server-side code never imports it",
+              },
+            ],
+            patterns: [
+              {
+                group: ["@headless-lms/adapter-*", "@headless-lms/adapter-*/**"],
+                message:
+                  "routes and MCP tools call a context's commands and queries through the container, never an adapter",
+              },
+            ],
+          },
+        ],
+      },
+    },
     {
       files: ["adapters/auth/src/access.ts", "adapters/auth/src/better-auth.ts"],
       rules: { "no-restricted-syntax": "off" },
