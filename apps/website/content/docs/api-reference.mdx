@@ -23,17 +23,25 @@ const person = await People.getPerson({ orgUserId });
 
 Every response that is not a success carries the same envelope: an `error` code a client can branch on and a `message` a person can read. The message is written for the screen, never a stack trace or an internal code.
 
-| Status | `error`             | When                                                                                                                   |
-| ------ | ------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| 400    | `validation`        | The body, query or path failed its schema. `issues` lists each problem with its `path`, such as `body.topics[1].name`. |
-| 400    | `invalid_body`      | The body is not valid JSON.                                                                                            |
-| 400    | `invalid_invite`    | The invitation token is unknown or expired.                                                                            |
-| 401    | `unauthorized`      | No session, or a session with no active organization.                                                                  |
-| 403    | `forbidden`         | Signed in, but not allowed to do this.                                                                                 |
-| 404    | `not_found`         | The route or the record does not exist in this organization.                                                           |
-| 409    | `conflict`          | The request breaks a rule of the current state, such as a duplicate name.                                              |
-| 413    | `payload_too_large` | The body is over the size limit.                                                                                       |
-| 500    | `internal_error`    | Something failed on the server. `requestId` matches the server log line.                                               |
+| Status | `error`                  | When                                                                                                                                                                                |
+| ------ | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `validation`             | The body, query or path failed its schema. `issues` lists each problem with its `path`, such as `body.topics[1].name`.                                                              |
+| 400    | `invalid_body`           | The body is empty or not valid JSON.                                                                                                                                                |
+| 400    | `invalid_input`          | The input breaks a rule that holds whatever the current state, such as an event that ends before it starts.                                                                         |
+| 400    | `bad_request`            | The path is not a valid URL, a path parameter is longer than 100 characters, or the request could not be processed.                                                                 |
+| 400    | `invalid_invite`         | The invitation token is unknown or expired.                                                                                                                                         |
+| 401    | `unauthorized`           | No session or API key, a key that is not valid, a session with no active organization, or a session for another organization.                                                       |
+| 403    | `forbidden`              | Signed in, but not allowed to do this.                                                                                                                                              |
+| 404    | `not_found`              | The route or the record does not exist in this organization.                                                                                                                        |
+| 409    | `conflict`, or a reason  | The request breaks a rule of the current state, such as a duplicate name. Some operations send a specific reason instead of `conflict`, such as `domain_taken`; each lists its own. |
+| 413    | `payload_too_large`      | The body is over the size limit.                                                                                                                                                    |
+| 415    | `unsupported_media_type` | The body is not sent as `application/json`.                                                                                                                                         |
+| 422    | `unprocessable`          | The body passed its schema but its values do not, such as a change to a locked notification channel. `issues` lists each problem.                                                   |
+| 429    | `too_many_requests`      | Over a rate limit.                                                                                                                                                                  |
+| 500    | `internal_error`         | Something failed on the server. `requestId` matches the server log line.                                                                                                            |
+| 503    | `unavailable`            | A part the request needs is not running, such as live chat.                                                                                                                         |
+
+The integration and automation operations add their own codes, listed on each: `unknown_integration`, `invalid_config`, `invalid_trigger` and `reserved_action` (400), `already_connected` and `kind_mismatch` (409), and `action_failed` (502) when an integration does not respond as expected.
 
 ```json title="400 validation"
 {
