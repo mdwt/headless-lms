@@ -37,7 +37,7 @@ function valuesOf(space: Space): FormValues {
   };
 }
 
-export function SpaceAccessForm({ communityId, space }: { communityId: string; space: Space }) {
+export function SpaceAccessForm({ space }: { space: Space }) {
   const [isPending, startTransition] = useTransition();
   const {
     register,
@@ -61,7 +61,7 @@ export function SpaceAccessForm({ communityId, space }: { communityId: string; s
   function onValid(values: FormValues) {
     startTransition(async () => {
       try {
-        await updateSpaceAction(communityId, space.id, {
+        await updateSpaceAction(space.id, {
           accessRule: values.accessRule,
           capacity: values.accessRule === "all_members" ? null : parseCapacity(values.capacity),
         });

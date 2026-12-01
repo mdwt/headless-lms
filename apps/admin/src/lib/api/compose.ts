@@ -1,14 +1,9 @@
 /** Small readings of what the API serves, shared by the dashboard screens. */
 
-import type { Activity, ActivitySettings, Course, ContentType, CourseSettings } from "./types";
+import type { Activity, ActivitySettings, ContentType } from "./types";
 
 export function activityAssetUrls(activity: Pick<Activity, "files">): Record<string, string> {
   return Object.fromEntries(activity.files.map((file) => [file.assetId, file.url]));
-}
-
-/** A course's settings — served complete, defaults filled server-side. */
-export function courseSettingsOf(course: Course): CourseSettings {
-  return course.settings;
 }
 
 export function activityPublished(settings: Pick<ActivitySettings, "published">): boolean {

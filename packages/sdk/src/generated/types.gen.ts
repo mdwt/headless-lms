@@ -3776,7 +3776,7 @@ export type ListCoursesResponses = {
        */
       lessonCount: number;
       /**
-       * The caller's own progress through the lessons. Null unless an active grant, to the course or to a bundle that holds it, is held by the caller.
+       * The caller's own progress through the lessons. Null unless the course is published and the caller holds an active grant to it or to a bundle that holds it, the same rule as the `granted` filter.
        */
       progress: {
         /**
@@ -3923,7 +3923,7 @@ export type CreateCourseResponses = {
      */
     lessonCount: number;
     /**
-     * The caller's own progress through the lessons. Null unless an active grant, to the course or to a bundle that holds it, is held by the caller.
+     * The caller's own progress through the lessons. Null unless the course is published and the caller holds an active grant to it or to a bundle that holds it, the same rule as the `granted` filter.
      */
     progress: {
       /**
@@ -3951,10 +3951,10 @@ export type CreateCourseResponse = CreateCourseResponses[keyof CreateCourseRespo
 export type DeleteCourseData = {
   body?: never;
   path: {
-    id: string;
+    courseId: string;
   };
   query?: never;
-  url: "/api/courses/{id}";
+  url: "/api/courses/{courseId}";
 };
 
 export type DeleteCourseErrors = {
@@ -4019,10 +4019,10 @@ export type DeleteCourseResponses = {
 export type GetCourseData = {
   body?: never;
   path: {
-    id: string;
+    courseId: string;
   };
   query?: never;
-  url: "/api/courses/{id}";
+  url: "/api/courses/{courseId}";
 };
 
 export type GetCourseErrors = {
@@ -4132,7 +4132,7 @@ export type GetCourseResponses = {
      */
     lessonCount: number;
     /**
-     * The caller's own progress through the lessons. Null unless an active grant, to the course or to a bundle that holds it, is held by the caller.
+     * The caller's own progress through the lessons. Null unless the course is published and the caller holds an active grant to it or to a bundle that holds it, the same rule as the `granted` filter.
      */
     progress: {
       /**
@@ -4190,10 +4190,10 @@ export type UpdateCourseData = {
     };
   };
   path: {
-    id: string;
+    courseId: string;
   };
   query?: never;
-  url: "/api/courses/{id}";
+  url: "/api/courses/{courseId}";
 };
 
 export type UpdateCourseErrors = {
@@ -4311,7 +4311,7 @@ export type UpdateCourseResponses = {
      */
     lessonCount: number;
     /**
-     * The caller's own progress through the lessons. Null unless an active grant, to the course or to a bundle that holds it, is held by the caller.
+     * The caller's own progress through the lessons. Null unless the course is published and the caller holds an active grant to it or to a bundle that holds it, the same rule as the `granted` filter.
      */
     progress: {
       /**
@@ -5500,24 +5500,21 @@ export type ListSpacesResponses = {
     id: string;
     communityId: string;
     name: string;
-    /**
-     * Null when the space is locked for the caller
-     */
-    description: string | null;
+    description: string;
     seq: number;
     accessRule: "all_members" | "by_request" | "by_invite";
     /**
-     * The most active members a `by_request` or `by_invite` space takes. Null without a limit, and when the space is locked for the caller
+     * The most active members a `by_request` or `by_invite` space takes. Null without a limit
      */
     capacity: number | null;
     /**
-     * The defaults for posts in the space. Null when the space is locked for the caller
+     * The defaults for posts in the space
      */
     settings: {
       comments: boolean;
       reactions: boolean;
       requireReview: boolean;
-    } | null;
+    };
     coverAssetId: string | null;
     backgroundAssetId: string | null;
     iconAssetId: string | null;
@@ -5536,7 +5533,7 @@ export type ListSpacesResponses = {
      */
     iconUrl: string | null;
     /**
-     * The topics a post in the space may carry, in order. Empty when the space is locked
+     * The topics a post in the space may carry, in order
      */
     topics: Array<{
       orgId: string;
@@ -5548,7 +5545,7 @@ export type ListSpacesResponses = {
       updatedAt: string;
     }>;
     /**
-     * The linked courses, downloads and communities, in order. A link to an unpublished item is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked
+     * The linked courses, downloads, communities and events, in order. A link to an item that is not published (a draft, or a canceled event) is left out unless the caller holds the read permission of its type on it or `communities:read` on this community
      */
     links: Array<{
       orgId: string;
@@ -5578,7 +5575,7 @@ export type ListSpacesResponses = {
      */
     full: boolean;
     /**
-     * The caller's mute on the space while it applies. Null without one, once it has run out, and when the space is locked
+     * The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then
      */
     subscription: {
       state: "following" | "muted";
@@ -5684,24 +5681,21 @@ export type CreateSpaceResponses = {
     id: string;
     communityId: string;
     name: string;
-    /**
-     * Null when the space is locked for the caller
-     */
-    description: string | null;
+    description: string;
     seq: number;
     accessRule: "all_members" | "by_request" | "by_invite";
     /**
-     * The most active members a `by_request` or `by_invite` space takes. Null without a limit, and when the space is locked for the caller
+     * The most active members a `by_request` or `by_invite` space takes. Null without a limit
      */
     capacity: number | null;
     /**
-     * The defaults for posts in the space. Null when the space is locked for the caller
+     * The defaults for posts in the space
      */
     settings: {
       comments: boolean;
       reactions: boolean;
       requireReview: boolean;
-    } | null;
+    };
     coverAssetId: string | null;
     backgroundAssetId: string | null;
     iconAssetId: string | null;
@@ -5720,7 +5714,7 @@ export type CreateSpaceResponses = {
      */
     iconUrl: string | null;
     /**
-     * The topics a post in the space may carry, in order. Empty when the space is locked
+     * The topics a post in the space may carry, in order
      */
     topics: Array<{
       orgId: string;
@@ -5732,7 +5726,7 @@ export type CreateSpaceResponses = {
       updatedAt: string;
     }>;
     /**
-     * The linked courses, downloads and communities, in order. A link to an unpublished item is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked
+     * The linked courses, downloads, communities and events, in order. A link to an item that is not published (a draft, or a canceled event) is left out unless the caller holds the read permission of its type on it or `communities:read` on this community
      */
     links: Array<{
       orgId: string;
@@ -5762,7 +5756,7 @@ export type CreateSpaceResponses = {
      */
     full: boolean;
     /**
-     * The caller's mute on the space while it applies. Null without one, once it has run out, and when the space is locked
+     * The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then
      */
     subscription: {
       state: "following" | "muted";
@@ -5859,24 +5853,21 @@ export type ReorderSpacesResponses = {
     id: string;
     communityId: string;
     name: string;
-    /**
-     * Null when the space is locked for the caller
-     */
-    description: string | null;
+    description: string;
     seq: number;
     accessRule: "all_members" | "by_request" | "by_invite";
     /**
-     * The most active members a `by_request` or `by_invite` space takes. Null without a limit, and when the space is locked for the caller
+     * The most active members a `by_request` or `by_invite` space takes. Null without a limit
      */
     capacity: number | null;
     /**
-     * The defaults for posts in the space. Null when the space is locked for the caller
+     * The defaults for posts in the space
      */
     settings: {
       comments: boolean;
       reactions: boolean;
       requireReview: boolean;
-    } | null;
+    };
     coverAssetId: string | null;
     backgroundAssetId: string | null;
     iconAssetId: string | null;
@@ -5895,7 +5886,7 @@ export type ReorderSpacesResponses = {
      */
     iconUrl: string | null;
     /**
-     * The topics a post in the space may carry, in order. Empty when the space is locked
+     * The topics a post in the space may carry, in order
      */
     topics: Array<{
       orgId: string;
@@ -5907,7 +5898,7 @@ export type ReorderSpacesResponses = {
       updatedAt: string;
     }>;
     /**
-     * The linked courses, downloads and communities, in order. A link to an unpublished item is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked
+     * The linked courses, downloads, communities and events, in order. A link to an item that is not published (a draft, or a canceled event) is left out unless the caller holds the read permission of its type on it or `communities:read` on this community
      */
     links: Array<{
       orgId: string;
@@ -5937,7 +5928,7 @@ export type ReorderSpacesResponses = {
      */
     full: boolean;
     /**
-     * The caller's mute on the space while it applies. Null without one, once it has run out, and when the space is locked
+     * The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then
      */
     subscription: {
       state: "following" | "muted";
@@ -5954,11 +5945,10 @@ export type ReorderSpacesResponse = ReorderSpacesResponses[keyof ReorderSpacesRe
 export type DeleteSpaceData = {
   body?: never;
   path: {
-    communityId: string;
     spaceId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}";
+  url: "/api/spaces/{spaceId}";
 };
 
 export type DeleteSpaceErrors = {
@@ -6023,11 +6013,10 @@ export type DeleteSpaceResponses = {
 export type GetSpaceData = {
   body?: never;
   path: {
-    communityId: string;
     spaceId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}";
+  url: "/api/spaces/{spaceId}";
 };
 
 export type GetSpaceErrors = {
@@ -6091,24 +6080,21 @@ export type GetSpaceResponses = {
     id: string;
     communityId: string;
     name: string;
-    /**
-     * Null when the space is locked for the caller
-     */
-    description: string | null;
+    description: string;
     seq: number;
     accessRule: "all_members" | "by_request" | "by_invite";
     /**
-     * The most active members a `by_request` or `by_invite` space takes. Null without a limit, and when the space is locked for the caller
+     * The most active members a `by_request` or `by_invite` space takes. Null without a limit
      */
     capacity: number | null;
     /**
-     * The defaults for posts in the space. Null when the space is locked for the caller
+     * The defaults for posts in the space
      */
     settings: {
       comments: boolean;
       reactions: boolean;
       requireReview: boolean;
-    } | null;
+    };
     coverAssetId: string | null;
     backgroundAssetId: string | null;
     iconAssetId: string | null;
@@ -6127,7 +6113,7 @@ export type GetSpaceResponses = {
      */
     iconUrl: string | null;
     /**
-     * The topics a post in the space may carry, in order. Empty when the space is locked
+     * The topics a post in the space may carry, in order
      */
     topics: Array<{
       orgId: string;
@@ -6139,7 +6125,7 @@ export type GetSpaceResponses = {
       updatedAt: string;
     }>;
     /**
-     * The linked courses, downloads and communities, in order. A link to an unpublished item is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked
+     * The linked courses, downloads, communities and events, in order. A link to an item that is not published (a draft, or a canceled event) is left out unless the caller holds the read permission of its type on it or `communities:read` on this community
      */
     links: Array<{
       orgId: string;
@@ -6169,7 +6155,7 @@ export type GetSpaceResponses = {
      */
     full: boolean;
     /**
-     * The caller's mute on the space while it applies. Null without one, once it has run out, and when the space is locked
+     * The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then
      */
     subscription: {
       state: "following" | "muted";
@@ -6217,11 +6203,10 @@ export type UpdateSpaceData = {
     iconAssetId?: string | null;
   };
   path: {
-    communityId: string;
     spaceId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}";
+  url: "/api/spaces/{spaceId}";
 };
 
 export type UpdateSpaceErrors = {
@@ -6293,24 +6278,21 @@ export type UpdateSpaceResponses = {
     id: string;
     communityId: string;
     name: string;
-    /**
-     * Null when the space is locked for the caller
-     */
-    description: string | null;
+    description: string;
     seq: number;
     accessRule: "all_members" | "by_request" | "by_invite";
     /**
-     * The most active members a `by_request` or `by_invite` space takes. Null without a limit, and when the space is locked for the caller
+     * The most active members a `by_request` or `by_invite` space takes. Null without a limit
      */
     capacity: number | null;
     /**
-     * The defaults for posts in the space. Null when the space is locked for the caller
+     * The defaults for posts in the space
      */
     settings: {
       comments: boolean;
       reactions: boolean;
       requireReview: boolean;
-    } | null;
+    };
     coverAssetId: string | null;
     backgroundAssetId: string | null;
     iconAssetId: string | null;
@@ -6329,7 +6311,7 @@ export type UpdateSpaceResponses = {
      */
     iconUrl: string | null;
     /**
-     * The topics a post in the space may carry, in order. Empty when the space is locked
+     * The topics a post in the space may carry, in order
      */
     topics: Array<{
       orgId: string;
@@ -6341,7 +6323,7 @@ export type UpdateSpaceResponses = {
       updatedAt: string;
     }>;
     /**
-     * The linked courses, downloads and communities, in order. A link to an unpublished item is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked
+     * The linked courses, downloads, communities and events, in order. A link to an item that is not published (a draft, or a canceled event) is left out unless the caller holds the read permission of its type on it or `communities:read` on this community
      */
     links: Array<{
       orgId: string;
@@ -6371,7 +6353,7 @@ export type UpdateSpaceResponses = {
      */
     full: boolean;
     /**
-     * The caller's mute on the space while it applies. Null without one, once it has run out, and when the space is locked
+     * The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then
      */
     subscription: {
       state: "following" | "muted";
@@ -6399,11 +6381,10 @@ export type SetSpaceTopicsData = {
     }>;
   };
   path: {
-    communityId: string;
     spaceId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/topics";
+  url: "/api/spaces/{spaceId}/topics";
 };
 
 export type SetSpaceTopicsErrors = {
@@ -6475,24 +6456,21 @@ export type SetSpaceTopicsResponses = {
     id: string;
     communityId: string;
     name: string;
-    /**
-     * Null when the space is locked for the caller
-     */
-    description: string | null;
+    description: string;
     seq: number;
     accessRule: "all_members" | "by_request" | "by_invite";
     /**
-     * The most active members a `by_request` or `by_invite` space takes. Null without a limit, and when the space is locked for the caller
+     * The most active members a `by_request` or `by_invite` space takes. Null without a limit
      */
     capacity: number | null;
     /**
-     * The defaults for posts in the space. Null when the space is locked for the caller
+     * The defaults for posts in the space
      */
     settings: {
       comments: boolean;
       reactions: boolean;
       requireReview: boolean;
-    } | null;
+    };
     coverAssetId: string | null;
     backgroundAssetId: string | null;
     iconAssetId: string | null;
@@ -6511,7 +6489,7 @@ export type SetSpaceTopicsResponses = {
      */
     iconUrl: string | null;
     /**
-     * The topics a post in the space may carry, in order. Empty when the space is locked
+     * The topics a post in the space may carry, in order
      */
     topics: Array<{
       orgId: string;
@@ -6523,7 +6501,7 @@ export type SetSpaceTopicsResponses = {
       updatedAt: string;
     }>;
     /**
-     * The linked courses, downloads and communities, in order. A link to an unpublished item is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked
+     * The linked courses, downloads, communities and events, in order. A link to an item that is not published (a draft, or a canceled event) is left out unless the caller holds the read permission of its type on it or `communities:read` on this community
      */
     links: Array<{
       orgId: string;
@@ -6553,7 +6531,7 @@ export type SetSpaceTopicsResponses = {
      */
     full: boolean;
     /**
-     * The caller's mute on the space while it applies. Null without one, once it has run out, and when the space is locked
+     * The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then
      */
     subscription: {
       state: "following" | "muted";
@@ -6580,11 +6558,10 @@ export type SetSpaceSubscriptionData = {
         state: "none";
       };
   path: {
-    communityId: string;
     spaceId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/subscription";
+  url: "/api/spaces/{spaceId}/subscription";
 };
 
 export type SetSpaceSubscriptionErrors = {
@@ -6655,11 +6632,10 @@ export type AddSpaceLinkData = {
     contentId: string;
   };
   path: {
-    communityId: string;
     spaceId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/links";
+  url: "/api/spaces/{spaceId}/links";
 };
 
 export type AddSpaceLinkErrors = {
@@ -6731,24 +6707,21 @@ export type AddSpaceLinkResponses = {
     id: string;
     communityId: string;
     name: string;
-    /**
-     * Null when the space is locked for the caller
-     */
-    description: string | null;
+    description: string;
     seq: number;
     accessRule: "all_members" | "by_request" | "by_invite";
     /**
-     * The most active members a `by_request` or `by_invite` space takes. Null without a limit, and when the space is locked for the caller
+     * The most active members a `by_request` or `by_invite` space takes. Null without a limit
      */
     capacity: number | null;
     /**
-     * The defaults for posts in the space. Null when the space is locked for the caller
+     * The defaults for posts in the space
      */
     settings: {
       comments: boolean;
       reactions: boolean;
       requireReview: boolean;
-    } | null;
+    };
     coverAssetId: string | null;
     backgroundAssetId: string | null;
     iconAssetId: string | null;
@@ -6767,7 +6740,7 @@ export type AddSpaceLinkResponses = {
      */
     iconUrl: string | null;
     /**
-     * The topics a post in the space may carry, in order. Empty when the space is locked
+     * The topics a post in the space may carry, in order
      */
     topics: Array<{
       orgId: string;
@@ -6779,7 +6752,7 @@ export type AddSpaceLinkResponses = {
       updatedAt: string;
     }>;
     /**
-     * The linked courses, downloads and communities, in order. A link to an unpublished item is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked
+     * The linked courses, downloads, communities and events, in order. A link to an item that is not published (a draft, or a canceled event) is left out unless the caller holds the read permission of its type on it or `communities:read` on this community
      */
     links: Array<{
       orgId: string;
@@ -6809,7 +6782,7 @@ export type AddSpaceLinkResponses = {
      */
     full: boolean;
     /**
-     * The caller's mute on the space while it applies. Null without one, once it has run out, and when the space is locked
+     * The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then
      */
     subscription: {
       state: "following" | "muted";
@@ -6826,12 +6799,11 @@ export type AddSpaceLinkResponse = AddSpaceLinkResponses[keyof AddSpaceLinkRespo
 export type RemoveSpaceLinkData = {
   body?: never;
   path: {
-    communityId: string;
     spaceId: string;
     linkId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/links/{linkId}";
+  url: "/api/spaces/{spaceId}/links/{linkId}";
 };
 
 export type RemoveSpaceLinkErrors = {
@@ -6895,24 +6867,21 @@ export type RemoveSpaceLinkResponses = {
     id: string;
     communityId: string;
     name: string;
-    /**
-     * Null when the space is locked for the caller
-     */
-    description: string | null;
+    description: string;
     seq: number;
     accessRule: "all_members" | "by_request" | "by_invite";
     /**
-     * The most active members a `by_request` or `by_invite` space takes. Null without a limit, and when the space is locked for the caller
+     * The most active members a `by_request` or `by_invite` space takes. Null without a limit
      */
     capacity: number | null;
     /**
-     * The defaults for posts in the space. Null when the space is locked for the caller
+     * The defaults for posts in the space
      */
     settings: {
       comments: boolean;
       reactions: boolean;
       requireReview: boolean;
-    } | null;
+    };
     coverAssetId: string | null;
     backgroundAssetId: string | null;
     iconAssetId: string | null;
@@ -6931,7 +6900,7 @@ export type RemoveSpaceLinkResponses = {
      */
     iconUrl: string | null;
     /**
-     * The topics a post in the space may carry, in order. Empty when the space is locked
+     * The topics a post in the space may carry, in order
      */
     topics: Array<{
       orgId: string;
@@ -6943,7 +6912,7 @@ export type RemoveSpaceLinkResponses = {
       updatedAt: string;
     }>;
     /**
-     * The linked courses, downloads and communities, in order. A link to an unpublished item is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked
+     * The linked courses, downloads, communities and events, in order. A link to an item that is not published (a draft, or a canceled event) is left out unless the caller holds the read permission of its type on it or `communities:read` on this community
      */
     links: Array<{
       orgId: string;
@@ -6973,7 +6942,7 @@ export type RemoveSpaceLinkResponses = {
      */
     full: boolean;
     /**
-     * The caller's mute on the space while it applies. Null without one, once it has run out, and when the space is locked
+     * The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then
      */
     subscription: {
       state: "following" | "muted";
@@ -6995,11 +6964,10 @@ export type ReorderSpaceLinksData = {
     ids: Array<string>;
   };
   path: {
-    communityId: string;
     spaceId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/links/order";
+  url: "/api/spaces/{spaceId}/links/order";
 };
 
 export type ReorderSpaceLinksErrors = {
@@ -7071,24 +7039,21 @@ export type ReorderSpaceLinksResponses = {
     id: string;
     communityId: string;
     name: string;
-    /**
-     * Null when the space is locked for the caller
-     */
-    description: string | null;
+    description: string;
     seq: number;
     accessRule: "all_members" | "by_request" | "by_invite";
     /**
-     * The most active members a `by_request` or `by_invite` space takes. Null without a limit, and when the space is locked for the caller
+     * The most active members a `by_request` or `by_invite` space takes. Null without a limit
      */
     capacity: number | null;
     /**
-     * The defaults for posts in the space. Null when the space is locked for the caller
+     * The defaults for posts in the space
      */
     settings: {
       comments: boolean;
       reactions: boolean;
       requireReview: boolean;
-    } | null;
+    };
     coverAssetId: string | null;
     backgroundAssetId: string | null;
     iconAssetId: string | null;
@@ -7107,7 +7072,7 @@ export type ReorderSpaceLinksResponses = {
      */
     iconUrl: string | null;
     /**
-     * The topics a post in the space may carry, in order. Empty when the space is locked
+     * The topics a post in the space may carry, in order
      */
     topics: Array<{
       orgId: string;
@@ -7119,7 +7084,7 @@ export type ReorderSpaceLinksResponses = {
       updatedAt: string;
     }>;
     /**
-     * The linked courses, downloads and communities, in order. A link to an unpublished item is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked
+     * The linked courses, downloads, communities and events, in order. A link to an item that is not published (a draft, or a canceled event) is left out unless the caller holds the read permission of its type on it or `communities:read` on this community
      */
     links: Array<{
       orgId: string;
@@ -7149,7 +7114,7 @@ export type ReorderSpaceLinksResponses = {
      */
     full: boolean;
     /**
-     * The caller's mute on the space while it applies. Null without one, once it has run out, and when the space is locked
+     * The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then
      */
     subscription: {
       state: "following" | "muted";
@@ -7312,7 +7277,6 @@ export type ListCommunityMembersResponse =
 export type ListCommunitySpaceMembersData = {
   body?: never;
   path: {
-    communityId: string;
     spaceId: string;
   };
   query?: {
@@ -7331,7 +7295,7 @@ export type ListCommunitySpaceMembersData = {
      */
     status?: "requested" | "invited" | "active" | "revoked";
   };
-  url: "/api/communities/{communityId}/spaces/{spaceId}/members";
+  url: "/api/spaces/{spaceId}/members";
 };
 
 export type ListCommunitySpaceMembersErrors = {
@@ -7477,11 +7441,10 @@ export type AddCommunitySpaceMemberData = {
     orgUserId: string;
   };
   path: {
-    communityId: string;
     spaceId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/members";
+  url: "/api/spaces/{spaceId}/members";
 };
 
 export type AddCommunitySpaceMemberErrors = {
@@ -7621,11 +7584,10 @@ export type InviteCommunitySpaceMemberData = {
     orgUserId: string;
   };
   path: {
-    communityId: string;
     spaceId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/invites";
+  url: "/api/spaces/{spaceId}/invites";
 };
 
 export type InviteCommunitySpaceMemberErrors = {
@@ -7763,12 +7725,11 @@ export type InviteCommunitySpaceMemberResponse =
 export type ApproveCommunitySpaceRequestData = {
   body?: never;
   path: {
-    communityId: string;
     spaceId: string;
     orgUserId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/members/{orgUserId}/approve";
+  url: "/api/spaces/{spaceId}/members/{orgUserId}/approve";
 };
 
 export type ApproveCommunitySpaceRequestErrors = {
@@ -7906,12 +7867,11 @@ export type ApproveCommunitySpaceRequestResponse =
 export type DeclineCommunitySpaceRequestData = {
   body?: never;
   path: {
-    communityId: string;
     spaceId: string;
     orgUserId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/members/{orgUserId}/decline";
+  url: "/api/spaces/{spaceId}/members/{orgUserId}/decline";
 };
 
 export type DeclineCommunitySpaceRequestErrors = {
@@ -7985,12 +7945,11 @@ export type DeclineCommunitySpaceRequestResponses = {
 export type RemoveCommunitySpaceMemberData = {
   body?: never;
   path: {
-    communityId: string;
     spaceId: string;
     orgUserId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/members/{orgUserId}/remove";
+  url: "/api/spaces/{spaceId}/members/{orgUserId}/remove";
 };
 
 export type RemoveCommunitySpaceMemberErrors = {
@@ -8128,11 +8087,10 @@ export type RemoveCommunitySpaceMemberResponse =
 export type RequestSpaceMembershipData = {
   body?: never;
   path: {
-    communityId: string;
     spaceId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/requests";
+  url: "/api/spaces/{spaceId}/requests";
 };
 
 export type RequestSpaceMembershipErrors = {
@@ -8270,11 +8228,10 @@ export type RequestSpaceMembershipResponse =
 export type AcceptSpaceInviteData = {
   body?: never;
   path: {
-    communityId: string;
     spaceId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/accept";
+  url: "/api/spaces/{spaceId}/accept";
 };
 
 export type AcceptSpaceInviteErrors = {
@@ -8411,11 +8368,10 @@ export type AcceptSpaceInviteResponse =
 export type RefuseSpaceInviteData = {
   body?: never;
   path: {
-    communityId: string;
     spaceId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/refuse";
+  url: "/api/spaces/{spaceId}/refuse";
 };
 
 export type RefuseSpaceInviteErrors = {
@@ -8488,11 +8444,10 @@ export type RefuseSpaceInviteResponses = {
 export type LeaveSpaceData = {
   body?: never;
   path: {
-    communityId: string;
     spaceId: string;
   };
   query?: never;
-  url: "/api/communities/{communityId}/spaces/{spaceId}/departure";
+  url: "/api/spaces/{spaceId}/departure";
 };
 
 export type LeaveSpaceErrors = {
@@ -8840,10 +8795,6 @@ export type CreateDownloadResponses = {
        */
       url: string;
     }>;
-    /**
-     * How many people hold an active grant to the download, directly or through a bundle. Null for a caller without `access:read`.
-     */
-    accessCount: number | null;
   };
 };
 
@@ -9054,10 +9005,6 @@ export type GetDownloadResponses = {
        */
       url: string;
     }>;
-    /**
-     * How many people hold an active grant to the download, directly or through a bundle. Null for a caller without `access:read`.
-     */
-    accessCount: number | null;
   };
 };
 
@@ -9220,10 +9167,6 @@ export type UpdateDownloadResponses = {
        */
       url: string;
     }>;
-    /**
-     * How many people hold an active grant to the download, directly or through a bundle. Null for a caller without `access:read`.
-     */
-    accessCount: number | null;
   };
 };
 
@@ -9383,10 +9326,6 @@ export type AddDownloadAssetResponses = {
        */
       url: string;
     }>;
-    /**
-     * How many people hold an active grant to the download, directly or through a bundle. Null for a caller without `access:read`.
-     */
-    accessCount: number | null;
   };
 };
 
@@ -9543,10 +9482,6 @@ export type ReorderDownloadAssetsResponses = {
        */
       url: string;
     }>;
-    /**
-     * How many people hold an active grant to the download, directly or through a bundle. Null for a caller without `access:read`.
-     */
-    accessCount: number | null;
   };
 };
 
@@ -9691,10 +9626,6 @@ export type RemoveDownloadAssetResponses = {
        */
       url: string;
     }>;
-    /**
-     * How many people hold an active grant to the download, directly or through a bundle. Null for a caller without `access:read`.
-     */
-    accessCount: number | null;
   };
 };
 
@@ -9844,10 +9775,6 @@ export type RenameDownloadAssetResponses = {
        */
       url: string;
     }>;
-    /**
-     * How many people hold an active grant to the download, directly or through a bundle. Null for a caller without `access:read`.
-     */
-    accessCount: number | null;
   };
 };
 
@@ -10028,9 +9955,9 @@ export type ListEventsResponses = {
          */
         capacity: number | null;
         /**
-         * When false, no notifications are sent for the event. Null for a caller without `events:read` on the event
+         * When false, no notifications are sent for the event
          */
-        notifications: boolean | null;
+        notifications: boolean;
         /**
          * When true, attendees get the recording after the end
          */
@@ -10287,9 +10214,9 @@ export type CreateEventResponses = {
        */
       capacity: number | null;
       /**
-       * When false, no notifications are sent for the event. Null for a caller without `events:read` on the event
+       * When false, no notifications are sent for the event
        */
-      notifications: boolean | null;
+      notifications: boolean;
       /**
        * When true, attendees get the recording after the end
        */
@@ -10566,9 +10493,9 @@ export type GetEventResponses = {
        */
       capacity: number | null;
       /**
-       * When false, no notifications are sent for the event. Null for a caller without `events:read` on the event
+       * When false, no notifications are sent for the event
        */
-      notifications: boolean | null;
+      notifications: boolean;
       /**
        * When true, attendees get the recording after the end
        */
@@ -10874,9 +10801,9 @@ export type UpdateEventResponses = {
        */
       capacity: number | null;
       /**
-       * When false, no notifications are sent for the event. Null for a caller without `events:read` on the event
+       * When false, no notifications are sent for the event
        */
-      notifications: boolean | null;
+      notifications: boolean;
       /**
        * When true, attendees get the recording after the end
        */
@@ -11163,9 +11090,9 @@ export type CancelEventResponses = {
        */
       capacity: number | null;
       /**
-       * When false, no notifications are sent for the event. Null for a caller without `events:read` on the event
+       * When false, no notifications are sent for the event
        */
-      notifications: boolean | null;
+      notifications: boolean;
       /**
        * When true, attendees get the recording after the end
        */
@@ -11391,9 +11318,9 @@ export type AddEventAssetResponses = {
        */
       capacity: number | null;
       /**
-       * When false, no notifications are sent for the event. Null for a caller without `events:read` on the event
+       * When false, no notifications are sent for the event
        */
-      notifications: boolean | null;
+      notifications: boolean;
       /**
        * When true, attendees get the recording after the end
        */
@@ -11615,9 +11542,9 @@ export type ReorderEventAssetsResponses = {
        */
       capacity: number | null;
       /**
-       * When false, no notifications are sent for the event. Null for a caller without `events:read` on the event
+       * When false, no notifications are sent for the event
        */
-      notifications: boolean | null;
+      notifications: boolean;
       /**
        * When true, attendees get the recording after the end
        */
@@ -11828,9 +11755,9 @@ export type RemoveEventAssetResponses = {
        */
       capacity: number | null;
       /**
-       * When false, no notifications are sent for the event. Null for a caller without `events:read` on the event
+       * When false, no notifications are sent for the event
        */
-      notifications: boolean | null;
+      notifications: boolean;
       /**
        * When true, attendees get the recording after the end
        */
@@ -12045,9 +11972,9 @@ export type RenameEventAssetResponses = {
        */
       capacity: number | null;
       /**
-       * When false, no notifications are sent for the event. Null for a caller without `events:read` on the event
+       * When false, no notifications are sent for the event
        */
-      notifications: boolean | null;
+      notifications: boolean;
       /**
        * When true, attendees get the recording after the end
        */
@@ -19520,14 +19447,113 @@ export type ListActivitiesResponses = {
 
 export type ListActivitiesResponse = ListActivitiesResponses[keyof ListActivitiesResponses];
 
-export type GetActivityData = {
+export type DeleteActivityData = {
   body?: never;
   path: {
-    courseId: string;
     activityId: string;
   };
   query?: never;
-  url: "/api/courses/{courseId}/activities/{activityId}";
+  url: "/api/activities/{activityId}";
+};
+
+export type DeleteActivityErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type DeleteActivityError = DeleteActivityErrors[keyof DeleteActivityErrors];
+
+export type DeleteActivityResponses = {
+  /**
+   * Default Response
+   */
+  200: Array<{
+    orgId: string;
+    id: string;
+    courseId: string;
+    title: string;
+    seq: number;
+    createdAt: string;
+    updatedAt: string;
+    /**
+     * The activities of the module, in order. Empty for a module without any.
+     */
+    activities: Array<{
+      id: string;
+      /**
+       * The position of the activity in its module, from 0.
+       */
+      seq: number;
+      /**
+       * The title in the settings of the activity; null when it has none.
+       */
+      title: string | null;
+      /**
+       * The format of the content of the activity, as the editor that wrote it tagged it; null for an activity without content.
+       */
+      type: string | null;
+      /**
+       * False for a draft activity, which only a holder of `courses:read` is given.
+       */
+      published: boolean;
+    }>;
+  }>;
+};
+
+export type DeleteActivityResponse = DeleteActivityResponses[keyof DeleteActivityResponses];
+
+export type GetActivityData = {
+  body?: never;
+  path: {
+    activityId: string;
+  };
+  query?: never;
+  url: "/api/activities/{activityId}";
 };
 
 export type GetActivityErrors = {
@@ -19629,6 +19655,125 @@ export type GetActivityResponses = {
 };
 
 export type GetActivityResponse = GetActivityResponses[keyof GetActivityResponses];
+
+export type UpdateActivityData = {
+  body: {
+    /**
+     * Settings to change, as free-form JSON keys such as `title`, `content`, `completion` and `published` (false makes it a draft). Each key sent replaces that key of the stored settings; keys left out keep their stored value. Leaving `settings` out keeps all of them.
+     */
+    settings?: {
+      [key: string]: JsonValueInput;
+    };
+    /**
+     * The ready library files the activity uses, in order. Replaces the recorded files; leaving it out keeps them.
+     */
+    assetIds?: Array<string>;
+  };
+  path: {
+    activityId: string;
+  };
+  query?: never;
+  url: "/api/activities/{activityId}";
+};
+
+export type UpdateActivityErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type UpdateActivityError = UpdateActivityErrors[keyof UpdateActivityErrors];
+
+export type UpdateActivityResponses = {
+  /**
+   * Default Response
+   */
+  200: Array<{
+    orgId: string;
+    id: string;
+    courseId: string;
+    title: string;
+    seq: number;
+    createdAt: string;
+    updatedAt: string;
+    /**
+     * The activities of the module, in order. Empty for a module without any.
+     */
+    activities: Array<{
+      id: string;
+      /**
+       * The position of the activity in its module, from 0.
+       */
+      seq: number;
+      /**
+       * The title in the settings of the activity; null when it has none.
+       */
+      title: string | null;
+      /**
+       * The format of the content of the activity, as the editor that wrote it tagged it; null for an activity without content.
+       */
+      type: string | null;
+      /**
+       * False for a draft activity, which only a holder of `courses:read` is given.
+       */
+      published: boolean;
+    }>;
+  }>;
+};
+
+export type UpdateActivityResponse = UpdateActivityResponses[keyof UpdateActivityResponses];
 
 export type ReorderModulesData = {
   body: {
@@ -19738,11 +19883,10 @@ export type ReorderModulesResponse = ReorderModulesResponses[keyof ReorderModule
 export type DeleteModuleData = {
   body?: never;
   path: {
-    courseId: string;
     moduleId: string;
   };
   query?: never;
-  url: "/api/courses/{courseId}/modules/{moduleId}";
+  url: "/api/modules/{moduleId}";
 };
 
 export type DeleteModuleErrors = {
@@ -19841,11 +19985,10 @@ export type UpdateModuleData = {
     title: string;
   };
   path: {
-    courseId: string;
     moduleId: string;
   };
   query?: never;
-  url: "/api/courses/{courseId}/modules/{moduleId}";
+  url: "/api/modules/{moduleId}";
 };
 
 export type UpdateModuleErrors = {
@@ -19947,11 +20090,10 @@ export type ReorderActivitiesData = {
     orderedIds: Array<string>;
   };
   path: {
-    courseId: string;
     moduleId: string;
   };
   query?: never;
-  url: "/api/courses/{courseId}/modules/{moduleId}/activities/reorder";
+  url: "/api/modules/{moduleId}/activities/reorder";
 };
 
 export type ReorderActivitiesErrors = {
@@ -20057,20 +20199,19 @@ export type ReorderActivitiesResponse =
 export type CreateActivityData = {
   body: {
     /**
-     * The whole settings of the activity: free-form JSON holding its title, content, completion rule and `published` (false makes it a draft). Replaces what is stored; leaving it out stores null.
+     * The whole settings of the activity: free-form JSON holding its title, content, completion rule and `published` (false makes it a draft). Leaving it out stores null.
      */
     settings?: JsonValueInput;
     /**
-     * The ready library files the activity uses, in order. Replaces the recorded files; leaving it out on an update keeps them.
+     * The ready library files the activity uses, in order. Leaving it out records none.
      */
     assetIds?: Array<string>;
   };
   path: {
-    courseId: string;
     moduleId: string;
   };
   query?: never;
-  url: "/api/courses/{courseId}/modules/{moduleId}/activities";
+  url: "/api/modules/{moduleId}/activities";
 };
 
 export type CreateActivityErrors = {
@@ -20171,227 +20312,6 @@ export type CreateActivityResponses = {
 };
 
 export type CreateActivityResponse = CreateActivityResponses[keyof CreateActivityResponses];
-
-export type DeleteActivityData = {
-  body?: never;
-  path: {
-    courseId: string;
-    moduleId: string;
-    activityId: string;
-  };
-  query?: never;
-  url: "/api/courses/{courseId}/modules/{moduleId}/activities/{activityId}";
-};
-
-export type DeleteActivityErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type DeleteActivityError = DeleteActivityErrors[keyof DeleteActivityErrors];
-
-export type DeleteActivityResponses = {
-  /**
-   * Default Response
-   */
-  200: Array<{
-    orgId: string;
-    id: string;
-    courseId: string;
-    title: string;
-    seq: number;
-    createdAt: string;
-    updatedAt: string;
-    /**
-     * The activities of the module, in order. Empty for a module without any.
-     */
-    activities: Array<{
-      id: string;
-      /**
-       * The position of the activity in its module, from 0.
-       */
-      seq: number;
-      /**
-       * The title in the settings of the activity; null when it has none.
-       */
-      title: string | null;
-      /**
-       * The format of the content of the activity, as the editor that wrote it tagged it; null for an activity without content.
-       */
-      type: string | null;
-      /**
-       * False for a draft activity, which only a holder of `courses:read` is given.
-       */
-      published: boolean;
-    }>;
-  }>;
-};
-
-export type DeleteActivityResponse = DeleteActivityResponses[keyof DeleteActivityResponses];
-
-export type UpdateActivityData = {
-  body: {
-    /**
-     * The whole settings of the activity: free-form JSON holding its title, content, completion rule and `published` (false makes it a draft). Replaces what is stored; leaving it out stores null.
-     */
-    settings?: JsonValueInput;
-    /**
-     * The ready library files the activity uses, in order. Replaces the recorded files; leaving it out on an update keeps them.
-     */
-    assetIds?: Array<string>;
-  };
-  path: {
-    courseId: string;
-    moduleId: string;
-    activityId: string;
-  };
-  query?: never;
-  url: "/api/courses/{courseId}/modules/{moduleId}/activities/{activityId}";
-};
-
-export type UpdateActivityErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type UpdateActivityError = UpdateActivityErrors[keyof UpdateActivityErrors];
-
-export type UpdateActivityResponses = {
-  /**
-   * Default Response
-   */
-  200: Array<{
-    orgId: string;
-    id: string;
-    courseId: string;
-    title: string;
-    seq: number;
-    createdAt: string;
-    updatedAt: string;
-    /**
-     * The activities of the module, in order. Empty for a module without any.
-     */
-    activities: Array<{
-      id: string;
-      /**
-       * The position of the activity in its module, from 0.
-       */
-      seq: number;
-      /**
-       * The title in the settings of the activity; null when it has none.
-       */
-      title: string | null;
-      /**
-       * The format of the content of the activity, as the editor that wrote it tagged it; null for an activity without content.
-       */
-      type: string | null;
-      /**
-       * False for a draft activity, which only a holder of `courses:read` is given.
-       */
-      published: boolean;
-    }>;
-  }>;
-};
-
-export type UpdateActivityResponse = UpdateActivityResponses[keyof UpdateActivityResponses];
 
 export type ListEntitlementsData = {
   body?: never;
@@ -21390,12 +21310,12 @@ export type DeleteAutomationData = {
   body?: never;
   path: {
     /**
-     * The id of the workflow or webhook.
+     * The id of the workflow.
      */
-    id: string;
+    automationId: string;
   };
   query?: never;
-  url: "/api/automations/{id}";
+  url: "/api/automations/{automationId}";
 };
 
 export type DeleteAutomationErrors = {
@@ -21469,12 +21389,12 @@ export type GetAutomationData = {
   body?: never;
   path: {
     /**
-     * The id of the workflow or webhook.
+     * The id of the workflow.
      */
-    id: string;
+    automationId: string;
   };
   query?: never;
-  url: "/api/automations/{id}";
+  url: "/api/automations/{automationId}";
 };
 
 export type GetAutomationErrors = {
@@ -21610,12 +21530,12 @@ export type UpdateAutomationData = {
   };
   path: {
     /**
-     * The id of the workflow or webhook.
+     * The id of the workflow.
      */
-    id: string;
+    automationId: string;
   };
   query?: never;
-  url: "/api/automations/{id}";
+  url: "/api/automations/{automationId}";
 };
 
 export type UpdateAutomationErrors = {
@@ -21733,9 +21653,9 @@ export type ListAutomationRunsData = {
   body?: never;
   path: {
     /**
-     * The id of the workflow or webhook.
+     * The id of the workflow.
      */
-    id: string;
+    automationId: string;
   };
   query?: {
     page?: number;
@@ -21749,7 +21669,7 @@ export type ListAutomationRunsData = {
      */
     sort?: "startedAt" | "-startedAt" | "finishedAt" | "-finishedAt" | "status" | "-status";
   };
-  url: "/api/automations/{id}/runs";
+  url: "/api/automations/{automationId}/runs";
 };
 
 export type ListAutomationRunsErrors = {
@@ -21892,16 +21812,16 @@ export type RerunAutomationRunData = {
   body?: never;
   path: {
     /**
-     * The id of the workflow or webhook the run belongs to.
+     * The id of the workflow the run belongs to.
      */
-    id: string;
+    automationId: string;
     /**
      * The id of the run.
      */
     runId: string;
   };
   query?: never;
-  url: "/api/automations/{id}/runs/{runId}/rerun";
+  url: "/api/automations/{automationId}/runs/{runId}/rerun";
 };
 
 export type RerunAutomationRunErrors = {
@@ -22275,12 +22195,12 @@ export type DeleteWebhookData = {
   body?: never;
   path: {
     /**
-     * The id of the workflow or webhook.
+     * The id of the webhook.
      */
-    id: string;
+    webhookId: string;
   };
   query?: never;
-  url: "/api/automations/webhooks/{id}";
+  url: "/api/automations/webhooks/{webhookId}";
 };
 
 export type DeleteWebhookErrors = {
@@ -22346,12 +22266,12 @@ export type GetWebhookData = {
   body?: never;
   path: {
     /**
-     * The id of the workflow or webhook.
+     * The id of the webhook.
      */
-    id: string;
+    webhookId: string;
   };
   query?: never;
-  url: "/api/automations/webhooks/{id}";
+  url: "/api/automations/webhooks/{webhookId}";
 };
 
 export type GetWebhookErrors = {
@@ -22460,12 +22380,12 @@ export type UpdateWebhookData = {
   };
   path: {
     /**
-     * The id of the workflow or webhook.
+     * The id of the webhook.
      */
-    id: string;
+    webhookId: string;
   };
   query?: never;
-  url: "/api/automations/webhooks/{id}";
+  url: "/api/automations/webhooks/{webhookId}";
 };
 
 export type UpdateWebhookErrors = {
@@ -22560,12 +22480,12 @@ export type GetWebhookSecretData = {
   body?: never;
   path: {
     /**
-     * The id of the workflow or webhook.
+     * The id of the webhook.
      */
-    id: string;
+    webhookId: string;
   };
   query?: never;
-  url: "/api/automations/webhooks/{id}/secret";
+  url: "/api/automations/webhooks/{webhookId}/secret";
 };
 
 export type GetWebhookSecretErrors = {
@@ -22638,12 +22558,12 @@ export type RotateWebhookSecretData = {
   body?: never;
   path: {
     /**
-     * The id of the workflow or webhook.
+     * The id of the webhook.
      */
-    id: string;
+    webhookId: string;
   };
   query?: never;
-  url: "/api/automations/webhooks/{id}/secret/rotate";
+  url: "/api/automations/webhooks/{webhookId}/secret/rotate";
 };
 
 export type RotateWebhookSecretErrors = {
@@ -22782,10 +22702,10 @@ export type GetOverviewResponse = GetOverviewResponses[keyof GetOverviewResponse
 export type GetCourseAnalyticsData = {
   body?: never;
   path: {
-    id: string;
+    courseId: string;
   };
   query?: never;
-  url: "/api/courses/{id}/analytics";
+  url: "/api/courses/{courseId}/analytics";
 };
 
 export type GetCourseAnalyticsErrors = {
@@ -23350,10 +23270,10 @@ export type ConfirmAssetData = {
     /**
      * The asset id.
      */
-    id: string;
+    assetId: string;
   };
   query?: never;
-  url: "/api/assets/{id}/confirm";
+  url: "/api/assets/{assetId}/confirm";
 };
 
 export type ConfirmAssetErrors = {
@@ -23615,10 +23535,10 @@ export type DeleteAssetData = {
     /**
      * The asset id.
      */
-    id: string;
+    assetId: string;
   };
   query?: never;
-  url: "/api/assets/{id}";
+  url: "/api/assets/{assetId}";
 };
 
 export type DeleteAssetErrors = {
@@ -23694,10 +23614,10 @@ export type GetAssetData = {
     /**
      * The asset id.
      */
-    id: string;
+    assetId: string;
   };
   query?: never;
-  url: "/api/assets/{id}";
+  url: "/api/assets/{assetId}";
 };
 
 export type GetAssetErrors = {
@@ -24083,12 +24003,12 @@ export type DisconnectIntegrationData = {
   body?: never;
   path: {
     /**
-     * The connection id.
+     * The id of the connection.
      */
-    id: string;
+    integrationId: string;
   };
   query?: never;
-  url: "/api/integrations/{id}";
+  url: "/api/integrations/{integrationId}";
 };
 
 export type DisconnectIntegrationErrors = {
@@ -24155,12 +24075,12 @@ export type GetConnectionData = {
   body?: never;
   path: {
     /**
-     * The connection id.
+     * The id of the connection.
      */
-    id: string;
+    integrationId: string;
   };
   query?: never;
-  url: "/api/integrations/{id}";
+  url: "/api/integrations/{integrationId}";
 };
 
 export type GetConnectionErrors = {
@@ -24264,12 +24184,12 @@ export type ConfigureConnectionData = {
   };
   path: {
     /**
-     * The connection id.
+     * The id of the connection.
      */
-    id: string;
+    integrationId: string;
   };
   query?: never;
-  url: "/api/integrations/{id}";
+  url: "/api/integrations/{integrationId}";
 };
 
 export type ConfigureConnectionErrors = {
@@ -24370,12 +24290,12 @@ export type ReconnectIntegrationData = {
   };
   path: {
     /**
-     * The connection id.
+     * The id of the connection.
      */
-    id: string;
+    integrationId: string;
   };
   query?: never;
-  url: "/api/integrations/{id}/reconnect";
+  url: "/api/integrations/{integrationId}/reconnect";
 };
 
 export type ReconnectIntegrationErrors = {
@@ -24476,11 +24396,11 @@ export type InvokeConnectionActionData = {
     };
   };
   path: {
-    id: string;
+    integrationId: string;
     actionId: string;
   };
   query?: never;
-  url: "/api/integrations/{id}/actions/{actionId}";
+  url: "/api/integrations/{integrationId}/actions/{actionId}";
 };
 
 export type InvokeConnectionActionErrors = {
@@ -25151,10 +25071,10 @@ export type CreateApiKeyResponse = CreateApiKeyResponses[keyof CreateApiKeyRespo
 export type DeleteApiKeyData = {
   body?: never;
   path: {
-    id: string;
+    apiKeyId: string;
   };
   query?: never;
-  url: "/api/access/api-keys/{id}";
+  url: "/api/access/api-keys/{apiKeyId}";
 };
 
 export type DeleteApiKeyErrors = {

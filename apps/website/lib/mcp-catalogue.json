@@ -847,7 +847,7 @@
     {
       "name": "rename_module",
       "title": "Rename module",
-      "description": "Rename a module. Needs courses:write on the course. Returns the course modules as list_modules shows them.",
+      "description": "Rename a module. Needs courses:write on the module's course. Returns the course modules as list_modules shows them.",
       "group": "Courses",
       "kind": "write",
       "idempotent": true,
@@ -855,12 +855,6 @@
       "fields": [
         {
           "name": "title",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
-        {
-          "name": "courseId",
           "type": "string",
           "required": true,
           "description": null
@@ -916,18 +910,12 @@
     {
       "name": "delete_module",
       "title": "Delete module",
-      "description": "Permanently delete a module with its activities. Needs courses:write on the course. Returns the remaining modules as list_modules shows them.",
+      "description": "Permanently delete a module with its activities. Needs courses:write on the module's course. Returns the remaining modules as list_modules shows them.",
       "group": "Courses",
       "kind": "destructive",
       "idempotent": true,
       "openWorld": false,
       "fields": [
-        {
-          "name": "courseId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
         {
           "name": "moduleId",
           "type": "string",
@@ -992,7 +980,7 @@
     {
       "name": "get_download",
       "title": "Get download",
-      "description": "One download with its files in order: display name, filename, size, media type and a signed link for each. accessCount is the number of people who hold an active grant to it, or null without access:read.",
+      "description": "One download with its files in order: display name, filename, size, media type and a signed link for each.",
       "group": "Downloads, bundles and media",
       "kind": "read",
       "idempotent": true,
@@ -1944,7 +1932,7 @@
     {
       "name": "get_enrollment_trend",
       "title": "Get enrollment trend",
-      "description": "Grants made per day for the last days (default 30, at most 365), one point per UTC day, days without a grant included. Without contentId: every grant of the organization, which needs analytics:read. With contentId: only the grants that open that course, download, community or event, to it or to a bundle that holds it, which needs progress:read on it. A grant made active again counts on that day.",
+      "description": "Grants made per day for the last days (default 30, at most 365), one point per UTC day, days without a grant included. Without contentId: every grant of the organization, which needs analytics:read. With contentId: only the grants that open that course, community or event, to it or to a bundle that holds it, which needs progress:read on a course, events:read on an event or communities:moderate on a community. A grant made active again counts on that day.",
       "group": "Students, access and analytics",
       "kind": "read",
       "idempotent": true,
@@ -2753,10 +2741,10 @@
       "openWorld": false,
       "fields": [
         {
-          "name": "id",
+          "name": "webhookId",
           "type": "string",
           "required": true,
-          "description": "The id of the workflow or webhook."
+          "description": "The id of the webhook."
         }
       ]
     },
@@ -2770,10 +2758,10 @@
       "openWorld": false,
       "fields": [
         {
-          "name": "id",
+          "name": "automationId",
           "type": "string",
           "required": true,
-          "description": "The id of the workflow or webhook."
+          "description": "The id of the workflow."
         },
         {
           "name": "page",
@@ -2852,10 +2840,10 @@
       "openWorld": false,
       "fields": [
         {
-          "name": "id",
+          "name": "automationId",
           "type": "string",
           "required": true,
-          "description": "The id of the workflow or webhook."
+          "description": "The id of the workflow."
         },
         {
           "name": "name",
@@ -2905,10 +2893,10 @@
       "openWorld": true,
       "fields": [
         {
-          "name": "id",
+          "name": "automationId",
           "type": "string",
           "required": true,
-          "description": "The id of the workflow or webhook the run belongs to."
+          "description": "The id of the workflow the run belongs to."
         },
         {
           "name": "runId",
@@ -2928,10 +2916,10 @@
       "openWorld": false,
       "fields": [
         {
-          "name": "id",
+          "name": "automationId",
           "type": "string",
           "required": true,
-          "description": "The id of the workflow or webhook."
+          "description": "The id of the workflow."
         }
       ]
     },
@@ -2945,10 +2933,10 @@
       "openWorld": false,
       "fields": [
         {
-          "name": "id",
+          "name": "webhookId",
           "type": "string",
           "required": true,
-          "description": "The id of the workflow or webhook."
+          "description": "The id of the webhook."
         },
         {
           "name": "url",
@@ -2986,10 +2974,10 @@
       "openWorld": false,
       "fields": [
         {
-          "name": "id",
+          "name": "webhookId",
           "type": "string",
           "required": true,
-          "description": "The id of the workflow or webhook."
+          "description": "The id of the webhook."
         }
       ]
     },
@@ -3257,7 +3245,7 @@
     {
       "name": "list_spaces",
       "title": "List spaces",
-      "description": "The spaces of a community the caller sees, in order, each with its access rule, capacity, post settings, topics, links, member count, and for the caller their standing, whether the space is locked or full, and their mute. A space the caller cannot open is locked and comes without its description, settings, topics and links. A by-invite space is left out unless the caller opens every space or holds a place in it.",
+      "description": "The spaces of a community the caller sees, in order, each with its access rule, capacity, post settings, topics, links, member count, and for the caller their standing, whether the space is locked or full, and their mute. A space the caller cannot open comes back whole with locked true. A by-invite space is left out unless the caller opens every space or holds a place in it.",
       "group": "Communities",
       "kind": "read",
       "idempotent": true,
@@ -3280,12 +3268,6 @@
       "idempotent": true,
       "openWorld": false,
       "fields": [
-        {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
         {
           "name": "spaceId",
           "type": "string",
@@ -3421,12 +3403,6 @@
       "openWorld": false,
       "fields": [
         {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
-        {
           "name": "spaceId",
           "type": "string",
           "required": true,
@@ -3521,12 +3497,6 @@
           "description": "The complete list, in order. A topic left out is deleted"
         },
         {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
-        {
           "name": "spaceId",
           "type": "string",
           "required": true,
@@ -3548,12 +3518,6 @@
           "type": "string",
           "required": true,
           "description": "The course, download or community to link"
-        },
-        {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
         },
         {
           "name": "spaceId",
@@ -3579,12 +3543,6 @@
           "description": "Every id in the collection, once each, in the new order"
         },
         {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
-        {
           "name": "spaceId",
           "type": "string",
           "required": true,
@@ -3601,12 +3559,6 @@
       "idempotent": true,
       "openWorld": false,
       "fields": [
-        {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
         {
           "name": "spaceId",
           "type": "string",
@@ -3630,12 +3582,6 @@
       "idempotent": true,
       "openWorld": false,
       "fields": [
-        {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
         {
           "name": "spaceId",
           "type": "string",
@@ -3747,12 +3693,6 @@
       "openWorld": false,
       "fields": [
         {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
-        {
           "name": "spaceId",
           "type": "string",
           "required": true,
@@ -3806,12 +3746,6 @@
           "description": null
         },
         {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
-        {
           "name": "spaceId",
           "type": "string",
           "required": true,
@@ -3835,12 +3769,6 @@
           "description": null
         },
         {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
-        {
           "name": "spaceId",
           "type": "string",
           "required": true,
@@ -3857,12 +3785,6 @@
       "idempotent": true,
       "openWorld": false,
       "fields": [
-        {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
         {
           "name": "spaceId",
           "type": "string",
@@ -3887,12 +3809,6 @@
       "openWorld": false,
       "fields": [
         {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
-        {
           "name": "spaceId",
           "type": "string",
           "required": true,
@@ -3915,12 +3831,6 @@
       "idempotent": true,
       "openWorld": false,
       "fields": [
-        {
-          "name": "communityId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
         {
           "name": "spaceId",
           "type": "string",

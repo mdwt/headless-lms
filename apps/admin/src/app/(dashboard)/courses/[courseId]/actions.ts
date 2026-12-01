@@ -6,14 +6,13 @@ import { revalidatePath } from "next/cache";
 import { Content, type JsonValueInput } from "@headless-lms/sdk";
 
 import editorModule from "@/editor.config";
-import { activityPublished } from "@/lib/api/compose";
+import { refusable, type Refusal } from "@/lib/api/refusal";
 import { authHeaders } from "@/lib/api/server-call";
 import type {
   ActivitySettings,
   Course,
   CourseSettings,
   ModuleTree,
-  SaveActivityInput,
 } from "@/lib/api/types";
 
 import { activityAssetIds } from "./_lib/activity-asset-ids";
@@ -48,21 +47,14 @@ export async function createModuleAction(courseId: string, title: string): Promi
   return modules;
 }
 
-export async function updateModuleAction(
-  courseId: string,
-  moduleId: string,
-  title: string,
-): Promise<ModuleTree[]> {
-  const modules = await Content.updateModule({ courseId, moduleId, title }, await authHeaders());
+export async function updateModuleAction(moduleId: string, title: string): Promise<ModuleTree[]> {
+  const modules = await Content.updateModule({ moduleId, title }, await authHeaders());
   revalidateBuilder();
   return modules;
 }
 
-export async function deleteModuleAction(
-  courseId: string,
-  moduleId: string,
-): Promise<ModuleTree[]> {
-  const modules = await Content.deleteModule({ courseId, moduleId }, await authHeaders());
+export async function deleteModuleAction(moduleId: string): Promise<ModuleTree[]> {
+  const modules = await Content.deleteModule({ moduleId }, await authHeaders());
   revalidateBuilder();
   return modules;
 }
@@ -70,60 +62,39 @@ export async function deleteModuleAction(
 // --- activities ------------------------------------------------------------
 
 export async function reorderActivitiesAction(
-  courseId: string,
   moduleId: string,
   orderedIds: string[],
 ): Promise<ModuleTree[]> {
-  const modules = await Content.reorderActivities(
-    { courseId, moduleId, orderedIds },
+  const modules = await Content.reorderActivities({ moduleId, orderedIds }, await authHeaders());
+  revalidateBuilder();
+  return modules;
+}
+
+export async function createActivityAction(
+  moduleId: string,
+  settings: ActivitySettings,
+): Promise<ModuleTree[]> {
+  const modules = await Content.createActivity(
+    { moduleId, settings: settings as JsonValueInput },
     await authHeaders(),
   );
   revalidateBuilder();
   return modules;
 }
 
-export async function saveActivityAction(
-  courseId: string,
-  moduleId: string,
-  activity: SaveActivityInput,
-): Promise<ModuleTree[]> {
-  // Activities are uniform: the body is just the opaque settings + assets.
-  const body = { settings: activity.settings as JsonValueInput, assetIds: activity.assetIds };
-  const modules = activity.id
-    ? await Content.updateActivity(
-        { courseId, moduleId, activityId: activity.id, ...body },
-        await authHeaders(),
-      )
-    : await Content.createActivity({ courseId, moduleId, ...body }, await authHeaders());
-  revalidateBuilder();
-  return modules;
-}
-
 export async function updateActivitySettingsAction(
-  courseId: string,
-  moduleId: string,
   activityId: string,
   patch: Partial<ActivitySettings>,
 ): Promise<SaveRefusal | null> {
-  const headers = await authHeaders();
-  const activity = await Content.getActivity({ courseId, activityId }, headers);
-  if (activity.moduleId !== moduleId) throw new Error("Activity not found");
-
-  const settings: ActivitySettings = {
-    ...((activity.settings ?? {}) as ActivitySettings),
-    ...patch,
-  };
-  const assetIds = patch.content ? activityAssetIds(editorModule, settings.content) : undefined;
+  const assetIds = patch.content ? activityAssetIds(editorModule, patch.content) : undefined;
   try {
     await Content.updateActivity(
       {
-        courseId,
-        moduleId,
         activityId,
-        settings: settings as JsonValueInput,
+        settings: patch as Record<string, JsonValueInput>,
         ...(assetIds ? { assetIds } : {}),
       },
-      headers,
+      await authHeaders(),
     );
   } catch (err) {
     const refusal = saveRefusal(err);
@@ -134,37 +105,19 @@ export async function updateActivitySettingsAction(
   return null;
 }
 
-/** Publish/unpublish one activity. `published` lives in the settings blob. */
 export async function setActivityPublishedAction(
-  courseId: string,
-  moduleId: string,
   activityId: string,
   published: boolean,
-): Promise<void> {
-  const headers = await authHeaders();
-  const activity = await Content.getActivity({ courseId, activityId }, headers);
-  if (activity.moduleId !== moduleId) throw new Error("Activity not found");
-
-  const settings: ActivitySettings = {
-    ...((activity.settings ?? {}) as ActivitySettings),
-    published,
-  };
-  await Content.updateActivity(
-    { courseId, moduleId, activityId, settings: settings as JsonValueInput },
-    headers,
-  );
-  revalidateBuilder();
+): Promise<Refusal | null> {
+  const refusal = await refusable(async () => {
+    await Content.updateActivity({ activityId, settings: { published } }, await authHeaders());
+  });
+  if (!refusal) revalidateBuilder();
+  return refusal;
 }
 
-export async function deleteActivityAction(
-  courseId: string,
-  moduleId: string,
-  activityId: string,
-): Promise<ModuleTree[]> {
-  const modules = await Content.deleteActivity(
-    { courseId, moduleId, activityId },
-    await authHeaders(),
-  );
+export async function deleteActivityAction(activityId: string): Promise<ModuleTree[]> {
+  const modules = await Content.deleteActivity({ activityId }, await authHeaders());
   revalidateBuilder();
   return modules;
 }
@@ -176,7 +129,7 @@ export async function setCoursePublishedAction(
   courseId: string,
   status: Course["status"],
 ): Promise<Course> {
-  const course = await Content.updateCourse({ id: courseId, status }, await authHeaders());
+  const course = await Content.updateCourse({ courseId, status }, await authHeaders());
   revalidateBuilder();
   return course;
 }
@@ -189,7 +142,7 @@ export async function setCoursePublishedAction(
 export async function duplicateCourseAction(courseId: string): Promise<Course> {
   const headers = await authHeaders();
   const [course, modules, activities] = await Promise.all([
-    Content.getCourse({ id: courseId }, headers),
+    Content.getCourse({ courseId }, headers),
     Content.listModules({ courseId }, headers),
     Content.listActivities({ courseId }, headers),
   ]);
@@ -200,7 +153,7 @@ export async function duplicateCourseAction(courseId: string): Promise<Course> {
   );
   const copy = await Content.updateCourse(
     {
-      id: created.id,
+      courseId: created.id,
       settings: course.settings,
       ...(course.thumbnailAssetId ? { thumbnailAssetId: course.thumbnailAssetId } : {}),
     },
@@ -216,15 +169,8 @@ export async function duplicateCourseAction(courseId: string): Promise<Course> {
 
     for (const activity of activities.filter((a) => a.moduleId === mod.id)) {
       const assetIds = activity.files.map((file) => file.assetId);
-      const original = (activity.settings ?? {}) as ActivitySettings;
-      const settings: ActivitySettings = { ...original, published: activityPublished(original) };
       await Content.createActivity(
-        {
-          courseId: copy.id,
-          moduleId: newModule.id,
-          settings: settings as JsonValueInput,
-          assetIds,
-        },
+        { moduleId: newModule.id, settings: activity.settings, assetIds },
         headers,
       );
     }
@@ -243,7 +189,7 @@ export async function updateCourseSettingsAction(
   courseId: string,
   settings: Partial<CourseSettings>,
 ): Promise<CourseSettings> {
-  const course = await Content.updateCourse({ id: courseId, settings }, await authHeaders());
+  const course = await Content.updateCourse({ courseId, settings }, await authHeaders());
   revalidateBuilder();
   return course.settings;
 }
@@ -255,7 +201,7 @@ export async function updateCourseDetailsAction(
 ): Promise<Course> {
   const course = await Content.updateCourse(
     {
-      id: courseId,
+      courseId,
       title: patch.title,
       category: patch.category,
       description: patch.description,

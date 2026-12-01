@@ -100,7 +100,7 @@ function SortableModule({
     const orderedIds = next.map((i) => i.id);
     startTransition(async () => {
       try {
-        await reorderActivitiesAction(courseId, module.id, orderedIds);
+        await reorderActivitiesAction(module.id, orderedIds);
       } catch (err) {
         toast.error("Something went wrong", { description: (err as Error).message });
         router.refresh(); // reconcile local order with the server
@@ -117,7 +117,7 @@ function SortableModule({
     }
     startTransition(async () => {
       try {
-        await updateModuleAction(courseId, module.id, next);
+        await updateModuleAction(module.id, next);
         toast.success("Module renamed");
       } catch (err) {
         toast.error("Something went wrong", { description: (err as Error).message });
@@ -234,7 +234,6 @@ function SortableModule({
                     key={item.id}
                     item={item}
                     courseId={courseId}
-                    moduleId={module.id}
                     canEdit={canEdit}
                   />
                 ))}
@@ -258,7 +257,6 @@ function SortableModule({
           <NewActivityDialog
             open={newItemOpen}
             onOpenChange={setNewItemOpen}
-            courseId={courseId}
             moduleId={module.id}
           />
           <ConfirmDialog
@@ -278,7 +276,7 @@ function SortableModule({
             onConfirm={() => {
               startTransition(async () => {
                 try {
-                  await deleteModuleAction(courseId, module.id);
+                  await deleteModuleAction(module.id);
                   toast.success("Module deleted");
                   setConfirmOpen(false);
                 } catch (err) {

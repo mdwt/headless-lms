@@ -22,7 +22,7 @@ export async function configureConnectionAction(
   id: string,
   input: { config?: Record<string, JsonValueInput>; active?: boolean },
 ): Promise<void> {
-  await Integrations.configureConnection({ id, ...input }, await authHeaders());
+  await Integrations.configureConnection({ integrationId: id, ...input }, await authHeaders());
   revalidatePath(PATH);
 }
 
@@ -30,11 +30,11 @@ export async function reconnectIntegrationAction(
   id: string,
   secrets: Record<string, JsonValueInput>,
 ): Promise<void> {
-  await Integrations.reconnectIntegration({ id, secrets }, await authHeaders());
+  await Integrations.reconnectIntegration({ integrationId: id, secrets }, await authHeaders());
   revalidatePath(PATH);
 }
 
 export async function disconnectIntegrationAction(id: string): Promise<void> {
-  await Integrations.disconnectIntegration({ id }, await authHeaders());
+  await Integrations.disconnectIntegration({ integrationId: id }, await authHeaders());
   revalidatePath(PATH);
 }

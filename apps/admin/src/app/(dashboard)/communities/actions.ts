@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { Chats, Communities, Content, Discussion, Notifications, Posts } from "@headless-lms/sdk";
 
 import { serverApi } from "@/lib/api/server";
+import { refusable, type Refusal } from "@/lib/api/refusal";
 import { authHeaders } from "@/lib/api/server-call";
+import { getPermissions } from "@/lib/auth/server-permissions";
 import { personLines } from "@/lib/format";
 import { listRefusal, type ListRefusal } from "@/components/notification-categories/problems";
 import type {
@@ -115,15 +117,8 @@ export async function createSpaceAction(
   return space;
 }
 
-export async function updateSpaceAction(
-  communityId: string,
-  spaceId: string,
-  patch: SpaceInput,
-): Promise<Space> {
-  const space = await Communities.updateSpace(
-    { communityId, spaceId, ...patch },
-    await authHeaders(),
-  );
+export async function updateSpaceAction(spaceId: string, patch: SpaceInput): Promise<Space> {
+  const space = await Communities.updateSpace({ spaceId, ...patch }, await authHeaders());
   revalidateCommunity();
   return space;
 }
@@ -132,7 +127,7 @@ export async function deleteSpaceAndRedirectAction(
   communityId: string,
   spaceId: string,
 ): Promise<void> {
-  await Communities.deleteSpace({ communityId, spaceId }, await authHeaders());
+  await Communities.deleteSpace({ spaceId }, await authHeaders());
   revalidateCommunity();
   redirect(`/communities/${communityId}/spaces`);
 }
@@ -144,38 +139,25 @@ export async function reorderSpacesAction(communityId: string, ids: string[]): P
 }
 
 export async function setSpaceTopicsAction(
-  communityId: string,
   spaceId: string,
   topics: { id?: string; name: string }[],
 ): Promise<void> {
-  await Communities.setSpaceTopics({ communityId, spaceId, topics }, await authHeaders());
+  await Communities.setSpaceTopics({ spaceId, topics }, await authHeaders());
   revalidateCommunity();
 }
 
-export async function addSpaceLinkAction(
-  communityId: string,
-  spaceId: string,
-  contentId: string,
-): Promise<void> {
-  await Communities.addSpaceLink({ communityId, spaceId, contentId }, await authHeaders());
+export async function addSpaceLinkAction(spaceId: string, contentId: string): Promise<void> {
+  await Communities.addSpaceLink({ spaceId, contentId }, await authHeaders());
   revalidateCommunity();
 }
 
-export async function removeSpaceLinkAction(
-  communityId: string,
-  spaceId: string,
-  linkId: string,
-): Promise<void> {
-  await Communities.removeSpaceLink({ communityId, spaceId, linkId }, await authHeaders());
+export async function removeSpaceLinkAction(spaceId: string, linkId: string): Promise<void> {
+  await Communities.removeSpaceLink({ spaceId, linkId }, await authHeaders());
   revalidateCommunity();
 }
 
-export async function reorderSpaceLinksAction(
-  communityId: string,
-  spaceId: string,
-  ids: string[],
-): Promise<void> {
-  await Communities.reorderSpaceLinks({ communityId, spaceId, ids }, await authHeaders());
+export async function reorderSpaceLinksAction(spaceId: string, ids: string[]): Promise<void> {
+  await Communities.reorderSpaceLinks({ spaceId, ids }, await authHeaders());
   revalidateCommunity();
 }
 
@@ -188,16 +170,27 @@ export async function loadModerationAction(
   return serverApi.communityModeration(communityId, limit);
 }
 
+const LINKABLE = [
+  ["course", "courses:read"],
+  ["download", "downloads:read"],
+  ["community", "communities:read"],
+] as const;
+
 export async function searchLinkableContentAction(
   search: string,
 ): Promise<{ id: string; title: string; type: "course" | "download" | "community" | "event" }[]> {
+  const permissions = await getPermissions();
+  const types = LINKABLE.filter(([, permission]) => permissions.anywhere(permission)).map(
+    ([type]) => type,
+  );
+  if (types.length === 0) return [];
   const page = await Content.listContent(
     {
       page: 1,
       pageSize: 20,
       sort: "title",
       search: search || undefined,
-      type: "course,download,community",
+      type: types.join(","),
     },
     await authHeaders(),
   );
@@ -217,19 +210,21 @@ export async function searchSpaceCandidatesAction(
 }
 
 export async function moveSpaceMemberAction(
-  communityId: string,
   spaceId: string,
   orgUserId: string,
   move: SpaceMemberMove,
-): Promise<void> {
-  const headers = await authHeaders();
-  const params = { communityId, spaceId, orgUserId };
-  if (move === "add") await Communities.addCommunitySpaceMember(params, headers);
-  else if (move === "invite") await Communities.inviteCommunitySpaceMember(params, headers);
-  else if (move === "approve") await Communities.approveCommunitySpaceRequest(params, headers);
-  else if (move === "decline") await Communities.declineCommunitySpaceRequest(params, headers);
-  else await Communities.removeCommunitySpaceMember(params, headers);
-  revalidateCommunity();
+): Promise<Refusal | null> {
+  const refusal = await refusable(async () => {
+    const headers = await authHeaders();
+    const params = { spaceId, orgUserId };
+    if (move === "add") await Communities.addCommunitySpaceMember(params, headers);
+    else if (move === "invite") await Communities.inviteCommunitySpaceMember(params, headers);
+    else if (move === "approve") await Communities.approveCommunitySpaceRequest(params, headers);
+    else if (move === "decline") await Communities.declineCommunitySpaceRequest(params, headers);
+    else await Communities.removeCommunitySpaceMember(params, headers);
+  });
+  if (!refusal) revalidateCommunity();
+  return refusal;
 }
 
 export type PostMove = "approve" | "remove" | "restore" | "dismiss";

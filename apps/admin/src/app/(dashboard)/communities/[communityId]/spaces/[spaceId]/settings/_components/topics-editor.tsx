@@ -32,11 +32,9 @@ function problemOf(drafts: Draft[]): string | null {
 }
 
 export function TopicsEditor({
-  communityId,
   spaceId,
   topics,
 }: {
-  communityId: string;
   spaceId: string;
   topics: SpaceTopic[];
 }) {
@@ -62,7 +60,6 @@ export function TopicsEditor({
     startTransition(async () => {
       try {
         await setSpaceTopicsAction(
-          communityId,
           spaceId,
           drafts.map((d) => (d.id ? { id: d.id, name: d.name.trim() } : { name: d.name.trim() })),
         );

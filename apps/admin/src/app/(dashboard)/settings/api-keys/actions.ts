@@ -23,6 +23,6 @@ export async function createApiKeyAction({
 }
 
 export async function deleteApiKeyAction(id: string): Promise<void> {
-  await Access.deleteApiKey({ id }, await authHeaders());
+  await Access.deleteApiKey({ apiKeyId: id }, await authHeaders());
   revalidatePath("/settings/api-keys");
 }

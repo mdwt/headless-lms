@@ -25,14 +25,14 @@ export async function updateAutomationAction(
   id: string,
   patch: Partial<SaveAutomationInput> & { enabled?: boolean },
 ): Promise<Automation> {
-  const automation = await Automations.updateAutomation({ id, ...patch }, await authHeaders());
+  const automation = await Automations.updateAutomation({ automationId: id, ...patch }, await authHeaders());
   revalidatePath("/automations/workflows");
   revalidatePath(`/automations/workflows/${id}`);
   return automation;
 }
 
 export async function deleteAutomationAction(id: string): Promise<void> {
-  await Automations.deleteAutomation({ id }, await authHeaders());
+  await Automations.deleteAutomation({ automationId: id }, await authHeaders());
   revalidatePath("/automations/workflows");
 }
 
@@ -42,7 +42,7 @@ export async function invokeConnectionActionAction(
   actionId: string,
 ): Promise<unknown> {
   const { output } = await Integrations.invokeConnectionAction(
-    { id: connectionId, actionId },
+    { integrationId: connectionId, actionId },
     await authHeaders(),
   );
   return output;

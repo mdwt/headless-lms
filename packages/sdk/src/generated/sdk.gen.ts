@@ -2390,11 +2390,11 @@ export class Content {
    */
   public static deleteCourse<ThrowOnError extends boolean = false>(
     parameters: {
-      id: string;
+      courseId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<DeleteCourseResponses, DeleteCourseErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "courseId" }] }]);
     return (options?.client ?? client).delete<
       DeleteCourseResponses,
       DeleteCourseErrors,
@@ -2402,7 +2402,7 @@ export class Content {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/courses/{id}",
+      url: "/api/courses/{courseId}",
       ...options,
       ...params,
     });
@@ -2415,11 +2415,11 @@ export class Content {
    */
   public static getCourse<ThrowOnError extends boolean = false>(
     parameters: {
-      id: string;
+      courseId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<GetCourseResponses, GetCourseErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "courseId" }] }]);
     return (options?.client ?? client).get<
       GetCourseResponses,
       GetCourseErrors,
@@ -2427,7 +2427,7 @@ export class Content {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/courses/{id}",
+      url: "/api/courses/{courseId}",
       ...options,
       ...params,
     });
@@ -2440,7 +2440,7 @@ export class Content {
    */
   public static updateCourse<ThrowOnError extends boolean = false>(
     parameters: {
-      id: string;
+      courseId: string;
       title?: string;
       description?: string;
       category?: string;
@@ -2469,7 +2469,7 @@ export class Content {
       [
         {
           args: [
-            { in: "path", key: "id" },
+            { in: "path", key: "courseId" },
             { in: "body", key: "title" },
             { in: "body", key: "description" },
             { in: "body", key: "category" },
@@ -2487,7 +2487,7 @@ export class Content {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/courses/{id}",
+      url: "/api/courses/{courseId}",
       ...options,
       ...params,
       headers: {
@@ -2627,7 +2627,7 @@ export class Content {
   /**
    * Get a download with its files
    *
-   * For a caller who holds `downloads:read` on the download, or holds an active grant that opens it while it is published. Returns the download with its cover URL and its files in order, each with its name, size, media type and a signed link that saves it. `accessCount` is the number of people who hold an active grant to it, for a caller with `access:read`; null for anyone else. 404 when the download does not exist or the caller cannot see it. 403 for a person who has not accepted their invite to the organization.
+   * For a caller who holds `downloads:read` on the download, or holds an active grant that opens it while it is published. Returns the download with its cover URL and its files in order, each with its name, size, media type and a signed link that saves it. 404 when the download does not exist or the caller cannot see it. 403 for a person who has not accepted their invite to the organization.
    */
   public static getDownload<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3207,28 +3207,42 @@ export class Content {
   }
 
   /**
-   * Get one activity of a course
+   * Delete an activity
    *
-   * For a caller who holds `courses:read` on the course, or holds an active grant that opens it while it is published. Returns the activity with its whole settings and the files it uses, in order, each with a signed link. 404 when the course does not exist or the caller cannot see it. 404 too when the course has no such activity, or the activity is a draft and the caller does not hold `courses:read` on the course. 403 for a person who has not accepted their invite to the organization.
+   * Requires `courses:write` on the activity's course (403 otherwise). Deletes the activity; the library files it used are kept. Emits `content.course.activity.deleted`. Returns the course's modules with their activities, as `listModules` reads them. 404 when the activity does not exist.
+   */
+  public static deleteActivity<ThrowOnError extends boolean = false>(
+    parameters: {
+      activityId: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<DeleteActivityResponses, DeleteActivityErrors, ThrowOnError, "data"> {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "activityId" }] }]);
+    return (options?.client ?? client).delete<
+      DeleteActivityResponses,
+      DeleteActivityErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/activities/{activityId}",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
+   * Get one activity
+   *
+   * For a caller who holds `courses:read` on the activity's course, or holds an active grant that opens the course while it is published. Returns the activity with its course and module ids, its whole settings and the files it uses, in order, each with a signed link. 404 when the activity does not exist, the caller cannot see its course, or it is a draft and the caller does not hold `courses:read` on the course. 403 for a person who has not accepted their invite to the organization.
    */
   public static getActivity<ThrowOnError extends boolean = false>(
     parameters: {
-      courseId: string;
       activityId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<GetActivityResponses, GetActivityErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "courseId" },
-            { in: "path", key: "activityId" },
-          ],
-        },
-      ],
-    );
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "activityId" }] }]);
     return (options?.client ?? client).get<
       GetActivityResponses,
       GetActivityErrors,
@@ -3236,9 +3250,54 @@ export class Content {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/courses/{courseId}/activities/{activityId}",
+      url: "/api/activities/{activityId}",
       ...options,
       ...params,
+    });
+  }
+
+  /**
+   * Update an activity
+   *
+   * Requires `courses:write` on the activity's course (403 otherwise). Sets each settings key sent and keeps the others, so publishing (`settings: { published: true }`) or saving the content does not touch the rest; when `assetIds` is sent, it replaces the library files the activity uses. Emits `content.course.activity.updated`, and `content.course.activity.published` when the course is published and the activity stops being a draft. Returns the course's modules with their activities, as `listModules` reads them. Each file in `assetIds` must be a ready library file (409 otherwise); a file the course does not already use must be uploaded for the course, or the caller needs `media:read` (403 otherwise). 404 when the activity does not exist.
+   */
+  public static updateActivity<ThrowOnError extends boolean = false>(
+    parameters: {
+      activityId: string;
+      settings?: {
+        [key: string]: JsonValueInput;
+      };
+      assetIds?: Array<string>;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<UpdateActivityResponses, UpdateActivityErrors, ThrowOnError, "data"> {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "path", key: "activityId" },
+            { in: "body", key: "settings" },
+            { in: "body", key: "assetIds" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).patch<
+      UpdateActivityResponses,
+      UpdateActivityErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/activities/{activityId}",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
     });
   }
 
@@ -3286,26 +3345,15 @@ export class Content {
   /**
    * Delete a module
    *
-   * Requires `courses:write` on the course (403 otherwise). Deletes the module with its activities; the library files they used are kept. Emits `content.course.module.deleted`. Returns the course's modules with their activities, as `listModules` reads them. 404 when the course has no such module.
+   * Requires `courses:write` on the module's course (403 otherwise). Deletes the module with its activities; the library files they used are kept. Emits `content.course.module.deleted`. Returns the course's modules with their activities, as `listModules` reads them. 404 when the module does not exist.
    */
   public static deleteModule<ThrowOnError extends boolean = false>(
     parameters: {
-      courseId: string;
       moduleId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<DeleteModuleResponses, DeleteModuleErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "courseId" },
-            { in: "path", key: "moduleId" },
-          ],
-        },
-      ],
-    );
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "moduleId" }] }]);
     return (options?.client ?? client).delete<
       DeleteModuleResponses,
       DeleteModuleErrors,
@@ -3313,7 +3361,7 @@ export class Content {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/courses/{courseId}/modules/{moduleId}",
+      url: "/api/modules/{moduleId}",
       ...options,
       ...params,
     });
@@ -3322,11 +3370,10 @@ export class Content {
   /**
    * Rename a module
    *
-   * Requires `courses:write` on the course (403 otherwise). Changes the module's title and emits `content.course.module.updated`. Returns the course's modules with their activities, as `listModules` reads them. 404 when the course has no such module.
+   * Requires `courses:write` on the module's course (403 otherwise). Changes the module's title and emits `content.course.module.updated`. Returns the course's modules with their activities, as `listModules` reads them. 404 when the module does not exist.
    */
   public static updateModule<ThrowOnError extends boolean = false>(
     parameters: {
-      courseId: string;
       moduleId: string;
       title: string;
     },
@@ -3337,7 +3384,6 @@ export class Content {
       [
         {
           args: [
-            { in: "path", key: "courseId" },
             { in: "path", key: "moduleId" },
             { in: "body", key: "title" },
           ],
@@ -3351,7 +3397,7 @@ export class Content {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/courses/{courseId}/modules/{moduleId}",
+      url: "/api/modules/{moduleId}",
       ...options,
       ...params,
       headers: {
@@ -3365,11 +3411,10 @@ export class Content {
   /**
    * Reorder the activities in a module
    *
-   * Requires `courses:write` on the course (403 otherwise). Puts the module's activities in the order sent and emits `content.course.activities.reordered`. Returns the course's modules with their activities, as `listModules` reads them. Send every activity id of the module once (409 otherwise). 404 when the course has no such module.
+   * Requires `courses:write` on the module's course (403 otherwise). Puts the module's activities in the order sent and emits `content.course.activities.reordered`. Returns the course's modules with their activities, as `listModules` reads them. Send every activity id of the module once (409 otherwise). 404 when the module does not exist.
    */
   public static reorderActivities<ThrowOnError extends boolean = false>(
     parameters: {
-      courseId: string;
       moduleId: string;
       orderedIds: Array<string>;
     },
@@ -3380,7 +3425,6 @@ export class Content {
       [
         {
           args: [
-            { in: "path", key: "courseId" },
             { in: "path", key: "moduleId" },
             { in: "body", key: "orderedIds" },
           ],
@@ -3394,7 +3438,7 @@ export class Content {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/courses/{courseId}/modules/{moduleId}/activities/reorder",
+      url: "/api/modules/{moduleId}/activities/reorder",
       ...options,
       ...params,
       headers: {
@@ -3408,11 +3452,10 @@ export class Content {
   /**
    * Add an activity
    *
-   * Requires `courses:write` on the course (403 otherwise). Adds an activity after the last one of the module, with the settings sent and the library files it uses. Emits `content.course.activity.created`, and `content.course.activity.published` when the course is published and the activity is not a draft. Returns the course's modules with their activities, as `listModules` reads them. Each file in `assetIds` must be a ready library file (409 otherwise); a file the course does not already use must be uploaded for the course, or the caller needs `media:read` (403 otherwise). 404 when the course has no such module.
+   * Requires `courses:write` on the module's course (403 otherwise). Adds an activity after the last one of the module, with the settings sent and the library files it uses. Emits `content.course.activity.created`, and `content.course.activity.published` when the course is published and the activity is not a draft. Returns the course's modules with their activities, as `listModules` reads them. Each file in `assetIds` must be a ready library file (409 otherwise); a file the course does not already use must be uploaded for the course, or the caller needs `media:read` (403 otherwise). 404 when the module does not exist.
    */
   public static createActivity<ThrowOnError extends boolean = false>(
     parameters: {
-      courseId: string;
       moduleId: string;
       settings?: JsonValueInput;
       assetIds?: Array<string>;
@@ -3424,7 +3467,6 @@ export class Content {
       [
         {
           args: [
-            { in: "path", key: "courseId" },
             { in: "path", key: "moduleId" },
             { in: "body", key: "settings" },
             { in: "body", key: "assetIds" },
@@ -3439,92 +3481,7 @@ export class Content {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/courses/{courseId}/modules/{moduleId}/activities",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Delete an activity
-   *
-   * Requires `courses:write` on the course (403 otherwise). Deletes the activity; the library files it used are kept. Emits `content.course.activity.deleted`. Returns the course's modules with their activities, as `listModules` reads them. 404 when the module has no such activity.
-   */
-  public static deleteActivity<ThrowOnError extends boolean = false>(
-    parameters: {
-      courseId: string;
-      moduleId: string;
-      activityId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<DeleteActivityResponses, DeleteActivityErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "courseId" },
-            { in: "path", key: "moduleId" },
-            { in: "path", key: "activityId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).delete<
-      DeleteActivityResponses,
-      DeleteActivityErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/courses/{courseId}/modules/{moduleId}/activities/{activityId}",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Update an activity
-   *
-   * Requires `courses:write` on the course (403 otherwise). Replaces the activity's settings with the ones sent and, when `assetIds` is sent, the library files it uses. Emits `content.course.activity.updated`, and `content.course.activity.published` when the course is published and the activity stops being a draft. Returns the course's modules with their activities, as `listModules` reads them. Each file in `assetIds` must be a ready library file (409 otherwise); a file the course does not already use must be uploaded for the course, or the caller needs `media:read` (403 otherwise). 404 when the module has no such activity.
-   */
-  public static updateActivity<ThrowOnError extends boolean = false>(
-    parameters: {
-      courseId: string;
-      moduleId: string;
-      activityId: string;
-      settings?: JsonValueInput;
-      assetIds?: Array<string>;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<UpdateActivityResponses, UpdateActivityErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "courseId" },
-            { in: "path", key: "moduleId" },
-            { in: "path", key: "activityId" },
-            { in: "body", key: "settings" },
-            { in: "body", key: "assetIds" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).patch<
-      UpdateActivityResponses,
-      UpdateActivityErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/courses/{courseId}/modules/{moduleId}/activities/{activityId}",
+      url: "/api/modules/{moduleId}/activities",
       ...options,
       ...params,
       headers: {
@@ -3800,7 +3757,7 @@ export class Communities {
   /**
    * List the spaces in a community
    *
-   * Needs no permission. For a caller who sees the community as `getCommunity` does. The spaces in order, each with its image URLs, topics, links with the type and title of what they link, `memberCount`, and for the caller `standing`, `locked`, `full` and `subscription`. A `by_invite` space is left out unless the caller opens every space of the community or holds a place in it that is not revoked. A space the caller cannot open comes back with `locked` true, without its description, capacity, settings, topics, links and subscription. 404 when the community does not exist or the caller does not see it.
+   * Needs no permission. For a caller who sees the community as `getCommunity` does. The spaces in order, each with its image URLs, topics, links with the type and title of what they link, `memberCount`, and for the caller `standing`, `locked`, `full` and `subscription`. A `by_invite` space is left out unless the caller opens every space of the community or holds a place in it that is not revoked. A space the caller cannot open comes back whole with `locked` true; its `subscription` is null. 404 when the community does not exist or the caller does not see it.
    */
   public static listSpaces<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3922,26 +3879,15 @@ export class Communities {
   /**
    * Delete a space
    *
-   * Requires `communities:write`. The space and everything in it go.
+   * Requires `communities:write` on the space's community (403 otherwise). Deletes the space with everything in it and emits `content.community.space.deleted`. 404 when the space does not exist.
    */
   public static deleteSpace<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<DeleteSpaceResponses, DeleteSpaceErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "spaceId" },
-          ],
-        },
-      ],
-    );
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "spaceId" }] }]);
     return (options?.client ?? client).delete<
       DeleteSpaceResponses,
       DeleteSpaceErrors,
@@ -3949,7 +3895,7 @@ export class Communities {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}",
+      url: "/api/spaces/{spaceId}",
       ...options,
       ...params,
     });
@@ -3958,30 +3904,19 @@ export class Communities {
   /**
    * Get a space
    *
-   * Needs no permission. For a caller who sees the community as `getCommunity` does. The space with its image URLs, topics, links with the type and title of what they link, `memberCount`, and for the caller `standing`, `locked`, `full` and `subscription`. A space the caller cannot open comes back with `locked` true, without its description, capacity, settings, topics, links and subscription. 404 when the space is not in the community, the caller does not see the community, or it is a `by_invite` space and the caller neither opens every space nor holds a place in it that is not revoked.
+   * Needs no permission. For a caller who sees the community as `getCommunity` does. The space with its image URLs, topics, links with the type and title of what they link, `memberCount`, and for the caller `standing`, `locked`, `full` and `subscription`. A space the caller cannot open comes back whole with `locked` true; its `subscription` is null. 404 when the space does not exist, the caller does not see its community, or it is a `by_invite` space and the caller neither opens every space nor holds a place in it that is not revoked.
    */
   public static getSpace<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<GetSpaceResponses, GetSpaceErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "spaceId" },
-          ],
-        },
-      ],
-    );
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "spaceId" }] }]);
     return (options?.client ?? client).get<GetSpaceResponses, GetSpaceErrors, ThrowOnError, "data">(
       {
         responseStyle: "data",
-        url: "/api/communities/{communityId}/spaces/{spaceId}",
+        url: "/api/spaces/{spaceId}",
         ...options,
         ...params,
       },
@@ -3991,11 +3926,10 @@ export class Communities {
   /**
    * Update a space
    *
-   * Requires `communities:write` on the community (403 otherwise). Changes only the fields sent; `settings` merges into the current settings. `coverAssetId`, `backgroundAssetId` and `iconAssetId` take ready library images, or null to clear one; in a published community the images are public. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid or an `all_members` space would have a capacity. 403 also when an image was not uploaded for the community and the caller lacks `media:read`. 404 when the space is not in the community. 409 when an image is not a ready library file.
+   * Requires `communities:write` on the space's community (403 otherwise). Changes only the fields sent; `settings` merges into the current settings. `coverAssetId`, `backgroundAssetId` and `iconAssetId` take ready library images, or null to clear one; in a published community the images are public. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid or an `all_members` space would have a capacity. 403 also when an image was not uploaded for the community and the caller lacks `media:read`. 404 when the space does not exist. 409 when an image is not a ready library file.
    */
   public static updateSpace<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
       name?: string;
       description?: string;
@@ -4017,7 +3951,6 @@ export class Communities {
       [
         {
           args: [
-            { in: "path", key: "communityId" },
             { in: "path", key: "spaceId" },
             { in: "body", key: "name" },
             { in: "body", key: "description" },
@@ -4038,7 +3971,7 @@ export class Communities {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}",
+      url: "/api/spaces/{spaceId}",
       ...options,
       ...params,
       headers: {
@@ -4052,11 +3985,10 @@ export class Communities {
   /**
    * Replace the topics on a space
    *
-   * Requires `communities:write` on the community (403 otherwise). The list replaces the current topics: an entry with an `id` keeps and renames that topic, one without adds a topic, and a topic left out is deleted. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid or two entries have the same name. 404 when the space is not in the community. 409 when a topic that posts use would be deleted.
+   * Requires `communities:write` on the space's community (403 otherwise). The list replaces the current topics: an entry with an `id` keeps and renames that topic, one without adds a topic, and a topic left out is deleted. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid or two entries have the same name. 404 when the space does not exist. 409 when a topic that posts use would be deleted.
    */
   public static setSpaceTopics<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
       topics: Array<{
         /**
@@ -4073,7 +4005,6 @@ export class Communities {
       [
         {
           args: [
-            { in: "path", key: "communityId" },
             { in: "path", key: "spaceId" },
             { in: "body", key: "topics" },
           ],
@@ -4087,7 +4018,7 @@ export class Communities {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/topics",
+      url: "/api/spaces/{spaceId}/topics",
       ...options,
       ...params,
       headers: {
@@ -4101,11 +4032,10 @@ export class Communities {
   /**
    * Mute a space, or clear your mute
    *
-   * For anyone who can open the space (404 otherwise, and when the space is not in the community). `muted` stops the space's activity notifying the caller, until `mutedUntil` when given; mentions, actions on the caller and moderation work still notify. `none` clears the mute. The `subscription` field of the space shows the result. 400 when the body is invalid. 403 when the caller is not an active person of the organization.
+   * For anyone who can open the space (404 otherwise, and when the space does not exist). `muted` stops the space's activity notifying the caller, until `mutedUntil` when given; mentions, actions on the caller and moderation work still notify. `none` clears the mute. The `subscription` field of the space shows the result. 400 when the body is invalid. 403 when the caller is not an active person of the organization.
    */
   public static setSpaceSubscription<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
       body:
         | {
@@ -4131,7 +4061,6 @@ export class Communities {
       [
         {
           args: [
-            { in: "path", key: "communityId" },
             { in: "path", key: "spaceId" },
             { key: "body", map: "body" },
           ],
@@ -4145,7 +4074,7 @@ export class Communities {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/subscription",
+      url: "/api/spaces/{spaceId}/subscription",
       ...options,
       ...params,
       headers: {
@@ -4159,11 +4088,10 @@ export class Communities {
   /**
    * Link a course, download, or community into a space
    *
-   * Requires `communities:write` on the community (403 otherwise). Adds the link after the space's other links. A link shows the item in the space and grants nothing. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid. 404 when the space is not in the community, or the content is not a course, download or community of the organization. 409 when the space already links that content.
+   * Requires `communities:write` on the space's community (403 otherwise). Adds the link after the space's other links. A link shows the item in the space and grants nothing. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid. 404 when the space does not exist, or the content is not a course, download or community of the organization. 409 when the space already links that content.
    */
   public static addSpaceLink<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
       contentId: string;
     },
@@ -4174,7 +4102,6 @@ export class Communities {
       [
         {
           args: [
-            { in: "path", key: "communityId" },
             { in: "path", key: "spaceId" },
             { in: "body", key: "contentId" },
           ],
@@ -4188,7 +4115,7 @@ export class Communities {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/links",
+      url: "/api/spaces/{spaceId}/links",
       ...options,
       ...params,
       headers: {
@@ -4202,11 +4129,10 @@ export class Communities {
   /**
    * Remove a link from a space
    *
-   * Requires `communities:write` on the community (403 otherwise). Removes the link; the linked content itself is untouched. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 404 when the space is not in the community or has no such link.
+   * Requires `communities:write` on the space's community (403 otherwise). Removes the link; the linked content itself is untouched. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 404 when the space does not exist or has no such link.
    */
   public static removeSpaceLink<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
       linkId: string;
     },
@@ -4217,7 +4143,6 @@ export class Communities {
       [
         {
           args: [
-            { in: "path", key: "communityId" },
             { in: "path", key: "spaceId" },
             { in: "path", key: "linkId" },
           ],
@@ -4231,7 +4156,7 @@ export class Communities {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/links/{linkId}",
+      url: "/api/spaces/{spaceId}/links/{linkId}",
       ...options,
       ...params,
     });
@@ -4240,11 +4165,10 @@ export class Communities {
   /**
    * Reorder the links in a space
    *
-   * Requires `communities:write` on the community (403 otherwise). Sets the order of the links to the order of `ids`. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid. 404 when the space is not in the community. 409 when `ids` is not every link of the space exactly once.
+   * Requires `communities:write` on the space's community (403 otherwise). Sets the order of the links to the order of `ids`. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid. 404 when the space does not exist. 409 when `ids` is not every link of the space exactly once.
    */
   public static reorderSpaceLinks<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
       ids: Array<string>;
     },
@@ -4255,7 +4179,6 @@ export class Communities {
       [
         {
           args: [
-            { in: "path", key: "communityId" },
             { in: "path", key: "spaceId" },
             { in: "body", key: "ids" },
           ],
@@ -4269,7 +4192,7 @@ export class Communities {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/links/order",
+      url: "/api/spaces/{spaceId}/links/order",
       ...options,
       ...params,
       headers: {
@@ -4336,11 +4259,10 @@ export class Communities {
   /**
    * List the members, requests and invitations of a space
    *
-   * For a caller who can open the space; anyone else gets 404, as for a space the community does not have. `communities:moderate` counts only for a member of the community. Each row is one placement with its status, source and dates, and the person joined in: name, display name, headline, bio, photo, and whether they are shown as team and under which role name. A member with `communities:moderate` sees every placement, removed ones included; any other caller sees `active` placements only. `email` is filled for a caller who holds `people:read` and null for everyone else. People who open every space of the community are not listed. `counts` gives the placements per status among those the caller may see and `search` matches, whatever `status` is. Filters: `status` and `search`. Sorted by `sort`, oldest placement first when absent, and paged.
+   * For a caller who can open the space; anyone else gets 404, as for a space that does not exist. `communities:moderate` counts only for a member of the community. Each row is one placement with its status, source and dates, and the person joined in: name, display name, headline, bio, photo, and whether they are shown as team and under which role name. A member with `communities:moderate` sees every placement, removed ones included; any other caller sees `active` placements only. `email` is filled for a caller who holds `people:read` and null for everyone else. People who open every space of the community are not listed. `counts` gives the placements per status among those the caller may see and `search` matches, whatever `status` is. Filters: `status` and `search`. Sorted by `sort`, oldest placement first when absent, and paged.
    */
   public static listCommunitySpaceMembers<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
       page?: number;
       pageSize?: number;
@@ -4360,7 +4282,6 @@ export class Communities {
       [
         {
           args: [
-            { in: "path", key: "communityId" },
             { in: "path", key: "spaceId" },
             { in: "query", key: "page" },
             { in: "query", key: "pageSize" },
@@ -4378,7 +4299,7 @@ export class Communities {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/members",
+      url: "/api/spaces/{spaceId}/members",
       ...options,
       ...params,
     });
@@ -4387,11 +4308,10 @@ export class Communities {
   /**
    * Add a person to a space
    *
-   * Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Places a member of the community straight into the space as an `active` member, with no request or invitation, and emits `entitlement.space_member.created`. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when the community has no such space. 409 when the space is open to all members, the person already has a place in it, or the space is full.
+   * Requires `communities:moderate` on the community of the space, held by a member of it; 403 otherwise. Places a member of the community straight into the space as an `active` member, with no request or invitation, and emits `entitlement.space_member.created`. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when the space does not exist. 409 when the space is open to all members, the person already has a place in it, or the space is full.
    */
   public static addCommunitySpaceMember<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
       orgUserId: string;
     },
@@ -4407,7 +4327,6 @@ export class Communities {
       [
         {
           args: [
-            { in: "path", key: "communityId" },
             { in: "path", key: "spaceId" },
             { in: "body", key: "orgUserId" },
           ],
@@ -4421,7 +4340,7 @@ export class Communities {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/members",
+      url: "/api/spaces/{spaceId}/members",
       ...options,
       ...params,
       headers: {
@@ -4435,11 +4354,10 @@ export class Communities {
   /**
    * Invite a person into a space
    *
-   * Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Makes an `invited` placement for a member of the community in a `by_invite` space and emits `entitlement.space_member.created`; the person becomes a member when they accept. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when the community has no such space. 409 when the space is not `by_invite` or the person already has a place in it.
+   * Requires `communities:moderate` on the community of the space, held by a member of it; 403 otherwise. Makes an `invited` placement for a member of the community in a `by_invite` space and emits `entitlement.space_member.created`; the person becomes a member when they accept. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when the space does not exist. 409 when the space is not `by_invite` or the person already has a place in it.
    */
   public static inviteCommunitySpaceMember<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
       orgUserId: string;
     },
@@ -4455,7 +4373,6 @@ export class Communities {
       [
         {
           args: [
-            { in: "path", key: "communityId" },
             { in: "path", key: "spaceId" },
             { in: "body", key: "orgUserId" },
           ],
@@ -4469,7 +4386,7 @@ export class Communities {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/invites",
+      url: "/api/spaces/{spaceId}/invites",
       ...options,
       ...params,
       headers: {
@@ -4483,11 +4400,10 @@ export class Communities {
   /**
    * Approve a person's request to join a space
    *
-   * Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Changes the person's `requested` placement to `active` and emits `entitlement.space_member.updated`. Returns the placement as the member list shows it. 403 when the person opens every space or is no longer a member of the community. 404 when the community has no such space or the person has no open request. 409 when the space is not `by_request`, the person is already a member, or the space is full.
+   * Requires `communities:moderate` on the community of the space, held by a member of it; 403 otherwise. Changes the person's `requested` placement to `active` and emits `entitlement.space_member.updated`. Returns the placement as the member list shows it. 403 when the person opens every space or is no longer a member of the community. 404 when the space does not exist or the person has no open request. 409 when the space is not `by_request`, the person is already a member, or the space is full.
    */
   public static approveCommunitySpaceRequest<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
       orgUserId: string;
     },
@@ -4503,7 +4419,6 @@ export class Communities {
       [
         {
           args: [
-            { in: "path", key: "communityId" },
             { in: "path", key: "spaceId" },
             { in: "path", key: "orgUserId" },
           ],
@@ -4517,7 +4432,7 @@ export class Communities {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/members/{orgUserId}/approve",
+      url: "/api/spaces/{spaceId}/members/{orgUserId}/approve",
       ...options,
       ...params,
     });
@@ -4526,11 +4441,10 @@ export class Communities {
   /**
    * Decline a person's request to join a space
    *
-   * Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Deletes the person's `requested` placement and emits `entitlement.space_member.deleted`; the person can ask again. Returns nothing. 404 when the community has no such space or the person has no open request. 409 when the person is already a member.
+   * Requires `communities:moderate` on the community of the space, held by a member of it; 403 otherwise. Deletes the person's `requested` placement and emits `entitlement.space_member.deleted`; the person can ask again. Returns nothing. 404 when the space does not exist or the person has no open request. 409 when the person is already a member.
    */
   public static declineCommunitySpaceRequest<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
       orgUserId: string;
     },
@@ -4546,7 +4460,6 @@ export class Communities {
       [
         {
           args: [
-            { in: "path", key: "communityId" },
             { in: "path", key: "spaceId" },
             { in: "path", key: "orgUserId" },
           ],
@@ -4560,7 +4473,7 @@ export class Communities {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/members/{orgUserId}/decline",
+      url: "/api/spaces/{spaceId}/members/{orgUserId}/decline",
       ...options,
       ...params,
     });
@@ -4569,11 +4482,10 @@ export class Communities {
   /**
    * Remove a person from a space
    *
-   * Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Changes the person's placement to `revoked`, whether it was a membership, a request or an invitation, and emits `entitlement.space_member.updated`. Their access to the community stays. Returns the placement as the member list shows it. 404 when the community has no such space or the person has no placement in it. 409 when the space is open to all members or the placement is already revoked.
+   * Requires `communities:moderate` on the community of the space, held by a member of it; 403 otherwise. Changes the person's placement to `revoked`, whether it was a membership, a request or an invitation, and emits `entitlement.space_member.updated`. Their access to the community stays. Returns the placement as the member list shows it. 404 when the space does not exist or the person has no placement in it. 409 when the space is open to all members or the placement is already revoked.
    */
   public static removeCommunitySpaceMember<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
       orgUserId: string;
     },
@@ -4589,7 +4501,6 @@ export class Communities {
       [
         {
           args: [
-            { in: "path", key: "communityId" },
             { in: "path", key: "spaceId" },
             { in: "path", key: "orgUserId" },
           ],
@@ -4603,7 +4514,7 @@ export class Communities {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/members/{orgUserId}/remove",
+      url: "/api/spaces/{spaceId}/members/{orgUserId}/remove",
       ...options,
       ...params,
     });
@@ -4612,11 +4523,10 @@ export class Communities {
   /**
    * Ask to join a space
    *
-   * For a member of the community who does not open every space; 403 for anyone else. Makes a `requested` placement for the caller in a `by_request` space, for a moderator to approve or decline, and emits `entitlement.space_member.created`. Returns the new placement as the member list shows it. 404 when the community has no such space, or it is a `by_invite` space the caller is not invited to. 409 when the space is not `by_request` or the caller already has a place in it.
+   * For a member of the community who does not open every space; 403 for anyone else. Makes a `requested` placement for the caller in a `by_request` space, for a moderator to approve or decline, and emits `entitlement.space_member.created`. Returns the new placement as the member list shows it. 404 when the space does not exist, or it is a `by_invite` space the caller is not invited to. 409 when the space is not `by_request` or the caller already has a place in it.
    */
   public static requestSpaceMembership<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
     },
     options?: Options<never, ThrowOnError>,
@@ -4626,17 +4536,7 @@ export class Communities {
     ThrowOnError,
     "data"
   > {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "spaceId" },
-          ],
-        },
-      ],
-    );
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "spaceId" }] }]);
     return (options?.client ?? client).post<
       RequestSpaceMembershipResponses,
       RequestSpaceMembershipErrors,
@@ -4644,7 +4544,7 @@ export class Communities {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/requests",
+      url: "/api/spaces/{spaceId}/requests",
       ...options,
       ...params,
     });
@@ -4653,26 +4553,15 @@ export class Communities {
   /**
    * Accept your invitation to a space
    *
-   * For a member of the community who does not open every space; 403 for anyone else. Changes the caller's `invited` placement to `active` and emits `entitlement.space_member.updated`. Returns the placement as the member list shows it. 404 when the community has no such space, or it is a `by_invite` space the caller has no placement in. 409 when the space is not `by_invite`, the caller has no open invitation or is already a member, or the space is full.
+   * For a member of the community who does not open every space; 403 for anyone else. Changes the caller's `invited` placement to `active` and emits `entitlement.space_member.updated`. Returns the placement as the member list shows it. 404 when the space does not exist, or it is a `by_invite` space the caller has no placement in. 409 when the space is not `by_invite`, the caller has no open invitation or is already a member, or the space is full.
    */
   public static acceptSpaceInvite<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<AcceptSpaceInviteResponses, AcceptSpaceInviteErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "spaceId" },
-          ],
-        },
-      ],
-    );
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "spaceId" }] }]);
     return (options?.client ?? client).post<
       AcceptSpaceInviteResponses,
       AcceptSpaceInviteErrors,
@@ -4680,7 +4569,7 @@ export class Communities {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/accept",
+      url: "/api/spaces/{spaceId}/accept",
       ...options,
       ...params,
     });
@@ -4689,26 +4578,15 @@ export class Communities {
   /**
    * Refuse your invitation to a space
    *
-   * For a member of the community who does not open every space; 403 for anyone else. Deletes the caller's `invited` placement and emits `entitlement.space_member.deleted`. Returns nothing. 404 when the community has no such space, or it is a `by_invite` space the caller has no placement in. 409 when the caller has no open invitation or is already a member.
+   * For a member of the community who does not open every space; 403 for anyone else. Deletes the caller's `invited` placement and emits `entitlement.space_member.deleted`. Returns nothing. 404 when the space does not exist, or it is a `by_invite` space the caller has no placement in. 409 when the caller has no open invitation or is already a member.
    */
   public static refuseSpaceInvite<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<RefuseSpaceInviteResponses, RefuseSpaceInviteErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "spaceId" },
-          ],
-        },
-      ],
-    );
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "spaceId" }] }]);
     return (options?.client ?? client).post<
       RefuseSpaceInviteResponses,
       RefuseSpaceInviteErrors,
@@ -4716,7 +4594,7 @@ export class Communities {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/refuse",
+      url: "/api/spaces/{spaceId}/refuse",
       ...options,
       ...params,
     });
@@ -4725,26 +4603,15 @@ export class Communities {
   /**
    * Leave a space
    *
-   * For a member of the community who does not open every space; 403 for anyone else. Deletes the caller's `active` placement and emits `entitlement.space_member.deleted`. Their access to the community stays. Returns nothing. 404 when the community has no such space, or it is a `by_invite` space the caller has no placement in. 409 when the caller is not a member of the space.
+   * For a member of the community who does not open every space; 403 for anyone else. Deletes the caller's `active` placement and emits `entitlement.space_member.deleted`. Their access to the community stays. Returns nothing. 404 when the space does not exist, or it is a `by_invite` space the caller has no placement in. 409 when the caller is not a member of the space.
    */
   public static leaveSpace<ThrowOnError extends boolean = false>(
     parameters: {
-      communityId: string;
       spaceId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<LeaveSpaceResponses, LeaveSpaceErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "communityId" },
-            { in: "path", key: "spaceId" },
-          ],
-        },
-      ],
-    );
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "spaceId" }] }]);
     return (options?.client ?? client).post<
       LeaveSpaceResponses,
       LeaveSpaceErrors,
@@ -4752,7 +4619,7 @@ export class Communities {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/communities/{communityId}/spaces/{spaceId}/departure",
+      url: "/api/spaces/{spaceId}/departure",
       ...options,
       ...params,
     });
@@ -4805,7 +4672,7 @@ export class Events {
   /**
    * List events
    *
-   * Needs no permission. A caller sees an event they hold `events:read` on in any status, a published or canceled event an active grant opens to them, and a published `public` event. Every other event is left out. Each row is the event with its cover URL, `attendeeCount`, `placesLeft`, the first 10 attendees with name and photo, and `attending` for the caller; the attached files are on `getEvent` only. `location` is null and `files` is empty for a caller who neither attends nor holds `events:read` on the event; `recording` is null for them, and for an attendee until the event has ended with `settings.replay` on; `settings.notifications` is null without `events:read`. Filters: `search` (title contains), `status`, `from` and `to` (the events that overlap the range), `when` (`upcoming` or `past`) and `attending`. Sort: `startsAt` (default, earliest first) or `title`, with `-` in front for descending. 400 for a query value outside these.
+   * Needs no permission. A caller sees an event they hold `events:read` on in any status, a published or canceled event an active grant opens to them, and a published `public` event. Every other event is left out. Each row is the event with its cover URL, `attendeeCount`, `placesLeft`, the first 10 attendees with name and photo, and `attending` for the caller; the attached files are on `getEvent` only. `location` is null and `files` is empty for a caller who neither attends nor holds `events:read` on the event; `recording` is null for them, and for an attendee until the event has ended with `settings.replay` on; Filters: `search` (title contains), `status`, `from` and `to` (the events that overlap the range), `when` (`upcoming` or `past`) and `attending`. Sort: `startsAt` (default, earliest first) or `title`, with `-` in front for descending. 400 for a query value outside these.
    */
   public static listEvents<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -4979,7 +4846,7 @@ export class Events {
   /**
    * Get an event
    *
-   * Needs no permission. A caller sees an event they hold `events:read` on in any status, a published or canceled event an active grant opens to them, and a published `public` event. Returns the event with its cover URL, `attendeeCount`, `placesLeft`, the first 10 attendees with name and photo, `attending` for the caller, and the attached files in order, each with a signed download link. `location` is null and `files` is empty for a caller who neither attends nor holds `events:read` on the event; `recording` is null for them, and for an attendee until the event has ended with `settings.replay` on; `settings.notifications` is null without `events:read`. 404 when the event does not exist or the caller does not see it.
+   * Needs no permission. A caller sees an event they hold `events:read` on in any status, a published or canceled event an active grant opens to them, and a published `public` event. Returns the event with its cover URL, `attendeeCount`, `placesLeft`, the first 10 attendees with name and photo, `attending` for the caller, and the attached files in order, each with a signed download link. `location` is null and `files` is empty for a caller who neither attends nor holds `events:read` on the event; `recording` is null for them, and for an attendee until the event has ended with `settings.replay` on; 404 when the event does not exist or the caller does not see it.
    */
   public static getEvent<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5538,11 +5405,11 @@ export class Progress {
    */
   public static getCourseAnalytics<ThrowOnError extends boolean = false>(
     parameters: {
-      id: string;
+      courseId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<GetCourseAnalyticsResponses, GetCourseAnalyticsErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "courseId" }] }]);
     return (options?.client ?? client).get<
       GetCourseAnalyticsResponses,
       GetCourseAnalyticsErrors,
@@ -5550,7 +5417,7 @@ export class Progress {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/courses/{id}/analytics",
+      url: "/api/courses/{courseId}/analytics",
       ...options,
       ...params,
     });
@@ -6948,7 +6815,7 @@ export class Entitlements {
   /**
    * Grants made per day over a trailing window
    *
-   * Without `contentId`: requires `analytics:read`, 403 without it. With `contentId`: requires `progress:read` on that item, 403 without it. Returns one point per calendar day in UTC for the last `days` days, today included, oldest first, days without a grant included with a count of 0. A point counts the organization's grants whose `grantedAt` falls on that day: every grant, to a content item or a bundle, whatever its status now. A grant that was revoked or expired and made active again counts on the day it was made active again, not on the day it was first made. With `contentId`, a point counts only the grants that open that item: grants to the item, and grants to a bundle that holds it now. A person who holds both counts twice. 400 when a parameter is invalid. 404 when the organization has no content item with that id.
+   * Without `contentId`: requires `analytics:read`, 403 without it. With `contentId`: requires the permission that covers the people of that item, 403 without it: `progress:read` on a course, `events:read` on an event, `communities:moderate` on a community; no permission covers a download. Returns one point per calendar day in UTC for the last `days` days, today included, oldest first, days without a grant included with a count of 0. A point counts the organization's grants whose `grantedAt` falls on that day: every grant, to a content item or a bundle, whatever its status now. A grant that was revoked or expired and made active again counts on the day it was made active again, not on the day it was first made. With `contentId`, a point counts only the grants that open that item: grants to the item, and grants to a bundle that holds it now. A person who holds both counts twice. 400 when a parameter is invalid. 404 when the organization has no content item with that id, or the item is of a type the caller's permission does not cover.
    */
   public static listEnrollmentSeries<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -7248,11 +7115,14 @@ export class Automations {
    */
   public static deleteAutomation<ThrowOnError extends boolean = false>(
     parameters: {
-      id: string;
+      automationId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<DeleteAutomationResponses, DeleteAutomationErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
+    const params = buildClientParams(
+      [parameters],
+      [{ args: [{ in: "path", key: "automationId" }] }],
+    );
     return (options?.client ?? client).delete<
       DeleteAutomationResponses,
       DeleteAutomationErrors,
@@ -7260,7 +7130,7 @@ export class Automations {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/automations/{id}",
+      url: "/api/automations/{automationId}",
       ...options,
       ...params,
     });
@@ -7273,11 +7143,14 @@ export class Automations {
    */
   public static getAutomation<ThrowOnError extends boolean = false>(
     parameters: {
-      id: string;
+      automationId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<GetAutomationResponses, GetAutomationErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
+    const params = buildClientParams(
+      [parameters],
+      [{ args: [{ in: "path", key: "automationId" }] }],
+    );
     return (options?.client ?? client).get<
       GetAutomationResponses,
       GetAutomationErrors,
@@ -7285,7 +7158,7 @@ export class Automations {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/automations/{id}",
+      url: "/api/automations/{automationId}",
       ...options,
       ...params,
     });
@@ -7298,7 +7171,7 @@ export class Automations {
    */
   public static updateAutomation<ThrowOnError extends boolean = false>(
     parameters: {
-      id: string;
+      automationId: string;
       name?: string;
       description?: string;
       triggers?: Array<string>;
@@ -7320,7 +7193,7 @@ export class Automations {
       [
         {
           args: [
-            { in: "path", key: "id" },
+            { in: "path", key: "automationId" },
             { in: "body", key: "name" },
             { in: "body", key: "description" },
             { in: "body", key: "triggers" },
@@ -7338,7 +7211,7 @@ export class Automations {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/automations/{id}",
+      url: "/api/automations/{automationId}",
       ...options,
       ...params,
       headers: {
@@ -7356,7 +7229,7 @@ export class Automations {
    */
   public static listAutomationRuns<ThrowOnError extends boolean = false>(
     parameters: {
-      id: string;
+      automationId: string;
       page?: number;
       pageSize?: number;
       status?: "running" | "completed" | "failed";
@@ -7369,7 +7242,7 @@ export class Automations {
       [
         {
           args: [
-            { in: "path", key: "id" },
+            { in: "path", key: "automationId" },
             { in: "query", key: "page" },
             { in: "query", key: "pageSize" },
             { in: "query", key: "status" },
@@ -7385,7 +7258,7 @@ export class Automations {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/automations/{id}/runs",
+      url: "/api/automations/{automationId}/runs",
       ...options,
       ...params,
     });
@@ -7398,7 +7271,7 @@ export class Automations {
    */
   public static rerunAutomationRun<ThrowOnError extends boolean = false>(
     parameters: {
-      id: string;
+      automationId: string;
       runId: string;
     },
     options?: Options<never, ThrowOnError>,
@@ -7408,7 +7281,7 @@ export class Automations {
       [
         {
           args: [
-            { in: "path", key: "id" },
+            { in: "path", key: "automationId" },
             { in: "path", key: "runId" },
           ],
         },
@@ -7421,7 +7294,7 @@ export class Automations {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/automations/{id}/runs/{runId}/rerun",
+      url: "/api/automations/{automationId}/runs/{runId}/rerun",
       ...options,
       ...params,
     });
@@ -7529,11 +7402,11 @@ export class Automations {
    */
   public static deleteWebhook<ThrowOnError extends boolean = false>(
     parameters: {
-      id: string;
+      webhookId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<DeleteWebhookResponses, DeleteWebhookErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "webhookId" }] }]);
     return (options?.client ?? client).delete<
       DeleteWebhookResponses,
       DeleteWebhookErrors,
@@ -7541,7 +7414,7 @@ export class Automations {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/automations/webhooks/{id}",
+      url: "/api/automations/webhooks/{webhookId}",
       ...options,
       ...params,
     });
@@ -7554,11 +7427,11 @@ export class Automations {
    */
   public static getWebhook<ThrowOnError extends boolean = false>(
     parameters: {
-      id: string;
+      webhookId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<GetWebhookResponses, GetWebhookErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "webhookId" }] }]);
     return (options?.client ?? client).get<
       GetWebhookResponses,
       GetWebhookErrors,
@@ -7566,7 +7439,7 @@ export class Automations {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/automations/webhooks/{id}",
+      url: "/api/automations/webhooks/{webhookId}",
       ...options,
       ...params,
     });
@@ -7579,7 +7452,7 @@ export class Automations {
    */
   public static updateWebhook<ThrowOnError extends boolean = false>(
     parameters: {
-      id: string;
+      webhookId: string;
       url?: string;
       events?: Array<string>;
       description?: string;
@@ -7592,7 +7465,7 @@ export class Automations {
       [
         {
           args: [
-            { in: "path", key: "id" },
+            { in: "path", key: "webhookId" },
             { in: "body", key: "url" },
             { in: "body", key: "events" },
             { in: "body", key: "description" },
@@ -7608,7 +7481,7 @@ export class Automations {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/automations/webhooks/{id}",
+      url: "/api/automations/webhooks/{webhookId}",
       ...options,
       ...params,
       headers: {
@@ -7626,11 +7499,11 @@ export class Automations {
    */
   public static getWebhookSecret<ThrowOnError extends boolean = false>(
     parameters: {
-      id: string;
+      webhookId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<GetWebhookSecretResponses, GetWebhookSecretErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "webhookId" }] }]);
     return (options?.client ?? client).get<
       GetWebhookSecretResponses,
       GetWebhookSecretErrors,
@@ -7638,7 +7511,7 @@ export class Automations {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/automations/webhooks/{id}/secret",
+      url: "/api/automations/webhooks/{webhookId}/secret",
       ...options,
       ...params,
     });
@@ -7651,11 +7524,11 @@ export class Automations {
    */
   public static rotateWebhookSecret<ThrowOnError extends boolean = false>(
     parameters: {
-      id: string;
+      webhookId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<RotateWebhookSecretResponses, RotateWebhookSecretErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "webhookId" }] }]);
     return (options?.client ?? client).post<
       RotateWebhookSecretResponses,
       RotateWebhookSecretErrors,
@@ -7663,7 +7536,7 @@ export class Automations {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/automations/webhooks/{id}/secret/rotate",
+      url: "/api/automations/webhooks/{webhookId}/secret/rotate",
       ...options,
       ...params,
     });
@@ -7745,11 +7618,11 @@ export class Assets {
    */
   public static confirmAsset<ThrowOnError extends boolean = false>(
     parameters: {
-      id: string;
+      assetId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ConfirmAssetResponses, ConfirmAssetErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "assetId" }] }]);
     return (options?.client ?? client).post<
       ConfirmAssetResponses,
       ConfirmAssetErrors,
@@ -7757,7 +7630,7 @@ export class Assets {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/assets/{id}/confirm",
+      url: "/api/assets/{assetId}/confirm",
       ...options,
       ...params,
     });
@@ -7816,11 +7689,11 @@ export class Assets {
    */
   public static deleteAsset<ThrowOnError extends boolean = false>(
     parameters: {
-      id: string;
+      assetId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<DeleteAssetResponses, DeleteAssetErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "assetId" }] }]);
     return (options?.client ?? client).delete<
       DeleteAssetResponses,
       DeleteAssetErrors,
@@ -7828,7 +7701,7 @@ export class Assets {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/assets/{id}",
+      url: "/api/assets/{assetId}",
       ...options,
       ...params,
     });
@@ -7841,15 +7714,15 @@ export class Assets {
    */
   public static getAsset<ThrowOnError extends boolean = false>(
     parameters: {
-      id: string;
+      assetId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<GetAssetResponses, GetAssetErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "assetId" }] }]);
     return (options?.client ?? client).get<GetAssetResponses, GetAssetErrors, ThrowOnError, "data">(
       {
         responseStyle: "data",
-        url: "/api/assets/{id}",
+        url: "/api/assets/{assetId}",
         ...options,
         ...params,
       },
@@ -7957,7 +7830,7 @@ export class Integrations {
    */
   public static disconnectIntegration<ThrowOnError extends boolean = false>(
     parameters: {
-      id: string;
+      integrationId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<
@@ -7966,7 +7839,10 @@ export class Integrations {
     ThrowOnError,
     "data"
   > {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
+    const params = buildClientParams(
+      [parameters],
+      [{ args: [{ in: "path", key: "integrationId" }] }],
+    );
     return (options?.client ?? client).delete<
       DisconnectIntegrationResponses,
       DisconnectIntegrationErrors,
@@ -7974,7 +7850,7 @@ export class Integrations {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/integrations/{id}",
+      url: "/api/integrations/{integrationId}",
       ...options,
       ...params,
     });
@@ -7987,11 +7863,14 @@ export class Integrations {
    */
   public static getConnection<ThrowOnError extends boolean = false>(
     parameters: {
-      id: string;
+      integrationId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<GetConnectionResponses, GetConnectionErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
+    const params = buildClientParams(
+      [parameters],
+      [{ args: [{ in: "path", key: "integrationId" }] }],
+    );
     return (options?.client ?? client).get<
       GetConnectionResponses,
       GetConnectionErrors,
@@ -7999,7 +7878,7 @@ export class Integrations {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/integrations/{id}",
+      url: "/api/integrations/{integrationId}",
       ...options,
       ...params,
     });
@@ -8012,7 +7891,7 @@ export class Integrations {
    */
   public static configureConnection<ThrowOnError extends boolean = false>(
     parameters: {
-      id: string;
+      integrationId: string;
       config?: {
         [key: string]: JsonValueInput;
       };
@@ -8025,7 +7904,7 @@ export class Integrations {
       [
         {
           args: [
-            { in: "path", key: "id" },
+            { in: "path", key: "integrationId" },
             { in: "body", key: "config" },
             { in: "body", key: "active" },
           ],
@@ -8039,7 +7918,7 @@ export class Integrations {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/integrations/{id}",
+      url: "/api/integrations/{integrationId}",
       ...options,
       ...params,
       headers: {
@@ -8057,7 +7936,7 @@ export class Integrations {
    */
   public static reconnectIntegration<ThrowOnError extends boolean = false>(
     parameters: {
-      id: string;
+      integrationId: string;
       secrets: {
         [key: string]: JsonValueInput;
       };
@@ -8074,7 +7953,7 @@ export class Integrations {
       [
         {
           args: [
-            { in: "path", key: "id" },
+            { in: "path", key: "integrationId" },
             { in: "body", key: "secrets" },
           ],
         },
@@ -8087,7 +7966,7 @@ export class Integrations {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/integrations/{id}/reconnect",
+      url: "/api/integrations/{integrationId}/reconnect",
       ...options,
       ...params,
       headers: {
@@ -8105,7 +7984,7 @@ export class Integrations {
    */
   public static invokeConnectionAction<ThrowOnError extends boolean = false>(
     parameters: {
-      id: string;
+      integrationId: string;
       actionId: string;
       input?: {
         [key: string]: JsonValueInput;
@@ -8123,7 +8002,7 @@ export class Integrations {
       [
         {
           args: [
-            { in: "path", key: "id" },
+            { in: "path", key: "integrationId" },
             { in: "path", key: "actionId" },
             { in: "body", key: "input" },
           ],
@@ -8137,7 +8016,7 @@ export class Integrations {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/integrations/{id}/actions/{actionId}",
+      url: "/api/integrations/{integrationId}/actions/{actionId}",
       ...options,
       ...params,
       headers: {
@@ -8305,11 +8184,11 @@ export class Access {
    */
   public static deleteApiKey<ThrowOnError extends boolean = false>(
     parameters: {
-      id: string;
+      apiKeyId: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<DeleteApiKeyResponses, DeleteApiKeyErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "id" }] }]);
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "apiKeyId" }] }]);
     return (options?.client ?? client).delete<
       DeleteApiKeyResponses,
       DeleteApiKeyErrors,
@@ -8317,7 +8196,7 @@ export class Access {
       "data"
     >({
       responseStyle: "data",
-      url: "/api/access/api-keys/{id}",
+      url: "/api/access/api-keys/{apiKeyId}",
       ...options,
       ...params,
     });

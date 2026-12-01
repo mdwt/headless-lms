@@ -14,7 +14,7 @@ export async function setCourseThumbnailAction(
   thumbnailAssetId: string | null,
 ): Promise<Course> {
   const course = await Content.updateCourse(
-    { id: courseId, thumbnailAssetId },
+    { courseId, thumbnailAssetId },
     await authHeaders(),
   );
   revalidatePath("/courses/[courseId]/settings", "page");
@@ -30,7 +30,7 @@ export async function setCommentsSettingsAction(
   comments: CommentSettings,
 ): Promise<CourseSettings> {
   const course = await Content.updateCourse(
-    { id: courseId, settings: { comments } },
+    { courseId, settings: { comments } },
     await authHeaders(),
   );
   revalidatePath("/courses/[courseId]/settings", "page");

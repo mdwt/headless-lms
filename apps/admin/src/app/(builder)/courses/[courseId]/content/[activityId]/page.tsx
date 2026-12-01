@@ -1,6 +1,5 @@
 import editorModule from "@/editor.config";
 import { ForbiddenView } from "@/components/full-page-states";
-import { courseSettingsOf } from "@/lib/api/compose";
 import type { ActivitySettings } from "@/lib/api/types";
 import { formatContentType } from "@/lib/format";
 
@@ -26,7 +25,7 @@ export default async function ActivityBuilderPage({
     stored != null && (stored.type !== meta.type || stored.version !== meta.version)
       ? stored
       : null;
-  const courseSettings = courseSettingsOf(course);
+  const courseSettings = course.settings;
 
   return (
     <ActivityBuilder

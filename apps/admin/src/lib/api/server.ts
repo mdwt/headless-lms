@@ -167,7 +167,7 @@ function commentsQuery(params: ListParams): CommentsQuery {
 const RUN_SORTS = ["startedAt", "finishedAt", "status"] as const;
 const RUN_STATUSES = ["running", "completed", "failed"] as const;
 
-type AutomationRunsQuery = Omit<Parameters<typeof Automations.listAutomationRuns>[0], "id">;
+type AutomationRunsQuery = Omit<Parameters<typeof Automations.listAutomationRuns>[0], "automationId">;
 
 function runsQuery(params: ListParams): AutomationRunsQuery {
   const sort = params.sort?.[0];
@@ -229,7 +229,7 @@ const reads = {
     return await Entitlements.listEnrollmentSeries({ days }, await authHeaders());
   },
   async courseAnalytics(courseId: string): Promise<CourseAnalytics> {
-    return await Progress.getCourseAnalytics({ id: courseId }, await authHeaders());
+    return await Progress.getCourseAnalytics({ courseId }, await authHeaders());
   },
   async courseEnrollmentSeries(courseId: string, days: number): Promise<EnrollmentSeries> {
     return await Entitlements.listEnrollmentSeries(
@@ -259,14 +259,15 @@ const reads = {
     );
   },
   async getCourse(id: string): Promise<Course> {
-    return await Content.getCourse({ id }, await authHeaders());
+    return await Content.getCourse({ courseId: id }, await authHeaders());
   },
   async moduleTree(courseId: string): Promise<ModuleTree[]> {
     return await Content.listModules({ courseId }, await authHeaders());
   },
   async getActivity(courseId: string, activityId: string): Promise<Activity | null> {
     try {
-      return await Content.getActivity({ courseId, activityId }, await authHeaders());
+      const activity = await Content.getActivity({ activityId }, await authHeaders());
+      return activity.courseId === courseId ? activity : null;
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) return null;
       throw err;
@@ -410,8 +411,8 @@ const reads = {
   async communitySpaces(communityId: string): Promise<Space[]> {
     return await Communities.listSpaces({ communityId }, await authHeaders());
   },
-  async getSpace(communityId: string, spaceId: string): Promise<Space> {
-    return await Communities.getSpace({ communityId, spaceId }, await authHeaders());
+  async getSpace(spaceId: string): Promise<Space> {
+    return await Communities.getSpace({ spaceId }, await authHeaders());
   },
   async communityMembers(
     communityId: string,
@@ -428,13 +429,11 @@ const reads = {
     );
   },
   async spaceMembers(
-    communityId: string,
     spaceId: string,
     query: { status: SpaceMemberStatus; page: number; pageSize: number; search?: string },
   ): Promise<SpaceMembersPage> {
     return await Communities.listCommunitySpaceMembers(
       {
-        communityId,
         spaceId,
         status: query.status,
         page: query.page,
@@ -576,7 +575,7 @@ const reads = {
     );
   },
   async listAutomationRuns(id: string, params: ListParams): Promise<AutomationRunsPage> {
-    return await Automations.listAutomationRuns({ id, ...runsQuery(params) }, await authHeaders());
+    return await Automations.listAutomationRuns({ automationId: id, ...runsQuery(params) }, await authHeaders());
   },
   async listWebhooks(params: ListParams): Promise<Paginated<Webhook>> {
     return await Automations.listWebhooks(
@@ -592,10 +591,10 @@ const reads = {
     );
   },
   async getWebhook(id: string): Promise<Webhook> {
-    return await Automations.getWebhook({ id }, await authHeaders());
+    return await Automations.getWebhook({ webhookId: id }, await authHeaders());
   },
   async getAutomation(id: string): Promise<Automation> {
-    return await Automations.getAutomation({ id }, await authHeaders());
+    return await Automations.getAutomation({ automationId: id }, await authHeaders());
   },
   async automationActions(): Promise<AvailableAction[]> {
     return await Automations.listAutomationActions(await authHeaders());

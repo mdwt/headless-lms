@@ -69,7 +69,12 @@ function SpaceMembersInner({
     return new Promise<boolean>((resolve) => {
       startTransition(async () => {
         try {
-          await moveSpaceMemberAction(communityId, space.id, member.orgUserId, to);
+          const refusal = await moveSpaceMemberAction(space.id, member.orgUserId, to);
+          if (refusal) {
+            toast.error("Couldn't complete", { description: refusal.refused });
+            resolve(false);
+            return;
+          }
           toast.success(done);
           resolve(true);
         } catch (err) {

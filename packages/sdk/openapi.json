@@ -8542,7 +8542,7 @@
                           },
                           "progress": {
                             "nullable": true,
-                            "description": "The caller's own progress through the lessons. Null unless an active grant, to the course or to a bundle that holds it, is held by the caller.",
+                            "description": "The caller's own progress through the lessons. Null unless the course is published and the caller holds an active grant to it or to a bundle that holds it, the same rule as the `granted` filter.",
                             "type": "object",
                             "properties": {
                               "percent": {
@@ -8895,7 +8895,7 @@
                     },
                     "progress": {
                       "nullable": true,
-                      "description": "The caller's own progress through the lessons. Null unless an active grant, to the course or to a bundle that holds it, is held by the caller.",
+                      "description": "The caller's own progress through the lessons. Null unless the course is published and the caller holds an active grant to it or to a bundle that holds it, the same rule as the `granted` filter.",
                       "type": "object",
                       "properties": {
                         "percent": {
@@ -9102,7 +9102,7 @@
         }
       }
     },
-    "/api/courses/{id}": {
+    "/api/courses/{courseId}": {
       "get": {
         "operationId": "getCourse",
         "summary": "Get a course",
@@ -9116,7 +9116,7 @@
               "type": "string"
             },
             "in": "path",
-            "name": "id",
+            "name": "courseId",
             "required": true
           }
         ],
@@ -9230,7 +9230,7 @@
                     },
                     "progress": {
                       "nullable": true,
-                      "description": "The caller's own progress through the lessons. Null unless an active grant, to the course or to a bundle that holds it, is held by the caller.",
+                      "description": "The caller's own progress through the lessons. Null unless the course is published and the caller holds an active grant to it or to a bundle that holds it, the same rule as the `granted` filter.",
                       "type": "object",
                       "properties": {
                         "percent": {
@@ -9524,7 +9524,7 @@
               "type": "string"
             },
             "in": "path",
-            "name": "id",
+            "name": "courseId",
             "required": true
           }
         ],
@@ -9638,7 +9638,7 @@
                     },
                     "progress": {
                       "nullable": true,
-                      "description": "The caller's own progress through the lessons. Null unless an active grant, to the course or to a bundle that holds it, is held by the caller.",
+                      "description": "The caller's own progress through the lessons. Null unless the course is published and the caller holds an active grant to it or to a bundle that holds it, the same rule as the `granted` filter.",
                       "type": "object",
                       "properties": {
                         "percent": {
@@ -9882,7 +9882,7 @@
               "type": "string"
             },
             "in": "path",
-            "name": "id",
+            "name": "courseId",
             "required": true
           }
         ],
@@ -12939,7 +12939,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "Needs no permission. For a caller who sees the community as `getCommunity` does. The spaces in order, each with its image URLs, topics, links with the type and title of what they link, `memberCount`, and for the caller `standing`, `locked`, `full` and `subscription`. A `by_invite` space is left out unless the caller opens every space of the community or holds a place in it that is not revoked. A space the caller cannot open comes back with `locked` true, without its description, capacity, settings, topics, links and subscription. 404 when the community does not exist or the caller does not see it.",
+        "description": "Needs no permission. For a caller who sees the community as `getCommunity` does. The spaces in order, each with its image URLs, topics, links with the type and title of what they link, `memberCount`, and for the caller `standing`, `locked`, `full` and `subscription`. A `by_invite` space is left out unless the caller opens every space of the community or holds a place in it that is not revoked. A space the caller cannot open comes back whole with `locked` true; its `subscription` is null. 404 when the community does not exist or the caller does not see it.",
         "parameters": [
           {
             "schema": {
@@ -12976,8 +12976,6 @@
                         "type": "string"
                       },
                       "description": {
-                        "nullable": true,
-                        "description": "Null when the space is locked for the caller",
                         "type": "string"
                       },
                       "seq": {
@@ -12995,14 +12993,12 @@
                       },
                       "capacity": {
                         "nullable": true,
-                        "description": "The most active members a `by_request` or `by_invite` space takes. Null without a limit, and when the space is locked for the caller",
+                        "description": "The most active members a `by_request` or `by_invite` space takes. Null without a limit",
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
                       },
                       "settings": {
-                        "nullable": true,
-                        "description": "The defaults for posts in the space. Null when the space is locked for the caller",
                         "type": "object",
                         "properties": {
                           "comments": {
@@ -13020,7 +13016,8 @@
                           "reactions",
                           "requireReview"
                         ],
-                        "additionalProperties": false
+                        "additionalProperties": false,
+                        "description": "The defaults for posts in the space"
                       },
                       "coverAssetId": {
                         "nullable": true,
@@ -13105,7 +13102,7 @@
                           ],
                           "additionalProperties": false
                         },
-                        "description": "The topics a post in the space may carry, in order. Empty when the space is locked"
+                        "description": "The topics a post in the space may carry, in order"
                       },
                       "links": {
                         "type": "array",
@@ -13167,7 +13164,7 @@
                           ],
                           "additionalProperties": false
                         },
-                        "description": "The linked courses, downloads and communities, in order. A link to an unpublished item is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked"
+                        "description": "The linked courses, downloads, communities and events, in order. A link to an item that is not published (a draft, or a canceled event) is left out unless the caller holds the read permission of its type on it or `communities:read` on this community"
                       },
                       "memberCount": {
                         "type": "integer",
@@ -13197,7 +13194,7 @@
                       },
                       "subscription": {
                         "nullable": true,
-                        "description": "The caller's mute on the space while it applies. Null without one, once it has run out, and when the space is locked",
+                        "description": "The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then",
                         "type": "object",
                         "properties": {
                           "state": {
@@ -13499,8 +13496,6 @@
                       "type": "string"
                     },
                     "description": {
-                      "nullable": true,
-                      "description": "Null when the space is locked for the caller",
                       "type": "string"
                     },
                     "seq": {
@@ -13518,14 +13513,12 @@
                     },
                     "capacity": {
                       "nullable": true,
-                      "description": "The most active members a `by_request` or `by_invite` space takes. Null without a limit, and when the space is locked for the caller",
+                      "description": "The most active members a `by_request` or `by_invite` space takes. Null without a limit",
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
                     "settings": {
-                      "nullable": true,
-                      "description": "The defaults for posts in the space. Null when the space is locked for the caller",
                       "type": "object",
                       "properties": {
                         "comments": {
@@ -13543,7 +13536,8 @@
                         "reactions",
                         "requireReview"
                       ],
-                      "additionalProperties": false
+                      "additionalProperties": false,
+                      "description": "The defaults for posts in the space"
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -13628,7 +13622,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The topics a post in the space may carry, in order. Empty when the space is locked"
+                      "description": "The topics a post in the space may carry, in order"
                     },
                     "links": {
                       "type": "array",
@@ -13690,7 +13684,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The linked courses, downloads and communities, in order. A link to an unpublished item is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked"
+                      "description": "The linked courses, downloads, communities and events, in order. A link to an item that is not published (a draft, or a canceled event) is left out unless the caller holds the read permission of its type on it or `communities:read` on this community"
                     },
                     "memberCount": {
                       "type": "integer",
@@ -13720,7 +13714,7 @@
                     },
                     "subscription": {
                       "nullable": true,
-                      "description": "The caller's mute on the space while it applies. Null without one, once it has run out, and when the space is locked",
+                      "description": "The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then",
                       "type": "object",
                       "properties": {
                         "state": {
@@ -13993,8 +13987,6 @@
                         "type": "string"
                       },
                       "description": {
-                        "nullable": true,
-                        "description": "Null when the space is locked for the caller",
                         "type": "string"
                       },
                       "seq": {
@@ -14012,14 +14004,12 @@
                       },
                       "capacity": {
                         "nullable": true,
-                        "description": "The most active members a `by_request` or `by_invite` space takes. Null without a limit, and when the space is locked for the caller",
+                        "description": "The most active members a `by_request` or `by_invite` space takes. Null without a limit",
                         "type": "integer",
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
                       },
                       "settings": {
-                        "nullable": true,
-                        "description": "The defaults for posts in the space. Null when the space is locked for the caller",
                         "type": "object",
                         "properties": {
                           "comments": {
@@ -14037,7 +14027,8 @@
                           "reactions",
                           "requireReview"
                         ],
-                        "additionalProperties": false
+                        "additionalProperties": false,
+                        "description": "The defaults for posts in the space"
                       },
                       "coverAssetId": {
                         "nullable": true,
@@ -14122,7 +14113,7 @@
                           ],
                           "additionalProperties": false
                         },
-                        "description": "The topics a post in the space may carry, in order. Empty when the space is locked"
+                        "description": "The topics a post in the space may carry, in order"
                       },
                       "links": {
                         "type": "array",
@@ -14184,7 +14175,7 @@
                           ],
                           "additionalProperties": false
                         },
-                        "description": "The linked courses, downloads and communities, in order. A link to an unpublished item is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked"
+                        "description": "The linked courses, downloads, communities and events, in order. A link to an item that is not published (a draft, or a canceled event) is left out unless the caller holds the read permission of its type on it or `communities:read` on this community"
                       },
                       "memberCount": {
                         "type": "integer",
@@ -14214,7 +14205,7 @@
                       },
                       "subscription": {
                         "nullable": true,
-                        "description": "The caller's mute on the space while it applies. Null without one, once it has run out, and when the space is locked",
+                        "description": "The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then",
                         "type": "object",
                         "properties": {
                           "state": {
@@ -14443,23 +14434,15 @@
         }
       }
     },
-    "/api/communities/{communityId}/spaces/{spaceId}": {
+    "/api/spaces/{spaceId}": {
       "get": {
         "operationId": "getSpace",
         "summary": "Get a space",
         "tags": [
           "Communities"
         ],
-        "description": "Needs no permission. For a caller who sees the community as `getCommunity` does. The space with its image URLs, topics, links with the type and title of what they link, `memberCount`, and for the caller `standing`, `locked`, `full` and `subscription`. A space the caller cannot open comes back with `locked` true, without its description, capacity, settings, topics, links and subscription. 404 when the space is not in the community, the caller does not see the community, or it is a `by_invite` space and the caller neither opens every space nor holds a place in it that is not revoked.",
+        "description": "Needs no permission. For a caller who sees the community as `getCommunity` does. The space with its image URLs, topics, links with the type and title of what they link, `memberCount`, and for the caller `standing`, `locked`, `full` and `subscription`. A space the caller cannot open comes back whole with `locked` true; its `subscription` is null. 404 when the space does not exist, the caller does not see its community, or it is a `by_invite` space and the caller neither opens every space nor holds a place in it that is not revoked.",
         "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
-          },
           {
             "schema": {
               "type": "string"
@@ -14493,8 +14476,6 @@
                       "type": "string"
                     },
                     "description": {
-                      "nullable": true,
-                      "description": "Null when the space is locked for the caller",
                       "type": "string"
                     },
                     "seq": {
@@ -14512,14 +14493,12 @@
                     },
                     "capacity": {
                       "nullable": true,
-                      "description": "The most active members a `by_request` or `by_invite` space takes. Null without a limit, and when the space is locked for the caller",
+                      "description": "The most active members a `by_request` or `by_invite` space takes. Null without a limit",
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
                     "settings": {
-                      "nullable": true,
-                      "description": "The defaults for posts in the space. Null when the space is locked for the caller",
                       "type": "object",
                       "properties": {
                         "comments": {
@@ -14537,7 +14516,8 @@
                         "reactions",
                         "requireReview"
                       ],
-                      "additionalProperties": false
+                      "additionalProperties": false,
+                      "description": "The defaults for posts in the space"
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -14622,7 +14602,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The topics a post in the space may carry, in order. Empty when the space is locked"
+                      "description": "The topics a post in the space may carry, in order"
                     },
                     "links": {
                       "type": "array",
@@ -14684,7 +14664,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The linked courses, downloads and communities, in order. A link to an unpublished item is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked"
+                      "description": "The linked courses, downloads, communities and events, in order. A link to an item that is not published (a draft, or a canceled event) is left out unless the caller holds the read permission of its type on it or `communities:read` on this community"
                     },
                     "memberCount": {
                       "type": "integer",
@@ -14714,7 +14694,7 @@
                     },
                     "subscription": {
                       "nullable": true,
-                      "description": "The caller's mute on the space while it applies. Null without one, once it has run out, and when the space is locked",
+                      "description": "The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then",
                       "type": "object",
                       "properties": {
                         "state": {
@@ -14922,7 +14902,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "Requires `communities:write` on the community (403 otherwise). Changes only the fields sent; `settings` merges into the current settings. `coverAssetId`, `backgroundAssetId` and `iconAssetId` take ready library images, or null to clear one; in a published community the images are public. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid or an `all_members` space would have a capacity. 403 also when an image was not uploaded for the community and the caller lacks `media:read`. 404 when the space is not in the community. 409 when an image is not a ready library file.",
+        "description": "Requires `communities:write` on the space's community (403 otherwise). Changes only the fields sent; `settings` merges into the current settings. `coverAssetId`, `backgroundAssetId` and `iconAssetId` take ready library images, or null to clear one; in a published community the images are public. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid or an `all_members` space would have a capacity. 403 also when an image was not uploaded for the community and the caller lacks `media:read`. 404 when the space does not exist. 409 when an image is not a ready library file.",
         "requestBody": {
           "required": true,
           "content": {
@@ -15001,14 +14981,6 @@
               "type": "string"
             },
             "in": "path",
-            "name": "communityId",
-            "required": true
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
             "name": "spaceId",
             "required": true
           }
@@ -15037,8 +15009,6 @@
                       "type": "string"
                     },
                     "description": {
-                      "nullable": true,
-                      "description": "Null when the space is locked for the caller",
                       "type": "string"
                     },
                     "seq": {
@@ -15056,14 +15026,12 @@
                     },
                     "capacity": {
                       "nullable": true,
-                      "description": "The most active members a `by_request` or `by_invite` space takes. Null without a limit, and when the space is locked for the caller",
+                      "description": "The most active members a `by_request` or `by_invite` space takes. Null without a limit",
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
                     "settings": {
-                      "nullable": true,
-                      "description": "The defaults for posts in the space. Null when the space is locked for the caller",
                       "type": "object",
                       "properties": {
                         "comments": {
@@ -15081,7 +15049,8 @@
                         "reactions",
                         "requireReview"
                       ],
-                      "additionalProperties": false
+                      "additionalProperties": false,
+                      "description": "The defaults for posts in the space"
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -15166,7 +15135,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The topics a post in the space may carry, in order. Empty when the space is locked"
+                      "description": "The topics a post in the space may carry, in order"
                     },
                     "links": {
                       "type": "array",
@@ -15228,7 +15197,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The linked courses, downloads and communities, in order. A link to an unpublished item is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked"
+                      "description": "The linked courses, downloads, communities and events, in order. A link to an item that is not published (a draft, or a canceled event) is left out unless the caller holds the read permission of its type on it or `communities:read` on this community"
                     },
                     "memberCount": {
                       "type": "integer",
@@ -15258,7 +15227,7 @@
                     },
                     "subscription": {
                       "nullable": true,
-                      "description": "The caller's mute on the space while it applies. Null without one, once it has run out, and when the space is locked",
+                      "description": "The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then",
                       "type": "object",
                       "properties": {
                         "state": {
@@ -15491,16 +15460,8 @@
         "tags": [
           "Communities"
         ],
-        "description": "Requires `communities:write`. The space and everything in it go.",
+        "description": "Requires `communities:write` on the space's community (403 otherwise). Deletes the space with everything in it and emits `content.community.space.deleted`. 404 when the space does not exist.",
         "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
-          },
           {
             "schema": {
               "type": "string"
@@ -15667,14 +15628,14 @@
         }
       }
     },
-    "/api/communities/{communityId}/spaces/{spaceId}/topics": {
+    "/api/spaces/{spaceId}/topics": {
       "put": {
         "operationId": "setSpaceTopics",
         "summary": "Replace the topics on a space",
         "tags": [
           "Communities"
         ],
-        "description": "Requires `communities:write` on the community (403 otherwise). The list replaces the current topics: an entry with an `id` keeps and renames that topic, one without adds a topic, and a topic left out is deleted. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid or two entries have the same name. 404 when the space is not in the community. 409 when a topic that posts use would be deleted.",
+        "description": "Requires `communities:write` on the space's community (403 otherwise). The list replaces the current topics: an entry with an `id` keeps and renames that topic, one without adds a topic, and a topic left out is deleted. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid or two entries have the same name. 404 when the space does not exist. 409 when a topic that posts use would be deleted.",
         "requestBody": {
           "required": true,
           "content": {
@@ -15721,14 +15682,6 @@
               "type": "string"
             },
             "in": "path",
-            "name": "communityId",
-            "required": true
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
             "name": "spaceId",
             "required": true
           }
@@ -15757,8 +15710,6 @@
                       "type": "string"
                     },
                     "description": {
-                      "nullable": true,
-                      "description": "Null when the space is locked for the caller",
                       "type": "string"
                     },
                     "seq": {
@@ -15776,14 +15727,12 @@
                     },
                     "capacity": {
                       "nullable": true,
-                      "description": "The most active members a `by_request` or `by_invite` space takes. Null without a limit, and when the space is locked for the caller",
+                      "description": "The most active members a `by_request` or `by_invite` space takes. Null without a limit",
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
                     "settings": {
-                      "nullable": true,
-                      "description": "The defaults for posts in the space. Null when the space is locked for the caller",
                       "type": "object",
                       "properties": {
                         "comments": {
@@ -15801,7 +15750,8 @@
                         "reactions",
                         "requireReview"
                       ],
-                      "additionalProperties": false
+                      "additionalProperties": false,
+                      "description": "The defaults for posts in the space"
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -15886,7 +15836,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The topics a post in the space may carry, in order. Empty when the space is locked"
+                      "description": "The topics a post in the space may carry, in order"
                     },
                     "links": {
                       "type": "array",
@@ -15948,7 +15898,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The linked courses, downloads and communities, in order. A link to an unpublished item is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked"
+                      "description": "The linked courses, downloads, communities and events, in order. A link to an item that is not published (a draft, or a canceled event) is left out unless the caller holds the read permission of its type on it or `communities:read` on this community"
                     },
                     "memberCount": {
                       "type": "integer",
@@ -15978,7 +15928,7 @@
                     },
                     "subscription": {
                       "nullable": true,
-                      "description": "The caller's mute on the space while it applies. Null without one, once it has run out, and when the space is locked",
+                      "description": "The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then",
                       "type": "object",
                       "properties": {
                         "state": {
@@ -16206,14 +16156,14 @@
         }
       }
     },
-    "/api/communities/{communityId}/spaces/{spaceId}/subscription": {
+    "/api/spaces/{spaceId}/subscription": {
       "put": {
         "operationId": "setSpaceSubscription",
         "summary": "Mute a space, or clear your mute",
         "tags": [
           "Communities"
         ],
-        "description": "For anyone who can open the space (404 otherwise, and when the space is not in the community). `muted` stops the space's activity notifying the caller, until `mutedUntil` when given; mentions, actions on the caller and moderation work still notify. `none` clears the mute. The `subscription` field of the space shows the result. 400 when the body is invalid. 403 when the caller is not an active person of the organization.",
+        "description": "For anyone who can open the space (404 otherwise, and when the space does not exist). `muted` stops the space's activity notifying the caller, until `mutedUntil` when given; mentions, actions on the caller and moderation work still notify. `none` clears the mute. The `subscription` field of the space shows the result. 400 when the body is invalid. 403 when the caller is not an active person of the organization.",
         "requestBody": {
           "required": true,
           "content": {
@@ -16270,14 +16220,6 @@
               "type": "string"
             },
             "in": "path",
-            "name": "communityId",
-            "required": true
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
             "name": "spaceId",
             "required": true
           }
@@ -16439,14 +16381,14 @@
         }
       }
     },
-    "/api/communities/{communityId}/spaces/{spaceId}/links": {
+    "/api/spaces/{spaceId}/links": {
       "post": {
         "operationId": "addSpaceLink",
         "summary": "Link a course, download, or community into a space",
         "tags": [
           "Communities"
         ],
-        "description": "Requires `communities:write` on the community (403 otherwise). Adds the link after the space's other links. A link shows the item in the space and grants nothing. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid. 404 when the space is not in the community, or the content is not a course, download or community of the organization. 409 when the space already links that content.",
+        "description": "Requires `communities:write` on the space's community (403 otherwise). Adds the link after the space's other links. A link shows the item in the space and grants nothing. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid. 404 when the space does not exist, or the content is not a course, download or community of the organization. 409 when the space already links that content.",
         "requestBody": {
           "required": true,
           "content": {
@@ -16469,14 +16411,6 @@
           }
         },
         "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
-          },
           {
             "schema": {
               "type": "string"
@@ -16510,8 +16444,6 @@
                       "type": "string"
                     },
                     "description": {
-                      "nullable": true,
-                      "description": "Null when the space is locked for the caller",
                       "type": "string"
                     },
                     "seq": {
@@ -16529,14 +16461,12 @@
                     },
                     "capacity": {
                       "nullable": true,
-                      "description": "The most active members a `by_request` or `by_invite` space takes. Null without a limit, and when the space is locked for the caller",
+                      "description": "The most active members a `by_request` or `by_invite` space takes. Null without a limit",
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
                     "settings": {
-                      "nullable": true,
-                      "description": "The defaults for posts in the space. Null when the space is locked for the caller",
                       "type": "object",
                       "properties": {
                         "comments": {
@@ -16554,7 +16484,8 @@
                         "reactions",
                         "requireReview"
                       ],
-                      "additionalProperties": false
+                      "additionalProperties": false,
+                      "description": "The defaults for posts in the space"
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -16639,7 +16570,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The topics a post in the space may carry, in order. Empty when the space is locked"
+                      "description": "The topics a post in the space may carry, in order"
                     },
                     "links": {
                       "type": "array",
@@ -16701,7 +16632,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The linked courses, downloads and communities, in order. A link to an unpublished item is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked"
+                      "description": "The linked courses, downloads, communities and events, in order. A link to an item that is not published (a draft, or a canceled event) is left out unless the caller holds the read permission of its type on it or `communities:read` on this community"
                     },
                     "memberCount": {
                       "type": "integer",
@@ -16731,7 +16662,7 @@
                     },
                     "subscription": {
                       "nullable": true,
-                      "description": "The caller's mute on the space while it applies. Null without one, once it has run out, and when the space is locked",
+                      "description": "The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then",
                       "type": "object",
                       "properties": {
                         "state": {
@@ -16959,23 +16890,15 @@
         }
       }
     },
-    "/api/communities/{communityId}/spaces/{spaceId}/links/{linkId}": {
+    "/api/spaces/{spaceId}/links/{linkId}": {
       "delete": {
         "operationId": "removeSpaceLink",
         "summary": "Remove a link from a space",
         "tags": [
           "Communities"
         ],
-        "description": "Requires `communities:write` on the community (403 otherwise). Removes the link; the linked content itself is untouched. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 404 when the space is not in the community or has no such link.",
+        "description": "Requires `communities:write` on the space's community (403 otherwise). Removes the link; the linked content itself is untouched. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 404 when the space does not exist or has no such link.",
         "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
-          },
           {
             "schema": {
               "type": "string"
@@ -17017,8 +16940,6 @@
                       "type": "string"
                     },
                     "description": {
-                      "nullable": true,
-                      "description": "Null when the space is locked for the caller",
                       "type": "string"
                     },
                     "seq": {
@@ -17036,14 +16957,12 @@
                     },
                     "capacity": {
                       "nullable": true,
-                      "description": "The most active members a `by_request` or `by_invite` space takes. Null without a limit, and when the space is locked for the caller",
+                      "description": "The most active members a `by_request` or `by_invite` space takes. Null without a limit",
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
                     "settings": {
-                      "nullable": true,
-                      "description": "The defaults for posts in the space. Null when the space is locked for the caller",
                       "type": "object",
                       "properties": {
                         "comments": {
@@ -17061,7 +16980,8 @@
                         "reactions",
                         "requireReview"
                       ],
-                      "additionalProperties": false
+                      "additionalProperties": false,
+                      "description": "The defaults for posts in the space"
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -17146,7 +17066,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The topics a post in the space may carry, in order. Empty when the space is locked"
+                      "description": "The topics a post in the space may carry, in order"
                     },
                     "links": {
                       "type": "array",
@@ -17208,7 +17128,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The linked courses, downloads and communities, in order. A link to an unpublished item is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked"
+                      "description": "The linked courses, downloads, communities and events, in order. A link to an item that is not published (a draft, or a canceled event) is left out unless the caller holds the read permission of its type on it or `communities:read` on this community"
                     },
                     "memberCount": {
                       "type": "integer",
@@ -17238,7 +17158,7 @@
                     },
                     "subscription": {
                       "nullable": true,
-                      "description": "The caller's mute on the space while it applies. Null without one, once it has run out, and when the space is locked",
+                      "description": "The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then",
                       "type": "object",
                       "properties": {
                         "state": {
@@ -17441,14 +17361,14 @@
         }
       }
     },
-    "/api/communities/{communityId}/spaces/{spaceId}/links/order": {
+    "/api/spaces/{spaceId}/links/order": {
       "put": {
         "operationId": "reorderSpaceLinks",
         "summary": "Reorder the links in a space",
         "tags": [
           "Communities"
         ],
-        "description": "Requires `communities:write` on the community (403 otherwise). Sets the order of the links to the order of `ids`. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid. 404 when the space is not in the community. 409 when `ids` is not every link of the space exactly once.",
+        "description": "Requires `communities:write` on the space's community (403 otherwise). Sets the order of the links to the order of `ids`. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid. 404 when the space does not exist. 409 when `ids` is not every link of the space exactly once.",
         "requestBody": {
           "required": true,
           "content": {
@@ -17476,14 +17396,6 @@
           }
         },
         "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
-          },
           {
             "schema": {
               "type": "string"
@@ -17517,8 +17429,6 @@
                       "type": "string"
                     },
                     "description": {
-                      "nullable": true,
-                      "description": "Null when the space is locked for the caller",
                       "type": "string"
                     },
                     "seq": {
@@ -17536,14 +17446,12 @@
                     },
                     "capacity": {
                       "nullable": true,
-                      "description": "The most active members a `by_request` or `by_invite` space takes. Null without a limit, and when the space is locked for the caller",
+                      "description": "The most active members a `by_request` or `by_invite` space takes. Null without a limit",
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
                     "settings": {
-                      "nullable": true,
-                      "description": "The defaults for posts in the space. Null when the space is locked for the caller",
                       "type": "object",
                       "properties": {
                         "comments": {
@@ -17561,7 +17469,8 @@
                         "reactions",
                         "requireReview"
                       ],
-                      "additionalProperties": false
+                      "additionalProperties": false,
+                      "description": "The defaults for posts in the space"
                     },
                     "coverAssetId": {
                       "nullable": true,
@@ -17646,7 +17555,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The topics a post in the space may carry, in order. Empty when the space is locked"
+                      "description": "The topics a post in the space may carry, in order"
                     },
                     "links": {
                       "type": "array",
@@ -17708,7 +17617,7 @@
                         ],
                         "additionalProperties": false
                       },
-                      "description": "The linked courses, downloads and communities, in order. A link to an unpublished item is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked"
+                      "description": "The linked courses, downloads, communities and events, in order. A link to an item that is not published (a draft, or a canceled event) is left out unless the caller holds the read permission of its type on it or `communities:read` on this community"
                     },
                     "memberCount": {
                       "type": "integer",
@@ -17738,7 +17647,7 @@
                     },
                     "subscription": {
                       "nullable": true,
-                      "description": "The caller's mute on the space while it applies. Null without one, once it has run out, and when the space is locked",
+                      "description": "The caller's mute on the space while it applies. Null without one, once it has run out, and while the caller cannot open the space, since no notifications reach them from it then",
                       "type": "object",
                       "properties": {
                         "state": {
@@ -18332,14 +18241,14 @@
         }
       }
     },
-    "/api/communities/{communityId}/spaces/{spaceId}/members": {
+    "/api/spaces/{spaceId}/members": {
       "get": {
         "operationId": "listCommunitySpaceMembers",
         "summary": "List the members, requests and invitations of a space",
         "tags": [
           "Communities"
         ],
-        "description": "For a caller who can open the space; anyone else gets 404, as for a space the community does not have. `communities:moderate` counts only for a member of the community. Each row is one placement with its status, source and dates, and the person joined in: name, display name, headline, bio, photo, and whether they are shown as team and under which role name. A member with `communities:moderate` sees every placement, removed ones included; any other caller sees `active` placements only. `email` is filled for a caller who holds `people:read` and null for everyone else. People who open every space of the community are not listed. `counts` gives the placements per status among those the caller may see and `search` matches, whatever `status` is. Filters: `status` and `search`. Sorted by `sort`, oldest placement first when absent, and paged.",
+        "description": "For a caller who can open the space; anyone else gets 404, as for a space that does not exist. `communities:moderate` counts only for a member of the community. Each row is one placement with its status, source and dates, and the person joined in: name, display name, headline, bio, photo, and whether they are shown as team and under which role name. A member with `communities:moderate` sees every placement, removed ones included; any other caller sees `active` placements only. `email` is filled for a caller who holds `people:read` and null for everyone else. People who open every space of the community are not listed. `counts` gives the placements per status among those the caller may see and `search` matches, whatever `status` is. Filters: `status` and `search`. Sorted by `sort`, oldest placement first when absent, and paged.",
         "parameters": [
           {
             "schema": {
@@ -18404,14 +18313,6 @@
             "name": "status",
             "required": false,
             "description": "Keeps placements with this status: `requested`, `invited`, `active` or `revoked`. A caller without `communities:moderate` on the community sees `active` placements only."
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
           },
           {
             "schema": {
@@ -18753,7 +18654,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Places a member of the community straight into the space as an `active` member, with no request or invitation, and emits `entitlement.space_member.created`. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when the community has no such space. 409 when the space is open to all members, the person already has a place in it, or the space is full.",
+        "description": "Requires `communities:moderate` on the community of the space, held by a member of it; 403 otherwise. Places a member of the community straight into the space as an `active` member, with no request or invitation, and emits `entitlement.space_member.created`. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when the space does not exist. 409 when the space is open to all members, the person already has a place in it, or the space is full.",
         "requestBody": {
           "required": true,
           "content": {
@@ -18775,14 +18676,6 @@
           }
         },
         "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
-          },
           {
             "schema": {
               "type": "string"
@@ -19079,14 +18972,14 @@
         }
       }
     },
-    "/api/communities/{communityId}/spaces/{spaceId}/invites": {
+    "/api/spaces/{spaceId}/invites": {
       "post": {
         "operationId": "inviteCommunitySpaceMember",
         "summary": "Invite a person into a space",
         "tags": [
           "Communities"
         ],
-        "description": "Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Makes an `invited` placement for a member of the community in a `by_invite` space and emits `entitlement.space_member.created`; the person becomes a member when they accept. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when the community has no such space. 409 when the space is not `by_invite` or the person already has a place in it.",
+        "description": "Requires `communities:moderate` on the community of the space, held by a member of it; 403 otherwise. Makes an `invited` placement for a member of the community in a `by_invite` space and emits `entitlement.space_member.created`; the person becomes a member when they accept. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when the space does not exist. 409 when the space is not `by_invite` or the person already has a place in it.",
         "requestBody": {
           "required": true,
           "content": {
@@ -19113,14 +19006,6 @@
               "type": "string"
             },
             "in": "path",
-            "name": "communityId",
-            "required": true
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
             "name": "spaceId",
             "required": true
           }
@@ -19412,23 +19297,15 @@
         }
       }
     },
-    "/api/communities/{communityId}/spaces/{spaceId}/members/{orgUserId}/approve": {
+    "/api/spaces/{spaceId}/members/{orgUserId}/approve": {
       "post": {
         "operationId": "approveCommunitySpaceRequest",
         "summary": "Approve a person's request to join a space",
         "tags": [
           "Communities"
         ],
-        "description": "Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Changes the person's `requested` placement to `active` and emits `entitlement.space_member.updated`. Returns the placement as the member list shows it. 403 when the person opens every space or is no longer a member of the community. 404 when the community has no such space or the person has no open request. 409 when the space is not `by_request`, the person is already a member, or the space is full.",
+        "description": "Requires `communities:moderate` on the community of the space, held by a member of it; 403 otherwise. Changes the person's `requested` placement to `active` and emits `entitlement.space_member.updated`. Returns the placement as the member list shows it. 403 when the person opens every space or is no longer a member of the community. 404 when the space does not exist or the person has no open request. 409 when the space is not `by_request`, the person is already a member, or the space is full.",
         "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
-          },
           {
             "schema": {
               "type": "string"
@@ -19733,23 +19610,15 @@
         }
       }
     },
-    "/api/communities/{communityId}/spaces/{spaceId}/members/{orgUserId}/decline": {
+    "/api/spaces/{spaceId}/members/{orgUserId}/decline": {
       "post": {
         "operationId": "declineCommunitySpaceRequest",
         "summary": "Decline a person's request to join a space",
         "tags": [
           "Communities"
         ],
-        "description": "Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Deletes the person's `requested` placement and emits `entitlement.space_member.deleted`; the person can ask again. Returns nothing. 404 when the community has no such space or the person has no open request. 409 when the person is already a member.",
+        "description": "Requires `communities:moderate` on the community of the space, held by a member of it; 403 otherwise. Deletes the person's `requested` placement and emits `entitlement.space_member.deleted`; the person can ask again. Returns nothing. 404 when the space does not exist or the person has no open request. 409 when the person is already a member.",
         "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
-          },
           {
             "schema": {
               "type": "string"
@@ -19949,23 +19818,15 @@
         }
       }
     },
-    "/api/communities/{communityId}/spaces/{spaceId}/members/{orgUserId}/remove": {
+    "/api/spaces/{spaceId}/members/{orgUserId}/remove": {
       "post": {
         "operationId": "removeCommunitySpaceMember",
         "summary": "Remove a person from a space",
         "tags": [
           "Communities"
         ],
-        "description": "Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Changes the person's placement to `revoked`, whether it was a membership, a request or an invitation, and emits `entitlement.space_member.updated`. Their access to the community stays. Returns the placement as the member list shows it. 404 when the community has no such space or the person has no placement in it. 409 when the space is open to all members or the placement is already revoked.",
+        "description": "Requires `communities:moderate` on the community of the space, held by a member of it; 403 otherwise. Changes the person's placement to `revoked`, whether it was a membership, a request or an invitation, and emits `entitlement.space_member.updated`. Their access to the community stays. Returns the placement as the member list shows it. 404 when the space does not exist or the person has no placement in it. 409 when the space is open to all members or the placement is already revoked.",
         "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
-          },
           {
             "schema": {
               "type": "string"
@@ -20270,23 +20131,15 @@
         }
       }
     },
-    "/api/communities/{communityId}/spaces/{spaceId}/requests": {
+    "/api/spaces/{spaceId}/requests": {
       "post": {
         "operationId": "requestSpaceMembership",
         "summary": "Ask to join a space",
         "tags": [
           "Communities"
         ],
-        "description": "For a member of the community who does not open every space; 403 for anyone else. Makes a `requested` placement for the caller in a `by_request` space, for a moderator to approve or decline, and emits `entitlement.space_member.created`. Returns the new placement as the member list shows it. 404 when the community has no such space, or it is a `by_invite` space the caller is not invited to. 409 when the space is not `by_request` or the caller already has a place in it.",
+        "description": "For a member of the community who does not open every space; 403 for anyone else. Makes a `requested` placement for the caller in a `by_request` space, for a moderator to approve or decline, and emits `entitlement.space_member.created`. Returns the new placement as the member list shows it. 404 when the space does not exist, or it is a `by_invite` space the caller is not invited to. 409 when the space is not `by_request` or the caller already has a place in it.",
         "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
-          },
           {
             "schema": {
               "type": "string"
@@ -20583,23 +20436,15 @@
         }
       }
     },
-    "/api/communities/{communityId}/spaces/{spaceId}/accept": {
+    "/api/spaces/{spaceId}/accept": {
       "post": {
         "operationId": "acceptSpaceInvite",
         "summary": "Accept your invitation to a space",
         "tags": [
           "Communities"
         ],
-        "description": "For a member of the community who does not open every space; 403 for anyone else. Changes the caller's `invited` placement to `active` and emits `entitlement.space_member.updated`. Returns the placement as the member list shows it. 404 when the community has no such space, or it is a `by_invite` space the caller has no placement in. 409 when the space is not `by_invite`, the caller has no open invitation or is already a member, or the space is full.",
+        "description": "For a member of the community who does not open every space; 403 for anyone else. Changes the caller's `invited` placement to `active` and emits `entitlement.space_member.updated`. Returns the placement as the member list shows it. 404 when the space does not exist, or it is a `by_invite` space the caller has no placement in. 409 when the space is not `by_invite`, the caller has no open invitation or is already a member, or the space is full.",
         "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
-          },
           {
             "schema": {
               "type": "string"
@@ -20896,23 +20741,15 @@
         }
       }
     },
-    "/api/communities/{communityId}/spaces/{spaceId}/refuse": {
+    "/api/spaces/{spaceId}/refuse": {
       "post": {
         "operationId": "refuseSpaceInvite",
         "summary": "Refuse your invitation to a space",
         "tags": [
           "Communities"
         ],
-        "description": "For a member of the community who does not open every space; 403 for anyone else. Deletes the caller's `invited` placement and emits `entitlement.space_member.deleted`. Returns nothing. 404 when the community has no such space, or it is a `by_invite` space the caller has no placement in. 409 when the caller has no open invitation or is already a member.",
+        "description": "For a member of the community who does not open every space; 403 for anyone else. Deletes the caller's `invited` placement and emits `entitlement.space_member.deleted`. Returns nothing. 404 when the space does not exist, or it is a `by_invite` space the caller has no placement in. 409 when the caller has no open invitation or is already a member.",
         "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
-          },
           {
             "schema": {
               "type": "string"
@@ -21104,23 +20941,15 @@
         }
       }
     },
-    "/api/communities/{communityId}/spaces/{spaceId}/departure": {
+    "/api/spaces/{spaceId}/departure": {
       "post": {
         "operationId": "leaveSpace",
         "summary": "Leave a space",
         "tags": [
           "Communities"
         ],
-        "description": "For a member of the community who does not open every space; 403 for anyone else. Deletes the caller's `active` placement and emits `entitlement.space_member.deleted`. Their access to the community stays. Returns nothing. 404 when the community has no such space, or it is a `by_invite` space the caller has no placement in. 409 when the caller is not a member of the space.",
+        "description": "For a member of the community who does not open every space; 403 for anyone else. Deletes the caller's `active` placement and emits `entitlement.space_member.deleted`. Their access to the community stays. Returns nothing. 404 when the space does not exist, or it is a `by_invite` space the caller has no placement in. 409 when the caller is not a member of the space.",
         "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
-          },
           {
             "schema": {
               "type": "string"
@@ -21824,13 +21653,6 @@
                         "additionalProperties": false
                       },
                       "description": "The files of the download, in order. Empty for a download without files."
-                    },
-                    "accessCount": {
-                      "nullable": true,
-                      "description": "How many people hold an active grant to the download, directly or through a bundle. Null for a caller without `access:read`.",
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
                     }
                   },
                   "required": [
@@ -21848,8 +21670,7 @@
                     "thumbnailUrl",
                     "fileCount",
                     "totalSize",
-                    "files",
-                    "accessCount"
+                    "files"
                   ],
                   "additionalProperties": false
                 }
@@ -22011,7 +21832,7 @@
         "tags": [
           "Content"
         ],
-        "description": "For a caller who holds `downloads:read` on the download, or holds an active grant that opens it while it is published. Returns the download with its cover URL and its files in order, each with its name, size, media type and a signed link that saves it. `accessCount` is the number of people who hold an active grant to it, for a caller with `access:read`; null for anyone else. 404 when the download does not exist or the caller cannot see it. 403 for a person who has not accepted their invite to the organization.",
+        "description": "For a caller who holds `downloads:read` on the download, or holds an active grant that opens it while it is published. Returns the download with its cover URL and its files in order, each with its name, size, media type and a signed link that saves it. 404 when the download does not exist or the caller cannot see it. 403 for a person who has not accepted their invite to the organization.",
         "parameters": [
           {
             "schema": {
@@ -22150,13 +21971,6 @@
                         "additionalProperties": false
                       },
                       "description": "The files of the download, in order. Empty for a download without files."
-                    },
-                    "accessCount": {
-                      "nullable": true,
-                      "description": "How many people hold an active grant to the download, directly or through a bundle. Null for a caller without `access:read`.",
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
                     }
                   },
                   "required": [
@@ -22174,8 +21988,7 @@
                     "thumbnailUrl",
                     "fileCount",
                     "totalSize",
-                    "files",
-                    "accessCount"
+                    "files"
                   ],
                   "additionalProperties": false
                 }
@@ -22513,13 +22326,6 @@
                         "additionalProperties": false
                       },
                       "description": "The files of the download, in order. Empty for a download without files."
-                    },
-                    "accessCount": {
-                      "nullable": true,
-                      "description": "How many people hold an active grant to the download, directly or through a bundle. Null for a caller without `access:read`.",
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
                     }
                   },
                   "required": [
@@ -22537,8 +22343,7 @@
                     "thumbnailUrl",
                     "fileCount",
                     "totalSize",
-                    "files",
-                    "accessCount"
+                    "files"
                   ],
                   "additionalProperties": false
                 }
@@ -23062,13 +22867,6 @@
                         "additionalProperties": false
                       },
                       "description": "The files of the download, in order. Empty for a download without files."
-                    },
-                    "accessCount": {
-                      "nullable": true,
-                      "description": "How many people hold an active grant to the download, directly or through a bundle. Null for a caller without `access:read`.",
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
                     }
                   },
                   "required": [
@@ -23086,8 +22884,7 @@
                     "thumbnailUrl",
                     "fileCount",
                     "totalSize",
-                    "files",
-                    "accessCount"
+                    "files"
                   ],
                   "additionalProperties": false
                 }
@@ -23438,13 +23235,6 @@
                         "additionalProperties": false
                       },
                       "description": "The files of the download, in order. Empty for a download without files."
-                    },
-                    "accessCount": {
-                      "nullable": true,
-                      "description": "How many people hold an active grant to the download, directly or through a bundle. Null for a caller without `access:read`.",
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
                     }
                   },
                   "required": [
@@ -23462,8 +23252,7 @@
                     "thumbnailUrl",
                     "fileCount",
                     "totalSize",
-                    "files",
-                    "accessCount"
+                    "files"
                   ],
                   "additionalProperties": false
                 }
@@ -23819,13 +23608,6 @@
                         "additionalProperties": false
                       },
                       "description": "The files of the download, in order. Empty for a download without files."
-                    },
-                    "accessCount": {
-                      "nullable": true,
-                      "description": "How many people hold an active grant to the download, directly or through a bundle. Null for a caller without `access:read`.",
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
                     }
                   },
                   "required": [
@@ -23843,8 +23625,7 @@
                     "thumbnailUrl",
                     "fileCount",
                     "totalSize",
-                    "files",
-                    "accessCount"
+                    "files"
                   ],
                   "additionalProperties": false
                 }
@@ -24151,13 +23932,6 @@
                         "additionalProperties": false
                       },
                       "description": "The files of the download, in order. Empty for a download without files."
-                    },
-                    "accessCount": {
-                      "nullable": true,
-                      "description": "How many people hold an active grant to the download, directly or through a bundle. Null for a caller without `access:read`.",
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
                     }
                   },
                   "required": [
@@ -24175,8 +23949,7 @@
                     "thumbnailUrl",
                     "fileCount",
                     "totalSize",
-                    "files",
-                    "accessCount"
+                    "files"
                   ],
                   "additionalProperties": false
                 }
@@ -24338,7 +24111,7 @@
         "tags": [
           "Events"
         ],
-        "description": "Needs no permission. A caller sees an event they hold `events:read` on in any status, a published or canceled event an active grant opens to them, and a published `public` event. Every other event is left out. Each row is the event with its cover URL, `attendeeCount`, `placesLeft`, the first 10 attendees with name and photo, and `attending` for the caller; the attached files are on `getEvent` only. `location` is null and `files` is empty for a caller who neither attends nor holds `events:read` on the event; `recording` is null for them, and for an attendee until the event has ended with `settings.replay` on; `settings.notifications` is null without `events:read`. Filters: `search` (title contains), `status`, `from` and `to` (the events that overlap the range), `when` (`upcoming` or `past`) and `attending`. Sort: `startsAt` (default, earliest first) or `title`, with `-` in front for descending. 400 for a query value outside these.",
+        "description": "Needs no permission. A caller sees an event they hold `events:read` on in any status, a published or canceled event an active grant opens to them, and a published `public` event. Every other event is left out. Each row is the event with its cover URL, `attendeeCount`, `placesLeft`, the first 10 attendees with name and photo, and `attending` for the caller; the attached files are on `getEvent` only. `location` is null and `files` is empty for a caller who neither attends nor holds `events:read` on the event; `recording` is null for them, and for an attendee until the event has ended with `settings.replay` on; Filters: `search` (title contains), `status`, `from` and `to` (the events that overlap the range), `when` (`upcoming` or `past`) and `attending`. Sort: `startsAt` (default, earliest first) or `title`, with `-` in front for descending. 400 for a query value outside these.",
         "parameters": [
           {
             "schema": {
@@ -24660,9 +24433,8 @@
                                 "maximum": 9007199254740991
                               },
                               "notifications": {
-                                "nullable": true,
-                                "description": "When false, no notifications are sent for the event. Null for a caller without `events:read` on the event",
-                                "type": "boolean"
+                                "type": "boolean",
+                                "description": "When false, no notifications are sent for the event"
                               },
                               "replay": {
                                 "type": "boolean",
@@ -25285,9 +25057,8 @@
                           "maximum": 9007199254740991
                         },
                         "notifications": {
-                          "nullable": true,
-                          "description": "When false, no notifications are sent for the event. Null for a caller without `events:read` on the event",
-                          "type": "boolean"
+                          "type": "boolean",
+                          "description": "When false, no notifications are sent for the event"
                         },
                         "replay": {
                           "type": "boolean",
@@ -25578,7 +25349,7 @@
         "tags": [
           "Events"
         ],
-        "description": "Needs no permission. A caller sees an event they hold `events:read` on in any status, a published or canceled event an active grant opens to them, and a published `public` event. Returns the event with its cover URL, `attendeeCount`, `placesLeft`, the first 10 attendees with name and photo, `attending` for the caller, and the attached files in order, each with a signed download link. `location` is null and `files` is empty for a caller who neither attends nor holds `events:read` on the event; `recording` is null for them, and for an attendee until the event has ended with `settings.replay` on; `settings.notifications` is null without `events:read`. 404 when the event does not exist or the caller does not see it.",
+        "description": "Needs no permission. A caller sees an event they hold `events:read` on in any status, a published or canceled event an active grant opens to them, and a published `public` event. Returns the event with its cover URL, `attendeeCount`, `placesLeft`, the first 10 attendees with name and photo, `attending` for the caller, and the attached files in order, each with a signed download link. `location` is null and `files` is empty for a caller who neither attends nor holds `events:read` on the event; `recording` is null for them, and for an attendee until the event has ended with `settings.replay` on; 404 when the event does not exist or the caller does not see it.",
         "parameters": [
           {
             "schema": {
@@ -25798,9 +25569,8 @@
                           "maximum": 9007199254740991
                         },
                         "notifications": {
-                          "nullable": true,
-                          "description": "When false, no notifications are sent for the event. Null for a caller without `events:read` on the event",
-                          "type": "boolean"
+                          "type": "boolean",
+                          "description": "When false, no notifications are sent for the event"
                         },
                         "replay": {
                           "type": "boolean",
@@ -26534,9 +26304,8 @@
                           "maximum": 9007199254740991
                         },
                         "notifications": {
-                          "nullable": true,
-                          "description": "When false, no notifications are sent for the event. Null for a caller without `events:read` on the event",
-                          "type": "boolean"
+                          "type": "boolean",
+                          "description": "When false, no notifications are sent for the event"
                         },
                         "replay": {
                           "type": "boolean",
@@ -27448,9 +27217,8 @@
                           "maximum": 9007199254740991
                         },
                         "notifications": {
-                          "nullable": true,
-                          "description": "When false, no notifications are sent for the event. Null for a caller without `events:read` on the event",
-                          "type": "boolean"
+                          "type": "boolean",
+                          "description": "When false, no notifications are sent for the event"
                         },
                         "replay": {
                           "type": "boolean",
@@ -28036,9 +27804,8 @@
                           "maximum": 9007199254740991
                         },
                         "notifications": {
-                          "nullable": true,
-                          "description": "When false, no notifications are sent for the event. Null for a caller without `events:read` on the event",
-                          "type": "boolean"
+                          "type": "boolean",
+                          "description": "When false, no notifications are sent for the event"
                         },
                         "replay": {
                           "type": "boolean",
@@ -28624,9 +28391,8 @@
                           "maximum": 9007199254740991
                         },
                         "notifications": {
-                          "nullable": true,
-                          "description": "When false, no notifications are sent for the event. Null for a caller without `events:read` on the event",
-                          "type": "boolean"
+                          "type": "boolean",
+                          "description": "When false, no notifications are sent for the event"
                         },
                         "replay": {
                           "type": "boolean",
@@ -29217,9 +28983,8 @@
                           "maximum": 9007199254740991
                         },
                         "notifications": {
-                          "nullable": true,
-                          "description": "When false, no notifications are sent for the event. Null for a caller without `events:read` on the event",
-                          "type": "boolean"
+                          "type": "boolean",
+                          "description": "When false, no notifications are sent for the event"
                         },
                         "replay": {
                           "type": "boolean",
@@ -29761,9 +29526,8 @@
                           "maximum": 9007199254740991
                         },
                         "notifications": {
-                          "nullable": true,
-                          "description": "When false, no notifications are sent for the event. Null for a caller without `events:read` on the event",
-                          "type": "boolean"
+                          "type": "boolean",
+                          "description": "When false, no notifications are sent for the event"
                         },
                         "replay": {
                           "type": "boolean",
@@ -45779,23 +45543,15 @@
         }
       }
     },
-    "/api/courses/{courseId}/activities/{activityId}": {
+    "/api/activities/{activityId}": {
       "get": {
         "operationId": "getActivity",
-        "summary": "Get one activity of a course",
+        "summary": "Get one activity",
         "tags": [
           "Content"
         ],
-        "description": "For a caller who holds `courses:read` on the course, or holds an active grant that opens it while it is published. Returns the activity with its whole settings and the files it uses, in order, each with a signed link. 404 when the course does not exist or the caller cannot see it. 404 too when the course has no such activity, or the activity is a draft and the caller does not hold `courses:read` on the course. 403 for a person who has not accepted their invite to the organization.",
+        "description": "For a caller who holds `courses:read` on the activity's course, or holds an active grant that opens the course while it is published. Returns the activity with its course and module ids, its whole settings and the files it uses, in order, each with a signed link. 404 when the activity does not exist, the caller cannot see its course, or it is a draft and the caller does not hold `courses:read` on the course. 403 for a person who has not accepted their invite to the organization.",
         "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "courseId",
-            "required": true
-          },
           {
             "schema": {
               "type": "string"
@@ -45919,6 +45675,579 @@
                     "files"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateActivity",
+        "summary": "Update an activity",
+        "tags": [
+          "Content"
+        ],
+        "description": "Requires `courses:write` on the activity's course (403 otherwise). Sets each settings key sent and keeps the others, so publishing (`settings: { published: true }`) or saving the content does not touch the rest; when `assetIds` is sent, it replaces the library files the activity uses. Emits `content.course.activity.updated`, and `content.course.activity.published` when the course is published and the activity stops being a draft. Returns the course's modules with their activities, as `listModules` reads them. Each file in `assetIds` must be a ready library file (409 otherwise); a file the course does not already use must be uploaded for the course, or the caller needs `media:read` (403 otherwise). 404 when the activity does not exist.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "settings": {
+                    "description": "Settings to change, as free-form JSON keys such as `title`, `content`, `completion` and `published` (false makes it a draft). Each key sent replaces that key of the stored settings; keys left out keep their stored value. Leaving `settings` out keeps all of them.",
+                    "type": "object",
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/JsonValueInput"
+                    }
+                  },
+                  "assetIds": {
+                    "description": "The ready library files the activity uses, in order. Replaces the recorded files; leaving it out keeps them.",
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "activityId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "orgId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "courseId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "seq": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "updatedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "activities": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "seq": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "The position of the activity in its module, from 0."
+                            },
+                            "title": {
+                              "nullable": true,
+                              "description": "The title in the settings of the activity; null when it has none.",
+                              "type": "string"
+                            },
+                            "type": {
+                              "nullable": true,
+                              "description": "The format of the content of the activity, as the editor that wrote it tagged it; null for an activity without content.",
+                              "type": "string"
+                            },
+                            "published": {
+                              "type": "boolean",
+                              "description": "False for a draft activity, which only a holder of `courses:read` is given."
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "seq",
+                            "title",
+                            "type",
+                            "published"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "The activities of the module, in order. Empty for a module without any."
+                      }
+                    },
+                    "required": [
+                      "orgId",
+                      "id",
+                      "courseId",
+                      "title",
+                      "seq",
+                      "createdAt",
+                      "updatedAt",
+                      "activities"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteActivity",
+        "summary": "Delete an activity",
+        "tags": [
+          "Content"
+        ],
+        "description": "Requires `courses:write` on the activity's course (403 otherwise). Deletes the activity; the library files it used are kept. Emits `content.course.activity.deleted`. Returns the course's modules with their activities, as `listModules` reads them. 404 when the activity does not exist.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "activityId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "orgId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "courseId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "seq": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "updatedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "activities": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "seq": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "The position of the activity in its module, from 0."
+                            },
+                            "title": {
+                              "nullable": true,
+                              "description": "The title in the settings of the activity; null when it has none.",
+                              "type": "string"
+                            },
+                            "type": {
+                              "nullable": true,
+                              "description": "The format of the content of the activity, as the editor that wrote it tagged it; null for an activity without content.",
+                              "type": "string"
+                            },
+                            "published": {
+                              "type": "boolean",
+                              "description": "False for a draft activity, which only a holder of `courses:read` is given."
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "seq",
+                            "title",
+                            "type",
+                            "published"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "The activities of the module, in order. Empty for a module without any."
+                      }
+                    },
+                    "required": [
+                      "orgId",
+                      "id",
+                      "courseId",
+                      "title",
+                      "seq",
+                      "createdAt",
+                      "updatedAt",
+                      "activities"
+                    ],
+                    "additionalProperties": false
+                  }
                 }
               }
             }
@@ -46357,14 +46686,14 @@
         }
       }
     },
-    "/api/courses/{courseId}/modules/{moduleId}": {
+    "/api/modules/{moduleId}": {
       "patch": {
         "operationId": "updateModule",
         "summary": "Rename a module",
         "tags": [
           "Content"
         ],
-        "description": "Requires `courses:write` on the course (403 otherwise). Changes the module's title and emits `content.course.module.updated`. Returns the course's modules with their activities, as `listModules` reads them. 404 when the course has no such module.",
+        "description": "Requires `courses:write` on the module's course (403 otherwise). Changes the module's title and emits `content.course.module.updated`. Returns the course's modules with their activities, as `listModules` reads them. 404 when the module does not exist.",
         "requestBody": {
           "required": true,
           "content": {
@@ -46385,14 +46714,6 @@
           }
         },
         "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "courseId",
-            "required": true
-          },
           {
             "schema": {
               "type": "string"
@@ -46651,16 +46972,8 @@
         "tags": [
           "Content"
         ],
-        "description": "Requires `courses:write` on the course (403 otherwise). Deletes the module with its activities; the library files they used are kept. Emits `content.course.module.deleted`. Returns the course's modules with their activities, as `listModules` reads them. 404 when the course has no such module.",
+        "description": "Requires `courses:write` on the module's course (403 otherwise). Deletes the module with its activities; the library files they used are kept. Emits `content.course.module.deleted`. Returns the course's modules with their activities, as `listModules` reads them. 404 when the module does not exist.",
         "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "courseId",
-            "required": true
-          },
           {
             "schema": {
               "type": "string"
@@ -46914,14 +47227,14 @@
         }
       }
     },
-    "/api/courses/{courseId}/modules/{moduleId}/activities/reorder": {
+    "/api/modules/{moduleId}/activities/reorder": {
       "post": {
         "operationId": "reorderActivities",
         "summary": "Reorder the activities in a module",
         "tags": [
           "Content"
         ],
-        "description": "Requires `courses:write` on the course (403 otherwise). Puts the module's activities in the order sent and emits `content.course.activities.reordered`. Returns the course's modules with their activities, as `listModules` reads them. Send every activity id of the module once (409 otherwise). 404 when the course has no such module.",
+        "description": "Requires `courses:write` on the module's course (403 otherwise). Puts the module's activities in the order sent and emits `content.course.activities.reordered`. Returns the course's modules with their activities, as `listModules` reads them. Send every activity id of the module once (409 otherwise). 404 when the module does not exist.",
         "requestBody": {
           "required": true,
           "content": {
@@ -46952,14 +47265,6 @@
               "type": "string"
             },
             "in": "path",
-            "name": "courseId",
-            "required": true
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
             "name": "moduleId",
             "required": true
           }
@@ -47233,14 +47538,14 @@
         }
       }
     },
-    "/api/courses/{courseId}/modules/{moduleId}/activities": {
+    "/api/modules/{moduleId}/activities": {
       "post": {
         "operationId": "createActivity",
         "summary": "Add an activity",
         "tags": [
           "Content"
         ],
-        "description": "Requires `courses:write` on the course (403 otherwise). Adds an activity after the last one of the module, with the settings sent and the library files it uses. Emits `content.course.activity.created`, and `content.course.activity.published` when the course is published and the activity is not a draft. Returns the course's modules with their activities, as `listModules` reads them. Each file in `assetIds` must be a ready library file (409 otherwise); a file the course does not already use must be uploaded for the course, or the caller needs `media:read` (403 otherwise). 404 when the course has no such module.",
+        "description": "Requires `courses:write` on the module's course (403 otherwise). Adds an activity after the last one of the module, with the settings sent and the library files it uses. Emits `content.course.activity.created`, and `content.course.activity.published` when the course is published and the activity is not a draft. Returns the course's modules with their activities, as `listModules` reads them. Each file in `assetIds` must be a ready library file (409 otherwise); a file the course does not already use must be uploaded for the course, or the caller needs `media:read` (403 otherwise). 404 when the module does not exist.",
         "requestBody": {
           "required": true,
           "content": {
@@ -47249,7 +47554,7 @@
                 "type": "object",
                 "properties": {
                   "settings": {
-                    "description": "The whole settings of the activity: free-form JSON holding its title, content, completion rule and `published` (false makes it a draft). Replaces what is stored; leaving it out stores null.",
+                    "description": "The whole settings of the activity: free-form JSON holding its title, content, completion rule and `published` (false makes it a draft). Leaving it out stores null.",
                     "allOf": [
                       {
                         "$ref": "#/components/schemas/JsonValueInput"
@@ -47257,7 +47562,7 @@
                     ]
                   },
                   "assetIds": {
-                    "description": "The ready library files the activity uses, in order. Replaces the recorded files; leaving it out on an update keeps them.",
+                    "description": "The ready library files the activity uses, in order. Leaving it out records none.",
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -47271,14 +47576,6 @@
           }
         },
         "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "courseId",
-            "required": true
-          },
           {
             "schema": {
               "type": "string"
@@ -47505,614 +47802,6 @@
             }
           },
           "409": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/courses/{courseId}/modules/{moduleId}/activities/{activityId}": {
-      "patch": {
-        "operationId": "updateActivity",
-        "summary": "Update an activity",
-        "tags": [
-          "Content"
-        ],
-        "description": "Requires `courses:write` on the course (403 otherwise). Replaces the activity's settings with the ones sent and, when `assetIds` is sent, the library files it uses. Emits `content.course.activity.updated`, and `content.course.activity.published` when the course is published and the activity stops being a draft. Returns the course's modules with their activities, as `listModules` reads them. Each file in `assetIds` must be a ready library file (409 otherwise); a file the course does not already use must be uploaded for the course, or the caller needs `media:read` (403 otherwise). 404 when the module has no such activity.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "settings": {
-                    "description": "The whole settings of the activity: free-form JSON holding its title, content, completion rule and `published` (false makes it a draft). Replaces what is stored; leaving it out stores null.",
-                    "allOf": [
-                      {
-                        "$ref": "#/components/schemas/JsonValueInput"
-                      }
-                    ]
-                  },
-                  "assetIds": {
-                    "description": "The ready library files the activity uses, in order. Replaces the recorded files; leaving it out on an update keeps them.",
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "minLength": 1
-                    }
-                  }
-                },
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "courseId",
-            "required": true
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "moduleId",
-            "required": true
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "activityId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "orgId": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "id": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "courseId": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "title": {
-                        "type": "string"
-                      },
-                      "seq": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 9007199254740991
-                      },
-                      "createdAt": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "updatedAt": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "activities": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "id": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "seq": {
-                              "type": "integer",
-                              "minimum": 0,
-                              "maximum": 9007199254740991,
-                              "description": "The position of the activity in its module, from 0."
-                            },
-                            "title": {
-                              "nullable": true,
-                              "description": "The title in the settings of the activity; null when it has none.",
-                              "type": "string"
-                            },
-                            "type": {
-                              "nullable": true,
-                              "description": "The format of the content of the activity, as the editor that wrote it tagged it; null for an activity without content.",
-                              "type": "string"
-                            },
-                            "published": {
-                              "type": "boolean",
-                              "description": "False for a draft activity, which only a holder of `courses:read` is given."
-                            }
-                          },
-                          "required": [
-                            "id",
-                            "seq",
-                            "title",
-                            "type",
-                            "published"
-                          ],
-                          "additionalProperties": false
-                        },
-                        "description": "The activities of the module, in order. Empty for a module without any."
-                      }
-                    },
-                    "required": [
-                      "orgId",
-                      "id",
-                      "courseId",
-                      "title",
-                      "seq",
-                      "createdAt",
-                      "updatedAt",
-                      "activities"
-                    ],
-                    "additionalProperties": false
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "issues": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "path": {
-                            "type": "string",
-                            "description": "Where in the request, such as `body.topics[1].name`"
-                          },
-                          "message": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "path",
-                          "message"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "operationId": "deleteActivity",
-        "summary": "Delete an activity",
-        "tags": [
-          "Content"
-        ],
-        "description": "Requires `courses:write` on the course (403 otherwise). Deletes the activity; the library files it used are kept. Emits `content.course.activity.deleted`. Returns the course's modules with their activities, as `listModules` reads them. 404 when the module has no such activity.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "courseId",
-            "required": true
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "moduleId",
-            "required": true
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "activityId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "orgId": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "id": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "courseId": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "title": {
-                        "type": "string"
-                      },
-                      "seq": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 9007199254740991
-                      },
-                      "createdAt": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "updatedAt": {
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "activities": {
-                        "type": "array",
-                        "items": {
-                          "type": "object",
-                          "properties": {
-                            "id": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "seq": {
-                              "type": "integer",
-                              "minimum": 0,
-                              "maximum": 9007199254740991,
-                              "description": "The position of the activity in its module, from 0."
-                            },
-                            "title": {
-                              "nullable": true,
-                              "description": "The title in the settings of the activity; null when it has none.",
-                              "type": "string"
-                            },
-                            "type": {
-                              "nullable": true,
-                              "description": "The format of the content of the activity, as the editor that wrote it tagged it; null for an activity without content.",
-                              "type": "string"
-                            },
-                            "published": {
-                              "type": "boolean",
-                              "description": "False for a draft activity, which only a holder of `courses:read` is given."
-                            }
-                          },
-                          "required": [
-                            "id",
-                            "seq",
-                            "title",
-                            "type",
-                            "published"
-                          ],
-                          "additionalProperties": false
-                        },
-                        "description": "The activities of the module, in order. Empty for a module without any."
-                      }
-                    },
-                    "required": [
-                      "orgId",
-                      "id",
-                      "courseId",
-                      "title",
-                      "seq",
-                      "createdAt",
-                      "updatedAt",
-                      "activities"
-                    ],
-                    "additionalProperties": false
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "issues": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "path": {
-                            "type": "string",
-                            "description": "Where in the request, such as `body.topics[1].name`"
-                          },
-                          "message": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "path",
-                          "message"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "404": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -48979,7 +48668,7 @@
         "tags": [
           "Entitlements"
         ],
-        "description": "Without `contentId`: requires `analytics:read`, 403 without it. With `contentId`: requires `progress:read` on that item, 403 without it. Returns one point per calendar day in UTC for the last `days` days, today included, oldest first, days without a grant included with a count of 0. A point counts the organization's grants whose `grantedAt` falls on that day: every grant, to a content item or a bundle, whatever its status now. A grant that was revoked or expired and made active again counts on the day it was made active again, not on the day it was first made. With `contentId`, a point counts only the grants that open that item: grants to the item, and grants to a bundle that holds it now. A person who holds both counts twice. 400 when a parameter is invalid. 404 when the organization has no content item with that id.",
+        "description": "Without `contentId`: requires `analytics:read`, 403 without it. With `contentId`: requires the permission that covers the people of that item, 403 without it: `progress:read` on a course, `events:read` on an event, `communities:moderate` on a community; no permission covers a download. Returns one point per calendar day in UTC for the last `days` days, today included, oldest first, days without a grant included with a count of 0. A point counts the organization's grants whose `grantedAt` falls on that day: every grant, to a content item or a bundle, whatever its status now. A grant that was revoked or expired and made active again counts on the day it was made active again, not on the day it was first made. With `contentId`, a point counts only the grants that open that item: grants to the item, and grants to a bundle that holds it now. A person who holds both counts twice. 400 when a parameter is invalid. 404 when the organization has no content item with that id, or the item is of a type the caller's permission does not cover.",
         "parameters": [
           {
             "schema": {
@@ -50423,7 +50112,7 @@
         }
       }
     },
-    "/api/automations/{id}": {
+    "/api/automations/{automationId}": {
       "get": {
         "operationId": "getAutomation",
         "summary": "Get a workflow",
@@ -50437,9 +50126,9 @@
               "type": "string"
             },
             "in": "path",
-            "name": "id",
+            "name": "automationId",
             "required": true,
-            "description": "The id of the workflow or webhook."
+            "description": "The id of the workflow."
           }
         ],
         "responses": {
@@ -50765,9 +50454,9 @@
               "type": "string"
             },
             "in": "path",
-            "name": "id",
+            "name": "automationId",
             "required": true,
-            "description": "The id of the workflow or webhook."
+            "description": "The id of the workflow."
           }
         ],
         "responses": {
@@ -51051,9 +50740,9 @@
               "type": "string"
             },
             "in": "path",
-            "name": "id",
+            "name": "automationId",
             "required": true,
-            "description": "The id of the workflow or webhook."
+            "description": "The id of the workflow."
           }
         ],
         "responses": {
@@ -51238,7 +50927,7 @@
         }
       }
     },
-    "/api/automations/{id}/runs": {
+    "/api/automations/{automationId}/runs": {
       "get": {
         "operationId": "listAutomationRuns",
         "summary": "List the runs of a workflow or the deliveries of a webhook",
@@ -51305,9 +50994,9 @@
               "type": "string"
             },
             "in": "path",
-            "name": "id",
+            "name": "automationId",
             "required": true,
-            "description": "The id of the workflow or webhook."
+            "description": "The id of the workflow."
           }
         ],
         "responses": {
@@ -51632,7 +51321,7 @@
         }
       }
     },
-    "/api/automations/{id}/runs/{runId}/rerun": {
+    "/api/automations/{automationId}/runs/{runId}/rerun": {
       "post": {
         "operationId": "rerunAutomationRun",
         "summary": "Run a finished run again",
@@ -51646,9 +51335,9 @@
               "type": "string"
             },
             "in": "path",
-            "name": "id",
+            "name": "automationId",
             "required": true,
-            "description": "The id of the workflow or webhook the run belongs to."
+            "description": "The id of the workflow the run belongs to."
           },
           {
             "schema": {
@@ -52542,7 +52231,7 @@
         }
       }
     },
-    "/api/automations/webhooks/{id}": {
+    "/api/automations/webhooks/{webhookId}": {
       "get": {
         "operationId": "getWebhook",
         "summary": "Get a webhook",
@@ -52556,9 +52245,9 @@
               "type": "string"
             },
             "in": "path",
-            "name": "id",
+            "name": "webhookId",
             "required": true,
-            "description": "The id of the workflow or webhook."
+            "description": "The id of the webhook."
           }
         ],
         "responses": {
@@ -52819,9 +52508,9 @@
               "type": "string"
             },
             "in": "path",
-            "name": "id",
+            "name": "webhookId",
             "required": true,
-            "description": "The id of the workflow or webhook."
+            "description": "The id of the webhook."
           }
         ],
         "responses": {
@@ -53047,9 +52736,9 @@
               "type": "string"
             },
             "in": "path",
-            "name": "id",
+            "name": "webhookId",
             "required": true,
-            "description": "The id of the workflow or webhook."
+            "description": "The id of the webhook."
           }
         ],
         "responses": {
@@ -53209,7 +52898,7 @@
         }
       }
     },
-    "/api/automations/webhooks/{id}/secret": {
+    "/api/automations/webhooks/{webhookId}/secret": {
       "get": {
         "operationId": "getWebhookSecret",
         "summary": "Reveal a webhook's signing secret",
@@ -53223,9 +52912,9 @@
               "type": "string"
             },
             "in": "path",
-            "name": "id",
+            "name": "webhookId",
             "required": true,
-            "description": "The id of the workflow or webhook."
+            "description": "The id of the webhook."
           }
         ],
         "responses": {
@@ -53397,7 +53086,7 @@
         }
       }
     },
-    "/api/automations/webhooks/{id}/secret/rotate": {
+    "/api/automations/webhooks/{webhookId}/secret/rotate": {
       "post": {
         "operationId": "rotateWebhookSecret",
         "summary": "Replace a webhook's signing secret",
@@ -53411,9 +53100,9 @@
               "type": "string"
             },
             "in": "path",
-            "name": "id",
+            "name": "webhookId",
             "required": true,
-            "description": "The id of the workflow or webhook."
+            "description": "The id of the webhook."
           }
         ],
         "responses": {
@@ -53722,7 +53411,7 @@
         }
       }
     },
-    "/api/courses/{id}/analytics": {
+    "/api/courses/{courseId}/analytics": {
       "get": {
         "operationId": "getCourseAnalytics",
         "summary": "A course's enrollment, completion and per-activity figures",
@@ -53736,7 +53425,7 @@
               "type": "string"
             },
             "in": "path",
-            "name": "id",
+            "name": "courseId",
             "required": true
           }
         ],
@@ -55016,7 +54705,7 @@
         }
       }
     },
-    "/api/assets/{id}/confirm": {
+    "/api/assets/{assetId}/confirm": {
       "post": {
         "operationId": "confirmAsset",
         "summary": "Confirm an upload completed",
@@ -55030,7 +54719,7 @@
               "type": "string"
             },
             "in": "path",
-            "name": "id",
+            "name": "assetId",
             "required": true,
             "description": "The asset id."
           }
@@ -55673,7 +55362,7 @@
         }
       }
     },
-    "/api/assets/{id}": {
+    "/api/assets/{assetId}": {
       "get": {
         "operationId": "getAsset",
         "summary": "Get an asset",
@@ -55687,7 +55376,7 @@
               "type": "string"
             },
             "in": "path",
-            "name": "id",
+            "name": "assetId",
             "required": true,
             "description": "The asset id."
           }
@@ -55960,7 +55649,7 @@
               "type": "string"
             },
             "in": "path",
-            "name": "id",
+            "name": "assetId",
             "required": true,
             "description": "The asset id."
           }
@@ -56696,7 +56385,7 @@
         }
       }
     },
-    "/api/integrations/{id}": {
+    "/api/integrations/{integrationId}": {
       "get": {
         "operationId": "getConnection",
         "summary": "Get a connection",
@@ -56710,9 +56399,9 @@
               "type": "string"
             },
             "in": "path",
-            "name": "id",
+            "name": "integrationId",
             "required": true,
-            "description": "The connection id."
+            "description": "The id of the connection."
           }
         ],
         "responses": {
@@ -56955,9 +56644,9 @@
               "type": "string"
             },
             "in": "path",
-            "name": "id",
+            "name": "integrationId",
             "required": true,
-            "description": "The connection id."
+            "description": "The id of the connection."
           }
         ],
         "responses": {
@@ -57177,9 +56866,9 @@
               "type": "string"
             },
             "in": "path",
-            "name": "id",
+            "name": "integrationId",
             "required": true,
-            "description": "The connection id."
+            "description": "The id of the connection."
           }
         ],
         "responses": {
@@ -57339,7 +57028,7 @@
         }
       }
     },
-    "/api/integrations/{id}/reconnect": {
+    "/api/integrations/{integrationId}/reconnect": {
       "post": {
         "operationId": "reconnectIntegration",
         "summary": "Replace a connection's secrets",
@@ -57375,9 +57064,9 @@
               "type": "string"
             },
             "in": "path",
-            "name": "id",
+            "name": "integrationId",
             "required": true,
-            "description": "The connection id."
+            "description": "The id of the connection."
           }
         ],
         "responses": {
@@ -57585,7 +57274,7 @@
         }
       }
     },
-    "/api/integrations/{id}/actions/{actionId}": {
+    "/api/integrations/{integrationId}/actions/{actionId}": {
       "post": {
         "operationId": "invokeConnectionAction",
         "summary": "Invoke one of a connection's actions",
@@ -57618,7 +57307,7 @@
               "type": "string"
             },
             "in": "path",
-            "name": "id",
+            "name": "integrationId",
             "required": true
           },
           {
@@ -59002,7 +58691,7 @@
         }
       }
     },
-    "/api/access/api-keys/{id}": {
+    "/api/access/api-keys/{apiKeyId}": {
       "delete": {
         "operationId": "deleteApiKey",
         "summary": "Revoke an API key",
@@ -59016,7 +58705,7 @@
               "type": "string"
             },
             "in": "path",
-            "name": "id",
+            "name": "apiKeyId",
             "required": true
           }
         ],

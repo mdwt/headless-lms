@@ -84,7 +84,6 @@ export function CurriculumPanel({
         onOpenChange={(open) => {
           if (!open) setAddingTo(null);
         }}
-        courseId={courseId}
         moduleId={addingTo ?? ""}
       />
     </div>

@@ -11,7 +11,7 @@ import { Field } from "@/components/forms/field";
 import { Input } from "@/components/ui/input";
 import type { ActivitySettings } from "@/lib/api/types";
 
-import { saveActivityAction } from "../actions";
+import { createActivityAction } from "../actions";
 
 const schema = z.object({
   title: z
@@ -33,12 +33,10 @@ const FORM_ID = "new-activity-form";
 export function NewActivityDialog({
   open,
   onOpenChange,
-  courseId,
   moduleId,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  courseId: string;
   moduleId: string;
 }) {
   const [isPending, startTransition] = useTransition();
@@ -64,7 +62,7 @@ export function NewActivityDialog({
 
     startTransition(async () => {
       try {
-        await saveActivityAction(courseId, moduleId, { settings });
+        await createActivityAction(moduleId, settings);
       } catch (err) {
         toast.error("Something went wrong", { description: (err as Error).message });
         return;

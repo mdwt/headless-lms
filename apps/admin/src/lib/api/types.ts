@@ -132,16 +132,6 @@ export type ActivityCompletionRule = "view" | "video" | "manual";
 export type ActivityTranscriptRule = "inherit" | "always" | "never";
 export type ActivityCommentsRule = "inherit" | "always" | "never";
 
-/**
- * Form payload for creating/updating an activity. Maps onto the SDK's
- * `SaveActivity` body (`{ settings?, assetIds? }`); `api.saveActivity` sends it.
- */
-export interface SaveActivityInput {
-  id?: string;
-  settings?: unknown;
-  assetIds?: string[];
-}
-
 /** An entitlement as the API stores and returns it from a grant or a revoke. */
 export type EntitlementRecord = GrantEntitlementResponse;
 

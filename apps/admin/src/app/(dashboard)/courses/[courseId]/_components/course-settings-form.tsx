@@ -10,7 +10,6 @@ import { SettingRow, SettingsSection } from "@/components/forms/settings-section
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import type { Course } from "@/lib/api/types";
-import { courseSettingsOf } from "@/lib/api/compose";
 
 import { updateCourseSettingsAction } from "../actions";
 
@@ -32,7 +31,7 @@ export function CourseSettingsForm({ course }: { course: Course }) {
     formState: { isSubmitting, isDirty },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { transcriptDownloads: courseSettingsOf(course).transcriptDownloads },
+    defaultValues: { transcriptDownloads: course.settings.transcriptDownloads },
   });
 
   async function onValid(values: FormValues) {

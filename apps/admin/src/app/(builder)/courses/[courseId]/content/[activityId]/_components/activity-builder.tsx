@@ -237,7 +237,7 @@ export function ActivityBuilder({
 
     setSaving(true);
     try {
-      const refusal = await updateActivitySettingsAction(course.id, moduleId, activity.id, patch);
+      const refusal = await updateActivitySettingsAction(activity.id, patch);
       if (refusal) {
         toast.error("Couldn't save activity", { description: refusal.refused });
         return false;
@@ -253,7 +253,7 @@ export function ActivityBuilder({
     } finally {
       setSaving(false);
     }
-  }, [handleSubmit, isDirty, contentDirty, reset, course.id, moduleId, activity.id, router]);
+  }, [handleSubmit, isDirty, contentDirty, reset, activity.id, router]);
 
   const leave = useCallback(
     async (href: string) => {
@@ -290,7 +290,7 @@ export function ActivityBuilder({
   async function deleteActivity() {
     setDeleting(true);
     try {
-      await deleteActivityAction(course.id, moduleId, activity.id);
+      await deleteActivityAction(activity.id);
       toast.success("Activity deleted");
       router.push(base);
     } catch (err) {

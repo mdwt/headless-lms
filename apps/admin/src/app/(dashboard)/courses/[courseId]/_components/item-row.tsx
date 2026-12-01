@@ -27,12 +27,10 @@ function ActivityIcon() {
 export function ItemRow({
   item,
   courseId,
-  moduleId,
   canEdit,
 }: {
   item: ActivityNode;
   courseId: string;
-  moduleId: string;
   canEdit: boolean;
 }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -50,7 +48,11 @@ export function ItemRow({
     const next = !published;
     startTransition(async () => {
       try {
-        await setActivityPublishedAction(courseId, moduleId, item.id, next);
+        const refusal = await setActivityPublishedAction(item.id, next);
+        if (refusal) {
+          toast.error("Couldn't change the activity", { description: refusal.refused });
+          return;
+        }
         toast.success(next ? "Activity published" : "Moved to draft");
       } catch (err) {
         toast.error("Something went wrong", { description: (err as Error).message });
@@ -61,7 +63,7 @@ export function ItemRow({
   function confirmDelete() {
     startTransition(async () => {
       try {
-        await deleteActivityAction(courseId, moduleId, item.id);
+        await deleteActivityAction(item.id);
         toast.success("Activity deleted");
         setConfirmOpen(false);
       } catch (err) {

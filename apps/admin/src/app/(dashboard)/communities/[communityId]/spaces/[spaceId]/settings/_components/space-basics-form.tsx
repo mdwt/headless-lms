@@ -22,7 +22,7 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
-export function SpaceBasicsForm({ communityId, space }: { communityId: string; space: Space }) {
+export function SpaceBasicsForm({ space }: { space: Space }) {
   const [isPending, startTransition] = useTransition();
   const {
     register,
@@ -41,7 +41,7 @@ export function SpaceBasicsForm({ communityId, space }: { communityId: string; s
   function onValid(values: FormValues) {
     startTransition(async () => {
       try {
-        await updateSpaceAction(communityId, space.id, {
+        await updateSpaceAction(space.id, {
           name: values.name,
           description: values.description ?? "",
         });

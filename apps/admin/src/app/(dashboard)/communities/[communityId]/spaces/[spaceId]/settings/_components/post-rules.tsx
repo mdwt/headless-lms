@@ -20,11 +20,9 @@ const RULES: { key: keyof SpaceSettings; label: string; hint: string }[] = [
 ];
 
 export function PostRules({
-  communityId,
   spaceId,
   settings,
 }: {
-  communityId: string;
   spaceId: string;
   settings: SpaceSettings;
 }) {
@@ -36,10 +34,10 @@ export function PostRules({
     setValue({ ...value, [key]: checked });
     startTransition(async () => {
       try {
-        const space = await updateSpaceAction(communityId, spaceId, {
+        const space = await updateSpaceAction(spaceId, {
           settings: { [key]: checked },
         });
-        if (space.settings) setValue(space.settings);
+        setValue(space.settings);
       } catch (err) {
         setValue(previous);
         toast.error("Couldn't save", { description: (err as Error).message });

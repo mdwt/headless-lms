@@ -22,7 +22,7 @@ export async function listAssetsAction(
 }
 
 export async function deleteAssetAction(id: string): Promise<void> {
-  await Assets.deleteAsset({ id }, await authHeaders());
+  await Assets.deleteAsset({ assetId: id }, await authHeaders());
   revalidatePath("/media");
 }
 
@@ -43,7 +43,7 @@ export async function requestUploadAction(meta: UploadMeta): Promise<UploadTicke
 
 /** Step 3 of upload: confirm so the API captures the final size/content-type. */
 export async function confirmAssetAction(id: string): Promise<Asset> {
-  const asset = await Assets.confirmAsset({ id }, await authHeaders());
+  const asset = await Assets.confirmAsset({ assetId: id }, await authHeaders());
   revalidatePath("/media");
   return asset;
 }

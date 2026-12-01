@@ -1,5 +1,3 @@
-import { notFound } from "next/navigation";
-
 import { requirePermission } from "@/lib/auth/server-permissions";
 import { serverApi } from "@/lib/api/server";
 import { SettingsSurface } from "@/components/forms/settings-section";
@@ -18,16 +16,15 @@ export default async function SpaceSettingsTab({
 }) {
   const { communityId, spaceId } = await params;
   await requirePermission("communities:write", communityId);
-  const space = await serverApi.getSpace(communityId, spaceId);
-  if (!space.settings) notFound();
+  const space = await serverApi.getSpace(spaceId);
 
   return (
     <SettingsSurface>
-      <SpaceBasicsForm communityId={communityId} space={space} />
+      <SpaceBasicsForm space={space} />
       <SpaceImages communityId={communityId} space={space} />
-      <SpaceAccessForm communityId={communityId} space={space} />
-      <PostRules communityId={communityId} spaceId={space.id} settings={space.settings} />
-      <TopicsEditor communityId={communityId} spaceId={space.id} topics={space.topics} />
+      <SpaceAccessForm space={space} />
+      <PostRules spaceId={space.id} settings={space.settings} />
+      <TopicsEditor spaceId={space.id} topics={space.topics} />
       <LinksEditor communityId={communityId} spaceId={space.id} links={space.links} />
     </SettingsSurface>
   );

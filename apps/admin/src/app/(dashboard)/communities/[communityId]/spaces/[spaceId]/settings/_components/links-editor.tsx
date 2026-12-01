@@ -62,7 +62,6 @@ export function LinksEditor({
     startTransition(async () => {
       try {
         await reorderSpaceLinksAction(
-          communityId,
           spaceId,
           next.map((l) => l.id),
         );
@@ -76,7 +75,7 @@ export function LinksEditor({
   function remove(link: SpaceLinkRow) {
     startTransition(async () => {
       try {
-        await removeSpaceLinkAction(communityId, spaceId, link.id);
+        await removeSpaceLinkAction(spaceId, link.id);
         toast.success("Link removed");
       } catch (err) {
         toast.error("Couldn't remove link", { description: (err as Error).message });
@@ -131,7 +130,7 @@ export function LinksEditor({
         open={adding}
         onOpenChange={setAdding}
         linked={linked}
-        onAdd={(contentId) => addSpaceLinkAction(communityId, spaceId, contentId)}
+        onAdd={(contentId) => addSpaceLinkAction(spaceId, contentId)}
       />
     </SettingsSection>
   );

@@ -6,7 +6,6 @@ export function lessonStatus(completion: Completion, lessonId: string): LessonSt
   return completion[lessonId] ?? "not-started";
 }
 
-/** Flattened lesson list across modules, in module/lesson order. */
 /** The API's per-activity statuses as a lookup by activity id. */
 export function completionOf(progress: CourseProgress | null): Completion {
   return Object.fromEntries(
@@ -36,23 +35,13 @@ export function completedCount(course: Course, completion: Completion): number {
     .length;
 }
 
-export function inProgressCount(course: Course, completion: Completion): number {
-  return flattenLessons(course).filter((l) => lessonStatus(completion, l.id) === "in-progress")
-    .length;
-}
-
-/** round(100 * (completed + 0.5*inProgress) / total) — in-progress counts as half. */
-export function percentOf(done: number, inProgress: number, total: number): number {
+export function percentOf(done: number, total: number): number {
   if (total === 0) return 0;
-  return Math.round((100 * (done + 0.5 * inProgress)) / total);
+  return Math.round((100 * Math.min(done, total)) / total);
 }
 
 export function coursePercent(course: Course, completion: Completion): number {
-  return percentOf(
-    completedCount(course, completion),
-    inProgressCount(course, completion),
-    totalLessons(course),
-  );
+  return percentOf(completedCount(course, completion), totalLessons(course));
 }
 
 export function moduleCounts(

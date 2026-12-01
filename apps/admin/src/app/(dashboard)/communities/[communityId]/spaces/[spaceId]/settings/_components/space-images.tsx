@@ -85,7 +85,7 @@ function SpaceImage({
     setPreview(next);
     setBusy("save");
     try {
-      await updateSpaceAction(communityId, space.id, { [slot.field]: next?.id ?? null });
+      await updateSpaceAction(space.id, { [slot.field]: next?.id ?? null });
       toast.success(next ? `${slot.label} updated` : `${slot.label} removed`);
     } catch (err) {
       setPreview(rollback);

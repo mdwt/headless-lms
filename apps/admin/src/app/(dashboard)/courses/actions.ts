@@ -35,7 +35,7 @@ export async function updateCourseAction(
 ): Promise<Course> {
   const course = await Content.updateCourse(
     {
-      id,
+      courseId: id,
       title: patch.title,
       description: patch.description,
       category: patch.category,
@@ -52,11 +52,11 @@ export async function setCoursePublishedAction(
   id: string,
   status: Course["status"],
 ): Promise<void> {
-  await Content.updateCourse({ id, status }, await authHeaders());
+  await Content.updateCourse({ courseId: id, status }, await authHeaders());
   revalidateCourse();
 }
 
 export async function deleteCourseAction(id: string): Promise<void> {
-  await Content.deleteCourse({ id }, await authHeaders());
+  await Content.deleteCourse({ courseId: id }, await authHeaders());
   revalidateCourse();
 }
