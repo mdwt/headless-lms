@@ -763,15 +763,28 @@ describe.skipIf(!url)("organizations queries on Postgres", () => {
 
     it("pages, and reads one organization only", async () => {
       const second = await queries.listRoleHolders(items.cohort, { page: 2, pageSize: 2 }, scope);
-      const there = await queries.listRoleHolders(
-        items.cohort,
-        { page: 1, pageSize: 20 },
-        { orgId: elsewhere, viewerId: "ou_viewer" },
-      );
 
       expect(second).toMatchObject({ total: 3, page: 2, pageSize: 2 });
       expect(second.rows.map((row) => row.firstName)).toEqual(["Liam"]);
-      expect(there).toEqual({ rows: [], total: 0, page: 1, pageSize: 20 });
+      await expect(
+        queries.listRoleHolders(
+          items.cohort,
+          { page: 1, pageSize: 20 },
+          { orgId: elsewhere, viewerId: "ou_viewer" },
+        ),
+      ).rejects.toBeInstanceOf(NotFoundError);
+    });
+
+    it("answers not found for an item the organization does not have, and an empty page for one nobody holds a role on", async () => {
+      await expect(
+        queries.listRoleHolders(genId("course"), { page: 1, pageSize: 20 }, scope),
+      ).rejects.toBeInstanceOf(NotFoundError);
+      expect(await queries.listRoleHolders(items.old, { page: 1, pageSize: 20 }, scope)).toEqual({
+        rows: [],
+        total: 0,
+        page: 1,
+        pageSize: 20,
+      });
     });
   });
 

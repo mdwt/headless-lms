@@ -150,7 +150,7 @@ export const organizationTools: Tool[] = [
     name: 'list_role_holders',
     title: 'List role holders',
     description:
-      'Page through the people who hold a role on one course, download, community or event, oldest assignment first. Each holder comes with their name, email and the name of the role, and on a community with whether they can open it. Needs people:read.',
+      'Page through the people who hold a role on one course, download, community or event, oldest assignment first. Each holder comes with their name, email and the name of the role, and on a community with whether they can open it. Needs people:read. Fails when the organization has no such content item.',
     kind: 'read',
     idempotent: true,
     openWorld: false,

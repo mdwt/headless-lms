@@ -347,10 +347,10 @@ export async function organizationsRoutes(
       tags: peopleTags,
       summary: 'The people with a role on a content item',
       description:
-        "Requires `people:read`; 403 without it. Returns a page of the people who hold a role on one course, download, community or event, oldest assignment first. Each row joins the holder's name, email and profile photo and the name the organization uses for the role, and on a community says whether the holder can open it. Of an invited holder it shows only the email on the organization's own invite. People who reach the item through their org role alone are not listed. The page is empty for an id the organization has no content item with. 400 when a query parameter is invalid.",
+        "Requires `people:read`; 403 without it. Returns a page of the people who hold a role on one course, download, community or event, oldest assignment first. Each row joins the holder's name, email and profile photo and the name the organization uses for the role, and on a community says whether the holder can open it. Of an invited holder it shows only the email on the organization's own invite. People who reach the item through their org role alone are not listed. 404 when the organization has no content item with that id. 400 when a query parameter is invalid.",
       params: ContentIdParam,
       querystring: RoleHoldersQuery,
-      response: { 200: RoleHoldersPage, ...refusals(400, 403) },
+      response: { 200: RoleHoldersPage, ...refusals(400, 403, 404) },
     },
     handler: async (req) =>
       queries.listRoleHolders(req.params.contentId, req.query, await resolveActor(container, req)),

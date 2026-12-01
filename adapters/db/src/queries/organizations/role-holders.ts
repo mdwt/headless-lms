@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type {
   ContentType,
@@ -22,6 +23,7 @@ type RoleHolderRecord = Counted & {
   email: string | null;
   image_asset_id: string | null;
   community_member: boolean | null;
+  found: boolean;
 };
 
 export async function listRoleHolders(
@@ -48,7 +50,7 @@ export async function listRoleHolders(
       order by ordinal
       ${pageBounds(query)}
     )
-    select counted.total, paged.ordinal as position,
+    select counted.total, counted.found, paged.ordinal as position,
       paged.org_user_id, paged.role_key, coalesce(r.name, paged.role_key) as role_name,
       paged.content_id, paged.content_type,
       p.first_name, p.last_name, p.email, p.image_asset_id,
@@ -58,12 +60,21 @@ export async function listRoleHolders(
         sql`paged.org_user_id`,
         sql`paged.content_id`,
       )} end as community_member
-    from (select count(*)::int as total from holder) counted
+    from (
+      select count(*)::int as total,
+        exists (
+          select 1 from content_items ci where ci.org_id = ${orgId} and ci.id = ${contentId}
+        ) as found
+      from holder
+    ) counted
     left join paged on true
     left join person p on p.id = paged.org_user_id
     left join role r on r.key = paged.role_key
     order by paged.ordinal
   `);
+  if (!result.rows[0]?.found) {
+    throw new NotFoundError("Content", contentId);
+  }
   return toPage(result.rows, query, (row) => ({
     orgUserId: row.org_user_id,
     roleKey: row.role_key,
