@@ -4,14 +4,14 @@ import type { CSSProperties } from "react";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 
 /**
- * One toast system for every mutation outcome. Bottom-right, clear of the page
- * header's actions, flat surface,
+ * One toast system for every mutation outcome. Bottom-left within the sidebar's
+ * width, clear of every page action, flat surface,
  * brand/danger accents matched to the design tokens (no default sonner look).
  */
 function Toaster(props: ToasterProps) {
   return (
     <Sonner
-      position="bottom-right"
+      position="bottom-left"
       offset={{ top: 16, right: 16, bottom: 16, left: 16 }}
       gap={10}
       toastOptions={{
@@ -27,7 +27,7 @@ function Toaster(props: ToasterProps) {
           error: "[&_[data-icon]]:text-danger",
         },
       }}
-      style={{ "--border-radius": "0.5rem" } as CSSProperties}
+      style={{ "--border-radius": "0.5rem", "--width": "208px" } as CSSProperties}
       {...props}
     />
   );
