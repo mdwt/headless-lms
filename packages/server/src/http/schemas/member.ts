@@ -6,7 +6,6 @@ import { progressReportItemSchema } from '@headless-lms/core/schemas';
 import { Course } from './content.js';
 import { Module } from './activities.js';
 import { Download, DownloadFile } from './downloads.js';
-import { permissionSchema } from '@headless-lms/core/schemas';
 
 /** Courses the authenticated student is actively enrolled in (published only). */
 export const MemberCourses = z.array(Course);
@@ -32,24 +31,6 @@ export const MemberDownload = z.object({
   assets: z.array(DownloadFile),
 });
 export type MemberDownload = z.infer<typeof MemberDownload>;
-
-/** The portal org's public identity — the student surface themes against it. */
-export const MemberOrg = z.object({
-  id: z.string(),
-  name: z.string(),
-  slug: z.string(),
-});
-export type MemberOrg = z.infer<typeof MemberOrg>;
-
-/** Who the caller is within the session's org. The session cookie identifies
- *  an auth user; the learner surface is keyed on `org_users.id`. */
-export const MemberViewer = z.object({
-  orgUserId: z.string(),
-  orgRole: z.object({ key: z.string(), name: z.string() }),
-  permissions: z.array(permissionSchema),
-  orgPermissions: z.array(permissionSchema),
-});
-export type MemberViewer = z.infer<typeof MemberViewer>;
 
 /** One reported fact — never a decision. `asset` names the subject within the
  *  activity (absent = the activity itself); `completed` is the learner's

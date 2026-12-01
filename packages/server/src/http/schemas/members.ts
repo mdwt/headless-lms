@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type {
   PeopleQuery as DomainPeopleQuery,
   RoleHoldersQuery as DomainRoleHoldersQuery,
+  RolesQuery as DomainRolesQuery,
 } from '@headless-lms/core/types';
 import {
   idSchema,
@@ -83,6 +84,17 @@ export const SetRole = z.object({ roleKey: roleKeySchema });
 export const RoleDetail = roleDetailSchema;
 export type RoleDetail = z.infer<typeof RoleDetail>;
 export const RoleList = z.array(RoleDetail);
+export const RolesQuery = z
+  .object({
+    grantable: z
+      .stringbool()
+      .optional()
+      .describe(
+        '`true` keeps the roles whose every permission the caller holds on the organization or on any content item: the roles the caller can put on an API key. Member, which holds no permission, is always kept.',
+      ),
+  })
+  .strict();
+type _RolesQueryMatches = Matches<DomainRolesQuery, z.infer<typeof RolesQuery>>;
 
 const PermissionChoices = z.partialRecord(permissionSchema, z.boolean());
 

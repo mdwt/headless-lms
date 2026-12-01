@@ -2,13 +2,9 @@
 // `/api/organizations` route (which drives Better Auth under the hood), so the
 // created org is part of the typed contract and SDK — not the auth namespace.
 import { z } from 'zod';
+import { organizationDetailSchema } from '@headless-lms/core/schemas';
 
-export const Organization = z.object({
-  id: z.string(),
-  name: z.string(),
-  slug: z.string(),
-  createdAt: z.string(),
-});
+export const Organization = organizationDetailSchema;
 export type Organization = z.infer<typeof Organization>;
 
 export const CreateOrganization = z.object({

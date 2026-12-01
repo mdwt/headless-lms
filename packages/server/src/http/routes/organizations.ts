@@ -29,6 +29,7 @@ import {
   RoleHoldersQuery,
   RoleKeyParam,
   RoleList,
+  RolesQuery,
   SetRole,
   TransferOwnership,
   UpdateOrganization,
@@ -82,7 +83,7 @@ export async function organizationsRoutes(
         name: org.name,
         slug: org.slug,
         id: org.id,
-        createdAt: org.createdAt.toISOString(),
+        createdAt: org.createdAt,
       });
     },
   });
@@ -106,9 +107,24 @@ export async function organizationsRoutes(
         id: org.id,
         name: org.name,
         slug: org.slug,
-        createdAt: org.createdAt.toISOString(),
+        createdAt: org.createdAt,
       };
     },
+  });
+
+  r.route({
+    method: 'GET',
+    url: '/api/organizations/current',
+    preHandler: app.requireOrgSession,
+    schema: {
+      operationId: 'getOrganization',
+      tags,
+      summary: 'Read the active organization',
+      description:
+        'For any active member of the organization, an API key or an app token included; 403 for a caller who is not one. Returns the organization the request acts in: its id, name, slug and when it was created.',
+      response: { 200: Organization, ...refusals(403) },
+    },
+    handler: async (req) => queries.getOrganization(await resolveActor(container, req)),
   });
 
   r.route({
@@ -140,10 +156,11 @@ export async function organizationsRoutes(
       tags: roleTags,
       summary: "The organization's roles",
       description:
-        "Requires `roles:read`; 403 without it. Returns every role of the organization, not paged: the deployment's roles in their order, then the roles the organization added, oldest first. Each role is resolved with the organization's changes to its name, description, levels, team flag and permissions, and carries `holders`, the number of people who hold it as their org role, on their pending invite or on a content item, each counted once.",
-      response: { 200: RoleList, ...refusals(403) },
+        "Requires `roles:read`; 403 without it. With `grantable=true`, `api_keys:write` is enough instead: the list then keeps the roles whose every permission the caller holds on the organization or on any content item, the roles the caller can put on an API key. Returns the roles of the organization, not paged: the deployment's roles in their order, then the roles the organization added, oldest first. Each role is resolved with the organization's changes to its name, description, levels, team flag and permissions, and carries `holders`, the number of people who hold it as their org role, on their pending invite or on a content item, each counted once.",
+      querystring: RolesQuery,
+      response: { 200: RoleList, ...refusals(400, 403) },
     },
-    handler: async (req) => queries.listRoles(await resolveActor(container, req)),
+    handler: async (req) => queries.listRoles(req.query, await resolveActor(container, req)),
   });
 
   r.route({

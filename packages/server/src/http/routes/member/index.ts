@@ -15,13 +15,11 @@ import { memberEventsRoutes } from './events.js';
 import { memberNotificationRoutes } from './notifications.js';
 import { memberNotificationSettingsRoutes } from './notification-settings.js';
 import { memberDeviceRoutes } from './devices.js';
-import { memberOrgRoutes } from './org.js';
 import { memberPostRoutes } from './posts.js';
 import { memberProfileRoutes } from './profile.js';
 import { memberProgressRoutes } from './progress.js';
 
 export async function memberRoutes(app: FastifyInstance, container: Container): Promise<void> {
-  await memberOrgRoutes(app, container);
   await memberProfileRoutes(app, container);
   await memberCommunityRoutes(app, container);
   await memberPostRoutes(app, container);

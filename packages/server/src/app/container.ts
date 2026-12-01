@@ -656,7 +656,7 @@ export async function buildContainer(
       organizationsQueryAccess,
     ),
     entitlements: guardQueries<EntitlementsQueries>(
-      new DrizzleEntitlementsQueries(db, { fileUrls }),
+      new DrizzleEntitlementsQueries(db, { roles: orgRoleSet(options?.roles), fileUrls }),
       entitlementsQueryAccess,
     ),
   };
@@ -664,9 +664,6 @@ export async function buildContainer(
   const reporting = {
     admin: new AdminReportServiceImpl({
       repo: new DrizzleAdminRepository(db, reportingLogger),
-      permissions: organizations,
-      people: organizations,
-      spaces: entitlements,
       events: content,
     }),
     member: new MemberReportServiceImpl({

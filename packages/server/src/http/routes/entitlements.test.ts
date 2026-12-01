@@ -130,6 +130,15 @@ const port: EntitlementsQueries = {
       { date: '2026-10-02', count: 3 },
     ];
   },
+  listCommunityMembers: async () => {
+    throw new Error('not used');
+  },
+  listSpaceMembers: async () => {
+    throw new Error('not used');
+  },
+  getSpaceMember: async () => {
+    throw new Error('not used');
+  },
 };
 
 function command(name: string) {

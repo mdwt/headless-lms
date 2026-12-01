@@ -8,11 +8,8 @@ import {
   CommunityHomeSpace,
   CommunityParam,
   CommunitySpaceParam,
-  DirectoryPage,
-  DirectoryQuery,
   SetMute,
   SpaceIdParam,
-  SpaceMember,
   refusals,
 } from '../../schemas/index.js';
 
@@ -62,107 +59,6 @@ export async function memberCommunityRoutes(
         req.params.spaceId,
         actor,
       );
-    },
-  });
-
-  r.route({
-    method: 'GET',
-    url: '/api/member/communities/:communityId/directory',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'getMemberCommunityDirectory',
-      tags,
-      summary: 'People in a community',
-      description:
-        'For a member of the community: everyone who holds it or holds `communities:read` on it, with their public profile, whether they are team here and under which role name, and whether they open every space. 404 when the viewer is not a member.',
-      params: CommunityParam,
-      querystring: DirectoryQuery,
-      response: { 200: DirectoryPage, ...refusals(403, 404) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return container.reporting.member.directory(req.params.communityId, req.query, actor);
-    },
-  });
-
-  r.route({
-    method: 'POST',
-    url: '/api/member/communities/:communityId/spaces/:spaceId/requests',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'requestSpaceMembership',
-      tags,
-      summary: 'Ask to join a space',
-      description:
-        'For a member of the community who does not open every space. Opens a request on a `by_request` space for a moderator to approve. 409 when the space is not `by_request` or you are already placed in it.',
-      params: CommunitySpaceParam,
-      response: { 201: SpaceMember, ...refusals(403, 404, 409) },
-    },
-    handler: async (req, reply) => {
-      const actor = await resolveActor(container, req);
-      const member = await container.entitlements.requestJoin(
-        req.params.communityId,
-        req.params.spaceId,
-        actor,
-      );
-      return reply.code(201).send(member);
-    },
-  });
-
-  r.route({
-    method: 'POST',
-    url: '/api/member/communities/:communityId/spaces/:spaceId/accept',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'acceptSpaceInvite',
-      tags,
-      summary: 'Accept your invitation to a space',
-      description:
-        'For a member of the community who does not open every space. Makes you an active member. 409 when you have no open invitation, are already a member, or the space is full.',
-      params: CommunitySpaceParam,
-      response: { 200: SpaceMember, ...refusals(403, 404, 409) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return container.entitlements.accept(req.params.communityId, req.params.spaceId, actor);
-    },
-  });
-
-  r.route({
-    method: 'POST',
-    url: '/api/member/communities/:communityId/spaces/:spaceId/refuse',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'refuseSpaceInvite',
-      tags,
-      summary: 'Refuse your invitation to a space',
-      description:
-        'For a member of the community who does not open every space. 409 when you have no open invitation or are already a member.',
-      params: CommunitySpaceParam,
-      response: { 200: SpaceMember, ...refusals(403, 404, 409) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return container.entitlements.refuse(req.params.communityId, req.params.spaceId, actor);
-    },
-  });
-
-  r.route({
-    method: 'POST',
-    url: '/api/member/communities/:communityId/spaces/:spaceId/departure',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'leaveSpace',
-      tags,
-      summary: 'Leave a space',
-      description:
-        'For a member of the community who does not open every space. 409 when you are not a member of the space.',
-      params: CommunitySpaceParam,
-      response: { 200: SpaceMember, ...refusals(403, 404, 409) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return container.entitlements.leave(req.params.communityId, req.params.spaceId, actor);
     },
   });
 
