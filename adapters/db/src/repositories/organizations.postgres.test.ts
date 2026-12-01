@@ -152,13 +152,14 @@ describe.skipIf(!url)("the people who hold a role on Postgres", () => {
     await invite(org, "gone@test", "coach", "canceled");
     await invite(org, "joined@test", "coach", "accepted");
     await invite(other, "elsewhere@test", "coach", "pending");
-    await expect(repository.countHolders(org, "coach")).resolves.toBe(0);
+    await expect(repository.countHolders(org, "coach", undefined, [])).resolves.toBe(0);
   });
 
   it("counts a pending invite that carries the role", async () => {
     await invite(org, "ivy@test", "coach", "pending");
-    await expect(repository.countHolders(org, "coach")).resolves.toBe(1);
-    await expect(repository.countHolders(org, "coach", "org")).resolves.toBe(0);
+    await expect(repository.countHolders(org, "coach", undefined, [])).resolves.toBe(1);
+    await expect(repository.countHolders(org, "coach", "org", [])).resolves.toBe(1);
+    await expect(repository.countHolders(org, "coach", "course", [])).resolves.toBe(0);
   });
 
   it("counts a person once, however many items they hold the role on", async () => {
@@ -168,9 +169,9 @@ describe.skipIf(!url)("the people who hold a role on Postgres", () => {
         [org, genId("roleAssignment"), james.orgUser, course],
       );
     }
-    await expect(repository.countHolders(org, "coach")).resolves.toBe(2);
-    await expect(repository.countHolders(org, "coach", "course")).resolves.toBe(2);
+    await expect(repository.countHolders(org, "coach", undefined, [])).resolves.toBe(2);
+    await expect(repository.countHolders(org, "coach", "course", [])).resolves.toBe(1);
     await pool.query("delete from invites where org_id = $1 and email = 'ivy@test'", [org]);
-    await expect(repository.countHolders(org, "coach")).resolves.toBe(1);
+    await expect(repository.countHolders(org, "coach", undefined, [])).resolves.toBe(1);
   });
 });

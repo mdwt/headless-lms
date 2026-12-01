@@ -7,6 +7,7 @@ import type {
   CallerFacts,
   CreateOrgUserInput,
   Invite,
+  Invitee,
   NewInviteRow,
   NewOrganizationRow,
   Organization,
@@ -491,8 +492,17 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
     return roles.removeItemRole(this.db, orgId, orgUserId, contentId);
   }
 
-  countHolders(orgId: string, roleKey: string, contentType?: ContentType | "org"): Promise<number> {
-    return roles.countHolders(this.db, orgId, roleKey, contentType);
+  pendingInviteEmails(orgId: string, roleKey: string): Promise<string[]> {
+    return roles.pendingInviteEmails(this.db, orgId, roleKey);
+  }
+
+  countHolders(
+    orgId: string,
+    roleKey: string,
+    level: ContentType | "org" | undefined,
+    invitees: readonly Invitee[],
+  ): Promise<number> {
+    return roles.countHolders(this.db, orgId, roleKey, level, invitees);
   }
 
   ownerOrgUserId(orgId: string): Promise<string | null> {

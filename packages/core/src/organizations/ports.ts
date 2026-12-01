@@ -217,6 +217,11 @@ export interface NewOrganizationRow {
   createdBy: string;
 }
 
+export interface Invitee {
+  email: string;
+  userId: string;
+}
+
 export interface NewInviteRow {
   email: string;
   roleKey: string;
@@ -298,7 +303,13 @@ export interface OrganizationsRepository {
     orgUserId: string,
     contentId: string,
   ): Promise<RoleAssignment | null>;
-  countHolders(orgId: string, roleKey: string, contentType?: ContentType | 'org'): Promise<number>;
+  pendingInviteEmails(orgId: string, roleKey: string): Promise<string[]>;
+  countHolders(
+    orgId: string,
+    roleKey: string,
+    level: ContentType | 'org' | undefined,
+    invitees: readonly Invitee[],
+  ): Promise<number>;
   ownerOrgUserId(orgId: string): Promise<string | null>;
   roleKeyUsage(): Promise<
     { orgId: string; roleKey: string; level: string; count: number; stored: boolean }[]

@@ -26,6 +26,12 @@ async function readRoles(
       select ra.org_user_id, ra.role_key
       from role_assignments ra
       where ra.org_id = ${orgId} and ra.content_id is not null
+      union
+      select ou.id, i.role
+      from invites i
+      join users u on lower(u.email) = lower(i.email)
+      join org_users ou on ou.org_id = i.org_id and ou.user_id = u.id
+      where i.org_id = ${orgId} and i.status = 'pending'
     ),
     holder_count as (
       select held.role_key, count(*)::int as holders from held group by held.role_key

@@ -720,7 +720,7 @@ describe.skipIf(!url)("organizations queries on Postgres", () => {
 
       expect(roles.map((role) => [role.key, role.name, role.holders])).toEqual([
         ["owner", "Owner", 1],
-        ["admin", "Admin", 0],
+        ["admin", "Admin", 1],
         ["instructor", "Tutor", 2],
         ["moderator", "Moderator", 3],
         ["member", "Member", 5],
@@ -744,6 +744,11 @@ describe.skipIf(!url)("organizations queries on Postgres", () => {
 
     it("counts a person once however many items they hold the role on", async () => {
       expect((await queries.getRole("moderator", scope)).holders).toBe(3);
+    });
+
+    it("counts an active person on the role of their pending invite as well as their own", async () => {
+      expect((await queries.getRole("admin", scope)).holders).toBe(1);
+      expect((await queries.getRole("member", scope)).holders).toBe(5);
     });
 
     it("reads one role as the list shows it", async () => {

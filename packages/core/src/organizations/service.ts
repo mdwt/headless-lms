@@ -7,6 +7,7 @@ import type {
   CreateApiKeyInput,
   GrantReader,
   AppAt,
+  Invitee,
   LinkDomain,
   OrgAdmin,
   CreatedInvite,
@@ -627,6 +628,7 @@ export class OrganizationServiceImpl implements OrganizationService {
     const orgId = actor.orgId;
     const changesAccess =
       input.levels !== undefined || input.team !== undefined || input.permissions !== undefined;
+    const invitees = input.levels !== undefined ? await this.inviteesWithRole(orgId, key) : [];
     await this.uow.run(async (scope) => {
       const { organizations, outbox } = scope;
       await organizations.lock(lockKeys(orgId, [key], [actor.id]));
@@ -660,7 +662,7 @@ export class OrganizationServiceImpl implements OrganizationService {
       if (changesAccess) {
         this.assertFits(next);
         this.assertHolds(editor, [...before.permissions, ...after.permissions]);
-        await this.assertLevelsNotInUse(organizations, orgId, before, after);
+        await this.assertLevelsNotInUse(organizations, orgId, before, after, invitees);
       }
       await organizations.saveStoredRole(orgId, next);
       await outbox.append([
@@ -722,6 +724,7 @@ export class OrganizationServiceImpl implements OrganizationService {
     if (!this.catalog.has(key)) {
       throw new OrganizationRuleError('Only a deployment role can be reset');
     }
+    const invitees = await this.inviteesWithRole(orgId, key);
     await this.uow.run(async (scope) => {
       const { organizations, outbox } = scope;
       await organizations.lock(lockKeys(orgId, [key], [actor.id]));
@@ -739,7 +742,7 @@ export class OrganizationServiceImpl implements OrganizationService {
         after.name,
       );
       this.assertHolds(editor, [...before.permissions, ...after.permissions]);
-      await this.assertLevelsNotInUse(organizations, orgId, before, after);
+      await this.assertLevelsNotInUse(organizations, orgId, before, after, invitees);
       await organizations.deleteStoredRole(orgId, key);
       await outbox.append([
         organizationEvents.roleUpdated.make({
@@ -765,11 +768,12 @@ export class OrganizationServiceImpl implements OrganizationService {
         `This role is on ${keys} API ${keys === 1 ? 'key' : 'keys'}; revoke ${keys === 1 ? 'it' : 'them'} first`,
       );
     }
+    const invitees = await this.inviteesWithRole(orgId, key);
     await this.uow.run(async (scope) => {
       const { organizations, outbox } = scope;
       await organizations.lock(lockKeys(orgId, [key], [actor.id]));
       (await this.relockedActor(scope, actor)).permissions.require('roles:delete');
-      const holders = await organizations.countHolders(orgId, key);
+      const holders = await organizations.countHolders(orgId, key, undefined, invitees);
       if (holders > 0) {
         this.logger.warn('role deletion refused: role is held', { orgId, roleKey: key, holders });
         throw new OrganizationRuleError(
@@ -2021,15 +2025,25 @@ export class OrganizationServiceImpl implements OrganizationService {
     }
   }
 
+  private async inviteesWithRole(orgId: string, roleKey: string): Promise<Invitee[]> {
+    const emails = await this.repo.pendingInviteEmails(orgId, roleKey);
+    const people = await Promise.all(emails.map((email) => this.people.getUserByEmail(email)));
+    return emails.flatMap((email, i) => {
+      const person = people[i];
+      return person ? [{ email, userId: person.id }] : [];
+    });
+  }
+
   private async assertLevelsNotInUse(
     organizations: OrganizationsRepository,
     orgId: string,
     before: OrgRole,
     after: OrgRole,
+    invitees: readonly Invitee[],
   ): Promise<void> {
     const removed = before.levels.filter((level) => !after.levels.includes(level));
     for (const level of removed) {
-      const count = await organizations.countHolders(orgId, before.key, level);
+      const count = await organizations.countHolders(orgId, before.key, level, invitees);
       if (count > 0) {
         throw new OrganizationRuleError(
           `${before.name} is given on ${level === 'org' ? 'the organization' : `a ${level}`}; remove those first`,

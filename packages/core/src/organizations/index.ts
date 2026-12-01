@@ -43,6 +43,7 @@ export type {
   ResolvedCaller,
   NewOrganizationRow,
   NewInviteRow,
+  Invitee,
   CreatedInvite,
   AppAt,
   AppLookup,
