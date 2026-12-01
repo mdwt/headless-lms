@@ -154,6 +154,7 @@ export interface CourseManagementService {
   deleteCourse(id: string, actor: Actor): Promise<void>;
 
   lookupActivity(orgId: string, activityId: string): Promise<Activity | null>;
+  lessonPublished(orgId: string, activityId: string): Promise<boolean>;
   findActivityCourseStructure(
     activityId: string,
     actor: Actor,

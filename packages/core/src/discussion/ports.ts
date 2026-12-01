@@ -85,6 +85,7 @@ export interface ContentAccessReader {
 
 export interface ActivityGetter {
   lookupActivity(orgId: string, activityId: string): Promise<Activity | null>;
+  lessonPublished(orgId: string, activityId: string): Promise<boolean>;
   getCourseSettings(orgId: string, courseId: string): Promise<CourseSettings | null>;
 }
 

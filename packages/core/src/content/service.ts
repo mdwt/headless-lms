@@ -420,6 +420,13 @@ export class ContentService
   lookupActivity(orgId: string, activityId: string): Promise<Activity | null> {
     return this.repo.findActivity(orgId, activityId);
   }
+  async lessonPublished(orgId: string, activityId: string): Promise<boolean> {
+    const activity = await this.repo.findActivity(orgId, activityId);
+    if (!activity || !isPublishedActivity(activity.settings)) {
+      return false;
+    }
+    return (await this.repo.findCourseById(orgId, activity.courseId))?.status === 'published';
+  }
   async findActivityCourseStructure(
     activityId: string,
     actor: Actor,
