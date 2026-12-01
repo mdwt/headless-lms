@@ -3,7 +3,6 @@ import { NotFoundError } from '../../shared/errors.js';
 import type { EntitlementsService } from '../../entitlements/index.js';
 import type { FileUrls } from '../../assets/index.js';
 import type { OrganizationService } from '../../organizations/index.js';
-import { PERMISSION_KEYS } from '../../types/schemas/organizations.js';
 import type { ItemTitles as DiscussionItemTitles } from '../../discussion/index.js';
 import type { ItemTitles as ContentItemTitles } from '../../content/index.js';
 import type { MemberActor, NotificationSettingsService } from '../../identity/index.js';
@@ -22,11 +21,7 @@ import type {
   SubjectRef,
 } from '../../types/index.js';
 import type { Actor } from '../../shared/actor.js';
-import type { Page } from '../../types/index.js';
 import type {
-  DirectoryEntry,
-  DirectoryQuery,
-  MemberViewer,
   NotificationItemView,
   NotificationView,
   NotificationsView,
@@ -36,7 +31,7 @@ import type {
   OrgNotificationSettingsView,
   SettingsChannelView,
 } from './model.js';
-import type { MemberReportRepository, MemberReportService } from './ports.js';
+import type { MemberReportService } from './ports.js';
 import { orgImageAssetId, peopleById, shownName } from '../events/index.js';
 
 function refKey(ref: SubjectRef): string {
@@ -63,13 +58,9 @@ type MemberAccess = Pick<
 
 type MemberContent = Pick<ContentServicePort, 'findDownload' | 'findCommunity' | 'listSpaces'>;
 
-type MemberPeople = Pick<
-  OrganizationService,
-  'systemActor' | 'permissionsOfMany' | 'holders' | 'getOrgUserProfilesByIds' | 'listOrgUserIds'
->;
+type MemberPeople = Pick<OrganizationService, 'systemActor' | 'getOrgUserProfilesByIds'>;
 
 export type MemberReportServiceParams = {
-  repo: MemberReportRepository;
   content: MemberContent;
   fileUrls: FileUrls;
   access: MemberAccess;
@@ -85,7 +76,6 @@ export type MemberReportServiceParams = {
 };
 
 export class MemberReportServiceImpl implements MemberReportService {
-  private readonly repo: MemberReportRepository;
   private readonly content: MemberContent;
   private readonly fileUrls: FileUrls;
   private readonly access: MemberAccess;
@@ -97,7 +87,6 @@ export class MemberReportServiceImpl implements MemberReportService {
   private readonly channels: Pick<ChannelRegistry, 'list'>;
 
   constructor(params: MemberReportServiceParams) {
-    this.repo = params.repo;
     this.content = params.content;
     this.fileUrls = params.fileUrls;
     this.access = params.access;
@@ -111,16 +100,6 @@ export class MemberReportServiceImpl implements MemberReportService {
 
   private system(actor: Actor): Actor {
     return this.people.systemActor(actor.orgId);
-  }
-
-  viewer(actor: Actor): MemberViewer {
-    const role = actor.permissions.roleOn();
-    return {
-      orgUserId: actor.id,
-      orgRole: { key: role.key, name: role.name },
-      permissions: PERMISSION_KEYS.filter((p) => actor.permissions.anywhere(p)),
-      orgPermissions: PERMISSION_KEYS.filter((p) => actor.permissions.has(p)),
-    };
   }
 
   async communityNotificationSettings(
@@ -288,63 +267,5 @@ export class MemberReportServiceImpl implements MemberReportService {
         readAt: row.readAt,
       };
     });
-  }
-
-  async directory(
-    communityId: string,
-    query: DirectoryQuery,
-    actor: Actor,
-  ): Promise<Page<DirectoryEntry>> {
-    if (!(await this.access.isCommunityMember(communityId, actor))) {
-      throw new NotFoundError('Community', communityId);
-    }
-    const orgId = actor.orgId;
-    const community = await this.content.findCommunity(communityId, this.system(actor));
-    if (!community) {
-      throw new NotFoundError('Community', communityId);
-    }
-    const search = query.search?.trim().toLowerCase();
-    const [readers, ordered] = await Promise.all([
-      this.people.holders(orgId, 'communities:read', communityId),
-      this.people.listOrgUserIds(orgId, { search, sort: 'displayName' }),
-    ]);
-    const searched = search ? await peopleById(this.people, orgId, ordered) : undefined;
-    const people = searched
-      ? ordered.filter((id) => shownName(searched.get(id))?.toLowerCase().includes(search!))
-      : ordered;
-    const page = await this.repo.directory(
-      orgId,
-      communityId,
-      { page: query.page, pageSize: query.pageSize, people },
-      readers,
-    );
-    const [permissions, persons] = await Promise.all([
-      this.people.permissionsOfMany(orgId, page.rows),
-      searched ?? peopleById(this.people, orgId, page.rows),
-    ]);
-    return {
-      ...page,
-      rows: page.rows.map((orgUserId) => {
-        const person = persons.get(orgUserId);
-        const imageAssetId = orgImageAssetId(orgId, person);
-        const held = permissions.get(orgUserId);
-        const item = held?.roleOn(communityId);
-        const org = held?.roleOn();
-        return {
-          orgUserId,
-          displayName: shownName(person),
-          headline: person?.headline ?? null,
-          bio: person?.bio ?? null,
-          imageAssetId,
-          imageUrl: imageAssetId ? this.fileUrls.publicImage(orgId, orgUserId, imageAssetId) : null,
-          team: (item?.team ?? false) || (org?.team ?? false),
-          roleName: item?.team ? item.name : org?.team ? org.name : null,
-          opensEverySpace:
-            (held?.has('communities:read', communityId) ||
-              held?.has('communities:moderate', communityId)) ??
-            false,
-        };
-      }),
-    };
   }
 }

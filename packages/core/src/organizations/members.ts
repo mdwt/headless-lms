@@ -1,12 +1,4 @@
-import type { Level, OrgUserStatus, Permission } from '../types/index.js';
-import type { UserSort } from '../identity/index.js';
-
-export interface OrgUserIdsQuery {
-  search?: string | undefined;
-  sort?: UserSort | undefined;
-  status?: OrgUserStatus | undefined;
-  ids?: string[] | undefined;
-}
+import type { Level, Permission } from '../types/index.js';
 
 export interface UpdateRoleInput {
   name?: string | undefined;
@@ -25,12 +17,7 @@ export interface CreateRoleInput {
   permissions?: Partial<Record<Permission, boolean>> | undefined;
 }
 
-export interface ViewerPermissions {
-  orgRole: { key: string; name: string };
-  isOwner: boolean;
-  org: Permission[];
-  content: Record<string, Permission[]>;
-}
+export type { ViewerPermissions } from '../types/index.js';
 
 export interface InviteDetails {
   email: string;

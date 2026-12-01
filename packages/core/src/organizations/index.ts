@@ -10,7 +10,7 @@ export type {
 } from './notification-catalog.js';
 export { organizationEvents } from './events.js';
 export { organizationsQueryAccess } from './queries.js';
-export type { OrganizationsQueries } from './queries.js';
+export type { OrganizationsQueries, RolesScope } from './queries.js';
 export { orgRoleSet } from './role-set.js';
 export type { OrgRoleSet } from './role-set.js';
 export { actorWith } from './testing.js';
@@ -23,7 +23,6 @@ export type {
   OrgAdmin,
   ApiKeys,
   Accounts,
-  ApiKeyRole,
   StoredApiKey,
   NewApiKey,
   CallerLimit,
@@ -60,7 +59,6 @@ export { InviteError, OrganizationRuleError } from './members.js';
 export type {
   CreateRoleInput,
   InviteDetails,
-  OrgUserIdsQuery,
   UpdateRoleInput,
   ViewerPermissions,
 } from './members.js';

@@ -451,26 +451,28 @@ describe.skipIf(!url)('apps and domains, end to end on Postgres', () => {
 
     expect((await signUp(emma, LEARN)).statusCode).toBe(200);
     expect(await sessionOrg(emma)).toBeNull();
-    const before = await call('GET', '/api/member/org', { as: emma, origin: LEARN });
+    const before = await call('GET', '/api/organizations/current', { as: emma, origin: LEARN });
     expect(before.statusCode).toBe(401);
 
     expect((await accept(emma, acmeInvite)).statusCode).toBe(200);
     expect(await sessionOrg(emma)).toBe(acmeId);
-    const after = await call('GET', '/api/member/org', { as: emma, origin: LEARN });
+    const after = await call('GET', '/api/organizations/current', { as: emma, origin: LEARN });
     expect(after.statusCode).toBe(200);
     expect(after.json()).toMatchObject({ name: 'Acme' });
   });
 
   it("answers 401 to a session for another organization on an app's domain", async () => {
     expect((await signIn(emma, LEARN)).statusCode).toBe(200);
-    expect((await call('GET', '/api/member/org', { as: emma, origin: LEARN })).statusCode).toBe(
-      200,
-    );
-    expect((await call('GET', '/api/member/org', { as: emma, origin: CLUB })).statusCode).toBe(200);
-    const elsewhere = await call('GET', '/api/member/org', { as: emma, origin: GLOBEX });
+    expect(
+      (await call('GET', '/api/organizations/current', { as: emma, origin: LEARN })).statusCode,
+    ).toBe(200);
+    expect(
+      (await call('GET', '/api/organizations/current', { as: emma, origin: CLUB })).statusCode,
+    ).toBe(200);
+    const elsewhere = await call('GET', '/api/organizations/current', { as: emma, origin: GLOBEX });
     expect(elsewhere.statusCode).toBe(401);
     expect(elsewhere.json()).toMatchObject({ message: 'This session is for another organization' });
-    expect((await call('GET', '/api/member/org', { as: emma })).statusCode).toBe(200);
+    expect((await call('GET', '/api/organizations/current', { as: emma })).statusCode).toBe(200);
   });
 
   it('sends a password reset with the organization and the app it was asked on, and its link opens on that domain', async () => {
@@ -561,9 +563,9 @@ describe.skipIf(!url)('apps and domains, end to end on Postgres', () => {
     expect([opened.headers['set-cookie']].flat().join(';')).toMatch(/session_token/);
     expect([opened.headers['set-cookie']].flat().join(';')).not.toMatch(/domain=/i);
     expect(await sessionOrg(sarah)).toBe(acmeId);
-    expect((await call('GET', '/api/member/org', { as: sarah, origin: CLUB })).statusCode).toBe(
-      200,
-    );
+    expect(
+      (await call('GET', '/api/organizations/current', { as: sarah, origin: CLUB })).statusCode,
+    ).toBe(200);
 
     const admin = await call('POST', '/api/auth/sign-in/email', {
       origin: ADMIN,

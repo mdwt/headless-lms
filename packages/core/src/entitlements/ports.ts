@@ -4,7 +4,6 @@ import type {
   Entitlement,
   GrantEntitlementInput,
   GrantSource,
-  Page,
   SpaceMember,
   SpaceMemberSource,
   SpaceMemberStatus,
@@ -89,13 +88,6 @@ export interface GrantKey {
   bundleId?: string | null;
 }
 
-export interface SpaceMembersQuery {
-  page: number;
-  pageSize: number;
-  statuses?: SpaceMemberStatus[];
-  excluding?: string[];
-}
-
 export type InsertGrantInput = GrantEntitlementInput & {
   source: GrantSource;
 };
@@ -155,12 +147,6 @@ export interface EntitlementsService extends CommunityAccessReader {
     orgUserId: string,
     actor: Actor,
   ): Promise<SpaceMember>;
-  listSpaceMembers(
-    communityId: string,
-    spaceId: string,
-    query: { page: number; pageSize: number },
-    actor: Actor,
-  ): Promise<Page<SpaceMember>>;
   expireDueGrants(now: Date): Promise<void>;
   communitiesOpenedBy(orgId: string, grant: GrantTarget): Promise<string[]>;
   communityModeratorIds(orgId: string, communityId: string): Promise<string[]>;
@@ -194,11 +180,6 @@ export interface EntitlementsRepository {
     communityId: string,
   ): Promise<SpaceMember[]>;
   lockSpaceMember(orgId: string, spaceId: string, orgUserId: string): Promise<SpaceMember | null>;
-  listSpaceMembers(
-    orgId: string,
-    spaceId: string,
-    query: SpaceMembersQuery,
-  ): Promise<Page<SpaceMember>>;
   insertSpaceMember(orgId: string, input: InsertSpaceMemberInput): Promise<SpaceMember>;
   updateSpaceMemberStatus(
     orgId: string,

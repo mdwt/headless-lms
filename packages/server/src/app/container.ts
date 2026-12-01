@@ -9,14 +9,12 @@ import {
   DrizzleConnectionsRepository,
   DrizzleContentRepository,
   DrizzleCredentialStore,
-  DrizzleAdminRepository,
   DrizzleDiscussionRepository,
   DrizzleEntitlementsRepository,
   DrizzleFlagsQueries,
   DrizzleIdentityQueries,
   DrizzleIdentityRepository,
   DrizzleIntegrationsQueries,
-  DrizzleMemberRepository,
   DrizzleOrganizationsQueries,
   DrizzleChatsQueries,
   DrizzleContentQueries,
@@ -151,7 +149,6 @@ import { communityMail } from './community-mail.js';
 import { installationOrigins } from './installation-origins.js';
 import { createMailerSources } from './mailer-sources.js';
 import { notificationReads } from './notification-reads.js';
-import { AdminReportServiceImpl } from '@headless-lms/core/reporting/admin';
 import { MemberReportServiceImpl } from '@headless-lms/core/reporting/member';
 import { Mailer, type MailerLookups } from '@headless-lms/core/shared/mailer';
 import { guardQueries, type GuardedQueries } from '@headless-lms/core/shared/queries';
@@ -329,7 +326,6 @@ export interface Container {
   };
   // Reporting read layer (composed cross-context reads; owns no domain rules).
   reporting: {
-    admin: AdminReportServiceImpl;
     member: MemberReportServiceImpl;
   };
   storage: ObjectStorage;
@@ -380,7 +376,6 @@ export async function buildContainer(
   const assetsLogger = logger.child({ name: 'assets' });
   const integrationsLogger = logger.child({ name: 'integrations' });
   const automationsLogger = logger.child({ name: 'automations' });
-  const reportingLogger = logger.child({ name: 'reporting' });
   const outboxLogger = logger.child({ name: 'outbox' });
 
   // Outbound adapters
@@ -753,7 +748,7 @@ export async function buildContainer(
       contentQueryAccess,
     ),
     entitlements: guardQueries<EntitlementsQueries>(
-      new DrizzleEntitlementsQueries(db, { fileUrls }),
+      new DrizzleEntitlementsQueries(db, { roles: orgRoleSet(options?.roles), fileUrls }),
       entitlementsQueryAccess,
     ),
     progress: guardQueries<ProgressQueries>(new DrizzleProgressQueries(db), progressQueryAccess),
@@ -764,14 +759,7 @@ export async function buildContainer(
   };
 
   const reporting = {
-    admin: new AdminReportServiceImpl({
-      repo: new DrizzleAdminRepository(db, reportingLogger),
-      permissions: organizations,
-      people: organizations,
-      spaces: entitlements,
-    }),
     member: new MemberReportServiceImpl({
-      repo: new DrizzleMemberRepository(db, reportingLogger),
       content,
       fileUrls,
       access: entitlements,

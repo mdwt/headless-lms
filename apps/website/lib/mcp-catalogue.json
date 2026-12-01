@@ -2071,12 +2071,19 @@
     {
       "name": "list_roles",
       "title": "List roles",
-      "description": "Every role of the organization, the deployment's roles first and then the ones the organization added, each with its levels, team flag, permissions and how many people hold it. Needs roles:read.",
+      "description": "Every role of the organization, the deployment's roles first and then the ones the organization added, each with its levels, team flag, permissions and how many people hold it. Needs roles:read. With grantable true, keeps the roles whose every permission you hold, the roles you can put on an API key; api_keys:write is then enough.",
       "group": "Organization, roles and team",
       "kind": "read",
       "idempotent": true,
       "openWorld": false,
-      "fields": []
+      "fields": [
+        {
+          "name": "grantable",
+          "type": "string",
+          "required": false,
+          "description": "`true` keeps the roles whose every permission the caller holds on the organization or on any content item: the roles the caller can put on an API key. Member, which holds no permission, is always kept."
+        }
+      ]
     },
     {
       "name": "get_role",
@@ -3600,7 +3607,7 @@
     {
       "name": "list_community_members",
       "title": "List community members",
-      "description": "Page through everyone with active access to a community, granted directly or through a bundle. Search by name or email.",
+      "description": "Page through the members of a community: everyone an active grant opens the published community to, directly or through a bundle, and everyone who holds communities:read on it. Each person comes with their name, display name, headline, bio, photo, whether they are team there and under which role name, and whether they open every space; the email only with people:read. Search by name (and email with people:read), filter by team (true or false), by notInSpace (a space id: people who can still be placed in it) or leave out ids with excluding. Sort by name, firstName or lastName, with - in front for descending. For a holder of communities:read or communities:moderate on the community, or a member of it.",
       "group": "Community members",
       "kind": "read",
       "idempotent": true,
@@ -3628,20 +3635,38 @@
           "name": "search",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "Keeps people whose first name, last name, full name or display name contains this text, ignoring case. For a caller who holds `people:read`, the email is searched too. An invited person matches on the email only."
+        },
+        {
+          "name": "sort",
+          "type": "\"name\" | \"-name\" | \"firstName\" | \"-firstName\" | \"lastName\" | \"-lastName\"",
+          "required": false,
+          "description": "Sort key, with `-` in front for descending; `name` when absent. `name`: the display name. `firstName`: first name, then last name. `lastName`: last name, then first name. People without the value come last in both directions."
+        },
+        {
+          "name": "team",
+          "type": "string",
+          "required": false,
+          "description": "`true` keeps the people shown as team in the community. `false` keeps everyone else."
         },
         {
           "name": "notInSpace",
           "type": "string",
           "required": false,
-          "description": "Only members who can still be placed in this space: no open place in it, and not opening every space."
+          "description": "The id of a space. Keeps the people who can still be placed in it: they do not open every space, and they have no request, invitation or membership in it. A removed placement does not count."
+        },
+        {
+          "name": "excluding",
+          "type": "string | string[]",
+          "required": false,
+          "description": "Org user ids to leave out. Repeat the parameter or separate the values with commas."
         }
       ]
     },
     {
       "name": "list_space_members",
       "title": "List space members",
-      "description": "Page through the members of a space you can open. Community moderators also see its open requests to join and open invitations. People who open every space through their role are not listed.",
+      "description": "Page through the placements of a space: each with its status (requested, invited, active or revoked), source, dates and the person joined in, and counts per status. A holder of communities:moderate on the community sees every placement; anyone else who can open the space sees active members only. People who open every space through their role are not listed. Filter by status, search by name (and email with people:read), sort by createdAt, updatedAt or name, with - in front for descending.",
       "group": "Community members",
       "kind": "read",
       "idempotent": true,
@@ -3670,13 +3695,31 @@
           "type": "integer",
           "required": false,
           "description": null
+        },
+        {
+          "name": "search",
+          "type": "string",
+          "required": false,
+          "description": "Keeps placements whose person has a first name, last name, full name or display name that contains this text, ignoring case. For a caller who holds `people:read`, the email is searched too."
+        },
+        {
+          "name": "sort",
+          "type": "\"createdAt\" | \"-createdAt\" | \"updatedAt\" | \"-updatedAt\" | \"name\" | \"-name\"",
+          "required": false,
+          "description": "Sort key, with `-` in front for descending; `createdAt` when absent. `createdAt`: when the placement was made. `updatedAt`: when it last changed. `name`: the display name of the person, people without one last."
+        },
+        {
+          "name": "status",
+          "type": "\"requested\" | \"invited\" | \"active\" | \"revoked\"",
+          "required": false,
+          "description": "Keeps placements with this status: `requested`, `invited`, `active` or `revoked`. A caller without `communities:moderate` on the community sees `active` placements only."
         }
       ]
     },
     {
       "name": "add_space_member",
       "title": "Add space member",
-      "description": "Place a member of the community straight into a space, with no request or invitation. Not for a space open to all members, or one that is full.",
+      "description": "Place a member of the community straight into a space as an active member, with no request or invitation. Not for a space open to all members, one that is full, or a person who opens every space. Needs communities:moderate on the community. Returns the placement as list_space_members shows it.",
       "group": "Community members",
       "kind": "write",
       "idempotent": false,
@@ -3705,7 +3748,7 @@
     {
       "name": "invite_space_member",
       "title": "Invite space member",
-      "description": "Invite a member of the community into an invite-only space. They are notified and join when they accept.",
+      "description": "Invite a member of the community into an invite-only space. They are notified and join when they accept. Needs communities:moderate on the community. Returns the invited placement as list_space_members shows it.",
       "group": "Community members",
       "kind": "write",
       "idempotent": false,
@@ -3734,7 +3777,7 @@
     {
       "name": "approve_space_request",
       "title": "Approve space request",
-      "description": "Approve a person's request to join a space. Not when the space is full.",
+      "description": "Approve a person's request to join a space, making them an active member. Not when the space is full. Needs communities:moderate on the community. Returns the placement as list_space_members shows it.",
       "group": "Community members",
       "kind": "write",
       "idempotent": true,
@@ -3763,7 +3806,7 @@
     {
       "name": "decline_space_request",
       "title": "Decline space request",
-      "description": "Decline a person's request to join a space.",
+      "description": "Decline a person's request to join a space. The request is deleted and they can ask again. Needs communities:moderate on the community.",
       "group": "Community members",
       "kind": "write",
       "idempotent": true,
@@ -3792,7 +3835,7 @@
     {
       "name": "remove_space_member",
       "title": "Remove space member",
-      "description": "Remove a person from a space, whether they are a member, asked to join or were invited. Their access to the community stays. Not for a space open to all members.",
+      "description": "Remove a person from a space, whether they are a member, asked to join or were invited. Their access to the community stays. Not for a space open to all members. Needs communities:moderate on the community. Returns the revoked placement as list_space_members shows it.",
       "group": "Community members",
       "kind": "destructive",
       "idempotent": true,

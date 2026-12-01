@@ -3,7 +3,7 @@ export { EntitlementsServiceImpl } from './service.js';
 export { entitlementEvents } from './events.js';
 export { opensSpace, seesSpace } from './rules.js';
 export { entitlementsQueryAccess } from './queries.js';
-export type { EntitlementsQueries, GrantsScope } from './queries.js';
+export type { CommunityPeopleScope, EntitlementsQueries, GrantsScope } from './queries.js';
 export { GRANTS_EXPIRE_JOB, entitlementsJobs, entitlementsRecurringJobs } from './jobs.js';
 export type {
   AccessFacts,
@@ -21,7 +21,6 @@ export type {
   PermissionHolders,
   RevokeGrantInput,
   SpaceAccessRule,
-  SpaceMembersQuery,
   ContentReader,
 } from './ports.js';
 export type {

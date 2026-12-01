@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { createFileUrls } from "@headless-lms/core/assets";
+import { orgRoleSet } from "@headless-lms/core/organizations";
 import { eventAnalyticsSchema } from "@headless-lms/core/schemas";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import { genId } from "@headless-lms/core/shared/id";
@@ -85,6 +86,7 @@ describe.skipIf(!url)("event analytics on Postgres", () => {
     await runMigrations(url!);
     pool = new pg.Pool({ connectionString: url });
     queries = new DrizzleEntitlementsQueries(drizzle(pool), {
+      roles: orgRoleSet(),
       fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
     });
     const owner = genId("user");

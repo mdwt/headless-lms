@@ -2,42 +2,7 @@ import type { ResolvedChannel } from '../../shared/notification-settings.js';
 // reporting/member — read model. Reuses the content domain's Course/Module
 // entities (identical wire shape); adds the enrollment reference the service
 // resolves against the content service.
-import type {
-  DigestSchedule,
-  JsonValue,
-  Permission,
-  Reason,
-  Scope,
-  SubjectRef,
-} from '../../types/index.js';
-
-export interface DirectoryRow {
-  orgUserId: string;
-  displayName: string | null;
-  headline: string | null;
-  bio: string | null;
-  imageAssetId: string | null;
-}
-
-export interface DirectoryQuery {
-  page: number;
-  pageSize: number;
-  search?: string;
-}
-
-export interface DirectoryEntry extends DirectoryRow {
-  imageUrl: string | null;
-  team: boolean;
-  roleName: string | null;
-  opensEverySpace: boolean;
-}
-
-export interface MemberViewer {
-  orgUserId: string;
-  orgRole: { key: string; name: string };
-  permissions: Permission[];
-  orgPermissions: Permission[];
-}
+import type { DigestSchedule, JsonValue, Reason, Scope, SubjectRef } from '../../types/index.js';
 
 export interface NotificationItemView {
   type: SubjectRef['type'];

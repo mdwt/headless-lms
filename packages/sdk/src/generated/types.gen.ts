@@ -91,9 +91,21 @@ export type UpdateOrganizationResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The id of the organization.
+     */
     id: string;
+    /**
+     * The name of the organization.
+     */
     name: string;
+    /**
+     * The slug of the organization: lowercase letters, digits and hyphens, unique.
+     */
     slug: string;
+    /**
+     * When the organization was created.
+     */
     createdAt: string;
   };
 };
@@ -155,15 +167,89 @@ export type CreateOrganizationResponses = {
    * Default Response
    */
   201: {
+    /**
+     * The id of the organization.
+     */
     id: string;
+    /**
+     * The name of the organization.
+     */
     name: string;
+    /**
+     * The slug of the organization: lowercase letters, digits and hyphens, unique.
+     */
     slug: string;
+    /**
+     * When the organization was created.
+     */
     createdAt: string;
   };
 };
 
 export type CreateOrganizationResponse =
   CreateOrganizationResponses[keyof CreateOrganizationResponses];
+
+export type GetOrganizationData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/api/organizations/current";
+};
+
+export type GetOrganizationErrors = {
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type GetOrganizationError = GetOrganizationErrors[keyof GetOrganizationErrors];
+
+export type GetOrganizationResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The id of the organization.
+     */
+    id: string;
+    /**
+     * The name of the organization.
+     */
+    name: string;
+    /**
+     * The slug of the organization: lowercase letters, digits and hyphens, unique.
+     */
+    slug: string;
+    /**
+     * When the organization was created.
+     */
+    createdAt: string;
+  };
+};
+
+export type GetOrganizationResponse = GetOrganizationResponses[keyof GetOrganizationResponses];
 
 export type TransferOwnershipData = {
   body: {
@@ -245,11 +331,31 @@ export type TransferOwnershipResponses = {
 export type ListRolesData = {
   body?: never;
   path?: never;
-  query?: never;
+  query?: {
+    /**
+     * `true` keeps the roles whose every permission the caller holds on the organization or on any content item: the roles the caller can put on an API key. Member, which holds no permission, is always kept.
+     */
+    grantable?: string;
+  };
   url: "/api/organizations/roles";
 };
 
 export type ListRolesErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
   /**
    * Default Response
    */
@@ -4283,7 +4389,7 @@ export type ListCommunitiesResponses = {
        */
       thumbnailUrl: string | null;
       /**
-       * The people an active grant opens the community to, directly or through a bundle
+       * The members of the community, as `listCommunityMembers` counts them: the people an active grant opens the published community to, directly or through a bundle, and the people who hold `communities:read` on it
        */
       memberCount: number;
       /**
@@ -4420,7 +4526,7 @@ export type CreateCommunityResponses = {
      */
     thumbnailUrl: string | null;
     /**
-     * The people an active grant opens the community to, directly or through a bundle
+     * The members of the community, as `listCommunityMembers` counts them: the people an active grant opens the published community to, directly or through a bundle, and the people who hold `communities:read` on it
      */
     memberCount: number;
     /**
@@ -4614,7 +4720,7 @@ export type GetCommunityResponses = {
      */
     thumbnailUrl: string | null;
     /**
-     * The people an active grant opens the community to, directly or through a bundle
+     * The members of the community, as `listCommunityMembers` counts them: the people an active grant opens the published community to, directly or through a bundle, and the people who hold `communities:read` on it
      */
     memberCount: number;
     /**
@@ -4792,7 +4898,7 @@ export type UpdateCommunityResponses = {
      */
     thumbnailUrl: string | null;
     /**
-     * The people an active grant opens the community to, directly or through a bundle
+     * The members of the community, as `listCommunityMembers` counts them: the people an active grant opens the published community to, directly or through a bundle, and the people who hold `communities:read` on it
      */
     memberCount: number;
     /**
@@ -6913,11 +7019,26 @@ export type ListCommunityMembersData = {
   query?: {
     page?: number;
     pageSize?: number;
+    /**
+     * Keeps people whose first name, last name, full name or display name contains this text, ignoring case. For a caller who holds `people:read`, the email is searched too. An invited person matches on the email only.
+     */
     search?: string;
     /**
-     * Only members who can still be placed in this space: no open place in it, and not opening every space.
+     * Sort key, with `-` in front for descending; `name` when absent. `name`: the display name. `firstName`: first name, then last name. `lastName`: last name, then first name. People without the value come last in both directions.
+     */
+    sort?: "name" | "-name" | "firstName" | "-firstName" | "lastName" | "-lastName";
+    /**
+     * `true` keeps the people shown as team in the community. `false` keeps everyone else.
+     */
+    team?: string;
+    /**
+     * The id of a space. Keeps the people who can still be placed in it: they do not open every space, and they have no request, invitation or membership in it. A removed placement does not count.
      */
     notInSpace?: string;
+    /**
+     * Org user ids to leave out. Repeat the parameter or separate the values with commas.
+     */
+    excluding?: string | Array<string>;
   };
   url: "/api/communities/{communityId}/members";
 };
@@ -6981,24 +7102,48 @@ export type ListCommunityMembersResponses = {
    */
   200: {
     rows: Array<{
-      id: string;
+      /**
+       * The org user id: the person in this organization.
+       */
+      orgUserId: string;
+      /**
+       * Null for an invited person and when not set.
+       */
       firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
       lastName: string | null;
       /**
-       * An invited person's email is the one on the organization's own invite.
+       * The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.
        */
-      email: string | null;
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The bio on their profile. Null for an invited person and when not set.
+       */
+      bio: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
       image: string | null;
       /**
-       * Shown as team in the community.
+       * The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.
+       */
+      email: string | null;
+      /**
+       * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
        */
       team: boolean;
       /**
-       * The name of the role that makes them team in the community, or null.
+       * The name of the role that makes them team in the community. Null when not team.
        */
       roleName: string | null;
       /**
-       * Opens every space of the community, so holds no place in its spaces.
+       * Whether the person opens every space of the community, and so holds no place in its spaces: they hold `communities:read` on it, or hold `communities:moderate` on it and an active grant opens it to them.
        */
       opensEverySpace: boolean;
     }>;
@@ -7020,6 +7165,18 @@ export type ListCommunitySpaceMembersData = {
   query?: {
     page?: number;
     pageSize?: number;
+    /**
+     * Keeps placements whose person has a first name, last name, full name or display name that contains this text, ignoring case. For a caller who holds `people:read`, the email is searched too.
+     */
+    search?: string;
+    /**
+     * Sort key, with `-` in front for descending; `createdAt` when absent. `createdAt`: when the placement was made. `updatedAt`: when it last changed. `name`: the display name of the person, people without one last.
+     */
+    sort?: "createdAt" | "-createdAt" | "updatedAt" | "-updatedAt" | "name" | "-name";
+    /**
+     * Keeps placements with this status: `requested`, `invited`, `active` or `revoked`. A caller without `communities:moderate` on the community sees `active` placements only.
+     */
+    status?: "requested" | "invited" | "active" | "revoked";
   };
   url: "/api/communities/{communityId}/spaces/{spaceId}/members";
 };
@@ -7083,19 +7240,79 @@ export type ListCommunitySpaceMembersResponses = {
    */
   200: {
     rows: Array<{
-      orgId: string;
+      /**
+       * The id of the placement: the person's place in the space.
+       */
       id: string;
-      communityId: string;
-      spaceId: string;
+      /**
+       * The org user id: the person in this organization.
+       */
       orgUserId: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The bio on their profile. Null for an invited person and when not set.
+       */
+      bio: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      image: string | null;
+      /**
+       * The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.
+       */
+      email: string | null;
+      /**
+       * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
+       */
+      team: boolean;
+      /**
+       * The name of the role that makes them team in the community. Null when not team.
+       */
+      roleName: string | null;
+      /**
+       * `requested`: the person asked to join and awaits a decision. `invited`: they were invited and have not answered. `active`: they are a member of the space. `revoked`: the placement was removed, declined, refused or left.
+       */
       status: "requested" | "invited" | "active" | "revoked";
+      /**
+       * How the placement was made: `request` by the person asking to join, `invite` by an invitation, `manual` by a moderator placing them.
+       */
       source: "request" | "invite" | "manual";
+      /**
+       * When the placement was made.
+       */
       createdAt: string;
+      /**
+       * When the placement last changed, such as when a request was approved or a member was removed.
+       */
       updatedAt: string;
     }>;
     total: number;
     page: number;
     pageSize: number;
+    /**
+     * Placements per status among those the caller may see and the search matches, whatever `status` is. A caller without `communities:moderate` on the community sees active placements only, so the other three are 0.
+     */
+    counts: {
+      requested: number;
+      invited: number;
+      active: number;
+      revoked: number;
+    };
   };
 };
 
@@ -7180,135 +7397,71 @@ export type AddCommunitySpaceMemberResponses = {
    * Default Response
    */
   201: {
-    orgId: string;
+    /**
+     * The id of the placement: the person's place in the space.
+     */
     id: string;
-    communityId: string;
-    spaceId: string;
+    /**
+     * The org user id: the person in this organization.
+     */
     orgUserId: string;
+    /**
+     * Null for an invited person and when not set.
+     */
+    firstName: string | null;
+    /**
+     * Null for an invited person and when not set.
+     */
+    lastName: string | null;
+    /**
+     * The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.
+     */
+    displayName: string | null;
+    /**
+     * The headline on their profile. Null for an invited person and when not set.
+     */
+    headline: string | null;
+    /**
+     * The bio on their profile. Null for an invited person and when not set.
+     */
+    bio: string | null;
+    /**
+     * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+     */
+    image: string | null;
+    /**
+     * The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.
+     */
+    email: string | null;
+    /**
+     * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
+     */
+    team: boolean;
+    /**
+     * The name of the role that makes them team in the community. Null when not team.
+     */
+    roleName: string | null;
+    /**
+     * `requested`: the person asked to join and awaits a decision. `invited`: they were invited and have not answered. `active`: they are a member of the space. `revoked`: the placement was removed, declined, refused or left.
+     */
     status: "requested" | "invited" | "active" | "revoked";
+    /**
+     * How the placement was made: `request` by the person asking to join, `invite` by an invitation, `manual` by a moderator placing them.
+     */
     source: "request" | "invite" | "manual";
+    /**
+     * When the placement was made.
+     */
     createdAt: string;
+    /**
+     * When the placement last changed, such as when a request was approved or a member was removed.
+     */
     updatedAt: string;
   };
 };
 
 export type AddCommunitySpaceMemberResponse =
   AddCommunitySpaceMemberResponses[keyof AddCommunitySpaceMemberResponses];
-
-export type ListCommunitySpaceRosterData = {
-  body?: never;
-  path: {
-    communityId: string;
-    spaceId: string;
-  };
-  query?: {
-    page?: number;
-    pageSize?: number;
-    search?: string;
-    /**
-     * Only placements with this status.
-     */
-    status?: "requested" | "invited" | "active" | "revoked";
-  };
-  url: "/api/communities/{communityId}/spaces/{spaceId}/roster";
-};
-
-export type ListCommunitySpaceRosterErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListCommunitySpaceRosterError =
-  ListCommunitySpaceRosterErrors[keyof ListCommunitySpaceRosterErrors];
-
-export type ListCommunitySpaceRosterResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    rows: Array<{
-      id: string;
-      firstName: string | null;
-      lastName: string | null;
-      /**
-       * An invited person's email is the one on the organization's own invite.
-       */
-      email: string | null;
-      image: string | null;
-      /**
-       * The id of the person's place in the space.
-       */
-      placementId: string;
-      status: "requested" | "invited" | "active" | "revoked";
-      source: "request" | "invite" | "manual";
-      createdAt: string;
-      /**
-       * When the place last changed, such as when a request was approved.
-       */
-      updatedAt: string;
-    }>;
-    total: number;
-    page: number;
-    pageSize: number;
-    /**
-     * Places per status among those the search matches, whatever `status` is.
-     */
-    counts: {
-      requested: number;
-      invited: number;
-      active: number;
-      revoked: number;
-    };
-  };
-};
-
-export type ListCommunitySpaceRosterResponse =
-  ListCommunitySpaceRosterResponses[keyof ListCommunitySpaceRosterResponses];
 
 export type InviteCommunitySpaceMemberData = {
   body: {
@@ -7388,14 +7541,65 @@ export type InviteCommunitySpaceMemberResponses = {
    * Default Response
    */
   201: {
-    orgId: string;
+    /**
+     * The id of the placement: the person's place in the space.
+     */
     id: string;
-    communityId: string;
-    spaceId: string;
+    /**
+     * The org user id: the person in this organization.
+     */
     orgUserId: string;
+    /**
+     * Null for an invited person and when not set.
+     */
+    firstName: string | null;
+    /**
+     * Null for an invited person and when not set.
+     */
+    lastName: string | null;
+    /**
+     * The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.
+     */
+    displayName: string | null;
+    /**
+     * The headline on their profile. Null for an invited person and when not set.
+     */
+    headline: string | null;
+    /**
+     * The bio on their profile. Null for an invited person and when not set.
+     */
+    bio: string | null;
+    /**
+     * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+     */
+    image: string | null;
+    /**
+     * The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.
+     */
+    email: string | null;
+    /**
+     * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
+     */
+    team: boolean;
+    /**
+     * The name of the role that makes them team in the community. Null when not team.
+     */
+    roleName: string | null;
+    /**
+     * `requested`: the person asked to join and awaits a decision. `invited`: they were invited and have not answered. `active`: they are a member of the space. `revoked`: the placement was removed, declined, refused or left.
+     */
     status: "requested" | "invited" | "active" | "revoked";
+    /**
+     * How the placement was made: `request` by the person asking to join, `invite` by an invitation, `manual` by a moderator placing them.
+     */
     source: "request" | "invite" | "manual";
+    /**
+     * When the placement was made.
+     */
     createdAt: string;
+    /**
+     * When the placement last changed, such as when a request was approved or a member was removed.
+     */
     updatedAt: string;
   };
 };
@@ -7480,14 +7684,65 @@ export type ApproveCommunitySpaceRequestResponses = {
    * Default Response
    */
   200: {
-    orgId: string;
+    /**
+     * The id of the placement: the person's place in the space.
+     */
     id: string;
-    communityId: string;
-    spaceId: string;
+    /**
+     * The org user id: the person in this organization.
+     */
     orgUserId: string;
+    /**
+     * Null for an invited person and when not set.
+     */
+    firstName: string | null;
+    /**
+     * Null for an invited person and when not set.
+     */
+    lastName: string | null;
+    /**
+     * The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.
+     */
+    displayName: string | null;
+    /**
+     * The headline on their profile. Null for an invited person and when not set.
+     */
+    headline: string | null;
+    /**
+     * The bio on their profile. Null for an invited person and when not set.
+     */
+    bio: string | null;
+    /**
+     * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+     */
+    image: string | null;
+    /**
+     * The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.
+     */
+    email: string | null;
+    /**
+     * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
+     */
+    team: boolean;
+    /**
+     * The name of the role that makes them team in the community. Null when not team.
+     */
+    roleName: string | null;
+    /**
+     * `requested`: the person asked to join and awaits a decision. `invited`: they were invited and have not answered. `active`: they are a member of the space. `revoked`: the placement was removed, declined, refused or left.
+     */
     status: "requested" | "invited" | "active" | "revoked";
+    /**
+     * How the placement was made: `request` by the person asking to join, `invite` by an invitation, `manual` by a moderator placing them.
+     */
     source: "request" | "invite" | "manual";
+    /**
+     * When the placement was made.
+     */
     createdAt: string;
+    /**
+     * When the placement last changed, such as when a request was approved or a member was removed.
+     */
     updatedAt: string;
   };
 };
@@ -7571,21 +7826,8 @@ export type DeclineCommunitySpaceRequestResponses = {
   /**
    * Default Response
    */
-  200: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    spaceId: string;
-    orgUserId: string;
-    status: "requested" | "invited" | "active" | "revoked";
-    source: "request" | "invite" | "manual";
-    createdAt: string;
-    updatedAt: string;
-  };
+  204: unknown;
 };
-
-export type DeclineCommunitySpaceRequestResponse =
-  DeclineCommunitySpaceRequestResponses[keyof DeclineCommunitySpaceRequestResponses];
 
 export type RemoveCommunitySpaceMemberData = {
   body?: never;
@@ -7664,20 +7906,508 @@ export type RemoveCommunitySpaceMemberResponses = {
    * Default Response
    */
   200: {
-    orgId: string;
+    /**
+     * The id of the placement: the person's place in the space.
+     */
     id: string;
-    communityId: string;
-    spaceId: string;
+    /**
+     * The org user id: the person in this organization.
+     */
     orgUserId: string;
+    /**
+     * Null for an invited person and when not set.
+     */
+    firstName: string | null;
+    /**
+     * Null for an invited person and when not set.
+     */
+    lastName: string | null;
+    /**
+     * The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.
+     */
+    displayName: string | null;
+    /**
+     * The headline on their profile. Null for an invited person and when not set.
+     */
+    headline: string | null;
+    /**
+     * The bio on their profile. Null for an invited person and when not set.
+     */
+    bio: string | null;
+    /**
+     * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+     */
+    image: string | null;
+    /**
+     * The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.
+     */
+    email: string | null;
+    /**
+     * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
+     */
+    team: boolean;
+    /**
+     * The name of the role that makes them team in the community. Null when not team.
+     */
+    roleName: string | null;
+    /**
+     * `requested`: the person asked to join and awaits a decision. `invited`: they were invited and have not answered. `active`: they are a member of the space. `revoked`: the placement was removed, declined, refused or left.
+     */
     status: "requested" | "invited" | "active" | "revoked";
+    /**
+     * How the placement was made: `request` by the person asking to join, `invite` by an invitation, `manual` by a moderator placing them.
+     */
     source: "request" | "invite" | "manual";
+    /**
+     * When the placement was made.
+     */
     createdAt: string;
+    /**
+     * When the placement last changed, such as when a request was approved or a member was removed.
+     */
     updatedAt: string;
   };
 };
 
 export type RemoveCommunitySpaceMemberResponse =
   RemoveCommunitySpaceMemberResponses[keyof RemoveCommunitySpaceMemberResponses];
+
+export type RequestSpaceMembershipData = {
+  body?: never;
+  path: {
+    communityId: string;
+    spaceId: string;
+  };
+  query?: never;
+  url: "/api/communities/{communityId}/spaces/{spaceId}/requests";
+};
+
+export type RequestSpaceMembershipErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type RequestSpaceMembershipError =
+  RequestSpaceMembershipErrors[keyof RequestSpaceMembershipErrors];
+
+export type RequestSpaceMembershipResponses = {
+  /**
+   * Default Response
+   */
+  201: {
+    /**
+     * The id of the placement: the person's place in the space.
+     */
+    id: string;
+    /**
+     * The org user id: the person in this organization.
+     */
+    orgUserId: string;
+    /**
+     * Null for an invited person and when not set.
+     */
+    firstName: string | null;
+    /**
+     * Null for an invited person and when not set.
+     */
+    lastName: string | null;
+    /**
+     * The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.
+     */
+    displayName: string | null;
+    /**
+     * The headline on their profile. Null for an invited person and when not set.
+     */
+    headline: string | null;
+    /**
+     * The bio on their profile. Null for an invited person and when not set.
+     */
+    bio: string | null;
+    /**
+     * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+     */
+    image: string | null;
+    /**
+     * The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.
+     */
+    email: string | null;
+    /**
+     * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
+     */
+    team: boolean;
+    /**
+     * The name of the role that makes them team in the community. Null when not team.
+     */
+    roleName: string | null;
+    /**
+     * `requested`: the person asked to join and awaits a decision. `invited`: they were invited and have not answered. `active`: they are a member of the space. `revoked`: the placement was removed, declined, refused or left.
+     */
+    status: "requested" | "invited" | "active" | "revoked";
+    /**
+     * How the placement was made: `request` by the person asking to join, `invite` by an invitation, `manual` by a moderator placing them.
+     */
+    source: "request" | "invite" | "manual";
+    /**
+     * When the placement was made.
+     */
+    createdAt: string;
+    /**
+     * When the placement last changed, such as when a request was approved or a member was removed.
+     */
+    updatedAt: string;
+  };
+};
+
+export type RequestSpaceMembershipResponse =
+  RequestSpaceMembershipResponses[keyof RequestSpaceMembershipResponses];
+
+export type AcceptSpaceInviteData = {
+  body?: never;
+  path: {
+    communityId: string;
+    spaceId: string;
+  };
+  query?: never;
+  url: "/api/communities/{communityId}/spaces/{spaceId}/accept";
+};
+
+export type AcceptSpaceInviteErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type AcceptSpaceInviteError = AcceptSpaceInviteErrors[keyof AcceptSpaceInviteErrors];
+
+export type AcceptSpaceInviteResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    /**
+     * The id of the placement: the person's place in the space.
+     */
+    id: string;
+    /**
+     * The org user id: the person in this organization.
+     */
+    orgUserId: string;
+    /**
+     * Null for an invited person and when not set.
+     */
+    firstName: string | null;
+    /**
+     * Null for an invited person and when not set.
+     */
+    lastName: string | null;
+    /**
+     * The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.
+     */
+    displayName: string | null;
+    /**
+     * The headline on their profile. Null for an invited person and when not set.
+     */
+    headline: string | null;
+    /**
+     * The bio on their profile. Null for an invited person and when not set.
+     */
+    bio: string | null;
+    /**
+     * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+     */
+    image: string | null;
+    /**
+     * The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.
+     */
+    email: string | null;
+    /**
+     * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
+     */
+    team: boolean;
+    /**
+     * The name of the role that makes them team in the community. Null when not team.
+     */
+    roleName: string | null;
+    /**
+     * `requested`: the person asked to join and awaits a decision. `invited`: they were invited and have not answered. `active`: they are a member of the space. `revoked`: the placement was removed, declined, refused or left.
+     */
+    status: "requested" | "invited" | "active" | "revoked";
+    /**
+     * How the placement was made: `request` by the person asking to join, `invite` by an invitation, `manual` by a moderator placing them.
+     */
+    source: "request" | "invite" | "manual";
+    /**
+     * When the placement was made.
+     */
+    createdAt: string;
+    /**
+     * When the placement last changed, such as when a request was approved or a member was removed.
+     */
+    updatedAt: string;
+  };
+};
+
+export type AcceptSpaceInviteResponse =
+  AcceptSpaceInviteResponses[keyof AcceptSpaceInviteResponses];
+
+export type RefuseSpaceInviteData = {
+  body?: never;
+  path: {
+    communityId: string;
+    spaceId: string;
+  };
+  query?: never;
+  url: "/api/communities/{communityId}/spaces/{spaceId}/refuse";
+};
+
+export type RefuseSpaceInviteErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type RefuseSpaceInviteError = RefuseSpaceInviteErrors[keyof RefuseSpaceInviteErrors];
+
+export type RefuseSpaceInviteResponses = {
+  /**
+   * Default Response
+   */
+  204: unknown;
+};
+
+export type LeaveSpaceData = {
+  body?: never;
+  path: {
+    communityId: string;
+    spaceId: string;
+  };
+  query?: never;
+  url: "/api/communities/{communityId}/spaces/{spaceId}/departure";
+};
+
+export type LeaveSpaceErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  409: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type LeaveSpaceError = LeaveSpaceErrors[keyof LeaveSpaceErrors];
+
+export type LeaveSpaceResponses = {
+  /**
+   * Default Response
+   */
+  204: unknown;
+};
 
 export type ListDownloadsData = {
   body?: never;
@@ -12062,188 +12792,6 @@ export type RemoveBundleItemResponses = {
 
 export type RemoveBundleItemResponse = RemoveBundleItemResponses[keyof RemoveBundleItemResponses];
 
-export type GetMemberOrgData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: "/api/member/org";
-};
-
-export type GetMemberOrgErrors = {
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type GetMemberOrgError = GetMemberOrgErrors[keyof GetMemberOrgErrors];
-
-export type GetMemberOrgResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    id: string;
-    name: string;
-    slug: string;
-  };
-};
-
-export type GetMemberOrgResponse = GetMemberOrgResponses[keyof GetMemberOrgResponses];
-
-export type GetMemberViewerData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: "/api/member/viewer";
-};
-
-export type GetMemberViewerErrors = {
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type GetMemberViewerError = GetMemberViewerErrors[keyof GetMemberViewerErrors];
-
-export type GetMemberViewerResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgUserId: string;
-    orgRole: {
-      key: string;
-      name: string;
-    };
-    permissions: Array<
-      | "organizations:read"
-      | "organizations:write"
-      | "api_keys:read"
-      | "api_keys:write"
-      | "api_keys:delete"
-      | "notification_categories:read"
-      | "notification_categories:write"
-      | "integrations:read"
-      | "integrations:write"
-      | "integrations:delete"
-      | "analytics:read"
-      | "people:read"
-      | "people:write"
-      | "people:delete"
-      | "roles:read"
-      | "roles:write"
-      | "roles:delete"
-      | "access:read"
-      | "access:write"
-      | "bundles:read"
-      | "bundles:write"
-      | "bundles:delete"
-      | "media:read"
-      | "media:write"
-      | "media:delete"
-      | "courses:read"
-      | "courses:write"
-      | "courses:delete"
-      | "courses:moderate"
-      | "progress:read"
-      | "downloads:read"
-      | "downloads:write"
-      | "downloads:delete"
-      | "communities:read"
-      | "communities:write"
-      | "communities:delete"
-      | "communities:moderate"
-      | "events:read"
-      | "events:write"
-      | "events:delete"
-      | "automations:read"
-      | "automations:write"
-      | "automations:delete"
-    >;
-    orgPermissions: Array<
-      | "organizations:read"
-      | "organizations:write"
-      | "api_keys:read"
-      | "api_keys:write"
-      | "api_keys:delete"
-      | "notification_categories:read"
-      | "notification_categories:write"
-      | "integrations:read"
-      | "integrations:write"
-      | "integrations:delete"
-      | "analytics:read"
-      | "people:read"
-      | "people:write"
-      | "people:delete"
-      | "roles:read"
-      | "roles:write"
-      | "roles:delete"
-      | "access:read"
-      | "access:write"
-      | "bundles:read"
-      | "bundles:write"
-      | "bundles:delete"
-      | "media:read"
-      | "media:write"
-      | "media:delete"
-      | "courses:read"
-      | "courses:write"
-      | "courses:delete"
-      | "courses:moderate"
-      | "progress:read"
-      | "downloads:read"
-      | "downloads:write"
-      | "downloads:delete"
-      | "communities:read"
-      | "communities:write"
-      | "communities:delete"
-      | "communities:moderate"
-      | "events:read"
-      | "events:write"
-      | "events:delete"
-      | "automations:read"
-      | "automations:write"
-      | "automations:delete"
-    >;
-  };
-};
-
-export type GetMemberViewerResponse = GetMemberViewerResponses[keyof GetMemberViewerResponses];
-
 export type GetMemberProfileData = {
   body?: never;
   path?: never;
@@ -12443,469 +12991,6 @@ export type UpdateMemberProfileResponses = {
 
 export type UpdateMemberProfileResponse =
   UpdateMemberProfileResponses[keyof UpdateMemberProfileResponses];
-
-export type GetMemberCommunityDirectoryData = {
-  body?: never;
-  path: {
-    communityId: string;
-  };
-  query?: {
-    page?: number;
-    pageSize?: number;
-    /**
-     * Matches part of a display name
-     */
-    search?: string;
-  };
-  url: "/api/member/communities/{communityId}/directory";
-};
-
-export type GetMemberCommunityDirectoryErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type GetMemberCommunityDirectoryError =
-  GetMemberCommunityDirectoryErrors[keyof GetMemberCommunityDirectoryErrors];
-
-export type GetMemberCommunityDirectoryResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    rows: Array<{
-      orgUserId: string;
-      displayName: string | null;
-      headline: string | null;
-      bio: string | null;
-      imageAssetId: string | null;
-      imageUrl: string | null;
-      /**
-       * Shown as team in this community
-       */
-      team: boolean;
-      /**
-       * The name of the role that makes the person team here; null when not team
-       */
-      roleName: string | null;
-      /**
-       * Opens every space in this community, so holds no place in its spaces
-       */
-      opensEverySpace: boolean;
-    }>;
-    total: number;
-    page: number;
-    pageSize: number;
-  };
-};
-
-export type GetMemberCommunityDirectoryResponse =
-  GetMemberCommunityDirectoryResponses[keyof GetMemberCommunityDirectoryResponses];
-
-export type RequestSpaceMembershipData = {
-  body?: never;
-  path: {
-    communityId: string;
-    spaceId: string;
-  };
-  query?: never;
-  url: "/api/member/communities/{communityId}/spaces/{spaceId}/requests";
-};
-
-export type RequestSpaceMembershipErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type RequestSpaceMembershipError =
-  RequestSpaceMembershipErrors[keyof RequestSpaceMembershipErrors];
-
-export type RequestSpaceMembershipResponses = {
-  /**
-   * Default Response
-   */
-  201: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    spaceId: string;
-    orgUserId: string;
-    status: "requested" | "invited" | "active" | "revoked";
-    source: "request" | "invite" | "manual";
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type RequestSpaceMembershipResponse =
-  RequestSpaceMembershipResponses[keyof RequestSpaceMembershipResponses];
-
-export type AcceptSpaceInviteData = {
-  body?: never;
-  path: {
-    communityId: string;
-    spaceId: string;
-  };
-  query?: never;
-  url: "/api/member/communities/{communityId}/spaces/{spaceId}/accept";
-};
-
-export type AcceptSpaceInviteErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type AcceptSpaceInviteError = AcceptSpaceInviteErrors[keyof AcceptSpaceInviteErrors];
-
-export type AcceptSpaceInviteResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    spaceId: string;
-    orgUserId: string;
-    status: "requested" | "invited" | "active" | "revoked";
-    source: "request" | "invite" | "manual";
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type AcceptSpaceInviteResponse =
-  AcceptSpaceInviteResponses[keyof AcceptSpaceInviteResponses];
-
-export type RefuseSpaceInviteData = {
-  body?: never;
-  path: {
-    communityId: string;
-    spaceId: string;
-  };
-  query?: never;
-  url: "/api/member/communities/{communityId}/spaces/{spaceId}/refuse";
-};
-
-export type RefuseSpaceInviteErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type RefuseSpaceInviteError = RefuseSpaceInviteErrors[keyof RefuseSpaceInviteErrors];
-
-export type RefuseSpaceInviteResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    spaceId: string;
-    orgUserId: string;
-    status: "requested" | "invited" | "active" | "revoked";
-    source: "request" | "invite" | "manual";
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type RefuseSpaceInviteResponse =
-  RefuseSpaceInviteResponses[keyof RefuseSpaceInviteResponses];
-
-export type LeaveSpaceData = {
-  body?: never;
-  path: {
-    communityId: string;
-    spaceId: string;
-  };
-  query?: never;
-  url: "/api/member/communities/{communityId}/spaces/{spaceId}/departure";
-};
-
-export type LeaveSpaceErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type LeaveSpaceError = LeaveSpaceErrors[keyof LeaveSpaceErrors];
-
-export type LeaveSpaceResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    communityId: string;
-    spaceId: string;
-    orgUserId: string;
-    status: "requested" | "invited" | "active" | "revoked";
-    source: "request" | "invite" | "manual";
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type LeaveSpaceResponse = LeaveSpaceResponses[keyof LeaveSpaceResponses];
 
 export type SetSpaceSubscriptionData = {
   body:
@@ -24007,11 +24092,30 @@ export type GetMyPermissionsResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The caller's org user id: the caller as a person in this organization.
+     */
+    orgUserId: string;
+    /**
+     * The caller's org role. Member when no other was given.
+     */
     orgRole: {
+      /**
+       * The role key, such as `member` or `instructor`.
+       */
       key: string;
+      /**
+       * The name the organization uses for the role.
+       */
       name: string;
     };
+    /**
+     * Whether the caller holds the owner role. False for an API key or an app token, whoever made it.
+     */
     isOwner: boolean;
+    /**
+     * The permissions the caller holds on the whole organization, implied ones included. For an API key or an app token, limited to what the key or the token allows.
+     */
     org: Array<
       | "organizations:read"
       | "organizations:write"
@@ -24057,6 +24161,9 @@ export type GetMyPermissionsResponses = {
       | "automations:write"
       | "automations:delete"
     >;
+    /**
+     * The permissions the role the caller holds on one content item gives on that item, implied ones included, keyed by the id of the course, download, community or event. An item the caller holds no role on has no entry, whatever they hold on the whole organization. Empty when the caller holds no role on a content item.
+     */
     content: {
       [key: string]: Array<
         | "organizations:read"
@@ -24393,55 +24500,6 @@ export type CreateApiKeyResponses = {
 };
 
 export type CreateApiKeyResponse = CreateApiKeyResponses[keyof CreateApiKeyResponses];
-
-export type ListApiKeyRolesData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: "/api/access/api-keys/roles";
-};
-
-export type ListApiKeyRolesErrors = {
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListApiKeyRolesError = ListApiKeyRolesErrors[keyof ListApiKeyRolesErrors];
-
-export type ListApiKeyRolesResponses = {
-  /**
-   * Default Response
-   */
-  200: Array<{
-    key: string;
-    name: string;
-    description: string;
-  }>;
-};
-
-export type ListApiKeyRolesResponse = ListApiKeyRolesResponses[keyof ListApiKeyRolesResponses];
 
 export type DeleteApiKeyData = {
   body?: never;
@@ -35291,10 +35349,25 @@ export type GetPlatformOrganizationResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The id of the organization.
+     */
     id: string;
+    /**
+     * The name of the organization.
+     */
     name: string;
+    /**
+     * The slug of the organization: lowercase letters, digits and hyphens, unique.
+     */
     slug: string;
+    /**
+     * When the organization was created.
+     */
     createdAt: string;
+    /**
+     * The key-value pairs stored with the organization when it was created
+     */
     metadata: {
       [key: string]: string;
     };
@@ -35374,10 +35447,25 @@ export type CreatePlatformOrganizationResponses = {
    */
   201: {
     organization: {
+      /**
+       * The id of the organization.
+       */
       id: string;
+      /**
+       * The name of the organization.
+       */
       name: string;
+      /**
+       * The slug of the organization: lowercase letters, digits and hyphens, unique.
+       */
       slug: string;
+      /**
+       * When the organization was created.
+       */
       createdAt: string;
+      /**
+       * The key-value pairs stored with the organization when it was created
+       */
       metadata: {
         [key: string]: string;
       };

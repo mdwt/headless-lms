@@ -149,6 +149,34 @@ export function holdsPermission(
   )`;
 }
 
+export function roleGrantsOnly(
+  defaults: readonly RoleDefinition[],
+  orgId: SQL,
+  roleKey: SQL,
+  held: readonly Permission[],
+): SQL {
+  return sql`not exists (
+    select 1
+    from ${resolvedRole(defaults, orgId, roleKey)} go_role
+    cross join unnest(
+      ${textArray(ALL_PERMISSIONS)},
+      ${textArray(ALL_PERMISSIONS.map((permission) => PERMISSIONS[permission].about))}
+    ) as go_permission(key, about)
+    where go_role.key <> ${MEMBER_ROLE_KEY}
+      and (
+        go_role.key = ${OWNER_ROLE_KEY}
+        or (
+          coalesce(
+            (go_role.chosen ->> go_permission.key)::boolean,
+            go_permission.key = any(go_role.base_permissions)
+          )
+          and ('org' = any(go_role.levels) or go_permission.about = any(go_role.levels))
+        )
+      )
+      and not (go_permission.key = any(${textArray(held)}))
+  )`;
+}
+
 export interface PersonBadgeRecord {
   id: string;
   status: OrgUserStatus;

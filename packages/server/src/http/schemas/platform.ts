@@ -19,7 +19,9 @@ export const CreatePlatformOrganization = z.object({
 });
 
 export const PlatformOrganizationDetails = Organization.extend({
-  metadata: z.record(z.string(), z.string()),
+  metadata: z
+    .record(z.string(), z.string())
+    .describe('The key-value pairs stored with the organization when it was created'),
 });
 
 export const PlatformOrganization = z.object({

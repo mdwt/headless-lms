@@ -3,6 +3,8 @@ import {
   communityAnalyticsSchema,
   communityDetailSchema,
   communityListItemSchema,
+  communityMemberListItemSchema,
+  communityMemberSortSchema,
   communitySortSchema,
   communityStatusSchema,
   createCommunityInputSchema,
@@ -10,14 +12,19 @@ import {
   idSchema,
   setSpaceTopicsInputSchema,
   spaceListItemSchema,
-  spaceMemberSchema,
+  spaceMemberDetailSchema,
+  spaceMemberSortSchema,
+  spaceMemberStatusSchema,
+  spaceMembersPageSchema,
   updateCommunityInputSchema,
   updateSpaceInputSchema,
 } from '@headless-lms/core/schemas';
-import type { CommunityMember as DomainCommunityMember } from '@headless-lms/core/reporting/admin';
-import type { DirectoryEntry as DomainDirectoryEntry } from '@headless-lms/core/reporting/member';
-import type { CommunitiesQuery as DomainCommunitiesQuery } from '@headless-lms/core/types';
-import { ListQuery, OrgUserProfileSchema, PageQuery, paginated, type Matches } from './shared.js';
+import type {
+  CommunitiesQuery as DomainCommunitiesQuery,
+  CommunityMembersQuery as DomainCommunityMembersQuery,
+  SpaceMembersQuery as DomainSpaceMembersQuery,
+} from '@headless-lms/core/types';
+import { ListQuery, PageQuery, manyOf, paginated, type Matches } from './shared.js';
 
 export const CommunityListItem = communityListItemSchema;
 export const CommunityDetail = communityDetailSchema;
@@ -44,8 +51,6 @@ export const CommunitiesPage = paginated(CommunityListItem);
 export const CreateCommunity = createCommunityInputSchema;
 export const UpdateCommunity = updateCommunityInputSchema;
 export const SpaceListItem = spaceListItemSchema;
-export const SpaceMember = spaceMemberSchema;
-export const SpaceMembersPage = paginated(SpaceMember);
 export const CreateSpace = createSpaceInputSchema;
 export const UpdateSpace = updateSpaceInputSchema;
 export const SetSpaceTopics = setSpaceTopicsInputSchema;
@@ -68,79 +73,70 @@ export const SpaceIdParam = z.object({ spaceId: z.string() });
 export const SpaceLinkParam = CommunitySpaceParam.extend({ linkId: z.string() });
 export const SpaceMemberParam = CommunitySpaceParam.extend({ orgUserId: z.string() });
 
-export const CommunityMember = OrgUserProfileSchema.extend({
-  team: z.boolean().describe('Shown as team in the community.'),
-  roleName: z
-    .string()
-    .nullable()
-    .describe('The name of the role that makes them team in the community, or null.'),
-  opensEverySpace: z
-    .boolean()
-    .describe('Opens every space of the community, so holds no place in its spaces.'),
-});
-type _CommunityMemberMatches = Matches<DomainCommunityMember, z.infer<typeof CommunityMember>> &
-  Matches<z.infer<typeof CommunityMember>, DomainCommunityMember>;
+export const CommunityMember = communityMemberListItemSchema;
 export const CommunityMembersQuery = PageQuery.extend({
-  search: z.string().trim().optional(),
-  notInSpace: z
+  search: z
     .string()
+    .trim()
+    .max(200)
     .optional()
     .describe(
-      'Only members who can still be placed in this space: no open place in it, and not opening every space.',
+      'Keeps people whose first name, last name, full name or display name contains this text, ignoring case. For a caller who holds `people:read`, the email is searched too. An invited person matches on the email only.',
+    ),
+  sort: communityMemberSortSchema
+    .optional()
+    .describe(
+      'Sort key, with `-` in front for descending; `name` when absent. `name`: the display name. `firstName`: first name, then last name. `lastName`: last name, then first name. People without the value come last in both directions.',
+    ),
+  team: z
+    .stringbool()
+    .optional()
+    .describe(
+      '`true` keeps the people shown as team in the community. `false` keeps everyone else.',
+    ),
+  notInSpace: idSchema
+    .optional()
+    .describe(
+      'The id of a space. Keeps the people who can still be placed in it: they do not open every space, and they have no request, invitation or membership in it. A removed placement does not count.',
+    ),
+  excluding: manyOf(idSchema, 50)
+    .optional()
+    .describe(
+      'Org user ids to leave out. Repeat the parameter or separate the values with commas.',
     ),
 });
+type _CommunityMembersQueryMatches = Matches<
+  DomainCommunityMembersQuery,
+  z.infer<typeof CommunityMembersQuery>
+>;
 export const CommunityMembersPage = paginated(CommunityMember);
 
-const SpacePlacementStatus = z.enum(['requested', 'invited', 'active', 'revoked']);
-export const SpaceRosterQuery = PageQuery.extend({
-  search: z.string().trim().optional(),
-  status: SpacePlacementStatus.optional().describe('Only placements with this status.'),
-});
-export const SpaceRosterEntry = OrgUserProfileSchema.extend({
-  placementId: z.string().describe("The id of the person's place in the space."),
-  status: SpacePlacementStatus,
-  source: z.enum(['request', 'invite', 'manual']),
-  createdAt: z.string(),
-  updatedAt: z
+export const SpaceMember = spaceMemberDetailSchema;
+export const SpaceMembersQuery = PageQuery.extend({
+  search: z
     .string()
-    .describe('When the place last changed, such as when a request was approved.'),
+    .trim()
+    .max(200)
+    .optional()
+    .describe(
+      'Keeps placements whose person has a first name, last name, full name or display name that contains this text, ignoring case. For a caller who holds `people:read`, the email is searched too.',
+    ),
+  sort: spaceMemberSortSchema
+    .optional()
+    .describe(
+      'Sort key, with `-` in front for descending; `createdAt` when absent. `createdAt`: when the placement was made. `updatedAt`: when it last changed. `name`: the display name of the person, people without one last.',
+    ),
+  status: spaceMemberStatusSchema
+    .optional()
+    .describe(
+      'Keeps placements with this status: `requested`, `invited`, `active` or `revoked`. A caller without `communities:moderate` on the community sees `active` placements only.',
+    ),
 });
-export const SpaceRosterPage = paginated(SpaceRosterEntry).extend({
-  counts: z
-    .object({
-      requested: z.number().int(),
-      invited: z.number().int(),
-      active: z.number().int(),
-      revoked: z.number().int(),
-    })
-    .describe('Places per status among those the search matches, whatever `status` is.'),
-});
-
-export const DirectoryEntry = z.object({
-  orgUserId: z.string(),
-  displayName: z.string().nullable(),
-  headline: z.string().nullable(),
-  bio: z.string().nullable(),
-  imageAssetId: z.string().nullable(),
-  imageUrl: z.string().nullable(),
-  team: z.boolean().describe('Shown as team in this community'),
-  roleName: z
-    .string()
-    .nullable()
-    .describe('The name of the role that makes the person team here; null when not team'),
-  opensEverySpace: z
-    .boolean()
-    .describe('Opens every space in this community, so holds no place in its spaces'),
-});
-type _DirectoryMatches = Matches<
-  Omit<DomainDirectoryEntry, 'userId'>,
-  z.infer<typeof DirectoryEntry>
-> &
-  Matches<z.infer<typeof DirectoryEntry>, Omit<DomainDirectoryEntry, 'userId'>>;
-export const DirectoryQuery = PageQuery.extend({
-  search: z.string().trim().max(100).optional().describe('Matches part of a display name'),
-});
-export const DirectoryPage = paginated(DirectoryEntry);
+type _SpaceMembersQueryMatches = Matches<
+  DomainSpaceMembersQuery,
+  z.infer<typeof SpaceMembersQuery>
+>;
+export const SpaceMembersPage = spaceMembersPageSchema;
 
 export const CommunityAnalytics = communityAnalyticsSchema;
 export type CommunityAnalytics = z.infer<typeof CommunityAnalytics>;

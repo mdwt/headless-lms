@@ -12,7 +12,7 @@ import "server-only";
  * rejected session before handing over to /login.
  */
 import { unstable_rethrow } from "next/navigation";
-import { Content, Organizations, Progress } from "@headless-lms/sdk";
+import { Access, Content, Organizations, Progress } from "@headless-lms/sdk";
 
 import { statusOf } from "./shared";
 import { authHeaders } from "./server-call";
@@ -71,10 +71,10 @@ export const memberApi = {
     );
   },
   async org(): Promise<Org> {
-    return await Organizations.getMemberOrg(await authHeaders());
+    return await Organizations.getOrganization(await authHeaders());
   },
   async viewer(): Promise<Viewer> {
-    return await Organizations.getMemberViewer(await authHeaders());
+    return await Access.getMyPermissions(await authHeaders());
   },
   async getCourse(courseId: string): Promise<Course | null> {
     const headers = await authHeaders();

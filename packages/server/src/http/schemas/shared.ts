@@ -114,15 +114,3 @@ export const UserProfileSchema = z.object({
   image: z.string().nullable(),
 });
 export type UserProfileSchema = z.infer<typeof UserProfileSchema>;
-
-export const OrgUserProfileSchema = z.object({
-  id: z.string(),
-  firstName: z.string().nullable(),
-  lastName: z.string().nullable(),
-  email: z
-    .string()
-    .nullable()
-    .describe("An invited person's email is the one on the organization's own invite."),
-  image: z.string().nullable(),
-});
-export type OrgUserProfileSchema = z.infer<typeof OrgUserProfileSchema>;

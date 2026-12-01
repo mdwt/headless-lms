@@ -27,6 +27,9 @@ export type {
   RoleHolderListItem,
   RoleHoldersQuery,
   RoleDetail,
+  RolesQuery,
+  OrganizationDetail,
+  ViewerPermissions,
 } from './schemas/organizations.js';
 
 export type ContentId = string;

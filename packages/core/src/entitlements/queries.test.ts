@@ -25,11 +25,59 @@ const entries: [string, (actor: Actor) => unknown][] = [
   ['getEventAnalytics', (actor) => entitlementsQueryAccess.getEventAnalytics(actor, 'evn_1')],
 ];
 
+const communityEntries: [string, (actor: Actor) => unknown][] = [
+  [
+    'listCommunityMembers',
+    (actor) => entitlementsQueryAccess.listCommunityMembers(actor, 'cmy_1', page),
+  ],
+  [
+    'listSpaceMembers',
+    (actor) => entitlementsQueryAccess.listSpaceMembers(actor, 'cmy_1', 'spc_1', page),
+  ],
+  [
+    'getSpaceMember',
+    (actor) => entitlementsQueryAccess.getSpaceMember(actor, 'cmy_1', 'spc_1', 'ou_james'),
+  ],
+];
+
 describe('entitlementsQueryAccess', () => {
   it('has an entry for every query', () => {
     expect(Object.keys(entitlementsQueryAccess).sort()).toEqual(
-      entries.map(([name]) => name).sort(),
+      [...entries, ...communityEntries].map(([name]) => name).sort(),
     );
+  });
+
+  describe.each(communityEntries)('%s', (_name, scopeOf) => {
+    it('refuses nobody and leaves membership to the statement', () => {
+      expect(scopeOf(actorWith(who))).toEqual({
+        ...base,
+        reads: { org: false, content: [] },
+        moderates: { org: false, content: [] },
+        people: false,
+      });
+    });
+
+    it('passes where the caller reads and moderates communities, and whether they may see people', () => {
+      const moderator = actorWith({
+        ...who,
+        org: ['people:read'],
+        content: { cmy_1: ['communities:moderate'], cmy_2: ['communities:read'] },
+      });
+      const reader = actorWith({ ...who, org: ['communities:read'] });
+
+      expect(scopeOf(moderator)).toEqual({
+        ...base,
+        reads: { org: false, content: ['cmy_2'] },
+        moderates: { org: false, content: ['cmy_1'] },
+        people: true,
+      });
+      expect(scopeOf(reader)).toEqual({
+        ...base,
+        reads: { org: true, content: [] },
+        moderates: { org: false, content: [] },
+        people: false,
+      });
+    });
   });
 
   it.each(entries)('%s refuses a caller who holds nothing', (_name, scopeOf) => {

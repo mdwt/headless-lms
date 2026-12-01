@@ -9,12 +9,10 @@ import { memberCommunityRoutes } from './community.js';
 import { memberNotificationRoutes } from './notifications.js';
 import { memberNotificationSettingsRoutes } from './notification-settings.js';
 import { memberDeviceRoutes } from './devices.js';
-import { memberOrgRoutes } from './org.js';
 import { memberProfileRoutes } from './profile.js';
 import { memberProgressRoutes } from './progress.js';
 
 export async function memberRoutes(app: FastifyInstance, container: Container): Promise<void> {
-  await memberOrgRoutes(app, container);
   await memberProfileRoutes(app, container);
   await memberCommunityRoutes(app, container);
   await memberProgressRoutes(app, container);

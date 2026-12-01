@@ -33,8 +33,11 @@ export async function platformRoutes(app: FastifyInstance, container: Container)
       const created = await organizations.createPlatformOrganization(req.body);
       return reply.code(201).send({
         organization: {
-          ...created.organization,
-          createdAt: created.organization.createdAt.toISOString(),
+          id: created.organization.id,
+          name: created.organization.name,
+          slug: created.organization.slug,
+          createdAt: created.organization.createdAt,
+          metadata: created.organization.metadata,
         },
         apiKey: created.apiKey,
       });
@@ -55,7 +58,13 @@ export async function platformRoutes(app: FastifyInstance, container: Container)
     },
     handler: async (req) => {
       const org = await organizations.getPlatformOrganization(req.query.slug);
-      return { ...org, createdAt: org.createdAt.toISOString() };
+      return {
+        id: org.id,
+        name: org.name,
+        slug: org.slug,
+        createdAt: org.createdAt,
+        metadata: org.metadata,
+      };
     },
   });
 

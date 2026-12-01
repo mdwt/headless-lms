@@ -45,7 +45,6 @@ import { assetsQuery, toQuery } from "./shared";
 import { authHeaders } from "./server-call";
 import { ApiError } from "./http";
 import type {
-  ApiKeyRole,
   ApiKeySummary,
   Asset,
   ConnectedApp,
@@ -87,7 +86,7 @@ import type {
   QueuePerson,
   Space,
   SpaceMemberStatus,
-  SpaceRosterPage,
+  SpaceMembersPage,
   PersonProgress,
   Webhook,
 } from "./types";
@@ -363,7 +362,10 @@ const reads = {
 
   // roles
   async listRoles(): Promise<OrgRole[]> {
-    return await Roles.listRoles(await authHeaders());
+    return await Roles.listRoles({}, await authHeaders());
+  },
+  async grantableRoles(): Promise<OrgRole[]> {
+    return await Roles.listRoles({ grantable: "true" }, await authHeaders());
   },
   async roleHolders(contentId: string, params: ListParams): Promise<Paginated<RoleHolder>> {
     return await People.listRoleHolders(
@@ -402,12 +404,12 @@ const reads = {
       await authHeaders(),
     );
   },
-  async spaceRoster(
+  async spaceMembers(
     communityId: string,
     spaceId: string,
     query: { status: SpaceMemberStatus; page: number; pageSize: number; search?: string },
-  ): Promise<SpaceRosterPage> {
-    return await Communities.listCommunitySpaceRoster(
+  ): Promise<SpaceMembersPage> {
+    return await Communities.listCommunitySpaceMembers(
       {
         communityId,
         spaceId,
@@ -568,9 +570,6 @@ const reads = {
   },
   async listApiKeys(): Promise<ApiKeySummary[]> {
     return await Access.listApiKeys(await authHeaders());
-  },
-  async listApiKeyRoles(): Promise<ApiKeyRole[]> {
-    return await Access.listApiKeyRoles(await authHeaders());
   },
 };
 

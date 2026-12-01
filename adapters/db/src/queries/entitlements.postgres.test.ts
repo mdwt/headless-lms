@@ -3,6 +3,7 @@ import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { createFileUrls } from "@headless-lms/core/assets";
 import type { GrantsScope } from "@headless-lms/core/entitlements";
+import { orgRoleSet } from "@headless-lms/core/organizations";
 import {
   courseLearnersPageSchema,
   enrollmentPointSchema,
@@ -143,7 +144,7 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
   beforeAll(async () => {
     await runMigrations(url!);
     pool = new pg.Pool({ connectionString: url });
-    queries = new DrizzleEntitlementsQueries(drizzle(pool), { fileUrls });
+    queries = new DrizzleEntitlementsQueries(drizzle(pool), { fileUrls, roles: orgRoleSet() });
     owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
     for (const [id, name] of [

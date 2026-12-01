@@ -60,6 +60,7 @@ const container = {
       resolvedCaller(ORG, { id: 'dom_usr_1' }, { id: 'ou_1', status: 'active' }, actor),
     permissionList: () => permissionList(),
     viewerPermissions: (a: Actor) => ({
+      orgUserId: a.id,
       orgRole: { key: 'instructor', name: 'Instructor' },
       isOwner: a.permissions.isOwner(),
       org: ['courses:read'],
@@ -76,9 +77,6 @@ const container = {
     ]),
     revokeConnectedApp: record('revokeConnectedApp', undefined),
     listApiKeys: record('listApiKeys', [KEY]),
-    listApiKeyRoles: record('listApiKeyRoles', [
-      { key: 'instructor', name: 'Instructor', description: 'Teaches courses' },
-    ]),
     createApiKey: record('createApiKey', { ...KEY, key: 'secret' }),
     deleteApiKey: record('deleteApiKey', undefined),
   },
@@ -127,6 +125,7 @@ describe('access routes', () => {
     const res = await app.inject({ method: 'GET', url: '/api/access/permissions' });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
+      orgUserId: 'ou_1',
       orgRole: { key: 'instructor', name: 'Instructor' },
       isOwner: false,
       org: ['courses:read'],
@@ -156,10 +155,9 @@ describe('access routes', () => {
 
   it('lists, creates and revokes api keys through organizations', async () => {
     expect((await app.inject({ method: 'GET', url: '/api/access/api-keys' })).statusCode).toBe(200);
-    const roles = await app.inject({ method: 'GET', url: '/api/access/api-keys/roles' });
-    expect(roles.json()).toEqual([
-      { key: 'instructor', name: 'Instructor', description: 'Teaches courses' },
-    ]);
+    expect(
+      (await app.inject({ method: 'GET', url: '/api/access/api-keys/roles' })).statusCode,
+    ).toBe(404);
     const created = await app.inject({
       method: 'POST',
       url: '/api/access/api-keys',
@@ -173,7 +171,6 @@ describe('access routes', () => {
     ).toBe(204);
     expect(calls).toEqual([
       ['listApiKeys', actor],
-      ['listApiKeyRoles', actor],
       ['createApiKey', { name: 'CI', role: 'instructor', expiresInDays: 90 }, actor],
       ['deleteApiKey', 'key_1', actor],
     ]);

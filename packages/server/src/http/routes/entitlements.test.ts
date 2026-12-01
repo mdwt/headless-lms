@@ -141,6 +141,15 @@ const port: EntitlementsQueries = {
       { date: '2026-10-02', count: 3 },
     ];
   },
+  listCommunityMembers: async () => {
+    throw new Error('not used');
+  },
+  listSpaceMembers: async () => {
+    throw new Error('not used');
+  },
+  getSpaceMember: async () => {
+    throw new Error('not used');
+  },
   getEventAnalytics: async (eventId, scope) => {
     calls.push(['getEventAnalytics', eventId, scope]);
     if (eventId !== 'evn_1') {

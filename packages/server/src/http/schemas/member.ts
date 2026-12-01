@@ -1,31 +1,12 @@
 // Member resource schemas: the signed-in person's own records.
 import { z } from 'zod';
 import { progressReportItemSchema } from '@headless-lms/core/schemas';
-import { permissionSchema } from '@headless-lms/core/schemas';
 
 export const MemberCourseIdParam = z.object({ courseId: z.string() });
 export type MemberCourseIdParam = z.infer<typeof MemberCourseIdParam>;
 
 export const LearnActivityAssetParams = z.object({ activityId: z.string(), assetId: z.string() });
 export type LearnActivityAssetParams = z.infer<typeof LearnActivityAssetParams>;
-
-/** The portal org's public identity — the student surface themes against it. */
-export const MemberOrg = z.object({
-  id: z.string(),
-  name: z.string(),
-  slug: z.string(),
-});
-export type MemberOrg = z.infer<typeof MemberOrg>;
-
-/** Who the caller is within the session's org. The session cookie identifies
- *  an auth user; the learner surface is keyed on `org_users.id`. */
-export const MemberViewer = z.object({
-  orgUserId: z.string(),
-  orgRole: z.object({ key: z.string(), name: z.string() }),
-  permissions: z.array(permissionSchema),
-  orgPermissions: z.array(permissionSchema),
-});
-export type MemberViewer = z.infer<typeof MemberViewer>;
 
 /** One reported fact — never a decision. `asset` names the subject within the
  *  activity (absent = the activity itself); `completed` is the learner's

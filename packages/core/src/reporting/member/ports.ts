@@ -1,9 +1,4 @@
-import type { Actor } from '../../shared/actor.js';
-import type { Page } from '../../types/index.js';
 import type {
-  DirectoryEntry,
-  DirectoryQuery,
-  MemberViewer,
   NotificationView,
   NotificationsView,
   NotificationUnreadCounts,
@@ -14,13 +9,6 @@ import type { NotificationFilter } from '../../types/index.js';
 import type { MemberActor } from '../../identity/index.js';
 
 export interface MemberReportService {
-  /** Who the caller is in the org, and the permissions they hold. */
-  viewer(actor: Actor): MemberViewer;
-  directory(
-    communityId: string,
-    query: DirectoryQuery,
-    actor: Actor,
-  ): Promise<Page<DirectoryEntry>>;
   notifications(
     filter: NotificationFilter,
     page: { page: number; pageSize: number },
@@ -35,13 +23,4 @@ export interface MemberReportService {
   ): Promise<CommunityNotificationSettingsView>;
   /** The person's notification settings for the org's categories. */
   orgNotificationSettings(actor: MemberActor): Promise<OrgNotificationSettingsView>;
-}
-
-export interface MemberReportRepository {
-  directory(
-    orgId: string,
-    communityId: string,
-    query: DirectoryQuery & { people: string[] },
-    readerIds: string[],
-  ): Promise<Page<string>>;
 }

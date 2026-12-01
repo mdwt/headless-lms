@@ -99,13 +99,17 @@ const port: OrganizationsQueries = {
     calls.push(['listRoleHolders', contentId, query, scope]);
     return { rows: [HOLDER], total: 1, page: query.page, pageSize: query.pageSize };
   },
-  listRoles: async (scope) => {
-    calls.push(['listRoles', scope]);
+  listRoles: async (query, scope) => {
+    calls.push(['listRoles', query, scope]);
     return [HOST];
   },
   getRole: async (key, scope) => {
     calls.push(['getRole', key, scope]);
     return { ...HOST, key };
+  },
+  getOrganization: async (scope) => {
+    calls.push(['getOrganization', scope]);
+    return { id: ORG.id, name: ORG.name, slug: ORG.slug, createdAt: JOINED };
   },
 };
 
@@ -283,8 +287,36 @@ describe('role routes', () => {
     expect(list.json()).toEqual([HOST]);
     expect(one.json()).toEqual(HOST);
     expect(calls).toEqual([
-      ['listRoles', SCOPE],
+      ['listRoles', {}, { ...SCOPE, grantable: null }],
       ['getRole', 'role_host', SCOPE],
+    ]);
+  });
+
+  it('lists the roles a caller with api_keys:write can put on a key, with the grantable filter only', async () => {
+    actor = actorWith({
+      id: orgUser.id,
+      orgId: ORG.id,
+      org: ['api_keys:write'],
+      content: { crs_1: ['courses:write'] },
+    });
+
+    const kept = await app.inject({ method: 'GET', url: `${ROLES}?grantable=true` });
+    const every = await app.inject({ method: 'GET', url: `${ROLES}?grantable=false` });
+    const wrong = await app.inject({ method: 'GET', url: `${ROLES}?grantable=maybe` });
+
+    expect(kept.statusCode).toBe(200);
+    expect(kept.json()).toEqual([HOST]);
+    expect(every.statusCode).toBe(403);
+    expect(wrong.statusCode).toBe(400);
+    expect(calls).toEqual([
+      [
+        'listRoles',
+        { grantable: true },
+        {
+          ...SCOPE,
+          grantable: ['api_keys:read', 'api_keys:write', 'courses:read', 'courses:write'],
+        },
+      ],
     ]);
   });
 
@@ -319,7 +351,27 @@ describe('role routes', () => {
     actor = MEMBER;
 
     expect((await app.inject({ method: 'GET', url: ROLES })).statusCode).toBe(403);
+    expect((await app.inject({ method: 'GET', url: `${ROLES}?grantable=true` })).statusCode).toBe(
+      403,
+    );
     expect((await app.inject({ method: 'GET', url: `${ROLES}/admin` })).statusCode).toBe(403);
     expect(calls).toEqual([]);
+  });
+});
+
+describe('organization route', () => {
+  it('reads the active organization for any member', async () => {
+    actor = MEMBER;
+
+    const res = await app.inject({ method: 'GET', url: '/api/organizations/current' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      id: ORG.id,
+      name: ORG.name,
+      slug: ORG.slug,
+      createdAt: JOINED.toISOString(),
+    });
+    expect(calls).toEqual([['getOrganization', SCOPE]]);
   });
 });

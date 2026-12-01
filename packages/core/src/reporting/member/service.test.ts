@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
 import { MemberReportServiceImpl, type MemberReportServiceParams } from './service.js';
-import type { MemberReportRepository } from './index.js';
 import type { ContentServicePort } from '../../content/index.js';
 import { createFileUrls } from '../../assets/index.js';
 import { actorWith, type OrgUserProfile } from '../../organizations/index.js';
@@ -8,7 +7,6 @@ import { NotFoundError } from '../../shared/errors.js';
 import type { Actor } from '../../shared/actor.js';
 
 const SYSTEM: Actor = actorWith({ id: 'system', orgId: 'o1', owner: true });
-const stu: Actor = actorWith({ id: 'stu_1', orgId: 'o1' });
 const ownerActor: Actor = actorWith({ id: 'ou_owner', orgId: 'o1', owner: true });
 function person(id: string, fields: Partial<OrgUserProfile>): OrgUserProfile {
   return {
@@ -42,29 +40,11 @@ const PERSONS = [
 
 const people: MemberReportServiceParams['people'] = {
   systemActor: () => SYSTEM,
-  holders: async () => [],
-  permissionsOfMany: async (_orgId, ids) =>
-    new Map(ids.map((id) => [id, actorWith({ id, orgId: 'o1' }).permissions])),
   getOrgUserProfilesByIds: async (_orgId, ids) =>
     ids.flatMap((id) => PERSONS.filter((one) => one.id === id)),
-  listOrgUserIds: async (_orgId, query) =>
-    PERSONS.filter((one) => {
-      const needle = query.search?.toLowerCase();
-      const words =
-        one.status === 'active'
-          ? [one.displayName, one.firstName, one.lastName, one.email]
-          : [one.email];
-      return !needle || words.some((word) => word?.toLowerCase().includes(needle));
-    }).map((one) => one.id),
 };
 
 const AT = new Date('2026-01-01T00:00:00.000Z');
-
-function fakeRepo(): MemberReportRepository {
-  return {
-    directory: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
-  };
-}
 
 const fileUrls = createFileUrls((key) => `https://cdn.test/${key}`);
 const readers: Pick<
@@ -160,72 +140,7 @@ function fakeContentService(over: Partial<ContentServicePort> = {}): ContentServ
   } as unknown as ContentServicePort;
 }
 
-// Full-surface MemberReportRepository fake.
-function fakeEntitlementReader(over: Partial<MemberReportRepository> = {}): MemberReportRepository {
-  return {
-    directory: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
-    ...over,
-  };
-}
-
 describe('file URLs', () => {
-  it('adds the signed photo URL to each directory entry', async () => {
-    const svc = new MemberReportServiceImpl({
-      repo: fakeEntitlementReader({
-        directory: async (_orgId, _communityId, query) => ({
-          rows: ['ou_sarah', 'ou_james'],
-          total: 2,
-          page: query.page,
-          pageSize: query.pageSize,
-        }),
-      }),
-      content: fakeContentService({ findCommunity: async () => ({ id: 'cmy_1' }) as never }),
-      fileUrls,
-      people,
-      access: {
-        ...deps.access,
-        isCommunityMember: async () => true,
-        openSpaceIds: async () => [],
-      },
-      ...readers,
-    });
-
-    const entries = await svc.directory(
-      'cmy_1',
-      {
-        page: 1,
-        pageSize: 20,
-      },
-      actorWith({ id: 'ou_sarah', orgId: 'o1' }),
-    );
-
-    expect(entries).toMatchObject({ total: 2, page: 1, pageSize: 20 });
-    expect(entries?.rows.map((e) => [e.orgUserId, e.displayName, e.imageUrl])).toEqual([
-      ['ou_sarah', 'Sarah', fileUrls.publicImage('o1', 'ou_sarah', 'ast_photo')],
-      ['ou_james', 'James Park', null],
-    ]);
-  });
-
-  it('searches the directory on the names people show, never on an email', async () => {
-    const directory = vi.fn(async (_o: string, _c: string, query: { people: string[] }) => ({
-      rows: query.people,
-      total: query.people.length,
-      page: 1,
-      pageSize: 20,
-    }));
-    const svc = new MemberReportServiceImpl({
-      repo: fakeEntitlementReader({ directory }),
-      content: fakeContentService({ findCommunity: async () => ({ id: 'cmy_1' }) as never }),
-      fileUrls,
-      people,
-      access: { ...deps.access, isCommunityMember: async () => true },
-      ...readers,
-    });
-    const page = await svc.directory('cmy_1', { page: 1, pageSize: 20, search: 'EMMA' }, stu);
-    expect(directory.mock.lastCall?.[2]).toEqual({ page: 1, pageSize: 20, people: ['ou_emma'] });
-    expect(page.rows.map((row) => row.displayName)).toEqual(['Emma']);
-  });
-
   it('names what each notification refers to and leaves out what the viewer cannot see', async () => {
     const stored = {
       orgId: 'o1',
@@ -270,7 +185,6 @@ describe('file URLs', () => {
       'space:spc_1': { title: 'Announcements' },
     }));
     const svc = new MemberReportServiceImpl({
-      repo: fakeEntitlementReader(),
       content: fakeContentService(),
       ...deps,
       notifications: { ...deps.notifications, list },
@@ -344,7 +258,6 @@ describe('file URLs', () => {
     };
     const get = vi.fn(async (id: string) => (id === 'ntf_1' ? stored : null));
     const svc = new MemberReportServiceImpl({
-      repo: fakeEntitlementReader(),
       content: fakeContentService(),
       ...deps,
       notifications: { ...deps.notifications, get },
@@ -382,7 +295,6 @@ describe('file URLs', () => {
     }));
     const openCommunityIds = vi.fn(async () => ['cmy_1', 'cmy_2']);
     const svc = new MemberReportServiceImpl({
-      repo: fakeEntitlementReader(),
       content: fakeContentService(),
       ...deps,
       access: { ...deps.access, openCommunityIds },
@@ -399,82 +311,5 @@ describe('file URLs', () => {
     });
     expect(openCommunityIds).toHaveBeenCalledWith(owner);
     expect(unreadCounts).toHaveBeenCalledWith(['cmy_1', 'cmy_2'], owner);
-  });
-});
-
-describe('a learner with a grant', () => {
-  it('refuses the directory of a community to someone who is not a member', async () => {
-    const svc = new MemberReportServiceImpl({
-      repo: fakeRepo(),
-      content: fakeContentService({ findCommunity: async () => ({ id: 'cmy_1' }) as never }),
-      ...deps,
-    });
-    await expect(svc.directory('cmy_1', { page: 1, pageSize: 20 }, stu)).rejects.toThrow(
-      NotFoundError,
-    );
-  });
-});
-
-describe('directory and viewer', () => {
-  it('marks team and who opens every space, resolved on the community', async () => {
-    const directory = vi.fn(async () => ({
-      rows: ['ou_emma', 'ou_oliver'],
-      total: 2,
-      page: 1,
-      pageSize: 20,
-    }));
-    const holders = vi.fn(async () => ['ou_sarah']);
-    const svc = new MemberReportServiceImpl({
-      repo: { ...fakeRepo(), directory },
-      content: fakeContentService({ findCommunity: async () => ({ id: 'cmy_1' }) as never }),
-      ...deps,
-      access: { ...deps.access, isCommunityMember: async () => true },
-      people: {
-        ...people,
-        holders,
-        permissionsOfMany: async (_o, ids) =>
-          new Map(
-            ids.map((id) => [
-              id,
-              (id === 'ou_emma'
-                ? actorWith({
-                    id,
-                    orgId: 'o1',
-                    content: { cmy_1: ['communities:moderate'] },
-                    contentRoles: { cmy_1: { key: 'moderator', name: 'Moderator', team: true } },
-                  })
-                : actorWith({ id, orgId: 'o1' })
-              ).permissions,
-            ]),
-          ),
-      },
-    });
-    const page = await svc.directory('cmy_1', { page: 1, pageSize: 20 }, stu);
-    expect(holders).toHaveBeenCalledWith('o1', 'communities:read', 'cmy_1');
-    expect(directory).toHaveBeenCalledWith(
-      'o1',
-      'cmy_1',
-      { page: 1, pageSize: 20, people: PERSONS.map((one) => one.id) },
-      ['ou_sarah'],
-    );
-    expect(page?.rows.map((r) => [r.orgUserId, r.team, r.roleName, r.opensEverySpace])).toEqual([
-      ['ou_emma', true, 'Moderator', true],
-      ['ou_oliver', false, null, false],
-    ]);
-  });
-
-  it("names the viewer's org role and the permissions they hold", () => {
-    const svc = new MemberReportServiceImpl({
-      repo: fakeRepo(),
-      content: fakeContentService(),
-      ...deps,
-    });
-    const james = actorWith({ id: 'ou_james', orgId: 'o1', content: { c1: ['courses:write'] } });
-    expect(svc.viewer(james)).toEqual({
-      orgUserId: 'ou_james',
-      orgRole: { key: 'member', name: 'Member' },
-      permissions: ['courses:read', 'courses:write'],
-      orgPermissions: [],
-    });
   });
 });

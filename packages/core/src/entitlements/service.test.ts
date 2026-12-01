@@ -4,7 +4,6 @@ import type {
   EntitlementsRepository,
   EntitlementsUnitOfWork,
   PermissionHolders,
-  SpaceMembersQuery,
   ContentReader,
 } from './ports.js';
 import type { Entitlement, SpaceMember } from './model.js';
@@ -138,7 +137,6 @@ function fakeRepo(
     accessAmong: vi.fn(accessAmong),
     findSpaceMember,
     lockSpaceMember: findSpaceMember,
-    listSpaceMembers: vi.fn().mockResolvedValue({ rows: [], total: 0, page: 1, pageSize: 20 }),
     insertSpaceMember: vi.fn(async (_orgId, input) => ({ ...MEMBER, ...input })),
     updateSpaceMemberStatus: vi.fn(async (_orgId, id, status) => ({ ...MEMBER, id, status })),
     deleteSpaceMember: vi.fn().mockResolvedValue(undefined),
@@ -608,43 +606,6 @@ describe('community access', () => {
 });
 
 describe('space members', () => {
-  it('shows a member only the active rows and shows staff and moderators every status', async () => {
-    const rows: SpaceMember[] = [
-      MEMBER,
-      { ...MEMBER, id: 'spm_2', status: 'invited' },
-      { ...MEMBER, id: 'spm_3', status: 'active' },
-      { ...MEMBER, id: 'spm_4', status: 'revoked' },
-    ];
-    const listSpaceMembers = vi.fn(
-      async (_orgId: string, _spaceId: string, query: SpaceMembersQuery) => {
-        const kept = rows.filter((row) => !query.statuses || query.statuses.includes(row.status));
-        return { rows: kept, total: kept.length, page: query.page, pageSize: query.pageSize };
-      },
-    );
-    const repo = fakeRepo({ listSpaceMembers });
-    const content = fakeContent({
-      lookupSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'all_members' }),
-    });
-    const { svc } = build(repo, content);
-    const page = { page: 1, pageSize: 20 };
-    const own = await svc.listSpaceMembers('cmy_1', 'spc_1', page, student);
-    expect(own.rows).toEqual([expect.objectContaining({ id: 'spm_3', status: 'active' })]);
-    expect(own.total).toBe(1);
-    expect(listSpaceMembers).toHaveBeenLastCalledWith('org-1', 'spc_1', {
-      ...page,
-      excluding: ['ou_owner', 'ou_mod'],
-      statuses: ['active'],
-    });
-    await expect(svc.listSpaceMembers('cmy_1', 'spc_1', page, moderator)).resolves.toMatchObject({
-      rows,
-      total: 4,
-    });
-    await expect(svc.listSpaceMembers('cmy_1', 'spc_1', page, owner)).resolves.toMatchObject({
-      rows,
-      total: 4,
-    });
-  });
-
   it('rejects a space that belongs to another community', async () => {
     const { svc, repo } = build();
     await expect(svc.requestJoin('cmy_other', 'spc_1', student)).rejects.toBeInstanceOf(
@@ -720,7 +681,6 @@ describe('space members', () => {
       service.refuse('cmy_1', 'spc_1', student),
       service.leave('cmy_1', 'spc_1', student),
       service.invite('cmy_1', 'spc_1', 'ou_other', student),
-      service.listSpaceMembers('cmy_1', 'spc_1', { page: 1, pageSize: 20 }, student),
     ];
     const messages = async (service: typeof svc) =>
       Promise.all(
@@ -1173,15 +1133,6 @@ describe('open spaces', () => {
     });
     const { svc } = build(repo, fakeContent({ lookupSpace: vi.fn().mockResolvedValue(open) }));
     await expect(svc.canOpenSpace('spc_1', student)).resolves.toBe(true);
-  });
-
-  it('loads the space once when listing its members', async () => {
-    const content = fakeContent({
-      lookupSpace: vi.fn().mockResolvedValue({ ...SPACE, accessRule: 'all_members' }),
-    });
-    const { svc } = build(fakeRepo(), content);
-    await svc.listSpaceMembers('cmy_1', 'spc_1', { page: 1, pageSize: 20 }, student);
-    expect(content.lookupSpace).toHaveBeenCalledTimes(1);
   });
 });
 

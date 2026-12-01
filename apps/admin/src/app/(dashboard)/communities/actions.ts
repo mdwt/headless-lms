@@ -213,7 +213,7 @@ export async function searchSpaceCandidatesAction(
     { communityId, page: 1, pageSize: 20, search: search || undefined, notInSpace: spaceId },
     await authHeaders(),
   );
-  return page.rows.map((m) => ({ id: m.id, ...personLines(m, "Member") }));
+  return page.rows.map((m) => ({ id: m.orgUserId, ...personLines(m, "Member") }));
 }
 
 export async function moveSpaceMemberAction(

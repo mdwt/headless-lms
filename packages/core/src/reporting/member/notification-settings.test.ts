@@ -54,9 +54,6 @@ function build(options: {
 }) {
   const asked: unknown[][] = [];
   const svc = new MemberReportServiceImpl({
-    repo: {
-      directory: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
-    },
     content: {
       listSpaces: async () => SPACES,
       findCommunity: async () => ({ settings: { digest: options.digest ?? null } }),
@@ -70,10 +67,7 @@ function build(options: {
     },
     people: {
       systemActor: (orgId) => actorWith({ id: 'system', orgId, owner: true }),
-      holders: async () => [],
-      permissionsOfMany: async () => new Map(),
       getOrgUserProfilesByIds: async () => [],
-      listOrgUserIds: async () => [],
     },
     notifications: {
       list: async () => ({ items: [], total: 0, unreadCount: 0 }),

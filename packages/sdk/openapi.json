@@ -109,16 +109,22 @@
                   "type": "object",
                   "properties": {
                     "id": {
-                      "type": "string"
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The id of the organization."
                     },
                     "name": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The name of the organization."
                     },
                     "slug": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The slug of the organization: lowercase letters, digits and hyphens, unique."
                     },
                     "createdAt": {
-                      "type": "string"
+                      "description": "When the organization was created.",
+                      "type": "string",
+                      "format": "date-time"
                     }
                   },
                   "required": [
@@ -272,16 +278,22 @@
                   "type": "object",
                   "properties": {
                     "id": {
-                      "type": "string"
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The id of the organization."
                     },
                     "name": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The name of the organization."
                     },
                     "slug": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The slug of the organization: lowercase letters, digits and hyphens, unique."
                     },
                     "createdAt": {
-                      "type": "string"
+                      "description": "When the organization was created.",
+                      "type": "string",
+                      "format": "date-time"
                     }
                   },
                   "required": [
@@ -391,6 +403,130 @@
             }
           },
           "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organizations/current": {
+      "get": {
+        "operationId": "getOrganization",
+        "summary": "Read the active organization",
+        "tags": [
+          "Organizations"
+        ],
+        "description": "For any active member of the organization, an API key or an app token included; 403 for a caller who is not one. Returns the organization the request acts in: its id, name, slug and when it was created.",
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The id of the organization."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "The name of the organization."
+                    },
+                    "slug": {
+                      "type": "string",
+                      "description": "The slug of the organization: lowercase letters, digits and hyphens, unique."
+                    },
+                    "createdAt": {
+                      "description": "When the organization was created.",
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "slug",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -666,7 +802,18 @@
         "tags": [
           "Roles"
         ],
-        "description": "Requires `roles:read`; 403 without it. Returns every role of the organization, not paged: the deployment's roles in their order, then the roles the organization added, oldest first. Each role is resolved with the organization's changes to its name, description, levels, team flag and permissions, and carries `holders`, the number of people who hold it as their org role, on their pending invite or on a content item, each counted once.",
+        "description": "Requires `roles:read`; 403 without it. With `grantable=true`, `api_keys:write` is enough instead: the list then keeps the roles whose every permission the caller holds on the organization or on any content item, the roles the caller can put on an API key. Returns the roles of the organization, not paged: the deployment's roles in their order, then the roles the organization added, oldest first. Each role is resolved with the organization's changes to its name, description, levels, team flag and permissions, and carries `holders`, the number of people who hold it as their org role, on their pending invite or on a content item, each counted once.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "grantable",
+            "required": false,
+            "description": "`true` keeps the roles whose every permission the caller holds on the organization or on any content item: the roles the caller can put on an API key. Member, which holds no permission, is always kept."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Default Response",
@@ -810,6 +957,51 @@
                     ],
                     "additionalProperties": false
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -9963,7 +10155,7 @@
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 9007199254740991,
-                            "description": "The people an active grant opens the community to, directly or through a bundle"
+                            "description": "The members of the community, as `listCommunityMembers` counts them: the people an active grant opens the published community to, directly or through a bundle, and the people who hold `communities:read` on it"
                           },
                           "spaceCount": {
                             "type": "integer",
@@ -10324,7 +10516,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "The people an active grant opens the community to, directly or through a bundle"
+                      "description": "The members of the community, as `listCommunityMembers` counts them: the people an active grant opens the published community to, directly or through a bundle, and the people who hold `communities:read` on it"
                     },
                     "spaceCount": {
                       "type": "integer",
@@ -10670,7 +10862,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "The people an active grant opens the community to, directly or through a bundle"
+                      "description": "The members of the community, as `listCommunityMembers` counts them: the people an active grant opens the published community to, directly or through a bundle, and the people who hold `communities:read` on it"
                     },
                     "spaceCount": {
                       "type": "integer",
@@ -11118,7 +11310,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "The people an active grant opens the community to, directly or through a bundle"
+                      "description": "The members of the community, as `listCommunityMembers` counts them: the people an active grant opens the published community to, directly or through a bundle, and the people who hold `communities:read` on it"
                     },
                     "spaceCount": {
                       "type": "integer",
@@ -17421,11 +17613,11 @@
     "/api/communities/{communityId}/members": {
       "get": {
         "operationId": "listCommunityMembers",
-        "summary": "List the people who hold a community",
+        "summary": "List the members of a community",
         "tags": [
           "Communities"
         ],
-        "description": "Requires `access:read`. Everyone with active access to the community, granted directly or through a bundle, paged and searched by name or email.",
+        "description": "For a caller who holds `communities:read` or `communities:moderate` on the community, or is a member of it; anyone else gets 404, as for a community that does not exist. A member is a person an active grant opens the published community to, directly or through a bundle, or who holds `communities:read` on it. Each row is one person with their name, display name, headline, bio and photo, whether they are shown as team in the community and under which role name, and whether they open every space. `email` is filled for a caller who holds `people:read` and null for everyone else. An invited person is listed without their profile. Filters: `search`, `team`, `notInSpace` and `excluding`. Sorted by `sort`, by display name when absent, and paged.",
         "parameters": [
           {
             "schema": {
@@ -17451,20 +17643,71 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 200
             },
             "in": "query",
             "name": "search",
-            "required": false
+            "required": false,
+            "description": "Keeps people whose first name, last name, full name or display name contains this text, ignoring case. For a caller who holds `people:read`, the email is searched too. An invited person matches on the email only."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "-name",
+                "firstName",
+                "-firstName",
+                "lastName",
+                "-lastName"
+              ]
+            },
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "description": "Sort key, with `-` in front for descending; `name` when absent. `name`: the display name. `firstName`: first name, then last name. `lastName`: last name, then first name. People without the value come last in both directions."
           },
           {
             "schema": {
               "type": "string"
             },
             "in": "query",
+            "name": "team",
+            "required": false,
+            "description": "`true` keeps the people shown as team in the community. `false` keeps everyone else."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "query",
             "name": "notInSpace",
             "required": false,
-            "description": "Only members who can still be placed in this space: no open place in it, and not opening every space."
+            "description": "The id of a space. Keeps the people who can still be placed in it: they do not open every space, and they have no request, invitation or membership in it. A removed placement does not count."
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              ]
+            },
+            "in": "query",
+            "name": "excluding",
+            "required": false,
+            "description": "Org user ids to leave out. Repeat the parameter or separate the values with commas."
           },
           {
             "schema": {
@@ -17488,46 +17731,69 @@
                       "items": {
                         "type": "object",
                         "properties": {
-                          "id": {
-                            "type": "string"
+                          "orgUserId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The org user id: the person in this organization."
                           },
                           "firstName": {
                             "nullable": true,
+                            "description": "Null for an invited person and when not set.",
                             "type": "string"
                           },
                           "lastName": {
                             "nullable": true,
+                            "description": "Null for an invited person and when not set.",
                             "type": "string"
                           },
-                          "email": {
+                          "displayName": {
                             "nullable": true,
-                            "description": "An invited person's email is the one on the organization's own invite.",
+                            "description": "The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.",
+                            "type": "string"
+                          },
+                          "headline": {
+                            "nullable": true,
+                            "description": "The headline on their profile. Null for an invited person and when not set.",
+                            "type": "string"
+                          },
+                          "bio": {
+                            "nullable": true,
+                            "description": "The bio on their profile. Null for an invited person and when not set.",
                             "type": "string"
                           },
                           "image": {
                             "nullable": true,
+                            "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                            "type": "string"
+                          },
+                          "email": {
+                            "nullable": true,
+                            "description": "The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
                             "type": "string"
                           },
                           "team": {
                             "type": "boolean",
-                            "description": "Shown as team in the community."
+                            "description": "Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role."
                           },
                           "roleName": {
                             "nullable": true,
-                            "description": "The name of the role that makes them team in the community, or null.",
+                            "description": "The name of the role that makes them team in the community. Null when not team.",
                             "type": "string"
                           },
                           "opensEverySpace": {
                             "type": "boolean",
-                            "description": "Opens every space of the community, so holds no place in its spaces."
+                            "description": "Whether the person opens every space of the community, and so holds no place in its spaces: they hold `communities:read` on it, or hold `communities:moderate` on it and an active grant opens it to them."
                           }
                         },
                         "required": [
-                          "id",
+                          "orgUserId",
                           "firstName",
                           "lastName",
-                          "email",
+                          "displayName",
+                          "headline",
+                          "bio",
                           "image",
+                          "email",
                           "team",
                           "roleName",
                           "opensEverySpace"
@@ -17717,7 +17983,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "For a person who can open the space. Its members; a holder of `communities:moderate` on the community also sees its open requests to join and open invitations. People who open every space of the community through their role are not listed. 404 when you cannot open the space.",
+        "description": "For a caller who can open the space or holds `communities:moderate` on its community; anyone else gets 404, as for a space the community does not have. Each row is one placement with its status, source and dates, and the person joined in: name, display name, headline, bio, photo, and whether they are shown as team and under which role name. A caller with `communities:moderate` sees every placement, removed ones included; any other caller sees `active` placements only. `email` is filled for a caller who holds `people:read` and null for everyone else. People who open every space of the community are not listed. `counts` gives the placements per status among those the caller may see and `search` matches, whatever `status` is. Filters: `status` and `search`. Sorted by `sort`, oldest placement first when absent, and paged.",
         "parameters": [
           {
             "schema": {
@@ -17740,6 +18006,48 @@
             "in": "query",
             "name": "pageSize",
             "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "description": "Keeps placements whose person has a first name, last name, full name or display name that contains this text, ignoring case. For a caller who holds `people:read`, the email is searched too."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "createdAt",
+                "-createdAt",
+                "updatedAt",
+                "-updatedAt",
+                "name",
+                "-name"
+              ]
+            },
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "description": "Sort key, with `-` in front for descending; `createdAt` when absent. `createdAt`: when the placement was made. `updatedAt`: when it last changed. `name`: the display name of the person, people without one last."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "requested",
+                "invited",
+                "active",
+                "revoked"
+              ]
+            },
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "description": "Keeps placements with this status: `requested`, `invited`, `active` or `revoked`. A caller without `communities:moderate` on the community sees `active` placements only."
           },
           {
             "schema": {
@@ -17771,25 +18079,59 @@
                       "items": {
                         "type": "object",
                         "properties": {
-                          "orgId": {
-                            "type": "string",
-                            "minLength": 1
-                          },
                           "id": {
                             "type": "string",
-                            "minLength": 1
-                          },
-                          "communityId": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "spaceId": {
-                            "type": "string",
-                            "minLength": 1
+                            "minLength": 1,
+                            "description": "The id of the placement: the person's place in the space."
                           },
                           "orgUserId": {
                             "type": "string",
-                            "minLength": 1
+                            "minLength": 1,
+                            "description": "The org user id: the person in this organization."
+                          },
+                          "firstName": {
+                            "nullable": true,
+                            "description": "Null for an invited person and when not set.",
+                            "type": "string"
+                          },
+                          "lastName": {
+                            "nullable": true,
+                            "description": "Null for an invited person and when not set.",
+                            "type": "string"
+                          },
+                          "displayName": {
+                            "nullable": true,
+                            "description": "The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.",
+                            "type": "string"
+                          },
+                          "headline": {
+                            "nullable": true,
+                            "description": "The headline on their profile. Null for an invited person and when not set.",
+                            "type": "string"
+                          },
+                          "bio": {
+                            "nullable": true,
+                            "description": "The bio on their profile. Null for an invited person and when not set.",
+                            "type": "string"
+                          },
+                          "image": {
+                            "nullable": true,
+                            "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                            "type": "string"
+                          },
+                          "email": {
+                            "nullable": true,
+                            "description": "The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
+                            "type": "string"
+                          },
+                          "team": {
+                            "type": "boolean",
+                            "description": "Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role."
+                          },
+                          "roleName": {
+                            "nullable": true,
+                            "description": "The name of the role that makes them team in the community. Null when not team.",
+                            "type": "string"
                           },
                           "status": {
                             "type": "string",
@@ -17798,7 +18140,8 @@
                               "invited",
                               "active",
                               "revoked"
-                            ]
+                            ],
+                            "description": "`requested`: the person asked to join and awaits a decision. `invited`: they were invited and have not answered. `active`: they are a member of the space. `revoked`: the placement was removed, declined, refused or left."
                           },
                           "source": {
                             "type": "string",
@@ -17806,23 +18149,32 @@
                               "request",
                               "invite",
                               "manual"
-                            ]
+                            ],
+                            "description": "How the placement was made: `request` by the person asking to join, `invite` by an invitation, `manual` by a moderator placing them."
                           },
                           "createdAt": {
+                            "description": "When the placement was made.",
                             "type": "string",
                             "format": "date-time"
                           },
                           "updatedAt": {
+                            "description": "When the placement last changed, such as when a request was approved or a member was removed.",
                             "type": "string",
                             "format": "date-time"
                           }
                         },
                         "required": [
-                          "orgId",
                           "id",
-                          "communityId",
-                          "spaceId",
                           "orgUserId",
+                          "firstName",
+                          "lastName",
+                          "displayName",
+                          "headline",
+                          "bio",
+                          "image",
+                          "email",
+                          "team",
+                          "roleName",
                           "status",
                           "source",
                           "createdAt",
@@ -17845,13 +18197,47 @@
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "counts": {
+                      "type": "object",
+                      "properties": {
+                        "requested": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "invited": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "active": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "revoked": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "requested",
+                        "invited",
+                        "active",
+                        "revoked"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Placements per status among those the caller may see and the search matches, whatever `status` is. A caller without `communities:moderate` on the community sees active placements only, so the other three are 0."
                     }
                   },
                   "required": [
                     "rows",
                     "total",
                     "page",
-                    "pageSize"
+                    "pageSize",
+                    "counts"
                   ],
                   "additionalProperties": false
                 }
@@ -18011,7 +18397,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "Requires `communities:moderate`. Places a member of the community straight into the space, with no request or invitation. 409 when the space is open to all members, the person is already placed, or the space is full.",
+        "description": "Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Places a member of the community straight into the space as an `active` member, with no request or invitation, and emits `entitlement.space_member.created`. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when the community has no such space. 409 when the space is open to all members, the person already has a place in it, or the space is full.",
         "requestBody": {
           "required": true,
           "content": {
@@ -18058,25 +18444,59 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "orgId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
                     "id": {
                       "type": "string",
-                      "minLength": 1
-                    },
-                    "communityId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "spaceId": {
-                      "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The id of the placement: the person's place in the space."
                     },
                     "orgUserId": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The org user id: the person in this organization."
+                    },
+                    "firstName": {
+                      "nullable": true,
+                      "description": "Null for an invited person and when not set.",
+                      "type": "string"
+                    },
+                    "lastName": {
+                      "nullable": true,
+                      "description": "Null for an invited person and when not set.",
+                      "type": "string"
+                    },
+                    "displayName": {
+                      "nullable": true,
+                      "description": "The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.",
+                      "type": "string"
+                    },
+                    "headline": {
+                      "nullable": true,
+                      "description": "The headline on their profile. Null for an invited person and when not set.",
+                      "type": "string"
+                    },
+                    "bio": {
+                      "nullable": true,
+                      "description": "The bio on their profile. Null for an invited person and when not set.",
+                      "type": "string"
+                    },
+                    "image": {
+                      "nullable": true,
+                      "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                      "type": "string"
+                    },
+                    "email": {
+                      "nullable": true,
+                      "description": "The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
+                      "type": "string"
+                    },
+                    "team": {
+                      "type": "boolean",
+                      "description": "Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role."
+                    },
+                    "roleName": {
+                      "nullable": true,
+                      "description": "The name of the role that makes them team in the community. Null when not team.",
+                      "type": "string"
                     },
                     "status": {
                       "type": "string",
@@ -18085,7 +18505,8 @@
                         "invited",
                         "active",
                         "revoked"
-                      ]
+                      ],
+                      "description": "`requested`: the person asked to join and awaits a decision. `invited`: they were invited and have not answered. `active`: they are a member of the space. `revoked`: the placement was removed, declined, refused or left."
                     },
                     "source": {
                       "type": "string",
@@ -18093,23 +18514,32 @@
                         "request",
                         "invite",
                         "manual"
-                      ]
+                      ],
+                      "description": "How the placement was made: `request` by the person asking to join, `invite` by an invitation, `manual` by a moderator placing them."
                     },
                     "createdAt": {
+                      "description": "When the placement was made.",
                       "type": "string",
                       "format": "date-time"
                     },
                     "updatedAt": {
+                      "description": "When the placement last changed, such as when a request was approved or a member was removed.",
                       "type": "string",
                       "format": "date-time"
                     }
                   },
                   "required": [
-                    "orgId",
                     "id",
-                    "communityId",
-                    "spaceId",
                     "orgUserId",
+                    "firstName",
+                    "lastName",
+                    "displayName",
+                    "headline",
+                    "bio",
+                    "image",
+                    "email",
+                    "team",
+                    "roleName",
                     "status",
                     "source",
                     "createdAt",
@@ -18293,363 +18723,6 @@
         }
       }
     },
-    "/api/communities/{communityId}/spaces/{spaceId}/roster": {
-      "get": {
-        "operationId": "listCommunitySpaceRoster",
-        "summary": "List a space's members, requests and invitations with their people",
-        "tags": [
-          "Communities"
-        ],
-        "description": "Requires `communities:moderate` on the community. Every place in the space with the person's name, email and photo, paged in the order they were created, searched by name or email and filtered by status. People who open every space of the community through their role are not listed. 404 when the community has no such space.",
-        "parameters": [
-          {
-            "schema": {
-              "default": 1,
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "in": "query",
-            "name": "page",
-            "required": false
-          },
-          {
-            "schema": {
-              "default": 20,
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100
-            },
-            "in": "query",
-            "name": "pageSize",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "query",
-            "name": "search",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "requested",
-                "invited",
-                "active",
-                "revoked"
-              ]
-            },
-            "in": "query",
-            "name": "status",
-            "required": false,
-            "description": "Only placements with this status."
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "spaceId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "rows": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "firstName": {
-                            "nullable": true,
-                            "type": "string"
-                          },
-                          "lastName": {
-                            "nullable": true,
-                            "type": "string"
-                          },
-                          "email": {
-                            "nullable": true,
-                            "description": "An invited person's email is the one on the organization's own invite.",
-                            "type": "string"
-                          },
-                          "image": {
-                            "nullable": true,
-                            "type": "string"
-                          },
-                          "placementId": {
-                            "type": "string",
-                            "description": "The id of the person's place in the space."
-                          },
-                          "status": {
-                            "type": "string",
-                            "enum": [
-                              "requested",
-                              "invited",
-                              "active",
-                              "revoked"
-                            ]
-                          },
-                          "source": {
-                            "type": "string",
-                            "enum": [
-                              "request",
-                              "invite",
-                              "manual"
-                            ]
-                          },
-                          "createdAt": {
-                            "type": "string"
-                          },
-                          "updatedAt": {
-                            "type": "string",
-                            "description": "When the place last changed, such as when a request was approved."
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "firstName",
-                          "lastName",
-                          "email",
-                          "image",
-                          "placementId",
-                          "status",
-                          "source",
-                          "createdAt",
-                          "updatedAt"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "total": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "page": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "pageSize": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "counts": {
-                      "type": "object",
-                      "properties": {
-                        "requested": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "invited": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "active": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        },
-                        "revoked": {
-                          "type": "integer",
-                          "minimum": -9007199254740991,
-                          "maximum": 9007199254740991
-                        }
-                      },
-                      "required": [
-                        "requested",
-                        "invited",
-                        "active",
-                        "revoked"
-                      ],
-                      "additionalProperties": false,
-                      "description": "Places per status among those the search matches, whatever `status` is."
-                    }
-                  },
-                  "required": [
-                    "rows",
-                    "total",
-                    "page",
-                    "pageSize",
-                    "counts"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "issues": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "path": {
-                            "type": "string",
-                            "description": "Where in the request, such as `body.topics[1].name`"
-                          },
-                          "message": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "path",
-                          "message"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/communities/{communityId}/spaces/{spaceId}/invites": {
       "post": {
         "operationId": "inviteCommunitySpaceMember",
@@ -18657,7 +18730,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "Requires `communities:moderate`. Invites a member of the community into a `by_invite` space; they join when they accept. 403 when the person opens every space or is not a member of the community; 409 when the space is not invite-only or the person is already placed.",
+        "description": "Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Makes an `invited` placement for a member of the community in a `by_invite` space and emits `entitlement.space_member.created`; the person becomes a member when they accept. Returns the new placement as the member list shows it. 403 when the person opens every space or is not a member of the community. 404 when the community has no such space. 409 when the space is not `by_invite` or the person already has a place in it.",
         "requestBody": {
           "required": true,
           "content": {
@@ -18704,25 +18777,59 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "orgId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
                     "id": {
                       "type": "string",
-                      "minLength": 1
-                    },
-                    "communityId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "spaceId": {
-                      "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The id of the placement: the person's place in the space."
                     },
                     "orgUserId": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The org user id: the person in this organization."
+                    },
+                    "firstName": {
+                      "nullable": true,
+                      "description": "Null for an invited person and when not set.",
+                      "type": "string"
+                    },
+                    "lastName": {
+                      "nullable": true,
+                      "description": "Null for an invited person and when not set.",
+                      "type": "string"
+                    },
+                    "displayName": {
+                      "nullable": true,
+                      "description": "The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.",
+                      "type": "string"
+                    },
+                    "headline": {
+                      "nullable": true,
+                      "description": "The headline on their profile. Null for an invited person and when not set.",
+                      "type": "string"
+                    },
+                    "bio": {
+                      "nullable": true,
+                      "description": "The bio on their profile. Null for an invited person and when not set.",
+                      "type": "string"
+                    },
+                    "image": {
+                      "nullable": true,
+                      "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                      "type": "string"
+                    },
+                    "email": {
+                      "nullable": true,
+                      "description": "The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
+                      "type": "string"
+                    },
+                    "team": {
+                      "type": "boolean",
+                      "description": "Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role."
+                    },
+                    "roleName": {
+                      "nullable": true,
+                      "description": "The name of the role that makes them team in the community. Null when not team.",
+                      "type": "string"
                     },
                     "status": {
                       "type": "string",
@@ -18731,7 +18838,8 @@
                         "invited",
                         "active",
                         "revoked"
-                      ]
+                      ],
+                      "description": "`requested`: the person asked to join and awaits a decision. `invited`: they were invited and have not answered. `active`: they are a member of the space. `revoked`: the placement was removed, declined, refused or left."
                     },
                     "source": {
                       "type": "string",
@@ -18739,23 +18847,32 @@
                         "request",
                         "invite",
                         "manual"
-                      ]
+                      ],
+                      "description": "How the placement was made: `request` by the person asking to join, `invite` by an invitation, `manual` by a moderator placing them."
                     },
                     "createdAt": {
+                      "description": "When the placement was made.",
                       "type": "string",
                       "format": "date-time"
                     },
                     "updatedAt": {
+                      "description": "When the placement last changed, such as when a request was approved or a member was removed.",
                       "type": "string",
                       "format": "date-time"
                     }
                   },
                   "required": [
-                    "orgId",
                     "id",
-                    "communityId",
-                    "spaceId",
                     "orgUserId",
+                    "firstName",
+                    "lastName",
+                    "displayName",
+                    "headline",
+                    "bio",
+                    "image",
+                    "email",
+                    "team",
+                    "roleName",
                     "status",
                     "source",
                     "createdAt",
@@ -18946,7 +19063,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "Requires `communities:moderate`. Makes the requester an active member. 404 when the person has no open request; 409 when the space is full or they are already a member.",
+        "description": "Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Changes the person's `requested` placement to `active` and emits `entitlement.space_member.updated`. Returns the placement as the member list shows it. 403 when the person opens every space or is no longer a member of the community. 404 when the community has no such space or the person has no open request. 409 when the space is not `by_request`, the person is already a member, or the space is full.",
         "parameters": [
           {
             "schema": {
@@ -18981,25 +19098,59 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "orgId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
                     "id": {
                       "type": "string",
-                      "minLength": 1
-                    },
-                    "communityId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "spaceId": {
-                      "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The id of the placement: the person's place in the space."
                     },
                     "orgUserId": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The org user id: the person in this organization."
+                    },
+                    "firstName": {
+                      "nullable": true,
+                      "description": "Null for an invited person and when not set.",
+                      "type": "string"
+                    },
+                    "lastName": {
+                      "nullable": true,
+                      "description": "Null for an invited person and when not set.",
+                      "type": "string"
+                    },
+                    "displayName": {
+                      "nullable": true,
+                      "description": "The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.",
+                      "type": "string"
+                    },
+                    "headline": {
+                      "nullable": true,
+                      "description": "The headline on their profile. Null for an invited person and when not set.",
+                      "type": "string"
+                    },
+                    "bio": {
+                      "nullable": true,
+                      "description": "The bio on their profile. Null for an invited person and when not set.",
+                      "type": "string"
+                    },
+                    "image": {
+                      "nullable": true,
+                      "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                      "type": "string"
+                    },
+                    "email": {
+                      "nullable": true,
+                      "description": "The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
+                      "type": "string"
+                    },
+                    "team": {
+                      "type": "boolean",
+                      "description": "Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role."
+                    },
+                    "roleName": {
+                      "nullable": true,
+                      "description": "The name of the role that makes them team in the community. Null when not team.",
+                      "type": "string"
                     },
                     "status": {
                       "type": "string",
@@ -19008,7 +19159,8 @@
                         "invited",
                         "active",
                         "revoked"
-                      ]
+                      ],
+                      "description": "`requested`: the person asked to join and awaits a decision. `invited`: they were invited and have not answered. `active`: they are a member of the space. `revoked`: the placement was removed, declined, refused or left."
                     },
                     "source": {
                       "type": "string",
@@ -19016,23 +19168,32 @@
                         "request",
                         "invite",
                         "manual"
-                      ]
+                      ],
+                      "description": "How the placement was made: `request` by the person asking to join, `invite` by an invitation, `manual` by a moderator placing them."
                     },
                     "createdAt": {
+                      "description": "When the placement was made.",
                       "type": "string",
                       "format": "date-time"
                     },
                     "updatedAt": {
+                      "description": "When the placement last changed, such as when a request was approved or a member was removed.",
                       "type": "string",
                       "format": "date-time"
                     }
                   },
                   "required": [
-                    "orgId",
                     "id",
-                    "communityId",
-                    "spaceId",
                     "orgUserId",
+                    "firstName",
+                    "lastName",
+                    "displayName",
+                    "headline",
+                    "bio",
+                    "image",
+                    "email",
+                    "team",
+                    "roleName",
                     "status",
                     "source",
                     "createdAt",
@@ -19223,7 +19384,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "Requires `communities:moderate`. Closes the open request. 404 when the person has no open request; 409 when they are already a member.",
+        "description": "Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Deletes the person's `requested` placement and emits `entitlement.space_member.deleted`; the person can ask again. Returns nothing. 404 when the community has no such space or the person has no open request. 409 when the person is already a member.",
         "parameters": [
           {
             "schema": {
@@ -19251,72 +19412,11 @@
           }
         ],
         "responses": {
-          "200": {
+          "204": {
             "description": "Default Response",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "orgId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "id": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "communityId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "spaceId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "orgUserId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "requested",
-                        "invited",
-                        "active",
-                        "revoked"
-                      ]
-                    },
-                    "source": {
-                      "type": "string",
-                      "enum": [
-                        "request",
-                        "invite",
-                        "manual"
-                      ]
-                    },
-                    "createdAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "updatedAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    }
-                  },
-                  "required": [
-                    "orgId",
-                    "id",
-                    "communityId",
-                    "spaceId",
-                    "orgUserId",
-                    "status",
-                    "source",
-                    "createdAt",
-                    "updatedAt"
-                  ],
-                  "additionalProperties": false
-                }
+                "schema": {}
               }
             }
           },
@@ -19500,7 +19600,7 @@
         "tags": [
           "Communities"
         ],
-        "description": "Requires `communities:moderate`. Revokes the placement, whether it is a membership, a request or an invitation. 409 when the space is open to all members or the placement is already revoked.",
+        "description": "Requires `communities:moderate` on the community, held by a member of it; 403 otherwise. Changes the person's placement to `revoked`, whether it was a membership, a request or an invitation, and emits `entitlement.space_member.updated`. Their access to the community stays. Returns the placement as the member list shows it. 404 when the community has no such space or the person has no placement in it. 409 when the space is open to all members or the placement is already revoked.",
         "parameters": [
           {
             "schema": {
@@ -19535,25 +19635,59 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "orgId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
                     "id": {
                       "type": "string",
-                      "minLength": 1
-                    },
-                    "communityId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "spaceId": {
-                      "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The id of the placement: the person's place in the space."
                     },
                     "orgUserId": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The org user id: the person in this organization."
+                    },
+                    "firstName": {
+                      "nullable": true,
+                      "description": "Null for an invited person and when not set.",
+                      "type": "string"
+                    },
+                    "lastName": {
+                      "nullable": true,
+                      "description": "Null for an invited person and when not set.",
+                      "type": "string"
+                    },
+                    "displayName": {
+                      "nullable": true,
+                      "description": "The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.",
+                      "type": "string"
+                    },
+                    "headline": {
+                      "nullable": true,
+                      "description": "The headline on their profile. Null for an invited person and when not set.",
+                      "type": "string"
+                    },
+                    "bio": {
+                      "nullable": true,
+                      "description": "The bio on their profile. Null for an invited person and when not set.",
+                      "type": "string"
+                    },
+                    "image": {
+                      "nullable": true,
+                      "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                      "type": "string"
+                    },
+                    "email": {
+                      "nullable": true,
+                      "description": "The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
+                      "type": "string"
+                    },
+                    "team": {
+                      "type": "boolean",
+                      "description": "Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role."
+                    },
+                    "roleName": {
+                      "nullable": true,
+                      "description": "The name of the role that makes them team in the community. Null when not team.",
+                      "type": "string"
                     },
                     "status": {
                       "type": "string",
@@ -19562,7 +19696,8 @@
                         "invited",
                         "active",
                         "revoked"
-                      ]
+                      ],
+                      "description": "`requested`: the person asked to join and awaits a decision. `invited`: they were invited and have not answered. `active`: they are a member of the space. `revoked`: the placement was removed, declined, refused or left."
                     },
                     "source": {
                       "type": "string",
@@ -19570,23 +19705,32 @@
                         "request",
                         "invite",
                         "manual"
-                      ]
+                      ],
+                      "description": "How the placement was made: `request` by the person asking to join, `invite` by an invitation, `manual` by a moderator placing them."
                     },
                     "createdAt": {
+                      "description": "When the placement was made.",
                       "type": "string",
                       "format": "date-time"
                     },
                     "updatedAt": {
+                      "description": "When the placement last changed, such as when a request was approved or a member was removed.",
                       "type": "string",
                       "format": "date-time"
                     }
                   },
                   "required": [
-                    "orgId",
                     "id",
-                    "communityId",
-                    "spaceId",
                     "orgUserId",
+                    "firstName",
+                    "lastName",
+                    "displayName",
+                    "headline",
+                    "bio",
+                    "image",
+                    "email",
+                    "team",
+                    "roleName",
                     "status",
                     "source",
                     "createdAt",
@@ -19594,6 +19738,1048 @@
                   ],
                   "additionalProperties": false
                 }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/communities/{communityId}/spaces/{spaceId}/requests": {
+      "post": {
+        "operationId": "requestSpaceMembership",
+        "summary": "Ask to join a space",
+        "tags": [
+          "Communities"
+        ],
+        "description": "For a member of the community who does not open every space; 403 for anyone else. Makes a `requested` placement for the caller in a `by_request` space, for a moderator to approve or decline, and emits `entitlement.space_member.created`. Returns the new placement as the member list shows it. 404 when the community has no such space, or it is a `by_invite` space the caller is not invited to. 409 when the space is not `by_request` or the caller already has a place in it.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "communityId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "spaceId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The id of the placement: the person's place in the space."
+                    },
+                    "orgUserId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The org user id: the person in this organization."
+                    },
+                    "firstName": {
+                      "nullable": true,
+                      "description": "Null for an invited person and when not set.",
+                      "type": "string"
+                    },
+                    "lastName": {
+                      "nullable": true,
+                      "description": "Null for an invited person and when not set.",
+                      "type": "string"
+                    },
+                    "displayName": {
+                      "nullable": true,
+                      "description": "The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.",
+                      "type": "string"
+                    },
+                    "headline": {
+                      "nullable": true,
+                      "description": "The headline on their profile. Null for an invited person and when not set.",
+                      "type": "string"
+                    },
+                    "bio": {
+                      "nullable": true,
+                      "description": "The bio on their profile. Null for an invited person and when not set.",
+                      "type": "string"
+                    },
+                    "image": {
+                      "nullable": true,
+                      "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                      "type": "string"
+                    },
+                    "email": {
+                      "nullable": true,
+                      "description": "The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
+                      "type": "string"
+                    },
+                    "team": {
+                      "type": "boolean",
+                      "description": "Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role."
+                    },
+                    "roleName": {
+                      "nullable": true,
+                      "description": "The name of the role that makes them team in the community. Null when not team.",
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "requested",
+                        "invited",
+                        "active",
+                        "revoked"
+                      ],
+                      "description": "`requested`: the person asked to join and awaits a decision. `invited`: they were invited and have not answered. `active`: they are a member of the space. `revoked`: the placement was removed, declined, refused or left."
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "request",
+                        "invite",
+                        "manual"
+                      ],
+                      "description": "How the placement was made: `request` by the person asking to join, `invite` by an invitation, `manual` by a moderator placing them."
+                    },
+                    "createdAt": {
+                      "description": "When the placement was made.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "description": "When the placement last changed, such as when a request was approved or a member was removed.",
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "orgUserId",
+                    "firstName",
+                    "lastName",
+                    "displayName",
+                    "headline",
+                    "bio",
+                    "image",
+                    "email",
+                    "team",
+                    "roleName",
+                    "status",
+                    "source",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/communities/{communityId}/spaces/{spaceId}/accept": {
+      "post": {
+        "operationId": "acceptSpaceInvite",
+        "summary": "Accept your invitation to a space",
+        "tags": [
+          "Communities"
+        ],
+        "description": "For a member of the community who does not open every space; 403 for anyone else. Changes the caller's `invited` placement to `active` and emits `entitlement.space_member.updated`. Returns the placement as the member list shows it. 404 when the community has no such space, or it is a `by_invite` space the caller has no placement in. 409 when the space is not `by_invite`, the caller has no open invitation or is already a member, or the space is full.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "communityId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "spaceId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The id of the placement: the person's place in the space."
+                    },
+                    "orgUserId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The org user id: the person in this organization."
+                    },
+                    "firstName": {
+                      "nullable": true,
+                      "description": "Null for an invited person and when not set.",
+                      "type": "string"
+                    },
+                    "lastName": {
+                      "nullable": true,
+                      "description": "Null for an invited person and when not set.",
+                      "type": "string"
+                    },
+                    "displayName": {
+                      "nullable": true,
+                      "description": "The display name the person set, otherwise their first and last name. Null for an invited person and when none of these is set.",
+                      "type": "string"
+                    },
+                    "headline": {
+                      "nullable": true,
+                      "description": "The headline on their profile. Null for an invited person and when not set.",
+                      "type": "string"
+                    },
+                    "bio": {
+                      "nullable": true,
+                      "description": "The bio on their profile. Null for an invited person and when not set.",
+                      "type": "string"
+                    },
+                    "image": {
+                      "nullable": true,
+                      "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                      "type": "string"
+                    },
+                    "email": {
+                      "nullable": true,
+                      "description": "The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
+                      "type": "string"
+                    },
+                    "team": {
+                      "type": "boolean",
+                      "description": "Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role."
+                    },
+                    "roleName": {
+                      "nullable": true,
+                      "description": "The name of the role that makes them team in the community. Null when not team.",
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "requested",
+                        "invited",
+                        "active",
+                        "revoked"
+                      ],
+                      "description": "`requested`: the person asked to join and awaits a decision. `invited`: they were invited and have not answered. `active`: they are a member of the space. `revoked`: the placement was removed, declined, refused or left."
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "request",
+                        "invite",
+                        "manual"
+                      ],
+                      "description": "How the placement was made: `request` by the person asking to join, `invite` by an invitation, `manual` by a moderator placing them."
+                    },
+                    "createdAt": {
+                      "description": "When the placement was made.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "description": "When the placement last changed, such as when a request was approved or a member was removed.",
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "orgUserId",
+                    "firstName",
+                    "lastName",
+                    "displayName",
+                    "headline",
+                    "bio",
+                    "image",
+                    "email",
+                    "team",
+                    "roleName",
+                    "status",
+                    "source",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/communities/{communityId}/spaces/{spaceId}/refuse": {
+      "post": {
+        "operationId": "refuseSpaceInvite",
+        "summary": "Refuse your invitation to a space",
+        "tags": [
+          "Communities"
+        ],
+        "description": "For a member of the community who does not open every space; 403 for anyone else. Deletes the caller's `invited` placement and emits `entitlement.space_member.deleted`. Returns nothing. 404 when the community has no such space, or it is a `by_invite` space the caller has no placement in. 409 when the caller has no open invitation or is already a member.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "communityId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "spaceId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/communities/{communityId}/spaces/{spaceId}/departure": {
+      "post": {
+        "operationId": "leaveSpace",
+        "summary": "Leave a space",
+        "tags": [
+          "Communities"
+        ],
+        "description": "For a member of the community who does not open every space; 403 for anyone else. Deletes the caller's `active` placement and emits `entitlement.space_member.deleted`. Their access to the community stays. Returns nothing. 404 when the community has no such space, or it is a `by_invite` space the caller has no placement in. 409 when the caller is not a member of the space.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "communityId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "spaceId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           },
@@ -30782,322 +31968,6 @@
         }
       }
     },
-    "/api/member/org": {
-      "get": {
-        "operationId": "getMemberOrg",
-        "summary": "Get the portal org's public identity (branding)",
-        "tags": [
-          "Organizations"
-        ],
-        "description": "For any signed-in person whose session has this organization active. Name and slug only.",
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "name": {
-                      "type": "string"
-                    },
-                    "slug": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "name",
-                    "slug"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/member/viewer": {
-      "get": {
-        "operationId": "getMemberViewer",
-        "summary": "Get the caller's identity within the session's org",
-        "tags": [
-          "Organizations"
-        ],
-        "description": "For a member of the organization: your org user id, which the member API keys on, your org role, the permissions you hold anywhere, and those you hold on the org.",
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "orgUserId": {
-                      "type": "string"
-                    },
-                    "orgRole": {
-                      "type": "object",
-                      "properties": {
-                        "key": {
-                          "type": "string"
-                        },
-                        "name": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "key",
-                        "name"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "permissions": {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "enum": [
-                          "organizations:read",
-                          "organizations:write",
-                          "api_keys:read",
-                          "api_keys:write",
-                          "api_keys:delete",
-                          "notification_categories:read",
-                          "notification_categories:write",
-                          "integrations:read",
-                          "integrations:write",
-                          "integrations:delete",
-                          "analytics:read",
-                          "people:read",
-                          "people:write",
-                          "people:delete",
-                          "roles:read",
-                          "roles:write",
-                          "roles:delete",
-                          "access:read",
-                          "access:write",
-                          "bundles:read",
-                          "bundles:write",
-                          "bundles:delete",
-                          "media:read",
-                          "media:write",
-                          "media:delete",
-                          "courses:read",
-                          "courses:write",
-                          "courses:delete",
-                          "courses:moderate",
-                          "progress:read",
-                          "downloads:read",
-                          "downloads:write",
-                          "downloads:delete",
-                          "communities:read",
-                          "communities:write",
-                          "communities:delete",
-                          "communities:moderate",
-                          "events:read",
-                          "events:write",
-                          "events:delete",
-                          "automations:read",
-                          "automations:write",
-                          "automations:delete"
-                        ]
-                      }
-                    },
-                    "orgPermissions": {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "enum": [
-                          "organizations:read",
-                          "organizations:write",
-                          "api_keys:read",
-                          "api_keys:write",
-                          "api_keys:delete",
-                          "notification_categories:read",
-                          "notification_categories:write",
-                          "integrations:read",
-                          "integrations:write",
-                          "integrations:delete",
-                          "analytics:read",
-                          "people:read",
-                          "people:write",
-                          "people:delete",
-                          "roles:read",
-                          "roles:write",
-                          "roles:delete",
-                          "access:read",
-                          "access:write",
-                          "bundles:read",
-                          "bundles:write",
-                          "bundles:delete",
-                          "media:read",
-                          "media:write",
-                          "media:delete",
-                          "courses:read",
-                          "courses:write",
-                          "courses:delete",
-                          "courses:moderate",
-                          "progress:read",
-                          "downloads:read",
-                          "downloads:write",
-                          "downloads:delete",
-                          "communities:read",
-                          "communities:write",
-                          "communities:delete",
-                          "communities:moderate",
-                          "events:read",
-                          "events:write",
-                          "events:delete",
-                          "automations:read",
-                          "automations:write",
-                          "automations:delete"
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "orgUserId",
-                    "orgRole",
-                    "permissions",
-                    "orgPermissions"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/member/profile": {
       "get": {
         "operationId": "getMemberProfile",
@@ -31472,1371 +32342,6 @@
             }
           },
           "404": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/member/communities/{communityId}/directory": {
-      "get": {
-        "operationId": "getMemberCommunityDirectory",
-        "summary": "People in a community",
-        "tags": [
-          "Communities"
-        ],
-        "description": "For a member of the community: everyone who holds it or holds `communities:read` on it, with their public profile, whether they are team here and under which role name, and whether they open every space. 404 when the viewer is not a member.",
-        "parameters": [
-          {
-            "schema": {
-              "default": 1,
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            },
-            "in": "query",
-            "name": "page",
-            "required": false
-          },
-          {
-            "schema": {
-              "default": 20,
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100
-            },
-            "in": "query",
-            "name": "pageSize",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 100
-            },
-            "in": "query",
-            "name": "search",
-            "required": false,
-            "description": "Matches part of a display name"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "rows": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "orgUserId": {
-                            "type": "string"
-                          },
-                          "displayName": {
-                            "nullable": true,
-                            "type": "string"
-                          },
-                          "headline": {
-                            "nullable": true,
-                            "type": "string"
-                          },
-                          "bio": {
-                            "nullable": true,
-                            "type": "string"
-                          },
-                          "imageAssetId": {
-                            "nullable": true,
-                            "type": "string"
-                          },
-                          "imageUrl": {
-                            "nullable": true,
-                            "type": "string"
-                          },
-                          "team": {
-                            "type": "boolean",
-                            "description": "Shown as team in this community"
-                          },
-                          "roleName": {
-                            "nullable": true,
-                            "description": "The name of the role that makes the person team here; null when not team",
-                            "type": "string"
-                          },
-                          "opensEverySpace": {
-                            "type": "boolean",
-                            "description": "Opens every space in this community, so holds no place in its spaces"
-                          }
-                        },
-                        "required": [
-                          "orgUserId",
-                          "displayName",
-                          "headline",
-                          "bio",
-                          "imageAssetId",
-                          "imageUrl",
-                          "team",
-                          "roleName",
-                          "opensEverySpace"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "total": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "page": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    "pageSize": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    }
-                  },
-                  "required": [
-                    "rows",
-                    "total",
-                    "page",
-                    "pageSize"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "issues": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "path": {
-                            "type": "string",
-                            "description": "Where in the request, such as `body.topics[1].name`"
-                          },
-                          "message": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "path",
-                          "message"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/member/communities/{communityId}/spaces/{spaceId}/requests": {
-      "post": {
-        "operationId": "requestSpaceMembership",
-        "summary": "Ask to join a space",
-        "tags": [
-          "Communities"
-        ],
-        "description": "For a member of the community who does not open every space. Opens a request on a `by_request` space for a moderator to approve. 409 when the space is not `by_request` or you are already placed in it.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "spaceId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "orgId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "id": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "communityId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "spaceId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "orgUserId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "requested",
-                        "invited",
-                        "active",
-                        "revoked"
-                      ]
-                    },
-                    "source": {
-                      "type": "string",
-                      "enum": [
-                        "request",
-                        "invite",
-                        "manual"
-                      ]
-                    },
-                    "createdAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "updatedAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    }
-                  },
-                  "required": [
-                    "orgId",
-                    "id",
-                    "communityId",
-                    "spaceId",
-                    "orgUserId",
-                    "status",
-                    "source",
-                    "createdAt",
-                    "updatedAt"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "issues": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "path": {
-                            "type": "string",
-                            "description": "Where in the request, such as `body.topics[1].name`"
-                          },
-                          "message": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "path",
-                          "message"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/member/communities/{communityId}/spaces/{spaceId}/accept": {
-      "post": {
-        "operationId": "acceptSpaceInvite",
-        "summary": "Accept your invitation to a space",
-        "tags": [
-          "Communities"
-        ],
-        "description": "For a member of the community who does not open every space. Makes you an active member. 409 when you have no open invitation, are already a member, or the space is full.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "spaceId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "orgId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "id": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "communityId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "spaceId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "orgUserId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "requested",
-                        "invited",
-                        "active",
-                        "revoked"
-                      ]
-                    },
-                    "source": {
-                      "type": "string",
-                      "enum": [
-                        "request",
-                        "invite",
-                        "manual"
-                      ]
-                    },
-                    "createdAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "updatedAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    }
-                  },
-                  "required": [
-                    "orgId",
-                    "id",
-                    "communityId",
-                    "spaceId",
-                    "orgUserId",
-                    "status",
-                    "source",
-                    "createdAt",
-                    "updatedAt"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "issues": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "path": {
-                            "type": "string",
-                            "description": "Where in the request, such as `body.topics[1].name`"
-                          },
-                          "message": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "path",
-                          "message"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/member/communities/{communityId}/spaces/{spaceId}/refuse": {
-      "post": {
-        "operationId": "refuseSpaceInvite",
-        "summary": "Refuse your invitation to a space",
-        "tags": [
-          "Communities"
-        ],
-        "description": "For a member of the community who does not open every space. 409 when you have no open invitation or are already a member.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "spaceId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "orgId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "id": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "communityId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "spaceId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "orgUserId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "requested",
-                        "invited",
-                        "active",
-                        "revoked"
-                      ]
-                    },
-                    "source": {
-                      "type": "string",
-                      "enum": [
-                        "request",
-                        "invite",
-                        "manual"
-                      ]
-                    },
-                    "createdAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "updatedAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    }
-                  },
-                  "required": [
-                    "orgId",
-                    "id",
-                    "communityId",
-                    "spaceId",
-                    "orgUserId",
-                    "status",
-                    "source",
-                    "createdAt",
-                    "updatedAt"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "issues": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "path": {
-                            "type": "string",
-                            "description": "Where in the request, such as `body.topics[1].name`"
-                          },
-                          "message": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "path",
-                          "message"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/member/communities/{communityId}/spaces/{spaceId}/departure": {
-      "post": {
-        "operationId": "leaveSpace",
-        "summary": "Leave a space",
-        "tags": [
-          "Communities"
-        ],
-        "description": "For a member of the community who does not open every space. 409 when you are not a member of the space.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "communityId",
-            "required": true
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "spaceId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "orgId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "id": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "communityId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "spaceId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "orgUserId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "requested",
-                        "invited",
-                        "active",
-                        "revoked"
-                      ]
-                    },
-                    "source": {
-                      "type": "string",
-                      "enum": [
-                        "request",
-                        "invite",
-                        "manual"
-                      ]
-                    },
-                    "createdAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "updatedAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    }
-                  },
-                  "required": [
-                    "orgId",
-                    "id",
-                    "communityId",
-                    "spaceId",
-                    "orgUserId",
-                    "status",
-                    "source",
-                    "createdAt",
-                    "updatedAt"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "issues": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "path": {
-                            "type": "string",
-                            "description": "Where in the request, such as `body.topics[1].name`"
-                          },
-                          "message": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "path",
-                          "message"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "409": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -57444,7 +56949,7 @@
         "tags": [
           "Access"
         ],
-        "description": "Any active member of the organization. Your org role, whether you own the organization, the permissions you hold on the organization, and the ones you hold on each content item.",
+        "description": "For any active member of the organization, an API key or an app token included; 403 for a caller who is not one. Returns who the caller is in the organization and what they may do: their org user id, their org role, whether they own the organization, the permissions they hold on the organization, and the ones a role on a content item gives them on that item. For an API key or an app token, the permissions are those of the key or the token, limited to what its creator holds.",
         "responses": {
           "200": {
             "description": "Default Response",
@@ -57453,24 +56958,33 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "orgUserId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The caller's org user id: the caller as a person in this organization."
+                    },
                     "orgRole": {
                       "type": "object",
                       "properties": {
                         "key": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "The role key, such as `member` or `instructor`."
                         },
                         "name": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "The name the organization uses for the role."
                         }
                       },
                       "required": [
                         "key",
                         "name"
                       ],
-                      "additionalProperties": false
+                      "additionalProperties": false,
+                      "description": "The caller's org role. Member when no other was given."
                     },
                     "isOwner": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "Whether the caller holds the owner role. False for an API key or an app token, whoever made it."
                     },
                     "org": {
                       "type": "array",
@@ -57521,7 +57035,8 @@
                           "automations:write",
                           "automations:delete"
                         ]
-                      }
+                      },
+                      "description": "The permissions the caller holds on the whole organization, implied ones included. For an API key or an app token, limited to what the key or the token allows."
                     },
                     "content": {
                       "type": "object",
@@ -57575,10 +57090,12 @@
                             "automations:delete"
                           ]
                         }
-                      }
+                      },
+                      "description": "The permissions the role the caller holds on one content item gives on that item, implied ones included, keyed by the id of the course, download, community or event. An item the caller holds no role on has no entry, whatever they hold on the whole organization. Empty when the caller holds no role on a content item."
                     }
                   },
                   "required": [
+                    "orgUserId",
                     "orgRole",
                     "isOwner",
                     "org",
@@ -58315,123 +57832,6 @@
             }
           },
           "404": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/access/api-keys/roles": {
-      "get": {
-        "operationId": "listApiKeyRoles",
-        "summary": "The roles you can put on an API key",
-        "tags": [
-          "Access"
-        ],
-        "description": "Requires `api_keys:write`. The organization's roles whose every permission you hold somewhere.",
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "key": {
-                        "type": "string"
-                      },
-                      "name": {
-                        "type": "string"
-                      },
-                      "description": {
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "key",
-                      "name",
-                      "description"
-                    ],
-                    "additionalProperties": false
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -81695,22 +81095,29 @@
                       "type": "object",
                       "properties": {
                         "id": {
-                          "type": "string"
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The id of the organization."
                         },
                         "name": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "The name of the organization."
                         },
                         "slug": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "The slug of the organization: lowercase letters, digits and hyphens, unique."
                         },
                         "createdAt": {
-                          "type": "string"
+                          "description": "When the organization was created.",
+                          "type": "string",
+                          "format": "date-time"
                         },
                         "metadata": {
                           "type": "object",
                           "additionalProperties": {
                             "type": "string"
-                          }
+                          },
+                          "description": "The key-value pairs stored with the organization when it was created"
                         }
                       },
                       "required": [
@@ -81950,22 +81357,29 @@
                   "type": "object",
                   "properties": {
                     "id": {
-                      "type": "string"
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The id of the organization."
                     },
                     "name": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The name of the organization."
                     },
                     "slug": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The slug of the organization: lowercase letters, digits and hyphens, unique."
                     },
                     "createdAt": {
-                      "type": "string"
+                      "description": "When the organization was created.",
+                      "type": "string",
+                      "format": "date-time"
                     },
                     "metadata": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "string"
-                      }
+                      },
+                      "description": "The key-value pairs stored with the organization when it was created"
                     }
                   },
                   "required": [

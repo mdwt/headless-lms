@@ -1,7 +1,9 @@
 import type { Actor } from '../shared/actor.js';
 import { ForbiddenError } from '../shared/errors.js';
-import type { QueryAccess, QueryScope } from '../shared/queries.js';
+import type { PermissionReach, QueryAccess, QueryScope } from '../shared/queries.js';
 import type {
+  CommunityMemberListItem,
+  CommunityMembersQuery,
   CourseLearnersPage,
   CourseLearnersQuery,
   EnrollmentPoint,
@@ -12,12 +14,21 @@ import type {
   EventAttendee,
   EventAttendeesQuery,
   Page,
+  SpaceMemberDetail,
+  SpaceMembersPage,
+  SpaceMembersQuery,
 } from '../types/index.js';
 
 export interface GrantsScope extends QueryScope {
   everyGrant: boolean;
   people: boolean;
   course: string | null;
+}
+
+export interface CommunityPeopleScope extends QueryScope {
+  reads: PermissionReach;
+  moderates: PermissionReach;
+  people: boolean;
 }
 
 export interface EntitlementsQueries {
@@ -33,11 +44,37 @@ export interface EntitlementsQueries {
     scope: QueryScope,
   ): Promise<CourseLearnersPage>;
   listEnrollmentSeries(query: EnrollmentSeriesQuery, scope: QueryScope): Promise<EnrollmentPoint[]>;
+  listCommunityMembers(
+    communityId: string,
+    query: CommunityMembersQuery,
+    scope: CommunityPeopleScope,
+  ): Promise<Page<CommunityMemberListItem>>;
+  listSpaceMembers(
+    communityId: string,
+    spaceId: string,
+    query: SpaceMembersQuery,
+    scope: CommunityPeopleScope,
+  ): Promise<SpaceMembersPage>;
+  getSpaceMember(
+    communityId: string,
+    spaceId: string,
+    orgUserId: string,
+    scope: CommunityPeopleScope,
+  ): Promise<SpaceMemberDetail>;
   getEventAnalytics(eventId: string, scope: QueryScope): Promise<EventAnalytics>;
 }
 
 function scopeOf(actor: Actor): QueryScope {
   return { orgId: actor.orgId, viewerId: actor.id };
+}
+
+function communityPeopleScope(actor: Actor): CommunityPeopleScope {
+  return {
+    ...scopeOf(actor),
+    reads: actor.permissions.where('communities:read'),
+    moderates: actor.permissions.where('communities:moderate'),
+    people: actor.permissions.has('people:read'),
+  };
 }
 
 export const entitlementsQueryAccess: QueryAccess<EntitlementsQueries> = {
@@ -77,6 +114,9 @@ export const entitlementsQueryAccess: QueryAccess<EntitlementsQueries> = {
     }
     return scopeOf(actor);
   },
+  listCommunityMembers: communityPeopleScope,
+  listSpaceMembers: communityPeopleScope,
+  getSpaceMember: communityPeopleScope,
   getEventAnalytics: (actor, eventId) => {
     actor.permissions.require('events:read', eventId);
     return scopeOf(actor);

@@ -12,7 +12,7 @@ import type {
   Page,
 } from "@headless-lms/core/types";
 import { contains } from "../../repositories/contains.js";
-import { communityMemberWith, openItems } from "../access.js";
+import { communityMember, communityMemberWith } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { toDate } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
@@ -125,9 +125,10 @@ async function readCommunities(
     left join assets thumb
       on thumb.org_id = m.org_id and thumb.id = m.thumbnail_asset_id and thumb.status = 'ready'
     left join lateral (
-      select count(distinct a.org_user_id)::int as total
-      from ${openItems(org)} a
-      where a.content_id = paged.id
+      select count(*)::int as total
+      from org_users ou
+      where ou.org_id = m.org_id
+        and ${communityMember(ports.roles.defaults, org, sql`ou.id`, sql`m.id`)}
     ) members on true
     left join lateral (
       select count(*)::int as total
