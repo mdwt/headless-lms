@@ -16,3 +16,28 @@ export async function renameRoleAction(input: {
     revalidatePath("/", "layout");
   });
 }
+
+export async function createRoleAction(input: {
+  base: string;
+  name: string;
+  description: string;
+}): Promise<Refusal | null> {
+  return refusable(async () => {
+    await Roles.createRole(input, await authHeaders());
+    revalidatePath("/", "layout");
+  });
+}
+
+export async function resetRoleAction(key: string): Promise<Refusal | null> {
+  return refusable(async () => {
+    await Roles.resetRole({ key }, await authHeaders());
+    revalidatePath("/", "layout");
+  });
+}
+
+export async function deleteRoleAction(key: string): Promise<Refusal | null> {
+  return refusable(async () => {
+    await Roles.deleteRole({ key }, await authHeaders());
+    revalidatePath("/", "layout");
+  });
+}
