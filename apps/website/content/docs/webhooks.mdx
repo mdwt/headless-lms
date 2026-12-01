@@ -42,7 +42,7 @@ Each delivery is a `POST` whose body is the event:
 }
 ```
 
-`data` is what the event is about, with the same field names and types as the API. For `entitlement.created`, it's the entitlement. Fields that only matter inside the system are never sent: an activity's `settings` (its content), a progress record's `position`, an invite's `tokenHash`, a connection's `credentialRef`, and `externalId` on users and organizations.
+`data` is what the event is about, with the same field names and types as the API. For `entitlement.created`, it's the entitlement. Fields that only matter inside the system are never sent: an activity's `settings` (its content), a progress record's `position`, an invite's `tokenHash`, a connection's `credentialRef`, `externalId` on users and organizations, and `createdBy` on organizations. `organization.created`, `organization.updated` and `organization.deleted` do not include `ownerId`. The owner is the org user who holds the owner role, and moves only with `organization.ownership.transferred`.
 
 | Header              | Value                                                                              |
 | ------------------- | ---------------------------------------------------------------------------------- |

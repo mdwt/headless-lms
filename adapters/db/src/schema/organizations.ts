@@ -30,7 +30,7 @@ export const organizations = pgTable("organizations", {
   externalId: text("external_id").unique(),
   name: text("name").notNull(),
   slug: text("slug").notNull().unique(),
-  ownerId: text("owner_id")
+  createdBy: text("created_by")
     .notNull()
     .references(() => users.id),
   metadata: jsonb("metadata").$type<OrganizationMetadata>().notNull().default({}),

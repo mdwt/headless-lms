@@ -263,7 +263,7 @@ export class OrganizationServiceImpl implements OrganizationService {
         externalId: input.externalId ?? id,
         name: input.name ?? 'My Org',
         slug: input.slug ?? '',
-        ownerId: input.ownerId,
+        createdBy: input.ownerId,
       });
       const owner = await organizations.createOrgUser({
         orgId: org.id,
@@ -1781,7 +1781,7 @@ export class OrganizationServiceImpl implements OrganizationService {
       this.repo.findBySlug(slug),
       this.people.getUserByEmail(this.platformAccount().email),
     ]);
-    if (!org || !person || org.ownerId !== person.id) {
+    if (!org || !person || org.createdBy !== person.id) {
       throw new NotFoundError('Organization', slug);
     }
     return platformDetails(org);

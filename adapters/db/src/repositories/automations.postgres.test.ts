@@ -46,7 +46,7 @@ describe.skipIf(!url)("DrizzleAutomationsRepository on Postgres", () => {
       [other, "Other Club"],
     ] as const) {
       await pool.query(
-        "insert into organizations (id, external_id, name, slug, owner_id) values ($1, $2, $3, $1, $4)",
+        "insert into organizations (id, external_id, name, slug, created_by) values ($1, $2, $3, $1, $4)",
         [id, `ba_${id}`, name, sarah.user],
       );
     }

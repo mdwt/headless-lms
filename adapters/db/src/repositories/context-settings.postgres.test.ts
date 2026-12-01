@@ -64,7 +64,7 @@ describe.skipIf(!url)("settings and topics kept by the context that owns them", 
       `${user}@test`,
     ]);
     await pool.query(
-      "insert into organizations (id, name, slug, owner_id) values ($1, 'Clay Works', $1, $2)",
+      "insert into organizations (id, name, slug, created_by) values ($1, 'Clay Works', $1, $2)",
       [org, owner],
     );
     await pool.query("insert into org_users (org_id, id, user_id) values ($1, $2, $3)", [

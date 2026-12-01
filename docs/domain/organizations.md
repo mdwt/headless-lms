@@ -44,7 +44,7 @@ flowchart TD
 
 ## Models
 
-- **Organization** — the tenant. The root every org-scoped record belongs to. Mirrors a Better Auth organization.
+- **Organization** — the tenant. The root every org-scoped record belongs to. Mirrors a Better Auth organization. It records who created it, and that person does not change when ownership is transferred. The owner is the org user who holds the owner role.
 - **Org user** — links a person to an org. Never exists without a person behind it. Carries a **status**: `invited` until the person accepts an invite, `active` from then on. Every active org user holds a Better Auth membership.
 - **Role** — a key, a name, a description, its levels, its permissions, and whether its holders are shown as team. A role the org changed or added also records the default role it started from.
 - **Assignment** — an org user, a role, and the org or one content item.
