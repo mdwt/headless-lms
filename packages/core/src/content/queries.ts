@@ -36,10 +36,6 @@ export interface ReadScope extends QueryScope {
   reads: PermissionReach;
 }
 
-export interface DownloadDetailScope extends ReadScope {
-  countsAccess: boolean;
-}
-
 export interface ContentListScope extends QueryScope {
   types: { type: ContentType; reads: PermissionReach }[];
 }
@@ -65,7 +61,7 @@ export interface ContentQueries {
   listActivities(courseId: string, scope: ReadScope): Promise<ActivityListItem[]>;
   getActivity(courseId: string, activityId: string, scope: ReadScope): Promise<ActivityDetail>;
   listDownloads(query: ListDownloadsQuery, scope: ReadScope): Promise<Page<DownloadListItem>>;
-  getDownload(downloadId: string, scope: DownloadDetailScope): Promise<DownloadDetail>;
+  getDownload(downloadId: string, scope: ReadScope): Promise<DownloadDetail>;
   listBundles(query: ListBundlesQuery, scope: QueryScope): Promise<Page<BundleListItem>>;
   getBundle(bundleId: string, scope: QueryScope): Promise<BundleDetail>;
   listEvents(query: EventsQuery, scope: ReadScope): Promise<Page<EventListItem>>;
@@ -154,10 +150,7 @@ export const contentQueryAccess: QueryAccess<ContentQueries> = {
   listActivities: (actor) => readScope(actor, 'courses:read'),
   getActivity: (actor) => readScope(actor, 'courses:read'),
   listDownloads: (actor) => readScope(actor, 'downloads:read'),
-  getDownload: (actor) => ({
-    ...readScope(actor, 'downloads:read'),
-    countsAccess: actor.permissions.has('access:read'),
-  }),
+  getDownload: (actor) => readScope(actor, 'downloads:read'),
   listBundles: (actor) => {
     actor.permissions.require('bundles:read');
     return scopeOf(actor);

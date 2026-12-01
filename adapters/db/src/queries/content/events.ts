@@ -63,7 +63,7 @@ type EventRecord = Counted & {
   recording: EventRecording | null;
   settings_type: EventType;
   settings_capacity: number | null;
-  settings_notifications: boolean | null;
+  settings_notifications: boolean;
   settings_replay: boolean;
   created_at: Date | string;
   updated_at: Date | string;
@@ -183,7 +183,7 @@ async function readEvents(
       case when m.reads or (m.attending and m.ends_at <= now() and m.settings_replay)
         then m.recording end as recording,
       m.settings_type, m.settings_capacity,
-      case when m.reads then m.settings_notifications end as settings_notifications,
+      m.settings_notifications,
       m.settings_replay, m.created_at, m.updated_at,
       coalesce(attendance.total, 0) as attendee_count,
       case when m.settings_capacity is not null

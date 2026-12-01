@@ -344,7 +344,7 @@ function AttendanceForm({ event, locked }: { event: EventItem; locked: boolean }
     type: event.settings.type,
     limited: event.settings.capacity !== null,
     capacity: event.settings.capacity === null ? "" : String(event.settings.capacity),
-    notifications: event.settings.notifications !== false,
+    notifications: event.settings.notifications,
   });
   const limited = useWatch({ control, name: "limited" });
 

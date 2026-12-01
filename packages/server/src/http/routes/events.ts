@@ -22,7 +22,7 @@ import type { Container } from '../../app/container.js';
 import { resolveActor } from '../scope.js';
 
 const SEES = `A caller sees an event they hold \`events:read\` on in any status, a published or canceled event an active grant opens to them, and a published \`public\` event.`;
-const WITHHELD = `\`location\` is null and \`files\` is empty for a caller who neither attends nor holds \`events:read\` on the event; \`recording\` is null for them, and for an attendee until the event has ended with \`settings.replay\` on; \`settings.notifications\` is null without \`events:read\`.`;
+const WITHHELD = `\`location\` is null and \`files\` is empty for a caller who neither attends nor holds \`events:read\` on the event; \`recording\` is null for them, and for an attendee until the event has ended with \`settings.replay\` on;`;
 const RETURNS = `Returns the event as \`getEvent\` does.`;
 
 export async function eventsRoutes(app: FastifyInstance, container: Container): Promise<void> {

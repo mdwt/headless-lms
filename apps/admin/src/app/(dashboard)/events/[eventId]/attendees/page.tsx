@@ -45,7 +45,7 @@ export default async function EventAttendeesTab({
       canRemove={canRun}
       canAdd={canAdd}
       addBlockedReason={addBlockedReason(event, page.total, requestTime())}
-      notifies={event.settings.notifications !== false}
+      notifies={event.settings.notifications}
     />
   );
 }

@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
-import type { DownloadDetailScope, ReadScope } from "@headless-lms/core/content";
+import type { ReadScope } from "@headless-lms/core/content";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type {
   DownloadDetail,
@@ -10,7 +10,6 @@ import type {
   Page,
 } from "@headless-lms/core/types";
 import { contains } from "../../repositories/contains.js";
-import { openItems } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { toDate } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
@@ -37,7 +36,6 @@ type DownloadRecord = Counted & {
 
 type DownloadDetailRecord = DownloadRecord & {
   files: ListedFile[];
-  access_count: number | null;
 };
 
 const SORTS: Record<string, SQL> = {
@@ -165,21 +163,12 @@ export async function getDownload(
   db: QueryDb,
   ports: ContentQueryPorts,
   downloadId: string,
-  scope: DownloadDetailScope,
+  scope: ReadScope,
 ): Promise<DownloadDetail> {
   const request = { page: 1, pageSize: 1 };
   const result = await db.execute<DownloadDetailRecord>(
     downloadsSql(scope, { id: downloadId }, request, {
-      columns: sql`coalesce(listed.files, '[]'::json) as files,
-        ${
-          scope.countsAccess
-            ? sql`(
-                select count(distinct holder.org_user_id)::int
-                from ${openItems(sql`${scope.orgId}`)} holder
-                where holder.content_id = d.id
-              )`
-            : sql`null::int`
-        } as access_count`,
+      columns: sql`coalesce(listed.files, '[]'::json) as files`,
       joins: sql`left join lateral (
         select json_agg(json_build_object(
             'assetId', f.id,
@@ -208,6 +197,5 @@ export async function getDownload(
         url: await ports.links.sign(key, file.displayName ?? file.filename),
       })),
     ),
-    accessCount: row.access_count,
   };
 }

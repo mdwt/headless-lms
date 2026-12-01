@@ -2,7 +2,6 @@ import type {
   CommunitiesScope,
   ContentListScope,
   ContentQueries,
-  DownloadDetailScope,
   ReadScope,
   SpacesScope,
 } from "@headless-lms/core/content";
@@ -81,7 +80,7 @@ export class DrizzleContentQueries implements ContentQueries {
     return listDownloads(this.db, this.ports, query, scope);
   }
 
-  getDownload(downloadId: string, scope: DownloadDetailScope): Promise<DownloadDetail> {
+  getDownload(downloadId: string, scope: ReadScope): Promise<DownloadDetail> {
     return getDownload(this.db, this.ports, downloadId, scope);
   }
 

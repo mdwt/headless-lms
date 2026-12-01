@@ -75,9 +75,7 @@ export type DownloadAsset = DownloadDetail["files"][number];
 
 export type EventItem = GetEventResponse;
 export type EventStatus = EventItem["status"];
-export type EventSettings = Omit<EventItem["settings"], "notifications"> & {
-  notifications: boolean;
-};
+export type EventSettings = EventItem["settings"];
 export type EventLocation = NonNullable<EventItem["location"]>;
 export type EventRecording = NonNullable<EventItem["recording"]>;
 export type EventFile = EventItem["files"][number];

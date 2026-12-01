@@ -75,18 +75,12 @@ describe('contentQueryAccess', () => {
     expect(scopeOf(member)).toMatchObject({ ...SCOPE, reads: { org: false, content: [] } });
   });
 
-  it('counts the people who hold a download only for a caller with access:read', () => {
+  it('gives getDownload the same scope with or without access:read', () => {
     const reader = actorWith({ id: 'ou_emma', orgId: 'org_acme', org: ['access:read'] });
 
     expect(contentQueryAccess.getDownload(reader, 'dwn_1')).toEqual({
       ...SCOPE,
       reads: { org: false, content: [] },
-      countsAccess: true,
-    });
-    expect(contentQueryAccess.getDownload(member, 'dwn_1')).toEqual({
-      ...SCOPE,
-      reads: { org: false, content: [] },
-      countsAccess: false,
     });
   });
 

@@ -349,14 +349,14 @@ describe.skipIf(!url)("event queries on Postgres", () => {
       ]);
     });
 
-    it("shows a member published public events without location, recording and notification setting", async () => {
+    it("shows a member published public events without location and recording, with every setting", async () => {
       const page = await list(member(people.oliver));
 
       expect(titles(page.rows)).toEqual(["Welcome call", "Office hours", "Conversation practice"]);
       expect(page.total).toBe(3);
       for (const row of page.rows) {
         expect(row).toMatchObject({ location: null, recording: null, attending: false });
-        expect(row.settings.notifications).toBeNull();
+        expect(row.settings.notifications).toBe(true);
         expect(eventListItemSchema.parse(row)).toEqual(row);
       }
     });
@@ -401,7 +401,7 @@ describe.skipIf(!url)("event queries on Postgres", () => {
       expect(page.rows.find((row) => row.id === events.workshop)?.settings).toEqual({
         type: "private",
         capacity: null,
-        notifications: null,
+        notifications: false,
         replay: true,
       });
     });
@@ -417,7 +417,7 @@ describe.skipIf(!url)("event queries on Postgres", () => {
         thumbnailUrl: signed(`files/${files.draftCover}`),
       });
       expect(draft?.settings.notifications).toBe(true);
-      expect(page.rows.find((row) => row.id === events.talk)?.settings.notifications).toBeNull();
+      expect(page.rows.find((row) => row.id === events.talk)?.settings.notifications).toBe(true);
       expect(titles((await list(member(people.emma))).rows)).not.toContain("Autumn meetup");
     });
 

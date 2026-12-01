@@ -30,7 +30,7 @@ const EVENT: EventDetail = {
   timeZone: 'Europe/London',
   location: { venue: null, online: { url: 'https://meet.test/abc', details: null } },
   recording: null,
-  settings: { type: 'public', capacity: 20, notifications: null, replay: true },
+  settings: { type: 'public', capacity: 20, notifications: true, replay: true },
   createdAt: STARTS,
   updatedAt: STARTS,
   attendeeCount: 1,

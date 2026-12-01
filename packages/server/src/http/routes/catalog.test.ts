@@ -118,10 +118,9 @@ const DOWNLOAD: DownloadDetail = {
       url: 'https://signed.test/ast_pdf?as=workbook.pdf',
     },
   ],
-  accessCount: 3,
 };
 const DOWNLOAD_SHOWN = { ...DOWNLOAD, createdAt: WHEN, updatedAt: WHEN };
-const { files: _files, accessCount: _accessCount, ...DOWNLOAD_ROW } = DOWNLOAD;
+const { files: _files, ...DOWNLOAD_ROW } = DOWNLOAD;
 const BUNDLE: BundleDetail = {
   orgId: ORG.id,
   id: 'bun_1',
@@ -497,15 +496,8 @@ describe('download routes', () => {
     expect(one.json()).toEqual(DOWNLOAD_SHOWN);
     expect(calls).toEqual([
       ['listDownloads', { page: 1, pageSize: 20, granted: false, sort: 'title' }, ALL],
-      ['getDownload', 'dwn_1', { ...ALL, countsAccess: true }],
+      ['getDownload', 'dwn_1', ALL],
     ]);
-  });
-
-  it('counts the people who hold a download only for a caller with access:read', async () => {
-    actor = actorWith({ id: orgUser.id, orgId: ORG.id, org: ['downloads:read'] });
-    await get('/api/downloads/dwn_1');
-
-    expect(calls).toEqual([['getDownload', 'dwn_1', { ...ALL, countsAccess: false }]]);
   });
 
   it('answers every download command with the download as the query reads it', async () => {
@@ -531,7 +523,7 @@ describe('download routes', () => {
       expect(res.statusCode, request.url).toBe(request.url === '/api/downloads' ? 201 : 200);
       expect(res.json()).toEqual(DOWNLOAD_SHOWN);
     }
-    const read = ['getDownload', 'dwn_1', { ...ALL, countsAccess: true }];
+    const read = ['getDownload', 'dwn_1', ALL];
     expect(calls).toEqual([
       ['createDownload', { title: 'Starter kit', description: '', category: '' }],
       read,

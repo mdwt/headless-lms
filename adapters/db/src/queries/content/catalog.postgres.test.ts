@@ -4,7 +4,6 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { createFileUrls, type AssetLinks } from "@headless-lms/core/assets";
 import type {
   ContentListScope,
-  DownloadDetailScope,
   PermissionReach,
   ReadScope,
 } from "@headless-lms/core/content";
@@ -749,17 +748,16 @@ describe.skipIf(!url)("content queries on Postgres", () => {
   });
 
   describe("getDownload", () => {
-    const counted: DownloadDetailScope = { ...admin, countsAccess: true };
-    const uncounted: DownloadDetailScope = { ...member, countsAccess: false };
+    const counted = admin;
+    const uncounted = member;
 
-    it("returns the download with its ready files in order and the people who hold it", async () => {
+    it("returns the download with its ready files in order", async () => {
       const download = await queries.getDownload(downloads.kit, counted);
 
       expect(download).toMatchObject({
         id: downloads.kit,
         fileCount: 2,
         totalSize: 3072,
-        accessCount: 2,
         files: [
           {
             assetId: files.workbook,
@@ -784,10 +782,10 @@ describe.skipIf(!url)("content queries on Postgres", () => {
       expect(downloadDetailSchema.parse(download)).toEqual(download);
     });
 
-    it("gives no count to a caller who may not see grants", async () => {
+    it("gives the same download to a caller who opens it by a grant", async () => {
       const download = await queries.getDownload(downloads.kit, uncounted);
 
-      expect(download.accessCount).toBeNull();
+      expect(download).not.toHaveProperty("accessCount");
       expect(download.files).toHaveLength(2);
       expect(downloadDetailSchema.parse(download)).toEqual(download);
     });

@@ -136,7 +136,6 @@ export type {
   CommunitiesScope,
   ContentListScope,
   ContentQueries,
-  DownloadDetailScope,
   PermissionReach,
   ReadScope,
   SpacesScope,

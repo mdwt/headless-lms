@@ -36,14 +36,7 @@ export const eventListItemSchema = eventSchema
       .describe(
         'Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true',
       ),
-    settings: eventSettingsSchema.extend({
-      notifications: z
-        .boolean()
-        .nullable()
-        .describe(
-          'When false, no notifications are sent for the event. Null for a caller without `events:read` on the event',
-        ),
-    }),
+    settings: eventSettingsSchema,
     attendeeCount: z
       .number()
       .int()
