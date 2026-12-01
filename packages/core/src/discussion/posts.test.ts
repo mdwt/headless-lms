@@ -325,7 +325,7 @@ function harness(options?: {
     async isCommunityMember() {
       return true;
     },
-    async canOpenSpace(_spaceId, actor) {
+    async canOpenSpace(_communityId, _spaceId, actor) {
       if (options?.open === false) {
         return false;
       }

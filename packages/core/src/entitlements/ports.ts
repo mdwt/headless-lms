@@ -28,7 +28,7 @@ export interface OpenableSpace {
 
 export interface CommunityAccessReader {
   isCommunityMember(communityId: string, actor: Actor): Promise<boolean>;
-  canOpenSpace(spaceId: string, actor: Actor): Promise<boolean>;
+  canOpenSpace(communityId: string, spaceId: string, actor: Actor): Promise<boolean>;
   canOpen(space: OpenableSpace, actor: Actor): Promise<boolean>;
   openSpaceIds(communityId: string, actor: Actor): Promise<string[]>;
   openSpacesFor(communityId: string, actor: Actor): Promise<Space[]>;

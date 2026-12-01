@@ -15,6 +15,7 @@ import {
   NotificationCategoryList,
   OrderedIds,
   ReplaceNotificationCategories,
+  SetMute,
   SetSpaceTopics,
   SpaceLinkBody,
   SpaceLinkParam,
@@ -321,6 +322,31 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
       const actor = await resolveActor(container, req);
       await content.setSpaceTopics(req.params.communityId, req.params.spaceId, req.body, actor);
       return queries.getSpace(req.params.communityId, req.params.spaceId, actor);
+    },
+  });
+
+  r.route({
+    method: 'PUT',
+    url: '/api/communities/:communityId/spaces/:spaceId/subscription',
+    schema: {
+      operationId: 'setSpaceSubscription',
+      tags,
+      summary: 'Mute a space, or clear your mute',
+      description:
+        "For anyone who can open the space (404 otherwise, and when the space is not in the community). `muted` stops the space's activity notifying the caller, until `mutedUntil` when given; mentions, actions on the caller and moderation work still notify. `none` clears the mute. The `subscription` field of the space shows the result. 400 when the body is invalid. 403 when the caller is not an active person of the organization.",
+      params: CommunitySpaceParam,
+      body: SetMute,
+      response: { 204: z.void(), ...refusals(400, 403, 404) },
+    },
+    handler: async (req, reply) => {
+      const actor = await resolveActor(container, req);
+      await container.subscriptions.setSpace(
+        req.params.communityId,
+        req.params.spaceId,
+        req.body,
+        actor,
+      );
+      return reply.code(204).send();
     },
   });
 

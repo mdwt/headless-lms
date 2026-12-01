@@ -102,8 +102,8 @@ function harness() {
         }),
     },
     access: {
-      async canOpenSpace(spaceId, actor) {
-        return spaceId === 'spc_1' && actor.id !== outsider.id;
+      async canOpenSpace(communityId, spaceId, actor) {
+        return communityId === 'cmy_1' && spaceId === 'spc_1' && actor.id !== outsider.id;
       },
       async isCommunityMember(_communityId, actor) {
         return actor.id !== outsider.id;
@@ -169,18 +169,21 @@ describe('subscriptions', () => {
 
   it('mutes a space the person can open and refuses one they cannot as missing', async () => {
     const { svc, rows } = harness();
-    await svc.setSpace('spc_1', { state: 'muted' }, james);
+    await svc.setSpace('cmy_1', 'spc_1', { state: 'muted' }, james);
     expect(rowOf(rows, james.id, 'space', 'spc_1')).toMatchObject({
       state: 'muted',
       mutedUntil: null,
     });
-    await expect(svc.setSpace('spc_1', { state: 'muted' }, outsider)).rejects.toBeInstanceOf(
+    await expect(
+      svc.setSpace('cmy_1', 'spc_1', { state: 'muted' }, outsider),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    await expect(svc.setSpace('cmy_1', 'spc_2', { state: 'muted' }, james)).rejects.toBeInstanceOf(
       NotFoundError,
     );
-    await expect(svc.setSpace('spc_2', { state: 'muted' }, james)).rejects.toBeInstanceOf(
+    await expect(svc.setSpace('cmy_2', 'spc_1', { state: 'muted' }, james)).rejects.toBeInstanceOf(
       NotFoundError,
     );
-    await svc.setSpace('spc_1', { state: 'none' }, james);
+    await svc.setSpace('cmy_1', 'spc_1', { state: 'none' }, james);
     expect(rows).toHaveLength(0);
   });
 
@@ -209,7 +212,7 @@ describe('subscriptions', () => {
     await svc.setChat('cht_1', { state: 'muted', mutedUntil: until }, james);
     await svc.setChat('cht_1', { state: 'none' }, james);
     await svc.setPost('pst_1', { state: 'following' }, james);
-    await svc.setSpace('spc_1', { state: 'muted' }, james);
+    await svc.setSpace('cmy_1', 'spc_1', { state: 'muted' }, james);
     expect(events.map((event) => [event.type, event.data])).toEqual([
       [
         'discussion.chat.muted',
@@ -226,7 +229,7 @@ describe('subscriptions', () => {
   it('follows only a post', async () => {
     const { svc } = harness();
     await expect(
-      svc.setSpace('spc_1', { state: 'following' } as never, james),
+      svc.setSpace('cmy_1', 'spc_1', { state: 'following' } as never, james),
     ).rejects.toBeInstanceOf(InvalidInputError);
   });
 
@@ -260,6 +263,7 @@ describe('subscriptions', () => {
     await svc.setPost('pst_1', { state: 'following' }, emma);
     await svc.setPost('pst_1', { state: 'muted' }, james);
     await svc.setSpace(
+      'cmy_1',
       'spc_1',
       {
         state: 'muted',

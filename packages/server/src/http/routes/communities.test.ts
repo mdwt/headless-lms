@@ -5,7 +5,6 @@ import type { Container } from '../../app/container.js';
 import { registerAuth } from '../plugins/auth.js';
 import { errorHandler } from '../plugins/error-handler.js';
 import { communitiesRoutes } from './communities.js';
-import { memberCommunityRoutes } from './member/community.js';
 import { mcpEndpoints } from '../../app/mcp-endpoints.js';
 import { actorWith } from '@headless-lms/core/organizations';
 import {
@@ -145,7 +144,6 @@ beforeAll(async () => {
   registerAuth(app, container);
   app.addHook('onRequest', app.requireOrgSession);
   await communitiesRoutes(app, container);
-  await memberCommunityRoutes(app, container);
   await app.ready();
 });
 

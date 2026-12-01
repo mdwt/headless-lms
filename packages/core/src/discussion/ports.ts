@@ -102,7 +102,7 @@ export interface OpenableSpace {
 
 export interface CommunityAccess {
   isCommunityMember(communityId: string, actor: Actor): Promise<boolean>;
-  canOpenSpace(spaceId: string, actor: Actor): Promise<boolean>;
+  canOpenSpace(communityId: string, spaceId: string, actor: Actor): Promise<boolean>;
   canOpen(space: OpenableSpace, actor: Actor): Promise<boolean>;
   openSpaceIds(communityId: string, actor: Actor): Promise<string[]>;
   communityMembersAmong(
@@ -549,7 +549,7 @@ export type MuteInput = Exclude<SubscriptionInput, { state: 'following' }>;
 
 export interface SubscriptionService {
   setPost(postId: string, input: SubscriptionInput, actor: Actor): Promise<void>;
-  setSpace(spaceId: string, input: MuteInput, actor: Actor): Promise<void>;
+  setSpace(communityId: string, spaceId: string, input: MuteInput, actor: Actor): Promise<void>;
   setChat(chatId: string, input: MuteInput, actor: Actor): Promise<void>;
   viewerSubscriptions(
     orgId: string,

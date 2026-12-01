@@ -354,9 +354,9 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     return (await this.accessOf(actor.orgId, actor.id, communityId, null)).granted;
   }
 
-  async canOpenSpace(spaceId: string, actor: Actor): Promise<boolean> {
+  async canOpenSpace(communityId: string, spaceId: string, actor: Actor): Promise<boolean> {
     const space = await this.content.lookupSpace(actor.orgId, spaceId);
-    if (!space) {
+    if (!space || space.communityId !== communityId) {
       return false;
     }
     return this.canOpen(space, actor);
