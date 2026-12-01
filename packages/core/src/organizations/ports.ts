@@ -117,7 +117,6 @@ export interface OrganizationService {
   getOrgUserById(orgId: string, id: string): Promise<OrgUser | null>;
   getOrgUsersByIds(orgId: string, ids: string[]): Promise<OrgUser[]>;
   getOrgUsersByUserIds(orgId: string, userIds: string[]): Promise<OrgUser[]>;
-  getOrgUsersByEmails(orgId: string, emails: string[]): Promise<OrgUser[]>;
   getOrgUserProfilesByIds(orgId: string, ids: string[]): Promise<OrgUserProfile[]>;
   listOrgUserIds(orgId: string, query: OrgUserIdsQuery): Promise<string[]>;
   orgIds(): Promise<string[]>;

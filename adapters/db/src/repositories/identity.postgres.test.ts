@@ -64,20 +64,6 @@ describe.skipIf(!url)("people on Postgres", () => {
     await expect(repo.findUsersByIds([])).resolves.toEqual([]);
   });
 
-  it("read people by their email whatever its case, and nobody else", async () => {
-    const found = await repo.findUsersByEmails([
-      emailOf("sarah"),
-      emailOf("james"),
-      `missing.${run}@example.com`,
-    ]);
-    expect(found.map((user) => user.id).sort()).toEqual([people.sarah.id, people.james.id].sort());
-    await expect(repo.findUsersByEmails([])).resolves.toEqual([]);
-    await pool.query("update users set email = upper(email) where id = $1", [people.emma.id]);
-    const [emma] = await repo.findUsersByEmails([emailOf("emma")]);
-    expect(emma?.id).toBe(people.emma.id);
-    await pool.query("update users set email = lower(email) where id = $1", [people.emma.id]);
-  });
-
   it("search the given people by first name, last name, full name, display name or email", async () => {
     const search = (term: string) => repo.findUserIds({ ids: ids(), search: term });
     await expect(search("emm")).resolves.toEqual([people.emma.id]);

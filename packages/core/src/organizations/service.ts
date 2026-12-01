@@ -384,17 +384,6 @@ export class OrganizationServiceImpl implements OrganizationService {
     return unique.length > 0 ? this.repo.findOrgUsers(orgId, { userIds: unique }) : [];
   }
 
-  async getOrgUsersByEmails(orgId: string, emails: string[]): Promise<OrgUser[]> {
-    if (emails.length === 0) {
-      return [];
-    }
-    const users = await this.people.getUsersByEmails(emails);
-    return this.getOrgUsersByUserIds(
-      orgId,
-      users.map((user) => user.id),
-    );
-  }
-
   async getOrgUserProfilesByIds(orgId: string, ids: string[]): Promise<OrgUserProfile[]> {
     const unique = [...new Set(ids)];
     if (unique.length === 0) {

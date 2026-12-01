@@ -116,11 +116,6 @@ export class IdentityServiceImpl implements IdentityService {
     return unique.length > 0 ? this.repo.findUsersByIds(unique) : [];
   }
 
-  async getUsersByEmails(emails: string[]): Promise<User[]> {
-    const unique = [...new Set(emails.map((email) => email.toLowerCase()))];
-    return unique.length > 0 ? this.repo.findUsersByEmails(unique) : [];
-  }
-
   async assetsInUse(orgId: string, assetIds: string[]): Promise<string[]> {
     return assetIds.length > 0 ? this.repo.assetsInUse(orgId, assetIds) : [];
   }

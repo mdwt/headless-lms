@@ -483,10 +483,6 @@ function store(
       [...people.values()].find((p) => p.externalId === id) ?? null,
     getUserByEmail: async (email: string) =>
       [...people.values()].find((p) => p.email === email) ?? null,
-    getUsersByEmails: async (emails: string[]) =>
-      [...people.values()].filter((p) =>
-        emails.some((email) => email.toLowerCase() === p.email.toLowerCase()),
-      ),
     createUser: async (input: { email: string; firstName?: string; lastName?: string }) => {
       const p: Person = {
         id: next('usr'),
@@ -2229,26 +2225,6 @@ describe('people through organizations', () => {
     await expect(
       w.service.getOrgUsersByUserIds(ORG, [s.james.person.id, 'usr_missing', s.james.person.id]),
     ).resolves.toEqual([s.james.orgUser]);
-  });
-
-  it('find org users by their email, in any case, and nobody outside the organization', async () => {
-    const ivy = await invitedInstructor();
-    await expect(
-      w.service.getOrgUsersByEmails(ORG, [
-        'JAMES@example.com',
-        'ivy@example.com',
-        'nobody@example.com',
-      ]),
-    ).resolves.toEqual(
-      expect.arrayContaining([
-        s.james.orgUser,
-        expect.objectContaining({ id: ivy.orgUser.id, status: 'invited' }),
-      ]),
-    );
-    await expect(w.service.getOrgUsersByEmails(ORG, [])).resolves.toEqual([]);
-    await expect(
-      w.service.getOrgUsersByEmails('org_other', ['james@example.com']),
-    ).resolves.toEqual([]);
   });
 
   it('resolve the caller from the person identity names, then the org facts', async () => {
