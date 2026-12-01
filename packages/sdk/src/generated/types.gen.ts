@@ -29401,7 +29401,7 @@ export type BookmarkPostResponses = {
 export type FlagPostData = {
   body: {
     /**
-     * Why the post needs a moderator.
+     * Why it needs a moderator.
      */
     reason: string;
   };
@@ -34054,7 +34054,7 @@ export type SetMessageReactionResponse =
 export type FlagMessageData = {
   body: {
     /**
-     * Why the post needs a moderator.
+     * Why it needs a moderator.
      */
     reason: string;
   };
