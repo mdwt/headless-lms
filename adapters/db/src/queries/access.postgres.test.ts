@@ -19,6 +19,8 @@ import { DrizzleOutboxAppender } from "../repositories/outbox.js";
 import { organizationsOn } from "../repositories/testing.js";
 import { DrizzleUnitOfWork } from "../unit-of-work.js";
 import {
+  activeGrantHolders,
+  amongCommunityGrantHolders,
   communityMember,
   grantIsActive,
   grantOpens,
@@ -29,6 +31,7 @@ import {
   openItems,
   opensEverySpace,
   opensSpace,
+  peopleStanding,
   personStanding,
 } from "./access.js";
 import { holdsPermission, personBadge, type PersonBadgeRecord } from "./organizations/sql.js";
@@ -723,6 +726,66 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
         );
         expect(openers).toEqual((await entitlements.spaceOpenersAmong(org, spaceId, ids)).sort());
       }
+    });
+
+    it("finds the same members, openers and grant holders when reading across people", async () => {
+      for (const communityId of [...communities, genId("community")]) {
+        const community = sql`${communityId}`;
+        expect(
+          await peopleWhere((orgId, orgUserId) =>
+            communityMember(peopleStanding(ROLES, orgId, orgUserId), community),
+          ),
+        ).toEqual(
+          await peopleWhere((orgId, orgUserId) =>
+            communityMember(personStanding(ROLES, orgId, orgUserId), community),
+          ),
+        );
+        expect(
+          await peopleWhere((orgId, orgUserId) =>
+            opensEverySpace(peopleStanding(ROLES, orgId, orgUserId), community),
+          ),
+        ).toEqual(
+          await peopleWhere((orgId, orgUserId) =>
+            opensEverySpace(personStanding(ROLES, orgId, orgUserId), community),
+          ),
+        );
+        expect(
+          await peopleWhere((orgId, orgUserId) =>
+            amongCommunityGrantHolders(orgId, orgUserId, community),
+          ),
+        ).toEqual(
+          await peopleWhere((orgId, orgUserId) => holdsCommunityGrant(orgId, orgUserId, community)),
+        );
+      }
+      for (const contentId of Object.values(items)) {
+        expect(
+          await peopleWhere(
+            (orgId, orgUserId) => sql`${orgUserId} in ${activeGrantHolders(orgId, sql`${contentId}`)}`,
+          ),
+        ).toEqual(
+          await peopleWhere((orgId, orgUserId) =>
+            holdsActiveGrant(orgId, orgUserId, sql`${contentId}`),
+          ),
+        );
+      }
+      for (const spaceId of [...Object.values(spaces), genId("space")]) {
+        expect(
+          await peopleWhere((orgId, orgUserId) =>
+            opensSpace(peopleStanding(ROLES, orgId, orgUserId), sql`${spaceId}`),
+          ),
+        ).toEqual(
+          await peopleWhere((orgId, orgUserId) =>
+            opensSpace(personStanding(ROLES, orgId, orgUserId), sql`${spaceId}`),
+          ),
+        );
+      }
+      expect(
+        named(
+          await peopleWhere((orgId, orgUserId) =>
+            amongCommunityGrantHolders(orgId, orgUserId, sql`${items.cohort}`),
+          ),
+        ),
+      ).toEqual(["emma", "kai", "liam", "mia", "nina", "oliver", "owen", "ruby"]);
     });
 
     it("opens an all-members space to members, and a restricted one to an active placement", async () => {

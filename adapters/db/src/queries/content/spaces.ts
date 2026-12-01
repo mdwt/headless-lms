@@ -12,12 +12,12 @@ import type {
   SubscriptionState,
 } from "@headless-lms/core/types";
 import {
+  amongCommunityGrantHolders,
   communityMember,
   covers,
-  holdsCommunityGrant,
   opensEverySpace,
   opensSpace,
-  personStanding,
+  peopleStanding,
   viewerStanding,
 } from "../access.js";
 import { subscriptionLapsed } from "../../sql/discussion.js";
@@ -158,7 +158,7 @@ async function readSpaces(
       select count(*)::int as total
       from org_users ou
       where ou.org_id = community.org_id
-        and ${communityMember(personStanding(defaults, org, sql`ou.id`), sql`community.id`)}
+        and ${communityMember(peopleStanding(defaults, org, sql`ou.id`), sql`community.id`)}
     ) members on true
     left join lateral (
       select count(*)::int as total
@@ -166,8 +166,8 @@ async function readSpaces(
       where seat.org_id = s.org_id
         and seat.space_id = s.id
         and seat.status = 'active'
-        and ${holdsCommunityGrant(org, sql`seat.org_user_id`, sql`s.community_id`)}
-        and not ${opensEverySpace(personStanding(defaults, org, sql`seat.org_user_id`), sql`s.community_id`)}
+        and ${amongCommunityGrantHolders(org, sql`seat.org_user_id`, sql`s.community_id`)}
+        and not ${opensEverySpace(peopleStanding(defaults, org, sql`seat.org_user_id`), sql`s.community_id`)}
     ) seated on true
     left join lateral (
       select json_agg(json_build_object(

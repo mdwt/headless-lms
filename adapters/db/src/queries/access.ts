@@ -65,15 +65,35 @@ export function holdsActiveGrant(orgId: SQL, orgUserId: SQL, contentId: SQL): SQ
   )`;
 }
 
+export function activeGrantHolders(orgId: SQL, contentId: SQL): SQL {
+  return sql`(
+    select gh_grant.org_user_id from entitlements gh_grant
+    where gh_grant.org_id = ${orgId}
+      and ${grantIsActive(sql`gh_grant`)}
+      and ${grantOpensItem(orgId, sql`gh_grant`, contentId)}
+  )`;
+}
+
+function communityPublished(orgId: SQL, communityId: SQL): SQL {
+  return sql`exists (
+    select 1 from communities cg_community
+    where cg_community.org_id = ${orgId}
+      and cg_community.id = ${communityId}
+      and cg_community.status = 'published'
+  )`;
+}
+
 export function holdsCommunityGrant(orgId: SQL, orgUserId: SQL, communityId: SQL): SQL {
   return sql`(
-    exists (
-      select 1 from communities cg_community
-      where cg_community.org_id = ${orgId}
-        and cg_community.id = ${communityId}
-        and cg_community.status = 'published'
-    )
+    ${communityPublished(orgId, communityId)}
     and ${holdsActiveGrant(orgId, orgUserId, communityId)}
+  )`;
+}
+
+export function amongCommunityGrantHolders(orgId: SQL, orgUserId: SQL, communityId: SQL): SQL {
+  return sql`(
+    ${communityPublished(orgId, communityId)}
+    and ${orgUserId} in ${activeGrantHolders(orgId, communityId)}
   )`;
 }
 
@@ -95,6 +115,7 @@ export interface Standing {
   orgId: SQL;
   orgUserId: SQL;
   at(communityId: SQL): CommunityStanding;
+  granted(communityId: SQL): SQL;
 }
 
 export function viewerStanding(scope: CommunityScope): Standing {
@@ -105,6 +126,7 @@ export function viewerStanding(scope: CommunityScope): Standing {
   return {
     orgId,
     orgUserId,
+    granted: (communityId) => holdsCommunityGrant(orgId, orgUserId, communityId),
     at: (communityId) => {
       const reads = covers(reach.reads, communityId);
       return {
@@ -125,6 +147,7 @@ export function personStanding(
   return {
     orgId,
     orgUserId,
+    granted: (communityId) => holdsCommunityGrant(orgId, orgUserId, communityId),
     at: (communityId) => ({
       reads: holdsPermission(defaults, "communities:read", orgId, orgUserId, communityId),
       moderates: holdsPermission(defaults, "communities:moderate", orgId, orgUserId, communityId),
@@ -132,13 +155,24 @@ export function personStanding(
   };
 }
 
+export function peopleStanding(
+  defaults: readonly RoleDefinition[],
+  orgId: SQL,
+  orgUserId: SQL,
+): Standing {
+  return {
+    ...personStanding(defaults, orgId, orgUserId),
+    granted: (communityId) => amongCommunityGrantHolders(orgId, orgUserId, communityId),
+  };
+}
+
 export function communityMember(who: Standing, communityId: SQL): SQL {
-  return sql`(${who.at(communityId).reads} or ${holdsCommunityGrant(who.orgId, who.orgUserId, communityId)})`;
+  return sql`(${who.at(communityId).reads} or ${who.granted(communityId)})`;
 }
 
 export function opensEverySpace(who: Standing, communityId: SQL): SQL {
   const { reads, moderates } = who.at(communityId);
-  return sql`(${reads} or (${moderates} and ${holdsCommunityGrant(who.orgId, who.orgUserId, communityId)}))`;
+  return sql`(${reads} or (${moderates} and ${who.granted(communityId)}))`;
 }
 
 export function opensSpace(who: Standing, spaceId: SQL): SQL {
@@ -151,7 +185,7 @@ export function opensSpace(who: Standing, spaceId: SQL): SQL {
       and (
         ${reads}
         or (
-          ${holdsCommunityGrant(who.orgId, who.orgUserId, communityId)}
+          ${who.granted(communityId)}
           and (
             ${moderates}
             or os_space.access_rule = 'all_members'

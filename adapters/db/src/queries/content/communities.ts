@@ -13,7 +13,7 @@ import type {
   Page,
 } from "@headless-lms/core/types";
 import { contains } from "../../sql/contains.js";
-import { communityMember, personStanding, viewerStanding } from "../access.js";
+import { communityMember, peopleStanding, viewerStanding } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { toDate } from "../../sql/values.js";
 import { pagedSelect, toPage, type Counted, type PageRequest } from "../page.js";
@@ -125,7 +125,7 @@ async function readCommunities(
           select count(*)::int as total
           from org_users ou
           where ou.org_id = m.org_id
-            and ${communityMember(personStanding(ports.roles.defaults, org, sql`ou.id`), sql`m.id`)}
+            and ${communityMember(peopleStanding(ports.roles.defaults, org, sql`ou.id`), sql`m.id`)}
         ) members on true
         left join lateral (
           select count(*)::int as total

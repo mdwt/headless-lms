@@ -7,7 +7,7 @@ import type {
   CommunityMembersQuery,
   Page,
 } from "@headless-lms/core/types";
-import { communityMember, opensEverySpace, personStanding, viewerStanding } from "../access.js";
+import { communityMember, opensEverySpace, peopleStanding, viewerStanding } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { textArray } from "../../sql/values.js";
 import { personCtes } from "../organizations/sql.js";
@@ -88,13 +88,13 @@ export async function listCommunityMembers(
     ),
     member as (
       select cp.*,
-        ${opensEverySpace(personStanding(defaults, org, sql`ou.id`), community)} as opens_every_space
+        ${opensEverySpace(peopleStanding(defaults, org, sql`ou.id`), community)} as opens_every_space
       from org_users ou
       cross join viewer v
       join lateral ${communityPerson(defaults, orgId, sql`ou.id`, community)} cp on true
       where ou.org_id = ${orgId}
         and v.found
-        and ${communityMember(personStanding(defaults, org, sql`ou.id`), community)}
+        and ${communityMember(peopleStanding(defaults, org, sql`ou.id`), community)}
     ),
     matched as (
       select m.* from member m
