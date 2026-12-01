@@ -1,5 +1,5 @@
 ---
-description: "GET /api/communities/{communityId}/spaces/{spaceId}/members. List the members, requests and invitations of a space. Headless LMS Communities API reference."
+description: "GET /api/spaces/{spaceId}/members. List the members, requests and invitations of a space. Headless LMS Communities API reference."
 title: List the members, requests and invitations of a space
 full: true
 _openapi:
@@ -12,11 +12,11 @@ _openapi:
     headings: []
     contents:
       - content: 'For a caller who can open the space; anyone else gets 404, as for a
-          space the community does not have. `communities:moderate` counts only
-          for a member of the community. Each row is one placement with its
-          status, source and dates, and the person joined in: name, display
-          name, headline, bio, photo, and whether they are shown as team and
-          under which role name. A member with `communities:moderate` sees every
+          space that does not exist. `communities:moderate` counts only for a
+          member of the community. Each row is one placement with its status,
+          source and dates, and the person joined in: name, display name,
+          headline, bio, photo, and whether they are shown as team and under
+          which role name. A member with `communities:moderate` sees every
           placement, removed ones included; any other caller sees `active`
           placements only. `email` is filled for a caller who holds
           `people:read` and null for everyone else. People who open every space
@@ -33,7 +33,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/communities/{communityId}/spaces/{spaceId}/members","method":"get"}]} showDescription />
+      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/spaces/{spaceId}/members","method":"get"}]} showDescription />
     </>
   );
 }

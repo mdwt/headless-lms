@@ -1,5 +1,5 @@
 ---
-description: "PATCH /api/automations/{id}. Update a workflow. Headless LMS Automations API reference."
+description: "PATCH /api/automations/{automationId}. Update a workflow. Headless LMS Automations API reference."
 title: Update a workflow
 full: true
 _openapi:
@@ -31,7 +31,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/automations/{id}","method":"patch"}]} showDescription />
+      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/automations/{automationId}","method":"patch"}]} showDescription />
     </>
   );
 }

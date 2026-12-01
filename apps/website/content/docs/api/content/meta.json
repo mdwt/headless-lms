@@ -28,12 +28,12 @@
     "createModule",
     "listActivities",
     "getActivity",
+    "updateActivity",
+    "deleteActivity",
     "reorderModules",
     "updateModule",
     "deleteModule",
     "reorderActivities",
-    "createActivity",
-    "updateActivity",
-    "deleteActivity"
+    "createActivity"
   ]
 }

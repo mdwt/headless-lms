@@ -1,5 +1,5 @@
 ---
-description: "POST /api/assets/{id}/confirm. Confirm an upload completed. Headless LMS Assets API reference."
+description: "POST /api/assets/{assetId}/confirm. Confirm an upload completed. Headless LMS Assets API reference."
 title: Confirm an upload completed
 full: true
 _openapi:
@@ -33,7 +33,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/assets/{id}/confirm","method":"post"}]} showDescription />
+      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/assets/{assetId}/confirm","method":"post"}]} showDescription />
     </>
   );
 }

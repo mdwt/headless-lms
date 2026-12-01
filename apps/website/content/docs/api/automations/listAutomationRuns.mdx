@@ -1,5 +1,5 @@
 ---
-description: "GET /api/automations/{id}/runs. List the runs of a workflow or the deliveries of a webhook. Headless LMS Automations API reference."
+description: "GET /api/automations/{automationId}/runs. List the runs of a workflow or the deliveries of a webhook. Headless LMS Automations API reference."
 title: List the runs of a workflow or the deliveries of a webhook
 full: true
 _openapi:
@@ -28,7 +28,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/automations/{id}/runs","method":"get"}]} showDescription />
+      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/automations/{automationId}/runs","method":"get"}]} showDescription />
     </>
   );
 }

@@ -1,5 +1,5 @@
 ---
-description: "GET /api/automations/{id}. Get a workflow. Headless LMS Automations API reference."
+description: "GET /api/automations/{automationId}. Get a workflow. Headless LMS Automations API reference."
 title: Get a workflow
 full: true
 _openapi:
@@ -24,7 +24,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/automations/{id}","method":"get"}]} showDescription />
+      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/automations/{automationId}","method":"get"}]} showDescription />
     </>
   );
 }

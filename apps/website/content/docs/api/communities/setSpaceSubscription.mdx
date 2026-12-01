@@ -1,5 +1,5 @@
 ---
-description: "PUT /api/communities/{communityId}/spaces/{spaceId}/subscription. Mute a space, or clear your mute. Headless LMS Communities API reference."
+description: "PUT /api/spaces/{spaceId}/subscription. Mute a space, or clear your mute. Headless LMS Communities API reference."
 title: Mute a space, or clear your mute
 full: true
 _openapi:
@@ -11,10 +11,10 @@ _openapi:
   structuredData:
     headings: []
     contents:
-      - content: For anyone who can open the space (404 otherwise, and when the space is
-          not in the community). `muted` stops the space's activity notifying
-          the caller, until `mutedUntil` when given; mentions, actions on the
-          caller and moderation work still notify. `none` clears the mute. The
+      - content: For anyone who can open the space (404 otherwise, and when the space
+          does not exist). `muted` stops the space's activity notifying the
+          caller, until `mutedUntil` when given; mentions, actions on the caller
+          and moderation work still notify. `none` clears the mute. The
           `subscription` field of the space shows the result. 400 when the body
           is invalid. 403 when the caller is not an active person of the
           organization.
@@ -27,7 +27,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/communities/{communityId}/spaces/{spaceId}/subscription","method":"put"}]} showDescription />
+      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/spaces/{spaceId}/subscription","method":"put"}]} showDescription />
     </>
   );
 }

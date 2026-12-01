@@ -1,5 +1,5 @@
 ---
-description: "PATCH /api/integrations/{id}. Change a connection's configuration or active flag. Headless LMS Integrations API reference."
+description: "PATCH /api/integrations/{integrationId}. Change a connection's configuration or active flag. Headless LMS Integrations API reference."
 title: Change a connection's configuration or active flag
 full: true
 _openapi:
@@ -25,7 +25,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/integrations/{id}","method":"patch"}]} showDescription />
+      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/integrations/{integrationId}","method":"patch"}]} showDescription />
     </>
   );
 }

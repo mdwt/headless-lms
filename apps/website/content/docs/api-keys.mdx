@@ -51,7 +51,7 @@ The organization starts with no [app](/docs/self-hosting#apps-and-domains). Crea
 
 Every email about that organization reaches your [email templates](/docs/adapters/email/react-email#what-a-template-receives) with the organization and the metadata you stored with it, the password reset, password changed and sign-in link emails included when they are asked for on one of its domains.
 
-[`POST /api/platform/organizations/:orgId/api-keys`](/docs/api/platform/createPlatformApiKey) creates another key for an organization, to replace a lost or leaked one. Revoke the old key with the new one through [`DELETE /api/access/api-keys/:id`](/docs/api/access/deleteApiKey).
+[`POST /api/platform/organizations/:orgId/api-keys`](/docs/api/platform/createPlatformApiKey) creates another key for an organization, to replace a lost or leaked one. Revoke the old key with the new one through [`DELETE /api/access/api-keys/:apiKeyId`](/docs/api/access/deleteApiKey).
 
 [`GET /api/platform/organizations?slug=`](/docs/api/platform/getPlatformOrganization) finds an organization the platform created by its slug. When the response to creating an organization never arrived, look it up by the slug you sent, then create a key for it.
 

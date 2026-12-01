@@ -1,5 +1,5 @@
 ---
-description: "POST /api/automations/{id}/runs/{runId}/rerun. Run a finished run again. Headless LMS Automations API reference."
+description: "POST /api/automations/{automationId}/runs/{runId}/rerun. Run a finished run again. Headless LMS Automations API reference."
 title: Run a finished run again
 full: true
 _openapi:
@@ -28,7 +28,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/automations/{id}/runs/{runId}/rerun","method":"post"}]} showDescription />
+      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/automations/{automationId}/runs/{runId}/rerun","method":"post"}]} showDescription />
     </>
   );
 }

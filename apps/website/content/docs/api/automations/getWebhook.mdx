@@ -1,5 +1,5 @@
 ---
-description: "GET /api/automations/webhooks/{id}. Get a webhook. Headless LMS Automations API reference."
+description: "GET /api/automations/webhooks/{webhookId}. Get a webhook. Headless LMS Automations API reference."
 title: Get a webhook
 full: true
 _openapi:
@@ -24,7 +24,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/automations/webhooks/{id}","method":"get"}]} showDescription />
+      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/automations/webhooks/{webhookId}","method":"get"}]} showDescription />
     </>
   );
 }

@@ -1,5 +1,5 @@
 ---
-description: "GET /api/courses/{id}. Get a course. Headless LMS Content API reference."
+description: "GET /api/courses/{courseId}. Get a course. Headless LMS Content API reference."
 title: Get a course
 full: true
 _openapi:
@@ -26,7 +26,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/courses/{id}","method":"get"}]} showDescription />
+      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/courses/{courseId}","method":"get"}]} showDescription />
     </>
   );
 }

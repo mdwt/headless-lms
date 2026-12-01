@@ -1,5 +1,5 @@
 ---
-description: "GET /api/assets/{id}. Get an asset. Headless LMS Assets API reference."
+description: "GET /api/assets/{assetId}. Get an asset. Headless LMS Assets API reference."
 title: Get an asset
 full: true
 _openapi:
@@ -27,7 +27,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/assets/{id}","method":"get"}]} showDescription />
+      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/assets/{assetId}","method":"get"}]} showDescription />
     </>
   );
 }

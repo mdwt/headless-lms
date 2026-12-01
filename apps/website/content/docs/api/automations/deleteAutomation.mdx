@@ -1,5 +1,5 @@
 ---
-description: "DELETE /api/automations/{id}. Delete a workflow. Headless LMS Automations API reference."
+description: "DELETE /api/automations/{automationId}. Delete a workflow. Headless LMS Automations API reference."
 title: Delete a workflow
 full: true
 _openapi:
@@ -25,7 +25,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/automations/{id}","method":"delete"}]} showDescription />
+      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/automations/{automationId}","method":"delete"}]} showDescription />
     </>
   );
 }

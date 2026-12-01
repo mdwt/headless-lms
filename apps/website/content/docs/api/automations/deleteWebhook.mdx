@@ -1,5 +1,5 @@
 ---
-description: "DELETE /api/automations/webhooks/{id}. Delete a webhook and its signing secret. Headless LMS Automations API reference."
+description: "DELETE /api/automations/webhooks/{webhookId}. Delete a webhook and its signing secret. Headless LMS Automations API reference."
 title: Delete a webhook and its signing secret
 full: true
 _openapi:
@@ -21,7 +21,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/automations/webhooks/{id}","method":"delete"}]} showDescription />
+      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/automations/webhooks/{webhookId}","method":"delete"}]} showDescription />
     </>
   );
 }

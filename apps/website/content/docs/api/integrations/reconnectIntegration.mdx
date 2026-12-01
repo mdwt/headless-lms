@@ -1,5 +1,5 @@
 ---
-description: "POST /api/integrations/{id}/reconnect. Replace a connection's secrets. Headless LMS Integrations API reference."
+description: "POST /api/integrations/{integrationId}/reconnect. Replace a connection's secrets. Headless LMS Integrations API reference."
 title: Replace a connection's secrets
 full: true
 _openapi:
@@ -25,7 +25,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/integrations/{id}/reconnect","method":"post"}]} showDescription />
+      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/integrations/{integrationId}/reconnect","method":"post"}]} showDescription />
     </>
   );
 }

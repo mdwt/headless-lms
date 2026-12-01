@@ -1,5 +1,5 @@
 ---
-description: "GET /api/integrations/{id}. Get a connection. Headless LMS Integrations API reference."
+description: "GET /api/integrations/{integrationId}. Get a connection. Headless LMS Integrations API reference."
 title: Get a connection
 full: true
 _openapi:
@@ -24,7 +24,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/integrations/{id}","method":"get"}]} showDescription />
+      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/integrations/{integrationId}","method":"get"}]} showDescription />
     </>
   );
 }

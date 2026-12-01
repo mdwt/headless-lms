@@ -1,5 +1,5 @@
 ---
-description: "GET /api/courses/{id}/analytics. A course's enrollment, completion and per-activity figures. Headless LMS Progress API reference."
+description: "GET /api/courses/{courseId}/analytics. A course's enrollment, completion and per-activity figures. Headless LMS Progress API reference."
 title: A course's enrollment, completion and per-activity figures
 full: true
 _openapi:
@@ -31,7 +31,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/courses/{id}/analytics","method":"get"}]} showDescription />
+      <OpenAPIPage document="../../packages/sdk/openapi.json" operations={[{"path":"/api/courses/{courseId}/analytics","method":"get"}]} showDescription />
     </>
   );
 }
