@@ -200,9 +200,7 @@ describe('communityMail', () => {
     const lookupSpace = vi.fn(
       async () => ({ name: 'Practice', communityId: 'cmy_1', capacity: null }) as never,
     );
-    const { mail } = communityMail(
-      deps({ content: content({ listContentTitles, lookupSpace }) }),
-    );
+    const { mail } = communityMail(deps({ content: content({ listContentTitles, lookupSpace }) }));
 
     await expect(mail.communityTitle('org_1', 'cmy_1')).resolves.toBe('Spring cohort');
     await expect(mail.space('org_1', 'spc_1')).resolves.toEqual({
@@ -210,7 +208,10 @@ describe('communityMail', () => {
       communityId: 'cmy_1',
       capacity: null,
     });
-    expect(listContentTitles).toHaveBeenCalledWith('org_1', { ids: ['cmy_1'], type: ['community'] });
+    expect(listContentTitles).toHaveBeenCalledWith('org_1', {
+      ids: ['cmy_1'],
+      type: ['community'],
+    });
     expect(lookupSpace).toHaveBeenCalledWith('org_1', 'spc_1');
   });
 

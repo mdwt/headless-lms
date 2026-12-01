@@ -22,13 +22,7 @@ import type {
   SendMessageInput,
 } from './ports.js';
 import type { ChatHub } from './live.js';
-import type {
-  Chat,
-  ChatUser,
-  Message,
-  MessageFlag,
-  Subscription,
-} from '../types/index.js';
+import type { Chat, ChatUser, Message, MessageFlag, Subscription } from '../types/index.js';
 import { discussionRepository } from './testing.js';
 
 function mentionStore() {

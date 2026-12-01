@@ -108,8 +108,7 @@ export function communityMailReads(deps: CommunityMailDeps): {
 } {
   const system = (orgId: string) => deps.organizations.systemActor(orgId);
   const mail: Omit<CommunityMailReads, 'recentMessageRecipients'> = {
-    communityTitle: (orgId, communityId) =>
-      titleOf(deps.content, orgId, communityId, 'community'),
+    communityTitle: (orgId, communityId) => titleOf(deps.content, orgId, communityId, 'community'),
     async space(orgId, spaceId) {
       const space = await deps.content.lookupSpace(orgId, spaceId);
       return space

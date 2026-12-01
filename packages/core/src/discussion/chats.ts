@@ -500,11 +500,7 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     return saved;
   }
 
-  async setReaction(
-    messageId: string,
-    emoji: ReactionEmoji | null,
-    actor: Actor,
-  ): Promise<void> {
+  async setReaction(messageId: string, emoji: ReactionEmoji | null, actor: Actor): Promise<void> {
     const orgId = actor.orgId;
     const message = await this.mustMessage(this.repo, orgId, messageId);
     await this.requireActor(actor, message.communityId);

@@ -1,11 +1,6 @@
 import type { IdentityRepository, IdentityService, IdentityUnitOfWork } from './ports.js';
 import type { User } from './model.js';
-import type {
-  MemberActor,
-  RequestedOn,
-  SessionAdmin,
-  UpdateProfileInput,
-} from './ports.js';
+import type { MemberActor, RequestedOn, SessionAdmin, UpdateProfileInput } from './ports.js';
 import type { CreateUserInput, UpdateUserInput } from './types.js';
 import type { Logger } from '../shared/ports.js';
 import { noopLogger } from '../shared/logger.js';

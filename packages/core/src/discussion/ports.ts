@@ -509,11 +509,7 @@ export interface ChatService extends ChatLiveReads {
   send(chatId: string, input: SendMessageInput, actor: Actor): Promise<Message>;
   editMessage(messageId: string, body: string, actor: Actor): Promise<Message>;
   deleteMessage(messageId: string, actor: Actor): Promise<Message>;
-  setReaction(
-    messageId: string,
-    emoji: ReactionEmoji | null,
-    actor: Actor,
-  ): Promise<void>;
+  setReaction(messageId: string, emoji: ReactionEmoji | null, actor: Actor): Promise<void>;
   markRead(chatId: string, messageId: string, actor: Actor): Promise<void>;
   block(communityId: string, orgUserId: string, actor: Actor): Promise<void>;
   unblock(communityId: string, orgUserId: string, actor: Actor): Promise<void>;

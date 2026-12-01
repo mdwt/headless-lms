@@ -927,7 +927,6 @@ export const eventSchema = z
   .strict();
 export type Event = z.output<typeof eventSchema>;
 
-
 export const eventAssetSchema = z
   .object({
     orgId: idSchema,

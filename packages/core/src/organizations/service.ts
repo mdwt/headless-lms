@@ -96,7 +96,6 @@ const SYSTEM_ID = 'system';
 
 type NewOrganizationEvent = NewDomainEvent<OrganizationEvent>;
 
-
 export interface InviteUrls {
   adminAppUrl: string;
 }

@@ -5,12 +5,7 @@
 // service never publishes — the outbox relay republishes committed events to
 // the EventBus at-least-once.
 import type { CommunityWithBundles, Event, Space } from '../content/index.js';
-import type {
-  Entitlement,
-  GrantEntitlementInput,
-  GrantSource,
-  SpaceMember,
-} from './model.js';
+import type { Entitlement, GrantEntitlementInput, GrantSource, SpaceMember } from './model.js';
 import type {
   AccessFacts,
   EntitlementsRepository,

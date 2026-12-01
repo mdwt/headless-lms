@@ -1,9 +1,4 @@
-import type {
-  Invite,
-  Organization,
-  OrganizationMetadata,
-  OrgUser,
-} from './model.js';
+import type { Invite, Organization, OrganizationMetadata, OrgUser } from './model.js';
 import type {
   CreateRoleInput,
   InviteDetails,

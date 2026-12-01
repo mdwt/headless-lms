@@ -49,12 +49,7 @@ export type {
   AppLookup,
   LinkDomain,
 } from './ports.js';
-export type {
-  Organization,
-  OrganizationMetadata,
-  OrgUser,
-  Invite,
-} from './model.js';
+export type { Organization, OrganizationMetadata, OrgUser, Invite } from './model.js';
 export { InviteError, OrganizationRuleError } from './members.js';
 export type {
   CreateRoleInput,
