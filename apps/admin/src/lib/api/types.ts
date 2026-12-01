@@ -197,7 +197,6 @@ export type IntegrationStatus = "connected" | "inactive" | "not_connected";
 // --- automations ------------------------------------------------------------
 
 export type Automation = GetAutomationResponse;
-export type AutomationKind = Automation["kind"];
 export type AutomationAction = Automation["actions"][number];
 export type AutomationRunsPage = ListAutomationRunsResponse;
 export type AutomationRun = AutomationRunsPage["rows"][number];

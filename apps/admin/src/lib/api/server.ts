@@ -42,7 +42,7 @@ import {
   Roles,
 } from "@headless-lms/sdk";
 
-import { toQuery } from "./shared";
+import { assetsQuery, toQuery } from "./shared";
 import { buildModuleTree, entitlementStatusOf } from "./compose";
 import { authHeaders } from "./server-call";
 import { ApiError } from "./http";
@@ -53,7 +53,6 @@ import type {
   ConnectedApp,
   OrgApp,
   Automation,
-  AutomationKind,
   AutomationRunsPage,
   BundleRow,
   AutomationTriggerInfo,
@@ -154,6 +153,23 @@ function peopleQuery(params: ListParams): PeopleQuery {
     pageSize: params.pageSize,
     search: params.search || undefined,
     sort: key && sort ? (sort.desc ? `-${key}` : key) : undefined,
+  };
+}
+
+const RUN_SORTS = ["startedAt", "finishedAt", "status"] as const;
+const RUN_STATUSES = ["running", "completed", "failed"] as const;
+
+type AutomationRunsQuery = Omit<Parameters<typeof Automations.listAutomationRuns>[0], "id">;
+
+function runsQuery(params: ListParams): AutomationRunsQuery {
+  const sort = params.sort?.[0];
+  const key = sort ? RUN_SORTS.find((known) => known === sort.id) : undefined;
+  const status = params.filters?.status?.[0];
+  return {
+    page: params.page,
+    pageSize: params.pageSize,
+    sort: key && sort ? (sort.desc ? `-${key}` : key) : undefined,
+    status: RUN_STATUSES.find((known) => known === status),
   };
 }
 
@@ -521,7 +537,7 @@ const reads = {
 
   // media library (assets) — list only; uploads stay client-side
   async listAssets(params: ListParams): Promise<Paginated<Asset>> {
-    return await Assets.listAssets(toQuery(params, ["kind"]), await authHeaders());
+    return await Assets.listAssets(assetsQuery(params), await authHeaders());
   },
 
   // integrations
@@ -533,14 +549,11 @@ const reads = {
   },
 
   // automations
-  async listAutomations(kind?: AutomationKind): Promise<Automation[]> {
-    return await Automations.listAutomations({ kind }, await authHeaders());
+  async listAutomations(): Promise<Automation[]> {
+    return await Automations.listAutomations(await authHeaders());
   },
   async listAutomationRuns(id: string, params: ListParams): Promise<AutomationRunsPage> {
-    return await Automations.listAutomationRuns(
-      { id, ...toQuery(params, ["status"]) },
-      await authHeaders(),
-    );
+    return await Automations.listAutomationRuns({ id, ...runsQuery(params) }, await authHeaders());
   },
   async listWebhooks(): Promise<Webhook[]> {
     return await Automations.listWebhooks(await authHeaders());
