@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { Events } from "@headless-lms/sdk";
+import { Entitlements, Events } from "@headless-lms/sdk";
 
 import { authHeaders } from "@/lib/api/server-call";
 import type {
@@ -78,12 +78,15 @@ export async function deleteEventAndRedirectAction(eventId: string): Promise<voi
 }
 
 export async function addEventAttendeeAction(eventId: string, orgUserId: string): Promise<void> {
-  await Events.addEventAttendee({ eventId, orgUserId }, await authHeaders());
+  await Entitlements.grantEntitlement(
+    { orgUserId, contentId: eventId, expiresAt: null },
+    await authHeaders(),
+  );
   revalidateEvent();
 }
 
 export async function removeEventAttendeeAction(eventId: string, orgUserId: string): Promise<void> {
-  await Events.removeEventAttendee({ eventId, orgUserId }, await authHeaders());
+  await Entitlements.revokeEntitlement({ orgUserId, contentId: eventId }, await authHeaders());
   revalidateEvent();
 }
 

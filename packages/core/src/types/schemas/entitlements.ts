@@ -15,15 +15,23 @@ export type GrantStatus = z.infer<typeof grantStatusSchema>;
 export const entitlementSchema = z
   .object({
     orgId: idSchema,
-    id: idSchema,
-    orgUserId: idSchema,
-    bundleId: idSchema.nullable(),
-    contentId: idSchema.nullable(),
-    status: entitlementStatusSchema,
-    source: z.string(),
-    grantedAt: z.coerce.date(),
-    expiresAt: z.coerce.date().nullable(),
-    revokedAt: z.coerce.date().nullable(),
+    id: idSchema.describe('The id of the grant.'),
+    orgUserId: idSchema.describe('The person the grant is made to.'),
+    bundleId: idSchema.nullable().describe('The bundle the grant is to; null for a content item.'),
+    contentId: idSchema
+      .nullable()
+      .describe('The content item the grant is to; null for a grant to a bundle.'),
+    status: entitlementStatusSchema.describe(
+      'The stored status: `active` or `revoked`. A grant past `expiresAt` is still stored as `active`; the grant list returns it as `expired`.',
+    ),
+    source: z
+      .string()
+      .describe(
+        'How the grant was made: `manual` by staff or an API client, `self` by the person registering for an event, `automation` by a workflow, or the id an integration gave.',
+      ),
+    grantedAt: z.coerce.date().describe('When the grant was made, or last made active again.'),
+    expiresAt: z.coerce.date().nullable().describe('When access ends; null never expires.'),
+    revokedAt: z.coerce.date().nullable().describe('When it was revoked; null unless revoked.'),
     createdAt: z.coerce.date(),
     updatedAt: z.coerce.date(),
   })

@@ -13,7 +13,6 @@ import {
   EventIdParam,
   EventsPage,
   EventsQuery,
-  PageQuery,
   RenameEventAsset,
   ReorderEventAssets,
   UpdateEvent,

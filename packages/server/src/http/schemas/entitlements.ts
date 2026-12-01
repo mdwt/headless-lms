@@ -38,7 +38,7 @@ export const EntitlementsQuery = ListQuery.extend({
   sort: entitlementSortSchema
     .optional()
     .describe(
-      "Sort key, with `-` in front for descending; `-grantedAt` when absent. `grantedAt`, `expiresAt`: that date, grants that never expire after the others ascending. `status`: `active`, `expired`, `revoked`. `source`: the source text. `firstName`, `lastName`, `email`: the holder, grants whose holder has none last; by `grantedAt` for a caller who may not see people. `contentTitle`: the title of what the grant is to, a bundle's name included.",
+      "Sort key, with `-` in front for descending; `-grantedAt` when absent. `grantedAt`: when the grant was made. `expiresAt`: when it ends; grants that never expire come last ascending and first descending. `status`: `active`, `expired`, `revoked`. `source`: the source text. `firstName`, `lastName`, `email`: the holder, grants whose holder has none last; by `grantedAt` for a caller who may not see people. `contentTitle`: the title of what the grant is to, a bundle's name included.",
     ),
   status: GrantStatus.optional().describe(
     'Keeps grants with this status as it reads now: `active`, `expired` or `revoked`.',
