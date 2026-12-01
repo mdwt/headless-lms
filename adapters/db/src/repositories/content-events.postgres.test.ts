@@ -134,6 +134,24 @@ describe.skipIf(!url)("DrizzleContentRepository events on Postgres", () => {
     );
   });
 
+  it("renames and removes a download's files, and answers not found for a file it does not have", async () => {
+    const download = await repo.createDownload(org, { title: "Worksheets" }, genId("download"));
+
+    await repo.addDownloadAsset(org, download.id, { assetId: slides });
+    await repo.renameDownloadAsset(org, download.id, slides, "Slides");
+    expect((await repo.listDownloadAssets(org, download.id)).map((l) => l.displayName)).toEqual([
+      "Slides",
+    ]);
+    await expect(repo.renameDownloadAsset(org, download.id, handout, "Gone")).rejects.toThrow(
+      NotFoundError,
+    );
+    await expect(repo.removeDownloadAsset(org, download.id, handout)).rejects.toThrow(
+      NotFoundError,
+    );
+    expect(await repo.removeDownloadAsset(org, download.id, slides)).toEqual([]);
+    await expect(repo.removeDownloadAsset(org, download.id, slides)).rejects.toThrow(NotFoundError);
+  });
+
   it("deletes an event through the registry and its file links with it, keeping the files", async () => {
     const event = await create("Farewell", "2026-09-01T09:00:00Z", "2026-09-01T10:00:00Z");
     await repo.addEventAsset(org, event.id, { assetId: slides });

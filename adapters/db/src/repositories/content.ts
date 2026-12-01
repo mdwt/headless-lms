@@ -836,7 +836,7 @@ export class DrizzleContentRepository implements ContentRepository {
     assetId: string,
   ): Promise<DownloadAsset[]> {
     await this.assertDownload(orgId, downloadId);
-    await this.db
+    const removed = await this.db
       .delete(downloadAssets)
       .where(
         and(
@@ -844,7 +844,11 @@ export class DrizzleContentRepository implements ContentRepository {
           eq(downloadAssets.downloadId, downloadId),
           eq(downloadAssets.assetId, assetId),
         ),
-      );
+      )
+      .returning({ assetId: downloadAssets.assetId });
+    if (removed.length === 0) {
+      throw new NotFoundError("Asset", assetId);
+    }
     return this.listDownloadAssets(orgId, downloadId);
   }
 
@@ -855,7 +859,7 @@ export class DrizzleContentRepository implements ContentRepository {
     displayName: string | null,
   ): Promise<DownloadAsset[]> {
     await this.assertDownload(orgId, downloadId);
-    await this.db
+    const renamed = await this.db
       .update(downloadAssets)
       .set({ displayName })
       .where(
@@ -864,7 +868,11 @@ export class DrizzleContentRepository implements ContentRepository {
           eq(downloadAssets.downloadId, downloadId),
           eq(downloadAssets.assetId, assetId),
         ),
-      );
+      )
+      .returning({ assetId: downloadAssets.assetId });
+    if (renamed.length === 0) {
+      throw new NotFoundError("Asset", assetId);
+    }
     return this.listDownloadAssets(orgId, downloadId);
   }
 
