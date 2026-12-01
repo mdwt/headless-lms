@@ -26,7 +26,7 @@ Every GET reads one query, and every write that returns a resource reads it back
 
 **Removed**
 
-- The `content_access` database view. The migration drops it.
+- The database view of the content items each active grant opens. A migration drops it; queries use the shared access conditions instead.
 - `ContentService`: `findCourse`, `findDownload`, `findEvent`, `findBundle`, `findCommunity`, `listCommunitiesById`, `listSpaces`, `listCourseModules`, `listCourseActivities`, `listActivityOutline` and `listBundleItems`. `getActivity` and `getModule` are `lookupActivity(orgId, activityId)` and `lookupModule(orgId, moduleId)`, and `lookupSpaces(orgId, communityId)` reads the stored spaces of a community.
 - `OrganizationService.getOrgUserProfilesByIds` and the `OrgUserProfile` type; `IdentityService.getUsersByIds`, `listUserIds` and `displayName`; `AssetFiles.fileLinks`; `OrgApps.list`.
 - `ChatServiceImpl` takes no chat queries and has no `hub`, `messageFor` or `chatFor`. The container builds the `ChatHub` with the guarded chat queries (`views`), and the hub renders each change for each stream's own actor.
