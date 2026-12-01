@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
   activityPublished,
@@ -8,8 +8,6 @@ import {
   grantTargetValue,
 } from "./compose";
 import type { ActivityNode, Module } from "./types";
-
-const NOW = new Date("2026-06-01T00:00:00.000Z");
 
 describe("contentTypeOf", () => {
   it("reads a content id's type off its prefix", () => {
