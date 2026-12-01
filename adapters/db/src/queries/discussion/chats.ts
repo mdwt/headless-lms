@@ -34,6 +34,7 @@ import { personBadge, type PersonBadgeRecord } from "../organizations/sql.js";
 import { toDate } from "../../sql/values.js";
 import { pagedSelect, toPage, type Counted, type PageRequest } from "../page.js";
 import { badgeJson, toAuthor } from "./badge.js";
+import { translateDbErrors } from "../../repositories/pg-errors.js";
 
 export interface ChatsQueryPorts {
   roles: OrgRoleSet;
@@ -618,3 +619,5 @@ export class DrizzleChatsQueries implements ChatsQueries {
     return readBlocks(this.db, this.ports, communityId, query, scope);
   }
 }
+
+translateDbErrors(DrizzleChatsQueries);

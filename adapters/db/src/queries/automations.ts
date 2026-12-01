@@ -34,6 +34,7 @@ import { contains } from "../sql/contains.js";
 import type { QueryDb } from "./db.js";
 import { pagedSelect, toPage, type Counted, type PageRequest } from "./page.js";
 import { textArray, toDate } from "../sql/values.js";
+import { translateDbErrors } from "../repositories/pg-errors.js";
 
 export interface AutomationsQueryPorts {
   roles: OrgRoleSet;
@@ -364,3 +365,5 @@ export class DrizzleAutomationsQueries implements AutomationsQueries {
     }));
   }
 }
+
+translateDbErrors(DrizzleAutomationsQueries);

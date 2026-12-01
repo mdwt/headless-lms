@@ -7,6 +7,7 @@ import { orgRoleSet } from "@headless-lms/core/organizations";
 import { genId } from "@headless-lms/core/shared/id";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import { runMigrations } from "../migrate.js";
+import { DbQueryError } from "../repositories/pg-errors.js";
 import { DrizzleReportingQueries } from "./reporting.js";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -402,6 +403,15 @@ describe.skipIf(!url)("reporting queries on Postgres", () => {
           NotFoundError,
         );
       }
+    });
+
+    it("fails with a DbQueryError that leaves out the bind parameters", async () => {
+      const error = await queries
+        .getCommunityAnalytics("cmy_private\u0000value", scope)
+        .catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(DbQueryError);
+      expect((error as DbQueryError).message).not.toContain("private");
+      expect((error as DbQueryError).message).not.toContain(org);
     });
 
     it("reads one organization only", async () => {

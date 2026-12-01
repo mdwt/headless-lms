@@ -14,6 +14,7 @@ import {
   openItems,
 } from "./access.js";
 import type { QueryDb } from "./db.js";
+import { translateDbErrors } from "../repositories/pg-errors.js";
 
 export interface ReportingQueryPorts {
   roles: OrgRoleSet;
@@ -163,3 +164,5 @@ export class DrizzleReportingQueries implements ReportingQueries {
     };
   }
 }
+
+translateDbErrors(DrizzleReportingQueries);

@@ -12,6 +12,7 @@ import { contains } from "../sql/contains.js";
 import type { QueryDb } from "./db.js";
 import { textArray, toDate } from "../sql/values.js";
 import { pagedSelect, toPage, type Counted, type PageRequest } from "./page.js";
+import { translateDbErrors } from "../repositories/pg-errors.js";
 
 export interface AssetsQueryPorts {
   links: AssetLinks;
@@ -184,3 +185,5 @@ export class DrizzleAssetsQueries implements AssetsQueries {
     return { assets: { ...page, rows }, itemOpen: result.rows[0]?.item_open ?? true };
   }
 }
+
+translateDbErrors(DrizzleAssetsQueries);

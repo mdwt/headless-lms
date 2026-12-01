@@ -5,6 +5,7 @@ import type { QueryDb } from "./db.js";
 import { getCourseAnalytics } from "./progress/course-analytics.js";
 import { getCourseProgress } from "./progress/course-progress.js";
 import { getPersonProgress } from "./progress/person-progress.js";
+import { translateDbErrors } from "../repositories/pg-errors.js";
 
 export class DrizzleProgressQueries implements ProgressQueries {
   constructor(private readonly db: QueryDb) {}
@@ -21,3 +22,5 @@ export class DrizzleProgressQueries implements ProgressQueries {
     return getCourseAnalytics(this.db, courseId, scope);
   }
 }
+
+translateDbErrors(DrizzleProgressQueries);
