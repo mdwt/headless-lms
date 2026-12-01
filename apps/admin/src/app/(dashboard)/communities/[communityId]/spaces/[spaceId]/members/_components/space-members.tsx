@@ -378,6 +378,11 @@ function PlaceDialog({
   onSubmit: (orgUserId: string) => void;
 }) {
   const [orgUserId, setOrgUserId] = useState("");
+  const [shownFor, setShownFor] = useState(mode);
+  if (shownFor !== mode) {
+    setShownFor(mode);
+    setOrgUserId("");
+  }
   const invite = mode === "invite";
   const candidates = useRemoteOptions(async (search) => {
     const found = await searchSpaceCandidatesAction(communityId, spaceId, search);
