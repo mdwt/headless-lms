@@ -112,8 +112,8 @@ export function SpaceHeader({ community, space }: { community: Community; space:
         title="Delete space?"
         description={
           <>
-            This permanently deletes <span className="font-medium text-ink">{space.name}</span> and
-            every post, comment and reaction in it. This can&apos;t be undone.
+            This permanently deletes <span className="font-medium text-ink">{space.name}</span>,
+            with every post, comment and reaction in it. This can&apos;t be undone.
           </>
         }
         confirmLabel="Delete space"
