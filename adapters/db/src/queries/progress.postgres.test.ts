@@ -537,6 +537,7 @@ describe.skipIf(!url)("progress queries on Postgres", () => {
           completedLessons: mine.completedActivities,
           startedLessons: mine.activities.filter((one) => one.status === "in-progress").length,
           completedAt: mine.completedAt,
+          lastActivityAt: mine.lastActivityAt,
         });
       }
     });

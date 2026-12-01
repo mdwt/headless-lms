@@ -73,6 +73,11 @@ export const DownloadsQuery = ListQuery.extend({
     .describe(
       '`true` keeps the published downloads an active grant opens to the caller, directly or through a bundle. `false` keeps the others the caller can see.',
     ),
+  permitted: queryBoolean()
+    .optional()
+    .describe(
+      '`true` keeps the downloads the caller holds `downloads:read` on. `false` keeps the ones the caller sees only because a grant opens them.',
+    ),
 });
 export type DownloadsQuery = z.infer<typeof DownloadsQuery>;
 type _DownloadsQueryMatches = Matches<DomainListDownloadsQuery, DownloadsQuery>;

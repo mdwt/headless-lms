@@ -9,13 +9,16 @@ export default async function CommunitiesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await requirePermission(["communities:read", "communities:moderate"]);
+  const { permissions } = await requirePermission(["communities:read", "communities:moderate"]);
 
   const params = parseListParams(await searchParams, {
     pageSize: 20,
     initialSort: [{ id: "updatedAt", desc: true }],
   });
-  const { rows, total } = await serverApi.listCommunities(params);
+  const { rows, total } = await serverApi.listCommunities(
+    params,
+    permissions.anywhere("communities:read") || undefined,
+  );
 
   return <CommunitiesTable rows={rows} total={total} params={params} />;
 }

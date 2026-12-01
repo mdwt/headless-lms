@@ -419,6 +419,12 @@ describe.skipIf(!url)("event queries on Postgres", () => {
       expect(draft?.settings.notifications).toBe(true);
       expect(page.rows.find((row) => row.id === events.talk)?.settings.notifications).toBe(true);
       expect(titles((await list(member(people.emma))).rows)).not.toContain("Autumn meetup");
+      expect(
+        titles((await list(member(people.liam, [events.draft]), { permitted: true })).rows),
+      ).toEqual(["Autumn meetup"]);
+      expect(
+        titles((await list(member(people.liam, [events.draft]), { permitted: false })).rows),
+      ).not.toContain("Autumn meetup");
     });
 
     it("filters by search, status, range, when and attending", async () => {

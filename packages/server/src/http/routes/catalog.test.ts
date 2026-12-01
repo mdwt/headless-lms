@@ -53,7 +53,13 @@ const COURSE: CourseDetail = {
   updatedAt: AT,
   thumbnailUrl: 'https://cdn.test/public/org_1/crs_1/ast_cover',
   lessonCount: 4,
-  progress: { percent: 25, completedLessons: 1, startedLessons: 1, completedAt: null },
+  progress: {
+    percent: 25,
+    completedLessons: 1,
+    startedLessons: 1,
+    completedAt: null,
+    lastActivityAt: null,
+  },
 };
 const COURSE_SHOWN = { ...COURSE, createdAt: WHEN, updatedAt: WHEN };
 const MODULE: ModuleListItem = {

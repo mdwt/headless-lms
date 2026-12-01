@@ -257,7 +257,11 @@ const reads = {
   // courses
   async listCourses(params: ListParams): Promise<Paginated<Course>> {
     return await Content.listCourses(
-      { ...toQuery(params, ["status", "category"]), sort: knownSort(params, CATALOG_SORTS) },
+      {
+        ...toQuery(params, ["status", "category"]),
+        sort: knownSort(params, CATALOG_SORTS),
+        permitted: true,
+      },
       await authHeaders(),
     );
   },
@@ -287,7 +291,11 @@ const reads = {
   // downloads
   async listDownloads(params: ListParams): Promise<Paginated<Download>> {
     return await Content.listDownloads(
-      { ...toQuery(params, ["status", "category"]), sort: knownSort(params, CATALOG_SORTS) },
+      {
+        ...toQuery(params, ["status", "category"]),
+        sort: knownSort(params, CATALOG_SORTS),
+        permitted: true,
+      },
       await authHeaders(),
     );
   },
@@ -320,6 +328,7 @@ const reads = {
             ? status
             : undefined,
         when: eventWhen(params.filters?.startsAt?.[0]),
+        permitted: true,
       },
       await authHeaders(),
     );
@@ -410,8 +419,11 @@ const reads = {
   },
 
   // communities
-  async listCommunities(params: ListParams): Promise<Paginated<Community>> {
-    return await Communities.listCommunities(toQuery(params, ["status"]), await authHeaders());
+  async listCommunities(params: ListParams, permitted?: boolean): Promise<Paginated<Community>> {
+    return await Communities.listCommunities(
+      { ...toQuery(params, ["status"]), permitted },
+      await authHeaders(),
+    );
   },
   async getCommunity(communityId: string): Promise<Community> {
     return await Communities.getCommunity({ communityId }, await authHeaders());

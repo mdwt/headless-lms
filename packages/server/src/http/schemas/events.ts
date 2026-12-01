@@ -97,6 +97,11 @@ export const EventsQuery = ListQuery.extend({
     .describe(
       '`true` keeps the events an active grant opens to the caller, `false` the ones none does.',
     ),
+  permitted: queryBoolean()
+    .optional()
+    .describe(
+      '`true` keeps the events the caller holds `events:read` on. `false` keeps the ones the caller sees only because they attend or the event is published and public.',
+    ),
 });
 export type EventsQuery = z.infer<typeof EventsQuery>;
 type _EventsQueryMatches = Matches<DomainEventsQuery, EventsQuery>;

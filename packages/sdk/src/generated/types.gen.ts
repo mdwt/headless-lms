@@ -3645,7 +3645,7 @@ export type ListCoursesData = {
      */
     search?: string;
     /**
-     * Sort key, with `-` in front for descending; `-createdAt` when absent. `title` and `category` sort by that text ignoring case, `slug` and `status` by that value, `createdAt` and `updatedAt` by that date.
+     * Sort key, with `-` in front for descending; `-createdAt` when absent. `title` and `category` sort by that text ignoring case, `slug` and `status` by that value, `createdAt` and `updatedAt` by that date. `progress` sorts by the caller's `progress.percent` and `lastActivityAt` by the caller's `progress.lastActivityAt`; courses without that value come last in both directions.
      */
     sort?:
       | "title"
@@ -3659,7 +3659,11 @@ export type ListCoursesData = {
       | "createdAt"
       | "-createdAt"
       | "updatedAt"
-      | "-updatedAt";
+      | "-updatedAt"
+      | "progress"
+      | "-progress"
+      | "lastActivityAt"
+      | "-lastActivityAt";
     /**
      * Keeps courses with this status.
      */
@@ -3672,6 +3676,14 @@ export type ListCoursesData = {
      * `true` keeps the published courses an active grant opens to the caller, directly or through a bundle. `false` keeps the others the caller can see.
      */
     granted?: boolean;
+    /**
+     * `true` keeps the courses the caller holds `courses:read` on. `false` keeps the ones the caller sees only because a grant opens them.
+     */
+    permitted?: boolean;
+    /**
+     * Keeps the published courses a grant opens to the caller in this state of the caller's progress. `completed`: `progress.percent` is 100. `not_started`: no lesson completed or opened. `in_progress`: any other.
+     */
+    progress?: "not_started" | "in_progress" | "completed";
   };
   url: "/api/courses";
 };
@@ -3795,6 +3807,10 @@ export type ListCoursesResponses = {
          * When the caller completed the course; null until then.
          */
         completedAt: string | null;
+        /**
+         * When the caller's progress on a published lesson of the course last changed; null before they open one.
+         */
+        lastActivityAt: string | null;
       } | null;
     }>;
     total: number;
@@ -3942,6 +3958,10 @@ export type CreateCourseResponses = {
        * When the caller completed the course; null until then.
        */
       completedAt: string | null;
+      /**
+       * When the caller's progress on a published lesson of the course last changed; null before they open one.
+       */
+      lastActivityAt: string | null;
     } | null;
   };
 };
@@ -4151,6 +4171,10 @@ export type GetCourseResponses = {
        * When the caller completed the course; null until then.
        */
       completedAt: string | null;
+      /**
+       * When the caller's progress on a published lesson of the course last changed; null before they open one.
+       */
+      lastActivityAt: string | null;
     } | null;
   };
 };
@@ -4330,6 +4354,10 @@ export type UpdateCourseResponses = {
        * When the caller completed the course; null until then.
        */
       completedAt: string | null;
+      /**
+       * When the caller's progress on a published lesson of the course last changed; null before they open one.
+       */
+      lastActivityAt: string | null;
     } | null;
   };
 };
@@ -4364,6 +4392,10 @@ export type ListCommunitiesData = {
      * Keeps communities with this status. A draft is only ever returned to a caller who holds `communities:read` on it.
      */
     status?: "draft" | "published";
+    /**
+     * `true` keeps the communities the caller holds `communities:read` on. `false` keeps the ones the caller is a member of only through a grant.
+     */
+    permitted?: boolean;
   };
   url: "/api/communities";
 };
@@ -4469,10 +4501,6 @@ export type ListCommunitiesResponses = {
        * How many spaces the community has
        */
       spaceCount: number;
-      /**
-       * Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. Only members see a community, so a returned community has it true
-       */
-      member: boolean;
     }>;
     total: number;
     page: number;
@@ -4606,10 +4634,6 @@ export type CreateCommunityResponses = {
      * How many spaces the community has
      */
     spaceCount: number;
-    /**
-     * Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. Only members see a community, so a returned community has it true
-     */
-    member: boolean;
   };
 };
 
@@ -4800,10 +4824,6 @@ export type GetCommunityResponses = {
      * How many spaces the community has
      */
     spaceCount: number;
-    /**
-     * Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. Only members see a community, so a returned community has it true
-     */
-    member: boolean;
   };
 };
 
@@ -4978,10 +4998,6 @@ export type UpdateCommunityResponses = {
      * How many spaces the community has
      */
     spaceCount: number;
-    /**
-     * Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. Only members see a community, so a returned community has it true
-     */
-    member: boolean;
   };
 };
 
@@ -8555,6 +8571,10 @@ export type ListDownloadsData = {
      * `true` keeps the published downloads an active grant opens to the caller, directly or through a bundle. `false` keeps the others the caller can see.
      */
     granted?: boolean;
+    /**
+     * `true` keeps the downloads the caller holds `downloads:read` on. `false` keeps the ones the caller sees only because a grant opens them.
+     */
+    permitted?: boolean;
   };
   url: "/api/downloads";
 };
@@ -9815,6 +9835,10 @@ export type ListEventsData = {
      * `true` keeps the events an active grant opens to the caller, `false` the ones none does.
      */
     attending?: boolean;
+    /**
+     * `true` keeps the events the caller holds `events:read` on. `false` keeps the ones the caller sees only because they attend or the event is published and public.
+     */
+    permitted?: boolean;
   };
   url: "/api/events";
 };
@@ -20367,6 +20391,10 @@ export type ListEntitlementsData = {
      * Keeps the grants made to a content item of this type. Grants to a bundle are not included.
      */
     type?: "course" | "download" | "community" | "event";
+    /**
+     * Keeps the grants that end at or before this time. Grants that never expire are left out.
+     */
+    expiresBefore?: string;
   };
   url: "/api/entitlements";
 };

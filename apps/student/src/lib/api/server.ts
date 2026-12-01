@@ -20,6 +20,8 @@ import type {
   Activity,
   Course,
   CourseProgress,
+  CourseProgressState,
+  CourseSort,
   CourseSummary,
   Download,
   DownloadDetail,
@@ -50,25 +52,25 @@ async function orNull<T>(read: () => Promise<T>): Promise<T | null> {
   }
 }
 
-const PAGE_SIZE = 100;
-
-async function everyPage<Row>(
-  read: (page: number) => Promise<{ rows: Row[]; total: number }>,
-): Promise<Row[]> {
-  const first = await read(1);
-  const pages = Math.ceil(first.total / PAGE_SIZE);
-  const rest = await Promise.all(
-    Array.from({ length: Math.max(pages - 1, 0) }, (_, i) => read(i + 2)),
-  );
-  return [first, ...rest].flatMap((page) => page.rows);
-}
+export const DOWNLOADS_PAGE_SIZE = 24;
 
 export const memberApi = {
-  async listCourses(): Promise<CourseSummary[]> {
+  async listCourses(query: {
+    progress?: CourseProgressState;
+    sort: CourseSort;
+    page: number;
+    pageSize: number;
+  }): Promise<{ rows: CourseSummary[]; total: number }> {
     const headers = await authHeaders();
-    return everyPage((page) =>
-      Content.listCourses({ granted: true, page, pageSize: PAGE_SIZE }, headers),
+    return Content.listCourses({ granted: true, ...query }, headers);
+  },
+  async countCourses(progress?: CourseProgressState): Promise<number> {
+    const headers = await authHeaders();
+    const page = await Content.listCourses(
+      { granted: true, progress, page: 1, pageSize: 1 },
+      headers,
     );
+    return page.total;
   },
   async org(): Promise<Org> {
     return await Organizations.getOrganization(await authHeaders());
@@ -78,7 +80,7 @@ export const memberApi = {
   },
   async getCourse(courseId: string): Promise<Course | null> {
     const headers = await authHeaders();
-    return orNullOn404(() => Content.getCourse({ id: courseId }, headers));
+    return orNullOn404(() => Content.getCourse({ courseId }, headers));
   },
   async listModules(courseId: string): Promise<Module[] | null> {
     const headers = await authHeaders();
@@ -96,10 +98,11 @@ export const memberApi = {
     const headers = await authHeaders();
     return orNull(() => Progress.getCourseProgress({ courseId }, headers));
   },
-  async listDownloads(): Promise<Download[]> {
+  async listDownloads(page: number): Promise<{ rows: Download[]; total: number }> {
     const headers = await authHeaders();
-    return everyPage((page) =>
-      Content.listDownloads({ granted: true, page, pageSize: PAGE_SIZE }, headers),
+    return Content.listDownloads(
+      { granted: true, sort: "title", page, pageSize: DOWNLOADS_PAGE_SIZE },
+      headers,
     );
   },
   async getDownload(downloadId: string): Promise<DownloadDetail | null> {

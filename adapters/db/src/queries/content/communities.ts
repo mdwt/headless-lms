@@ -73,6 +73,9 @@ function conditionsOf(filter: CommunitiesFilter): SQL[] {
   if (filter.status) {
     conditions.push(sql`s.status = ${filter.status}`);
   }
+  if (filter.permitted !== undefined) {
+    conditions.push(filter.permitted ? sql`s.reads` : sql`not s.reads`);
+  }
   return conditions;
 }
 
@@ -94,7 +97,8 @@ async function readCommunities(
           || case when jsonb_typeof(st.value -> 'dm') = 'object'
             then st.value -> 'dm' else '{}'::jsonb end as dm,
         st.value -> 'digest' as digest,
-        ${communityMemberWith(standing, org, sql`${scope.viewerId}`, sql`c.id`)} as member
+        ${communityMemberWith(standing, org, sql`${scope.viewerId}`, sql`c.id`)} as member,
+        ${standing(sql`c.id`).reads} as reads
       from communities c
       left join settings st
         on st.org_id = c.org_id and st.namespace = ${CONTENT_SETTINGS} and st.scope_id = c.id

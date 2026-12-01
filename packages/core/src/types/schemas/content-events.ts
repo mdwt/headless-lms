@@ -85,6 +85,7 @@ export const eventsQuerySchema = z
     to: z.coerce.date().optional(),
     when: eventWhenSchema.optional(),
     attending: z.boolean().optional(),
+    permitted: z.boolean().optional(),
   })
   .strict();
 export type EventsQuery = z.infer<typeof eventsQuerySchema>;

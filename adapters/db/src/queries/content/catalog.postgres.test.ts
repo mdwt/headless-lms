@@ -432,13 +432,29 @@ describe.skipIf(!url)("content queries on Postgres", () => {
       const page = await listCourses(tutor, { sort: "title" });
 
       expect(titles(page.rows)).toEqual(["Advanced Spanish", "Spanish Basics", "spanish grammar"]);
+      expect(titles((await listCourses(tutor, { permitted: true })).rows)).toEqual([
+        "Advanced Spanish",
+      ]);
+      expect(titles((await listCourses(tutor, { permitted: false, sort: "title" })).rows)).toEqual([
+        "Spanish Basics",
+        "spanish grammar",
+      ]);
     });
 
     it("carries the caller's progress over the published activities when a grant is held", async () => {
       const page = await listCourses(member, { sort: "title" });
 
       expect(page.rows.map((row) => [row.lessonCount, row.progress])).toEqual([
-        [3, { percent: 33, completedLessons: 1, startedLessons: 1, completedAt: null }],
+        [
+          3,
+          {
+            percent: 33,
+            completedLessons: 1,
+            startedLessons: 1,
+            completedAt: null,
+            lastActivityAt: expect.any(Date),
+          },
+        ],
         [
           0,
           {
@@ -446,9 +462,44 @@ describe.skipIf(!url)("content queries on Postgres", () => {
             completedLessons: 0,
             startedLessons: 0,
             completedAt: new Date("2026-05-03T09:00:00Z"),
+            lastActivityAt: null,
           },
         ],
       ]);
+    });
+
+    it("filters by the state of the caller's progress over the courses a grant opens", async () => {
+      expect(titles((await listCourses(member, { progress: "in_progress" })).rows)).toEqual([
+        "Spanish Basics",
+      ]);
+      expect(titles((await listCourses(member, { progress: "not_started" })).rows)).toEqual([
+        "spanish grammar",
+      ]);
+      expect((await listCourses(member, { progress: "completed" })).total).toBe(0);
+      expect((await listCourses(admin, { progress: "in_progress" })).total).toBe(0);
+    });
+
+    it("sorts by the caller's progress and last activity, courses without one last", async () => {
+      const granted: ReadScope = { ...admin, viewerId: sarah };
+
+      expect(titles((await listCourses(member, { sort: "-progress" })).rows)).toEqual([
+        "Spanish Basics",
+        "spanish grammar",
+      ]);
+      expect(titles((await listCourses(granted, { sort: "progress" })).rows).slice(0, 2)).toEqual([
+        "spanish grammar",
+        "Spanish Basics",
+      ]);
+      expect(titles((await listCourses(granted, { sort: "-progress" })).rows).slice(0, 2)).toEqual([
+        "Spanish Basics",
+        "spanish grammar",
+      ]);
+      for (const sort of ["lastActivityAt", "-lastActivityAt"] as const) {
+        expect(titles((await listCourses(member, { sort })).rows)).toEqual([
+          "Spanish Basics",
+          "spanish grammar",
+        ]);
+      }
     });
 
     it("signs the cover of a draft and gives none without a cover", async () => {
@@ -706,6 +757,13 @@ describe.skipIf(!url)("content queries on Postgres", () => {
             .rows,
         ),
       ).toEqual(["Unfinished kit", "Starter kit"]);
+      const editor: ReadScope = { ...member, reads: { org: false, content: [downloads.draft] } };
+      expect(titles((await listDownloads(editor, { permitted: true })).rows)).toEqual([
+        "Unfinished kit",
+      ]);
+      expect(titles((await listDownloads(editor, { permitted: false })).rows)).toEqual([
+        "Starter kit",
+      ]);
       expect((await listDownloads({ ...member, viewerId: james })).total).toBe(0);
     });
 

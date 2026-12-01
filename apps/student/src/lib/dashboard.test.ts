@@ -1,14 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  countByState,
+  DASHBOARD_PAGE_SIZE,
+  courseQueryOf,
   dashboardHref,
-  filterCourses,
   parseDashboardParams,
-  pickHero,
-  sortCourses,
   toCourseView,
-  type CourseView,
 } from "./dashboard";
 import type { CourseSummaryVM } from "./types";
 
@@ -16,28 +13,35 @@ function course(id: string, title: string, lessonCount: number): CourseSummaryVM
   return { id, title, description: "", category: "General", tone: "indigo", lessonCount };
 }
 
-function view(id: string, state: CourseView["state"], percent: number, title = id): CourseView {
-  return { course: course(id, title, 10), percent, done: 0, state };
-}
-
 describe("parseDashboardParams", () => {
   it("defaults every knob when absent", () => {
-    expect(parseDashboardParams({})).toEqual({ filter: "all", sort: "recent", layout: "grid" });
+    expect(parseDashboardParams({})).toEqual({
+      filter: "all",
+      sort: "recent",
+      layout: "grid",
+      page: 1,
+    });
   });
 
   it("reads valid values", () => {
-    expect(parseDashboardParams({ filter: "completed", sort: "title", layout: "list" })).toEqual({
+    expect(
+      parseDashboardParams({ filter: "completed", sort: "title", layout: "list", page: "2" }),
+    ).toEqual({
       filter: "completed",
       sort: "title",
       layout: "list",
+      page: 2,
     });
   });
 
   it("falls back on unknown values rather than trusting the URL", () => {
-    expect(parseDashboardParams({ filter: "bogus", sort: "", layout: "table" })).toEqual({
+    expect(
+      parseDashboardParams({ filter: "bogus", sort: "", layout: "table", page: "-1" }),
+    ).toEqual({
       filter: "all",
       sort: "recent",
       layout: "grid",
+      page: 1,
     });
   });
 
@@ -48,12 +52,12 @@ describe("parseDashboardParams", () => {
 
 describe("dashboardHref", () => {
   it("is bare when everything is default", () => {
-    expect(dashboardHref({ filter: "all", sort: "recent", layout: "grid" })).toBe("/");
+    expect(dashboardHref({ filter: "all", sort: "recent", layout: "grid", page: 1 })).toBe("/");
   });
 
   it("only carries non-default knobs", () => {
-    expect(dashboardHref({ filter: "completed", sort: "recent", layout: "list" })).toBe(
-      "/?filter=completed&layout=list",
+    expect(dashboardHref({ filter: "completed", sort: "recent", layout: "list", page: 2 })).toBe(
+      "/?filter=completed&layout=list&page=2",
     );
   });
 });
@@ -99,71 +103,19 @@ describe("toCourseView", () => {
   });
 });
 
-describe("filterCourses", () => {
-  const views = [
-    view("a", "in-progress", 40),
-    view("b", "completed", 100),
-    view("c", "not-started", 0),
-  ];
-
-  it("passes everything through on all", () => {
-    expect(filterCourses(views, "all")).toHaveLength(3);
-  });
-
-  it("narrows to in-progress", () => {
-    expect(filterCourses(views, "inprogress").map((v) => v.course.id)).toEqual(["a"]);
-  });
-
-  it("narrows to completed", () => {
-    expect(filterCourses(views, "completed").map((v) => v.course.id)).toEqual(["b"]);
-  });
-});
-
-describe("sortCourses", () => {
-  const views = [view("a", "in-progress", 40, "Zebra"), view("b", "completed", 100, "Alpha")];
-
-  it("keeps source order for recent", () => {
-    expect(sortCourses(views, "recent").map((v) => v.course.id)).toEqual(["a", "b"]);
-  });
-
-  it("orders by descending progress", () => {
-    expect(sortCourses(views, "progress").map((v) => v.course.id)).toEqual(["b", "a"]);
-  });
-
-  it("orders by title", () => {
-    expect(sortCourses(views, "title").map((v) => v.course.title)).toEqual(["Alpha", "Zebra"]);
-  });
-
-  it("does not mutate its input", () => {
-    const input = [...views];
-    sortCourses(input, "progress");
-    expect(input.map((v) => v.course.id)).toEqual(["a", "b"]);
-  });
-});
-
-describe("countByState", () => {
-  it("tallies the two stat chips", () => {
-    const views = [
-      view("a", "in-progress", 40),
-      view("b", "in-progress", 10),
-      view("c", "completed", 100),
-      view("d", "not-started", 0),
-    ];
-    expect(countByState(views)).toEqual({ inProgress: 2, completed: 1 });
-  });
-});
-
-describe("pickHero", () => {
-  it("takes the first in-progress course", () => {
-    const views = [
-      view("a", "not-started", 0),
-      view("b", "in-progress", 40),
-      view("c", "in-progress", 80),
-    ];
-    expect(pickHero(views)?.course.id).toBe("b");
-  });
-
-  it("is undefined when nothing is under way", () => {
-    expect(pickHero([view("a", "not-started", 0)])).toBeUndefined();
+describe("courseQueryOf", () => {
+  it("asks the API for the filter, the sort and the page", () => {
+    expect(courseQueryOf({ filter: "all", sort: "recent", layout: "grid", page: 1 })).toEqual({
+      progress: undefined,
+      sort: "-lastActivityAt",
+      page: 1,
+      pageSize: DASHBOARD_PAGE_SIZE,
+    });
+    expect(
+      courseQueryOf({ filter: "inprogress", sort: "progress", layout: "list", page: 3 }),
+    ).toMatchObject({ progress: "in_progress", sort: "-progress", page: 3 });
+    expect(
+      courseQueryOf({ filter: "completed", sort: "title", layout: "grid", page: 1 }),
+    ).toMatchObject({ progress: "completed", sort: "title" });
   });
 });

@@ -2,18 +2,30 @@ import Link from "next/link";
 import { Download as DownloadIcon, Inbox } from "lucide-react";
 
 import { requireAuth } from "@/lib/auth/server-session";
-import { memberApi } from "@/lib/api/server";
+import { DOWNLOADS_PAGE_SIZE, memberApi } from "@/lib/api/server";
+import { Pager } from "@/components/primitives/pager";
 
-export default async function DownloadsPage() {
-  const downloadsPromise = memberApi.listDownloads();
+function pageOf(raw: string | string[] | undefined): number {
+  const value = Number(Array.isArray(raw) ? raw[0] : raw);
+  return Number.isInteger(value) && value > 1 ? value : 1;
+}
+
+export default async function DownloadsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const page = pageOf((await searchParams).page);
+  const downloadsPromise = memberApi.listDownloads(page);
   await requireAuth(downloadsPromise);
-  const downloads = await downloadsPromise;
+  const { rows: downloads, total } = await downloadsPromise;
+  const lastPage = Math.max(1, Math.ceil(total / DOWNLOADS_PAGE_SIZE));
 
   return (
     <div className="mx-auto max-w-[1180px] px-7 pb-[70px] pt-[30px]">
       <h1 className="mb-6 text-[28px] font-semibold tracking-[-0.01em]">Downloads</h1>
 
-      {downloads.length === 0 ? (
+      {total === 0 ? (
         <div className="mx-auto max-w-[560px] px-7 py-[90px] text-center">
           <div className="mx-auto mb-6 grid size-16 place-items-center rounded-[18px] border border-line bg-surface text-ink-faintest">
             <Inbox className="size-7" strokeWidth={1.5} />
@@ -55,6 +67,13 @@ export default async function DownloadsPage() {
           ))}
         </div>
       )}
+      <div className="mt-6">
+        <Pager
+          page={page}
+          lastPage={lastPage}
+          hrefOf={(next) => (next === 1 ? "/downloads" : `/downloads?page=${next}`)}
+        />
+      </div>
     </div>
   );
 }

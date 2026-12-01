@@ -18,7 +18,13 @@ const COURSE = {
   updatedAt: NOW,
   thumbnailUrl: null,
   lessonCount: 2,
-  progress: { percent: 50, completedLessons: 1, startedLessons: 0, completedAt: null },
+  progress: {
+    percent: 50,
+    completedLessons: 1,
+    startedLessons: 0,
+    completedAt: null,
+    lastActivityAt: null,
+  },
 };
 const MODULES = [
   {

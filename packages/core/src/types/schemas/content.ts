@@ -170,6 +170,12 @@ export const courseProgressSummarySchema = z
       .date()
       .nullable()
       .describe('When the caller completed the course; null until then.'),
+    lastActivityAt: z.coerce
+      .date()
+      .nullable()
+      .describe(
+        "When the caller's progress on a published lesson of the course last changed; null before they open one.",
+      ),
   })
   .strict();
 export type CourseProgressSummary = z.output<typeof courseProgressSummarySchema>;
@@ -318,7 +324,7 @@ export const updateActivityInputSchema = z
   .strict();
 export type UpdateActivityInput = z.infer<typeof updateActivityInputSchema>;
 
-export const courseSortSchema = z.enum([
+const catalogSorts = [
   'title',
   '-title',
   'slug',
@@ -331,8 +337,19 @@ export const courseSortSchema = z.enum([
   '-createdAt',
   'updatedAt',
   '-updatedAt',
+] as const;
+
+export const courseSortSchema = z.enum([
+  ...catalogSorts,
+  'progress',
+  '-progress',
+  'lastActivityAt',
+  '-lastActivityAt',
 ]);
 export type CourseSort = z.infer<typeof courseSortSchema>;
+
+export const courseProgressStateSchema = z.enum(['not_started', 'in_progress', 'completed']);
+export type CourseProgressState = z.infer<typeof courseProgressStateSchema>;
 
 export const listCoursesQuerySchema = z
   .object({
@@ -343,6 +360,8 @@ export const listCoursesQuerySchema = z
     status: courseStatusSchema.optional(),
     category: z.string().optional(),
     granted: z.boolean().optional(),
+    permitted: z.boolean().optional(),
+    progress: courseProgressStateSchema.optional(),
   })
   .strict();
 export type ListCoursesQuery = z.infer<typeof listCoursesQuerySchema>;
@@ -482,7 +501,7 @@ export const downloadDetailSchema = downloadListItemSchema
   .strict();
 export type DownloadDetail = z.output<typeof downloadDetailSchema>;
 
-export const downloadSortSchema = courseSortSchema;
+export const downloadSortSchema = z.enum(catalogSorts);
 export type DownloadSort = z.infer<typeof downloadSortSchema>;
 
 export const listDownloadsQuerySchema = z
@@ -494,6 +513,7 @@ export const listDownloadsQuerySchema = z
     status: downloadStatusSchema.optional(),
     category: z.string().optional(),
     granted: z.boolean().optional(),
+    permitted: z.boolean().optional(),
   })
   .strict();
 export type ListDownloadsQuery = z.infer<typeof listDownloadsQuerySchema>;

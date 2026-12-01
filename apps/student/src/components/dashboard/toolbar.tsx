@@ -21,7 +21,7 @@ export function Toolbar(params: DashboardParams) {
   const [, startTransition] = useTransition();
 
   const go = (patch: Partial<DashboardParams>) => {
-    const next = { ...view, ...patch };
+    const next = { ...view, ...patch, page: "layout" in patch ? view.page : 1 };
     startTransition(() => {
       setView(next);
       router.push(dashboardHref(next), { scroll: false });

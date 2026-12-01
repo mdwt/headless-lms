@@ -38,7 +38,7 @@ export async function eventsRoutes(app: FastifyInstance, container: Container): 
       operationId: 'listEvents',
       tags: ['Events'],
       summary: 'List events',
-      description: `Needs no permission. ${SEES} Every other event is left out. Each row is the event with its cover URL, \`attendeeCount\`, \`placesLeft\`, the first 10 attendees with name and photo, and \`attending\` for the caller; the attached files are on \`getEvent\` only. ${WITHHELD} Filters: \`search\` (title contains), \`status\`, \`from\` and \`to\` (the events that overlap the range), \`when\` (\`upcoming\` or \`past\`) and \`attending\`. Sort: \`startsAt\` (default, earliest first) or \`title\`, with \`-\` in front for descending. 400 for a query value outside these.`,
+      description: `Needs no permission. ${SEES} Every other event is left out. Each row is the event with its cover URL, \`attendeeCount\`, \`placesLeft\`, the first 10 attendees with name and photo, and \`attending\` for the caller; the attached files are on \`getEvent\` only. ${WITHHELD} Filters: \`search\` (title contains), \`status\`, \`from\` and \`to\` (the events that overlap the range), \`when\` (\`upcoming\` or \`past\`), \`attending\`, and \`permitted\` (the events the caller holds \`events:read\` on). Sort: \`startsAt\` (default, earliest first) or \`title\`, with \`-\` in front for descending. 400 for a query value outside these.`,
       querystring: EventsQuery,
       response: { 200: EventsPage, ...refusals(400, 403) },
     },

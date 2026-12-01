@@ -27,7 +27,7 @@ export const communityTools: Tool[] = [
     name: 'list_communities',
     title: 'List communities',
     description:
-      'Search and page through the communities the caller sees: every community they hold communities:read on, drafts included, and the published communities a grant opens to them. communities:moderate counts only inside a community the caller is a member of. Each row has the status, the direct-message and digest settings, the member count, the space count and whether the caller is a member. Filter by status, search by title or description. Sort by title, slug, status, createdAt or updatedAt, with - in front for descending; -createdAt by default.',
+      'Search and page through the communities the caller sees: every community they hold communities:read on, drafts included, and the published communities a grant opens to them. communities:moderate counts only inside a community the caller is a member of. Each row has the status, the direct-message and digest settings, the member count and the space count. Filter by status, by permitted (true keeps the communities the caller holds communities:read on), search by title or description. Sort by title, slug, status, createdAt or updatedAt, with - in front for descending; -createdAt by default.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
@@ -40,7 +40,7 @@ export const communityTools: Tool[] = [
     name: 'get_community',
     title: 'Get community',
     description:
-      'One community with its status, direct-message and digest settings, member count, space count and whether the caller is a member. Fails when the community does not exist or the caller does not see it.',
+      'One community with its status, direct-message and digest settings, member count and space count. Fails when the community does not exist or the caller does not see it.',
     kind: 'read',
     idempotent: true,
     openWorld: false,

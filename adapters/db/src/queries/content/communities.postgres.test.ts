@@ -382,6 +382,17 @@ describe.skipIf(!url)("community and space queries on Postgres", () => {
       expect((await list(member(people.noah))).rows).toEqual([]);
     });
 
+    it("keeps the communities a caller reads by permission, or the ones they hold only by a grant", async () => {
+      const editor = member(people.james, { reads: { org: false, content: [communities.autumn] } });
+
+      expect(titles((await list(editor, { sort: "title" })).rows)).toEqual([
+        "Autumn cohort",
+        "Spring cohort",
+      ]);
+      expect(titles((await list(editor, { permitted: true })).rows)).toEqual(["Autumn cohort"]);
+      expect(titles((await list(editor, { permitted: false })).rows)).toEqual(["Spring cohort"]);
+    });
+
     it("shows a moderator only the communities they are a member of", async () => {
       const granted = await list(moderator(people.emma));
       const ungranted = await list(moderator(people.oliver));

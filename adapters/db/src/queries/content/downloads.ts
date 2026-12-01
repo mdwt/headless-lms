@@ -15,6 +15,7 @@ import { toDate } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
 import { opensByGrant, seesItem, sortOf } from "./catalog.js";
 import { imageUrl, type ContentQueryPorts } from "./reach.js";
+import { covers } from "../reach.js";
 
 type ListedFile = Omit<DownloadFile, "url"> & { key: string };
 
@@ -72,6 +73,10 @@ function conditionsOf(scope: ReadScope, filter: DownloadFilter): SQL[] {
   if (filter.granted !== undefined) {
     const granted = opensByGrant(scope, download);
     conditions.push(filter.granted ? granted : sql`not ${granted}`);
+  }
+  if (filter.permitted !== undefined) {
+    const permitted = covers(scope.reads, sql`d.id`);
+    conditions.push(filter.permitted ? permitted : sql`not ${permitted}`);
   }
   return conditions;
 }

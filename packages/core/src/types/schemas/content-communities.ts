@@ -57,6 +57,7 @@ export const communitiesQuerySchema = z
     search: z.string().optional(),
     sort: communitySortSchema.optional(),
     status: communityStatusSchema.optional(),
+    permitted: z.boolean().optional(),
   })
   .strict();
 export type CommunitiesQuery = z.infer<typeof communitiesQuerySchema>;

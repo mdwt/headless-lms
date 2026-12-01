@@ -46,6 +46,11 @@ export const CommunitiesQuery = ListQuery.extend({
     .describe(
       'Keeps communities with this status. A draft is only ever returned to a caller who holds `communities:read` on it.',
     ),
+  permitted: queryBoolean()
+    .optional()
+    .describe(
+      '`true` keeps the communities the caller holds `communities:read` on. `false` keeps the ones the caller is a member of only through a grant.',
+    ),
 });
 type _CommunitiesQueryMatches = Matches<DomainCommunitiesQuery, z.infer<typeof CommunitiesQuery>>;
 export const CommunitiesPage = paginated(CommunityListItem);

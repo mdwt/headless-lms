@@ -2285,7 +2285,7 @@ export class Content {
   /**
    * List courses
    *
-   * For any member of the organization. Returns the courses the caller can see: every course they hold `courses:read` on, drafts included, and every published course an active grant opens to them, directly or through a bundle. A caller who can see none gets an empty page. Each course carries its cover URL, its number of lessons (published activities) and, when an active grant to it is held by the caller, the caller's own progress. Filters: `search` (title or category contains the text), `status`, `category`, and `granted` to keep or leave out the courses a grant opens. Sort keys: `title`, `slug`, `status`, `category`, `createdAt`, `updatedAt`, each with `-` in front for descending; `-createdAt` when absent. 403 for a person who has not accepted their invite to the organization.
+   * For any member of the organization. Returns the courses the caller can see: every course they hold `courses:read` on, drafts included, and every published course an active grant opens to them, directly or through a bundle. A caller who can see none gets an empty page. Each course carries its cover URL, its number of lessons (published activities) and, when an active grant to it is held by the caller, the caller's own progress. Filters: `search` (title or category contains the text), `status`, `category`, `granted` to keep or leave out the courses a grant opens, `permitted` to keep or leave out the courses the caller holds `courses:read` on, and `progress` (`not_started`, `in_progress`, `completed`) to keep the courses a grant opens in that state of the caller's progress. Sort keys: `title`, `slug`, `status`, `category`, `createdAt`, `updatedAt`, `progress` and `lastActivityAt` (the caller's percent and last activity, courses without one last), each with `-` in front for descending; `-createdAt` when absent. 403 for a person who has not accepted their invite to the organization.
    */
   public static listCourses<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -2304,10 +2304,16 @@ export class Content {
         | "createdAt"
         | "-createdAt"
         | "updatedAt"
-        | "-updatedAt";
+        | "-updatedAt"
+        | "progress"
+        | "-progress"
+        | "lastActivityAt"
+        | "-lastActivityAt";
       status?: "draft" | "published";
       category?: string;
       granted?: boolean;
+      permitted?: boolean;
+      progress?: "not_started" | "in_progress" | "completed";
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListCoursesResponses, ListCoursesErrors, ThrowOnError, "data"> {
@@ -2323,6 +2329,8 @@ export class Content {
             { in: "query", key: "status" },
             { in: "query", key: "category" },
             { in: "query", key: "granted" },
+            { in: "query", key: "permitted" },
+            { in: "query", key: "progress" },
           ],
         },
       ],
@@ -2501,7 +2509,7 @@ export class Content {
   /**
    * List downloads
    *
-   * For any member of the organization. Returns the downloads the caller can see: every download they hold `downloads:read` on, drafts included, and every published download an active grant opens to them, directly or through a bundle. A caller who can see none gets an empty page. Each download carries its cover URL, how many files it holds and their size together. Filters: `search` (title or category contains the text), `status`, `category`, and `granted` to keep or leave out the downloads a grant opens. Sort keys: `title`, `slug`, `status`, `category`, `createdAt`, `updatedAt`, each with `-` in front for descending; `-createdAt` when absent. 403 for a person who has not accepted their invite to the organization.
+   * For any member of the organization. Returns the downloads the caller can see: every download they hold `downloads:read` on, drafts included, and every published download an active grant opens to them, directly or through a bundle. A caller who can see none gets an empty page. Each download carries its cover URL, how many files it holds and their size together. Filters: `search` (title or category contains the text), `status`, `category`, `granted` to keep or leave out the downloads a grant opens, and `permitted` to keep or leave out the downloads the caller holds `downloads:read` on. Sort keys: `title`, `slug`, `status`, `category`, `createdAt`, `updatedAt`, each with `-` in front for descending; `-createdAt` when absent. 403 for a person who has not accepted their invite to the organization.
    */
   public static listDownloads<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -2524,6 +2532,7 @@ export class Content {
       status?: "draft" | "published";
       category?: string;
       granted?: boolean;
+      permitted?: boolean;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListDownloadsResponses, ListDownloadsErrors, ThrowOnError, "data"> {
@@ -2539,6 +2548,7 @@ export class Content {
             { in: "query", key: "status" },
             { in: "query", key: "category" },
             { in: "query", key: "granted" },
+            { in: "query", key: "permitted" },
           ],
         },
       ],
@@ -3497,7 +3507,7 @@ export class Communities {
   /**
    * List communities
    *
-   * Needs no permission. A caller sees a community they are a member of: one they hold `communities:read` on, in any status, and a published community an active grant opens to them. `communities:moderate` counts only inside a community the caller is a member of. Every other community is left out. Each row is the community with its settings, its cover URL, `memberCount`, `spaceCount` and `member` for the caller. Filters: `search` (title or description contains) and `status`. Sort: `title`, `slug`, `status`, `createdAt` or `updatedAt`, with `-` in front for descending; `-createdAt` when absent. 400 for a query value outside these.
+   * Needs no permission. A caller sees a community they are a member of: one they hold `communities:read` on, in any status, and a published community an active grant opens to them. `communities:moderate` counts only inside a community the caller is a member of. Every other community is left out. Each row is the community with its settings, its cover URL, `memberCount` and `spaceCount`. Filters: `search` (title or description contains), `status`, and `permitted` (the communities the caller holds `communities:read` on). Sort: `title`, `slug`, `status`, `createdAt` or `updatedAt`, with `-` in front for descending; `-createdAt` when absent. 400 for a query value outside these.
    */
   public static listCommunities<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -3516,6 +3526,7 @@ export class Communities {
         | "updatedAt"
         | "-updatedAt";
       status?: "draft" | "published";
+      permitted?: boolean;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListCommunitiesResponses, ListCommunitiesErrors, ThrowOnError, "data"> {
@@ -3529,6 +3540,7 @@ export class Communities {
             { in: "query", key: "search" },
             { in: "query", key: "sort" },
             { in: "query", key: "status" },
+            { in: "query", key: "permitted" },
           ],
         },
       ],
@@ -4672,7 +4684,7 @@ export class Events {
   /**
    * List events
    *
-   * Needs no permission. A caller sees an event they hold `events:read` on in any status, a published or canceled event an active grant opens to them, and a published `public` event. Every other event is left out. Each row is the event with its cover URL, `attendeeCount`, `placesLeft`, the first 10 attendees with name and photo, and `attending` for the caller; the attached files are on `getEvent` only. `location` is null and `files` is empty for a caller who neither attends nor holds `events:read` on the event; `recording` is null for them, and for an attendee until the event has ended with `settings.replay` on; Filters: `search` (title contains), `status`, `from` and `to` (the events that overlap the range), `when` (`upcoming` or `past`) and `attending`. Sort: `startsAt` (default, earliest first) or `title`, with `-` in front for descending. 400 for a query value outside these.
+   * Needs no permission. A caller sees an event they hold `events:read` on in any status, a published or canceled event an active grant opens to them, and a published `public` event. Every other event is left out. Each row is the event with its cover URL, `attendeeCount`, `placesLeft`, the first 10 attendees with name and photo, and `attending` for the caller; the attached files are on `getEvent` only. `location` is null and `files` is empty for a caller who neither attends nor holds `events:read` on the event; `recording` is null for them, and for an attendee until the event has ended with `settings.replay` on; Filters: `search` (title contains), `status`, `from` and `to` (the events that overlap the range), `when` (`upcoming` or `past`), `attending`, and `permitted` (the events the caller holds `events:read` on). Sort: `startsAt` (default, earliest first) or `title`, with `-` in front for descending. 400 for a query value outside these.
    */
   public static listEvents<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -4685,6 +4697,7 @@ export class Events {
       to?: string;
       when?: "upcoming" | "past";
       attending?: boolean;
+      permitted?: boolean;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListEventsResponses, ListEventsErrors, ThrowOnError, "data"> {
@@ -4702,6 +4715,7 @@ export class Events {
             { in: "query", key: "to" },
             { in: "query", key: "when" },
             { in: "query", key: "attending" },
+            { in: "query", key: "permitted" },
           ],
         },
       ],
@@ -6702,7 +6716,7 @@ export class Entitlements {
   /**
    * List grants
    *
-   * Requires `access:read`, which lists every grant of the organization. Without it, a caller who holds `progress:read` on the item named in `contentId` gets the grants to that item when it is a course, and an empty page when it is not; any other caller gets 403. Returns a page of grants, each with its status as it reads now (`active`, `expired` or `revoked`), the holder's name, email and photo, and `target`: the type, id and title of the content item or bundle the grant is to. The holder's name, email and photo are null unless the caller holds `people:read`, or `progress:read` on the course named in `contentId`; an invited holder shows only the email of the organization's invite. Filters: `search` (holder name or email, or the target's title), `status`, `source`, `orgUserId`, `contentId` (grants to that item, not to a bundle that holds it), `bundleId` and `type` (grants to a content item of that type). Sort keys, each with `-` for descending: `grantedAt`, `expiresAt`, `status`, `source`, `firstName`, `lastName`, `email` and `contentTitle`; `-grantedAt` when absent. 400 when a parameter is invalid.
+   * Requires `access:read`, which lists every grant of the organization. Without it, a caller who holds `progress:read` on the item named in `contentId` gets the grants to that item when it is a course, and an empty page when it is not; any other caller gets 403. Returns a page of grants, each with its status as it reads now (`active`, `expired` or `revoked`), the holder's name, email and photo, and `target`: the type, id and title of the content item or bundle the grant is to. The holder's name, email and photo are null unless the caller holds `people:read`, or `progress:read` on the course named in `contentId`; an invited holder shows only the email of the organization's invite. Filters: `search` (holder name or email, or the target's title), `status`, `source`, `orgUserId`, `contentId` (grants to that item, not to a bundle that holds it), `bundleId`, `type` (grants to a content item of that type) and `expiresBefore` (grants that end at or before that time; grants that never expire are left out). Sort keys, each with `-` for descending: `grantedAt`, `expiresAt`, `status`, `source`, `firstName`, `lastName`, `email` and `contentTitle`; `-grantedAt` when absent. 400 when a parameter is invalid.
    */
   public static listEntitlements<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -6732,6 +6746,7 @@ export class Entitlements {
       contentId?: string;
       bundleId?: string;
       type?: "course" | "download" | "community" | "event";
+      expiresBefore?: string;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListEntitlementsResponses, ListEntitlementsErrors, ThrowOnError, "data"> {
@@ -6750,6 +6765,7 @@ export class Entitlements {
             { in: "query", key: "contentId" },
             { in: "query", key: "bundleId" },
             { in: "query", key: "type" },
+            { in: "query", key: "expiresBefore" },
           ],
         },
       ],

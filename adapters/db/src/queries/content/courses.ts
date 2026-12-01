@@ -5,6 +5,7 @@ import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type {
   CourseDetail,
   CourseListItem,
+  CourseProgressState,
   CourseSettings,
   CourseStatus,
   ListCoursesQuery,
@@ -15,6 +16,7 @@ import type { QueryDb } from "../db.js";
 import { toDate } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
 import { opensByGrant, seesItem, sortOf } from "./catalog.js";
+import { covers } from "../reach.js";
 import { courseProgressOf } from "../progress/sql.js";
 import { CONTENT_SETTINGS, imageUrl, type ContentQueryPorts } from "./reach.js";
 
@@ -36,7 +38,8 @@ type CourseRecord = Counted & {
   completed_lessons: number;
   started_lessons: number;
   percent: number;
-  completed_at: Date | string | null;
+  progress_completed_at: Date | string | null;
+  last_activity_at: Date | string | null;
 };
 
 const SORTS: Record<string, SQL> = {
@@ -46,6 +49,14 @@ const SORTS: Record<string, SQL> = {
   category: sql`lower(m.category)`,
   createdAt: sql`m.created_at`,
   updatedAt: sql`m.updated_at`,
+  progress: sql`case when m.granted then m.percent end`,
+  lastActivityAt: sql`case when m.granted then m.last_activity_at end`,
+};
+
+const PROGRESS_STATES: Record<CourseProgressState, SQL> = {
+  completed: sql`mine.progress >= 100`,
+  not_started: sql`(mine.progress < 100 and mine.completed_activities = 0 and mine.started_activities = 0)`,
+  in_progress: sql`(mine.progress < 100 and (mine.completed_activities > 0 or mine.started_activities > 0))`,
 };
 
 interface CourseFilter extends Omit<ListCoursesQuery, "page" | "pageSize"> {
@@ -73,6 +84,13 @@ function conditionsOf(scope: ReadScope, filter: CourseFilter): SQL[] {
   if (filter.granted !== undefined) {
     const granted = opensByGrant(scope, course);
     conditions.push(filter.granted ? granted : sql`not ${granted}`);
+  }
+  if (filter.permitted !== undefined) {
+    const permitted = covers(scope.reads, sql`c.id`);
+    conditions.push(filter.permitted ? permitted : sql`not ${permitted}`);
+  }
+  if (filter.progress !== undefined) {
+    conditions.push(opensByGrant(scope, course), PROGRESS_STATES[filter.progress]);
   }
   return conditions;
 }
@@ -104,7 +122,8 @@ async function toCourse(ports: ContentQueryPorts, row: CourseRecord): Promise<Co
           percent: row.percent,
           completedLessons: row.completed_lessons,
           startedLessons: row.started_lessons,
-          completedAt: toDate(row.completed_at),
+          completedAt: toDate(row.progress_completed_at),
+          lastActivityAt: toDate(row.last_activity_at),
         }
       : null,
   };
@@ -121,13 +140,23 @@ async function readCourses(
   const viewer = sql`${scope.viewerId}`;
   const result = await db.execute<CourseRecord>(sql`
     with matched as (
-      select c.*
+      select c.*,
+        ${opensByGrant(scope, sql`c`)} as granted,
+        mine.total_activities as lesson_count,
+        mine.completed_activities as completed_lessons,
+        mine.started_activities as started_lessons,
+        mine.progress as percent,
+        mine.completed_at as progress_completed_at,
+        mine.last_activity_at
       from courses c
+      left join lateral ${courseProgressOf(sql`c.org_id`, viewer, sql`c.id`)} mine on true
       where ${sql.join(conditionsOf(scope, filter), sql` and `)}
     ),
     paged as (
       select m.id,
-        (row_number() over (order by ${SORTS[key] ?? sql`m.created_at`} ${way}, m.id))::int as ordinal
+        (row_number() over (
+          order by ${SORTS[key] ?? sql`m.created_at`} ${way} nulls last, m.id
+        ))::int as ordinal
       from matched m
       order by ordinal
       ${pageBounds(request)}
@@ -137,12 +166,8 @@ async function readCourses(
       c.thumbnail_asset_id, c.created_at, c.updated_at,
       stored.value as settings,
       cover.key as thumbnail_key,
-      mine.total_activities as lesson_count,
-      ${opensByGrant(scope, sql`c`)} as granted,
-      mine.completed_activities as completed_lessons,
-      mine.started_activities as started_lessons,
-      mine.progress as percent,
-      mine.completed_at
+      c.lesson_count, c.granted, c.completed_lessons, c.started_lessons, c.percent,
+      c.progress_completed_at, c.last_activity_at
     from (select count(*)::int as total from matched) counted
     left join paged on true
     left join matched c on c.id = paged.id
@@ -152,7 +177,6 @@ async function readCourses(
       and stored.scope_id = c.id
     left join assets cover
       on cover.org_id = c.org_id and cover.id = c.thumbnail_asset_id and cover.status = 'ready'
-    left join lateral ${courseProgressOf(sql`c.org_id`, viewer, sql`c.id`)} mine on true
     order by paged.ordinal
   `);
   const page = toPage(result.rows, request, (row) => row);

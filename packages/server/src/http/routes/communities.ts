@@ -44,7 +44,7 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
       operationId: 'listCommunities',
       tags,
       summary: 'List communities',
-      description: `Needs no permission. ${SEES} Every other community is left out. Each row is the community with its settings, its cover URL, \`memberCount\`, \`spaceCount\` and \`member\` for the caller. Filters: \`search\` (title or description contains) and \`status\`. Sort: \`title\`, \`slug\`, \`status\`, \`createdAt\` or \`updatedAt\`, with \`-\` in front for descending; \`-createdAt\` when absent. 400 for a query value outside these.`,
+      description: `Needs no permission. ${SEES} Every other community is left out. Each row is the community with its settings, its cover URL, \`memberCount\` and \`spaceCount\`. Filters: \`search\` (title or description contains), \`status\`, and \`permitted\` (the communities the caller holds \`communities:read\` on). Sort: \`title\`, \`slug\`, \`status\`, \`createdAt\` or \`updatedAt\`, with \`-\` in front for descending; \`-createdAt\` when absent. 400 for a query value outside these.`,
       querystring: CommunitiesQuery,
       response: { 200: CommunitiesPage, ...refusals(400, 403) },
     },

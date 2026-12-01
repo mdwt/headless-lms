@@ -12,6 +12,7 @@ import {
   courseDetailSchema,
   courseListItemSchema,
   courseSettingsSchema,
+  courseProgressStateSchema,
   courseSortSchema,
   courseStatusSchema,
   idSchema,
@@ -67,7 +68,7 @@ export const CoursesQuery = ListQuery.extend({
   sort: courseSortSchema
     .optional()
     .describe(
-      'Sort key, with `-` in front for descending; `-createdAt` when absent. `title` and `category` sort by that text ignoring case, `slug` and `status` by that value, `createdAt` and `updatedAt` by that date.',
+      "Sort key, with `-` in front for descending; `-createdAt` when absent. `title` and `category` sort by that text ignoring case, `slug` and `status` by that value, `createdAt` and `updatedAt` by that date. `progress` sorts by the caller's `progress.percent` and `lastActivityAt` by the caller's `progress.lastActivityAt`; courses without that value come last in both directions.",
     ),
   status: CourseStatus.optional().describe('Keeps courses with this status.'),
   category: z
@@ -80,6 +81,16 @@ export const CoursesQuery = ListQuery.extend({
     .optional()
     .describe(
       '`true` keeps the published courses an active grant opens to the caller, directly or through a bundle. `false` keeps the others the caller can see.',
+    ),
+  permitted: queryBoolean()
+    .optional()
+    .describe(
+      '`true` keeps the courses the caller holds `courses:read` on. `false` keeps the ones the caller sees only because a grant opens them.',
+    ),
+  progress: courseProgressStateSchema
+    .optional()
+    .describe(
+      "Keeps the published courses a grant opens to the caller in this state of the caller's progress. `completed`: `progress.percent` is 100. `not_started`: no lesson completed or opened. `in_progress`: any other.",
     ),
 });
 export type CoursesQuery = z.infer<typeof CoursesQuery>;

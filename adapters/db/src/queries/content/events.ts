@@ -114,6 +114,9 @@ function conditionsOf(filter: EventsFilter): SQL[] {
   if (filter.attending !== undefined) {
     conditions.push(filter.attending ? sql`s.attending` : sql`not s.attending`);
   }
+  if (filter.permitted !== undefined) {
+    conditions.push(filter.permitted ? sql`s.reads` : sql`not s.reads`);
+  }
   return conditions;
 }
 

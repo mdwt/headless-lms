@@ -698,9 +698,9 @@
         },
         {
           "name": "sort",
-          "type": "\"title\" | \"-title\" | \"slug\" | \"-slug\" | \"status\" | \"-status\" | \"category\" | \"-category\" | \"createdAt\" | \"-createdAt\" | \"updatedAt\" | \"-updatedAt\"",
+          "type": "\"title\" | \"-title\" | \"slug\" | \"-slug\" | \"status\" | \"-status\" | \"category\" | \"-category\" | \"createdAt\" | \"-createdAt\" | \"updatedAt\" | \"-updatedAt\" | \"progress\" | \"-progress\" | \"lastActivityAt\" | \"-lastActivityAt\"",
           "required": false,
-          "description": "Sort key, with `-` in front for descending; `-createdAt` when absent. `title` and `category` sort by that text ignoring case, `slug` and `status` by that value, `createdAt` and `updatedAt` by that date."
+          "description": "Sort key, with `-` in front for descending; `-createdAt` when absent. `title` and `category` sort by that text ignoring case, `slug` and `status` by that value, `createdAt` and `updatedAt` by that date. `progress` sorts by the caller's `progress.percent` and `lastActivityAt` by the caller's `progress.lastActivityAt`; courses without that value come last in both directions."
         },
         {
           "name": "status",
@@ -719,6 +719,18 @@
           "type": "boolean",
           "required": false,
           "description": "`true` keeps the published courses an active grant opens to the caller, directly or through a bundle. `false` keeps the others the caller can see."
+        },
+        {
+          "name": "permitted",
+          "type": "boolean",
+          "required": false,
+          "description": "`true` keeps the courses the caller holds `courses:read` on. `false` keeps the ones the caller sees only because a grant opens them."
+        },
+        {
+          "name": "progress",
+          "type": "\"not_started\" | \"in_progress\" | \"completed\"",
+          "required": false,
+          "description": "Keeps the published courses a grant opens to the caller in this state of the caller's progress. `completed`: `progress.percent` is 100. `not_started`: no lesson completed or opened. `in_progress`: any other."
         }
       ]
     },
@@ -974,6 +986,12 @@
           "type": "boolean",
           "required": false,
           "description": "`true` keeps the published downloads an active grant opens to the caller, directly or through a bundle. `false` keeps the others the caller can see."
+        },
+        {
+          "name": "permitted",
+          "type": "boolean",
+          "required": false,
+          "description": "`true` keeps the downloads the caller holds `downloads:read` on. `false` keeps the ones the caller sees only because a grant opens them."
         }
       ]
     },
@@ -1450,6 +1468,12 @@
           "type": "boolean",
           "required": false,
           "description": "`true` keeps the events an active grant opens to the caller, `false` the ones none does."
+        },
+        {
+          "name": "permitted",
+          "type": "boolean",
+          "required": false,
+          "description": "`true` keeps the events the caller holds `events:read` on. `false` keeps the ones the caller sees only because they attend or the event is published and public."
         }
       ]
     },
@@ -1852,6 +1876,12 @@
           "type": "\"course\" | \"download\" | \"community\" | \"event\"",
           "required": false,
           "description": "Keeps the grants made to a content item of this type. Grants to a bundle are not included."
+        },
+        {
+          "name": "expiresBefore",
+          "type": "date-time",
+          "required": false,
+          "description": "Keeps the grants that end at or before this time. Grants that never expire are left out."
         }
       ]
     },
@@ -3187,7 +3217,7 @@
     {
       "name": "list_communities",
       "title": "List communities",
-      "description": "Search and page through the communities the caller sees: every community they hold communities:read on, drafts included, and the published communities a grant opens to them. communities:moderate counts only inside a community the caller is a member of. Each row has the status, the direct-message and digest settings, the member count, the space count and whether the caller is a member. Filter by status, search by title or description. Sort by title, slug, status, createdAt or updatedAt, with - in front for descending; -createdAt by default.",
+      "description": "Search and page through the communities the caller sees: every community they hold communities:read on, drafts included, and the published communities a grant opens to them. communities:moderate counts only inside a community the caller is a member of. Each row has the status, the direct-message and digest settings, the member count and the space count. Filter by status, by permitted (true keeps the communities the caller holds communities:read on), search by title or description. Sort by title, slug, status, createdAt or updatedAt, with - in front for descending; -createdAt by default.",
       "group": "Communities",
       "kind": "read",
       "idempotent": true,
@@ -3222,13 +3252,19 @@
           "type": "\"draft\" | \"published\"",
           "required": false,
           "description": "Keeps communities with this status. A draft is only ever returned to a caller who holds `communities:read` on it."
+        },
+        {
+          "name": "permitted",
+          "type": "boolean",
+          "required": false,
+          "description": "`true` keeps the communities the caller holds `communities:read` on. `false` keeps the ones the caller is a member of only through a grant."
         }
       ]
     },
     {
       "name": "get_community",
       "title": "Get community",
-      "description": "One community with its status, direct-message and digest settings, member count, space count and whether the caller is a member. Fails when the community does not exist or the caller does not see it.",
+      "description": "One community with its status, direct-message and digest settings, member count and space count. Fails when the community does not exist or the caller does not see it.",
       "group": "Communities",
       "kind": "read",
       "idempotent": true,

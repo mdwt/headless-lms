@@ -5,6 +5,7 @@ import type {
   GetCourseResponse,
   GetDownloadResponse,
   GetOrganizationResponse,
+  ListCoursesData,
   ListCoursesResponse,
   ListDownloadsResponse,
   ListActivitiesResponse,
@@ -17,6 +18,8 @@ export type Org = GetOrganizationResponse;
 export type CourseSummary = ListCoursesResponse["rows"][number];
 /** The caller's progress as a course row carries it. */
 export type CourseProgressSummary = NonNullable<CourseSummary["progress"]>;
+export type CourseProgressState = NonNullable<NonNullable<ListCoursesData["query"]>["progress"]>;
+export type CourseSort = NonNullable<NonNullable<ListCoursesData["query"]>["sort"]>;
 /** The caller's own progress in one course, per activity. */
 export type CourseProgress = GetCourseProgressResponse;
 export type Module = ListModulesResponse[number];

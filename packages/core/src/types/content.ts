@@ -27,6 +27,7 @@ export type {
   CourseSettings,
   CourseDetail,
   CourseListItem,
+  CourseProgressState,
   CourseProgressSummary,
   CourseSort,
   CourseStatus,
