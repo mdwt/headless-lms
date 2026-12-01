@@ -1,7 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { RoleDefinition } from "@headless-lms/core/organizations";
 import { contains } from "../../sql/contains.js";
-import { personBadge } from "../organizations/sql.js";
+import { personBadges } from "../organizations/sql.js";
 import type { EntitlementsQueryPorts } from "../entitlements.js";
 
 export type CommunityPersonRecord = {
@@ -27,7 +27,7 @@ export function communityPerson(
     select cp_badge.id as org_user_id,
       cp_badge.first_name, cp_badge.last_name, cp_badge.display_name, cp_badge.headline,
       cp_badge.bio, cp_badge.image_asset_id, cp_person.email, cp_badge.team, cp_badge.role_name
-    from ${personBadge(defaults, sql`${orgId}`, orgUserId, communityId)} cp_badge
+    from ${personBadges(defaults, sql`${orgId}`, orgUserId, communityId)} cp_badge
     join person cp_person on cp_person.id = cp_badge.id
   )`;
 }

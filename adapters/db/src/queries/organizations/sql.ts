@@ -218,6 +218,18 @@ export function personBadge(
   orgUserId: SQL,
   contentId: SQL,
 ): SQL {
+  return sql`(
+    select pb_one.* from ${personBadges(defaults, orgId, orgUserId, contentId)} pb_one
+    limit 1
+  )`;
+}
+
+export function personBadges(
+  defaults: readonly RoleDefinition[],
+  orgId: SQL,
+  orgUserId: SQL,
+  contentId: SQL,
+): SQL {
   const roleOf = (key: SQL) => resolvedRole(defaults, sql`pb_person.org_id`, key);
   const team = sql`(coalesce(pb_item.team, false) or coalesce(pb_org.team, pb_member.team, false))`;
   return sql`(

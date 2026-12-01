@@ -35,7 +35,7 @@ import {
   peopleStanding,
   personStanding,
 } from "./access.js";
-import { holdsPermission, personBadge, type PersonBadgeRecord } from "./organizations/sql.js";
+import { holdsPermission, personBadge, personBadges, type PersonBadgeRecord } from "./organizations/sql.js";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -847,6 +847,25 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
       `);
       return new Map(result.rows.map(({ asked, ...row }) => [asked, row as PersonBadgeRecord]));
     }
+
+    it("reads the same badge as a one-row lookup and as a join across people", async () => {
+      for (const contentId of [...Object.values(items), null]) {
+        const across = await db.execute<Record<string, unknown>>(sql`
+          select badge.* from org_users ou
+          join lateral ${personBadges(ROLES, sql`${org}`, sql`ou.id`, sql`${contentId}`)} badge on true
+          where ou.org_id = ${org}
+          order by badge.id
+        `);
+        const one = await db.execute<Record<string, unknown>>(sql`
+          select badge.* from org_users ou
+          join lateral ${personBadge(ROLES, sql`${org}`, sql`ou.id`, sql`${contentId}`)} badge on true
+          where ou.org_id = ${org}
+          order by badge.id
+        `);
+        expect(one.rows).toEqual(across.rows);
+        expect(one.rows).toHaveLength(ids.length);
+      }
+    });
 
     it("gives every person of the organization a row, and none to a removed person or an outsider", async () => {
       for (const contentId of [...Object.values(items), null]) {

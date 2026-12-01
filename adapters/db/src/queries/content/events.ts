@@ -213,10 +213,8 @@ async function readEvents(
             order by 2, 1
             limit ${EVENT_FACES}
           ) top
-          join lateral (
-            select face.* from ${personBadge(ports.roles.defaults, org, sql`top.org_user_id`, sql`null`)} face
-            limit 1
-          ) badge on true
+          join lateral ${personBadge(ports.roles.defaults, org, sql`top.org_user_id`, sql`null`)} badge
+            on true
         ) faces on true
         ${withFiles ? filesOf : sql``}
         left join apps app on app.org_id = m.org_id and app.community`,
