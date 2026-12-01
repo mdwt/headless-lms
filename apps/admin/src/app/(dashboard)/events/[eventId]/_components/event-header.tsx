@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "@/components/ui/link";
 import { unstable_rethrow, useRouter } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { CalendarPlus, ChevronLeft } from "lucide-react";
 import { toast } from "sonner";
 
 import { EventStatusBadge } from "@/components/status-badge";
@@ -21,6 +21,8 @@ import {
 } from "../../actions";
 import { formatEventDate, hasEnded } from "../../_lib/event-time";
 import { EventTabsNav } from "./event-tabs-nav";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 function goingText(attendees: number, capacity: number | null): string {
   if (capacity !== null) return `${formatNumber(attendees)} of ${formatNumber(capacity)} going`;
@@ -133,6 +135,12 @@ export function EventHeader({
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
+          <Button variant="ghost" asChild>
+            <a href={`${API_URL}/api/events/${event.id}/calendar`} download>
+              <CalendarPlus />
+              Calendar file
+            </a>
+          </Button>
           {canRun && (
             <Button variant="primary" onClick={onTogglePublish} disabled={isPending}>
               {event.status === "published" ? "Unpublish" : "Publish"}
