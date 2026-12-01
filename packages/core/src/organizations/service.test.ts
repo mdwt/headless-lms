@@ -1545,6 +1545,13 @@ describe('review fixes', () => {
     expect(w.people.size).toBe(before);
   });
 
+  it('answers not found for a reset of a role the organization does not have', async () => {
+    const owner = await w.actor(s.sarah.orgUser.id);
+    await expect(w.service.resetRole('no-such-role', owner)).rejects.toBeInstanceOf(NotFoundError);
+    const key = await w.service.createRole({ base: 'moderator', name: 'Host' }, owner);
+    await expect(w.service.resetRole(key, owner)).rejects.toBeInstanceOf(OrganizationRuleError);
+  });
+
   it('refuses a reset that would repeat a name', async () => {
     const owner = await w.actor(s.sarah.orgUser.id);
     await w.service.updateRole('instructor', { name: 'Tutor' }, owner);

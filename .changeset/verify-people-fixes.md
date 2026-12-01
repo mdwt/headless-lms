@@ -1,4 +1,5 @@
 ---
+"@headless-lms/core": patch
 "@headless-lms/server": patch
 "@headless-lms/sdk": patch
 ---
@@ -7,3 +8,4 @@ Fixes found by the end-to-end verification of the people, access, assets, automa
 
 - `listEntitlements` declares its 404, answered when `contentId` names an item of a type the caller holds no people permission for.
 - A path parameter longer than 100 characters, or a URL that cannot be decoded, is answered with 400 `invalid_url` in the error shape every other refusal has, carries `x-request-id` and is logged as a refusal. It was answered with a 414 or 400 body carrying the web framework's own error code, and was not logged.
+- `resetRole` answers 404 for a key the organization has no role with, as its description says; it answered 409 "Only a deployment role can be reset".

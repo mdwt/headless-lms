@@ -714,6 +714,9 @@ export class OrganizationServiceImpl implements OrganizationService {
     actor.permissions.require('roles:write');
     const orgId = actor.orgId;
     if (!this.catalog.has(key)) {
+      if (!(await this.repo.storedRoles(orgId)).some((row) => row.key === key)) {
+        throw new NotFoundError('Role', key);
+      }
       throw new OrganizationRuleError('Only a deployment role can be reset');
     }
     const invitees = await this.inviteesWithRole(orgId, key);
