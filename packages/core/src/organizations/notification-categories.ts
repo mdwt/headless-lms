@@ -10,8 +10,8 @@ import { NotFoundError } from '../shared/errors.js';
 import { noopLogger } from '../shared/logger.js';
 import {
   assertValidCategoryList,
+  createNotificationCategoryLists,
   offeringConfigured,
-  storedCategoryList,
 } from '../shared/notification-categories.js';
 import type { OrganizationsRepository } from './ports.js';
 
@@ -42,17 +42,17 @@ export class OrgNotificationCategories implements NotificationCategoryService {
     actor.permissions.require('notification_categories:read');
     this.assertOrg(scopeId, actor);
     const value = await this.repo.findSettings(actor.orgId, scopeId);
-    const stored = storedCategoryList(value?.notificationCategories);
-    return stored
-      ? { categories: offeringConfigured(stored, this.channels.list()), source: 'stored' }
-      : { categories: this.types.defaults('org'), source: 'default' };
+    return createNotificationCategoryLists(this.types, this.channels).inUse(
+      'org',
+      value?.notificationCategories,
+    );
   }
 
   async replace(
     scopeId: string,
     categories: NotificationCategory[],
     actor: Actor,
-  ): Promise<{ categories: NotificationCategory[]; source: 'stored' }> {
+  ): Promise<void> {
     actor.permissions.require('notification_categories:write');
     this.assertOrg(scopeId, actor);
     const configured = this.channels.list();
@@ -66,7 +66,6 @@ export class OrgNotificationCategories implements NotificationCategoryService {
       orgUserId: actor.id,
       keys: categories.map((category) => category.key),
     });
-    return { categories: ordered, source: 'stored' };
   }
 
   async reset(scopeId: string, actor: Actor): Promise<void> {

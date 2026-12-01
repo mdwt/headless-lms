@@ -32,9 +32,6 @@ export type {
   DeviceRegistration,
   DevicesService,
   NewDevice,
-  UserDetails,
-  UserIdsQuery,
-  UserSort,
 } from './ports.js';
 export type { User, UserProfile } from './model.js';
 export type { ProfilePatch, UpdateProfileInput } from './ports.js';

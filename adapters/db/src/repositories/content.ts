@@ -380,14 +380,6 @@ export class DrizzleContentRepository implements ContentRepository {
     return this.tx((tx) => this.listModules(tx, orgId, courseId));
   }
 
-  async listActivitiesForCourse(orgId: string, courseId: string): Promise<Activity[]> {
-    return this.db
-      .select()
-      .from(activities)
-      .where(and(eq(activities.orgId, orgId), eq(activities.courseId, courseId)))
-      .orderBy(activities.moduleId, activities.seq);
-  }
-
   async listActivities(
     orgId: string,
     filter: { courseIds?: string[]; ids?: string[] },
@@ -1287,16 +1279,6 @@ export class DrizzleContentRepository implements ContentRepository {
       .where(and(eq(communities.orgId, orgId), eq(communities.id, id)))
       .limit(1);
     return row ? toCommunity(row.community, row.settingsValue) : null;
-  }
-
-  async findCommunitiesByIds(orgId: string, ids: string[]): Promise<Community[]> {
-    const rows = await this.db
-      .select({ community: communities, settingsValue: settings.value })
-      .from(communities)
-      .leftJoin(settings, communitySettingsJoin)
-      .where(and(eq(communities.orgId, orgId), inArray(communities.id, ids)))
-      .orderBy(asc(communities.title), asc(communities.id));
-    return rows.map((row) => toCommunity(row.community, row.settingsValue));
   }
 
   async createCommunity(

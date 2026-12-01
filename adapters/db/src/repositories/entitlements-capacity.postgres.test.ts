@@ -54,12 +54,11 @@ describe.skipIf(!url)("grants to an event on Postgres", () => {
       repo: new DrizzleEntitlementsRepository(db),
       content: {
         contentTypeOf: (orgId, contentId) => content.contentTypeOf(orgId, contentId),
-        listContentTitles: (orgId, query) => content.listContentTitles(orgId, query),
         findBundleItems: (orgId, query) => content.findBundleItems(orgId, query),
         listCommunitiesWithBundles: (orgIds, query) =>
           content.listCommunitiesWithBundles(orgIds, query),
         lookupSpace: async () => null,
-        listSpaces: async () => [],
+        lookupSpaces: async () => [],
         lookupEvent: (orgId, eventId) => content.findEventById(orgId, eventId),
       },
       permissions: { holders: async () => [], systemActor: () => system },

@@ -16,9 +16,9 @@ const cases: ToolCase[] = [
   {
     tool: 'list_apps',
     args: {},
-    service: 'apps.list',
+    service: 'queries.organizations.listApps',
     expected: [OWNER],
-    returns: [STORED],
+    returns: [CLUB],
     shown: { apps: [CLUB] },
   },
   {
@@ -42,6 +42,11 @@ const cases: ToolCase[] = [
       OWNER,
     ],
     returns: STORED,
+    reads: {
+      service: 'queries.organizations.getOrgApp',
+      expected: ['app_club', OWNER],
+      returns: CLUB,
+    },
     shown: CLUB,
   },
   {
@@ -50,6 +55,11 @@ const cases: ToolCase[] = [
     service: 'apps.update',
     expected: ['app_club', { domain: 'https://club.acme.test' }, OWNER],
     returns: STORED,
+    reads: {
+      service: 'queries.organizations.getOrgApp',
+      expected: ['app_club', OWNER],
+      returns: CLUB,
+    },
     shown: CLUB,
   },
   {

@@ -121,7 +121,6 @@ function service(overrides: Partial<ConstructorParameters<typeof AssetsServiceIm
     ...readers,
     memberImageMaxBytes: 1000,
     memberFileMaxBytes: 4000,
-    downloadLinkExpirySeconds: 21600,
     ...overrides,
     storage,
   });
@@ -339,7 +338,6 @@ describe('AssetsService', () => {
       ...readers,
       memberImageMaxBytes: 1000,
       memberFileMaxBytes: 4000,
-      downloadLinkExpirySeconds: 21600,
     });
     const now = new Date();
     assets.push({
@@ -391,7 +389,6 @@ describe('AssetsService', () => {
       ...readers,
       memberImageMaxBytes: 1000,
       memberFileMaxBytes: 4000,
-      downloadLinkExpirySeconds: 21600,
     });
     const now = new Date('2026-10-22T12:00:00Z');
     const old = new Date('2026-10-22T10:00:00Z');
@@ -438,7 +435,6 @@ describe('AssetsService', () => {
       ...readers,
       memberImageMaxBytes: 1000,
       memberFileMaxBytes: 4000,
-      downloadLinkExpirySeconds: 21600,
     });
     const old = new Date('2026-10-01T00:00:00Z');
     assets.push({
@@ -475,7 +471,6 @@ describe('AssetsService', () => {
       ...readers,
       memberImageMaxBytes: 1000,
       memberFileMaxBytes: 4000,
-      downloadLinkExpirySeconds: 21600,
       logger,
     });
     const old = new Date('2026-10-01T00:00:00Z');
@@ -804,25 +799,6 @@ describe('AssetsService', () => {
     }
   });
 
-  it('refuses a link lifetime that is not a positive integer', () => {
-    const { repo, readers } = fakeRepo();
-    const { uow } = fakeUow(repo);
-    for (const downloadLinkExpirySeconds of [0, -1, 1.5, Number.NaN]) {
-      expect(
-        () =>
-          new AssetsServiceImpl({
-            storage: fakeStorage(),
-            repo,
-            uow,
-            ...readers,
-            memberImageMaxBytes: 1000,
-            memberFileMaxBytes: 4000,
-            downloadLinkExpirySeconds,
-          }),
-      ).toThrow('invalid downloadLinkExpirySeconds');
-    }
-  });
-
   it('reports ready files of the org with their name, type and size', async () => {
     const { svc, assets } = service();
     const now = new Date();
@@ -871,47 +847,6 @@ describe('AssetsService', () => {
       ast_ready: { filename: 'a.pdf', contentType: 'application/pdf', size: 10 },
     });
     expect(await svc.readyFiles('org-1', [])).toEqual({});
-  });
-
-  it('signs ready files of the org for the link lifetime', async () => {
-    const { svc, assets, storage } = service();
-    vi.mocked(storage.presignDownload).mockImplementation(
-      async ({ key, downloadFilename, expiresInSeconds }) =>
-        `https://signed/${key}?as=${downloadFilename ?? ''}&for=${expiresInSeconds}`,
-    );
-    const now = new Date();
-    assets.push({
-      orgId: 'org-1',
-      id: 'ast_guide',
-      key: 'k-guide',
-      kind: 'document',
-      source: 'library',
-      filename: 'guide.pdf',
-      contentType: 'application/pdf',
-      size: 100,
-      status: 'ready',
-      uploadedBy: 'ou_1',
-      contentId: null,
-      createdAt: now,
-      updatedAt: now,
-    });
-
-    expect(
-      await svc.fileLinks('org-1', [
-        { assetId: 'ast_guide', saveAs: 'Workbook.pdf' },
-        { assetId: 'ast_missing' },
-      ]),
-    ).toEqual({ ast_guide: 'https://signed/k-guide?as=Workbook.pdf&for=21600' });
-    expect(storage.presignDownload).toHaveBeenLastCalledWith({
-      key: 'k-guide',
-      downloadFilename: 'Workbook.pdf',
-      expiresInSeconds: 21600,
-    });
-    expect((await svc.fileLinks('org-1', [{ assetId: 'ast_guide' }])).ast_guide).toBe(
-      'https://signed/k-guide?as=&for=21600',
-    );
-    expect(await svc.fileLinks('org-2', [{ assetId: 'ast_guide' }])).toEqual({});
-    expect(await svc.fileLinks('org-1', [])).toEqual({});
   });
 });
 
@@ -1120,7 +1055,6 @@ describe('the sweep asks the contexts that use files', () => {
       usage: () => [byContent, byDiscussion, byIdentity],
       memberImageMaxBytes: 1000,
       memberFileMaxBytes: 4000,
-      downloadLinkExpirySeconds: 21600,
     });
     const old = new Date('2026-10-22T10:00:00Z');
     const base = {
@@ -1165,7 +1099,6 @@ describe('the sweep asks the contexts that use files', () => {
       usage: () => [usage],
       memberImageMaxBytes: 1000,
       memberFileMaxBytes: 4000,
-      downloadLinkExpirySeconds: 21600,
     });
     expect(await svc.removeUnattached('org-1', new Date())).toBe(0);
     expect(usage.assetsInUse).not.toHaveBeenCalled();

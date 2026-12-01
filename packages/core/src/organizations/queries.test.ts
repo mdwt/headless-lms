@@ -18,7 +18,13 @@ const entries: [string, (actor: Actor) => unknown][] = [
 describe('organizationsQueryAccess', () => {
   it('has an entry for every query', () => {
     expect(Object.keys(organizationsQueryAccess).sort()).toEqual(
-      [...entries.map(([name]) => name), 'getOrganization'].sort(),
+      [
+        ...entries.map(([name]) => name),
+        'getOrganization',
+        'listApps',
+        'getOrgApp',
+        'getOrgNotificationCategories',
+      ].sort(),
     );
   });
 
@@ -85,6 +91,37 @@ describe('organizationsQueryAccess', () => {
     const instructor = actorWith({ content: { crs_1: ['courses:write', 'progress:read'] } });
 
     expect(() => organizationsQueryAccess.getPerson(instructor, 'ou_james')).toThrow(
+      ForbiddenError,
+    );
+  });
+
+  it('listApps and getOrgApp need organizations:read', () => {
+    const reader = actorWith({ id: 'ou_emma', orgId: 'org_acme', org: ['organizations:read'] });
+
+    expect(organizationsQueryAccess.listApps(reader)).toEqual({
+      orgId: 'org_acme',
+      viewerId: 'ou_emma',
+    });
+    expect(organizationsQueryAccess.getOrgApp(reader, 'app_1')).toEqual({
+      orgId: 'org_acme',
+      viewerId: 'ou_emma',
+    });
+    expect(() => organizationsQueryAccess.listApps(actorWith())).toThrow(ForbiddenError);
+    expect(() => organizationsQueryAccess.getOrgApp(actorWith(), 'app_1')).toThrow(ForbiddenError);
+  });
+
+  it('getOrgNotificationCategories needs notification_categories:read', () => {
+    const reader = actorWith({
+      id: 'ou_emma',
+      orgId: 'org_acme',
+      org: ['notification_categories:read'],
+    });
+
+    expect(organizationsQueryAccess.getOrgNotificationCategories(reader)).toEqual({
+      orgId: 'org_acme',
+      viewerId: 'ou_emma',
+    });
+    expect(() => organizationsQueryAccess.getOrgNotificationCategories(actorWith())).toThrow(
       ForbiddenError,
     );
   });

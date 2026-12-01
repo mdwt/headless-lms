@@ -101,7 +101,8 @@ describe('org notification categories', () => {
     });
     const read = await service.get('org_1', ADMIN);
     expect(read).toEqual({ categories: [access], source: 'stored' });
-    await expect(service.replace('org_1', read.categories, ADMIN)).resolves.toEqual(read);
+    await service.replace('org_1', read.categories, ADMIN);
+    await expect(service.get('org_1', ADMIN)).resolves.toEqual(read);
   });
 
   it('stores and serves channels inApp, email, push, then the rest', async () => {
@@ -115,8 +116,7 @@ describe('org notification categories', () => {
         inApp: { default: true, locked: false },
       },
     };
-    const saved = await service.replace('org_1', [shuffled], ADMIN);
-    expect(Object.keys(saved.categories[0]!.channels)).toEqual(['inApp', 'email', 'push', 'sms']);
+    await service.replace('org_1', [shuffled], ADMIN);
     const stored = rows.get('org_1:organizations:org_1')!
       .notificationCategories as NotificationCategory[];
     expect(Object.keys(stored[0]!.channels)).toEqual(['inApp', 'email', 'push', 'sms']);

@@ -28,6 +28,8 @@ Live events are told about the same way. An attendee is told when they are added
 - **Notification** — the message for one person about one event: what kind it is, why the person got it, the category it was filed under, the community and space it happened in, who acted, what it is about, the text it showed when sent, and when the person read it.
 - **Delivery** — one send of a notification on one channel other than in-app, by email or by push: pending, sent or failed, with the last error.
 
+A person reads their own notifications shown in the app, newest first, filtered by community, category, reason, kind or whether they are unread. Each carries the current title of what it is about and the name and photo of who acted, and the list leaves the title blank for something the person can no longer open or that was deleted. The list leaves out a notification in a community the person can no longer open. The unread counts give the number of unread notifications outside any community and in each community the person can open.
+
 The domain stores what an automation is and the history of every time it ran. What it does not hold is the live state of a run still in progress — where a paused drip currently sits, how long is left on its wait — which lives with the execution infrastructure until the run completes and its outcome is recorded here.
 
 ## Capabilities
@@ -49,6 +51,17 @@ The domain stores what an automation is and the history of every time it ran. Wh
 3. **automations ↔ execution infrastructure** — automations hands a definition off to be run; the infrastructure orders the steps, retries failures, waits between actions, and resumes after a restart. A webhook delivery is a run like any other and is retried the same way. Automations keeps the definition and none of the running state. It also stores the notifications it sent and the status of each delivery; the infrastructure runs and retries each delivery, and holds the timers of the scheduled jobs and the chat quiet period.
 4. **automations ↔ notification inputs** — the categories are content's for a community and organizations' for the org; each person's settings and devices are identity's; follows, mutes and mentions are discussion's; who can open what is entitlements'. Automations reads them and owns none of them.
 5. **automations ↔ secure credential store** — a webhook's signing secret is held in the shared secure store, scoped to the org. Automations resolves it only to sign a delivery or when asked to reveal it.
+
+## Tables
+
+Automations writes these tables:
+
+- `automations` — workflows and webhooks, with their triggers and actions.
+- `automation_runs` — the run history, a webhook's deliveries included.
+- `notifications` — each person's notifications.
+- `notification_deliveries` — each email or push send of a notification.
+
+Automations saves a webhook's signing secret in the shared credential store, `credentials`, through the store's port.
 
 ## Events
 

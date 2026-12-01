@@ -24,7 +24,7 @@ import type {
   StoredApiKey,
   TransferOwnershipInput,
 } from './ports.js';
-import type { Invite, Organization, OrgUser, OrgUserProfile } from './model.js';
+import type { Invite, Organization, OrgUser } from './model.js';
 import { servesCourses, type OrgApps } from './apps.js';
 import {
   InviteError,
@@ -48,8 +48,8 @@ import type { Mailer } from '../shared/mailer.js';
 import { generateInviteToken, hashInviteToken } from '../shared/invite-token.js';
 import { ForbiddenError, NotFoundError } from '../shared/errors.js';
 import type { Actor, EffectivePermissions } from '../shared/actor.js';
-import type { AuthHeaders, IdentityService, SessionAdmin, UserDetails } from '../identity/index.js';
-import type { AssetFiles, FileUrls } from '../assets/index.js';
+import type { AuthHeaders, IdentityService, SessionAdmin } from '../identity/index.js';
+import type { AssetFiles } from '../assets/index.js';
 import { genId, prefixId } from '../shared/id.js';
 import { levelSchema } from '../types/schemas/organizations.js';
 import type {
@@ -96,7 +96,6 @@ const SYSTEM_ID = 'system';
 
 type NewOrganizationEvent = NewDomainEvent<OrganizationEvent>;
 
-type OrgUserRef = Pick<OrgUser, 'id' | 'userId' | 'status'>;
 
 export interface InviteUrls {
   adminAppUrl: string;
@@ -108,7 +107,6 @@ export type OrganizationServiceParams = {
   people: IdentityService;
   content: () => ContentItemReader;
   images: Pick<AssetFiles, 'syncPublicImages'>;
-  fileUrls: Pick<FileUrls, 'publicImage'>;
   uow: OrganizationsUnitOfWork;
   orgAdmin: () => OrgAdmin;
   sessions: () => SessionAdmin;
@@ -192,7 +190,6 @@ export class OrganizationServiceImpl implements OrganizationService {
   private readonly people: IdentityService;
   private readonly content: () => ContentItemReader;
   private readonly images: Pick<AssetFiles, 'syncPublicImages'>;
-  private readonly fileUrls: Pick<FileUrls, 'publicImage'>;
   private readonly uow: OrganizationsUnitOfWork;
   private readonly orgAdmin: () => OrgAdmin;
   private readonly sessions: () => SessionAdmin;
@@ -211,7 +208,6 @@ export class OrganizationServiceImpl implements OrganizationService {
     this.people = params.people;
     this.content = params.content;
     this.images = params.images;
-    this.fileUrls = params.fileUrls;
     this.uow = params.uow;
     this.orgAdmin = params.orgAdmin;
     this.sessions = params.sessions;
@@ -367,23 +363,6 @@ export class OrganizationServiceImpl implements OrganizationService {
   async getOrgUsersByUserIds(orgId: string, userIds: string[]): Promise<OrgUser[]> {
     const unique = [...new Set(userIds)];
     return unique.length > 0 ? this.repo.findOrgUsers(orgId, { userIds: unique }) : [];
-  }
-
-  async getOrgUserProfilesByIds(orgId: string, ids: string[]): Promise<OrgUserProfile[]> {
-    const unique = [...new Set(ids)];
-    if (unique.length === 0) {
-      return [];
-    }
-    const found = new Map(
-      (await this.repo.findOrgUsersByIds(orgId, unique)).map((orgUser) => [orgUser.id, orgUser]),
-    );
-    return this.profilesOf(
-      orgId,
-      unique.flatMap((id) => {
-        const orgUser = found.get(id);
-        return orgUser ? [orgUser] : [];
-      }),
-    );
   }
 
   async getOrgUsersByIds(orgId: string, ids: string[]): Promise<OrgUser[]> {
@@ -1826,83 +1805,6 @@ export class OrganizationServiceImpl implements OrganizationService {
         invite.orgId,
       );
     }
-  }
-
-  private async invitesOf(
-    orgId: string,
-    invited: readonly OrgUserRef[],
-    known?: ReadonlyMap<string, UserDetails>,
-  ): Promise<Map<string, Invite>> {
-    const out = new Map<string, Invite>();
-    if (invited.length === 0) {
-      return out;
-    }
-    const users =
-      known ??
-      new Map(
-        (await this.people.getUsersByIds(invited.map((orgUser) => orgUser.userId))).map((user) => [
-          user.id,
-          user,
-        ]),
-      );
-    const emailOf = new Map<string, string>();
-    for (const orgUser of invited) {
-      const email = users.get(orgUser.userId)?.email;
-      if (email) {
-        emailOf.set(orgUser.id, email.toLowerCase());
-      }
-    }
-    if (emailOf.size === 0) {
-      return out;
-    }
-    const invites = await this.repo.findInvitesByEmails(orgId, [...new Set(emailOf.values())]);
-    const byEmail = new Map(invites.map((invite) => [invite.email.toLowerCase(), invite]));
-    for (const [orgUserId, email] of emailOf) {
-      const invite = byEmail.get(email);
-      if (invite) {
-        out.set(orgUserId, invite);
-      }
-    }
-    return out;
-  }
-
-  private async profilesOf(
-    orgId: string,
-    orgUsers: readonly OrgUserRef[],
-  ): Promise<OrgUserProfile[]> {
-    if (orgUsers.length === 0) {
-      return [];
-    }
-    const users = new Map(
-      (await this.people.getUsersByIds(orgUsers.map((orgUser) => orgUser.userId))).map((user) => [
-        user.id,
-        user,
-      ]),
-    );
-    const invited = orgUsers.filter((orgUser) => orgUser.status === 'invited');
-    const inviteOf: ReadonlyMap<string, Invite> =
-      invited.length > 0 ? await this.invitesOf(orgId, invited, users) : new Map();
-    return orgUsers.map((orgUser) => {
-      const user = orgUser.status === 'active' ? users.get(orgUser.userId) : undefined;
-      const imageAssetId = user?.imageAssetOrgId === orgId ? user.imageAssetId : null;
-      return {
-        id: orgUser.id,
-        status: orgUser.status,
-        firstName: user?.firstName ?? null,
-        lastName: user?.lastName ?? null,
-        email: user
-          ? user.email
-          : orgUser.status === 'invited'
-            ? (inviteOf.get(orgUser.id)?.email ?? null)
-            : null,
-        image: imageAssetId ? this.fileUrls.publicImage(orgId, orgUser.id, imageAssetId) : null,
-        displayName: user?.displayName ?? null,
-        headline: user?.headline ?? null,
-        bio: user?.bio ?? null,
-        imageAssetOrgId: user?.imageAssetOrgId ?? null,
-        imageAssetId: user?.imageAssetId ?? null,
-      };
-    });
   }
 
   private roleMap(stored: readonly StoredOrgRole[]): Map<string, OrgRole> {

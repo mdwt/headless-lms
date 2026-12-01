@@ -26,8 +26,16 @@ Two kinds of caller consume a connection. Billing reads an org's Stripe connecti
 4. **integrations ↔ organizations** — a connection belongs to an org and is scoped to it; one org's connections and credentials are never visible to another.
 5. **integrations ↔ secure credential store** — credentials are held in the shared secure store; the connection carries a reference, and callers resolve the credential at point of use.
 
+## Tables
+
+Integrations writes one table:
+
+- `connections` — each org's connections, with a reference to their credentials.
+
+Integrations saves a connection's credentials in the shared credential store, `credentials`, through the store's port.
+
 ## Events
 
-- `connection.created` — a service is connected.
-- `connection.updated` — a connection's credentials or configuration change.
-- `connection.removed` — a connection is disconnected.
+- `integration.connection.created` — a service is connected.
+- `integration.connection.updated` — a connection's credentials or configuration change.
+- `integration.connection.removed` — a connection is disconnected.

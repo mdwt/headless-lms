@@ -12,11 +12,9 @@ import type { DmSettings } from '../content/index.js';
 import type { MemberImageReader } from '../assets/index.js';
 import type {
   Chat,
-  ChatDetail,
   ChatLiveEvent,
   ChatUser,
   Message,
-  MessageDetail,
   MessageFlag,
   MessageFlagResolution,
   ReactionCounts,
@@ -27,19 +25,15 @@ import type { NewDiscussionEvent } from './events.js';
 import { discussionEvents } from './events.js';
 import { keepAllowed, mentionTokens } from './mentions.js';
 import { isTeam } from './rules.js';
-import { ChatHub, TYPING, publishChange, type ChatHubOptions } from './live.js';
-import type { ChatsQueries } from './queries/chats.js';
-import type { CommunityScope } from './queries/scope.js';
+import { TYPING, publishChange, type ChatHub } from './live.js';
 import type {
   AuthorPermissionReader,
-  AuthorProfileReader,
   ChatLiveReads,
   ChatMemberStates,
   DiscussionRepository,
   ChatService,
   ChatUnread,
   DiscussionUnitOfWork,
-  MessageReactions,
   SendMessageInput,
   StartDirectInput,
   StartGroupInput,
@@ -52,15 +46,13 @@ const TYPING_REPEAT_MS = 2000;
 
 export type ChatServiceParams = {
   repo: DiscussionRepository;
-  queries: ChatsQueries;
   access: CommunityAccess;
   content: Pick<SpaceReader, 'getDmSettings'>;
   authors: AuthorPermissionReader;
-  profiles: AuthorProfileReader;
   images: MemberImageReader;
   uow: DiscussionUnitOfWork;
   pubsub?: PubSub;
-  live?: ChatHubOptions;
+  hub?: () => Pick<ChatHub, 'open'> | null;
   logger?: Logger;
 };
 
@@ -72,14 +64,11 @@ function eventMessage(message: Message): Omit<Message, 'clientId'> {
 type Teams = { asked: ReadonlySet<string>; team: Map<string, boolean> };
 
 export class ChatServiceImpl implements ChatService, ChatLiveReads {
-  /** This process's live chat hub; null without a PubSub. */
-  readonly hub: ChatHub | null;
+  private readonly hub: () => Pick<ChatHub, 'open'> | null;
   private readonly repo: DiscussionRepository;
-  private readonly queries: ChatsQueries;
   private readonly access: CommunityAccess;
   private readonly content: Pick<SpaceReader, 'getDmSettings'>;
   private readonly authors: AuthorPermissionReader;
-  private readonly profiles: AuthorProfileReader;
   private readonly images: MemberImageReader;
   private readonly uow: DiscussionUnitOfWork;
   private readonly pubsub: PubSub | null;
@@ -88,18 +77,14 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
 
   constructor(params: ChatServiceParams) {
     this.repo = params.repo;
-    this.queries = params.queries;
     this.access = params.access;
     this.content = params.content;
     this.authors = params.authors;
-    this.profiles = params.profiles;
     this.images = params.images;
     this.uow = params.uow;
     this.pubsub = params.pubsub ?? null;
     this.logger = params.logger ?? noopLogger;
-    this.hub = this.pubsub
-      ? new ChatHub({ pubsub: this.pubsub, reads: this, logger: this.logger, ...params.live })
-      : null;
+    this.hub = params.hub ?? (() => null);
   }
 
   async startDirect(input: StartDirectInput, actor: Actor): Promise<Chat> {
@@ -519,7 +504,7 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     messageId: string,
     emoji: ReactionEmoji | null,
     actor: Actor,
-  ): Promise<MessageReactions> {
+  ): Promise<void> {
     const orgId = actor.orgId;
     const message = await this.mustMessage(this.repo, orgId, messageId);
     await this.requireActor(actor, message.communityId);
@@ -561,8 +546,6 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
       await outbox.append(events);
     });
     this.logger.debug('message reaction set', { orgId, messageId });
-    const counts = await this.repo.messageReactionsOf(orgId, [messageId], actor.id);
-    return counts[messageId] ?? { reactions: {} };
   }
 
   async markRead(chatId: string, messageId: string, actor: Actor): Promise<void> {
@@ -775,20 +758,13 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
   }
 
   async watch(communityId: string, actor: Actor): Promise<AsyncIterable<ChatLiveEvent>> {
-    if (!this.hub) {
+    const hub = this.hub();
+    if (!hub) {
       throw new UnavailableError('Live chat is not available');
     }
     await this.requireSettings(actor.orgId, communityId);
     await this.requireActor(actor, communityId);
-    return this.hub.open({ communityId, actor });
-  }
-
-  messageFor(messageId: string, viewer: CommunityScope): Promise<MessageDetail | null> {
-    return this.shown(this.queries.getMessage(messageId, viewer));
-  }
-
-  chatFor(chatId: string, viewer: CommunityScope): Promise<ChatDetail | null> {
-    return this.shown(this.queries.getChat(chatId, viewer));
+    return hub.open({ communityId, actor });
   }
 
   activeParticipants(orgId: string, chatId: string): Promise<string[]> {
@@ -834,17 +810,6 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
 
   isBlocked(orgId: string, communityId: string, a: string, b: string): Promise<boolean> {
     return this.repo.isBlocked(orgId, communityId, a, b);
-  }
-
-  private async shown<View>(read: Promise<View>): Promise<View | null> {
-    try {
-      return await read;
-    } catch (error) {
-      if (error instanceof NotFoundError) {
-        return null;
-      }
-      throw error;
-    }
   }
 
   private async setLock(actor: Actor, chatId: string, locked: boolean): Promise<Chat> {

@@ -2,9 +2,7 @@ import type {
   Activity,
   Bundle,
   BundleItem,
-  Community,
   CommunityStatus,
-  CommunityView,
   ContentType,
   Course,
   CourseSettings,
@@ -12,13 +10,11 @@ import type {
   Download,
   Event,
   EventLead,
-  EventView,
   Module,
   SaveActivityInput,
   Space,
   SpaceDetail,
   SpaceSettings,
-  SpaceView,
 } from './model.js';
 import type {
   ActivityCourseStructure,
@@ -55,7 +51,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { contentEvents } from './events.js';
 import { EVENT_LEADS, EVENT_STARTING_SOON_JOB } from './jobs.js';
 import type { Actor } from '../shared/actor.js';
-import type { AssetFiles, FileUrls } from '../assets/index.js';
+import type { AssetFiles } from '../assets/index.js';
 import type { Logger, NewDomainEvent, Scheduler } from '../shared/ports.js';
 import {
   ConflictError,
@@ -79,8 +75,7 @@ export type ContentServiceParams = {
   repo: ContentRepository;
   uow: ContentUnitOfWork;
   libraryAssets: ContentAssetReader;
-  files: Pick<AssetFiles, 'readyFiles' | 'fileLinks' | 'syncPublicImages'>;
-  fileUrls: FileUrls;
+  files: Pick<AssetFiles, 'readyFiles' | 'syncPublicImages'>;
   scheduler: Pick<Scheduler, 'at' | 'cancel'>;
   postTopics: () => PostTopicReader;
   logger?: Logger;
@@ -99,7 +94,6 @@ function actorMetadata(actor: Actor): { actorId: string } {
 }
 
 const TOPIC_IN_USE = 'A topic used by a post cannot be removed';
-const COMMUNITY_READERS: readonly Permission[] = ['communities:read', 'communities:moderate'];
 
 function eventChange(actor: Actor, previous: Event, next: Event): EventMetadata {
   return {
@@ -161,8 +155,7 @@ export class ContentService
   private readonly repo: ContentRepository;
   private readonly uow: ContentUnitOfWork;
   private readonly libraryAssets: ContentAssetReader;
-  private readonly files: Pick<AssetFiles, 'readyFiles' | 'fileLinks' | 'syncPublicImages'>;
-  private readonly fileUrls: FileUrls;
+  private readonly files: Pick<AssetFiles, 'readyFiles' | 'syncPublicImages'>;
   private readonly scheduler: Pick<Scheduler, 'at' | 'cancel'>;
   private readonly postTopics: () => PostTopicReader;
   private readonly logger: Logger;
@@ -172,7 +165,6 @@ export class ContentService
     this.uow = params.uow;
     this.libraryAssets = params.libraryAssets;
     this.files = params.files;
-    this.fileUrls = params.fileUrls;
     this.scheduler = params.scheduler;
     this.postTopics = params.postTopics;
     this.logger = params.logger ?? noopLogger;
@@ -215,30 +207,6 @@ export class ContentService
     return ids;
   }
 
-  private async withThumbnail<T extends WithThumbnail>(
-    item: T,
-  ): Promise<T & { thumbnailUrl: string | null }> {
-    const [view] = await this.withThumbnails([item]);
-    return view!;
-  }
-
-  private async withThumbnails<T extends WithThumbnail>(
-    items: readonly T[],
-  ): Promise<(T & { thumbnailUrl: string | null })[]> {
-    const gated = items.flatMap((item) =>
-      item.thumbnailAssetId && !shownPublicly(item) ? [{ assetId: item.thumbnailAssetId }] : [],
-    );
-    const links = gated.length > 0 ? await this.files.fileLinks(items[0]!.orgId, gated) : {};
-    return items.map((item) => ({
-      ...item,
-      thumbnailUrl: !item.thumbnailAssetId
-        ? null
-        : shownPublicly(item)
-          ? this.fileUrls.publicImage(item.orgId, item.id, item.thumbnailAssetId)
-          : (links[item.thumbnailAssetId] ?? null),
-    }));
-  }
-
   private syncThumbnail(item: WithThumbnail): Promise<void> {
     return this.files.syncPublicImages(
       item.orgId,
@@ -249,34 +217,6 @@ export class ContentService
 
   private withdrawThumbnail(orgId: string, id: string): Promise<void> {
     return this.files.syncPublicImages(orgId, id, []);
-  }
-
-  private async spaceViews(
-    spaces: readonly SpaceDetail[],
-    published: boolean,
-  ): Promise<SpaceView[]> {
-    const gated = published ? [] : spaces.flatMap((space) => spaceImageIds(space));
-    const links =
-      gated.length > 0
-        ? await this.files.fileLinks(
-            spaces[0]!.orgId,
-            gated.map((assetId) => ({ assetId })),
-          )
-        : {};
-    return spaces.map((space) => {
-      const url = (assetId: string | null) =>
-        !assetId
-          ? null
-          : published
-            ? this.fileUrls.publicImage(space.orgId, space.id, assetId)
-            : (links[assetId] ?? null);
-      return {
-        ...space,
-        coverUrl: url(space.coverAssetId),
-        backgroundUrl: url(space.backgroundAssetId),
-        iconUrl: url(space.iconAssetId),
-      };
-    });
   }
 
   private async communityPublished(orgId: string, communityId: string): Promise<boolean> {
@@ -401,11 +341,6 @@ export class ContentService
     return this.repo.listCommunitiesWithBundles(orgIds, query);
   }
 
-  async findCourse(id: string, actor: Actor): Promise<Course | null> {
-    this.require(actor, 'courses:read', id);
-    return this.repo.findCourseById(actor.orgId, id);
-  }
-
   async createCourse(input: CreateCourseInput, actor: Actor): Promise<Course> {
     this.require(actor, 'courses:write');
     const orgId = actor.orgId;
@@ -482,33 +417,8 @@ export class ContentService
 
   // --- modules & activities ------------------------------------------------
 
-  async listCourseModules(courseId: string, actor: Actor): Promise<Module[]> {
-    this.require(actor, 'courses:read', courseId);
-    return this.repo.listCourseModules(actor.orgId, courseId);
-  }
-  async listCourseActivities(courseId: string, actor: Actor): Promise<Activity[]> {
-    this.require(actor, 'courses:read', courseId);
-    return this.repo.listActivitiesForCourse(actor.orgId, courseId);
-  }
-  async listActivityOutline(
-    filter: { courseIds?: string[]; ids?: string[] },
-    settingsKeys: string[],
-    actor: Actor,
-  ): Promise<Activity[]> {
-    if (filter.courseIds?.length === 0 || filter.ids?.length === 0) {
-      return [];
-    }
-    const activities = await this.repo.listActivities(actor.orgId, filter, settingsKeys);
-    return activities.filter((activity) =>
-      actor.permissions.has('courses:read', activity.courseId),
-    );
-  }
-  async getActivity(activityId: string, actor: Actor): Promise<Activity | null> {
-    const activity = await this.repo.findActivity(actor.orgId, activityId);
-    if (activity) {
-      this.require(actor, 'courses:read', activity.courseId);
-    }
-    return activity;
+  lookupActivity(orgId: string, activityId: string): Promise<Activity | null> {
+    return this.repo.findActivity(orgId, activityId);
   }
   async findActivityCourseStructure(
     activityId: string,
@@ -543,12 +453,8 @@ export class ContentService
       })),
     };
   }
-  async getModule(moduleId: string, actor: Actor): Promise<Module | null> {
-    const module = await this.repo.findModule(actor.orgId, moduleId);
-    if (module) {
-      this.require(actor, 'courses:read', module.courseId);
-    }
-    return module;
+  lookupModule(orgId: string, moduleId: string): Promise<Module | null> {
+    return this.repo.findModule(orgId, moduleId);
   }
 
   async reorderModules(courseId: string, orderedIds: string[], actor: Actor): Promise<void> {
@@ -770,11 +676,6 @@ export class ContentService
 
   // --- downloads ------------------------------------------------------------
 
-  async findDownload(id: string, actor: Actor): Promise<Download | null> {
-    this.require(actor, 'downloads:read', id);
-    return this.repo.getDownload(actor.orgId, id);
-  }
-
   async createDownload(input: CreateDownloadInput, actor: Actor): Promise<Download> {
     this.require(actor, 'downloads:write');
     const orgId = actor.orgId;
@@ -932,12 +833,6 @@ export class ContentService
       ]);
     });
     this.logger.debug('download assets reordered', { orgId, downloadId });
-  }
-
-  async findEvent(id: string, actor: Actor): Promise<EventView | null> {
-    this.require(actor, 'events:read', id);
-    const event = await this.repo.findEventById(actor.orgId, id);
-    return event ? this.withThumbnail(event) : null;
   }
 
   lookupEvent(orgId: string, eventId: string): Promise<Event | null> {
@@ -1217,11 +1112,6 @@ export class ContentService
 
   // --- bundles --------------------------------------------------------------
 
-  async findBundle(id: string, actor: Actor): Promise<Bundle | null> {
-    this.require(actor, 'bundles:read');
-    return this.repo.findBundleById(actor.orgId, id);
-  }
-
   async createBundle(input: CreateBundleInput, actor: Actor): Promise<Bundle> {
     this.require(actor, 'bundles:write');
     const orgId = actor.orgId;
@@ -1295,11 +1185,6 @@ export class ContentService
     this.logger.info('bundle deleted', { orgId, bundleId: id, actorId: actor.id });
   }
 
-  async listBundleItems(bundleId: string, actor: Actor): Promise<BundleItem[]> {
-    this.require(actor, 'bundles:read');
-    return this.repo.listBundleItems(actor.orgId, bundleId);
-  }
-
   async addBundleItem(bundleId: string, contentId: string, actor: Actor): Promise<void> {
     this.require(actor, 'bundles:write');
     const orgId = actor.orgId;
@@ -1365,41 +1250,16 @@ export class ContentService
     return { accessRule, capacity, settings };
   }
 
-  async findCommunity(id: string, actor: Actor): Promise<CommunityView | null> {
-    this.requireAny(actor, COMMUNITY_READERS, id);
-    const community = await this.repo.findCommunityById(actor.orgId, id);
-    return community ? this.withThumbnail(community) : null;
-  }
-
   communitiesWithDigest(): Promise<CommunityDigest[]> {
     return this.repo.communitiesWithDigest();
-  }
-
-  async listCommunitiesById(ids: string[], actor: Actor): Promise<Community[]> {
-    if (!actor.permissions.anywhere('communities:read')) {
-      this.logger.warn('content list refused', {
-        orgId: actor.orgId,
-        actorId: actor.id,
-        permission: 'communities:read',
-      });
-      throw new ForbiddenError('You cannot see communities');
-    }
-    const visible = ids.filter((id) => actor.permissions.has('communities:read', id));
-    return visible.length ? this.repo.findCommunitiesByIds(actor.orgId, visible) : [];
   }
 
   lookupSpace(orgId: string, spaceId: string): Promise<SpaceDetail | null> {
     return this.repo.findSpace(orgId, spaceId);
   }
 
-  async listSpaces(communityId: string, actor: Actor): Promise<SpaceView[]> {
-    this.requireAny(actor, COMMUNITY_READERS, communityId);
-    const community = await this.repo.findCommunityById(actor.orgId, communityId);
-    if (!community) {
-      throw new NotFoundError('Community', communityId);
-    }
-    const spaces = await this.repo.listSpaces(actor.orgId, communityId);
-    return this.spaceViews(spaces, community.status === 'published');
+  lookupSpaces(orgId: string, communityId: string): Promise<SpaceDetail[]> {
+    return this.repo.listSpaces(orgId, communityId);
   }
 
   async getDmSettings(communityId: string, actor: Actor): Promise<DmSettings | null> {

@@ -5,8 +5,6 @@ import type {
   RequestedOn,
   SessionAdmin,
   UpdateProfileInput,
-  UserDetails,
-  UserIdsQuery,
 } from './ports.js';
 import type { CreateUserInput, UpdateUserInput } from './types.js';
 import type { Logger } from '../shared/ports.js';
@@ -108,26 +106,8 @@ export class IdentityServiceImpl implements IdentityService {
     return this.repo.findUserById(id);
   }
 
-  async getUsersByIds(ids: string[]): Promise<UserDetails[]> {
-    const unique = [...new Set(ids)];
-    return unique.length > 0 ? this.repo.findUsersByIds(unique) : [];
-  }
-
   async assetsInUse(orgId: string, assetIds: string[]): Promise<string[]> {
     return assetIds.length > 0 ? this.repo.assetsInUse(orgId, assetIds) : [];
-  }
-
-  async listUserIds(query: UserIdsQuery): Promise<string[]> {
-    const ids = [...new Set(query.ids)];
-    if (ids.length === 0) {
-      return [];
-    }
-    const search = query.search?.trim();
-    return this.repo.findUserIds({
-      ids,
-      ...(search && { search }),
-      ...(query.sort && { sort: query.sort }),
-    });
   }
 
   async sendPasswordReset(input: {
@@ -163,22 +143,6 @@ export class IdentityServiceImpl implements IdentityService {
       { url: input.url },
       ...requestedArgs(input.requestedOn),
     );
-  }
-
-  async displayName(userId: string | null): Promise<string> {
-    if (userId === null) {
-      return UNNAMED_MEMBER;
-    }
-    const [profile, user] = await Promise.all([
-      this.repo.findProfile(userId),
-      this.repo.findUserById(userId),
-    ]);
-    const named = profile?.displayName?.trim();
-    if (named) {
-      return named;
-    }
-    const composed = [user?.firstName, user?.lastName].filter(Boolean).join(' ').trim();
-    return composed || UNNAMED_MEMBER;
   }
 
   async updateProfile(patch: UpdateProfileInput, actor: MemberActor): Promise<void> {

@@ -8,8 +8,8 @@ import type {
   DiscussionRepository,
   DiscussionUnitOfWork,
 } from './ports.js';
-import { discussionRepository, profileReader } from './testing.js';
-import type { OrgUserProfile } from '../organizations/index.js';
+import { discussionRepository } from './testing.js';
+import type { OrgUser } from '../organizations/index.js';
 import type { ActivityCommentsRule, Comment, CommentFlag, CommentSettings } from './model.js';
 import type { NewDiscussionEvent } from './events.js';
 import type { ReactionEmoji } from './types.js';
@@ -24,13 +24,6 @@ function mentionStore() {
   const repo = {
     async mentionsOfItem(_orgId, itemType, itemId) {
       return of(itemType, itemId).map((row) => row.orgUserId);
-    },
-    async mentionsForItems(_orgId, itemType, itemIds) {
-      return Object.fromEntries(
-        itemIds
-          .map((itemId) => [itemId, of(itemType, itemId).map((row) => row.orgUserId)] as const)
-          .filter(([, people]) => people.length > 0),
-      );
     },
     async syncMentions(_orgId, itemType, itemId, orgUserIds, at) {
       for (const row of of(itemType, itemId)) {
@@ -109,30 +102,11 @@ export function fakeRepo() {
   const comments: Comment[] = [];
   const reactions: { commentId: string; orgUserId: string; type: ReactionEmoji }[] = [];
   const flags: CommentFlag[] = [];
-  const authors = new Map<string, OrgUserProfile>();
   const activityCourse = new Map<string, string>([
     ['a1', 'c1'],
     ['a2', 'c1'],
     ['b1', 'c2'],
   ]);
-
-  function author(id: string): OrgUserProfile {
-    return (
-      authors.get(id) ?? {
-        id,
-        status: 'active',
-        bio: null,
-        firstName: id,
-        lastName: null,
-        image: null,
-        email: `${id}@example.test`,
-        displayName: null,
-        headline: null,
-        imageAssetOrgId: null,
-        imageAssetId: null,
-      }
-    );
-  }
 
   const repo = {
     async insertComment(_orgId, comment) {
@@ -202,9 +176,18 @@ export function fakeRepo() {
       }
     },
   } satisfies Partial<DiscussionRepository>;
-  const profiles = profileReader(async (_orgId, orgUserIds) =>
-    Object.fromEntries(orgUserIds.map((id) => [id, author(id)])),
-  );
+  const orgUsers = {
+    async getOrgUsersByIds(orgId: string, ids: string[]): Promise<OrgUser[]> {
+      return ids.map((id) => ({
+        id,
+        orgId,
+        userId: `usr_${id}`,
+        status: 'active',
+        createdAt: new Date(0),
+        updatedAt: new Date(0),
+      }));
+    },
+  };
   const row = (id: string): Comment => {
     const found = comments.find((c) => c.id === id);
     if (!found) {
@@ -212,7 +195,7 @@ export function fakeRepo() {
     }
     return found;
   };
-  return { repo, profiles, comments, reactions, flags, authors, activityCourse, row };
+  return { repo, orgUsers, comments, reactions, flags, activityCourse, row };
 }
 
 export function fakeSettings() {
@@ -264,7 +247,7 @@ function fakeContent(
     async getCourseSettings(_orgId, courseId) {
       return (courseSettings.get(courseId) as CourseSettings | undefined) ?? null;
     },
-    async getActivity(activityId) {
+    async lookupActivity(_orgId, activityId) {
       const courseId = activityCourse.get(activityId);
       return courseId
         ? ({ id: activityId, courseId, settings: activitySettings.get(activityId) ?? {} } as never)
@@ -355,7 +338,7 @@ export function makeService(fake = fakeRepo(), gate = fakeAccess(), options: Har
     }),
     spaces: outsideTx('spaces', { spaceOpenersAmong: async () => [] }),
     authors: outsideTx('authors', fakeAuthors()),
-    profiles: fake.profiles,
+    orgUsers: fake.orgUsers,
     uow,
   });
   return {
@@ -923,7 +906,7 @@ describe('comments on a post', () => {
           orgUserIds.filter((id) => id !== hiddenFrom && id !== 'ou_outside'),
       },
       authors: fakeAuthors(),
-      profiles: fake.profiles,
+      orgUsers: fake.orgUsers,
       uow,
     });
     const comment = (actor: Actor, body = 'hi') =>
@@ -1085,18 +1068,18 @@ describe('course access', () => {
 });
 
 describe('a learner with a grant', () => {
-  it('posts a lesson comment, with every content read passing the system actor', async () => {
+  it('posts a lesson comment, reading the stored activity in the caller organization', async () => {
     const fake = fakeRepo();
     const { uow } = fakeUow(fake.repo);
     const { settings } = fakeSettings();
     await setSettings(settings, 'c1', { enabled: true });
-    const readers: Actor[] = [];
+    const readers: string[] = [];
     const service = new DiscussionServiceImpl({
       repo: discussionRepository(fake.repo, mentionStore().repo),
       access: fakeAccess().access,
       content: {
-        async getActivity(activityId, actor) {
-          readers.push(actor);
+        async lookupActivity(orgId, activityId) {
+          readers.push(orgId);
           return { id: activityId, courseId: 'c1', settings: {} } as never;
         },
         async getCourseSettings(_orgId, courseId) {
@@ -1106,7 +1089,7 @@ describe('a learner with a grant', () => {
       posts: { visible: async () => null as never, find: async () => null },
       spaces: { spaceOpenersAmong: async () => [] },
       authors: fakeAuthors(),
-      profiles: fake.profiles,
+      orgUsers: fake.orgUsers,
       uow,
     });
     const id = await service.postComment(
@@ -1115,8 +1098,7 @@ describe('a learner with a grant', () => {
     );
     expect(fake.row(id)).toMatchObject({ status: 'published', orgUserId: learner.id });
     expect(readers.length).toBeGreaterThan(0);
-    expect(readers.every((actor) => actor.id === 'system')).toBe(true);
-    expect(readers.every((actor) => actor.permissions.has('courses:write', 'c1'))).toBe(true);
+    expect(readers.every((orgId) => orgId === learner.orgId)).toBe(true);
   });
 });
 

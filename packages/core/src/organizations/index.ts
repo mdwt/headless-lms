@@ -53,7 +53,6 @@ export type {
   Organization,
   OrganizationMetadata,
   OrgUser,
-  OrgUserProfile,
   Invite,
 } from './model.js';
 export { InviteError, OrganizationRuleError } from './members.js';

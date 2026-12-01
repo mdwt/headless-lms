@@ -13,7 +13,6 @@ export type {
   AssetsService,
   AssetsRepository,
   ContentTypeReader,
-  FileLinkRequest,
   LibraryAssetReader,
   MemberImageReader,
   MemberUpload,

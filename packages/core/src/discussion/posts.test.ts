@@ -31,13 +31,6 @@ function mentionStore() {
     async mentionsOfItem(_orgId, itemType, itemId) {
       return of(itemType, itemId).map((row) => row.orgUserId);
     },
-    async mentionsForItems(_orgId, itemType, itemIds) {
-      return Object.fromEntries(
-        itemIds
-          .map((itemId) => [itemId, of(itemType, itemId).map((row) => row.orgUserId)] as const)
-          .filter(([, people]) => people.length > 0),
-      );
-    },
     async syncMentions(_orgId, itemType, itemId, orgUserIds, at) {
       for (const row of of(itemType, itemId)) {
         if (!orgUserIds.includes(row.orgUserId)) {

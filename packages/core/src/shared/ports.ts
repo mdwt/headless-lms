@@ -187,7 +187,7 @@ export interface NotificationCategoryService {
     scopeId: string,
     categories: NotificationCategory[],
     actor: Actor,
-  ): Promise<{ categories: NotificationCategory[]; source: 'stored' }>;
+  ): Promise<void>;
   reset(scopeId: string, actor: Actor): Promise<void>;
 }
 

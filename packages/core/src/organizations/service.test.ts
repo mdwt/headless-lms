@@ -261,21 +261,6 @@ function store(
       }
       return u;
     },
-    findInvitesByEmails: async (orgId, emails) => {
-      const wanted = new Set(emails.map((email) => email.toLowerCase()));
-      const latest = new Map<string, Invite>();
-      for (const invite of invites.values()) {
-        const email = invite.email.toLowerCase();
-        if (invite.orgId !== orgId || !wanted.has(email)) {
-          continue;
-        }
-        const seen = latest.get(email);
-        if (!seen || (seen.status !== 'pending' && invite.status === 'pending')) {
-          latest.set(email, invite);
-        }
-      }
-      return [...latest.values()];
-    },
     findOrgUsers: async (orgId, filter) =>
       [...orgUsers.values()]
         .filter(
@@ -462,49 +447,7 @@ function store(
   };
   const roles = repo;
 
-  const details = (p: Person) => ({
-    ...p,
-    createdAt: now,
-    updatedAt: now,
-    displayName: null,
-    headline: null,
-    bio: null,
-    imageAssetOrgId: null,
-    imageAssetId: null,
-  });
   const identity = {
-    getUsersByIds: async (ids: string[]) =>
-      ids.flatMap((id) => {
-        const p = people.get(id);
-        return p ? [details(p)] : [];
-      }),
-    listUserIds: async (query: { ids: string[]; search?: string; sort?: string }) => {
-      const needle = query.search?.toLowerCase();
-      const field = (query.sort?.replace(/^-/, '') ?? 'id') as 'firstName' | 'lastName' | 'email';
-      const direction = query.sort?.startsWith('-') ? -1 : 1;
-      return query.ids
-        .flatMap((id) => {
-          const p = people.get(id);
-          return p ? [p] : [];
-        })
-        .filter(
-          (p) =>
-            !needle ||
-            [p.firstName, p.lastName, p.email].some((v) => v?.toLowerCase().includes(needle)),
-        )
-        .sort((a, b) => {
-          const x = query.sort ? a[field] : a.id;
-          const y = query.sort ? b[field] : b.id;
-          return x === y
-            ? a.id.localeCompare(b.id)
-            : x === null
-              ? 1
-              : y === null
-                ? -1
-                : direction * x.localeCompare(y);
-        })
-        .map((p) => p.id);
-    },
     getUserById: async (id: string) => people.get(id) ?? null,
     getUserByExternalId: async (id: string) =>
       [...people.values()].find((p) => p.externalId === id) ?? null,
@@ -639,9 +582,6 @@ function store(
       contentTypeOf: async (_orgId, id) => content.get(id) ?? null,
     }),
     images,
-    fileUrls: {
-      publicImage: (orgId, ownerId, assetId) => `https://cdn.test/${orgId}/${ownerId}/${assetId}`,
-    },
     uow,
     orgAdmin: () => orgAdmin,
     sessions: () => sessions,
@@ -2334,45 +2274,6 @@ describe('people on a domain', () => {
 });
 
 describe('people through organizations', () => {
-  async function invitedInstructor() {
-    const ivy = await w.person('Ivy', { status: 'invited' });
-    ivy.person.lastName = 'Moore';
-    await w.repo.upsertPendingInvite(ORG, {
-      email: 'IVY@example.com',
-      roleKey: 'instructor',
-      invitedBy: s.sarah.person.id,
-      tokenHash: 'hash_ivy',
-      expiresAt: new Date('2026-02-01T00:00:00Z'),
-    });
-    return ivy;
-  }
-
-  it('give an active person their profile and an invited one only the email on the invite', async () => {
-    const ivy = await invitedInstructor();
-    const profiles = await w.service.getOrgUserProfilesByIds(ORG, [
-      ivy.orgUser.id,
-      s.james.orgUser.id,
-      'orm_missing',
-    ]);
-    expect(profiles).toEqual([
-      expect.objectContaining({
-        id: ivy.orgUser.id,
-        status: 'invited',
-        email: 'IVY@example.com',
-        firstName: null,
-        lastName: null,
-        displayName: null,
-      }),
-      expect.objectContaining({
-        id: s.james.orgUser.id,
-        status: 'active',
-        email: 'james@example.com',
-        firstName: 'James',
-      }),
-    ]);
-    await expect(w.service.getOrgUserProfilesByIds(ORG, [])).resolves.toEqual([]);
-  });
-
   it('find org users by their user ids', async () => {
     await expect(
       w.service.getOrgUsersByUserIds(ORG, [s.james.person.id, 'usr_missing', s.james.person.id]),

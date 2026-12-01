@@ -27,12 +27,11 @@ import type {
   SubscriptionView,
 } from '../types/index.js';
 import type { CommunityDigest, DmSettings, SpaceDetail } from '../content/index.js';
-import type { OrgUserProfile } from '../organizations/index.js';
+import type { OrgUser } from '../organizations/index.js';
 import type { OutboxAppender, UnitOfWork } from '../shared/ports.js';
 import type { Actor, EffectivePermissions } from '../shared/actor.js';
 import type { Comment, CommentFlag } from './model.js';
 import type { ReactionCounts, ReactionEmoji } from './types.js';
-import type { CommunityScope } from './queries/scope.js';
 
 export type { Actor } from '../shared/actor.js';
 export type PostCommentInput = {
@@ -40,8 +39,8 @@ export type PostCommentInput = {
   body: string;
 } & ({ activityId: string; postId?: undefined } | { postId: string; activityId?: undefined });
 
-export interface AuthorProfileReader {
-  getOrgUserProfilesByIds(orgId: string, ids: string[]): Promise<OrgUserProfile[]>;
+export interface OrgUserReader {
+  getOrgUsersByIds(orgId: string, ids: string[]): Promise<OrgUser[]>;
 }
 
 export interface DiscussionService {
@@ -85,7 +84,7 @@ export interface ContentAccessReader {
 }
 
 export interface ActivityGetter {
-  getActivity(activityId: string, actor: Actor): Promise<Activity | null>;
+  lookupActivity(orgId: string, activityId: string): Promise<Activity | null>;
   getCourseSettings(orgId: string, courseId: string): Promise<CourseSettings | null>;
 }
 
@@ -304,11 +303,6 @@ export interface DiscussionRepository {
     at: Date,
   ): Promise<string[]>;
   mentionsOfItem(orgId: string, itemType: MentionItemType, itemId: string): Promise<string[]>;
-  mentionsForItems(
-    orgId: string,
-    itemType: MentionItemType,
-    itemIds: string[],
-  ): Promise<Record<string, string[]>>;
   syncMentions(
     orgId: string,
     itemType: MentionItemType,
@@ -477,16 +471,18 @@ export interface ChatMemberStates {
 /** What the chat hub reads for each change, as current state. */
 export interface ChatLiveReads {
   activeParticipants(orgId: string, chatId: string): Promise<string[]>;
-  /** The message as `getMessage` reads it for this viewer, or null when they cannot read it. */
-  messageFor(messageId: string, viewer: CommunityScope): Promise<MessageDetail | null>;
   messageReactions(orgId: string, messageId: string): Promise<ReactionCounts>;
-  /** The chat as `getChat` reads it for this viewer, or null when they cannot read it. */
-  chatFor(chatId: string, viewer: CommunityScope): Promise<ChatDetail | null>;
   memberStates(
     orgId: string,
     communityId: string,
     orgUserIds: string[],
   ): Promise<ChatMemberStates[]>;
+}
+
+/** The chat queries the hub renders each change with, for the stream's actor. */
+export interface ChatLiveViews {
+  getMessage(messageId: string, actor: Actor): Promise<MessageDetail>;
+  getChat(chatId: string, actor: Actor): Promise<ChatDetail>;
 }
 
 export interface ChatUnread {
@@ -517,7 +513,7 @@ export interface ChatService extends ChatLiveReads {
     messageId: string,
     emoji: ReactionEmoji | null,
     actor: Actor,
-  ): Promise<MessageReactions>;
+  ): Promise<void>;
   markRead(chatId: string, messageId: string, actor: Actor): Promise<void>;
   block(communityId: string, orgUserId: string, actor: Actor): Promise<void>;
   unblock(communityId: string, orgUserId: string, actor: Actor): Promise<void>;

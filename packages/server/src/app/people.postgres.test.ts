@@ -68,7 +68,7 @@ describe.skipIf(!url)('the people of an organization, end to end on Postgres', (
       sendEmail: false,
     });
     expect(res.statusCode).toBe(201);
-    return (res.json() as { orgUserId: string }).orgUserId;
+    return (res.json() as { id: string }).id;
   }
 
   const people = async (query = '') =>

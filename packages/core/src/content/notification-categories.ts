@@ -10,8 +10,8 @@ import type { Actor } from '../shared/actor.js';
 import { noopLogger } from '../shared/logger.js';
 import {
   assertValidCategoryList,
+  createNotificationCategoryLists,
   offeringConfigured,
-  storedCategoryList,
 } from '../shared/notification-categories.js';
 import type { ContentRepository } from './ports.js';
 
@@ -46,17 +46,17 @@ export class CommunityNotificationCategories implements NotificationCategoryServ
     const orgId = actor.orgId;
     await this.assertCommunity(orgId, communityId);
     const value = await this.repo.findSettings(orgId, communityId);
-    const stored = storedCategoryList(value?.notificationCategories);
-    return stored
-      ? { categories: offeringConfigured(stored, this.channels.list()), source: 'stored' }
-      : { categories: this.types.defaults('community'), source: 'default' };
+    return createNotificationCategoryLists(this.types, this.channels).inUse(
+      'community',
+      value?.notificationCategories,
+    );
   }
 
   async replace(
     communityId: string,
     categories: NotificationCategory[],
     actor: Actor,
-  ): Promise<{ categories: NotificationCategory[]; source: 'stored' }> {
+  ): Promise<void> {
     actor.permissions.require('communities:write', communityId);
     const orgId = actor.orgId;
     await this.assertCommunity(orgId, communityId);
@@ -72,7 +72,6 @@ export class CommunityNotificationCategories implements NotificationCategoryServ
       communityId,
       keys: categories.map((category) => category.key),
     });
-    return { categories: ordered, source: 'stored' };
   }
 
   async reset(communityId: string, actor: Actor): Promise<void> {

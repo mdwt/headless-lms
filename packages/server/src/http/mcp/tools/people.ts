@@ -35,25 +35,31 @@ export const peopleTools: Tool[] = [
     name: 'grant_access',
     title: 'Grant access',
     description:
-      "Give a person (orgUserId) access to one course, download, community or event (contentId) or to a bundle (bundleId), never both. expiresAt is a date-time, or null for no expiry. Granting an event adds the person as an attendee: the event must be published, not ended and not full; the caller's own orgUserId registers them, which needs a public event that has not started. Granting again makes a revoked or expired grant active. Returns the grant.",
+      "Give a person (orgUserId) access to one course, download, community or event (contentId) or to a bundle (bundleId), never both. expiresAt is a date-time, or null for no expiry. Granting an event adds the person as an attendee: the event must be published, not ended and not full; the caller's own orgUserId registers them, which needs a public event that has not started. Granting again makes a revoked or expired grant active. Returns the grant as list_access reads it: its status, holder and target.",
     kind: 'write',
     idempotent: false,
     openWorld: false,
     input: GrantEntitlement,
     output: Entitlement,
-    call: (input, { container, caller }) => container.entitlements.grant(input, caller.actor),
+    call: async (input, { container, caller }) => {
+      const granted = await container.entitlements.grant(input, caller.actor);
+      return container.queries.entitlements.getGrant(granted.id, caller.actor);
+    },
   }),
   defineTool({
     name: 'revoke_access',
     title: 'Revoke access',
     description:
-      "Revoke a person's grant to one course, download, community or event (contentId) or to a bundle (bundleId), never both. Revoking a grant to an event removes the attendee and frees the place. Access through another grant, such as a bundle that holds the item, stays. grant_access makes it active again. Returns the revoked grant.",
+      "Revoke a person's grant to one course, download, community or event (contentId) or to a bundle (bundleId), never both. Revoking a grant to an event removes the attendee and frees the place. Access through another grant, such as a bundle that holds the item, stays. grant_access makes it active again. Returns the revoked grant as list_access reads it.",
     kind: 'destructive',
     idempotent: false,
     openWorld: false,
     input: RevokeEntitlement,
     output: Entitlement,
-    call: (input, { container, caller }) => container.entitlements.revoke(input, caller.actor),
+    call: async (input, { container, caller }) => {
+      const revoked = await container.entitlements.revoke(input, caller.actor);
+      return container.queries.entitlements.getGrant(revoked.id, caller.actor);
+    },
   }),
   defineTool({
     name: 'get_overview',

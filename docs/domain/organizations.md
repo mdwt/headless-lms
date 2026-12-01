@@ -94,7 +94,7 @@ A platform that runs the LMS for its own customers creates an org for each of th
 
 ## Team
 
-A person is team on a content item when the role given to them there, or their org role, is a team role. Their badge reads the name of the role given on the item, or else their org role's. Team decides the badge on posts, comments and lesson comments, the team section of a community's directory, and the direct-message rules a community sets for team.
+A person is team on a content item when the role given to them there, or their org role, is a team role. Their badge reads the name of the role given on the item, or else their org role's. Team decides the badge on posts, comments and lesson comments, the team filter on a community's member list, and the direct-message rules a community sets for team.
 
 ## Managing roles and people
 
@@ -103,7 +103,7 @@ A person is team on a content item when the role given to them there, or their o
 3. **No managing above you.** Removing a person needs `people:delete` and, wherever the person holds a permission, the remover holds it there or on the org.
 4. **Nobody changes their own assignments.**
 5. **Ownership** moves only by transfer, which the owner alone starts. The new owner must be an active org user; the previous owner takes the org role the owner names, Member by default. The owner can't be removed.
-6. **Removing a person** deletes their org user and their assignments, removes their Better Auth membership, and revokes their API keys, connected apps and tokens for the org. A refusal, such as for someone whose posts must be kept, changes nothing.
+6. **Removing a person** deletes their org user and their assignments, removes their Better Auth membership, and revokes their API keys, connected apps and tokens for the org. Organizations refuses to remove a person who has written posts, comments or messages in the org, and the refusal changes nothing.
 7. **Deleting a content item** deletes the roles given on it.
 
 ## Apps
@@ -136,12 +136,9 @@ An organization sees a person's profile only through an `active` org user of its
 
 For example, Globex invites Emma and she signs up there as Emma Stone with a photo. Acme then invites the same address as an Instructor. Acme's team list shows the address from Acme's invite and nothing else. Once Emma accepts, Acme sees Emma Stone and her photo, and when she changes her headline Acme sees the new one.
 
-Organizations answers two lookups for every context that shows people, and no context reads identity's tables for people itself:
+The team list, role holders, grants, course learners, community and space members, event attendees and the authors of posts, comments and messages are all queries, and each applies this rule in its SQL through one shared definition of the person. The team list filters by role and status and searches, sorts and pages in one SQL statement; its search matches an active person's names and email, and an invited person only on their invite's email.
 
-- **Profiles by id** — for a set of org users, each with their status and the profile the rule allows.
-- **Org user ids** — the org users matching a search, in name order, optionally only those with a status or among given ids. A search matches an active person's names and email, and an invited person only on their invite's email. Invited people come after everyone named.
-
-The team list, role holders, grants, students, course learners, community members, a space's roster, the member directory and post and comment authors all name people this way. The team list pages, filters by role and status, searches and sorts in the database.
+A command that needs a person's name, such as the name in an email, calls organizations for the profiles of a set of org users, and gets them by the same rule.
 
 ## Membership
 
@@ -173,7 +170,7 @@ Sarah owns Spanish in 90 Days. Its courses are Spanish Basics and Spanish Gramma
 | 8   | Sarah  | Gives Moderator to Emma on Spring cohort          | organizations: Sarah holds `people:write` and `communities:moderate`; Moderator lists `community`.                                                          |
 | 9   | Emma   | Removes Oliver's post in Practice                 | entitlements: Emma's grant makes her a member of Spring cohort. discussion: she holds `communities:moderate` on it.                                         |
 | 10  | Emma   | Tries to remove a post in Autumn cohort           | discussion: Emma doesn't hold `communities:moderate` on Autumn cohort. Refused.                                                                             |
-| 11  | Oliver | Reports a message in Spring cohort                | automations: the holders of `communities:moderate` on Spring cohort among its members are notified: Emma, and Sarah, who holds every permission.            |
+| 11  | Oliver | Flags a message in Spring cohort                  | automations: the holders of `communities:moderate` on Spring cohort among its members are notified: Emma, and Sarah, who holds every permission.            |
 | 12  | Emma   | Tries to make Oliver an Admin                     | organizations: Emma doesn't hold `people:write`. Refused.                                                                                                   |
 | 13  | Sarah  | Makes James Instructor on the org                 | organizations: Sarah holds every Instructor permission. James now holds course permissions on every course, and step 6 succeeds.                            |
 
@@ -181,14 +178,29 @@ Sarah owns Spanish in 90 Days. Its courses are Spanish Basics and Spanish Gramma
 
 1. **organizations ↔ Better Auth** — Better Auth is the source of truth for organizations, memberships and sessions; core holds a mirror and makes the membership writes after its own checks. Roles and assignments are core's alone.
 2. **organizations ↔ identity** — identity owns the person; organizations references them by id on an org user, and that reference is always present. Organizations reads a person's profile from identity only for an active org user, and an invited one's email only from its own invite.
-3. **organizations ↔ content** — content owns the content items and their types; organizations asks content for an item's type to check a role's level, and for the titles of the items people hold roles on. An assignment's item is always a real content item, and deleting the item deletes the assignment.
+3. **organizations ↔ content** — content owns the content items and their types; organizations calls content for an item's type to check a role's level. The team list joins the titles of the items people hold roles on from content's tables. An assignment's item is always a real content item, and deleting the item deletes the assignment.
 4. **organizations → all contexts** — provides the tenant scope, the caller's effective permissions, and who holds a permission on an item. Every context checks the permission the action needs; none reads a role.
 5. **organizations ↔ entitlements** — grants decide what a person opens; roles decide what they may do. A role opens content only through the read permission of its type.
+
+## Tables
+
+Organizations writes these tables:
+
+- `organizations` — the organization, the mirror of Better Auth's, with the platform's metadata.
+- `org_users` — each person's link to the org and its status.
+- `invites` — the invites and the org role each carries.
+- `apps` — the org's frontends and their domains.
+- `org_roles` — the org's renamed, changed and added roles.
+- `role_assignments` — the role each org user holds on the org and on content items.
+- `settings`, the rows in the `organizations` namespace — the org settings, scoped to the org, such as its notification categories.
+
+Better Auth writes the organizations and memberships in its `ba_organization` and `ba_member` tables when organizations calls it.
 
 ## Events
 
 - `organization.created`, `organization.updated`, `organization.deleted`
-- `organization.user.linked`, `organization.user.deleted` — an org user was added or removed, with their org role.
+- `organization.user.linked`, `organization.user.deleted` — an org user was added or removed, with their org role. `deleted` also stands for every row the database deleted or set to null with the org user, such as their grants, assignments, reactions and the record of who removed a post; none of those emits an event of its own.
+- `organization.user.updated` — an invited org user accepted their invite and is now active, with the org role the invite carries.
 - `organization.invite.created`, `organization.invite.accepted`, `organization.invite.canceled` — with the role the invite carries. Every acceptance emits `accepted`.
 - `organization.student.created`, `organization.student.linked`, `organization.student.deleted` — an org user with the org role Member was created, linked to an account, or deleted. `linked` means they can sign in.
 - `organization.role.updated` — a role was renamed, changed or reset, with what it was before and after.
@@ -203,4 +215,4 @@ The organization is the tenant root. Every org-scoped record across the system b
 
 ## Build state
 
-The permission list, the default set, org roles, assignments on the org and on content items, effective permissions, the no-escalation rules, ownership transfer, invites, removal and signing in on a domain are built and **persisted**. Every method a person can reach checks a permission. API keys carry a role and app tokens carry scopes, and both are limited to their creator's current permissions. The platform key and the platform account are built. `organization.user.updated` is declared, and nothing emits it.
+The permission list, the default set, org roles, assignments on the org and on content items, effective permissions, the no-escalation rules, ownership transfer, invites, removal and signing in on a domain are built and **persisted**. Every method a person can reach checks a permission. API keys carry a role and app tokens carry scopes, and both are limited to their creator's current permissions. The platform key and the platform account are built.

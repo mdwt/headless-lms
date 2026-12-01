@@ -71,3 +71,11 @@ export const notificationCategorySchema = z
   .strict() satisfies z.ZodType<NotificationCategory>;
 
 export const notificationCategoryListSchema = z.array(notificationCategorySchema).max(100);
+
+export const notificationCategoryListInUseSchema = z.object({
+  categories: z.array(notificationCategorySchema),
+  source: z
+    .enum(['default', 'stored'])
+    .describe('`default` while the list in use is the server default, `stored` once one is saved'),
+});
+export type NotificationCategoryListInUse = z.infer<typeof notificationCategoryListInUseSchema>;

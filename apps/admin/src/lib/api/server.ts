@@ -237,7 +237,7 @@ const reads = {
     );
   },
   async courseLearners(courseId: string, params: ListParams): Promise<CourseLearnersPage> {
-    return await Reporting.listCourseLearners(
+    return await Entitlements.listCourseLearners(
       {
         courseId,
         page: params.page,

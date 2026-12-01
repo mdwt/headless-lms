@@ -37,6 +37,7 @@ describe('contentQueryAccess', () => {
         'getCommunity',
         'listSpaces',
         'getSpace',
+        'getCommunityNotificationCategories',
         ...[...courseReads, ...downloadReads, ...bundleReads].map(([name]) => name),
       ].sort(),
     );
@@ -140,5 +141,18 @@ describe('contentQueryAccess', () => {
       ).toThrow(ForbiddenError);
       expect(() => contentQueryAccess.listContent(member, PAGE)).toThrow(ForbiddenError);
     });
+  });
+
+  it('getCommunityNotificationCategories needs communities:read on the community', () => {
+    const host = actorWith({
+      id: 'ou_emma',
+      orgId: 'org_acme',
+      content: { cmy_1: ['communities:read'] },
+    });
+
+    expect(contentQueryAccess.getCommunityNotificationCategories(host, 'cmy_1')).toEqual(SCOPE);
+    expect(() => contentQueryAccess.getCommunityNotificationCategories(host, 'cmy_2')).toThrow(
+      ForbiddenError,
+    );
   });
 });

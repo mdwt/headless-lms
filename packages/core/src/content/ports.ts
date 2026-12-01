@@ -5,7 +5,6 @@ import type {
   BundleItem,
   Community,
   CommunityStatus,
-  CommunityView,
   ContentType,
   Course,
   CourseSettings,
@@ -19,12 +18,10 @@ import type {
   EventLead,
   EventSettings,
   EventStatus,
-  EventView,
   Module,
   SaveActivityInput,
   Space,
   SpaceDetail,
-  SpaceView,
 } from './model.js';
 import type {
   AddDownloadAssetInput,
@@ -91,7 +88,7 @@ export interface ContentAssetReader {
 
 export interface CommunityReader {
   lookupSpace(orgId: string, spaceId: string): Promise<SpaceDetail | null>;
-  listSpaces(communityId: string, actor: Actor): Promise<SpaceView[]>;
+  lookupSpaces(orgId: string, communityId: string): Promise<SpaceDetail[]>;
   getDmSettings(communityId: string, actor: Actor): Promise<DmSettings | null>;
 }
 
@@ -102,9 +99,7 @@ export interface CommunityDigest {
 }
 
 export interface CommunitiesService extends CommunityReader {
-  findCommunity(id: string, actor: Actor): Promise<CommunityView | null>;
   communitiesWithDigest(): Promise<CommunityDigest[]>;
-  listCommunitiesById(ids: string[], actor: Actor): Promise<Community[]>;
   createCommunity(input: CreateCommunityInput, actor: Actor): Promise<string>;
   updateCommunity(id: string, patch: UpdateCommunityInput, actor: Actor): Promise<void>;
   deleteCommunity(id: string, actor: Actor): Promise<void>;
@@ -152,26 +147,18 @@ export interface ActivityCourseStructure {
 }
 
 export interface CourseManagementService {
-  findCourse(id: string, actor: Actor): Promise<Course | null>;
   createCourse(input: CreateCourseInput, actor: Actor): Promise<Course>;
   /** @throws NotFoundError when no course with this id exists in the org. */
   updateCourse(id: string, patch: UpdateCourseInput, actor: Actor): Promise<Course>;
   /** @throws NotFoundError when no course with this id exists in the org. */
   deleteCourse(id: string, actor: Actor): Promise<void>;
 
-  listCourseModules(courseId: string, actor: Actor): Promise<Module[]>;
-  listCourseActivities(courseId: string, actor: Actor): Promise<Activity[]>;
-  listActivityOutline(
-    filter: { courseIds?: string[]; ids?: string[] },
-    settingsKeys: string[],
-    actor: Actor,
-  ): Promise<Activity[]>;
-  getActivity(activityId: string, actor: Actor): Promise<Activity | null>;
+  lookupActivity(orgId: string, activityId: string): Promise<Activity | null>;
   findActivityCourseStructure(
     activityId: string,
     actor: Actor,
   ): Promise<ActivityCourseStructure | null>;
-  getModule(moduleId: string, actor: Actor): Promise<Module | null>;
+  lookupModule(orgId: string, moduleId: string): Promise<Module | null>;
   reorderModules(courseId: string, orderedIds: string[], actor: Actor): Promise<void>;
   createModule(courseId: string, title: string, actor: Actor): Promise<Module>;
   /** @throws NotFoundError when no such module exists in this course. */
@@ -203,7 +190,6 @@ export interface CourseManagementService {
 }
 
 export interface DownloadablesService {
-  findDownload(id: string, actor: Actor): Promise<Download | null>;
   createDownload(input: CreateDownloadInput, actor: Actor): Promise<Download>;
   /** @throws NotFoundError when no download with this id exists in the org. */
   updateDownload(id: string, patch: UpdateDownloadInput, actor: Actor): Promise<Download>;
@@ -223,7 +209,6 @@ export interface DownloadablesService {
 }
 
 export interface EventsService {
-  findEvent(id: string, actor: Actor): Promise<EventView | null>;
   lookupEvent(orgId: string, eventId: string): Promise<Event | null>;
   createEvent(input: CreateEventInput, actor: Actor): Promise<string>;
   updateEvent(id: string, patch: UpdateEventInput, actor: Actor): Promise<void>;
@@ -245,7 +230,6 @@ export interface EventsService {
 export type EventPatch = Omit<UpdateEventInput, 'status' | 'settings'> & { status?: EventStatus };
 
 export interface BundlesService {
-  findBundle(id: string, actor: Actor): Promise<Bundle | null>;
   /** Bundle and its initial items are created together, or not at all.
    *  @throws NotFoundError when an initial content id does not exist in the org. */
   createBundle(input: CreateBundleInput, actor: Actor): Promise<Bundle>;
@@ -254,7 +238,6 @@ export interface BundlesService {
   /** @throws NotFoundError when no bundle with this id exists in the org. */
   deleteBundle(id: string, actor: Actor): Promise<void>;
 
-  listBundleItems(bundleId: string, actor: Actor): Promise<BundleItem[]>;
   /** @throws NotFoundError when the bundle — or the content — does not exist in the org. */
   addBundleItem(bundleId: string, contentId: string, actor: Actor): Promise<void>;
   /** @throws NotFoundError when no bundle with this id exists in the org. */
@@ -285,7 +268,6 @@ export interface ContentRepository {
   deleteCourse(orgId: string, id: string): Promise<boolean>;
 
   listCourseModules(orgId: string, courseId: string): Promise<Module[]>;
-  listActivitiesForCourse(orgId: string, courseId: string): Promise<Activity[]>;
   listActivities(
     orgId: string,
     filter: { courseIds?: string[]; ids?: string[] },
@@ -383,7 +365,6 @@ export interface ContentRepository {
   removeBundleItem(orgId: string, bundleId: string, contentId: string): Promise<BundleItem[]>;
 
   findCommunityById(orgId: string, id: string): Promise<Community | null>;
-  findCommunitiesByIds(orgId: string, ids: string[]): Promise<Community[]>;
   communitiesWithDigest(): Promise<CommunityDigest[]>;
   createCommunity(orgId: string, input: CreateCommunityInput, slug: string): Promise<Community>;
   updateCommunity(

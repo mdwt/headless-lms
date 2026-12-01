@@ -426,14 +426,6 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     return mentionQueries.mentionsOfItem(this.db, orgId, itemType, itemId);
   }
 
-  mentionsForItems(
-    orgId: string,
-    itemType: MentionItemType,
-    itemIds: string[],
-  ): Promise<Record<string, string[]>> {
-    return mentionQueries.mentionsForItems(this.db, orgId, itemType, itemIds);
-  }
-
   syncMentions(
     orgId: string,
     itemType: MentionItemType,

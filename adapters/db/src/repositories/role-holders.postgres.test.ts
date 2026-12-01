@@ -6,6 +6,7 @@ import { orgRoleSet, type Invitee } from "@headless-lms/core/organizations";
 import { genId } from "@headless-lms/core/shared/id";
 import { runMigrations } from "../migrate.js";
 import { DrizzleOrganizationsQueries } from "../queries/organizations.js";
+import { categoryLists } from "../queries/testing.js";
 import { DrizzleOrganizationsRepository } from "./organizations.js";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -64,6 +65,7 @@ describe.skipIf(!url)("the holders of a role, on Postgres", () => {
     queries = new DrizzleOrganizationsQueries(db, {
       roles: orgRoleSet(),
       fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
+      categoryLists,
     });
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);

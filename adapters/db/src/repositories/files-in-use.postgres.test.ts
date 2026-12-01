@@ -272,7 +272,6 @@ describe.skipIf(!url)("files in use, read by the context that holds each referen
       usage: () => [content, discussion, identity],
       memberImageMaxBytes: 1000,
       memberFileMaxBytes: 4000,
-      downloadLinkExpirySeconds: 600,
     });
 
     expect(await svc.removeUnattached(org, new Date("2026-11-20T12:00:00.000Z"))).toBe(1);

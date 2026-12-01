@@ -6,7 +6,6 @@
 // the EventBus at-least-once.
 import type { CommunityWithBundles, Event, Space } from '../content/index.js';
 import type {
-  ContentType,
   Entitlement,
   GrantEntitlementInput,
   GrantSource,
@@ -316,27 +315,17 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     );
   }
 
-  async listAccessibleContent(
-    orgId: string,
-    orgUserId: string,
-    type?: ContentType,
-  ): Promise<string[]> {
+  async listAccessibleContent(orgId: string, orgUserId: string): Promise<string[]> {
     const held = await this.repo.listGrantTargets(orgId, orgUserId);
     const bundleIds = held.flatMap((grant) => grant.bundleId ?? []);
     const items =
       bundleIds.length > 0 ? await this.content.findBundleItems(orgId, { bundleIds }) : [];
-    const ids = [
+    return [
       ...new Set([
         ...held.flatMap((grant) => grant.contentId ?? []),
         ...items.map((item) => item.contentId),
       ]),
     ];
-    if (!type || ids.length === 0) {
-      return ids;
-    }
-    const typed = await this.content.listContentTitles(orgId, { ids, type: [type] });
-    const kept = new Set(typed.map((row) => row.id));
-    return ids.filter((id) => kept.has(id));
   }
 
   holdsAnyGrant(orgId: string, orgUserId: string): Promise<boolean> {
@@ -390,7 +379,7 @@ export class EntitlementsServiceImpl implements EntitlementsService {
       return [];
     }
     const [spaces, activeIds] = await Promise.all([
-      this.content.listSpaces(communityId, this.system(orgId)),
+      this.content.lookupSpaces(orgId, communityId),
       standing.everySpace
         ? Promise.resolve([])
         : this.repo.activeSpaceIds(orgId, actor.id, communityId),

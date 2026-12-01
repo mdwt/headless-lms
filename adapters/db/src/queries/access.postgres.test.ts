@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { sql, type SQL } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import { authorView, teamBadge } from "@headless-lms/core/discussion";
+import { teamBadge } from "@headless-lms/core/discussion";
 import { EntitlementsServiceImpl, type ContentReader } from "@headless-lms/core/entitlements";
 import {
   DEFAULT_ROLES,
@@ -10,13 +10,13 @@ import {
   type RoleDefinition,
 } from "@headless-lms/core/organizations";
 import { genId } from "@headless-lms/core/shared/id";
-import type { CommentAuthor, GrantStatus, Permission } from "@headless-lms/core/types";
+import type { GrantStatus, Permission } from "@headless-lms/core/types";
 import type { Tx } from "../client.js";
 import { runMigrations } from "../migrate.js";
 import { DrizzleContentRepository } from "../repositories/content.js";
 import { DrizzleEntitlementsRepository } from "../repositories/entitlements.js";
 import { DrizzleOutboxAppender } from "../repositories/outbox.js";
-import { fileUrls, organizationsOn } from "../repositories/testing.js";
+import { organizationsOn } from "../repositories/testing.js";
 import { DrizzleUnitOfWork } from "../unit-of-work.js";
 import {
   communityMember,
@@ -247,12 +247,11 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
   function contentReader(content: DrizzleContentRepository): ContentReader {
     return {
       contentTypeOf: (orgId, contentId) => content.contentTypeOf(orgId, contentId),
-      listContentTitles: (orgId, query) => content.listContentTitles(orgId, query),
       findBundleItems: (orgId, query) => content.findBundleItems(orgId, query),
       listCommunitiesWithBundles: (orgIds, query) =>
         content.listCommunitiesWithBundles(orgIds, query),
       lookupSpace: (orgId, spaceId) => content.findSpace(orgId, spaceId),
-      listSpaces: (communityId, actor) => content.listSpaces(actor.orgId, communityId),
+      lookupSpaces: (orgId, communityId) => content.listSpaces(orgId, communityId),
       lookupEvent: async () => {
         throw new Error("not used");
       },
@@ -751,38 +750,17 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
       return new Map(result.rows.map(({ asked, ...row }) => [asked, row as PersonBadgeRecord]));
     }
 
-    function shown(row: PersonBadgeRecord): CommentAuthor {
-      const imageUrl = row.image_asset_id
-        ? fileUrls.publicImage(org, row.id, row.image_asset_id)
-        : null;
-      return {
-        id: row.id,
-        firstName: row.first_name,
-        lastName: row.last_name,
-        displayName: row.display_name,
-        headline: row.headline,
-        image: imageUrl,
-        imageAssetId: row.image_asset_id,
-        imageUrl,
-        team: row.team,
-        roleName: row.role_name,
-      };
-    }
-
-    it("agrees with the author the discussion service shows, on every item and without one", async () => {
-      const [profiles, permissions] = await Promise.all([
-        organizations.getOrgUserProfilesByIds(org, [...ids, removed, outsider]),
-        organizations.permissionsOfMany(org, [...ids, removed, outsider]),
-      ]);
+    it("gives every person of the organization a row with the team badge of the discussion rules, and none to a removed person or an outsider", async () => {
+      const permissions = await organizations.permissionsOfMany(org, ids);
       for (const contentId of [...Object.values(items), null]) {
         const rows = await badges(contentId);
-        for (const profile of profiles) {
-          const row = rows.get(profile.id);
-          expect(row && shown(row), `${named([profile.id])[0]} on ${contentId}`).toEqual(
-            authorView(org, profile, fileUrls, teamBadge(permissions.get(profile.id), contentId)),
+        for (const id of ids) {
+          const badge = teamBadge(permissions.get(id), contentId);
+          const row = rows.get(id);
+          expect([row?.id, row?.team, row?.role_name], `${named([id])[0]} on ${contentId}`).toEqual(
+            [id, badge.team, badge.roleName],
           );
         }
-        expect(profiles.map((profile) => profile.id).sort()).toEqual([...ids].sort());
         expect(rows.get(removed)?.id ?? null).toBeNull();
         expect(rows.get(outsider)?.id ?? null).toBeNull();
       }

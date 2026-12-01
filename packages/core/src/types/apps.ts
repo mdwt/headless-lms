@@ -1,1 +1,1 @@
-export type { App, CreateAppInput, UpdateAppInput } from './schemas/apps.js';
+export type { App, AppListItem, CreateAppInput, UpdateAppInput } from './schemas/apps.js';

@@ -27,6 +27,7 @@ import {
   type CommunityFixture,
 } from "./discussion/testing.js";
 import { DrizzleEntitlementsQueries } from "./entitlements.js";
+import { categoryLists } from "./testing.js";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -91,7 +92,7 @@ describe.skipIf(!url)("who reads a community's moderation and membership, on Pos
     fixture = await communityFixture(url!);
     const db = fixture.db;
     content = guardQueries<ContentQueries>(
-      new DrizzleContentQueries(db, { roles, fileUrls, links }),
+      new DrizzleContentQueries(db, { roles, fileUrls, links, categoryLists }),
       contentQueryAccess,
     );
     posts = guardQueries<PostsQueries>(

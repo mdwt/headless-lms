@@ -132,10 +132,11 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
       params: CommunityIdParam,
       response: { 200: NotificationCategoryList, ...refusals(403, 404) },
     },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return container.notificationCategories.community.get(req.params.communityId, actor);
-    },
+    handler: async (req) =>
+      queries.getCommunityNotificationCategories(
+        req.params.communityId,
+        await resolveActor(container, req),
+      ),
   });
 
   r.route({
@@ -145,18 +146,19 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
       operationId: 'replaceCommunityNotificationCategories',
       tags: ['Notifications'],
       summary: "Replace a community's notification categories",
-      description: `Requires \`communities:write\`. On the community. Stores the whole list for this community; other communities keep theirs. 422 when a key repeats, a type cannot be in a community list, a reason is not allowed for its type, a channel is not configured, \`perSpace\` is set on a type that cannot occur in a space, \`spaceDefaults\` appears without \`perSpace\` or names a channel the category does not offer, or earlier categories already cover everything a category covers.`,
+      description: `Requires \`communities:write\`. On the community. Stores the whole list for this community and returns it as \`getCommunityNotificationCategories\` does; other communities keep theirs. 422 when a key repeats, a type cannot be in a community list, a reason is not allowed for its type, a channel is not configured, \`perSpace\` is set on a type that cannot occur in a space, \`spaceDefaults\` appears without \`perSpace\` or names a channel the category does not offer, or earlier categories already cover everything a category covers.`,
       params: CommunityIdParam,
       body: ReplaceNotificationCategories,
       response: { 200: NotificationCategoryList, ...refusals(400, 403, 404, 422) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return container.notificationCategories.community.replace(
+      await container.notificationCategories.community.replace(
         req.params.communityId,
         req.body.categories,
         actor,
       );
+      return queries.getCommunityNotificationCategories(req.params.communityId, actor);
     },
   });
 

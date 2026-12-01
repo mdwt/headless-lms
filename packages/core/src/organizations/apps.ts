@@ -42,11 +42,6 @@ export class OrgApps {
     this.logger = params.logger ?? noopLogger;
   }
 
-  async list(actor: Actor): Promise<App[]> {
-    actor.permissions.require('organizations:read');
-    return this.repo.listApps(actor.orgId);
-  }
-
   async create(input: CreateAppInput, actor: Actor): Promise<App> {
     actor.permissions.require('organizations:write');
     if (!input.courses && !input.community) {

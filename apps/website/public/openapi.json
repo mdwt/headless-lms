@@ -241,7 +241,7 @@
         "tags": [
           "Organizations"
         ],
-        "description": "Requires `organizations:write`. Changes its name or slug; 409 when the slug is taken. Changing the slug does not change its apps.",
+        "description": "Requires `organizations:write`. Changes its name or slug and returns the organization as `getOrganization` does; 409 when the slug is taken. Changing the slug does not change its apps.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5011,7 +5011,7 @@
         "tags": [
           "People"
         ],
-        "description": "Requires `people:write`. The person is created by this call and returned as `orgUserId`, so access and item roles can be given before they accept. Needs every permission the role holds; never `owner` (409). `domain` is the domain the invite link opens and must be one of the organization's apps (409). An emailed invite for a role with no permissions needs a domain to open: the one named, or else the app that serves courses (409 when there is neither).",
+        "description": "Requires `people:write`. The person is created by this call and returned as `getPerson` reads them, invited, with status 201, so access and item roles can be given before they accept. Needs every permission the role holds; never `owner` (409). `domain` is the domain the invite link opens and must be one of the organization's apps (409). An emailed invite for a role with no permissions needs a domain to open: the one named, or else the app that serves courses (409 when there is neither).",
         "requestBody": {
           "required": true,
           "content": {
@@ -5064,39 +5064,150 @@
                   "type": "object",
                   "properties": {
                     "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The org user id: the person in this organization."
+                    },
+                    "firstName": {
+                      "nullable": true,
+                      "description": "Null for an invited person and when not set.",
                       "type": "string"
                     },
-                    "orgUserId": {
-                      "type": "string",
-                      "description": "The invited person, for granting access and item roles"
+                    "lastName": {
+                      "nullable": true,
+                      "description": "Null for an invited person and when not set.",
+                      "type": "string"
                     },
                     "email": {
+                      "nullable": true,
+                      "description": "The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
                       "type": "string"
                     },
-                    "roleKey": {
+                    "image": {
+                      "nullable": true,
+                      "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
                       "type": "string"
                     },
                     "status": {
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "invited",
+                        "active"
+                      ],
+                      "description": "`invited` until the person accepts their invite, `active` from then on."
                     },
-                    "expiresAt": {
+                    "joinedAt": {
                       "nullable": true,
+                      "description": "When the person joined the organization. Null for an invited person.",
                       "type": "string",
                       "format": "date-time"
                     },
-                    "createdAt": {
+                    "invitedAt": {
+                      "nullable": true,
+                      "description": "When their pending invite was made. Null without a pending invite; an active person has one while an invite to change their org role is pending.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "orgRole": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "description": "The role key, such as `member` or `instructor`."
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "The name the organization uses for the role."
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "name"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Their org role. Member for anyone who was given no other. For an invited person, the role on their pending invite."
+                    },
+                    "isOwner": {
+                      "type": "boolean",
+                      "description": "Whether the person holds the owner role."
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "contentId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The course, download, community or event the role is held on."
+                          },
+                          "contentType": {
+                            "type": "string",
+                            "enum": [
+                              "course",
+                              "download",
+                              "community",
+                              "event"
+                            ]
+                          },
+                          "title": {
+                            "type": "string",
+                            "description": "The title of that content item."
+                          },
+                          "roleKey": {
+                            "type": "string",
+                            "description": "The key of the role held there."
+                          },
+                          "roleName": {
+                            "type": "string",
+                            "description": "The name the organization uses for that role."
+                          }
+                        },
+                        "required": [
+                          "contentId",
+                          "contentType",
+                          "title",
+                          "roleKey",
+                          "roleName"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The roles they hold on content items, oldest first. Empty when they hold none."
+                    },
+                    "entitlementCount": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "How many grants were made to them, whatever the status of each."
+                    },
+                    "avgProgress": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "0 to 100: the mean, over the courses an active grant opens to them, of the share of published activities they completed. 0 without such a course."
+                    },
+                    "lastActiveAt": {
+                      "nullable": true,
+                      "description": "When their progress in any course last changed. Null when they have none.",
                       "type": "string",
                       "format": "date-time"
                     }
                   },
                   "required": [
                     "id",
-                    "orgUserId",
+                    "firstName",
+                    "lastName",
                     "email",
-                    "roleKey",
+                    "image",
                     "status",
-                    "expiresAt",
-                    "createdAt"
+                    "joinedAt",
+                    "invitedAt",
+                    "orgRole",
+                    "isOwner",
+                    "items",
+                    "entitlementCount",
+                    "avgProgress",
+                    "lastActiveAt"
                   ],
                   "additionalProperties": false
                 }
@@ -6490,7 +6601,7 @@
         "tags": [
           "Notifications"
         ],
-        "description": "Requires `notification_categories:write`. Stores the whole list. 422 when a key repeats, a type cannot be in the org list, a reason is not allowed for its type, a channel is not configured, or earlier categories already cover everything a category covers.",
+        "description": "Requires `notification_categories:write`. Stores the whole list and returns it as `getOrgNotificationCategories` does. 422 when a key repeats, a type cannot be in the org list, a reason is not allowed for its type, a channel is not configured, or earlier categories already cover everything a category covers.",
         "requestBody": {
           "required": true,
           "content": {
@@ -7137,7 +7248,8 @@
                     "type": "object",
                     "properties": {
                       "id": {
-                        "type": "string"
+                        "type": "string",
+                        "minLength": 1
                       },
                       "name": {
                         "type": "string",
@@ -7257,7 +7369,7 @@
         "tags": [
           "Apps"
         ],
-        "description": "Requires `organizations:write`. 409, with the reason as `error`: `domain_taken` when another app has the domain, in this organization or any other; `domain_reserved` when the domain is the admin app's, the API's or another listed origin of the installation; `slug_taken`; `courses_taken` or `community_taken` when the organization already has an app that serves it. 400 when the app would serve neither, or the domain is not a bare origin: a path, a query, a username or password, a wildcard or a trailing dot is refused.",
+        "description": "Requires `organizations:write`. Returns the app as it is listed by `listApps`, with status 201. 409, with the reason as `error`: `domain_taken` when another app has the domain, in this organization or any other; `domain_reserved` when the domain is the admin app's, the API's or another listed origin of the installation; `slug_taken`; `courses_taken` or `community_taken` when the organization already has an app that serves it. 400 when the app would serve neither, or the domain is not a bare origin: a path, a query, a username or password, a wildcard or a trailing dot is refused.",
         "requestBody": {
           "required": true,
           "content": {
@@ -7311,7 +7423,8 @@
                   "type": "object",
                   "properties": {
                     "id": {
-                      "type": "string"
+                      "type": "string",
+                      "minLength": 1
                     },
                     "name": {
                       "type": "string",
@@ -7502,7 +7615,7 @@
         "tags": [
           "Apps"
         ],
-        "description": "Requires `organizations:write`. Changes what is sent; the next link uses the new domain, and people sign in on it from the next request. 409 and 400 for the same reasons as creating an app, 400 also when the change would leave the app serving neither.",
+        "description": "Requires `organizations:write`. Changes what is sent and returns the app as it is listed by `listApps`; the next link uses the new domain, and people sign in on it from the next request. 409 and 400 for the same reasons as creating an app, 400 also when the change would leave the app serving neither.",
         "requestBody": {
           "required": true,
           "content": {
@@ -7560,7 +7673,8 @@
                   "type": "object",
                   "properties": {
                     "id": {
-                      "type": "string"
+                      "type": "string",
+                      "minLength": 1
                     },
                     "name": {
                       "type": "string",
@@ -11979,7 +12093,7 @@
         "tags": [
           "Notifications"
         ],
-        "description": "Requires `communities:write`. On the community. Stores the whole list for this community; other communities keep theirs. 422 when a key repeats, a type cannot be in a community list, a reason is not allowed for its type, a channel is not configured, `perSpace` is set on a type that cannot occur in a space, `spaceDefaults` appears without `perSpace` or names a channel the category does not offer, or earlier categories already cover everything a category covers.",
+        "description": "Requires `communities:write`. On the community. Stores the whole list for this community and returns it as `getCommunityNotificationCategories` does; other communities keep theirs. 422 when a key repeats, a type cannot be in a community list, a reason is not allowed for its type, a channel is not configured, `perSpace` is set on a type that cannot occur in a space, `spaceDefaults` appears without `perSpace` or names a channel the category does not offer, or earlier categories already cover everything a category covers.",
         "requestBody": {
           "required": true,
           "content": {
@@ -48482,7 +48596,7 @@
         "tags": [
           "Entitlements"
         ],
-        "description": "Requires `access:write`; 403 without it. For an event, `events:write` on the event is enough, and a person needs no permission to grant a published event to themselves, which is how a member registers. Name exactly one of `contentId` and `bundleId`. Returns the grant, with status 201. A bundle grant opens whatever the bundle holds, now and later. Granting again makes a revoked or expired grant active with the new expiry and emits `entitlement.created`. Granting to someone who already holds the grant sets the new expiry and emits `entitlement.updated`, and changes nothing when the expiry is the same. The grant's source is `self` when a person grants to themselves, `automation` when a workflow grants, `manual` otherwise. Registering yourself for an event (`orgUserId` is the caller): the event must be `public`, published and not started, with a place left when it has a capacity; the grant never expires. 403 when the event is `private`. 404 when the event is not published. 409 `already_registered` when the caller already attends, directly or through a bundle, `started` when it has started, `full` when no place is left. Adding someone else to an event: the event must be published and not ended, with a place left when it has a capacity. 409 `not_published`, `ended` or `full` otherwise; adding someone who already holds the grant changes nothing. Every grant to an event counts against its capacity, and a grant to a bundle that holds the event is not checked against it. 400 when the body is invalid. 404 when the content item or the person does not exist.",
+        "description": "Requires `access:write`; 403 without it. For an event, `events:write` on the event is enough, and a person needs no permission to grant a published event to themselves, which is how a member registers. Name exactly one of `contentId` and `bundleId`. Returns the grant as it is listed by `listEntitlements`, with status 201: its status, the holder's name, email and photo, and its target. The holder's details are null unless the caller holds `people:read`, the grant is their own, or they hold `events:write` on the event or `progress:read` on the course it is to. A bundle grant opens whatever the bundle holds, now and later. Granting again makes a revoked or expired grant active with the new expiry and emits `entitlement.created`. Granting to someone who already holds the grant sets the new expiry and emits `entitlement.updated`, and changes nothing when the expiry is the same. The grant's source is `self` when a person grants to themselves, `automation` when a workflow grants, `manual` otherwise. Registering yourself for an event (`orgUserId` is the caller): the event must be `public`, published and not started, with a place left when it has a capacity; the grant never expires. 403 when the event is `private`. 404 when the event is not published. 409 `already_registered` when the caller already attends, directly or through a bundle, `started` when it has started, `full` when no place is left. Adding someone else to an event: the event must be published and not ended, with a place left when it has a capacity. 409 `not_published`, `ended` or `full` otherwise; adding someone who already holds the grant changes nothing. Every grant to an event counts against its capacity, and a grant to a bundle that holds the event is not checked against it. 400 when the body is invalid. 404 when the content item or the person does not exist.",
         "requestBody": {
           "required": true,
           "content": {
@@ -48561,9 +48675,10 @@
                       "type": "string",
                       "enum": [
                         "active",
+                        "expired",
                         "revoked"
                       ],
-                      "description": "The stored status: `active` or `revoked`. A grant past `expiresAt` is still stored as `active`; the grant list returns it as `expired`."
+                      "description": "The status of a grant as it reads now. `revoked`: the grant was revoked. `expired`: it was not revoked and `expiresAt` has passed. `active`: neither."
                     },
                     "source": {
                       "type": "string",
@@ -48593,6 +48708,58 @@
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "firstName": {
+                      "nullable": true,
+                      "description": "Null for an invited person, when not set, and when the caller may not see people.",
+                      "type": "string"
+                    },
+                    "lastName": {
+                      "nullable": true,
+                      "description": "Null for an invited person, when not set, and when the caller may not see people.",
+                      "type": "string"
+                    },
+                    "email": {
+                      "nullable": true,
+                      "description": "The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone, and when the caller may not see people.",
+                      "type": "string"
+                    },
+                    "image": {
+                      "nullable": true,
+                      "description": "The public URL of the profile photo the person set in this organization. Null for an invited person, when no photo is set, and when the caller may not see people.",
+                      "type": "string"
+                    },
+                    "target": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "course",
+                            "download",
+                            "community",
+                            "event",
+                            "bundle"
+                          ],
+                          "description": "What the grant is to: a content item of this type, or `bundle`."
+                        },
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The id of that content item or bundle."
+                        },
+                        "title": {
+                          "type": "string",
+                          "description": "The title of the content item, or the name of the bundle."
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "id",
+                        "title"
+                      ],
+                      "additionalProperties": false,
+                      "description": "What the grant opens."
                     }
                   },
                   "required": [
@@ -48607,7 +48774,12 @@
                     "expiresAt",
                     "revokedAt",
                     "createdAt",
-                    "updatedAt"
+                    "updatedAt",
+                    "firstName",
+                    "lastName",
+                    "email",
+                    "image",
+                    "target"
                   ],
                   "additionalProperties": false
                 }
@@ -49005,7 +49177,7 @@
         "tags": [
           "Entitlements"
         ],
-        "description": "Requires `access:write`; 403 without it. For an event, `events:write` on the event is enough, and a person needs no permission to revoke their own grant to an event, which is how a member cancels a registration and frees the place. Name exactly one of `contentId` and `bundleId`. Revokes the person's grant to that item or bundle, sets its `revokedAt` and emits `entitlement.deleted`. Returns the revoked grant. Access the person has through another grant stays: revoking a grant to an event leaves a person who also holds a bundle with the event attending. Granting again makes the grant active. 400 when the body is invalid. 404 when the content item does not exist, and when the person has no active grant to that item or bundle.",
+        "description": "Requires `access:write`; 403 without it. For an event, `events:write` on the event is enough, and a person needs no permission to revoke their own grant to an event, which is how a member cancels a registration and frees the place. Name exactly one of `contentId` and `bundleId`. Revokes the person's grant to that item or bundle, sets its `revokedAt` and emits `entitlement.deleted`. Returns the revoked grant as it is listed by `listEntitlements`, with the holder's details shown under the same rules as for granting. Access the person has through another grant stays: revoking a grant to an event leaves a person who also holds a bundle with the event attending. Granting again makes the grant active. 400 when the body is invalid. 404 when the content item does not exist, and when the person has no active grant to that item or bundle.",
         "requestBody": {
           "required": true,
           "content": {
@@ -49076,9 +49248,10 @@
                       "type": "string",
                       "enum": [
                         "active",
+                        "expired",
                         "revoked"
                       ],
-                      "description": "The stored status: `active` or `revoked`. A grant past `expiresAt` is still stored as `active`; the grant list returns it as `expired`."
+                      "description": "The status of a grant as it reads now. `revoked`: the grant was revoked. `expired`: it was not revoked and `expiresAt` has passed. `active`: neither."
                     },
                     "source": {
                       "type": "string",
@@ -49108,6 +49281,58 @@
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "firstName": {
+                      "nullable": true,
+                      "description": "Null for an invited person, when not set, and when the caller may not see people.",
+                      "type": "string"
+                    },
+                    "lastName": {
+                      "nullable": true,
+                      "description": "Null for an invited person, when not set, and when the caller may not see people.",
+                      "type": "string"
+                    },
+                    "email": {
+                      "nullable": true,
+                      "description": "The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone, and when the caller may not see people.",
+                      "type": "string"
+                    },
+                    "image": {
+                      "nullable": true,
+                      "description": "The public URL of the profile photo the person set in this organization. Null for an invited person, when no photo is set, and when the caller may not see people.",
+                      "type": "string"
+                    },
+                    "target": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "course",
+                            "download",
+                            "community",
+                            "event",
+                            "bundle"
+                          ],
+                          "description": "What the grant is to: a content item of this type, or `bundle`."
+                        },
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The id of that content item or bundle."
+                        },
+                        "title": {
+                          "type": "string",
+                          "description": "The title of the content item, or the name of the bundle."
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "id",
+                        "title"
+                      ],
+                      "additionalProperties": false,
+                      "description": "What the grant opens."
                     }
                   },
                   "required": [
@@ -49122,7 +49347,12 @@
                     "expiresAt",
                     "revokedAt",
                     "createdAt",
-                    "updatedAt"
+                    "updatedAt",
+                    "firstName",
+                    "lastName",
+                    "email",
+                    "image",
+                    "target"
                   ],
                   "additionalProperties": false
                 }
@@ -53747,7 +53977,7 @@
         "operationId": "listCourseLearners",
         "summary": "List a course's learners with their access and progress",
         "tags": [
-          "Reporting"
+          "Entitlements"
         ],
         "description": "Requires `progress:read` on the course or the org; 403 without it. Names, emails and photos are shown to every caller who passes, and an invited person shows only the email of the organization's invite. Returns a page with one row per person a grant opens the course to, whether the grant is to the course or to a bundle that holds it now, and whether it is active, expired or revoked. Each row has the person, the grant shown for them (its status, source and dates; of several grants the active one before an expired one, an expired one before a revoked one) and their progress in the course: published activities, how many they completed, the percentage, their last activity and when they completed the course. `counts` has the number of learners per grant status among those `search` matches, whatever `status` is. Filters: `search` (name or email) and `status`. Sort keys, each with `-` for descending: `name`, `grantedAt`, `lastActivityAt` and `progress`; `name` when absent. 400 when a parameter is invalid. 404 when the organization has no course with that id.",
         "parameters": [
@@ -55055,7 +55285,7 @@
         "tags": [
           "Assets"
         ],
-        "description": "Returns a page of assets, each with its media class, size, status, uploader, the content item it was uploaded for and signed links to a ready library file. With `media:read` it lists the whole library, or with `source: member` people's own uploads. Without `media:read` it needs `contentId` and lists the library files uploaded for that course, download, community or event to a caller who holds its write permission; 403 when `contentId` is absent, `source` is `member`, or the caller holds no write permission on that item or across the organization. The filters `search`, `kind`, `source` and `contentId` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is newest first. 400 when a query parameter is invalid.",
+        "description": "Returns a page of assets, each with its media class, size, status, uploader, the content item it was uploaded for and signed links to a ready library file. With `media:read` it lists the whole library, or with `source: member` people's own uploads. Without `media:read` it needs `contentId` and lists the library files uploaded for that course, download, community or event to a caller who holds its write permission; a member's own upload is never listed through that permission. 403 when `contentId` is absent, `source` is `member`, or the caller holds no content write permission at all. 404 when the caller holds a content write permission but not the one of that item: an item of another type, another item, or none with that id. The filters `search`, `kind`, `source` and `contentId` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is newest first. 400 when a query parameter is invalid.",
         "parameters": [
           {
             "schema": {
@@ -55353,6 +55583,31 @@
             }
           },
           "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -80625,7 +80880,7 @@
         "tags": [
           "Chats"
         ],
-        "description": "For a person who is in the chat now and is a member of its community. Sets your one reaction on the message, in place of any you had. Emits `discussion.message.reactions.changed` when it changed, and `discussion.message.reaction.added` when you had none before. Returns the message's reaction counts and your own reaction. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community. 404 when the message does not exist.",
+        "description": "For a person who is in the chat now and is a member of its community. Sets your one reaction on the message, in place of any you had. Emits `discussion.message.reactions.changed` when it changed, and `discussion.message.reaction.added` when you had none before. Returns the message with its sender (name, profile photo and team role on the community), signed links to its ready attachments, the reaction counts with your own reaction, and the people it mentions by name, as `getMessage` reads it afterwards, with its reaction counts and your own reaction. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community. 404 when the message does not exist.",
         "requestBody": {
           "required": true,
           "content": {
@@ -80666,23 +80921,309 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "communityId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The community the chat is in."
+                    },
+                    "chatId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "orgUserId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The org user id of the sender."
+                    },
+                    "body": {
+                      "type": "string",
+                      "description": "The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message, unless the caller holds `communities:moderate` on the community."
+                    },
+                    "replyToId": {
+                      "nullable": true,
+                      "description": "The message in the same chat this one answers. Null when it answers none.",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "clientId": {
+                      "nullable": true,
+                      "description": "The id the sender gave the send, to recognize a repeat. Null when none was given.",
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "editedAt": {
+                      "nullable": true,
+                      "description": "When the sender last edited it. Null when never.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "deletedAt": {
+                      "nullable": true,
+                      "description": "When it was deleted. Null for a message that is up.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "createdAt": {
+                      "description": "When it was sent.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "description": "When it last changed: sent, edited or deleted.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "sender": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The org user id: the person in this organization."
+                        },
+                        "firstName": {
+                          "nullable": true,
+                          "description": "Null for an invited person and when not set.",
+                          "type": "string"
+                        },
+                        "lastName": {
+                          "nullable": true,
+                          "description": "Null for an invited person and when not set.",
+                          "type": "string"
+                        },
+                        "displayName": {
+                          "nullable": true,
+                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "type": "string"
+                        },
+                        "headline": {
+                          "nullable": true,
+                          "description": "The headline on their profile. Null for an invited person and when not set.",
+                          "type": "string"
+                        },
+                        "image": {
+                          "nullable": true,
+                          "description": "The same value as `imageUrl`.",
+                          "type": "string"
+                        },
+                        "imageAssetId": {
+                          "nullable": true,
+                          "description": "The asset of the profile photo the person set in this organization. Null without one.",
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "imageUrl": {
+                          "nullable": true,
+                          "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                          "type": "string"
+                        },
+                        "team": {
+                          "type": "boolean",
+                          "description": "Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role."
+                        },
+                        "roleName": {
+                          "nullable": true,
+                          "description": "The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "firstName",
+                        "lastName",
+                        "displayName",
+                        "headline",
+                        "image",
+                        "imageAssetId",
+                        "imageUrl",
+                        "team",
+                        "roleName"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The sender: name, profile photo and, when they are team in the community, the name of their role there."
+                    },
+                    "attachments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "assetId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The uploaded image."
+                          },
+                          "url": {
+                            "type": "string",
+                            "description": "A signed link to the file. It stops working after a while; read the message again for a new one."
+                          }
+                        },
+                        "required": [
+                          "assetId",
+                          "url"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The ready images attached to the message, in the order they were attached. Empty for a deleted message, unless the caller holds `communities:moderate` on the community."
+                    },
                     "reactions": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "integer",
-                        "minimum": -9007199254740991,
+                        "minimum": 0,
                         "maximum": 9007199254740991
-                      }
+                      },
+                      "description": "How many people reacted with each emoji. An emoji nobody used is absent."
                     },
                     "viewerReaction": {
-                      "description": "Absent when you have no reaction",
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 16
+                      "nullable": true,
+                      "description": "The caller's own reaction to the message. Null when they have none.",
+                      "type": "string"
+                    },
+                    "mentions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "orgUserId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "orgUserId",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The participants the body mentions, each with the name to show for their token, in the order they were first mentioned. Empty for a deleted message."
+                    },
+                    "flags": {
+                      "nullable": true,
+                      "description": "The open flags on the message, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the message has no open flag.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The flag id."
+                          },
+                          "reporter": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "The org user id: the person in this organization."
+                              },
+                              "firstName": {
+                                "nullable": true,
+                                "description": "Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "lastName": {
+                                "nullable": true,
+                                "description": "Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "displayName": {
+                                "nullable": true,
+                                "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                "type": "string"
+                              },
+                              "headline": {
+                                "nullable": true,
+                                "description": "The headline on their profile. Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "image": {
+                                "nullable": true,
+                                "description": "The same value as `imageUrl`.",
+                                "type": "string"
+                              },
+                              "imageAssetId": {
+                                "nullable": true,
+                                "description": "The asset of the profile photo the person set in this organization. Null without one.",
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "imageUrl": {
+                                "nullable": true,
+                                "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                                "type": "string"
+                              },
+                              "team": {
+                                "type": "boolean",
+                                "description": "Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role."
+                              },
+                              "roleName": {
+                                "nullable": true,
+                                "description": "The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "firstName",
+                              "lastName",
+                              "displayName",
+                              "headline",
+                              "image",
+                              "imageAssetId",
+                              "imageUrl",
+                              "team",
+                              "roleName"
+                            ],
+                            "additionalProperties": false,
+                            "description": "The person who raised the flag, with the badge of their role where the flagged item is."
+                          },
+                          "reason": {
+                            "type": "string",
+                            "description": "What the person wrote when they raised it. Empty when they gave none."
+                          },
+                          "createdAt": {
+                            "description": "When the flag was raised.",
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "reporter",
+                          "reason",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
-                    "reactions"
+                    "id",
+                    "communityId",
+                    "chatId",
+                    "orgUserId",
+                    "body",
+                    "replyToId",
+                    "clientId",
+                    "editedAt",
+                    "deletedAt",
+                    "createdAt",
+                    "updatedAt",
+                    "sender",
+                    "attachments",
+                    "reactions",
+                    "viewerReaction",
+                    "mentions",
+                    "flags"
                   ],
                   "additionalProperties": false
                 }
@@ -80842,7 +81383,7 @@
         "tags": [
           "Chats"
         ],
-        "description": "For a person who is in the chat now and is a member of its community. Deletes your reaction on the message and emits `discussion.message.reactions.changed`; without a reaction it changes nothing. Returns the message's reaction counts. 403 when you are not in the chat or not a member of its community. 404 when the message does not exist.",
+        "description": "For a person who is in the chat now and is a member of its community. Deletes your reaction on the message and emits `discussion.message.reactions.changed`; without a reaction it changes nothing. Returns the message with its sender (name, profile photo and team role on the community), signed links to its ready attachments, the reaction counts with your own reaction, and the people it mentions by name, as `getMessage` reads it afterwards. 403 when you are not in the chat or not a member of its community. 404 when the message does not exist.",
         "parameters": [
           {
             "schema": {
@@ -80861,23 +81402,309 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "communityId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The community the chat is in."
+                    },
+                    "chatId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "orgUserId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The org user id of the sender."
+                    },
+                    "body": {
+                      "type": "string",
+                      "description": "The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message, unless the caller holds `communities:moderate` on the community."
+                    },
+                    "replyToId": {
+                      "nullable": true,
+                      "description": "The message in the same chat this one answers. Null when it answers none.",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "clientId": {
+                      "nullable": true,
+                      "description": "The id the sender gave the send, to recognize a repeat. Null when none was given.",
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "editedAt": {
+                      "nullable": true,
+                      "description": "When the sender last edited it. Null when never.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "deletedAt": {
+                      "nullable": true,
+                      "description": "When it was deleted. Null for a message that is up.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "createdAt": {
+                      "description": "When it was sent.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "description": "When it last changed: sent, edited or deleted.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "sender": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The org user id: the person in this organization."
+                        },
+                        "firstName": {
+                          "nullable": true,
+                          "description": "Null for an invited person and when not set.",
+                          "type": "string"
+                        },
+                        "lastName": {
+                          "nullable": true,
+                          "description": "Null for an invited person and when not set.",
+                          "type": "string"
+                        },
+                        "displayName": {
+                          "nullable": true,
+                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "type": "string"
+                        },
+                        "headline": {
+                          "nullable": true,
+                          "description": "The headline on their profile. Null for an invited person and when not set.",
+                          "type": "string"
+                        },
+                        "image": {
+                          "nullable": true,
+                          "description": "The same value as `imageUrl`.",
+                          "type": "string"
+                        },
+                        "imageAssetId": {
+                          "nullable": true,
+                          "description": "The asset of the profile photo the person set in this organization. Null without one.",
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "imageUrl": {
+                          "nullable": true,
+                          "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                          "type": "string"
+                        },
+                        "team": {
+                          "type": "boolean",
+                          "description": "Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role."
+                        },
+                        "roleName": {
+                          "nullable": true,
+                          "description": "The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "firstName",
+                        "lastName",
+                        "displayName",
+                        "headline",
+                        "image",
+                        "imageAssetId",
+                        "imageUrl",
+                        "team",
+                        "roleName"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The sender: name, profile photo and, when they are team in the community, the name of their role there."
+                    },
+                    "attachments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "assetId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The uploaded image."
+                          },
+                          "url": {
+                            "type": "string",
+                            "description": "A signed link to the file. It stops working after a while; read the message again for a new one."
+                          }
+                        },
+                        "required": [
+                          "assetId",
+                          "url"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The ready images attached to the message, in the order they were attached. Empty for a deleted message, unless the caller holds `communities:moderate` on the community."
+                    },
                     "reactions": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "integer",
-                        "minimum": -9007199254740991,
+                        "minimum": 0,
                         "maximum": 9007199254740991
-                      }
+                      },
+                      "description": "How many people reacted with each emoji. An emoji nobody used is absent."
                     },
                     "viewerReaction": {
-                      "description": "Absent when you have no reaction",
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 16
+                      "nullable": true,
+                      "description": "The caller's own reaction to the message. Null when they have none.",
+                      "type": "string"
+                    },
+                    "mentions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "orgUserId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "orgUserId",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The participants the body mentions, each with the name to show for their token, in the order they were first mentioned. Empty for a deleted message."
+                    },
+                    "flags": {
+                      "nullable": true,
+                      "description": "The open flags on the message, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the message has no open flag.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The flag id."
+                          },
+                          "reporter": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "The org user id: the person in this organization."
+                              },
+                              "firstName": {
+                                "nullable": true,
+                                "description": "Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "lastName": {
+                                "nullable": true,
+                                "description": "Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "displayName": {
+                                "nullable": true,
+                                "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                "type": "string"
+                              },
+                              "headline": {
+                                "nullable": true,
+                                "description": "The headline on their profile. Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "image": {
+                                "nullable": true,
+                                "description": "The same value as `imageUrl`.",
+                                "type": "string"
+                              },
+                              "imageAssetId": {
+                                "nullable": true,
+                                "description": "The asset of the profile photo the person set in this organization. Null without one.",
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "imageUrl": {
+                                "nullable": true,
+                                "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                                "type": "string"
+                              },
+                              "team": {
+                                "type": "boolean",
+                                "description": "Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role."
+                              },
+                              "roleName": {
+                                "nullable": true,
+                                "description": "The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "firstName",
+                              "lastName",
+                              "displayName",
+                              "headline",
+                              "image",
+                              "imageAssetId",
+                              "imageUrl",
+                              "team",
+                              "roleName"
+                            ],
+                            "additionalProperties": false,
+                            "description": "The person who raised the flag, with the badge of their role where the flagged item is."
+                          },
+                          "reason": {
+                            "type": "string",
+                            "description": "What the person wrote when they raised it. Empty when they gave none."
+                          },
+                          "createdAt": {
+                            "description": "When the flag was raised.",
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "reporter",
+                          "reason",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
-                    "reactions"
+                    "id",
+                    "communityId",
+                    "chatId",
+                    "orgUserId",
+                    "body",
+                    "replyToId",
+                    "clientId",
+                    "editedAt",
+                    "deletedAt",
+                    "createdAt",
+                    "updatedAt",
+                    "sender",
+                    "attachments",
+                    "reactions",
+                    "viewerReaction",
+                    "mentions",
+                    "flags"
                   ],
                   "additionalProperties": false
                 }

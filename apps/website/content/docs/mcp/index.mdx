@@ -3,13 +3,13 @@ title: Connect an AI assistant
 description: Let Claude, ChatGPT and other MCP clients work in one organization, with your permissions and only the ones you grant.
 ---
 
-The API serves an [MCP](https://modelcontextprotocol.io) endpoint next to the REST API. An assistant connected to it can set up courses, grant access, run moderation queues and read analytics in one organization. It acts as the person who connected it.
+The API serves an [MCP](https://modelcontextprotocol.io) endpoint next to the REST API. An assistant connected to it can set up courses, grant access, moderate posts, comments and messages and read analytics in one organization. It acts as the person who connected it.
 
 ```txt title="Server URL"
 https://<your-api-host>/mcp
 ```
 
-Every tool is one call to the same domain services the SDK and the admin app use, so validation, events, workflows and webhooks behave exactly as they do there.
+Every tool is one call into the core, to the same service method or query that the SDK and the admin app reach, so validation, events, workflows and webhooks behave exactly as they do there.
 
 ## How a connection works
 

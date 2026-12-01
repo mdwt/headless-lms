@@ -111,6 +111,15 @@ const port: OrganizationsQueries = {
     calls.push(['getOrganization', scope]);
     return { id: ORG.id, name: ORG.name, slug: ORG.slug, createdAt: JOINED };
   },
+  listApps: async () => {
+    throw new Error('not read by these routes');
+  },
+  getOrgApp: async () => {
+    throw new Error('not read by these routes');
+  },
+  getOrgNotificationCategories: async () => {
+    throw new Error('not read by these routes');
+  },
 };
 
 function command(name: string, result?: unknown) {

@@ -33,7 +33,7 @@ let failure: Error | null = null;
 function record(name: string, result: unknown) {
   return async (...args: unknown[]) => {
     (args.at(-1) as Actor).permissions.require(
-      name === 'listApps' ? 'organizations:read' : 'organizations:write',
+      name === 'listApps' || name === 'getOrgApp' ? 'organizations:read' : 'organizations:write',
     );
     calls.push([name, ...args.slice(0, -1)]);
     if (failure) {
@@ -62,21 +62,28 @@ const container = {
     resolveCaller: async () => resolvedCaller(ORG, { id: 'usr_1' }, orgUser, actor),
     updateOrganization: async (input: unknown) => {
       calls.push(['updateOrganization', input]);
-      return { ...ORG, createdAt: NOW };
     },
     resendInvite: async (...args: unknown[]) => {
       calls.push(['resendInvite', args[3]]);
     },
   },
   apps: {
-    list: record('listApps', [STORED]),
     create: record('createApp', STORED),
     update: record('updateApp', STORED),
     delete: record('deleteApp', undefined),
   },
   identity: { getUserByExternalId: async () => ({ id: 'usr_1' }) },
   requestContext: { set: () => {} },
-  queries: { organizations: {} },
+  queries: {
+    organizations: {
+      listApps: record('listApps', [CLUB]),
+      getOrgApp: record('getOrgApp', CLUB),
+      getOrganization: async () => {
+        calls.push(['getOrganization']);
+        return { id: ORG.id, name: ORG.name, slug: ORG.slug, createdAt: NOW };
+      },
+    },
+  },
 } as unknown as Container;
 
 let app: FastifyInstance;
@@ -125,7 +132,10 @@ describe('the organization', () => {
       slug: 'acme',
       createdAt: NOW.toISOString(),
     });
-    expect(calls).toEqual([['updateOrganization', { name: 'Acme', slug: 'acme' }]]);
+    expect(calls).toEqual([
+      ['updateOrganization', { name: 'Acme', slug: 'acme' }],
+      ['getOrganization'],
+    ]);
   });
 });
 
@@ -145,7 +155,10 @@ describe('app routes', () => {
     });
     expect(res.statusCode).toBe(201);
     expect(res.json()).toEqual(CLUB);
-    expect(calls).toEqual([['createApp', NEW]]);
+    expect(calls).toEqual([
+      ['createApp', NEW],
+      ['getOrgApp', 'app_club'],
+    ]);
   });
 
   it.each([
@@ -172,7 +185,10 @@ describe('app routes', () => {
     });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual(CLUB);
-    expect(calls).toEqual([['updateApp', 'app_club', { domain: 'https://circle.acme.test' }]]);
+    expect(calls).toEqual([
+      ['updateApp', 'app_club', { domain: 'https://circle.acme.test' }],
+      ['getOrgApp', 'app_club'],
+    ]);
   });
 
   it('refuses a change to a domain with a path', async () => {

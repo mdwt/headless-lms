@@ -1870,7 +1870,7 @@
     {
       "name": "grant_access",
       "title": "Grant access",
-      "description": "Give a person (orgUserId) access to one course, download, community or event (contentId) or to a bundle (bundleId), never both. expiresAt is a date-time, or null for no expiry. Granting an event adds the person as an attendee: the event must be published, not ended and not full; the caller's own orgUserId registers them, which needs a public event that has not started. Granting again makes a revoked or expired grant active. Returns the grant.",
+      "description": "Give a person (orgUserId) access to one course, download, community or event (contentId) or to a bundle (bundleId), never both. expiresAt is a date-time, or null for no expiry. Granting an event adds the person as an attendee: the event must be published, not ended and not full; the caller's own orgUserId registers them, which needs a public event that has not started. Granting again makes a revoked or expired grant active. Returns the grant as list_access reads it: its status, holder and target.",
       "group": "Students, access and analytics",
       "kind": "write",
       "idempotent": false,
@@ -1905,7 +1905,7 @@
     {
       "name": "revoke_access",
       "title": "Revoke access",
-      "description": "Revoke a person's grant to one course, download, community or event (contentId) or to a bundle (bundleId), never both. Revoking a grant to an event removes the attendee and frees the place. Access through another grant, such as a bundle that holds the item, stays. grant_access makes it active again. Returns the revoked grant.",
+      "description": "Revoke a person's grant to one course, download, community or event (contentId) or to a bundle (bundleId), never both. Revoking a grant to an event removes the attendee and frees the place. Access through another grant, such as a bundle that holds the item, stays. grant_access makes it active again. Returns the revoked grant as list_access reads it.",
       "group": "Students, access and analytics",
       "kind": "destructive",
       "idempotent": false,
@@ -2048,7 +2048,7 @@
     {
       "name": "update_organization",
       "title": "Update organization",
-      "description": "Change the organization's name or slug.",
+      "description": "Change the organization's name or slug. Returns the organization afterwards: its id, name, slug and when it was created.",
       "group": "Organization, roles and team",
       "kind": "write",
       "idempotent": true,
@@ -2413,7 +2413,7 @@
     {
       "name": "invite_person",
       "title": "Invite person",
-      "description": "Invite someone by email with an org role (default member). They exist as an invited person at once.",
+      "description": "Invite someone by email with an org role (default member). They exist as an invited person at once, and are returned as get_person reads them.",
       "group": "Organization, roles and team",
       "kind": "write",
       "idempotent": false,

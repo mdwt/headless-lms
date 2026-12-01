@@ -315,8 +315,6 @@ describe.skipIf(!url)("assets queries on Postgres", () => {
         "lesson-2.mp4",
         "lesson-1.mp4",
       ]);
-      expect(await names({ contentId: items.grammar }, asJames)).toEqual([]);
-      expect(await names({ contentId: items.workbook }, asJames)).toEqual([]);
       expect(await names({}, asJames)).toEqual(["lesson-2.mp4", "lesson-1.mp4"]);
       expect(await names({}, asEmma)).toEqual([]);
     });
@@ -334,7 +332,17 @@ describe.skipIf(!url)("assets queries on Postgres", () => {
         "lesson-2.mp4",
         "lesson-1.mp4",
       ]);
-      expect(await names({ contentId: items.workbook }, courseWriter)).toEqual([]);
+      expect(await names({ contentId: items.grammar }, courseWriter)).toEqual(["verbs_100%.pdf"]);
+      await expect(names({ contentId: items.workbook }, courseWriter)).rejects.toThrow(
+        NotFoundError,
+      );
+    });
+
+    it("answers not found for the files of an item the caller may not write, whatever its type", async () => {
+      await expect(names({ contentId: items.grammar }, asJames)).rejects.toThrow(NotFoundError);
+      await expect(names({ contentId: items.workbook }, asJames)).rejects.toThrow(NotFoundError);
+      await expect(names({ contentId: genId("course") }, asJames)).rejects.toThrow(NotFoundError);
+      await expect(names({ contentId: items.basics }, asEmma)).rejects.toThrow(NotFoundError);
     });
 
     it("keeps to the organization of the scope", async () => {
@@ -385,6 +393,27 @@ describe.skipIf(!url)("assets queries on Postgres", () => {
       await expect(queries.getAsset(files.lesson, asEmma)).rejects.toThrow(NotFoundError);
       await expect(queries.getAsset("ast_missing", asSarah)).rejects.toThrow(NotFoundError);
       await expect(queries.getAsset(foreign, asSarah)).rejects.toThrow(NotFoundError);
+    });
+
+    it("never shows another person's upload through a content write permission", async () => {
+      const upload = genId("asset");
+      await asset(org, upload, {
+        filename: "homework.pdf",
+        contentType: "application/pdf",
+        kind: "document",
+        source: "member",
+        size: 80,
+        uploadedBy: emma,
+        contentId: items.basics,
+        createdAt: "2026-10-11T09:00:00Z",
+      });
+      try {
+        await expect(queries.getAsset(upload, asJames)).rejects.toThrow(NotFoundError);
+        expect(await names({ source: "member", contentId: items.basics }, asJames)).toEqual([]);
+        expect(await queries.getAsset(upload, asEmma)).toMatchObject({ id: upload });
+      } finally {
+        await pool.query("delete from assets where org_id = $1 and id = $2", [org, upload]);
+      }
     });
   });
 });

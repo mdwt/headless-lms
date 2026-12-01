@@ -3,7 +3,6 @@ import type {
   Organization,
   OrganizationMetadata,
   OrgUser,
-  OrgUserProfile,
 } from './model.js';
 import type {
   CreateRoleInput,
@@ -109,7 +108,6 @@ export interface OrganizationService {
   getOrgUserById(orgId: string, id: string): Promise<OrgUser | null>;
   getOrgUsersByIds(orgId: string, ids: string[]): Promise<OrgUser[]>;
   getOrgUsersByUserIds(orgId: string, userIds: string[]): Promise<OrgUser[]>;
-  getOrgUserProfilesByIds(orgId: string, ids: string[]): Promise<OrgUserProfile[]>;
   orgIds(): Promise<string[]>;
 
   appOfPerson(email: string, domains: readonly string[]): Promise<App | null>;
@@ -255,7 +253,6 @@ export interface OrganizationsRepository {
   ): Promise<Invite | null>;
   findInviteByTokenHash(tokenHash: string): Promise<Invite | null>;
   findPendingInvite(orgId: string, email: string): Promise<Invite | null>;
-  findInvitesByEmails(orgId: string, emails: string[]): Promise<Invite[]>;
   setInviteToken(
     orgId: string,
     id: string,

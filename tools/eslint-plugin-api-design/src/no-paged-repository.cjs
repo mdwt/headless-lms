@@ -13,7 +13,6 @@ module.exports = {
         properties: {
           interfaces: { type: "string" },
           pageTypes: { type: "string" },
-          known: { type: "array", items: { type: "string" } },
         },
         additionalProperties: false,
       },
@@ -21,16 +20,12 @@ module.exports = {
     messages: {
       paged:
         "`{{name}}` returns a page from a repository. A list or a page of data for a caller is a query on the context's query port, with its joins, filters, sorting and paging in one SQL statement (docs/api-design.md, rule 3).",
-      stale:
-        "`{{name}}` is listed as a known paged repository method but no longer is one. Remove it from the list in .eslintrc.cjs.",
     },
   },
   create(context) {
     const options = context.options[0] ?? {};
     const interfaces = new RegExp(options.interfaces ?? "Repository$");
     const pageTypes = new RegExp(options.pageTypes ?? "^(Page|[A-Z][A-Za-z]*Page)$");
-    const known = new Set(options.known ?? []);
-    const seen = new Set();
 
     return {
       TSInterfaceDeclaration(node) {
@@ -43,29 +38,10 @@ module.exports = {
             continue;
           }
           const name = `${node.id.name}.${keyOf(member)}`;
-          seen.add(name);
-          if (!known.has(name)) {
-            context.report({ node: member, messageId: "paged", data: { name } });
-          }
-        }
-      },
-      "Program:exit"(node) {
-        for (const name of known) {
-          const [owner] = name.split(".");
-          if (declares(node, owner) && !seen.has(name)) {
-            context.report({ node, messageId: "stale", data: { name } });
-          }
+          context.report({ node: member, messageId: "paged", data: { name } });
         }
       },
     };
-
-    function declares(program, owner) {
-      return program.body.some((statement) => {
-        const declaration =
-          statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
-        return declaration?.type === "TSInterfaceDeclaration" && declaration.id.name === owner;
-      });
-    }
 
     function keyOf(member) {
       return member.key && member.key.type === "Identifier" ? member.key.name : "?";

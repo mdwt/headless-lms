@@ -227,7 +227,7 @@ describe("community access", () => {
 
 describe("tables read", () => {
   const notEntitlements =
-    /\b(communities|content_items|bundle_items|bundles|courses|downloads|events|spaces|org_users|users|user_profiles|ba_user|content_access)\b/;
+    /\b(communities|content_items|bundle_items|bundles|courses|downloads|events|spaces|org_users|users|user_profiles|ba_user)\b/;
 
   it("reads only entitlements, space members and the notice ledgers in every statement", async () => {
     const { repo, queries } = capturingDb([]);

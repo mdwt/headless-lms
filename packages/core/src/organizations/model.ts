@@ -3,6 +3,5 @@ export type {
   Organization,
   OrganizationMetadata,
   OrgUser,
-  OrgUserProfile,
   Invite,
 } from '../types/index.js';

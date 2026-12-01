@@ -1,7 +1,3 @@
-import type { MentionItemType, MentionView } from '../types/index.js';
-import { authorName, authorsById } from './authors.js';
-import type { AuthorProfileReader, DiscussionRepository } from './ports.js';
-
 const TOKEN = /<@([A-Za-z0-9_-]+)>/g;
 export const UNNAMED = 'A member';
 
@@ -29,28 +25,4 @@ export async function nameMentions(
 export function keepAllowed(tokens: string[], allowed: string[]): string[] {
   const kept = new Set(allowed);
   return tokens.filter((token) => kept.has(token));
-}
-
-export async function mentionViews(
-  mentions: Pick<DiscussionRepository, 'mentionsForItems'>,
-  profiles: AuthorProfileReader,
-  orgId: string,
-  itemType: MentionItemType,
-  itemIds: string[],
-): Promise<Record<string, MentionView[]>> {
-  if (itemIds.length === 0) {
-    return {};
-  }
-  const byItem = await mentions.mentionsForItems(orgId, itemType, [...new Set(itemIds)]);
-  const people = [...new Set(Object.values(byItem).flat())];
-  const records = people.length > 0 ? await authorsById(profiles, orgId, people) : {};
-  return Object.fromEntries(
-    Object.entries(byItem).map(([itemId, orgUserIds]) => [
-      itemId,
-      orgUserIds.flatMap((orgUserId) => {
-        const record = records[orgUserId];
-        return record ? [{ orgUserId, name: authorName(record) || UNNAMED }] : [];
-      }),
-    ]),
-  );
 }

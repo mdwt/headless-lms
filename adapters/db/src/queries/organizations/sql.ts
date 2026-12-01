@@ -9,11 +9,13 @@ import {
   type RoleDefinition,
 } from "@headless-lms/core/organizations";
 import type { FileUrls } from "@headless-lms/core/assets";
+import type { NotificationCategoryLists } from "@headless-lms/core/shared/notification-categories";
 import type { OrgUserStatus, Permission } from "@headless-lms/core/types";
 
 export interface OrganizationsQueryPorts {
   roles: OrgRoleSet;
   fileUrls: Pick<FileUrls, "publicImage">;
+  categoryLists: NotificationCategoryLists;
 }
 
 export function textArray(values: readonly string[]): SQL {

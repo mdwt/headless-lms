@@ -43,7 +43,7 @@ const communityEntries: [string, (actor: Actor) => unknown][] = [
 describe('entitlementsQueryAccess', () => {
   it('has an entry for every query', () => {
     expect(Object.keys(entitlementsQueryAccess).sort()).toEqual(
-      [...entries, ...communityEntries].map(([name]) => name).sort(),
+      [...entries, ...communityEntries, ['getGrant']].map(([name]) => name).sort(),
     );
   });
 
@@ -82,6 +82,32 @@ describe('entitlementsQueryAccess', () => {
 
   it.each(entries)('%s refuses a caller who holds nothing', (_name, scopeOf) => {
     expect(() => scopeOf(actorWith())).toThrow(ForbiddenError);
+  });
+
+  describe('getGrant', () => {
+    it('refuses nobody and passes what lets the caller see a grant and its holder', () => {
+      const staff = actorWith({ ...who, org: ['access:read', 'people:read'] });
+      const host = actorWith({
+        ...who,
+        content: { evn_1: ['events:write'], crs_1: ['progress:read'] },
+      });
+
+      expect(entitlementsQueryAccess.getGrant(actorWith(who), 'ent_1')).toEqual({
+        ...base,
+        everyGrant: false,
+        people: false,
+        events: { org: false, content: [] },
+        courses: { org: false, content: [] },
+      });
+      expect(entitlementsQueryAccess.getGrant(staff, 'ent_1')).toMatchObject({
+        everyGrant: true,
+        people: true,
+      });
+      expect(entitlementsQueryAccess.getGrant(host, 'ent_1')).toMatchObject({
+        events: { org: false, content: ['evn_1'] },
+        courses: { org: false, content: ['crs_1'] },
+      });
+    });
   });
 
   describe('listGrants', () => {

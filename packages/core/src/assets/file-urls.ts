@@ -3,7 +3,7 @@ import { PUBLIC_PREFIX } from '../types/index.js';
 
 /** Public storage URLs for public images: a profile photo, or the thumbnail or cover of a
  *  published item. Every other file a response refers to carries a signed link from
- *  `AssetFiles.fileLinks`. */
+ *  `AssetLinks`. */
 export interface FileUrls {
   publicImage(orgId: string, ownerId: string, assetId: string): string;
 }

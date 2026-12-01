@@ -7,8 +7,8 @@ import type { Chat, ChatDetail, ChatLiveEvent, MessageDetail } from '../types/in
 import type { CommentAuthor } from './model.js';
 import { discussionEvents } from './events.js';
 import { CHAT_CHANNEL, ChatHub, ChatLiveForwarder, type ChatChange } from './live.js';
-import type { ChatLiveReads, ChatMemberStates } from './ports.js';
-import { communityScope } from './queries/scope.js';
+import type { ChatLiveReads, ChatLiveViews, ChatMemberStates } from './ports.js';
+import { NotFoundError } from '../shared/errors.js';
 
 const ORG = 'org_1';
 const COMMUNITY = 'cmy_1';
@@ -105,57 +105,9 @@ function world() {
       await guard();
       return [...(chatOf(chatId)?.active ?? [])].sort();
     },
-    async messageFor(messageId, viewer): Promise<MessageDetail | null> {
-      counts.messages += 1;
-      await guard();
-      const stored = messages.get(messageId);
-      const entry = stored && chatOf(stored.chatId);
-      if (!stored || !entry || !entry.active.has(viewer.viewerId)) {
-        return null;
-      }
-      const deleted = stored.deletedAt !== null;
-      return {
-        id: messageId,
-        communityId: entry.chat.communityId,
-        chatId: stored.chatId,
-        orgUserId: stored.orgUserId,
-        body: deleted ? '' : stored.body,
-        replyToId: null,
-        clientId: null,
-        editedAt: null,
-        deletedAt: stored.deletedAt,
-        createdAt: AT,
-        updatedAt: AT,
-        sender: profile(stored.orgUserId),
-        attachments: [],
-        reactions: reactions.get(messageId) ?? {},
-        viewerReaction: own.get(`${viewer.viewerId}:${messageId}`) ?? null,
-        mentions: [],
-        flags: null,
-      };
-    },
     async messageReactions(_orgId, messageId) {
       await guard();
       return reactions.get(messageId) ?? {};
-    },
-    async chatFor(chatId, viewer): Promise<ChatDetail | null> {
-      counts.chats += 1;
-      await guard();
-      const entry = chatOf(chatId);
-      if (!entry || !entry.active.has(viewer.viewerId)) {
-        return null;
-      }
-      const { orgId: _orgId, ...chat } = entry.chat;
-      return {
-        ...chat,
-        participants: [...entry.active].sort().map(profile),
-        request:
-          chat.kind === 'direct' && chat.status === 'pending' && chat.createdBy !== viewer.viewerId,
-        lastReadMessageId: null,
-        unread: unread.get(`${viewer.viewerId}:${chatId}`) ?? 0,
-        subscription: null,
-        lastMessage: null,
-      };
     },
     async memberStates(_orgId, communityId, orgUserIds): Promise<ChatMemberStates[]> {
       counts.states += 1;
@@ -189,8 +141,59 @@ function world() {
     },
   };
 
+  const views: ChatLiveViews = {
+    async getMessage(messageId, actor): Promise<MessageDetail> {
+      counts.messages += 1;
+      await guard();
+      const stored = messages.get(messageId);
+      const entry = stored && chatOf(stored.chatId);
+      if (!stored || !entry || !entry.active.has(actor.id)) {
+        throw new NotFoundError('Message', messageId);
+      }
+      const deleted = stored.deletedAt !== null;
+      return {
+        id: messageId,
+        communityId: entry.chat.communityId,
+        chatId: stored.chatId,
+        orgUserId: stored.orgUserId,
+        body: deleted ? '' : stored.body,
+        replyToId: null,
+        clientId: null,
+        editedAt: null,
+        deletedAt: stored.deletedAt,
+        createdAt: AT,
+        updatedAt: AT,
+        sender: profile(stored.orgUserId),
+        attachments: [],
+        reactions: reactions.get(messageId) ?? {},
+        viewerReaction: own.get(`${actor.id}:${messageId}`) ?? null,
+        mentions: [],
+        flags: null,
+      };
+    },
+    async getChat(chatId, actor): Promise<ChatDetail> {
+      counts.chats += 1;
+      await guard();
+      const entry = chatOf(chatId);
+      if (!entry || !entry.active.has(actor.id)) {
+        throw new NotFoundError('Chat', chatId);
+      }
+      const { orgId: _orgId, ...chat } = entry.chat;
+      return {
+        ...chat,
+        participants: [...entry.active].sort().map(profile),
+        request: chat.kind === 'direct' && chat.status === 'pending' && chat.createdBy !== actor.id,
+        lastReadMessageId: null,
+        unread: unread.get(`${actor.id}:${chatId}`) ?? 0,
+        subscription: null,
+        lastMessage: null,
+      };
+    },
+  };
+
   return {
     reads,
+    views,
     counts,
     control,
     messages,
@@ -274,6 +277,7 @@ function setup(options: { closeTimeoutMs?: number } = {}) {
   const hub = new ChatHub({
     pubsub: bus.pubsub,
     reads: w.reads,
+    views: w.views,
     logger,
     flushMs: 10,
     closeTimeoutMs: options.closeTimeoutMs ?? 2000,
@@ -341,7 +345,7 @@ describe('ChatHub', () => {
       {
         type: 'chat.updated',
         chatId: 'cht_3',
-        chat: await w.reads.chatFor('cht_3', communityScope(sarah)),
+        chat: await w.views.getChat('cht_3', sarah),
       },
     ]);
     expect(of(s, 'chat.updated')[0]).toMatchObject({
@@ -719,6 +723,26 @@ describe('ChatHub', () => {
     await hub.close();
   });
 
+  it('renders a message through the chat queries with each stream’s own actor', async () => {
+    const { w, bus, hub, open, change } = setup();
+    await hub.start();
+    const getMessage = vi.spyOn(w.views, 'getMessage');
+    w.addChat('cht_1', [sarah.id, james.id]);
+    w.message('msg_9', 'cht_1', james.id, 'Hola');
+    const s = open(sarah);
+    const j = open(james);
+    await until(() => of(s, 'unread').length === 1 && of(j, 'unread').length === 1);
+    bus.deliver(change({ event: SENT, chatId: 'cht_1', messageId: 'msg_9' }));
+    await until(
+      () => of(s, 'message.created').length === 1 && of(j, 'message.created').length === 1,
+    );
+    expect(
+      getMessage.mock.calls.map(([, actor]) => actor).sort((a, b) => a.id.localeCompare(b.id)),
+    ).toEqual([james, sarah].sort((a, b) => a.id.localeCompare(b.id)));
+    expect(getMessage.mock.calls.every(([messageId]) => messageId === 'msg_9')).toBe(true);
+    await hub.close();
+  });
+
   it('pushes each viewer the message as they read it, no deleted body and no other member’s state', async () => {
     const { w, bus, hub, open, change } = setup();
     await hub.start();
@@ -736,7 +760,7 @@ describe('ChatHub', () => {
     expect(of(s, 'message.created')[0]).toEqual({
       type: 'message.created',
       chatId: 'cht_1',
-      message: await w.reads.messageFor('msg_8', communityScope(sarah)),
+      message: await w.views.getMessage('msg_8', sarah),
     });
     expect(of(s, 'message.created')[0]).toMatchObject({
       message: { reactions: { '👍': 1 }, viewerReaction: '👍' },

@@ -1,5 +1,5 @@
 import type { MailerSources } from '@headless-lms/core/shared/mailer';
-import type { App } from '@headless-lms/core/types';
+import type { App, OrgUserStatus } from '@headless-lms/core/types';
 
 type MailerSourceReads = {
   organization: (orgId: string) => Promise<{
@@ -14,10 +14,11 @@ type MailerSourceReads = {
     firstName: string | null;
     lastName: string | null;
   } | null>;
-  orgUsers: (
+  orgUser: (
     orgId: string,
-    orgUserIds: string[],
-  ) => Promise<{ id: string; firstName: string | null; lastName: string | null }[]>;
+    orgUserId: string,
+  ) => Promise<{ id: string; userId: string; status: OrgUserStatus } | null>;
+  user: (userId: string) => Promise<{ firstName: string | null; lastName: string | null } | null>;
 };
 
 export function createMailerSources(reads: MailerSourceReads): MailerSources {
@@ -46,10 +47,16 @@ export function createMailerSources(reads: MailerSourceReads): MailerSources {
         : null;
     },
     orgUser: async (orgId, orgUserId) => {
-      const [person] = await reads.orgUsers(orgId, [orgUserId]);
-      return person
-        ? { id: person.id, firstName: person.firstName, lastName: person.lastName }
-        : null;
+      const orgUser = await reads.orgUser(orgId, orgUserId);
+      if (!orgUser) {
+        return null;
+      }
+      const person = orgUser.status === 'active' ? await reads.user(orgUser.userId) : null;
+      return {
+        id: orgUser.id,
+        firstName: person?.firstName ?? null,
+        lastName: person?.lastName ?? null,
+      };
     },
   };
 }

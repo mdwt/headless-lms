@@ -7,13 +7,22 @@ import {
   NOTIFICATION_TYPES,
   buildNotificationRegistries,
 } from '@headless-lms/core/automations';
-import { CommunityNotificationCategories } from '@headless-lms/core/content';
+import {
+  CommunityNotificationCategories,
+  contentQueryAccess,
+  type ContentQueries,
+} from '@headless-lms/core/content';
 import {
   actorWith,
   NotificationCatalog,
   OrgNotificationCategories,
+  organizationsQueryAccess,
+  type OrganizationsQueries,
 } from '@headless-lms/core/organizations';
 import type { Actor } from '@headless-lms/core/shared/actor';
+import { NotFoundError } from '@headless-lms/core/shared/errors';
+import { createNotificationCategoryLists } from '@headless-lms/core/shared/notification-categories';
+import { guardQueries } from '@headless-lms/core/shared/queries';
 import type { Container } from '../../app/container.js';
 import { registerAuth } from '../plugins/auth.js';
 import { errorHandler } from '../plugins/error-handler.js';
@@ -53,6 +62,29 @@ const registries = buildNotificationRegistries({
   push: null,
   channels: [],
 });
+
+const categoryLists = createNotificationCategoryLists(registries.types, registries.channels);
+const unread = async (): Promise<never> => {
+  throw new Error('not read by these routes');
+};
+const organizationsPort = {
+  getOrgNotificationCategories: async (scope) =>
+    categoryLists.inUse(
+      'org',
+      rows.get(`${scope.orgId}:organizations:${scope.orgId}`)?.notificationCategories ?? null,
+    ),
+} as Pick<OrganizationsQueries, 'getOrgNotificationCategories'>;
+const contentPort = {
+  getCommunityNotificationCategories: async (communityId, scope) => {
+    if (communityId !== 'cmy_1') {
+      throw new NotFoundError('Community', communityId);
+    }
+    return categoryLists.inUse(
+      'community',
+      rows.get(`${scope.orgId}:content:${communityId}`)?.notificationCategories ?? null,
+    );
+  },
+} as Pick<ContentQueries, 'getCommunityNotificationCategories'>;
 
 const container = {
   mcp: mcpEndpoints({
@@ -97,7 +129,17 @@ const container = {
       channels: registries.channels,
     }),
   },
-  queries: { organizations: {} },
+  queries: {
+    organizations: guardQueries(
+      { ...organizationsPort, getOrganization: unread } as unknown as OrganizationsQueries,
+      {
+        getOrgNotificationCategories: organizationsQueryAccess.getOrgNotificationCategories,
+      } as typeof organizationsQueryAccess,
+    ),
+    content: guardQueries(contentPort as unknown as ContentQueries, {
+      getCommunityNotificationCategories: contentQueryAccess.getCommunityNotificationCategories,
+    } as typeof contentQueryAccess),
+  },
 } as unknown as Container;
 
 let app: FastifyInstance;

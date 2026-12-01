@@ -33,18 +33,9 @@ export interface ReadyFile {
   size: number;
 }
 
-export interface FileLinkRequest {
-  assetId: string;
-  /** Download the file under this name instead of showing it. */
-  saveAs?: string;
-}
-
 export interface AssetFiles {
   /** Ready files of the org among these ids, with what a download shows of them. */
   readyFiles(orgId: string, assetIds: readonly string[]): Promise<Record<string, ReadyFile>>;
-  /** Signed storage links to the ready files of the org among these, keyed by asset id,
-   *  for a caller that has already checked access. */
-  fileLinks(orgId: string, files: readonly FileLinkRequest[]): Promise<Record<string, string>>;
   syncPublicImages(orgId: string, ownerId: string, assetIds: readonly string[]): Promise<void>;
 }
 

@@ -9,12 +9,14 @@ import {
   communityListItemSchema,
   dmSettingsDefaults,
   spaceListItemSchema,
+  notificationCategoryListInUseSchema,
 } from "@headless-lms/core/schemas";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import { genId } from "@headless-lms/core/shared/id";
 import type { CommunitiesQuery, CommunityListItem } from "@headless-lms/core/types";
 import { runMigrations } from "../../migrate.js";
 import { DrizzleContentQueries } from "../content.js";
+import { categoryLists, DEFAULT_CATEGORIES } from "../testing.js";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -220,6 +222,7 @@ describe.skipIf(!url)("community and space queries on Postgres", () => {
       roles: orgRoleSet(),
       fileUrls,
       links: { sign: async (key) => signed(key) },
+      categoryLists,
     });
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
@@ -644,6 +647,55 @@ describe.skipIf(!url)("community and space queries on Postgres", () => {
       expect(
         (await queries.getSpace(communities.cohort, spaces.secret, member(people.liam))).standing,
       ).toBe("invited");
+    });
+  });
+
+  describe("getCommunityNotificationCategories", () => {
+    it("returns the default list for a community without one and the stored list once saved", async () => {
+      const before = await queries.getCommunityNotificationCategories(communities.cohort, reader);
+      expect(notificationCategoryListInUseSchema.parse(before)).toEqual(before);
+      expect(before).toEqual({ categories: DEFAULT_CATEGORIES.community, source: "default" });
+
+      const stored = [
+        {
+          key: "replies",
+          covers: [{ type: "comment.created", reasons: ["post_author"] }],
+          channels: {
+            push: { default: true, locked: false },
+            inApp: { default: true, locked: false },
+          },
+          perSpace: false,
+        },
+      ];
+      await pool.query(
+        `insert into settings (org_id, namespace, scope_id, value) values ($1, 'content', $2, $3)
+         on conflict (org_id, namespace, scope_id) do update set value = settings.value || excluded.value`,
+        [org, communities.alumni, JSON.stringify({ notificationCategories: stored })],
+      );
+
+      expect(await queries.getCommunityNotificationCategories(communities.alumni, reader)).toEqual({
+        categories: [
+          {
+            key: "replies",
+            covers: [{ type: "comment.created", reasons: ["post_author"] }],
+            channels: { inApp: { default: true, locked: false } },
+            perSpace: false,
+          },
+        ],
+        source: "stored",
+      });
+      expect(
+        (await queries.getCommunityNotificationCategories(communities.cohort, reader)).source,
+      ).toBe("default");
+    });
+
+    it("does not find a community of another organization or one that does not exist", async () => {
+      await expect(
+        queries.getCommunityNotificationCategories(foreign, reader),
+      ).rejects.toBeInstanceOf(NotFoundError);
+      await expect(
+        queries.getCommunityNotificationCategories(genId("community"), reader),
+      ).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 });

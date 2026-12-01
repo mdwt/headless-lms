@@ -1,7 +1,7 @@
 # Discussion — Domain Spec
 
 Owns learner-generated discussion on content — the comments written against an
-activity, the replies, reactions and reports they attract, and the moderation
+activity, the replies, reactions and flags they attract, and the moderation
 state that decides who sees what. It owns what learners said; content owns what
 the author made.
 
@@ -9,7 +9,7 @@ the author made.
 
 - Owns the **comment**: its author, the activity it attaches to, what it replies
   to, its body, and its moderation state.
-- Owns **reactions** to comments and **reports** of comments.
+- Owns **reactions** to comments and **flags** on comments.
 - Reads the **discussion settings** on a course and the **comments state** on an
   activity. Content owns both as part of the course's definition and is the only
   writer; discussion applies them.
@@ -20,11 +20,11 @@ the author made.
 - References the activity its comments attach to (content), the org user who
   wrote each comment (organizations), and access to the content (entitlements).
   Does **not** own content, access, identity, or notification delivery.
-- Authors come through organizations. Discussion stores the org user and asks
-  organizations for the name, email and photo it shows, for comment and post
-  authors, the people who remove and report, the people mentioned, and chat
-  participants. An invited author shows only the email on the organization's
-  own invite.
+- Discussion stores the org user who wrote each comment, post and message.
+  Its queries join the name and photo of authors, of the people who remove and
+  flag, of the people mentioned and of chat participants, by the rule in
+  organizations' "People in an organization", so an invited author shows no
+  name or photo.
 - Owns a member's **follows and mutes** on posts, spaces and chats, the
   **mentions** in what members write, and the **digest ledger**.
 - Defines the timed work that publishes a scheduled post and that opens a
@@ -38,11 +38,13 @@ the author made.
 - **List comments** — return an activity's comments with their authors,
   reactions and moderation state, nested or flat according to settings.
 - **React** — add or remove a reaction to a comment.
-- **Report** — flag a comment for moderator attention, with an optional reason.
+- **Flag** — flag a comment for moderator attention, with an optional reason.
 - **Moderate** — approve a comment awaiting review, remove a published one,
-  restore a removed one, resolve a report.
-- **Work a queue** — list what awaits a moderator across a course or the org:
-  comments pending review, and comments carrying unresolved reports.
+  restore a removed one, resolve its flags.
+- **List the comments to moderate** — the comments on the courses and
+  communities a person moderates, in every status, filtered by status, by
+  whether they carry an open flag, and by course, community, activity or
+  author.
 - **Resolve settings** — read a course's discussion settings and an activity's
   comments state from content and resolve what the activity accepts and serves.
   Setting them is a content capability.
@@ -56,8 +58,9 @@ the author made.
   (unset unless removed), and when it was written and last revised.
 - **Reaction** — one person's reaction of one kind to one comment. No body. One
   per person, per comment, per kind.
-- **Report** — one person's flag against one comment: an optional reason and
-  whether it has been resolved. One per person, per comment.
+- **Flag** — one person's flag on one comment, with an optional reason. Once a
+  moderator resolves it, it records when, by whom, and whether the moderator
+  dismissed it or removed the comment. One per person, per comment.
 
 ### Settings discussion reads
 
@@ -91,7 +94,7 @@ otherwise. There is no deeper cascade.
 - **Hidden** — comments are not served. Existing comments are retained and
   reappear if it becomes visible.
 - **Locked** — comments are served read-only. Existing comments stay readable;
-  no comment, reply or reaction is accepted. Reports still are — a locked
+  no comment, reply or reaction is accepted. Flags still are — a locked
   activity can still contain something that needs a moderator.
 
 Comments state governs visibility of the activity's comments, never a comment's
@@ -141,40 +144,42 @@ Every comment is reviewed on its own. Approval attaches to the comment, not to
 its author, so a learner is reviewed on every comment for as long as the setting
 is on.
 
-### Reports
+### Flags
 
-A report never changes a comment's moderation state. Reports accumulate as
-evidence and are resolved by a moderator; the state changes only when a
-moderator or an automation changes it. Reporting has no effect the reporter can
-observe, and no automation is present unless one is configured.
+A flag never changes a comment's moderation state. Flags accumulate as evidence
+and a moderator resolves them; the state changes only when a moderator or an
+automation changes it. A moderator who removes a comment resolves its open flags
+as removed. Flagging has no effect the flagger can observe, and no automation is
+present unless one is configured.
 
-### Queue scope
+### Where comments to moderate are listed
 
-The pending and reported queues for course comments scope to a course. A
-comment on an activity records only the activity it attaches to; which course
-that activity sits in is content's fact and can change when a course is
-restructured, so it is resolved when the queue is read rather than copied onto
-every comment. A community's post and comment flags scope to the space. Message
-flags scope to the community.
+A moderator can narrow the comments to moderate to one course. A comment on an activity
+records only the activity it attaches to; which course that activity sits in is
+content's fact and can change when a course is restructured, so the list joins
+it when it is read rather than copying it onto every comment. A community's
+flags list holds the open flags on its posts, on comments on its posts and on
+its chat messages, and a moderator can narrow the flags on posts and their
+comments to one space.
 
 ## Boundaries
 
 1. **discussion → content** — discussion references the activity its comments
    attach to, or the post's space; content owns both. Content asks discussion
    only whether posts use a space's topics, before it removes them. Which course an activity sits in is content's fact — discussion
-   resolves it when scoping settings or a queue and never stores a copy. A post
+   resolves it when it resolves settings or lists comments and never stores a copy. A post
    stores the community id, because a space is not moved between communities.
    A course's discussion settings, an activity's comments state, a space's post
    defaults and a community's chat settings are content's too: content defines
    and writes them, discussion reads them to decide what it accepts and serves.
-   Removing an activity removes its comments, reactions and reports. Removing a
+   Removing an activity removes its comments, reactions and flags. Removing a
    space removes its posts.
 2. **discussion → organizations** — discussion references the person's org user
-   in the org on every comment, reaction and report, and asks organizations for
-   their permissions on the course or community. It names authors through
-   organizations, by the rule in "People in an organization", and never reads
-   identity. Organizations owns the org user, the roles and the permissions;
-   discussion stores none of them.
+   in the org on every comment, reaction and flag, and calls organizations for
+   their permissions on the course or community. Its queries join authors' names
+   and photos by the rule in "People in an organization", and its service never
+   reads identity. Organizations owns the org user, the roles and the
+   permissions; discussion stores none of them.
 3. **discussion → entitlements** — an activity's comments are gated by access to
    the content it attaches to. Entitlements resolves access; discussion serves
    and accepts nothing for content a person cannot open. Entitlements decides
@@ -183,19 +188,19 @@ flags scope to the community.
    what follows. Notifications are automations' system process: it reads
    authors, followers, thread participants, chat participants and mutes from
    discussion to decide who an event concerns. Auto-removal of a heavily
-   reported comment is a configured automation, not behaviour of this domain.
+   flagged comment is a configured automation, not behaviour of this domain.
 
 ## Events
 
-- `comment.created` — a comment was posted.
-- `comment.published` — a pending comment was approved.
-- `comment.reported` — a comment was flagged.
-- `comment.removed` — a comment's body stopped being served; names who removed
+- `discussion.comment.created` — a comment was posted.
+- `discussion.comment.published` — a pending comment was approved.
+- `discussion.comment.reported` — a comment was flagged.
+- `discussion.comment.removed` — a comment's body stopped being served; names who removed
   it, so an author's removal and a moderator's are distinguishable.
-- `comment.restored` — a removed comment is served again. It names the comment
+- `discussion.comment.restored` — a removed comment is served again. It names the comment
   and who restored it, and carries no mentions.
-- `comment.updated` — a comment was edited; names the people it newly mentions.
-- `comment.reaction.added` — a comment got its first reaction of a kind from a
+- `discussion.comment.updated` — a comment was edited; names the people it newly mentions.
+- `discussion.comment.reaction.added` — a comment got its first reaction of a kind from a
   person.
 
 Each names the comment, its author, and the activity or post it attaches to. A
@@ -226,17 +231,27 @@ Discussion also owns what members write inside a community.
   them and moderation work.
 - **Mention** — a person named in a post, comment or message, recorded when
   they are first mentioned there.
-- **Feed** — the space's published posts, or the posts from every space a
-  person can open. Pinned first, then newest.
+- **Posts list** — a community's posts in the spaces the reader can open.
+  Every reader sees the published posts and their own in every status, and a
+  holder of `communities:moderate` on the community also sees the pending and
+  removed ones. A reader can narrow the list to a space, a topic, an author,
+  their bookmarks or a status, and a moderator to the flagged posts. Pinned
+  posts come first, then the newest, unless the reader asks for another sort.
+- **Flags list** — a community's open flags on posts, on comments on posts and
+  on chat messages, each with who raised it and why, for a holder of
+  `communities:moderate` on the community.
 - **Chat** — a private thread in one community. Every chat table carries the
   community id: the chat, its participants, its messages, attachments,
   reactions, flags, and blocks. A DM is two people, at most one per community.
   A group chat is three or more and is created open. A message request is a
   direct chat awaiting acceptance. A mute is a subscription state on the chat,
   as on a post or space, with an optional end time.
-- **Block** — two people inside one community. It closes their direct chat
-  there and rejects their sends in that community, including in a group chat.
-  The other participants can still send. Another community is untouched.
+- **Block** — two people inside one community. While it stands, a message
+  from either of them to the other is refused there, in their direct chat and
+  in a group chat they share, and neither can start a chat with the other or
+  be added to a group chat the other is in. The chats they share keep their
+  status and their messages, and the other participants of a group chat can
+  still send. Another community is untouched.
 - **Read mark** — the latest message a participant has read in a chat. It only
   moves forward; marking an older message read changes nothing.
 - **Live chat** — a member following their chats in a community as they
@@ -258,43 +273,55 @@ post references it.
 
 Moderating a community needs `communities:moderate` on it: reviewing,
 approving, removing, restoring, pinning and locking posts and comments,
-deleting messages and reading reported attachments, locking chats, managing
-space members and join requests, and resolving reports. A person is team in a
+deleting messages and reading the attachments of flagged messages, locking
+chats, managing space members and join requests, and resolving flags. A person is team in a
 community when their role there, or their org role, is a team role; the
 community's DM settings say whom team and members may message.
 
-Events, in addition to the comment events: `post.created`, `post.updated`,
-`post.published`, `post.removed`, `post.reported`, `chat.created`,
-`chat.updated`, `chat.participant.added`, `message.sent`, `message.updated`,
-`message.deleted`, `message.reported`, `post.reaction.added`,
-`message.reaction.added`, `chat.read`, `message.reactions.changed`,
-`chat.muted` and `digest.due`. A publish names everyone a post or
+Events, in addition to the comment events: `discussion.post.created`, `discussion.post.updated`,
+`discussion.post.published`, `discussion.post.removed`, `discussion.post.reported`, `discussion.chat.created`,
+`discussion.chat.updated`, `discussion.chat.participant.added`, `discussion.message.sent`, `discussion.message.updated`,
+`discussion.message.deleted`, `discussion.message.reported`, `discussion.post.reaction.added`,
+`discussion.message.reaction.added`, `discussion.chat.read`, `discussion.message.reactions.changed`,
+`discussion.chat.muted` and `discussion.digest.due`. A publish names everyone a post or
 message mentions, an edit only the people it newly mentions, and a reaction
-event fires for a person's first reaction of a kind. `chat.read` fires when a
-participant's read mark moves forward, `message.reactions.changed` whenever a
-member's reaction on a message changes or is withdrawn, and `chat.muted` when
+event fires for a person's first reaction of a kind. `discussion.chat.read` fires when a
+participant's read mark moves forward, `discussion.message.reactions.changed` whenever a
+member's reaction on a message changes or is withdrawn, and `discussion.chat.muted` when
 a member mutes a chat or clears the mute. These three are a member's own state
-and have no public form: they are not automation triggers or webhook events. `digest.due` fires when a
+and have no public form: they are not automation triggers or webhook events. `discussion.digest.due` fires when a
 community's digest schedule comes round. A transition the row does not store,
 such as the status a post had before it published, is
 `metadata.previousStatus`. A comment on a post is created published, so of the
-publishing events it emits `comment.created` only.
+publishing events it emits `discussion.comment.created` only.
+
+## Tables
+
+Discussion writes these tables:
+
+- `comments`, `comment_reactions` and `comment_flags` — comments on activities and posts, their reactions and their flags.
+- `posts`, `post_reactions`, `post_bookmarks` and `post_flags` — posts and members' reactions, bookmarks and flags on them.
+- `chats`, `chat_users`, `messages`, `message_attachments`, `message_reactions` and `message_flags` — chats, their participants and read marks, and their messages with attachments, reactions and flags.
+- `blocked_users` — blocks between two people in a community.
+- `subscriptions` — follows and mutes on posts, spaces and chats.
+- `mentions` — the people named in posts, comments and messages.
+- `digest_runs` — the digest ledger.
 
 ## How comments accrue
 
 A worked example for context. Discussion is enabled on a course with review off.
 
 A student opens a video and asks a question. Access is resolved first — they
-hold an active grant — and the comment is created published; `comment.created`
+hold an active grant — and the comment is created published; `discussion.comment.created`
 is emitted. James, Instructor on the course, replies. He is team on the
 course, so his reply carries the badge "Instructor", or the org's name for the
 role, whenever the comments are read. Another student reacts to it; reacting
 the same way again changes nothing.
 
 A third student posts something abusive and two replies land beneath it. Two
-students report it. The comment stays published — reports do not change state —
-and appears in the course's queue with two unresolved reports. James holds
-`courses:moderate` on the course, so he removes it and resolves both. Because it has replies, a placeholder is served in
+students flag it. The comment stays published — flags do not change state —
+and appears among the comments James moderates with two open flags. James holds
+`courses:moderate` on the course, so he removes it, which resolves both flags. Because it has replies, a placeholder is served in
 its position naming a moderator as remover, and the replies below it read in
 order. A student elsewhere removes their own comment; it has no replies, so it
 is not served at all.
@@ -303,7 +330,7 @@ Review is then turned on for the course. The existing comments are unchanged.
 The next learner's question is created pending: they see it marked as awaiting
 review, nobody else does, and nobody can reply to it. James's next comment is
 created published, because he holds `courses:moderate` there. He approves the
-question from the course queue and `comment.published` is emitted. The same learner's next question is
+question from the comments he moderates and `discussion.comment.published` is emitted. The same learner's next question is
 pending again.
 
 When the cohort closes, the introduction lesson's comments are set to hidden

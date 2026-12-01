@@ -21,7 +21,7 @@ implements these ports.
 Adapters implement the outbound ports: Postgres for persistence, Better Auth for identity, S3-compatible storage for files, Resend for email, Hatchet for durable workflows, Postgres `LISTEN/NOTIFY` for delivery to every API instance.
 Because the core only knows the port interfaces, any adapter can be replaced without touching business logic.
 
-The inbound entry point is the HTTP layer. It calls into the core's services and owns no business logic and no permission checks of its own.
+The inbound entry point is the HTTP layer. A change calls one context's service and a read calls one query; the HTTP layer owns no business logic and no permission checks of its own.
 
 ## Bounded contexts
 
@@ -37,7 +37,7 @@ The core is split into nine self-contained contexts. Each exposes one public sur
 | **assets**        | The org media library; public images (profile photos, published thumbnails and covers) at public URLs, every other file by a signed storage URL in the read that returns it |
 | **integrations**  | Which third-party integrations an org has connected                                                                                                                         |
 | **automations**   | Workflows and webhooks that react to domain events                                                                                                                          |
-| **discussion**    | Learner comments on activities — their replies, reactions, reports, and moderation state                                                                                    |
+| **discussion**    | Comments on activities, and the posts and chats members write in a community, with their replies, reactions, flags and moderation state                                     |
 
 Contexts communicate two ways: **synchronously**, by calling another context's public service directly, and **decoupled**, through an event bus — domain events fan out to automations and integrations.
 
@@ -53,11 +53,13 @@ Everyone in an organization is an **org user**, learners and team alike. What a 
 
 A **role** is a named set of permissions. It is given on the whole organization, where it covers everything, or on one course, download or community, where it covers that item. A person's permissions on an item are their organization role's plus the role given to them there. The product ships Owner, Admin, Instructor, Moderator and Member; an organization can rename them, and change them or add its own through the API. A deployment can replace the set.
 
-Every check is a permission check at the top of the core service method that owns the action. Routes and MCP tools carry none, so the REST API, an MCP tool and a background job that reach the same method get the same answer. An API key carries a role and a connected app carries permissions as scopes, and each call is limited to what their creator holds at that moment. See [Permissions](/docs/mcp/permissions) for the list.
+Every check is a permission check in the core: at the top of the service method that owns a change, and in the access rule of each query. Routes and MCP tools carry none, so the REST API, an MCP tool and a background job that reach the same method or query get the same answer. An API key carries a role and a connected app carries permissions as scopes, and each call is limited to what their creator holds at that moment. See [Permissions](/docs/mcp/permissions) for the list.
 
-## Reporting
+## Reads and reporting
 
-Cross-context reads live in a dedicated reporting layer alongside the contexts, not inside any of them. It composes each context's public service into views — the students list, the dashboard overview — and owns no data and no rules. It exists because a domain context depends on nothing outward, whereas reporting must read across many of them.
+A write stays inside the context that owns the data. A read is a query, which may join any context's tables in one SQL statement, so a list of comments comes back with each author's name and photo. A query never writes and never reads the auth provider's tables or stored credentials. Each context owns the queries for its own resources: a course's learners are entitlements', and a person's progress is progress's.
+
+Reporting holds the two reads that belong to no single context: the organization's overview and a community's analytics. It owns no data and no rules.
 
 ## Plugins and automations
 

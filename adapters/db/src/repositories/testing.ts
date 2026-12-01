@@ -42,7 +42,6 @@ export function organizationsOn(
       contentTypeOf: (orgId, contentId) => content.contentTypeOf(orgId, contentId),
     }),
     images: { syncPublicImages: async () => {} },
-    fileUrls,
     uow: new DrizzleUnitOfWork(db, (tx) => ({
       organizations: new DrizzleOrganizationsRepository(tx),
       outbox: new DrizzleOutboxAppender(tx),
