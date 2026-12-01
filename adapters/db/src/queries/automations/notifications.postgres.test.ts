@@ -633,6 +633,23 @@ describe.skipIf(!url)("notification queries on Postgres", () => {
     expect(await lessonComment()).toMatchObject({ title: "Rolling your Rs" });
   });
 
+  it("titles a bundle only for a grant to the bundle itself, not to an item in it", async () => {
+    const grantId = genId("entitlement");
+    await pool.query(
+      `insert into entitlements (org_id, id, org_user_id, content_id, status, source)
+       values ($1, $2, $3, $4, 'active', 'manual')`,
+      [org, grantId, people.sarah.id, items.workbook],
+    );
+    try {
+      const rows = await sarahs();
+      expect(rows.download!.subject).toMatchObject({ title: "Verb workbook" });
+      expect(rows.lockedBundle!.subject).toBeNull();
+      expect(rows.starter!.subject).toMatchObject({ title: "Starter pack" });
+    } finally {
+      await pool.query("delete from entitlements where org_id = $1 and id = $2", [org, grantId]);
+    }
+  });
+
   it("titles what the caller reads or moderates without a grant", async () => {
     const asReader = await queries.listNotifications(page(), {
       ...asOliver,

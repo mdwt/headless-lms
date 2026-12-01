@@ -22,6 +22,7 @@ import type {
 } from "@headless-lms/core/types";
 import {
   communityMemberWith,
+  grantIsActive,
   holdsActiveGrant,
   opensSpaceWith,
   type CommunityStandingOf,
@@ -200,9 +201,11 @@ function itemOf(v: Viewer, type: SQL, id: SQL): SQL {
         and (
           ${scope.bundles ? sql`true` : sql`false`}
           or exists (
-            select 1 from bundle_items it_bundled
-            where it_bundled.org_id = it_bundle.org_id and it_bundled.bundle_id = it_bundle.id
-              and ${grantOpens(sql`it_bundled.content_id`)}
+            select 1 from entitlements it_bundle_grant
+            where it_bundle_grant.org_id = it_bundle.org_id
+              and it_bundle_grant.org_user_id = ${viewer}
+              and it_bundle_grant.bundle_id = it_bundle.id
+              and ${grantIsActive(sql`it_bundle_grant`)}
           )
         )
       union all
