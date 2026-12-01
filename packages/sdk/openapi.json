@@ -73696,7 +73696,7 @@
         "tags": [
           "Posts"
         ],
-        "description": "For anyone who can read the post (404 otherwise). Raises one flag per person on a post: it shows in the community's flag list and in the `flags` of the post for moderators, and emits `discussion.post.reported`. Flagging a post the caller already flagged returns that flag and emits nothing. Returns the flag.",
+        "description": "For anyone who can read the post (404 otherwise). Raises one flag per person on a post: it shows in the community's flag list and in the `flags` of the post for moderators, and emits `discussion.post.reported`. Flagging a post the caller already flagged changes nothing and emits nothing. Returns the post as `getPost` reads it afterwards; its `flags` is null for a caller who does not hold `communities:moderate` on the community.",
         "requestBody": {
           "required": true,
           "content": {
@@ -73730,7 +73730,7 @@
           }
         ],
         "responses": {
-          "201": {
+          "200": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -73745,39 +73745,384 @@
                       "type": "string",
                       "minLength": 1
                     },
-                    "postId": {
+                    "communityId": {
                       "type": "string",
                       "minLength": 1
+                    },
+                    "spaceId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "space": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The space the post is in."
                     },
                     "orgUserId": {
                       "type": "string",
                       "minLength": 1,
-                      "description": "The org user id of the person who raised the flag."
+                      "description": "The org user id of the author."
                     },
-                    "reason": {
-                      "type": "string",
-                      "description": "What the reporter wrote. Empty when they gave no reason."
+                    "author": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The org user id: the person in this organization."
+                        },
+                        "firstName": {
+                          "nullable": true,
+                          "description": "Null for an invited person and when not set.",
+                          "type": "string"
+                        },
+                        "lastName": {
+                          "nullable": true,
+                          "description": "Null for an invited person and when not set.",
+                          "type": "string"
+                        },
+                        "displayName": {
+                          "nullable": true,
+                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "type": "string"
+                        },
+                        "headline": {
+                          "nullable": true,
+                          "description": "The headline on their profile. Null for an invited person and when not set.",
+                          "type": "string"
+                        },
+                        "image": {
+                          "nullable": true,
+                          "description": "The same value as `imageUrl`.",
+                          "type": "string"
+                        },
+                        "imageAssetId": {
+                          "nullable": true,
+                          "description": "The asset of the profile photo the person set in this organization. Null without one.",
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "imageUrl": {
+                          "nullable": true,
+                          "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                          "type": "string"
+                        },
+                        "team": {
+                          "type": "boolean",
+                          "description": "Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role."
+                        },
+                        "roleName": {
+                          "nullable": true,
+                          "description": "The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "firstName",
+                        "lastName",
+                        "displayName",
+                        "headline",
+                        "image",
+                        "imageAssetId",
+                        "imageUrl",
+                        "team",
+                        "roleName"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo."
                     },
-                    "resolvedAt": {
+                    "topicId": {
                       "nullable": true,
-                      "description": "When a moderator closed the flag. Null while it is open.",
+                      "description": "One of the space's topics. Null when the post is under no topic.",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "body": {
+                      "type": "string",
+                      "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
+                    },
+                    "extra": {
+                      "$ref": "#/components/schemas/JsonValue"
+                    },
+                    "coverAssetId": {
+                      "nullable": true,
+                      "description": "The cover image. Null when the post has none.",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "coverUrl": {
+                      "nullable": true,
+                      "description": "A URL of the cover image: public while the post is published, a signed link that expires otherwise. Null when the post has no cover or the image is not ready.",
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "scheduled",
+                        "pending",
+                        "published",
+                        "removed"
+                      ],
+                      "description": "`draft`: kept by the author. `scheduled`: submitted at `scheduledAt`. `pending`: awaiting review by a moderator. `published`: in the feeds. `removed`: taken down by the author or a moderator."
+                    },
+                    "scheduledAt": {
+                      "nullable": true,
+                      "description": "When a scheduled post is submitted. Null in every other status.",
                       "type": "string",
                       "format": "date-time"
                     },
-                    "resolution": {
+                    "publishedAt": {
                       "nullable": true,
-                      "description": "`dismissed`: closed with the post left up. `removed`: closed because the post was removed. Null while the flag is open.",
+                      "description": "When the post was last published. Null until it is published.",
                       "type": "string",
-                      "enum": [
-                        "dismissed",
-                        "removed"
-                      ]
+                      "format": "date-time"
                     },
-                    "resolvedBy": {
+                    "removedBy": {
                       "nullable": true,
-                      "description": "The org user id of the moderator who closed the flag. Null while it is open.",
+                      "description": "The org user id of whoever removed the post. Null unless it is removed.",
                       "type": "string",
                       "minLength": 1
+                    },
+                    "pinned": {
+                      "type": "boolean",
+                      "description": "Pinned posts lead the `pinned` sort."
+                    },
+                    "commentsClosed": {
+                      "nullable": true,
+                      "description": "`true`: nobody can comment. `false`: comments are open. Null: the space's comments setting applies.",
+                      "type": "boolean"
+                    },
+                    "reactionsEnabled": {
+                      "nullable": true,
+                      "description": "`true` or `false` overrides the space's reactions setting for this post. Null: the space's setting applies.",
+                      "type": "boolean"
+                    },
+                    "assets": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string",
+                            "description": "A signed link that expires. An image, video, audio file or PDF opens in place; any other file downloads under `filename`."
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "image",
+                              "video",
+                              "audio",
+                              "document"
+                            ]
+                          },
+                          "filename": {
+                            "type": "string",
+                            "description": "The name the file was uploaded under."
+                          },
+                          "size": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "The size of the file in bytes."
+                          }
+                        },
+                        "required": [
+                          "url",
+                          "kind",
+                          "filename",
+                          "size"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The files the body shows, keyed by asset id, each with a signed link that expires. A file that is not ready is left out."
+                    },
+                    "reactions": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "description": "How many people reacted with each emoji."
+                    },
+                    "viewerReaction": {
+                      "nullable": true,
+                      "description": "The caller's own reaction. Null when they have not reacted.",
+                      "type": "string"
+                    },
+                    "commentCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "How many published comments the post has."
+                    },
+                    "subscription": {
+                      "nullable": true,
+                      "description": "The caller's follow or mute on the post. Null when they have neither, and once a mute has run out.",
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "following",
+                            "muted"
+                          ]
+                        },
+                        "mutedUntil": {
+                          "nullable": true,
+                          "description": "When a mute ends. Null for a mute without an end, and when following.",
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "mutedUntil"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "bookmarked": {
+                      "type": "boolean",
+                      "description": "Whether the caller bookmarked the post."
+                    },
+                    "mentions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "orgUserId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "orgUserId",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The people the title and body mention, each with the name to show for them."
+                    },
+                    "flags": {
+                      "nullable": true,
+                      "description": "The open flags on the post, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the post has no open flag.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The flag id."
+                          },
+                          "reporter": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "The org user id: the person in this organization."
+                              },
+                              "firstName": {
+                                "nullable": true,
+                                "description": "Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "lastName": {
+                                "nullable": true,
+                                "description": "Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "displayName": {
+                                "nullable": true,
+                                "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                "type": "string"
+                              },
+                              "headline": {
+                                "nullable": true,
+                                "description": "The headline on their profile. Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "image": {
+                                "nullable": true,
+                                "description": "The same value as `imageUrl`.",
+                                "type": "string"
+                              },
+                              "imageAssetId": {
+                                "nullable": true,
+                                "description": "The asset of the profile photo the person set in this organization. Null without one.",
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "imageUrl": {
+                                "nullable": true,
+                                "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                                "type": "string"
+                              },
+                              "team": {
+                                "type": "boolean",
+                                "description": "Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role."
+                              },
+                              "roleName": {
+                                "nullable": true,
+                                "description": "The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "firstName",
+                              "lastName",
+                              "displayName",
+                              "headline",
+                              "image",
+                              "imageAssetId",
+                              "imageUrl",
+                              "team",
+                              "roleName"
+                            ],
+                            "additionalProperties": false,
+                            "description": "The person who raised the flag, with the badge of their role where the flagged item is."
+                          },
+                          "reason": {
+                            "type": "string",
+                            "description": "What the person wrote when they raised it. Empty when they gave none."
+                          },
+                          "createdAt": {
+                            "description": "When the flag was raised.",
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "reporter",
+                          "reason",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
                     },
                     "createdAt": {
                       "type": "string",
@@ -73791,12 +74136,32 @@
                   "required": [
                     "orgId",
                     "id",
-                    "postId",
+                    "communityId",
+                    "spaceId",
+                    "space",
                     "orgUserId",
-                    "reason",
-                    "resolvedAt",
-                    "resolution",
-                    "resolvedBy",
+                    "author",
+                    "topicId",
+                    "title",
+                    "body",
+                    "extra",
+                    "coverAssetId",
+                    "coverUrl",
+                    "status",
+                    "scheduledAt",
+                    "publishedAt",
+                    "removedBy",
+                    "pinned",
+                    "commentsClosed",
+                    "reactionsEnabled",
+                    "assets",
+                    "reactions",
+                    "viewerReaction",
+                    "commentCount",
+                    "subscription",
+                    "bookmarked",
+                    "mentions",
+                    "flags",
                     "createdAt",
                     "updatedAt"
                   ],
@@ -73960,7 +74325,7 @@
         "tags": [
           "Posts"
         ],
-        "description": "Requires `communities:moderate` on the community of the post (403 otherwise), on a post the caller can read (404 otherwise). Closes every open flag on the post as `dismissed` and leaves the post up. Harmless when the post has no open flag.",
+        "description": "Requires `communities:moderate` on the community of the post (403 otherwise), on a post the caller can read (404 otherwise). Closes every open flag on the post as `dismissed` and leaves the post up. Harmless when the post has no open flag. Returns the post as `getPost` reads it afterwards. Its `flags` is empty.",
         "requestBody": {
           "required": true,
           "content": {
@@ -73995,11 +74360,443 @@
           }
         ],
         "responses": {
-          "204": {
+          "200": {
             "description": "Default Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "orgId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "communityId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "spaceId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "space": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The space the post is in."
+                    },
+                    "orgUserId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The org user id of the author."
+                    },
+                    "author": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The org user id: the person in this organization."
+                        },
+                        "firstName": {
+                          "nullable": true,
+                          "description": "Null for an invited person and when not set.",
+                          "type": "string"
+                        },
+                        "lastName": {
+                          "nullable": true,
+                          "description": "Null for an invited person and when not set.",
+                          "type": "string"
+                        },
+                        "displayName": {
+                          "nullable": true,
+                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "type": "string"
+                        },
+                        "headline": {
+                          "nullable": true,
+                          "description": "The headline on their profile. Null for an invited person and when not set.",
+                          "type": "string"
+                        },
+                        "image": {
+                          "nullable": true,
+                          "description": "The same value as `imageUrl`.",
+                          "type": "string"
+                        },
+                        "imageAssetId": {
+                          "nullable": true,
+                          "description": "The asset of the profile photo the person set in this organization. Null without one.",
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "imageUrl": {
+                          "nullable": true,
+                          "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                          "type": "string"
+                        },
+                        "team": {
+                          "type": "boolean",
+                          "description": "Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role."
+                        },
+                        "roleName": {
+                          "nullable": true,
+                          "description": "The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "firstName",
+                        "lastName",
+                        "displayName",
+                        "headline",
+                        "image",
+                        "imageAssetId",
+                        "imageUrl",
+                        "team",
+                        "roleName"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo."
+                    },
+                    "topicId": {
+                      "nullable": true,
+                      "description": "One of the space's topics. Null when the post is under no topic.",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "body": {
+                      "type": "string",
+                      "description": "The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people."
+                    },
+                    "extra": {
+                      "$ref": "#/components/schemas/JsonValue"
+                    },
+                    "coverAssetId": {
+                      "nullable": true,
+                      "description": "The cover image. Null when the post has none.",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "coverUrl": {
+                      "nullable": true,
+                      "description": "A URL of the cover image: public while the post is published, a signed link that expires otherwise. Null when the post has no cover or the image is not ready.",
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "scheduled",
+                        "pending",
+                        "published",
+                        "removed"
+                      ],
+                      "description": "`draft`: kept by the author. `scheduled`: submitted at `scheduledAt`. `pending`: awaiting review by a moderator. `published`: in the feeds. `removed`: taken down by the author or a moderator."
+                    },
+                    "scheduledAt": {
+                      "nullable": true,
+                      "description": "When a scheduled post is submitted. Null in every other status.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "publishedAt": {
+                      "nullable": true,
+                      "description": "When the post was last published. Null until it is published.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "removedBy": {
+                      "nullable": true,
+                      "description": "The org user id of whoever removed the post. Null unless it is removed.",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "pinned": {
+                      "type": "boolean",
+                      "description": "Pinned posts lead the `pinned` sort."
+                    },
+                    "commentsClosed": {
+                      "nullable": true,
+                      "description": "`true`: nobody can comment. `false`: comments are open. Null: the space's comments setting applies.",
+                      "type": "boolean"
+                    },
+                    "reactionsEnabled": {
+                      "nullable": true,
+                      "description": "`true` or `false` overrides the space's reactions setting for this post. Null: the space's setting applies.",
+                      "type": "boolean"
+                    },
+                    "assets": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string",
+                            "description": "A signed link that expires. An image, video, audio file or PDF opens in place; any other file downloads under `filename`."
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "image",
+                              "video",
+                              "audio",
+                              "document"
+                            ]
+                          },
+                          "filename": {
+                            "type": "string",
+                            "description": "The name the file was uploaded under."
+                          },
+                          "size": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "The size of the file in bytes."
+                          }
+                        },
+                        "required": [
+                          "url",
+                          "kind",
+                          "filename",
+                          "size"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The files the body shows, keyed by asset id, each with a signed link that expires. A file that is not ready is left out."
+                    },
+                    "reactions": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "description": "How many people reacted with each emoji."
+                    },
+                    "viewerReaction": {
+                      "nullable": true,
+                      "description": "The caller's own reaction. Null when they have not reacted.",
+                      "type": "string"
+                    },
+                    "commentCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "How many published comments the post has."
+                    },
+                    "subscription": {
+                      "nullable": true,
+                      "description": "The caller's follow or mute on the post. Null when they have neither, and once a mute has run out.",
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "following",
+                            "muted"
+                          ]
+                        },
+                        "mutedUntil": {
+                          "nullable": true,
+                          "description": "When a mute ends. Null for a mute without an end, and when following.",
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "mutedUntil"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "bookmarked": {
+                      "type": "boolean",
+                      "description": "Whether the caller bookmarked the post."
+                    },
+                    "mentions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "orgUserId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "orgUserId",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The people the title and body mention, each with the name to show for them."
+                    },
+                    "flags": {
+                      "nullable": true,
+                      "description": "The open flags on the post, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the post has no open flag.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The flag id."
+                          },
+                          "reporter": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "The org user id: the person in this organization."
+                              },
+                              "firstName": {
+                                "nullable": true,
+                                "description": "Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "lastName": {
+                                "nullable": true,
+                                "description": "Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "displayName": {
+                                "nullable": true,
+                                "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                "type": "string"
+                              },
+                              "headline": {
+                                "nullable": true,
+                                "description": "The headline on their profile. Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "image": {
+                                "nullable": true,
+                                "description": "The same value as `imageUrl`.",
+                                "type": "string"
+                              },
+                              "imageAssetId": {
+                                "nullable": true,
+                                "description": "The asset of the profile photo the person set in this organization. Null without one.",
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "imageUrl": {
+                                "nullable": true,
+                                "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                                "type": "string"
+                              },
+                              "team": {
+                                "type": "boolean",
+                                "description": "Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role."
+                              },
+                              "roleName": {
+                                "nullable": true,
+                                "description": "The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "firstName",
+                              "lastName",
+                              "displayName",
+                              "headline",
+                              "image",
+                              "imageAssetId",
+                              "imageUrl",
+                              "team",
+                              "roleName"
+                            ],
+                            "additionalProperties": false,
+                            "description": "The person who raised the flag, with the badge of their role where the flagged item is."
+                          },
+                          "reason": {
+                            "type": "string",
+                            "description": "What the person wrote when they raised it. Empty when they gave none."
+                          },
+                          "createdAt": {
+                            "description": "When the flag was raised.",
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "reporter",
+                          "reason",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "orgId",
+                    "id",
+                    "communityId",
+                    "spaceId",
+                    "space",
+                    "orgUserId",
+                    "author",
+                    "topicId",
+                    "title",
+                    "body",
+                    "extra",
+                    "coverAssetId",
+                    "coverUrl",
+                    "status",
+                    "scheduledAt",
+                    "publishedAt",
+                    "removedBy",
+                    "pinned",
+                    "commentsClosed",
+                    "reactionsEnabled",
+                    "assets",
+                    "reactions",
+                    "viewerReaction",
+                    "commentCount",
+                    "subscription",
+                    "bookmarked",
+                    "mentions",
+                    "flags",
+                    "createdAt",
+                    "updatedAt"
+                  ],
+                  "additionalProperties": false
+                }
               }
             }
           },
@@ -75903,6 +76700,106 @@
                                 "additionalProperties": false
                               },
                               "description": "The participants the body mentions, each with the name to show for their token, in the order they were first mentioned. Empty for a deleted message."
+                            },
+                            "flags": {
+                              "nullable": true,
+                              "description": "The open flags on the message, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the message has no open flag.",
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The flag id."
+                                  },
+                                  "reporter": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "description": "The org user id: the person in this organization."
+                                      },
+                                      "firstName": {
+                                        "nullable": true,
+                                        "description": "Null for an invited person and when not set.",
+                                        "type": "string"
+                                      },
+                                      "lastName": {
+                                        "nullable": true,
+                                        "description": "Null for an invited person and when not set.",
+                                        "type": "string"
+                                      },
+                                      "displayName": {
+                                        "nullable": true,
+                                        "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                        "type": "string"
+                                      },
+                                      "headline": {
+                                        "nullable": true,
+                                        "description": "The headline on their profile. Null for an invited person and when not set.",
+                                        "type": "string"
+                                      },
+                                      "image": {
+                                        "nullable": true,
+                                        "description": "The same value as `imageUrl`.",
+                                        "type": "string"
+                                      },
+                                      "imageAssetId": {
+                                        "nullable": true,
+                                        "description": "The asset of the profile photo the person set in this organization. Null without one.",
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "imageUrl": {
+                                        "nullable": true,
+                                        "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                                        "type": "string"
+                                      },
+                                      "team": {
+                                        "type": "boolean",
+                                        "description": "Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role."
+                                      },
+                                      "roleName": {
+                                        "nullable": true,
+                                        "description": "The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "firstName",
+                                      "lastName",
+                                      "displayName",
+                                      "headline",
+                                      "image",
+                                      "imageAssetId",
+                                      "imageUrl",
+                                      "team",
+                                      "roleName"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "The person who raised the flag, with the badge of their role where the flagged item is."
+                                  },
+                                  "reason": {
+                                    "type": "string",
+                                    "description": "What the person wrote when they raised it. Empty when they gave none."
+                                  },
+                                  "createdAt": {
+                                    "description": "When the flag was raised.",
+                                    "type": "string",
+                                    "format": "date-time"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "reporter",
+                                  "reason",
+                                  "createdAt"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
@@ -75921,7 +76818,8 @@
                             "attachments",
                             "reactions",
                             "viewerReaction",
-                            "mentions"
+                            "mentions",
+                            "flags"
                           ],
                           "additionalProperties": false
                         }
@@ -76132,6 +77030,106 @@
                                 "additionalProperties": false
                               },
                               "description": "The participants the body mentions, each with the name to show for their token, in the order they were first mentioned. Empty for a deleted message."
+                            },
+                            "flags": {
+                              "nullable": true,
+                              "description": "The open flags on the message, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the message has no open flag.",
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The flag id."
+                                  },
+                                  "reporter": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "description": "The org user id: the person in this organization."
+                                      },
+                                      "firstName": {
+                                        "nullable": true,
+                                        "description": "Null for an invited person and when not set.",
+                                        "type": "string"
+                                      },
+                                      "lastName": {
+                                        "nullable": true,
+                                        "description": "Null for an invited person and when not set.",
+                                        "type": "string"
+                                      },
+                                      "displayName": {
+                                        "nullable": true,
+                                        "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                        "type": "string"
+                                      },
+                                      "headline": {
+                                        "nullable": true,
+                                        "description": "The headline on their profile. Null for an invited person and when not set.",
+                                        "type": "string"
+                                      },
+                                      "image": {
+                                        "nullable": true,
+                                        "description": "The same value as `imageUrl`.",
+                                        "type": "string"
+                                      },
+                                      "imageAssetId": {
+                                        "nullable": true,
+                                        "description": "The asset of the profile photo the person set in this organization. Null without one.",
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "imageUrl": {
+                                        "nullable": true,
+                                        "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                                        "type": "string"
+                                      },
+                                      "team": {
+                                        "type": "boolean",
+                                        "description": "Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role."
+                                      },
+                                      "roleName": {
+                                        "nullable": true,
+                                        "description": "The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "firstName",
+                                      "lastName",
+                                      "displayName",
+                                      "headline",
+                                      "image",
+                                      "imageAssetId",
+                                      "imageUrl",
+                                      "team",
+                                      "roleName"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "The person who raised the flag, with the badge of their role where the flagged item is."
+                                  },
+                                  "reason": {
+                                    "type": "string",
+                                    "description": "What the person wrote when they raised it. Empty when they gave none."
+                                  },
+                                  "createdAt": {
+                                    "description": "When the flag was raised.",
+                                    "type": "string",
+                                    "format": "date-time"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "reporter",
+                                  "reason",
+                                  "createdAt"
+                                ],
+                                "additionalProperties": false
+                              }
                             }
                           },
                           "required": [
@@ -76150,7 +77148,8 @@
                             "attachments",
                             "reactions",
                             "viewerReaction",
-                            "mentions"
+                            "mentions",
+                            "flags"
                           ],
                           "additionalProperties": false
                         }
@@ -79991,6 +80990,106 @@
                               "additionalProperties": false
                             },
                             "description": "The participants the body mentions, each with the name to show for their token, in the order they were first mentioned. Empty for a deleted message."
+                          },
+                          "flags": {
+                            "nullable": true,
+                            "description": "The open flags on the message, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the message has no open flag.",
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "description": "The flag id."
+                                },
+                                "reporter": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "description": "The org user id: the person in this organization."
+                                    },
+                                    "firstName": {
+                                      "nullable": true,
+                                      "description": "Null for an invited person and when not set.",
+                                      "type": "string"
+                                    },
+                                    "lastName": {
+                                      "nullable": true,
+                                      "description": "Null for an invited person and when not set.",
+                                      "type": "string"
+                                    },
+                                    "displayName": {
+                                      "nullable": true,
+                                      "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                      "type": "string"
+                                    },
+                                    "headline": {
+                                      "nullable": true,
+                                      "description": "The headline on their profile. Null for an invited person and when not set.",
+                                      "type": "string"
+                                    },
+                                    "image": {
+                                      "nullable": true,
+                                      "description": "The same value as `imageUrl`.",
+                                      "type": "string"
+                                    },
+                                    "imageAssetId": {
+                                      "nullable": true,
+                                      "description": "The asset of the profile photo the person set in this organization. Null without one.",
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "imageUrl": {
+                                      "nullable": true,
+                                      "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                                      "type": "string"
+                                    },
+                                    "team": {
+                                      "type": "boolean",
+                                      "description": "Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role."
+                                    },
+                                    "roleName": {
+                                      "nullable": true,
+                                      "description": "The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "firstName",
+                                    "lastName",
+                                    "displayName",
+                                    "headline",
+                                    "image",
+                                    "imageAssetId",
+                                    "imageUrl",
+                                    "team",
+                                    "roleName"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "The person who raised the flag, with the badge of their role where the flagged item is."
+                                },
+                                "reason": {
+                                  "type": "string",
+                                  "description": "What the person wrote when they raised it. Empty when they gave none."
+                                },
+                                "createdAt": {
+                                  "description": "When the flag was raised.",
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "reporter",
+                                "reason",
+                                "createdAt"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -80009,7 +81108,8 @@
                           "attachments",
                           "reactions",
                           "viewerReaction",
-                          "mentions"
+                          "mentions",
+                          "flags"
                         ],
                         "additionalProperties": false
                       }
@@ -80440,6 +81540,106 @@
                         "additionalProperties": false
                       },
                       "description": "The participants the body mentions, each with the name to show for their token, in the order they were first mentioned. Empty for a deleted message."
+                    },
+                    "flags": {
+                      "nullable": true,
+                      "description": "The open flags on the message, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the message has no open flag.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The flag id."
+                          },
+                          "reporter": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "The org user id: the person in this organization."
+                              },
+                              "firstName": {
+                                "nullable": true,
+                                "description": "Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "lastName": {
+                                "nullable": true,
+                                "description": "Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "displayName": {
+                                "nullable": true,
+                                "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                "type": "string"
+                              },
+                              "headline": {
+                                "nullable": true,
+                                "description": "The headline on their profile. Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "image": {
+                                "nullable": true,
+                                "description": "The same value as `imageUrl`.",
+                                "type": "string"
+                              },
+                              "imageAssetId": {
+                                "nullable": true,
+                                "description": "The asset of the profile photo the person set in this organization. Null without one.",
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "imageUrl": {
+                                "nullable": true,
+                                "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                                "type": "string"
+                              },
+                              "team": {
+                                "type": "boolean",
+                                "description": "Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role."
+                              },
+                              "roleName": {
+                                "nullable": true,
+                                "description": "The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "firstName",
+                              "lastName",
+                              "displayName",
+                              "headline",
+                              "image",
+                              "imageAssetId",
+                              "imageUrl",
+                              "team",
+                              "roleName"
+                            ],
+                            "additionalProperties": false,
+                            "description": "The person who raised the flag, with the badge of their role where the flagged item is."
+                          },
+                          "reason": {
+                            "type": "string",
+                            "description": "What the person wrote when they raised it. Empty when they gave none."
+                          },
+                          "createdAt": {
+                            "description": "When the flag was raised.",
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "reporter",
+                          "reason",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
@@ -80458,7 +81658,8 @@
                     "attachments",
                     "reactions",
                     "viewerReaction",
-                    "mentions"
+                    "mentions",
+                    "flags"
                   ],
                   "additionalProperties": false
                 }
@@ -81639,6 +82840,106 @@
                         "additionalProperties": false
                       },
                       "description": "The participants the body mentions, each with the name to show for their token, in the order they were first mentioned. Empty for a deleted message."
+                    },
+                    "flags": {
+                      "nullable": true,
+                      "description": "The open flags on the message, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the message has no open flag.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The flag id."
+                          },
+                          "reporter": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "The org user id: the person in this organization."
+                              },
+                              "firstName": {
+                                "nullable": true,
+                                "description": "Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "lastName": {
+                                "nullable": true,
+                                "description": "Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "displayName": {
+                                "nullable": true,
+                                "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                "type": "string"
+                              },
+                              "headline": {
+                                "nullable": true,
+                                "description": "The headline on their profile. Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "image": {
+                                "nullable": true,
+                                "description": "The same value as `imageUrl`.",
+                                "type": "string"
+                              },
+                              "imageAssetId": {
+                                "nullable": true,
+                                "description": "The asset of the profile photo the person set in this organization. Null without one.",
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "imageUrl": {
+                                "nullable": true,
+                                "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                                "type": "string"
+                              },
+                              "team": {
+                                "type": "boolean",
+                                "description": "Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role."
+                              },
+                              "roleName": {
+                                "nullable": true,
+                                "description": "The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "firstName",
+                              "lastName",
+                              "displayName",
+                              "headline",
+                              "image",
+                              "imageAssetId",
+                              "imageUrl",
+                              "team",
+                              "roleName"
+                            ],
+                            "additionalProperties": false,
+                            "description": "The person who raised the flag, with the badge of their role where the flagged item is."
+                          },
+                          "reason": {
+                            "type": "string",
+                            "description": "What the person wrote when they raised it. Empty when they gave none."
+                          },
+                          "createdAt": {
+                            "description": "When the flag was raised.",
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "reporter",
+                          "reason",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
@@ -81657,7 +82958,8 @@
                     "attachments",
                     "reactions",
                     "viewerReaction",
-                    "mentions"
+                    "mentions",
+                    "flags"
                   ],
                   "additionalProperties": false
                 }
@@ -82044,6 +83346,106 @@
                         "additionalProperties": false
                       },
                       "description": "The participants the body mentions, each with the name to show for their token, in the order they were first mentioned. Empty for a deleted message."
+                    },
+                    "flags": {
+                      "nullable": true,
+                      "description": "The open flags on the message, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the message has no open flag.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The flag id."
+                          },
+                          "reporter": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "The org user id: the person in this organization."
+                              },
+                              "firstName": {
+                                "nullable": true,
+                                "description": "Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "lastName": {
+                                "nullable": true,
+                                "description": "Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "displayName": {
+                                "nullable": true,
+                                "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                "type": "string"
+                              },
+                              "headline": {
+                                "nullable": true,
+                                "description": "The headline on their profile. Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "image": {
+                                "nullable": true,
+                                "description": "The same value as `imageUrl`.",
+                                "type": "string"
+                              },
+                              "imageAssetId": {
+                                "nullable": true,
+                                "description": "The asset of the profile photo the person set in this organization. Null without one.",
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "imageUrl": {
+                                "nullable": true,
+                                "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                                "type": "string"
+                              },
+                              "team": {
+                                "type": "boolean",
+                                "description": "Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role."
+                              },
+                              "roleName": {
+                                "nullable": true,
+                                "description": "The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "firstName",
+                              "lastName",
+                              "displayName",
+                              "headline",
+                              "image",
+                              "imageAssetId",
+                              "imageUrl",
+                              "team",
+                              "roleName"
+                            ],
+                            "additionalProperties": false,
+                            "description": "The person who raised the flag, with the badge of their role where the flagged item is."
+                          },
+                          "reason": {
+                            "type": "string",
+                            "description": "What the person wrote when they raised it. Empty when they gave none."
+                          },
+                          "createdAt": {
+                            "description": "When the flag was raised.",
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "reporter",
+                          "reason",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
@@ -82062,7 +83464,8 @@
                     "attachments",
                     "reactions",
                     "viewerReaction",
-                    "mentions"
+                    "mentions",
+                    "flags"
                   ],
                   "additionalProperties": false
                 }
@@ -82663,7 +84066,7 @@
         "tags": [
           "Chats"
         ],
-        "description": "For a person who is in the chat now and is a member of its community. Records your flag on the message with its reason and emits `discussion.message.reported`. Each person has one flag per message: flagging it again returns the flag you already made, open or resolved, unchanged, and emits nothing. Returns the flag. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community. 404 when the message does not exist.",
+        "description": "For a person who is in the chat now and is a member of its community. Records your flag on the message with its reason and emits `discussion.message.reported`. Each person has one flag per message: flagging it again changes nothing and emits nothing. Returns the message as `getMessage` reads it afterwards; its `flags` is null for a caller who does not hold `communities:moderate` on the community. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community. 404 when the message does not exist.",
         "requestBody": {
           "required": true,
           "content": {
@@ -82697,76 +84100,316 @@
           }
         ],
         "responses": {
-          "201": {
+          "200": {
             "description": "Default Response",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "orgId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
                     "id": {
                       "type": "string",
                       "minLength": 1
                     },
                     "communityId": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The community the chat is in."
                     },
-                    "messageId": {
+                    "chatId": {
                       "type": "string",
                       "minLength": 1
                     },
                     "orgUserId": {
                       "type": "string",
+                      "minLength": 1,
+                      "description": "The org user id of the sender."
+                    },
+                    "body": {
+                      "type": "string",
+                      "description": "The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message, unless the caller holds `communities:moderate` on the community."
+                    },
+                    "replyToId": {
+                      "nullable": true,
+                      "description": "The message in the same chat this one answers. Null when it answers none.",
+                      "type": "string",
                       "minLength": 1
                     },
-                    "reason": {
-                      "type": "string"
-                    },
-                    "resolvedAt": {
+                    "clientId": {
                       "nullable": true,
+                      "description": "The id the sender gave the send, to recognize a repeat. Null when none was given.",
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "editedAt": {
+                      "nullable": true,
+                      "description": "When the sender last edited it. Null when never.",
                       "type": "string",
                       "format": "date-time"
                     },
-                    "resolution": {
+                    "deletedAt": {
                       "nullable": true,
+                      "description": "When it was deleted. Null for a message that is up.",
                       "type": "string",
-                      "enum": [
-                        "dismissed",
-                        "deleted",
-                        "locked"
-                      ]
-                    },
-                    "resolvedBy": {
-                      "nullable": true,
-                      "type": "string",
-                      "minLength": 1
+                      "format": "date-time"
                     },
                     "createdAt": {
+                      "description": "When it was sent.",
                       "type": "string",
                       "format": "date-time"
                     },
                     "updatedAt": {
+                      "description": "When it last changed: sent, edited or deleted.",
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "sender": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The org user id: the person in this organization."
+                        },
+                        "firstName": {
+                          "nullable": true,
+                          "description": "Null for an invited person and when not set.",
+                          "type": "string"
+                        },
+                        "lastName": {
+                          "nullable": true,
+                          "description": "Null for an invited person and when not set.",
+                          "type": "string"
+                        },
+                        "displayName": {
+                          "nullable": true,
+                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "type": "string"
+                        },
+                        "headline": {
+                          "nullable": true,
+                          "description": "The headline on their profile. Null for an invited person and when not set.",
+                          "type": "string"
+                        },
+                        "image": {
+                          "nullable": true,
+                          "description": "The same value as `imageUrl`.",
+                          "type": "string"
+                        },
+                        "imageAssetId": {
+                          "nullable": true,
+                          "description": "The asset of the profile photo the person set in this organization. Null without one.",
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "imageUrl": {
+                          "nullable": true,
+                          "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                          "type": "string"
+                        },
+                        "team": {
+                          "type": "boolean",
+                          "description": "Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role."
+                        },
+                        "roleName": {
+                          "nullable": true,
+                          "description": "The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "firstName",
+                        "lastName",
+                        "displayName",
+                        "headline",
+                        "image",
+                        "imageAssetId",
+                        "imageUrl",
+                        "team",
+                        "roleName"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The sender: name, profile photo and, when they are team in the community, the name of their role there."
+                    },
+                    "attachments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "assetId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The uploaded image."
+                          },
+                          "url": {
+                            "type": "string",
+                            "description": "A signed link to the file. It stops working after a while; read the message again for a new one."
+                          }
+                        },
+                        "required": [
+                          "assetId",
+                          "url"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The ready images attached to the message, in the order they were attached. Empty for a deleted message, unless the caller holds `communities:moderate` on the community."
+                    },
+                    "reactions": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "description": "How many people reacted with each emoji. An emoji nobody used is absent."
+                    },
+                    "viewerReaction": {
+                      "nullable": true,
+                      "description": "The caller's own reaction to the message. Null when they have none.",
+                      "type": "string"
+                    },
+                    "mentions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "orgUserId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "orgUserId",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The participants the body mentions, each with the name to show for their token, in the order they were first mentioned. Empty for a deleted message."
+                    },
+                    "flags": {
+                      "nullable": true,
+                      "description": "The open flags on the message, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the message has no open flag.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The flag id."
+                          },
+                          "reporter": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "The org user id: the person in this organization."
+                              },
+                              "firstName": {
+                                "nullable": true,
+                                "description": "Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "lastName": {
+                                "nullable": true,
+                                "description": "Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "displayName": {
+                                "nullable": true,
+                                "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                "type": "string"
+                              },
+                              "headline": {
+                                "nullable": true,
+                                "description": "The headline on their profile. Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "image": {
+                                "nullable": true,
+                                "description": "The same value as `imageUrl`.",
+                                "type": "string"
+                              },
+                              "imageAssetId": {
+                                "nullable": true,
+                                "description": "The asset of the profile photo the person set in this organization. Null without one.",
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "imageUrl": {
+                                "nullable": true,
+                                "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                                "type": "string"
+                              },
+                              "team": {
+                                "type": "boolean",
+                                "description": "Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role."
+                              },
+                              "roleName": {
+                                "nullable": true,
+                                "description": "The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "firstName",
+                              "lastName",
+                              "displayName",
+                              "headline",
+                              "image",
+                              "imageAssetId",
+                              "imageUrl",
+                              "team",
+                              "roleName"
+                            ],
+                            "additionalProperties": false,
+                            "description": "The person who raised the flag, with the badge of their role where the flagged item is."
+                          },
+                          "reason": {
+                            "type": "string",
+                            "description": "What the person wrote when they raised it. Empty when they gave none."
+                          },
+                          "createdAt": {
+                            "description": "When the flag was raised.",
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "reporter",
+                          "reason",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
-                    "orgId",
                     "id",
                     "communityId",
-                    "messageId",
+                    "chatId",
                     "orgUserId",
-                    "reason",
-                    "resolvedAt",
-                    "resolution",
-                    "resolvedBy",
+                    "body",
+                    "replyToId",
+                    "clientId",
+                    "editedAt",
+                    "deletedAt",
                     "createdAt",
-                    "updatedAt"
+                    "updatedAt",
+                    "sender",
+                    "attachments",
+                    "reactions",
+                    "viewerReaction",
+                    "mentions",
+                    "flags"
                   ],
                   "additionalProperties": false
                 }
@@ -82928,7 +84571,7 @@
         "tags": [
           "Chats"
         ],
-        "description": "Requires `communities:moderate` on the message's community and being a member of it; 403 otherwise. Resolves every open flag on the message as `dismissed` and leaves the message up. Emits no event. 400 when the body is invalid. 404 when the message does not exist.",
+        "description": "Requires `communities:moderate` on the message's community and being a member of it; 403 otherwise. Resolves every open flag on the message as `dismissed` and leaves the message up. Emits no event. Returns the message as `getMessage` reads it afterwards, which a moderator can read without being in the chat; its `flags` is empty. 400 when the body is invalid. 404 when the message does not exist.",
         "requestBody": {
           "required": true,
           "content": {
@@ -82963,11 +84606,319 @@
           }
         ],
         "responses": {
-          "204": {
+          "200": {
             "description": "Default Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "communityId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The community the chat is in."
+                    },
+                    "chatId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "orgUserId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The org user id of the sender."
+                    },
+                    "body": {
+                      "type": "string",
+                      "description": "The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message, unless the caller holds `communities:moderate` on the community."
+                    },
+                    "replyToId": {
+                      "nullable": true,
+                      "description": "The message in the same chat this one answers. Null when it answers none.",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "clientId": {
+                      "nullable": true,
+                      "description": "The id the sender gave the send, to recognize a repeat. Null when none was given.",
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "editedAt": {
+                      "nullable": true,
+                      "description": "When the sender last edited it. Null when never.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "deletedAt": {
+                      "nullable": true,
+                      "description": "When it was deleted. Null for a message that is up.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "createdAt": {
+                      "description": "When it was sent.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "description": "When it last changed: sent, edited or deleted.",
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "sender": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "The org user id: the person in this organization."
+                        },
+                        "firstName": {
+                          "nullable": true,
+                          "description": "Null for an invited person and when not set.",
+                          "type": "string"
+                        },
+                        "lastName": {
+                          "nullable": true,
+                          "description": "Null for an invited person and when not set.",
+                          "type": "string"
+                        },
+                        "displayName": {
+                          "nullable": true,
+                          "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                          "type": "string"
+                        },
+                        "headline": {
+                          "nullable": true,
+                          "description": "The headline on their profile. Null for an invited person and when not set.",
+                          "type": "string"
+                        },
+                        "image": {
+                          "nullable": true,
+                          "description": "The same value as `imageUrl`.",
+                          "type": "string"
+                        },
+                        "imageAssetId": {
+                          "nullable": true,
+                          "description": "The asset of the profile photo the person set in this organization. Null without one.",
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "imageUrl": {
+                          "nullable": true,
+                          "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                          "type": "string"
+                        },
+                        "team": {
+                          "type": "boolean",
+                          "description": "Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role."
+                        },
+                        "roleName": {
+                          "nullable": true,
+                          "description": "The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "firstName",
+                        "lastName",
+                        "displayName",
+                        "headline",
+                        "image",
+                        "imageAssetId",
+                        "imageUrl",
+                        "team",
+                        "roleName"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The sender: name, profile photo and, when they are team in the community, the name of their role there."
+                    },
+                    "attachments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "assetId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The uploaded image."
+                          },
+                          "url": {
+                            "type": "string",
+                            "description": "A signed link to the file. It stops working after a while; read the message again for a new one."
+                          }
+                        },
+                        "required": [
+                          "assetId",
+                          "url"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The ready images attached to the message, in the order they were attached. Empty for a deleted message, unless the caller holds `communities:moderate` on the community."
+                    },
+                    "reactions": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "description": "How many people reacted with each emoji. An emoji nobody used is absent."
+                    },
+                    "viewerReaction": {
+                      "nullable": true,
+                      "description": "The caller's own reaction to the message. Null when they have none.",
+                      "type": "string"
+                    },
+                    "mentions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "orgUserId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "orgUserId",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The participants the body mentions, each with the name to show for their token, in the order they were first mentioned. Empty for a deleted message."
+                    },
+                    "flags": {
+                      "nullable": true,
+                      "description": "The open flags on the message, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the message has no open flag.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The flag id."
+                          },
+                          "reporter": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "The org user id: the person in this organization."
+                              },
+                              "firstName": {
+                                "nullable": true,
+                                "description": "Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "lastName": {
+                                "nullable": true,
+                                "description": "Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "displayName": {
+                                "nullable": true,
+                                "description": "The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.",
+                                "type": "string"
+                              },
+                              "headline": {
+                                "nullable": true,
+                                "description": "The headline on their profile. Null for an invited person and when not set.",
+                                "type": "string"
+                              },
+                              "image": {
+                                "nullable": true,
+                                "description": "The same value as `imageUrl`.",
+                                "type": "string"
+                              },
+                              "imageAssetId": {
+                                "nullable": true,
+                                "description": "The asset of the profile photo the person set in this organization. Null without one.",
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "imageUrl": {
+                                "nullable": true,
+                                "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
+                                "type": "string"
+                              },
+                              "team": {
+                                "type": "boolean",
+                                "description": "Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role."
+                              },
+                              "roleName": {
+                                "nullable": true,
+                                "description": "The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "firstName",
+                              "lastName",
+                              "displayName",
+                              "headline",
+                              "image",
+                              "imageAssetId",
+                              "imageUrl",
+                              "team",
+                              "roleName"
+                            ],
+                            "additionalProperties": false,
+                            "description": "The person who raised the flag, with the badge of their role where the flagged item is."
+                          },
+                          "reason": {
+                            "type": "string",
+                            "description": "What the person wrote when they raised it. Empty when they gave none."
+                          },
+                          "createdAt": {
+                            "description": "When the flag was raised.",
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "reporter",
+                          "reason",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "communityId",
+                    "chatId",
+                    "orgUserId",
+                    "body",
+                    "replyToId",
+                    "clientId",
+                    "editedAt",
+                    "deletedAt",
+                    "createdAt",
+                    "updatedAt",
+                    "sender",
+                    "attachments",
+                    "reactions",
+                    "viewerReaction",
+                    "mentions",
+                    "flags"
+                  ],
+                  "additionalProperties": false
+                }
               }
             }
           },

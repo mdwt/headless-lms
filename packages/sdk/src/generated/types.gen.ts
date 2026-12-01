@@ -29239,30 +29239,230 @@ export type FlagPostResponses = {
   /**
    * Default Response
    */
-  201: {
+  200: {
     orgId: string;
     id: string;
-    postId: string;
+    communityId: string;
+    spaceId: string;
     /**
-     * The org user id of the person who raised the flag.
+     * The space the post is in.
+     */
+    space: {
+      id: string;
+      name: string;
+    };
+    /**
+     * The org user id of the author.
      */
     orgUserId: string;
     /**
-     * What the reporter wrote. Empty when they gave no reason.
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
      */
-    reason: string;
+    author: {
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    };
     /**
-     * When a moderator closed the flag. Null while it is open.
+     * One of the space's topics. Null when the post is under no topic.
      */
-    resolvedAt: string | null;
+    topicId: string | null;
+    title: string;
     /**
-     * `dismissed`: closed with the post left up. `removed`: closed because the post was removed. Null while the flag is open.
+     * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
      */
-    resolution: "dismissed" | "removed";
+    body: string;
+    extra: JsonValue;
     /**
-     * The org user id of the moderator who closed the flag. Null while it is open.
+     * The cover image. Null when the post has none.
      */
-    resolvedBy: string | null;
+    coverAssetId: string | null;
+    /**
+     * A URL of the cover image: public while the post is published, a signed link that expires otherwise. Null when the post has no cover or the image is not ready.
+     */
+    coverUrl: string | null;
+    /**
+     * `draft`: kept by the author. `scheduled`: submitted at `scheduledAt`. `pending`: awaiting review by a moderator. `published`: in the feeds. `removed`: taken down by the author or a moderator.
+     */
+    status: "draft" | "scheduled" | "pending" | "published" | "removed";
+    /**
+     * When a scheduled post is submitted. Null in every other status.
+     */
+    scheduledAt: string | null;
+    /**
+     * When the post was last published. Null until it is published.
+     */
+    publishedAt: string | null;
+    /**
+     * The org user id of whoever removed the post. Null unless it is removed.
+     */
+    removedBy: string | null;
+    /**
+     * Pinned posts lead the `pinned` sort.
+     */
+    pinned: boolean;
+    /**
+     * `true`: nobody can comment. `false`: comments are open. Null: the space's comments setting applies.
+     */
+    commentsClosed: boolean | null;
+    /**
+     * `true` or `false` overrides the space's reactions setting for this post. Null: the space's setting applies.
+     */
+    reactionsEnabled: boolean | null;
+    /**
+     * The files the body shows, keyed by asset id, each with a signed link that expires. A file that is not ready is left out.
+     */
+    assets: {
+      [key: string]: {
+        /**
+         * A signed link that expires. An image, video, audio file or PDF opens in place; any other file downloads under `filename`.
+         */
+        url: string;
+        kind: "image" | "video" | "audio" | "document";
+        /**
+         * The name the file was uploaded under.
+         */
+        filename: string;
+        /**
+         * The size of the file in bytes.
+         */
+        size: number;
+      };
+    };
+    /**
+     * How many people reacted with each emoji.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have not reacted.
+     */
+    viewerReaction: string | null;
+    /**
+     * How many published comments the post has.
+     */
+    commentCount: number;
+    /**
+     * The caller's follow or mute on the post. Null when they have neither, and once a mute has run out.
+     */
+    subscription: {
+      state: "following" | "muted";
+      /**
+       * When a mute ends. Null for a mute without an end, and when following.
+       */
+      mutedUntil: string | null;
+    } | null;
+    /**
+     * Whether the caller bookmarked the post.
+     */
+    bookmarked: boolean;
+    /**
+     * The people the title and body mention, each with the name to show for them.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the post, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the post has no open flag.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role where the flagged item is.
+       */
+      reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
+        id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
+        firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
+        lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
+        displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
+        headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
+        image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
+        imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
+        imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
+        team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
     createdAt: string;
     updatedAt: string;
   };
@@ -29340,8 +29540,236 @@ export type ResolvePostFlagsResponses = {
   /**
    * Default Response
    */
-  204: unknown;
+  200: {
+    orgId: string;
+    id: string;
+    communityId: string;
+    spaceId: string;
+    /**
+     * The space the post is in.
+     */
+    space: {
+      id: string;
+      name: string;
+    };
+    /**
+     * The org user id of the author.
+     */
+    orgUserId: string;
+    /**
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     */
+    author: {
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    };
+    /**
+     * One of the space's topics. Null when the post is under no topic.
+     */
+    topicId: string | null;
+    title: string;
+    /**
+     * The post's text, in the installation's body format. A mention reads `<@orgUserId>`; `mentions` names the people.
+     */
+    body: string;
+    extra: JsonValue;
+    /**
+     * The cover image. Null when the post has none.
+     */
+    coverAssetId: string | null;
+    /**
+     * A URL of the cover image: public while the post is published, a signed link that expires otherwise. Null when the post has no cover or the image is not ready.
+     */
+    coverUrl: string | null;
+    /**
+     * `draft`: kept by the author. `scheduled`: submitted at `scheduledAt`. `pending`: awaiting review by a moderator. `published`: in the feeds. `removed`: taken down by the author or a moderator.
+     */
+    status: "draft" | "scheduled" | "pending" | "published" | "removed";
+    /**
+     * When a scheduled post is submitted. Null in every other status.
+     */
+    scheduledAt: string | null;
+    /**
+     * When the post was last published. Null until it is published.
+     */
+    publishedAt: string | null;
+    /**
+     * The org user id of whoever removed the post. Null unless it is removed.
+     */
+    removedBy: string | null;
+    /**
+     * Pinned posts lead the `pinned` sort.
+     */
+    pinned: boolean;
+    /**
+     * `true`: nobody can comment. `false`: comments are open. Null: the space's comments setting applies.
+     */
+    commentsClosed: boolean | null;
+    /**
+     * `true` or `false` overrides the space's reactions setting for this post. Null: the space's setting applies.
+     */
+    reactionsEnabled: boolean | null;
+    /**
+     * The files the body shows, keyed by asset id, each with a signed link that expires. A file that is not ready is left out.
+     */
+    assets: {
+      [key: string]: {
+        /**
+         * A signed link that expires. An image, video, audio file or PDF opens in place; any other file downloads under `filename`.
+         */
+        url: string;
+        kind: "image" | "video" | "audio" | "document";
+        /**
+         * The name the file was uploaded under.
+         */
+        filename: string;
+        /**
+         * The size of the file in bytes.
+         */
+        size: number;
+      };
+    };
+    /**
+     * How many people reacted with each emoji.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction. Null when they have not reacted.
+     */
+    viewerReaction: string | null;
+    /**
+     * How many published comments the post has.
+     */
+    commentCount: number;
+    /**
+     * The caller's follow or mute on the post. Null when they have neither, and once a mute has run out.
+     */
+    subscription: {
+      state: "following" | "muted";
+      /**
+       * When a mute ends. Null for a mute without an end, and when following.
+       */
+      mutedUntil: string | null;
+    } | null;
+    /**
+     * Whether the caller bookmarked the post.
+     */
+    bookmarked: boolean;
+    /**
+     * The people the title and body mention, each with the name to show for them.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the post, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the post has no open flag.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role where the flagged item is.
+       */
+      reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
+        id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
+        firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
+        lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
+        displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
+        headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
+        image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
+        imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
+        imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
+        team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+    createdAt: string;
+    updatedAt: string;
+  };
 };
+
+export type ResolvePostFlagsResponse = ResolvePostFlagsResponses[keyof ResolvePostFlagsResponses];
 
 export type ListFlagsData = {
   body?: never;
@@ -30276,6 +30704,68 @@ export type StreamChatEventsResponses = {
             orgUserId: string;
             name: string;
           }>;
+          /**
+           * The open flags on the message, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the message has no open flag.
+           */
+          flags: Array<{
+            /**
+             * The flag id.
+             */
+            id: string;
+            /**
+             * The person who raised the flag, with the badge of their role where the flagged item is.
+             */
+            reporter: {
+              /**
+               * The org user id: the person in this organization.
+               */
+              id: string;
+              /**
+               * Null for an invited person and when not set.
+               */
+              firstName: string | null;
+              /**
+               * Null for an invited person and when not set.
+               */
+              lastName: string | null;
+              /**
+               * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+               */
+              displayName: string | null;
+              /**
+               * The headline on their profile. Null for an invited person and when not set.
+               */
+              headline: string | null;
+              /**
+               * The same value as `imageUrl`.
+               */
+              image: string | null;
+              /**
+               * The asset of the profile photo the person set in this organization. Null without one.
+               */
+              imageAssetId: string | null;
+              /**
+               * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+               */
+              imageUrl: string | null;
+              /**
+               * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+               */
+              team: boolean;
+              /**
+               * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+               */
+              roleName: string | null;
+            };
+            /**
+             * What the person wrote when they raised it. Empty when they gave none.
+             */
+            reason: string;
+            /**
+             * When the flag was raised.
+             */
+            createdAt: string;
+          }> | null;
         };
       }
     | {
@@ -30395,6 +30885,68 @@ export type StreamChatEventsResponses = {
             orgUserId: string;
             name: string;
           }>;
+          /**
+           * The open flags on the message, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the message has no open flag.
+           */
+          flags: Array<{
+            /**
+             * The flag id.
+             */
+            id: string;
+            /**
+             * The person who raised the flag, with the badge of their role where the flagged item is.
+             */
+            reporter: {
+              /**
+               * The org user id: the person in this organization.
+               */
+              id: string;
+              /**
+               * Null for an invited person and when not set.
+               */
+              firstName: string | null;
+              /**
+               * Null for an invited person and when not set.
+               */
+              lastName: string | null;
+              /**
+               * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+               */
+              displayName: string | null;
+              /**
+               * The headline on their profile. Null for an invited person and when not set.
+               */
+              headline: string | null;
+              /**
+               * The same value as `imageUrl`.
+               */
+              image: string | null;
+              /**
+               * The asset of the profile photo the person set in this organization. Null without one.
+               */
+              imageAssetId: string | null;
+              /**
+               * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+               */
+              imageUrl: string | null;
+              /**
+               * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+               */
+              team: boolean;
+              /**
+               * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+               */
+              roleName: string | null;
+            };
+            /**
+             * What the person wrote when they raised it. Empty when they gave none.
+             */
+            reason: string;
+            /**
+             * When the flag was raised.
+             */
+            createdAt: string;
+          }> | null;
         };
       }
     | {
@@ -32052,6 +32604,68 @@ export type ListMessagesResponses = {
         orgUserId: string;
         name: string;
       }>;
+      /**
+       * The open flags on the message, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the message has no open flag.
+       */
+      flags: Array<{
+        /**
+         * The flag id.
+         */
+        id: string;
+        /**
+         * The person who raised the flag, with the badge of their role where the flagged item is.
+         */
+        reporter: {
+          /**
+           * The org user id: the person in this organization.
+           */
+          id: string;
+          /**
+           * Null for an invited person and when not set.
+           */
+          firstName: string | null;
+          /**
+           * Null for an invited person and when not set.
+           */
+          lastName: string | null;
+          /**
+           * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+           */
+          displayName: string | null;
+          /**
+           * The headline on their profile. Null for an invited person and when not set.
+           */
+          headline: string | null;
+          /**
+           * The same value as `imageUrl`.
+           */
+          image: string | null;
+          /**
+           * The asset of the profile photo the person set in this organization. Null without one.
+           */
+          imageAssetId: string | null;
+          /**
+           * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+           */
+          imageUrl: string | null;
+          /**
+           * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+           */
+          team: boolean;
+          /**
+           * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+           */
+          roleName: string | null;
+        };
+        /**
+         * What the person wrote when they raised it. Empty when they gave none.
+         */
+        reason: string;
+        /**
+         * When the flag was raised.
+         */
+        createdAt: string;
+      }> | null;
     }>;
     total: number;
     page: number;
@@ -32262,6 +32876,68 @@ export type SendChatMessageResponses = {
       orgUserId: string;
       name: string;
     }>;
+    /**
+     * The open flags on the message, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the message has no open flag.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role where the flagged item is.
+       */
+      reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
+        id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
+        firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
+        lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
+        displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
+        headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
+        image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
+        imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
+        imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
+        team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
   };
 };
 
@@ -32741,6 +33417,68 @@ export type DeleteChatMessageResponses = {
       orgUserId: string;
       name: string;
     }>;
+    /**
+     * The open flags on the message, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the message has no open flag.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role where the flagged item is.
+       */
+      reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
+        id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
+        firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
+        lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
+        displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
+        headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
+        image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
+        imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
+        imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
+        team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
   };
 };
 
@@ -32936,6 +33674,68 @@ export type EditChatMessageResponses = {
       orgUserId: string;
       name: string;
     }>;
+    /**
+     * The open flags on the message, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the message has no open flag.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role where the flagged item is.
+       */
+      reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
+        id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
+        firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
+        lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
+        displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
+        headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
+        image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
+        imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
+        imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
+        team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
   };
 };
 
@@ -33175,18 +33975,182 @@ export type FlagMessageResponses = {
   /**
    * Default Response
    */
-  201: {
-    orgId: string;
+  200: {
     id: string;
+    /**
+     * The community the chat is in.
+     */
     communityId: string;
-    messageId: string;
+    chatId: string;
+    /**
+     * The org user id of the sender.
+     */
     orgUserId: string;
-    reason: string;
-    resolvedAt: string | null;
-    resolution: "dismissed" | "deleted" | "locked";
-    resolvedBy: string | null;
+    /**
+     * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
+     */
+    body: string;
+    /**
+     * The message in the same chat this one answers. Null when it answers none.
+     */
+    replyToId: string | null;
+    /**
+     * The id the sender gave the send, to recognize a repeat. Null when none was given.
+     */
+    clientId: string | null;
+    /**
+     * When the sender last edited it. Null when never.
+     */
+    editedAt: string | null;
+    /**
+     * When it was deleted. Null for a message that is up.
+     */
+    deletedAt: string | null;
+    /**
+     * When it was sent.
+     */
     createdAt: string;
+    /**
+     * When it last changed: sent, edited or deleted.
+     */
     updatedAt: string;
+    /**
+     * The sender: name, profile photo and, when they are team in the community, the name of their role there.
+     */
+    sender: {
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    };
+    /**
+     * The ready images attached to the message, in the order they were attached. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
+     */
+    attachments: Array<{
+      /**
+       * The uploaded image.
+       */
+      assetId: string;
+      /**
+       * A signed link to the file. It stops working after a while; read the message again for a new one.
+       */
+      url: string;
+    }>;
+    /**
+     * How many people reacted with each emoji. An emoji nobody used is absent.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction to the message. Null when they have none.
+     */
+    viewerReaction: string | null;
+    /**
+     * The participants the body mentions, each with the name to show for their token, in the order they were first mentioned. Empty for a deleted message.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the message, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the message has no open flag.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role where the flagged item is.
+       */
+      reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
+        id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
+        firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
+        lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
+        displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
+        headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
+        image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
+        imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
+        imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
+        team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
   };
 };
 
@@ -33262,8 +34226,187 @@ export type ResolveMessageFlagsResponses = {
   /**
    * Default Response
    */
-  204: unknown;
+  200: {
+    id: string;
+    /**
+     * The community the chat is in.
+     */
+    communityId: string;
+    chatId: string;
+    /**
+     * The org user id of the sender.
+     */
+    orgUserId: string;
+    /**
+     * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
+     */
+    body: string;
+    /**
+     * The message in the same chat this one answers. Null when it answers none.
+     */
+    replyToId: string | null;
+    /**
+     * The id the sender gave the send, to recognize a repeat. Null when none was given.
+     */
+    clientId: string | null;
+    /**
+     * When the sender last edited it. Null when never.
+     */
+    editedAt: string | null;
+    /**
+     * When it was deleted. Null for a message that is up.
+     */
+    deletedAt: string | null;
+    /**
+     * When it was sent.
+     */
+    createdAt: string;
+    /**
+     * When it last changed: sent, edited or deleted.
+     */
+    updatedAt: string;
+    /**
+     * The sender: name, profile photo and, when they are team in the community, the name of their role there.
+     */
+    sender: {
+      /**
+       * The org user id: the person in this organization.
+       */
+      id: string;
+      /**
+       * Null for an invited person and when not set.
+       */
+      firstName: string | null;
+      /**
+       * Null for an invited person and when not set.
+       */
+      lastName: string | null;
+      /**
+       * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+       */
+      displayName: string | null;
+      /**
+       * The headline on their profile. Null for an invited person and when not set.
+       */
+      headline: string | null;
+      /**
+       * The same value as `imageUrl`.
+       */
+      image: string | null;
+      /**
+       * The asset of the profile photo the person set in this organization. Null without one.
+       */
+      imageAssetId: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      imageUrl: string | null;
+      /**
+       * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+       */
+      team: boolean;
+      /**
+       * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+       */
+      roleName: string | null;
+    };
+    /**
+     * The ready images attached to the message, in the order they were attached. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
+     */
+    attachments: Array<{
+      /**
+       * The uploaded image.
+       */
+      assetId: string;
+      /**
+       * A signed link to the file. It stops working after a while; read the message again for a new one.
+       */
+      url: string;
+    }>;
+    /**
+     * How many people reacted with each emoji. An emoji nobody used is absent.
+     */
+    reactions: {
+      [key: string]: number;
+    };
+    /**
+     * The caller's own reaction to the message. Null when they have none.
+     */
+    viewerReaction: string | null;
+    /**
+     * The participants the body mentions, each with the name to show for their token, in the order they were first mentioned. Empty for a deleted message.
+     */
+    mentions: Array<{
+      orgUserId: string;
+      name: string;
+    }>;
+    /**
+     * The open flags on the message, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the message has no open flag.
+     */
+    flags: Array<{
+      /**
+       * The flag id.
+       */
+      id: string;
+      /**
+       * The person who raised the flag, with the badge of their role where the flagged item is.
+       */
+      reporter: {
+        /**
+         * The org user id: the person in this organization.
+         */
+        id: string;
+        /**
+         * Null for an invited person and when not set.
+         */
+        firstName: string | null;
+        /**
+         * Null for an invited person and when not set.
+         */
+        lastName: string | null;
+        /**
+         * The name to show: the display name the person set, else their first and last name. Null for an invited person and when neither is set.
+         */
+        displayName: string | null;
+        /**
+         * The headline on their profile. Null for an invited person and when not set.
+         */
+        headline: string | null;
+        /**
+         * The same value as `imageUrl`.
+         */
+        image: string | null;
+        /**
+         * The asset of the profile photo the person set in this organization. Null without one.
+         */
+        imageAssetId: string | null;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
+        imageUrl: string | null;
+        /**
+         * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
+         */
+        team: boolean;
+        /**
+         * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
+         */
+        roleName: string | null;
+      };
+      /**
+       * What the person wrote when they raised it. Empty when they gave none.
+       */
+      reason: string;
+      /**
+       * When the flag was raised.
+       */
+      createdAt: string;
+    }> | null;
+  };
 };
+
+export type ResolveMessageFlagsResponse =
+  ResolveMessageFlagsResponses[keyof ResolveMessageFlagsResponses];
 
 export type GetPlatformOrganizationData = {
   body?: never;

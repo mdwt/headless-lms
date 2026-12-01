@@ -7789,7 +7789,7 @@ export class Posts {
   /**
    * Flag a post for the moderators
    *
-   * For anyone who can read the post (404 otherwise). Raises one flag per person on a post: it shows in the community's flag list and in the `flags` of the post for moderators, and emits `discussion.post.reported`. Flagging a post the caller already flagged returns that flag and emits nothing. Returns the flag.
+   * For anyone who can read the post (404 otherwise). Raises one flag per person on a post: it shows in the community's flag list and in the `flags` of the post for moderators, and emits `discussion.post.reported`. Flagging a post the caller already flagged changes nothing and emits nothing. Returns the post as `getPost` reads it afterwards; its `flags` is null for a caller who does not hold `communities:moderate` on the community.
    */
   public static flagPost<ThrowOnError extends boolean = false>(
     parameters: {
@@ -7830,7 +7830,7 @@ export class Posts {
   /**
    * Dismiss the open flags on a post
    *
-   * Requires `communities:moderate` on the community of the post (403 otherwise), on a post the caller can read (404 otherwise). Closes every open flag on the post as `dismissed` and leaves the post up. Harmless when the post has no open flag.
+   * Requires `communities:moderate` on the community of the post (403 otherwise), on a post the caller can read (404 otherwise). Closes every open flag on the post as `dismissed` and leaves the post up. Harmless when the post has no open flag. Returns the post as `getPost` reads it afterwards. Its `flags` is empty.
    */
   public static resolvePostFlags<ThrowOnError extends boolean = false>(
     parameters: {
@@ -9947,7 +9947,7 @@ export class Chats {
   /**
    * Flag a message for the moderators
    *
-   * For a person who is in the chat now and is a member of its community. Records your flag on the message with its reason and emits `discussion.message.reported`. Each person has one flag per message: flagging it again returns the flag you already made, open or resolved, unchanged, and emits nothing. Returns the flag. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community. 404 when the message does not exist.
+   * For a person who is in the chat now and is a member of its community. Records your flag on the message with its reason and emits `discussion.message.reported`. Each person has one flag per message: flagging it again changes nothing and emits nothing. Returns the message as `getMessage` reads it afterwards; its `flags` is null for a caller who does not hold `communities:moderate` on the community. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community. 404 when the message does not exist.
    */
   public static flagMessage<ThrowOnError extends boolean = false>(
     parameters: {
@@ -9988,7 +9988,7 @@ export class Chats {
   /**
    * Dismiss the open flags on a message
    *
-   * Requires `communities:moderate` on the message's community and being a member of it; 403 otherwise. Resolves every open flag on the message as `dismissed` and leaves the message up. Emits no event. 400 when the body is invalid. 404 when the message does not exist.
+   * Requires `communities:moderate` on the message's community and being a member of it; 403 otherwise. Resolves every open flag on the message as `dismissed` and leaves the message up. Emits no event. Returns the message as `getMessage` reads it afterwards, which a moderator can read without being in the chat; its `flags` is empty. 400 when the body is invalid. 404 when the message does not exist.
    */
   public static resolveMessageFlags<ThrowOnError extends boolean = false>(
     parameters: {

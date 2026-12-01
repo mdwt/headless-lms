@@ -4056,7 +4056,7 @@
     {
       "name": "dismiss_post_flags",
       "title": "Dismiss post flags",
-      "description": "Close every open flag on a post and leave it up. Needs communities:moderate on its community.",
+      "description": "Close every open flag on a post and leave it up. Needs communities:moderate on its community. Returns the post as get_post reads it afterwards.",
       "group": "Community moderation",
       "kind": "write",
       "idempotent": true,
@@ -4113,7 +4113,7 @@
     {
       "name": "dismiss_message_flags",
       "title": "Dismiss message flags",
-      "description": "Resolve every open flag on a chat message as dismissed and leave the message up. Needs communities:moderate on the message's community. Returns nothing.",
+      "description": "Resolve every open flag on a chat message as dismissed and leave the message up. Needs communities:moderate on the message's community. Returns the message as the chats read it afterwards, with its open flags.",
       "group": "Community moderation",
       "kind": "write",
       "idempotent": true,
