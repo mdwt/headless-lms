@@ -68,7 +68,7 @@ Instructor on the org covers every course; on one course, that course. Moderator
 - **Owner** holds every permission. Exactly one person holds it, on the org only. It moves only by transfer. It can be renamed, never changed, given or deleted.
 - **Member** is the org role of everyone who wasn't given another. It holds no permissions: what a member opens is decided by their grants. It can be renamed, never changed, given on a content item, or deleted.
 - **A deployment's set** must include Owner and Member unchanged, use each key once, name only permissions in the list and levels that exist, and give every role at least one level and only permissions that fit its levels. The server refuses to start otherwise.
-- **An org's changes.** Renaming a role changes only its name; holders keep it, because assignments refer to the key. Changing a role's permissions, levels or team flag stores the org's version of that role, which applies from then on. Resetting returns it to the default set's version. An org can add roles of its own, each starting from a default role, and delete them while nobody holds them. Names are unique within an org, ignoring case.
+- **An org's changes.** Renaming a role changes only its name; holders keep it, because assignments refer to the key. Changing a role's permissions, levels or team flag stores the org's version of that role, which applies from then on. Resetting returns it to the default set's version. An org can add roles of its own, each starting from a default role, and delete them while nobody holds them. A person holds a role through an assignment on the org or a content item, or through a pending invite that carries it, and counts once however many of these they have; a level stays on a role while someone holds the role at that level, a pending invite counting at the org level. Names are unique within an org, ignoring case.
 - **A permission added in a later release** reaches every role the org hasn't changed with its default, and every changed role with the default of the role it started from, until the role is saved with an explicit choice.
 
 ## Effective permissions
@@ -152,7 +152,7 @@ Every invite creates the person and an `invited` org user at once, whatever the 
 
 Whether the invitation is emailed is the inviter's choice; suppressing delivery changes nothing about the records, only who carries the link. The email names the role by the org's name for it.
 
-Cancelling an invite deletes it, and deletes an `invited` org user who holds no grant and no role on a content item. Roles on content items are given after the person exists.
+Cancelling an invite deletes it, and deletes an `invited` org user who holds no grant and no role on a content item. An `invited` org user who holds one stays, with no invite: they join only on a new invite. A person's join time is when their org user became active. Roles on content items are given after the person exists.
 
 ## Worked example
 
