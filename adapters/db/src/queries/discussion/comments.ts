@@ -29,7 +29,7 @@ import { holdsActiveGrant } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { personBadge, personCtes, toDate, type PersonBadgeRecord } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
-import { toAuthor } from "./badge.js";
+import { toAuthor, toFlagView, type FlagRecord } from "./badge.js";
 import { postVisibleWith } from "./post-visible.js";
 import { reaches, standingOf } from "./standing.js";
 
@@ -37,13 +37,6 @@ export interface CommentsQueryPorts {
   roles: OrgRoleSet;
   fileUrls: Pick<FileUrls, "publicImage">;
 }
-
-type FlagRecord = {
-  id: string;
-  reason: string;
-  createdAt: string;
-  reporter: PersonBadgeRecord;
-};
 
 type CommentRecord = {
   id: string;
@@ -237,13 +230,7 @@ function toView(ports: CommentsQueryPorts, orgId: string, row: CommentRecord): C
     reactions: row.reactions,
     viewerReaction: row.viewer_reaction,
     mentions: row.mentions,
-    flags:
-      row.flags?.map((flag) => ({
-        id: flag.id,
-        reporter: toAuthor(orgId, flag.reporter, ports.fileUrls),
-        reason: flag.reason,
-        createdAt: toDate(flag.createdAt),
-      })) ?? null,
+    flags: row.flags?.map((flag) => toFlagView(orgId, flag, ports.fileUrls)) ?? null,
     createdAt: toDate(row.created_at),
     updatedAt: toDate(row.updated_at),
   };

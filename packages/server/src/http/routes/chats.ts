@@ -17,7 +17,6 @@ import {
   FlagReason,
   MarkRead,
   MessageDetail,
-  MessageFlag,
   MessageIdParam,
   MessagesPage,
   MessagesQuery,
@@ -457,15 +456,15 @@ export async function chatRoutes(app: FastifyInstance, container: Container): Pr
       operationId: 'flagMessage',
       tags,
       summary: 'Flag a message for the moderators',
-      description: `${PARTICIPANT} Records your flag on the message with its reason and emits \`discussion.message.reported\`. Each person has one flag per message: flagging it again returns the flag you already made, open or resolved, unchanged, and emits nothing. Returns the flag. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community. 404 when the message does not exist.`,
+      description: `${PARTICIPANT} Records your flag on the message with its reason and emits \`discussion.message.reported\`. Each person has one flag per message: flagging it again changes nothing and emits nothing. Returns the message as \`getMessage\` reads it afterwards; its \`flags\` is null for a caller who does not hold \`communities:moderate\` on the community. 400 when the body is invalid. 403 when you are not in the chat or not a member of its community. 404 when the message does not exist.`,
       params: MessageIdParam,
       body: FlagReason,
-      response: { 201: MessageFlag, ...refusals(400, 403, 404) },
+      response: { 200: MessageDetail, ...refusals(400, 403, 404) },
     },
-    handler: async (req, reply) => {
+    handler: async (req) => {
       const actor = await resolveActor(container, req);
-      const flag = await chats.flagMessage(req.params.messageId, req.body.reason, actor);
-      return reply.code(201).send(flag);
+      await chats.flagMessage(req.params.messageId, req.body.reason, actor);
+      return container.queries.chats.getMessage(req.params.messageId, actor);
     },
   });
 
@@ -477,15 +476,15 @@ export async function chatRoutes(app: FastifyInstance, container: Container): Pr
       operationId: 'resolveMessageFlags',
       tags,
       summary: 'Dismiss the open flags on a message',
-      description: `Requires \`communities:moderate\` on the message's community and being a member of it; 403 otherwise. Resolves every open flag on the message as \`dismissed\` and leaves the message up. Emits no event. 400 when the body is invalid. 404 when the message does not exist.`,
+      description: `Requires \`communities:moderate\` on the message's community and being a member of it; 403 otherwise. Resolves every open flag on the message as \`dismissed\` and leaves the message up. Emits no event. Returns the message as \`getMessage\` reads it afterwards, which a moderator can read without being in the chat; its \`flags\` is empty. 400 when the body is invalid. 404 when the message does not exist.`,
       params: MessageIdParam,
       body: ResolveMessageFlags,
-      response: { 204: z.void(), ...refusals(400, 403, 404) },
+      response: { 200: MessageDetail, ...refusals(400, 403, 404) },
     },
-    handler: async (req, reply) => {
+    handler: async (req) => {
       const actor = await resolveActor(container, req);
       await chats.resolveMessageFlags(req.params.messageId, req.body.resolution, actor);
-      return reply.code(204).send();
+      return container.queries.chats.getMessage(req.params.messageId, actor);
     },
   });
 }

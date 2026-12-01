@@ -131,6 +131,7 @@ function world() {
         reactions: reactions.get(messageId) ?? {},
         viewerReaction: own.get(`${viewer.viewerId}:${messageId}`) ?? null,
         mentions: [],
+        flags: null,
       };
     },
     async messageReactions(_orgId, messageId) {

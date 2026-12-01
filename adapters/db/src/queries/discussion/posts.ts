@@ -27,7 +27,7 @@ import { communityMemberWith } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { personBadge, textArray, toDate, type PersonBadgeRecord } from "../organizations/sql.js";
 import { pageBounds, type Counted, type PageRequest } from "../page.js";
-import { badgeJson, toAuthor } from "./badge.js";
+import { badgeJson, toAuthor, toFlagView, type FlagRecord } from "./badge.js";
 import { postVisibleWith } from "./post-visible.js";
 import { communityExists, standingOf } from "./standing.js";
 import { subscriptionIsActive } from "./subscription.js";
@@ -46,13 +46,6 @@ interface FileRecord {
   filename: string;
   contentType: string;
   size: number;
-}
-
-interface FlagRecord {
-  id: string;
-  reason: string;
-  createdAt: string;
-  reporter: PersonBadgeRecord;
 }
 
 type PostRecord = Counted & {
@@ -233,13 +226,7 @@ async function toPost(
       : null,
     bookmarked: row.bookmarked,
     mentions: row.mentions,
-    flags:
-      row.flags?.map((flag) => ({
-        id: flag.id,
-        reporter: toAuthor(orgId, flag.reporter, ports.fileUrls),
-        reason: flag.reason,
-        createdAt: toDate(flag.createdAt),
-      })) ?? null,
+    flags: row.flags?.map((flag) => toFlagView(orgId, flag, ports.fileUrls)) ?? null,
     createdAt: toDate(row.created_at),
     updatedAt: toDate(row.updated_at),
   };

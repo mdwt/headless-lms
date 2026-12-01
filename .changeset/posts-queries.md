@@ -19,6 +19,7 @@ Posts are one resource with one list, read through queries, and the open flags o
 - `createPost` is `POST /api/communities/:communityId/spaces/:spaceId/posts` (was under `/api/member`).
 - `approvePost`, `removePost`, `restorePost` and `resolvePostFlags` are `POST /api/posts/:postId/approve`, `/remove`, `/restore` and `/flags/resolve` (were `approveCommunityPost`, `removeCommunityPost`, `restoreCommunityPost` and `resolveCommunityPostFlags` under `/api/communities/:communityId/posts/:postId`). The path no longer names the community.
 - `setPostReaction` and `clearPostReaction` return the post, whose `reactions` and `viewerReaction` carry the new counts, in place of the counts alone.
+- `flagPost` returns the post with status 200, in place of the flag with 201, and `resolvePostFlags` returns the post with status 200, in place of a 204. For a moderator the post's `flags` shows the change at once. Flagging a post a second time changes nothing.
 
 **Removed**
 
@@ -31,7 +32,7 @@ Posts are one resource with one list, read through queries, and the open flags o
 **MCP tools**
 
 - Added `list_posts`, `get_post` and `list_flags`, with the filters and fields of the endpoints.
-- `approve_post`, `remove_post`, `restore_post` and `dismiss_post_flags` take `postId` and no `communityId`. The first three return the post as `get_post` reads it.
+- `approve_post`, `remove_post`, `restore_post` and `dismiss_post_flags` take `postId` and no `communityId`, and each returns the post as `get_post` reads it.
 - Removed `get_space_moderation_queue` and `get_community_moderation_queue`; use `list_posts` with `status=pending` and `list_flags`.
 
 **For code built on the packages**

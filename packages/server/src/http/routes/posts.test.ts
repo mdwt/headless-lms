@@ -395,15 +395,18 @@ describe('post routes', () => {
     expect(last('setPost')).toEqual(['pst_1', { state: 'following' }, ACTOR]);
   });
 
-  it('flags a post and answers the flag', async () => {
+  it('flags a post and answers the post read through the query', async () => {
     const res = await app.inject({
       method: 'POST',
       url: '/api/posts/pst_1/flags',
       payload: { reason: ' spam ' },
     });
-    expect(res.statusCode).toBe(201);
-    expect(res.json()).toEqual(POST_FLAG);
-    expect(last('flag')).toEqual(['pst_1', 'spam', ACTOR]);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual(POST);
+    expect(calls).toEqual([
+      { method: 'flag', args: ['pst_1', 'spam', ACTOR] },
+      { method: 'getPost', args: ['pst_1', ACTOR] },
+    ]);
   });
 
   it('accepts only a dismissal when resolving the flags on a post', async () => {
@@ -412,8 +415,12 @@ describe('post routes', () => {
       url: '/api/posts/pst_1/flags/resolve',
       payload: { resolution: 'dismissed' },
     });
-    expect(dismissed.statusCode).toBe(204);
-    expect(last('resolveFlags')).toEqual(['pst_1', 'dismissed', ACTOR]);
+    expect(dismissed.statusCode).toBe(200);
+    expect(dismissed.json()).toEqual(POST);
+    expect(calls).toEqual([
+      { method: 'resolveFlags', args: ['pst_1', 'dismissed', ACTOR] },
+      { method: 'getPost', args: ['pst_1', ACTOR] },
+    ]);
     const removed = await app.inject({
       method: 'POST',
       url: '/api/posts/pst_1/flags/resolve',

@@ -648,6 +648,12 @@ export const messageListItemSchema = z
       .describe(
         'The participants the body mentions, each with the name to show for their token, in the order they were first mentioned. Empty for a deleted message.',
       ),
+    flags: z
+      .array(flagViewSchema)
+      .nullable()
+      .describe(
+        'The open flags on the message, oldest first. Null for a caller who does not hold `communities:moderate` on the community; empty when the message has no open flag.',
+      ),
   })
   .strict();
 export type MessageListItem = z.output<typeof messageListItemSchema>;

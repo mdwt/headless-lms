@@ -82,6 +82,7 @@ const MESSAGE: MessageDetail = {
   reactions: { '👍': 1 },
   viewerReaction: '👍',
   mentions: [{ orgUserId: 'ou_james', name: 'James Park' }],
+  flags: [{ id: 'mfl_1', reporter: SARAH, reason: 'spam', createdAt: AT }],
 };
 const at = AT.toISOString();
 const SHOWN_CHAT = {
@@ -90,7 +91,12 @@ const SHOWN_CHAT = {
   updatedAt: at,
   lastMessage: { ...CHAT.lastMessage, createdAt: at },
 };
-const SHOWN_MESSAGE = { ...MESSAGE, createdAt: at, updatedAt: at };
+const SHOWN_MESSAGE = {
+  ...MESSAGE,
+  createdAt: at,
+  updatedAt: at,
+  flags: [{ id: 'mfl_1', reporter: SARAH, reason: 'spam', createdAt: at }],
+};
 const ROW = { id: 'cht_1', communityId: 'cmy_1' };
 
 const calls: { method: string; args: unknown[] }[] = [];
@@ -434,16 +440,18 @@ describe('chat routes', () => {
       url: '/api/messages/msg_1/flags',
       payload: { reason: 'spam' },
     });
-    expect(flagged.statusCode).toBe(201);
-    expect(flagged.json()).toMatchObject({ id: 'mfl_1', messageId: 'msg_1', reason: 'spam' });
+    expect(flagged.statusCode).toBe(200);
+    expect(flagged.json()).toEqual(SHOWN_MESSAGE);
     expect(last('flagMessage')).toEqual(['msg_1', 'spam', ACTOR]);
+    expect(last('getMessage')).toEqual(['msg_1', SCOPE]);
 
     const resolved = await app.inject({
       method: 'POST',
       url: '/api/messages/msg_1/flags/resolve',
       payload: { resolution: 'dismissed' },
     });
-    expect(resolved.statusCode).toBe(204);
+    expect(resolved.statusCode).toBe(200);
+    expect(resolved.json()).toEqual(SHOWN_MESSAGE);
     expect(last('resolveMessageFlags')).toEqual(['msg_1', 'dismissed', ACTOR]);
     const other = await app.inject({
       method: 'POST',

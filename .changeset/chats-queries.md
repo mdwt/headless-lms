@@ -9,7 +9,7 @@ Chats and messages are read through queries, a chat and a message each have one 
 
 **The chat** is the same object from `listChats`, `getChat`, the commands that return a chat and the `chat.updated` event of the stream. It has `id`, `communityId`, `kind` (`direct` or `group`), `status` (`pending`, `open` or `closed`), `createdBy`, `lockedAt`, `lockedBy`, `createdAt`, `updatedAt`, `participants` (each `id`, `firstName`, `lastName`, `displayName`, `headline`, `image`, `imageAssetId`, `imageUrl`, `team`, `roleName`), `request`, `lastReadMessageId`, `unread`, `subscription` (`state`, `mutedUntil`, or null) and `lastMessage` (`id`, `orgUserId`, `body`, `createdAt`, `deletedAt`, or null). The chat's own fields are no longer nested under `chat`, and `orgId` and `participantIds` are gone: read the ids from `participants`. `request` is new: true for a pending direct chat someone else started.
 
-**The message** is the same object from `listMessages`, the commands that return a message and the `message.created` and `message.updated` events of the stream. It has `id`, `communityId`, `chatId`, `orgUserId`, `body`, `replyToId`, `clientId`, `editedAt`, `deletedAt`, `createdAt`, `updatedAt`, `sender` (the fields of a participant), `attachments` (each `assetId`, `url`), `reactions`, `viewerReaction` and `mentions` (each `orgUserId`, `name`). `orgId` is gone.
+**The message** is the same object from `listMessages`, the commands that return a message and the `message.created` and `message.updated` events of the stream. It has `id`, `communityId`, `chatId`, `orgUserId`, `body`, `replyToId`, `clientId`, `editedAt`, `deletedAt`, `createdAt`, `updatedAt`, `sender` (the fields of a participant), `attachments` (each `assetId`, `url`), `reactions`, `viewerReaction`, `mentions` (each `orgUserId`, `name`) and `flags`: the open flags (each `id`, `reporter`, `reason`, `createdAt`, the shape posts and comments use) for a holder of `communities:moderate` on the community, null for everyone else. `orgId` is gone.
 
 **Moved**
 
@@ -22,7 +22,8 @@ Chats and messages are read through queries, a chat and a message each have one 
 - `addChatParticipant`, `acceptChat`, `leaveChat`, `sendChatTyping`, `sendChatMessage`, `markChatRead` and `setChatSubscription` are under `/api/chats/:chatId` (was `/api/member/chats/:chatId`). `addChatParticipant` and `acceptChat` return the chat in the shape above. `leaveChat` returns 204 with no body. `sendChatMessage` returns the message in the shape above.
 - `editChatMessage`, `deleteChatMessage`, `setMessageReaction`, `clearMessageReaction` and `flagMessage` are under `/api/messages/:messageId` (was `/api/member/messages/:messageId`). `editChatMessage` and `deleteChatMessage` return the message in the shape above.
 - `lockChat`, `POST /api/chats/:chatId/lock` (was `lockCommunityChat`, `POST /api/communities/:communityId/chats/:chatId/lock`) and `unlockChat`, `POST /api/chats/:chatId/unlock` (was `unlockCommunityChat`). Both return 204 with no body, in place of the chat row.
-- `resolveMessageFlags`, `POST /api/messages/:messageId/flags/resolve` (was `resolveCommunityMessageFlags`, `POST /api/communities/:communityId/messages/:messageId/flags/resolve`).
+- `resolveMessageFlags`, `POST /api/messages/:messageId/flags/resolve` (was `resolveCommunityMessageFlags`, `POST /api/communities/:communityId/messages/:messageId/flags/resolve`). It returns the message in the shape above with status 200, in place of a 204; a moderator reads it without being in the chat.
+- `flagMessage` returns the message in the shape above with status 200, in place of the flag with 201. Flagging a message a second time changes nothing.
 - The refusals of each command are declared: 400 for an invalid body and for naming yourself, attachments without a message or a request without a message, which the descriptions named as 409 before.
 
 **Removed**
@@ -33,7 +34,7 @@ Chats and messages are read through queries, a chat and a message each have one 
 
 **MCP tools**
 
-- `lock_chat` and `unlock_chat` take `chatId` only and return nothing. `dismiss_message_flags` takes `messageId` and `resolution` only.
+- `lock_chat` and `unlock_chat` take `chatId` only and return nothing. `dismiss_message_flags` takes `messageId` and `resolution` only and returns the message in the shape above.
 - Removed `get_message_moderation_queue`.
 
 **For code built on the packages**

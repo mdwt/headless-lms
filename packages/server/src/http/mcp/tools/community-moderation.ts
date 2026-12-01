@@ -3,6 +3,7 @@ import {
   CommunityIdParam,
   FlagsPage,
   FlagsQuery,
+  MessageDetail,
   MessageIdParam,
   PostDetail,
   PostIdParam,
@@ -72,13 +73,16 @@ export const communityModerationTools: Tool[] = [
     name: 'dismiss_post_flags',
     title: 'Dismiss post flags',
     description:
-      'Close every open flag on a post and leave it up. Needs communities:moderate on its community.',
+      'Close every open flag on a post and leave it up. Needs communities:moderate on its community. Returns the post as get_post reads it afterwards.',
     kind: 'write',
     idempotent: true,
     openWorld: false,
     input: ResolvePostFlags.extend(PostIdParam.shape),
-    call: ({ postId, resolution }, { container, caller }) =>
-      container.posts.resolveFlags(postId, resolution, caller.actor),
+    output: PostDetail,
+    call: async ({ postId, resolution }, { container, caller }) => {
+      await container.posts.resolveFlags(postId, resolution, caller.actor);
+      return container.queries.posts.getPost(postId, caller.actor);
+    },
   }),
   defineTool({
     name: 'remove_post',
@@ -114,13 +118,16 @@ export const communityModerationTools: Tool[] = [
     name: 'dismiss_message_flags',
     title: 'Dismiss message flags',
     description:
-      "Resolve every open flag on a chat message as dismissed and leave the message up. Needs communities:moderate on the message's community. Returns nothing.",
+      "Resolve every open flag on a chat message as dismissed and leave the message up. Needs communities:moderate on the message's community. Returns the message as the chats read it afterwards, with its open flags.",
     kind: 'write',
     idempotent: true,
     openWorld: false,
     input: ResolveMessageFlags.extend(MessageIdParam.shape),
-    call: ({ messageId, resolution }, { container, caller }) =>
-      container.chats.resolveMessageFlags(messageId, resolution, caller.actor),
+    output: MessageDetail,
+    call: async ({ messageId, resolution }, { container, caller }) => {
+      await container.chats.resolveMessageFlags(messageId, resolution, caller.actor);
+      return container.queries.chats.getMessage(messageId, caller.actor);
+    },
   }),
   defineTool({
     name: 'lock_chat',

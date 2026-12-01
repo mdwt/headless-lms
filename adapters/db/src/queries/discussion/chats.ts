@@ -27,7 +27,7 @@ import { communityMemberWith } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { personBadge, toDate, type PersonBadgeRecord } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
-import { toAuthor } from "./badge.js";
+import { badgeJson, toAuthor, toFlagView, type FlagRecord } from "./badge.js";
 import { standingOf } from "./standing.js";
 
 export interface ChatsQueryPorts {
@@ -284,6 +284,7 @@ type MessageRecord = Counted & {
   reactions: ReactionCounts;
   viewer_reaction: string | null;
   mentions: MentionRecord[];
+  flags: FlagRecord[] | null;
 };
 
 type MessageTarget = { chatId: string } | { messageId: string };
@@ -354,7 +355,15 @@ async function readMessages(
       coalesce(files.attachments, '[]'::json) as attachments,
       coalesce(reacted.reactions, '{}'::json) as reactions,
       own.emoji as viewer_reaction,
-      coalesce(named.mentions, '[]'::json) as mentions
+      coalesce(named.mentions, '[]'::json) as mentions,
+      case when paged.sees_deleted then coalesce((
+        select json_agg(json_build_object(
+            'id', flag.id, 'reason', flag.reason, 'createdAt', flag.created_at,
+            'reporter', ${badgeJson(defaults, org, sql`flag.org_user_id`, sql`paged.community_id`)})
+          order by flag.created_at, flag.id)
+        from message_flags flag
+        where flag.org_id = ${orgId} and flag.message_id = paged.id and flag.resolved_at is null
+      ), '[]'::json) end as flags
     from (
       select
         (select count(*)::int from matched) as total,
@@ -435,6 +444,7 @@ async function readMessages(
       reactions: row.reactions,
       viewerReaction: row.viewer_reaction,
       mentions: row.mentions,
+      flags: row.flags?.map((flag) => toFlagView(orgId, flag, ports.fileUrls)) ?? null,
     })),
     visible: first?.visible ?? false,
   };

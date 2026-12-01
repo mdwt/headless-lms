@@ -1,8 +1,8 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { FileUrls } from "@headless-lms/core/assets";
 import type { RoleDefinition } from "@headless-lms/core/organizations";
-import type { CommentAuthor } from "@headless-lms/core/types";
-import { personBadge, type PersonBadgeRecord } from "../organizations/sql.js";
+import type { CommentAuthor, FlagView } from "@headless-lms/core/types";
+import { personBadge, toDate, type PersonBadgeRecord } from "../organizations/sql.js";
 
 export function badgeJson(
   defaults: readonly RoleDefinition[],
@@ -35,5 +35,25 @@ export function toAuthor(
     imageUrl: image,
     team: badge.team,
     roleName: badge.role_name,
+  };
+}
+
+export interface FlagRecord {
+  id: string;
+  reason: string;
+  createdAt: string;
+  reporter: PersonBadgeRecord;
+}
+
+export function toFlagView(
+  orgId: string,
+  flag: FlagRecord,
+  fileUrls: Pick<FileUrls, "publicImage">,
+): FlagView {
+  return {
+    id: flag.id,
+    reporter: toAuthor(orgId, flag.reporter, fileUrls),
+    reason: flag.reason,
+    createdAt: toDate(flag.createdAt),
   };
 }

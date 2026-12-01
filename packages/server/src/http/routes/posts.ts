@@ -11,7 +11,6 @@ import {
   FlagsPage,
   FlagsQuery,
   PostDetail,
-  PostFlag,
   PostIdParam,
   PostsPage,
   PostsQuery,
@@ -417,15 +416,15 @@ export async function postsRoutes(app: FastifyInstance, container: Container): P
       tags,
       summary: 'Flag a post for the moderators',
       description:
-        "For anyone who can read the post (404 otherwise). Raises one flag per person on a post: it shows in the community's flag list and in the `flags` of the post for moderators, and emits `discussion.post.reported`. Flagging a post the caller already flagged returns that flag and emits nothing. Returns the flag.",
+        "For anyone who can read the post (404 otherwise). Raises one flag per person on a post: it shows in the community's flag list and in the `flags` of the post for moderators, and emits `discussion.post.reported`. Flagging a post the caller already flagged changes nothing and emits nothing. Returns the post as `getPost` reads it afterwards; its `flags` is null for a caller who does not hold `communities:moderate` on the community.",
       params: PostIdParam,
       body: FlagReason,
-      response: { 201: PostFlag, ...refusals(403, 404) },
+      response: { 200: PostDetail, ...refusals(403, 404) },
     },
-    handler: async (req, reply) => {
+    handler: async (req) => {
       const actor = await resolveActor(container, req);
-      const flag = await posts.flag(req.params.postId, req.body.reason, actor);
-      return reply.code(201).send(flag);
+      await posts.flag(req.params.postId, req.body.reason, actor);
+      return queries.posts.getPost(req.params.postId, actor);
     },
   });
 
@@ -436,15 +435,15 @@ export async function postsRoutes(app: FastifyInstance, container: Container): P
       operationId: 'resolvePostFlags',
       tags,
       summary: 'Dismiss the open flags on a post',
-      description: `${MODERATOR} Closes every open flag on the post as \`dismissed\` and leaves the post up. Harmless when the post has no open flag.`,
+      description: `${MODERATOR} Closes every open flag on the post as \`dismissed\` and leaves the post up. Harmless when the post has no open flag. ${RETURNS} Its \`flags\` is empty.`,
       params: PostIdParam,
       body: ResolvePostFlags,
-      response: { 204: z.void(), ...refusals(403, 404) },
+      response: { 200: PostDetail, ...refusals(403, 404) },
     },
-    handler: async (req, reply) => {
+    handler: async (req) => {
       const actor = await resolveActor(container, req);
       await posts.resolveFlags(req.params.postId, req.body.resolution, actor);
-      return reply.code(204).send();
+      return queries.posts.getPost(req.params.postId, actor);
     },
   });
 

@@ -72,6 +72,25 @@ const FLAGS = {
   pageSize: 20,
   counts: { post: 0, comment: 1, message: 0 },
 };
+const MESSAGE = {
+  id: 'msg_1',
+  communityId: 'cmy_1',
+  chatId: 'cht_1',
+  orgUserId: 'ou_oliver',
+  body: 'Or else',
+  replyToId: null,
+  clientId: null,
+  editedAt: null,
+  deletedAt: null,
+  createdAt: AT,
+  updatedAt: AT,
+  sender: person('ou_oliver', 'Oliver'),
+  attachments: [],
+  reactions: {},
+  viewerReaction: null,
+  mentions: [],
+  flags: [],
+};
 const getPost = {
   service: 'queries.posts.getPost',
   expected: ['pst_1', OWNER],
@@ -112,7 +131,7 @@ const cases: ToolCase[] = [
     args: { postId: 'pst_1', resolution: 'dismissed' },
     service: 'posts.resolveFlags',
     expected: ['pst_1', 'dismissed', OWNER],
-    returns: undefined,
+    reads: getPost,
   },
   {
     tool: 'remove_post',
@@ -134,6 +153,11 @@ const cases: ToolCase[] = [
     service: 'chats.resolveMessageFlags',
     expected: ['msg_1', 'dismissed', OWNER],
     returns: undefined,
+    reads: {
+      service: 'queries.chats.getMessage',
+      expected: ['msg_1', OWNER],
+      returns: MESSAGE,
+    },
   },
   {
     tool: 'lock_chat',
