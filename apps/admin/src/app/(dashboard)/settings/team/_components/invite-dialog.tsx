@@ -33,13 +33,20 @@ export function InviteDialog({
   onOpenChange,
   roles,
   email = "",
+  roleKey,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   roles: OrgRole[];
   email?: string;
+  roleKey?: string;
 }) {
-  const initialRole = (roles.find((r) => r.permissions.length > 0) ?? roles[0])?.key ?? "";
+  const initialRole =
+    (
+      roles.find((r) => r.key === roleKey) ??
+      roles.find((r) => r.permissions.length > 0) ??
+      roles[0]
+    )?.key ?? "";
   const [pending, startTransition] = useTransition();
   const {
     register,

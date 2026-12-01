@@ -60,12 +60,12 @@ function MembersTableInner({
 
   const [isPending, startTransition] = useTransition();
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [inviteEmail, setInviteEmail] = useState("");
+  const [invitee, setInvitee] = useState<{ email: string; roleKey?: string }>({ email: "" });
   const [removeTarget, setRemoveTarget] = useState<Person | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Person | null>(null);
 
   const openInvite = useCallback(() => {
-    setInviteEmail("");
+    setInvitee({ email: "" });
     setInviteOpen(true);
   }, []);
 
@@ -156,7 +156,7 @@ function MembersTableInner({
         onResend,
         onCancelInvite: setCancelTarget,
         onInviteAgain: (member: Person) => {
-          setInviteEmail(member.email ?? "");
+          setInvitee({ email: member.email ?? "", roleKey: member.orgRole.key });
           setInviteOpen(true);
         },
       }),
@@ -213,7 +213,8 @@ function MembersTableInner({
           open={inviteOpen}
           onOpenChange={setInviteOpen}
           roles={orgRoles}
-          email={inviteEmail}
+          email={invitee.email}
+          roleKey={invitee.roleKey}
         />
       ) : null}
 
