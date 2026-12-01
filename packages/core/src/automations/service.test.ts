@@ -1609,6 +1609,36 @@ describe('AutomationsService.runAction deliverWebhook', () => {
     await expect(failure).rejects.toThrow('deliverWebhook: the endpoint could not be reached');
   });
 
+  it('logs an unreachable endpoint as one warning without a stack', async () => {
+    const webhooks: WebhookSender = {
+      send: vi.fn().mockRejectedValue(new Error('getaddrinfo ENOTFOUND webhook-sink.invalid')),
+    };
+    const { logger, entries } = createCapturingLogger();
+    const { svc } = build(
+      fakeRepo(),
+      fakeEngine(),
+      fakeMailer(),
+      fakeIntegrations(),
+      fakeLookups(),
+      fakeCredentials(),
+      webhooks,
+      logger,
+    );
+    await expect(svc.runAction(dispatch, 0)).rejects.toThrow(ActionFailedError);
+    expect(entries).toEqual([
+      {
+        level: 'warn',
+        msg: 'webhook endpoint not reached',
+        meta: {
+          orgId: dispatch.orgId,
+          automationId: dispatch.automationId,
+          eventId: dispatch.event.id,
+          reason: 'getaddrinfo ENOTFOUND webhook-sink.invalid',
+        },
+      },
+    ]);
+  });
+
   it('throws when the signing secret is gone', async () => {
     const { svc } = buildWith(
       fakeWebhooks(),

@@ -4,7 +4,7 @@ import { ConcurrencyLimitStrategy } from "@hatchet-dev/typescript-sdk/v1/index.j
 import type { AutomationActionResult, AutomationDispatch, Logger } from "@headless-lms/core/types";
 import { ActionFailedError } from "@headless-lms/core/automations";
 import { createCapturingLogger } from "@headless-lms/core/shared/logger";
-import { HatchetAutomationEngine, type HatchetClientLike } from "./index.js";
+import { HatchetAutomationEngine, sdkLogger, type HatchetClientLike } from "./index.js";
 
 /** Records every `task`/`durableTask`/`worker` call the adapter makes and lets a
  *  test drive the captured task functions directly, as a real Hatchet worker
@@ -246,6 +246,43 @@ describe("HatchetAutomationEngine", () => {
       status: "failed",
       error: "deliverWebhook: endpoint responded 500",
     });
+  });
+
+  it("rethrows an action failure for a retry without a stack, keeping whether it was logged", async () => {
+    const fake = fakeHatchetClient();
+    const engine = new HatchetAutomationEngine(fake.client);
+    engine.register({
+      runAction: vi.fn(async () => {
+        throw new ActionFailedError("deliverWebhook: the endpoint could not be reached", true);
+      }),
+      finalize: vi.fn(),
+    });
+
+    const retried = await fake.callAction({ dispatch: dispatch(), index: 1 }, 0).catch((e) => e);
+    expect(retried).toBeInstanceOf(ActionFailedError);
+    expect(retried.message).toBe("deliverWebhook: the endpoint could not be reached");
+    expect(retried.logged).toBe(true);
+    expect(retried.stack).toBeUndefined();
+  });
+
+  it("logs the worker's line for a failed action attempt at debug and other errors at error", () => {
+    const { logger, entries } = createCapturingLogger();
+    const log = sdkLogger(logger)("Worker/automation-run-worker");
+
+    log.error(
+      "Task run failed: deliverWebhook: the endpoint could not be reached \t automation-run-action/dd8f ",
+    );
+    log.error("Task run failed: boom \t scheduled-job/a1b2 ");
+    log.error("Could not send action event: closed");
+
+    expect(entries.map((entry) => [entry.level, entry.msg])).toEqual([
+      [
+        "debug",
+        "Task run failed: deliverWebhook: the endpoint could not be reached \t automation-run-action/dd8f ",
+      ],
+      ["error", "Task run failed: boom \t scheduled-job/a1b2 "],
+      ["error", "Could not send action event: closed"],
+    ]);
   });
 
   it("records a generic message for an unclassified error on the last attempt and logs it", async () => {

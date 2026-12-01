@@ -35,7 +35,10 @@ export const ACTION_FAILED = 'The action failed';
 
 /** An action failure whose message is safe to record on the run. */
 export class ActionFailedError extends Error {
-  constructor(message: string = ACTION_FAILED) {
+  constructor(
+    message: string = ACTION_FAILED,
+    readonly logged: boolean = false,
+  ) {
     super(message);
     this.name = 'ActionFailedError';
   }

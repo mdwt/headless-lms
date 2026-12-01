@@ -377,15 +377,17 @@ export class AutomationsServiceImpl implements AutomationsService, AutomationExe
         logger: this.logger,
       });
     } catch (err) {
-      this.logger.error('automation action failed', {
-        orgId: d.orgId,
-        automationId: d.automationId,
-        runId: d.runId,
-        trigger: d.event.type,
-        index,
-        type: action.type,
-        err,
-      });
+      if (!(err instanceof ActionFailedError && err.logged)) {
+        this.logger.error('automation action failed', {
+          orgId: d.orgId,
+          automationId: d.automationId,
+          runId: d.runId,
+          trigger: d.event.type,
+          index,
+          type: action.type,
+          err,
+        });
+      }
       throw err instanceof ActionFailedError ? err : new ActionFailedError();
     }
     const { recipients, failed } = outcome;

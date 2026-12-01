@@ -279,9 +279,12 @@ async function deliverWebhook(
       orgId: event.orgId,
       automationId: deps.automationId,
       eventId: event.id,
-      err,
+      reason: err instanceof Error ? err.message : String(err),
     });
-    throw new ActionFailedError(`${DELIVER_WEBHOOK_ACTION}: the endpoint could not be reached`);
+    throw new ActionFailedError(
+      `${DELIVER_WEBHOOK_ACTION}: the endpoint could not be reached`,
+      true,
+    );
   }
   if (response.status < 200 || response.status >= 300) {
     throw new ActionFailedError(`${DELIVER_WEBHOOK_ACTION}: endpoint responded ${response.status}`);
