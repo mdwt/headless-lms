@@ -197,6 +197,13 @@
       "when": 1796028937719,
       "tag": "0027_org_created_by",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796120470793,
+      "tag": "0028_drop_content_access",
+      "breakpoints": true
     }
   ]
 }
