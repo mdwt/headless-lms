@@ -411,6 +411,9 @@ export interface PostGuard {
   status: PostStatus;
   scheduledAt?: Date;
   dueBy?: Date;
+  pinned?: boolean;
+  commentsClosed?: boolean | null;
+  reactionsEnabled?: boolean | null;
 }
 
 export interface DigestScheduleReader {

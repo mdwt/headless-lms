@@ -396,7 +396,7 @@ export class PostServiceImpl implements PostService {
     const now = new Date();
     const mentioned = await this.mentionedOpeners(orgId, post);
     const updated = await this.uow.run(async ({ discussion, outbox }) => {
-      const next = await this.mustUpdate(discussion, orgId, postId, {
+      const next = await this.updateFrom(discussion, post, 'This post is not awaiting review', {
         status: 'published',
         publishedAt: now,
         scheduledAt: null,
@@ -423,7 +423,7 @@ export class PostServiceImpl implements PostService {
       throw new ConflictError('This post cannot be removed');
     }
     const updated = await this.uow.run(async ({ discussion, outbox }) => {
-      const next = await this.mustUpdate(discussion, orgId, postId, {
+      const next = await this.updateFrom(discussion, post, 'This post was removed', {
         status: 'removed',
         removedBy: actor.id,
       });
@@ -479,10 +479,10 @@ export class PostServiceImpl implements PostService {
       : undefined;
     const skips = author !== undefined && skipsReview(author, { communityId: post.communityId });
     const updated = await this.uow.run(async ({ discussion, outbox }) => {
-      const next = await this.mustUpdate(
+      const next = await this.updateFrom(
         discussion,
-        orgId,
-        postId,
+        post,
+        'This post was not removed',
         this.submissionOf(space.settings.requireReview, skips, now),
       );
       const metadata = this.meta(actor, post.status);
@@ -713,7 +713,20 @@ export class PostServiceImpl implements PostService {
       return post;
     }
     const updated = await this.uow.run(async ({ discussion, outbox }) => {
-      const next = await this.mustUpdate(discussion, orgId, postId, patch);
+      const next = await discussion.updatePostIf(
+        orgId,
+        postId,
+        {
+          status: post.status,
+          pinned: post.pinned,
+          commentsClosed: post.commentsClosed,
+          reactionsEnabled: post.reactionsEnabled,
+        },
+        patch,
+      );
+      if (!next) {
+        return null;
+      }
       await outbox.append([
         this.updated(
           orgId,
@@ -723,8 +736,31 @@ export class PostServiceImpl implements PostService {
       ]);
       return next;
     });
+    if (!updated) {
+      const current = await this.repo.findPost(orgId, postId);
+      if (!current) {
+        throw new NotFoundError('Post', postId);
+      }
+      if (current.status === 'removed') {
+        throw new ConflictError('This post was removed');
+      }
+      return current;
+    }
     this.logger.info(log, { orgId, postId, actorId: actor.id });
     return updated;
+  }
+
+  private async updateFrom(
+    discussion: DiscussionRepository,
+    post: Post,
+    conflict: string,
+    patch: PostPatch,
+  ): Promise<Post> {
+    const next = await discussion.updatePostIf(post.orgId, post.id, { status: post.status }, patch);
+    if (!next) {
+      throw new ConflictError(conflict);
+    }
+    return next;
   }
 
   private async mustUpdate(

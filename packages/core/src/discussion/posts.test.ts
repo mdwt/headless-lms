@@ -252,7 +252,11 @@ function harness(options?: {
         post.status !== guard.status ||
         (guard.scheduledAt !== undefined &&
           post.scheduledAt?.getTime() !== guard.scheduledAt.getTime()) ||
-        (guard.dueBy !== undefined && (post.scheduledAt === null || post.scheduledAt > guard.dueBy))
+        (guard.dueBy !== undefined &&
+          (post.scheduledAt === null || post.scheduledAt > guard.dueBy)) ||
+        (guard.pinned !== undefined && post.pinned !== guard.pinned) ||
+        (guard.commentsClosed !== undefined && post.commentsClosed !== guard.commentsClosed) ||
+        (guard.reactionsEnabled !== undefined && post.reactionsEnabled !== guard.reactionsEnabled)
       ) {
         return null;
       }
@@ -728,6 +732,62 @@ describe('posts', () => {
     const closed = await svc.closeComments(created.id, moderator);
     expect(closed.commentsClosed).toBe(true);
     expect(calls.at(-1)?.[0]?.type).toBe('discussion.post.updated');
+  });
+
+  it('removes, restores and approves a post once when two moderators act at the same time', async () => {
+    const { svc, calls, setSpaces } = harness();
+    const created = await svc.create(draftInput(), member);
+    const before = calls.length;
+    const removals = await Promise.allSettled([
+      svc.remove(created.id, moderator),
+      svc.remove(created.id, staff),
+    ]);
+    expect(removals.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(removals.find((result) => result.status === 'rejected')).toMatchObject({
+      reason: expect.any(ConflictError),
+    });
+    const restores = await Promise.allSettled([
+      svc.restore(created.id, moderator),
+      svc.restore(created.id, staff),
+    ]);
+    expect(restores.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+    setSpaces([space({ settings: { comments: true, reactions: true, requireReview: true } })]);
+    const pending = await svc.create(draftInput({ title: 'Held' }), member);
+    const approvals = await Promise.allSettled([
+      svc.approve(pending.id, moderator),
+      svc.approve(pending.id, staff),
+    ]);
+    expect(approvals.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(
+      calls
+        .slice(before)
+        .flat()
+        .map((event) => event.type),
+    ).toEqual([
+      'discussion.post.removed',
+      'discussion.post.published',
+      'discussion.post.created',
+      'discussion.post.published',
+    ]);
+  });
+
+  it('pins and closes comments once when two moderators act at the same time', async () => {
+    const { svc, calls } = harness();
+    const created = await svc.create(draftInput(), member);
+    const before = calls.length;
+    const pins = await Promise.all([svc.pin(created.id, moderator), svc.pin(created.id, staff)]);
+    expect(pins.every((post) => post.pinned)).toBe(true);
+    const closes = await Promise.all([
+      svc.closeComments(created.id, moderator),
+      svc.closeComments(created.id, staff),
+    ]);
+    expect(closes.every((post) => post.commentsClosed)).toBe(true);
+    expect(
+      calls
+        .slice(before)
+        .flat()
+        .map((event) => event.type),
+    ).toEqual(['discussion.post.updated', 'discussion.post.updated']);
   });
 
   it('hides drafts from other members', async () => {
