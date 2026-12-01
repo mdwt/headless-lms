@@ -2241,7 +2241,7 @@ export class Content {
   /**
    * List content of every type
    *
-   * Courses, downloads, communities and events in one list, each with its id, type, title and status. A type is listed only to a caller who may read it: `courses:read`, `downloads:read`, `communities:read` or `communities:moderate`, `events:read`. A caller who holds the permission on single items only gets those items. Filters: `search` keeps titles that contain the text, `type` keeps the named types, `ids` keeps the named items. Sorted by title ignoring case; `-title` reverses it. 403 when `type` names a type the caller may not read, and for a caller who may read none.
+   * Courses, downloads, communities and events in one list, each with its id, type, title and status. A type is listed only to a caller who may read it: `courses:read`, `downloads:read`, `communities:read`, `events:read`. A caller who holds the permission on single items only gets those items. Filters: `search` keeps titles that contain the text, `type` keeps the named types, `ids` keeps the named items. Sorted by title ignoring case; `-title` reverses it. 403 when `type` names a type the caller may not read, and for a caller who may read none.
    */
   public static listContent<ThrowOnError extends boolean = false>(
     parameters?: {
