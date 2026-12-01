@@ -1,5 +1,12 @@
 # @headless-lms/plugin-slack
 
+## 0.1.10
+
+### Patch Changes
+
+- Updated dependencies [[`c00d890`](https://github.com/mdwt/headless-lms/commit/c00d8901e0d852a4a6b4a1b5c7ab0b3108092580), [`6712250`](https://github.com/mdwt/headless-lms/commit/6712250a310df30bb869cb814463746bcf179bbf), [`dbad972`](https://github.com/mdwt/headless-lms/commit/dbad972f14afdb25fb03d4175ee1c94560422943), [`dbad972`](https://github.com/mdwt/headless-lms/commit/dbad972f14afdb25fb03d4175ee1c94560422943), [`630ae95`](https://github.com/mdwt/headless-lms/commit/630ae955226eb4dadd366c222da5193602c1f2ac), [`8059e9f`](https://github.com/mdwt/headless-lms/commit/8059e9f480e1620f72c9c2f072ae1ba1aabe803b), [`d259ae7`](https://github.com/mdwt/headless-lms/commit/d259ae723049352f01d484796637bed08980a08c), [`361bbd1`](https://github.com/mdwt/headless-lms/commit/361bbd1d8a5dfd5e38a7dc5e20212386b327a605), [`dbad972`](https://github.com/mdwt/headless-lms/commit/dbad972f14afdb25fb03d4175ee1c94560422943), [`93bc650`](https://github.com/mdwt/headless-lms/commit/93bc65071e93f937094a2848addb3fb901a57f3b)]:
+  - @headless-lms/core@0.14.0
+
 ## 0.1.9
 
 ### Patch Changes
