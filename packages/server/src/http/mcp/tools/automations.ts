@@ -1,5 +1,8 @@
+import { z } from 'zod';
 import {
   AutomationDetail,
+  AvailableAction,
+  AvailableTriggers,
   AutomationIdParam,
   WebhookIdParam,
   AutomationsPage,
@@ -21,22 +24,28 @@ export const automationTools: Tool[] = [
   defineTool({
     name: 'list_automation_triggers',
     title: 'List workflow triggers',
-    description: 'The events that can start a workflow.',
+    description:
+      'Every event a workflow or webhook can react to, each with its type, label, category and description, in catalog order. A workflow can also run on a schedule: trigger, which is not listed. Needs automations:read.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
     input: noInput,
+    output: AvailableTriggers,
     call: (_input, { container, caller }) => container.automations.availableTriggers(caller.actor),
   }),
   defineTool({
     name: 'list_automation_actions',
     title: 'List workflow actions',
-    description: 'The actions a workflow can run, with the settings each one takes.',
+    description:
+      'Every action a workflow step can use, the built-in ones first and then those of each integration the deployment supports, each with its type, a one-line description, the JSON Schema of its input and its source. A step that names an integration action runs only while the organization has an active connection to it. Needs automations:read.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
     input: noInput,
-    call: (_input, { container, caller }) => container.automations.availableActions(caller.actor),
+    output: z.object({ actions: z.array(AvailableAction) }),
+    call: async (_input, { container, caller }) => ({
+      actions: await container.automations.availableActions(caller.actor),
+    }),
   }),
   defineTool({
     name: 'list_automations',
@@ -120,7 +129,7 @@ export const automationTools: Tool[] = [
     name: 'create_automation',
     title: 'Create workflow',
     description:
-      'Create a workflow from triggers and ordered actions. Use list_automation_triggers and list_automation_actions for valid values. Each event trigger needs the read permission a webhook on it needs. A sendEmail template must be one that can be sent for every trigger of the workflow; otherwise the call fails. Returns the workflow as get_automation reads it.',
+      'Create a workflow from triggers and ordered actions. Needs automations:write. Use list_automation_triggers and list_automation_actions for valid values. Each event trigger needs the read permission a webhook on it needs. A sendEmail template must be one that can be sent for every trigger of the workflow; otherwise the call fails. Returns the workflow as get_automation reads it.',
     kind: 'write',
     idempotent: false,
     openWorld: false,
@@ -135,7 +144,7 @@ export const automationTools: Tool[] = [
     name: 'update_automation',
     title: 'Update workflow',
     description:
-      'Change a workflow name, description, triggers, actions or filter, or turn it on and off with enabled. Fields left out stay as they are. A sendEmail template must be one that can be sent for every trigger the workflow ends up with; otherwise the call fails. Returns the workflow as get_automation reads it afterwards.',
+      'Change a workflow name, description, triggers, actions or filter, or turn it on and off with enabled. Needs automations:write. Fields left out stay as they are. A sendEmail template must be one that can be sent for every trigger the workflow ends up with; otherwise the call fails. Returns the workflow as get_automation reads it afterwards.',
     kind: 'write',
     idempotent: true,
     openWorld: false,
@@ -164,7 +173,7 @@ export const automationTools: Tool[] = [
   defineTool({
     name: 'delete_automation',
     title: 'Delete workflow',
-    description: 'Permanently delete a workflow.',
+    description: 'Permanently delete a workflow. Its runs stay readable. Needs automations:delete.',
     kind: 'destructive',
     idempotent: true,
     openWorld: false,
@@ -176,7 +185,7 @@ export const automationTools: Tool[] = [
     name: 'update_webhook',
     title: 'Update webhook',
     description:
-      'Change a webhook URL, events or description, or turn it on and off with enabled. Fields left out stay as they are. Returns the webhook as get_webhook reads it afterwards.',
+      'Change a webhook URL, events or description, or turn it on and off with enabled. Needs automations:write. Fields left out stay as they are. Returns the webhook as get_webhook reads it afterwards.',
     kind: 'write',
     idempotent: true,
     openWorld: false,
@@ -191,7 +200,7 @@ export const automationTools: Tool[] = [
     name: 'delete_webhook',
     title: 'Delete webhook',
     description:
-      'Permanently delete a webhook and its signing secret. Its delivery history is kept.',
+      'Permanently delete a webhook and its signing secret. Its delivery history is kept. Needs automations:delete.',
     kind: 'destructive',
     idempotent: true,
     openWorld: false,

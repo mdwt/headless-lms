@@ -70,6 +70,7 @@ import {
   ORG_CLAIM,
   type SessionAdmin,
 } from "@headless-lms/core/identity";
+import { authLog } from "./auth-log.js";
 
 const JWT_ALG = "EdDSA";
 
@@ -260,13 +261,7 @@ export function buildAuthOptions(opts: CreateAuthOptions) {
       ? async (request?: Request) => [...opts.trustedOrigins, ...(await appDomainsOf(request))]
       : opts.trustedOrigins,
     logger: {
-      log: (level, message, ...args) => {
-        const [first] = args;
-        opts.logger[level](
-          message,
-          first instanceof Error ? { err: first } : args.length > 0 ? { details: args } : undefined,
-        );
-      },
+      log: authLog(opts.logger),
     },
     session: {
       // Signed short-lived cookie cache: avoids a Postgres session lookup on

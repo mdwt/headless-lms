@@ -3157,7 +3157,7 @@ export class Content {
   /**
    * Add a module
    *
-   * Requires `courses:write` on the course (403 otherwise). Adds an empty module after the last one and emits `content.course.module.created`. Returns the course's modules with their activities, as `listModules` reads them.
+   * Requires `courses:write` on the course (403 otherwise). Adds an empty module after the last one and emits `content.course.module.created`. Returns the course's modules with their activities, as `listModules` reads them. 404 when the course does not exist.
    */
   public static createModule<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3471,7 +3471,9 @@ export class Content {
   public static createActivity<ThrowOnError extends boolean = false>(
     parameters: {
       moduleId: string;
-      settings?: JsonValueInput;
+      settings?: {
+        [key: string]: JsonValueInput;
+      } | null;
       assetIds?: Array<string>;
     },
     options?: Options<never, ThrowOnError>,
@@ -3634,7 +3636,7 @@ export class Communities {
   /**
    * Get a community
    *
-   * Needs no permission. A caller sees a community they are a member of: one they hold `communities:read` on, in any status, and a published community an active grant opens to them. `communities:moderate` counts only inside a community the caller is a member of. Returns the community with its settings, its cover URL, `memberCount`, `spaceCount` and `member` for the caller. 404 when the community does not exist or the caller does not see it.
+   * Needs no permission. A caller sees a community they are a member of: one they hold `communities:read` on, in any status, and a published community an active grant opens to them. `communities:moderate` counts only inside a community the caller is a member of. Returns the community with its settings, its cover URL, `memberCount` and `spaceCount`. 404 when the community does not exist or the caller does not see it.
    */
   public static getCommunity<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3662,7 +3664,7 @@ export class Communities {
   /**
    * Update a community
    *
-   * Requires `communities:write` on the community (403 otherwise). Changes only the fields sent. `status` publishes or unpublishes it: publishing makes it visible to its members and its cover and space images public, unpublishing hides it again and deletes nothing. `thumbnailAssetId` must be a ready library image; null clears it. `settings` changes only the settings sent: the direct-message settings decide who may message whom from then on, and `digest` sets when the community digest goes out, or null stops it; the first digest after a change goes out at the next slot. Emits `content.community.updated`. Returns the community as `getCommunity` does. 400 when the body is invalid. 403 also when `thumbnailAssetId` names a file that was not uploaded for the community and the caller lacks `media:read`. 404 when the community does not exist. 409 when `thumbnailAssetId` is not a ready library file.
+   * Requires `communities:write` on the community (403 otherwise). Changes only the fields sent. `status` publishes or unpublishes it: publishing makes it visible to its members and its cover and space images public, unpublishing hides it again and deletes nothing. `thumbnailAssetId` must be a ready library image; null clears it. `settings` changes only the settings sent: the direct-message settings decide who may message whom from then on, and `digest` sets when the community digest goes out, or null stops it; the first digest after a change goes out at the next slot. Emits `content.community.updated`. Returns the community as `getCommunity` does. 400 when the body is invalid. 403 also when `thumbnailAssetId` names a file that was not uploaded for the community and the caller lacks `media:read`. 404 when the community does not exist. 409 when `thumbnailAssetId` is not a ready library image.
    */
   public static updateCommunity<ThrowOnError extends boolean = false>(
     parameters: {
@@ -3942,7 +3944,7 @@ export class Communities {
   /**
    * Update a space
    *
-   * Requires `communities:write` on the space's community (403 otherwise). Changes only the fields sent; `settings` merges into the current settings. `coverAssetId`, `backgroundAssetId` and `iconAssetId` take ready library images, or null to clear one; in a published community the images are public. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid or an `all_members` space would have a capacity. 403 also when an image was not uploaded for the community and the caller lacks `media:read`. 404 when the space does not exist. 409 when an image is not a ready library file.
+   * Requires `communities:write` on the space's community (403 otherwise). Changes only the fields sent; `settings` merges into the current settings. `coverAssetId`, `backgroundAssetId` and `iconAssetId` take ready library images, or null to clear one; in a published community the images are public. Emits `content.community.space.updated`. Returns the space as `getSpace` does. 400 when the body is invalid or an `all_members` space would have a capacity. 403 also when an image was not uploaded for the community and the caller lacks `media:read`. 404 when the space does not exist. 409 when an image is not a ready library image.
    */
   public static updateSpace<ThrowOnError extends boolean = false>(
     parameters: {
@@ -4858,7 +4860,7 @@ export class Events {
   /**
    * Update an event
    *
-   * Requires `events:write` on the event (403 otherwise). Changes only the fields sent; `status` publishes or unpublishes it, and `settings` merges into the current settings. `thumbnailAssetId` must be a ready library image; null clears it. Emits `content.event.updated` with the previous status, type and times; publishing or moving a published event schedules its reminders a day and an hour before the start, and unpublishing cancels them. Returns the event as `getEvent` does. 400 when the body is invalid or the event would end before it starts. 403 also when `thumbnailAssetId` names a file that was not uploaded for the event and the caller lacks `media:read`. 404 when the event does not exist. 409 `canceled` when the event is canceled; 409 `conflict` when `thumbnailAssetId` is not a ready library file.
+   * Requires `events:write` on the event (403 otherwise). Changes only the fields sent; `status` publishes or unpublishes it, and `settings` merges into the current settings. `thumbnailAssetId` must be a ready library image; null clears it. Emits `content.event.updated` with the previous status, type and times; publishing or moving a published event schedules its reminders a day and an hour before the start, and unpublishing cancels them. Returns the event as `getEvent` does. 400 when the body is invalid or the event would end before it starts. 403 also when `thumbnailAssetId` names a file that was not uploaded for the event and the caller lacks `media:read`. 404 when the event does not exist. 409 `canceled` when the event is canceled; 409 `conflict` when `thumbnailAssetId` is not a ready library image.
    */
   public static updateEvent<ThrowOnError extends boolean = false>(
     parameters: {

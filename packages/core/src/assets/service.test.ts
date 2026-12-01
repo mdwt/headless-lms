@@ -664,8 +664,8 @@ describe('AssetsService', () => {
         first.asset.id,
       ]),
     ).toEqual([
-      { id: second.asset.id, contentId: null },
-      { id: first.asset.id, contentId: null },
+      { id: second.asset.id, contentId: null, kind: 'image' },
+      { id: first.asset.id, contentId: null, kind: 'image' },
     ]);
   });
 

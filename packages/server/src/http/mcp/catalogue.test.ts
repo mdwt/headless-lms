@@ -24,6 +24,23 @@ describe('mcp catalogue', () => {
     });
   });
 
+  it('describes the role and invite fields whose meaning is not in their name', () => {
+    const tools = mcpCatalogue().tools;
+    const described = (tool: string, field: string) =>
+      tools.find((entry) => entry.name === tool)?.fields.find((entry) => entry.name === field)
+        ?.description;
+    for (const field of ['base', 'levels', 'team', 'permissions']) {
+      expect(described('create_role', field), field).toEqual(expect.any(String));
+    }
+    for (const field of ['levels', 'team', 'permissions']) {
+      expect(described('update_role', field), field).toEqual(expect.any(String));
+    }
+    expect(described('invite_person', 'roleKey')).toEqual(expect.any(String));
+    expect(described('invite_person', 'sendEmail')).toEqual(expect.any(String));
+    expect(described('set_org_role', 'roleKey')).toEqual(expect.any(String));
+    expect(described('assign_role', 'roleKey')).toEqual(expect.any(String));
+  });
+
   it('matches the catalogue the docs site publishes', () => {
     expect(JSON.parse(readFileSync(published, 'utf8'))).toEqual(mcpCatalogue());
   });

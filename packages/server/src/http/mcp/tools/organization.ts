@@ -27,7 +27,7 @@ export const organizationTools: Tool[] = [
     name: 'update_organization',
     title: 'Update organization',
     description:
-      "Change the organization's name or slug. Returns the organization afterwards: its id, name, slug and when it was created.",
+      "Set the organization's name and slug; send both, the current value for the one that stays. Needs organizations:write. A slug another organization has is refused. Returns the organization afterwards: its id, name, slug and when it was created.",
     kind: 'write',
     idempotent: true,
     openWorld: false,
@@ -69,7 +69,7 @@ export const organizationTools: Tool[] = [
     name: 'update_role',
     title: 'Update role',
     description:
-      'Rename a role, or change its description, permissions, levels or team flag. Changes need every permission the role holds before and after. Returns the role as get_role reads it afterwards.',
+      'Rename a role, or change its description, permissions, levels or team flag. Needs roles:write; changing permissions, levels or the team flag also needs every permission the role holds before and after. Returns the role as get_role reads it afterwards.',
     kind: 'write',
     idempotent: true,
     openWorld: false,
@@ -84,7 +84,7 @@ export const organizationTools: Tool[] = [
     name: 'create_role',
     title: 'Create role',
     description:
-      'Add a role to the organization, starting from a deployment role (base). Returns the new role with its generated key.',
+      'Add a role to the organization, starting from a deployment role (base). Needs roles:write and every permission the new role holds. Returns the new role with its generated key.',
     kind: 'write',
     idempotent: false,
     openWorld: false,
@@ -99,7 +99,7 @@ export const organizationTools: Tool[] = [
     name: 'reset_role',
     title: 'Reset role',
     description:
-      "Reset a deployment role to the deployment's version, dropping the organization's changes to it. Returns the role as get_role reads it afterwards.",
+      "Reset a deployment role to the deployment's version, dropping the organization's changes to it. Needs roles:write and every permission the role holds before and after. Returns the role as get_role reads it afterwards.",
     kind: 'destructive',
     idempotent: true,
     openWorld: false,
@@ -113,7 +113,7 @@ export const organizationTools: Tool[] = [
   defineTool({
     name: 'delete_role',
     title: 'Delete role',
-    description: 'Delete a role the organization added. Refused while anyone holds it.',
+    description: 'Delete a role the organization added. Needs roles:delete. Refused while anyone holds it or an API key carries it.',
     kind: 'destructive',
     idempotent: false,
     openWorld: false,
@@ -163,7 +163,7 @@ export const organizationTools: Tool[] = [
     name: 'set_org_role',
     title: 'Set org role',
     description:
-      "Set a person's org role; for an invited person, the role on their pending invite. Needs every permission the old and the new role hold. Returns the person as get_person reads them afterwards.",
+      "Set a person's org role; for an invited person, the role on their pending invite. Needs people:write and every permission the old and the new role hold. Nobody changes their own roles. Returns the person as get_person reads them afterwards.",
     kind: 'write',
     idempotent: true,
     openWorld: false,
@@ -178,7 +178,7 @@ export const organizationTools: Tool[] = [
     name: 'assign_role',
     title: 'Give a role on content',
     description:
-      "Give a person a role on one course, download, community or event, in place of any role they held there. The role must list the item's type. Returns the person as get_person reads them afterwards.",
+      "Give a person a role on one course, download, community or event, in place of any role they held there. Needs people:write and every permission the old and the new role give on that item. The role must list the item's type. Returns the person as get_person reads them afterwards.",
     kind: 'write',
     idempotent: true,
     openWorld: false,
@@ -193,7 +193,7 @@ export const organizationTools: Tool[] = [
     name: 'unassign_role',
     title: 'Remove a role on content',
     description:
-      "Remove a person's role on one course, download, community or event. Their org role stays. Returns the person as get_person reads them afterwards.",
+      "Remove a person's role on one course, download, community or event. Needs people:write and every permission the role gives on that item. Their org role stays. Returns the person as get_person reads them afterwards.",
     kind: 'destructive',
     idempotent: true,
     openWorld: false,
@@ -208,7 +208,7 @@ export const organizationTools: Tool[] = [
     name: 'invite_person',
     title: 'Invite person',
     description:
-      'Invite someone by email with an org role (default member). They exist as an invited person at once, and are returned as get_person reads them.',
+      'Invite someone by email with an org role (default member). Needs people:write and every permission the role holds. They exist as an invited person at once, and are returned as get_person reads them.',
     kind: 'write',
     idempotent: false,
     openWorld: true,
@@ -222,7 +222,7 @@ export const organizationTools: Tool[] = [
   defineTool({
     name: 'resend_invite',
     title: 'Resend invite',
-    description: "Send a person's pending invite email again, with a new link.",
+    description: "Send a person's pending invite email again, with a new link and a new expiry. Needs people:write and every permission the invite's role holds.",
     kind: 'write',
     idempotent: false,
     openWorld: true,
@@ -233,7 +233,7 @@ export const organizationTools: Tool[] = [
   defineTool({
     name: 'cancel_invite',
     title: 'Cancel invite',
-    description: "Cancel a person's pending invite.",
+    description: "Cancel a person's pending invite. Someone still invited who holds no access and no item role is removed with it. Needs people:write and every permission the invite's role holds.",
     kind: 'destructive',
     idempotent: false,
     openWorld: false,
@@ -245,7 +245,7 @@ export const organizationTools: Tool[] = [
     name: 'remove_person',
     title: 'Remove person',
     description:
-      'Remove a person from the organization, with their API keys and connected apps here. Needs every permission they hold.',
+      'Remove a person from the organization, with their API keys and connected apps here. Needs people:delete and every permission they hold. The owner and the caller cannot be removed.',
     kind: 'destructive',
     idempotent: false,
     openWorld: false,

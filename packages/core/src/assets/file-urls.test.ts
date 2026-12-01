@@ -28,4 +28,21 @@ describe('createAssetLinks', () => {
       downloadFilename: 'Workbook.pdf',
     });
   });
+
+  it('keeps the file extension when the name it is saved under has none', async () => {
+    const presignDownload = vi.fn(
+      async (_input: { key: string; downloadFilename?: string }) => 'https://storage/saved',
+    );
+    const links = createAssetLinks({ presignDownload }, 600);
+
+    await links.sign('org/org_1/document/ast_2/pricing.pdf', 'Pricing part 3');
+    await links.sign('org/org_1/document/ast_3/sheet.CSV', 'Sheet.csv');
+    await links.sign('org/org_1/document/ast_4/notes', 'Notes');
+
+    expect(presignDownload.mock.calls.map(([input]) => input.downloadFilename)).toEqual([
+      'Pricing part 3.pdf',
+      'Sheet.csv',
+      'Notes',
+    ]);
+  });
 });

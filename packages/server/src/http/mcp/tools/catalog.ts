@@ -27,7 +27,7 @@ export const catalogTools: Tool[] = [
     name: 'list_downloads',
     title: 'List downloads',
     description:
-      'Search and page through downloads, the file collections a student can be granted: the ones the caller holds downloads:read on, drafts included, and the published ones an active grant opens to them. Each download has its status, cover URL, number of files and their size together. Filter by search, status, category or granted; sort by title, slug, status, category, createdAt or updatedAt.',
+      'Search and page through downloads, the file collections a student can be granted: the ones the caller holds downloads:read on, drafts included, and the published ones an active grant opens to them. Each download has its status, cover URL, number of files and their size together. Filter by search, status, category, granted or permitted (true keeps the downloads the caller holds downloads:read on); sort by title, slug, status, category, createdAt or updatedAt, with - in front for descending; -createdAt by default.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
@@ -40,7 +40,7 @@ export const catalogTools: Tool[] = [
     name: 'get_download',
     title: 'Get download',
     description:
-      'One download with its files in order: display name, filename, size, media type and a signed link for each. accessCount is the number of people who hold an active grant to it, directly or through a bundle.',
+      'One download with its files in order: display name, filename, size, media type and a signed link for each. accessCount is the number of people who hold an active grant to it, directly or through a bundle. Readable with downloads:read on it, or while it is published and an active grant opens it to the caller; otherwise not found.',
     kind: 'read',
     idempotent: true,
     openWorld: false,

@@ -20,6 +20,7 @@ import type {
   Module,
 } from './model.js';
 import type { NewDomainEvent, OutboxAppender } from '../shared/ports.js';
+import type { AssetKind } from '../types/index.js';
 import type { AssetFiles } from '../assets/index.js';
 import { actorWith } from '../organizations/index.js';
 const AT = new Date('2026-01-01T00:00:00.000Z');
@@ -135,10 +136,14 @@ function ownerIn(orgId: string): Actor {
   return actorWith({ owner: true, orgId, id: 'ou_owner' });
 }
 
-function library(ids: (id: string) => boolean = () => true, contentId: string | null = null) {
+function library(
+  ids: (id: string) => boolean = () => true,
+  contentId: string | null = null,
+  kindOf: (id: string) => AssetKind = () => 'image',
+) {
   return {
     libraryAssetsFor: vi.fn(async (_orgId: string, assetIds: string[]) =>
-      assetIds.filter(ids).map((id) => ({ id, contentId })),
+      assetIds.filter(ids).map((id) => ({ id, contentId, kind: kindOf(id) })),
     ),
   };
 }
@@ -367,6 +372,7 @@ describe('modules', () => {
     const repo = makeRepo();
     const created = makeModule({ id: 'm2', title: 'New Module', seq: 1 });
     const modules = [makeModule(), created];
+    vi.mocked(repo.findCourseById).mockResolvedValue(makeCourse());
     vi.mocked(repo.createModule).mockResolvedValue(modules);
 
     const { svc, appended } = build(repo);
@@ -382,6 +388,18 @@ describe('modules', () => {
         data: created,
       },
     ]);
+  });
+
+  it('throws NotFoundError and appends nothing when adding a module to a missing course', async () => {
+    const repo = makeRepo();
+    vi.mocked(repo.findCourseById).mockResolvedValue(null);
+
+    const { svc, append } = build(repo);
+    await expect(svc.createModule('missing', 'Week 1', ownerIn('org1'))).rejects.toThrow(
+      NotFoundError,
+    );
+    expect(repo.createModule).not.toHaveBeenCalled();
+    expect(append).not.toHaveBeenCalled();
   });
 
   it('appends course.module.updated with the updated snapshot', async () => {
@@ -654,6 +672,52 @@ describe('activities', () => {
     expect(append).not.toHaveBeenCalled();
   });
 
+  it('refuses a file that is not an image as a thumbnail, cover or space image', async () => {
+    const repo = makeRepo();
+    vi.mocked(repo.findCourseById).mockResolvedValue(makeCourse());
+    vi.mocked(repo.listActivityAssetsForCourse).mockResolvedValue([
+      { orgId: 'org1', activityId: 'act1', assetId: 'ast_pdf' },
+    ] as Awaited<ReturnType<ContentRepository['listActivityAssetsForCourse']>>);
+    vi.mocked(repo.findSpace).mockResolvedValue(makeSpace());
+    vi.mocked(repo.findCommunityById).mockResolvedValue(makeCommunity());
+    vi.mocked(repo.findEventById).mockResolvedValue(makeEvent());
+    const { svc, append } = build(
+      repo,
+      library(
+        () => true,
+        null,
+        (id) => (id === 'ast_png' ? 'image' : 'document'),
+      ),
+    );
+    const refused = 'can only use an image from the media library here. Not an image: ast_pdf';
+
+    await expect(
+      svc.updateCourse('c1', { thumbnailAssetId: 'ast_pdf' }, ownerIn('org1')),
+    ).rejects.toThrow(`A course ${refused}`);
+    await expect(
+      svc.updateDownload('d1', { thumbnailAssetId: 'ast_pdf' }, ownerIn('org1')),
+    ).rejects.toThrow(`A download ${refused}`);
+    await expect(
+      svc.updateEvent('e1', { thumbnailAssetId: 'ast_pdf' }, ownerIn('org1')),
+    ).rejects.toThrow(`An event ${refused}`);
+    await expect(
+      svc.updateCommunity('cmy1', { thumbnailAssetId: 'ast_pdf' }, ownerIn('org1')),
+    ).rejects.toThrow(`A community ${refused}`);
+    await expect(
+      svc.updateSpace(
+        'spc_1',
+        { coverAssetId: 'ast_png', iconAssetId: 'ast_pdf' },
+        ownerIn('org1'),
+      ),
+    ).rejects.toThrow(`A space ${refused}`);
+    expect(repo.updateCourse).not.toHaveBeenCalled();
+    expect(repo.updateDownload).not.toHaveBeenCalled();
+    expect(repo.updateEvent).not.toHaveBeenCalled();
+    expect(repo.updateCommunity).not.toHaveBeenCalled();
+    expect(repo.updateSpace).not.toHaveBeenCalled();
+    expect(append).not.toHaveBeenCalled();
+  });
+
   it('checks no file when a write clears the thumbnail or leaves it alone', async () => {
     const repo = makeRepo();
     const assets = library();
@@ -710,6 +774,11 @@ describe('activities', () => {
     const repo = makeRepo();
     const reordered = [makeModule()];
     vi.mocked(repo.findModule).mockResolvedValue(makeModule());
+    vi.mocked(repo.listActivities).mockResolvedValue([
+      makeActivity({ id: 'act1' }),
+      makeActivity({ id: 'act2', seq: 1 }),
+      makeActivity({ id: 'act9', moduleId: 'm2' }),
+    ]);
     vi.mocked(repo.reorderActivities).mockResolvedValue(reordered);
 
     const { svc, appended } = build(repo);
@@ -724,6 +793,28 @@ describe('activities', () => {
         data: reordered[0],
       },
     ]);
+  });
+  it('refuses an activity order that is not every activity of the module once', async () => {
+    const repo = makeRepo();
+    vi.mocked(repo.findModule).mockResolvedValue(makeModule());
+    vi.mocked(repo.listActivities).mockResolvedValue([
+      makeActivity({ id: 'act1' }),
+      makeActivity({ id: 'act2', seq: 1 }),
+    ]);
+    const { svc, append } = build(repo);
+
+    for (const ids of [
+      ['act1'],
+      ['act1', 'act2', 'act2'],
+      ['act1', 'act3'],
+      ['act1', 'act2', 'act3'],
+    ]) {
+      await expect(svc.reorderActivities('m1', ids, ownerIn('org1'))).rejects.toThrow(
+        ConflictError,
+      );
+    }
+    expect(repo.reorderActivities).not.toHaveBeenCalled();
+    expect(append).not.toHaveBeenCalled();
   });
 });
 
@@ -870,6 +961,7 @@ describe('logging', () => {
     const repo = makeRepo();
     const module = makeModule();
     const activity = makeActivity();
+    vi.mocked(repo.findCourseById).mockResolvedValue(makeCourse());
     vi.mocked(repo.createModule).mockResolvedValue([module]);
     vi.mocked(repo.findActivity).mockResolvedValue(activity);
     vi.mocked(repo.deleteActivity).mockResolvedValue([module]);
@@ -1635,7 +1727,11 @@ describe('space images', () => {
     vi.mocked(repo.findCommunityById).mockResolvedValue(makeCommunity());
     const assets = {
       libraryAssetsFor: vi.fn(async (_orgId: string, ids: string[]) =>
-        ids.map((id) => ({ id, contentId: id === 'ast_own' ? 'cmy_1' : null })),
+        ids.map((id) => ({
+          id,
+          contentId: id === 'ast_own' ? 'cmy_1' : null,
+          kind: 'image' as const,
+        })),
       ),
     };
     const { svc } = build(repo, assets);
@@ -1889,7 +1985,11 @@ describe('permissions', () => {
     });
     const assets = {
       libraryAssetsFor: vi.fn(async (_orgId: string, ids: string[]) =>
-        ids.map((id) => ({ id, contentId: id === 'ast_own' ? 'crs_1' : null })),
+        ids.map((id) => ({
+          id,
+          contentId: id === 'ast_own' ? 'crs_1' : null,
+          kind: 'document' as const,
+        })),
       ),
     };
     const { svc } = build(repo, assets);
