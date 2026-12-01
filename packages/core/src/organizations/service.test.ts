@@ -471,7 +471,15 @@ function store(
   } as unknown as IdentityService;
 
   const orgAdmin = {
-    createOrganization: vi.fn(),
+    createOrganization: vi.fn(async (_headers: unknown, input: { name: string; slug: string }) => {
+      const org: Organization = await service.provisionOrganization({ ownerId: 'usr_x', ...input });
+      return {
+        id: org.id,
+        name: org.name,
+        slug: org.slug,
+        createdAt: new Date(org.createdAt.getTime() + 6),
+      };
+    }),
     createOrganizationFor: vi.fn(
       async (ownerExternalId: string, input: { name: string; slug: string }) => {
         const owner = [...people.values()].find((p) => p.externalId === ownerExternalId)!;
@@ -1988,6 +1996,18 @@ describe('creating an organization', () => {
     });
     expect(await p.repo.listApps(yoga.id)).toEqual([]);
     expect([...p.orgs.keys()]).toEqual([yoga.id]);
+  });
+
+  it('returns the organization as it is stored, with its own creation time', async () => {
+    const p = store();
+    const created = await p.service.createOrganization({ name: 'Yoga', slug: 'yoga' }, {});
+    const stored = await p.service.getBySlug('yoga');
+    expect(created).toEqual({
+      id: stored!.id,
+      name: 'Yoga',
+      slug: 'yoga',
+      createdAt: stored!.createdAt,
+    });
   });
 
   it('keeps the slug it is given, and generates one from the name when given none', async () => {
