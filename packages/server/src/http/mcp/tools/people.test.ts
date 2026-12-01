@@ -10,12 +10,63 @@ import {
 } from '../test-support.js';
 import { peopleTools } from './people.js';
 
+const NOW = new Date('2026-11-11T10:00:00.000Z');
+const ENTITLEMENT = {
+  orgId: 'org_1',
+  id: 'ent_1',
+  orgUserId: 'ou_9',
+  bundleId: null,
+  contentId: 'crs_1',
+  status: 'active',
+  source: 'manual',
+  grantedAt: NOW,
+  expiresAt: null,
+  revokedAt: null,
+  createdAt: NOW,
+  updatedAt: NOW,
+};
+const GRANT = {
+  ...ENTITLEMENT,
+  status: 'expired',
+  expiresAt: NOW,
+  firstName: 'James',
+  lastName: 'Park',
+  email: 'james@acme.test',
+  image: null,
+  target: { type: 'course', id: 'crs_1', title: 'Spanish Basics' },
+};
+const LEARNER = {
+  id: 'ou_9',
+  firstName: 'James',
+  lastName: 'Park',
+  email: 'james@acme.test',
+  image: null,
+  status: 'active',
+  source: 'manual',
+  grantedAt: NOW,
+  expiresAt: null,
+  revokedAt: null,
+  totalActivities: 4,
+  completedActivities: 1,
+  progress: 25,
+  lastActivityAt: null,
+  completedAt: null,
+};
+const SERIES = [
+  { date: '2026-11-10', count: 0 },
+  { date: '2026-11-11', count: 2 },
+];
+
 const cases: ToolCase[] = [
   {
     tool: 'list_access',
-    args: { orgUserId: 'ou_9' },
-    service: 'entitlements.list',
-    expected: [{ page: 1, pageSize: 20, orgUserId: 'ou_9' }, OWNER],
+    args: { orgUserId: 'ou_9', bundleId: 'bnd_1', sort: '-contentTitle' },
+    service: 'queries.entitlements.listGrants',
+    expected: [
+      { page: 1, pageSize: 20, orgUserId: 'ou_9', bundleId: 'bnd_1', sort: '-contentTitle' },
+      OWNER,
+    ],
+    returns: { rows: [GRANT], total: 1, page: 1, pageSize: 20 },
   },
   {
     tool: 'grant_access',
@@ -25,20 +76,31 @@ const cases: ToolCase[] = [
       { orgUserId: 'ou_9', contentId: 'crs_1', expiresAt: new Date('2026-12-31T00:00:00.000Z') },
       OWNER,
     ],
+    returns: ENTITLEMENT,
   },
   {
     tool: 'revoke_access',
     args: { orgUserId: 'ou_9', bundleId: 'bnd_1' },
     service: 'entitlements.revoke',
     expected: [{ orgUserId: 'ou_9', bundleId: 'bnd_1' }, OWNER],
+    returns: { ...ENTITLEMENT, status: 'revoked', revokedAt: NOW },
   },
   { tool: 'get_dashboard', args: {}, service: 'reporting.admin.overview', expected: [OWNER] },
   {
     tool: 'get_enrollment_trend',
     args: { days: 7 },
-    service: 'reporting.admin.enrollments',
-    expected: [7, OWNER],
-    returns: [],
+    service: 'queries.entitlements.listEnrollmentSeries',
+    expected: [{ days: 7 }, OWNER],
+    returns: SERIES,
+    shown: { series: SERIES },
+  },
+  {
+    tool: 'get_enrollment_trend',
+    args: { contentId: 'crs_1' },
+    service: 'queries.entitlements.listEnrollmentSeries',
+    expected: [{ days: 30, contentId: 'crs_1' }, OWNER],
+    returns: SERIES,
+    shown: { series: SERIES },
   },
   {
     tool: 'get_course_analytics',
@@ -48,16 +110,16 @@ const cases: ToolCase[] = [
   },
   {
     tool: 'list_course_learners',
-    args: { courseId: 'crs_1', search: 'ja' },
-    service: 'reporting.admin.courseLearners',
-    expected: ['crs_1', { page: 1, pageSize: 20, search: 'ja' }, OWNER],
-  },
-  {
-    tool: 'get_course_enrollment_trend',
-    args: { courseId: 'crs_1' },
-    service: 'reporting.admin.courseEnrollments',
-    expected: ['crs_1', 30, OWNER],
-    returns: [],
+    args: { courseId: 'crs_1', search: 'ja', status: 'active' },
+    service: 'queries.entitlements.listCourseLearners',
+    expected: ['crs_1', { page: 1, pageSize: 20, search: 'ja', status: 'active' }, OWNER],
+    returns: {
+      rows: [LEARNER],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+      counts: { active: 1, expired: 0, revoked: 0 },
+    },
   },
   {
     tool: 'get_student_analytics',
@@ -77,7 +139,6 @@ describe('student, access and analytics tools', () => {
       ['get_enrollment_trend', 'read', true, false],
       ['get_course_analytics', 'read', true, false],
       ['list_course_learners', 'read', true, false],
-      ['get_course_enrollment_trend', 'read', true, false],
       ['get_student_analytics', 'read', true, false],
     ]);
   });

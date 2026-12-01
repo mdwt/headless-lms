@@ -1665,7 +1665,7 @@
     {
       "name": "list_event_attendees",
       "title": "List event attendees",
-      "description": "The people attending an event, directly or through a bundle, by grant date, each with how they got their place: self, manual, automation or bundle.",
+      "description": "Page through the people who can open an event now, through a grant to it or to a bundle that holds it, by grant date. Each attendee comes with their name, photo, grant date and source: self, automation or manual from the grant to the event itself, bundle for someone who attends only through a bundle. Add an attendee with grant_access and remove one with revoke_access. Needs events:read on the event.",
       "group": "Events",
       "kind": "read",
       "idempotent": true,
@@ -1702,52 +1702,6 @@
       "fields": [
         {
           "name": "eventId",
-          "type": "string",
-          "required": true,
-          "description": null
-        }
-      ]
-    },
-    {
-      "name": "add_event_attendee",
-      "title": "Add event attendee",
-      "description": "Grant an event to a person (orgUserId) so they attend it. The event must be published, not ended and not full. Adding someone who already attends changes nothing.",
-      "group": "Events",
-      "kind": "write",
-      "idempotent": true,
-      "openWorld": false,
-      "fields": [
-        {
-          "name": "orgUserId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
-        {
-          "name": "eventId",
-          "type": "string",
-          "required": true,
-          "description": null
-        }
-      ]
-    },
-    {
-      "name": "remove_event_attendee",
-      "title": "Remove event attendee",
-      "description": "Revoke a person's direct grant to an event. Someone who attends only through a bundle keeps attending.",
-      "group": "Events",
-      "kind": "destructive",
-      "idempotent": false,
-      "openWorld": false,
-      "fields": [
-        {
-          "name": "eventId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
-        {
-          "name": "orgUserId",
           "type": "string",
           "required": true,
           "description": null
@@ -1878,7 +1832,7 @@
     {
       "name": "list_access",
       "title": "List access",
-      "description": "Who has access to what. Filter by student (orgUserId), content, type or status.",
+      "description": "Search and page through grants: who has access to what. Each grant comes with its status now (active, expired or revoked), source and dates, the holder's name, email and photo, and target: the type, id and title of the course, download, community, event or bundle it is to. Search by holder name or email or by the target's title. Filter by orgUserId, contentId (grants to that item, not to a bundle that holds it), bundleId, type, status or source. Sort by grantedAt, expiresAt, status, source, firstName, lastName, email or contentTitle, with - in front for descending; newest first by default. Needs access:read, or progress:read on the course named in contentId; holder names need people:read or that progress:read.",
       "group": "Students, access and analytics",
       "kind": "read",
       "idempotent": true,
@@ -1900,50 +1854,56 @@
           "name": "search",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "Keeps grants whose holder's first name, last name, full name or email, or the title of what the grant is to, contains this text, ignoring case. An invited holder matches only on the email of the organization's invite. Holders are not searched for a caller who may not see people."
         },
         {
           "name": "sort",
-          "type": "string",
+          "type": "\"grantedAt\" | \"-grantedAt\" | \"expiresAt\" | \"-expiresAt\" | \"status\" | \"-status\" | \"source\" | \"-source\" | \"firstName\" | \"-firstName\" | \"lastName\" | \"-lastName\" | \"email\" | \"-email\" | \"contentTitle\" | \"-contentTitle\"",
           "required": false,
-          "description": null
+          "description": "Sort key, with `-` in front for descending; `-grantedAt` when absent. `grantedAt`: when the grant was made. `expiresAt`: when it ends; grants that never expire come last ascending and first descending. `status`: `active`, `expired`, `revoked`. `source`: the source text. `firstName`, `lastName`, `email`: the holder, grants whose holder has none last; by `grantedAt` for a caller who may not see people. `contentTitle`: the title of what the grant is to, a bundle's name included."
         },
         {
           "name": "status",
           "type": "\"active\" | \"expired\" | \"revoked\"",
           "required": false,
-          "description": null
+          "description": "Keeps grants with this status as it reads now: `active`, `expired` or `revoked`."
         },
         {
           "name": "source",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "Keeps grants with exactly this source, such as `manual`, `self` or `automation`."
         },
         {
           "name": "orgUserId",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "Keeps the grants made to this person."
         },
         {
           "name": "contentId",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "Keeps the grants made to this content item. Grants to a bundle that holds it are not included."
+        },
+        {
+          "name": "bundleId",
+          "type": "string",
+          "required": false,
+          "description": "Keeps the grants made to this bundle."
         },
         {
           "name": "type",
           "type": "\"course\" | \"download\" | \"community\" | \"event\"",
           "required": false,
-          "description": null
+          "description": "Keeps the grants made to a content item of this type. Grants to a bundle are not included."
         }
       ]
     },
     {
       "name": "grant_access",
       "title": "Grant access",
-      "description": "Give a student access to one course, download, community or event (contentId) or to a bundle (bundleId), never both. expiresAt is a date-time, or null for no expiry.",
+      "description": "Give a person (orgUserId) access to one course, download, community or event (contentId) or to a bundle (bundleId), never both. expiresAt is a date-time, or null for no expiry. Granting an event adds the person as an attendee: the event must be published, not ended and not full; the caller's own orgUserId registers them, which needs a public event that has not started. Granting again makes a revoked or expired grant active. Returns the grant.",
       "group": "Students, access and analytics",
       "kind": "write",
       "idempotent": false,
@@ -1953,32 +1913,32 @@
           "name": "orgUserId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The person the grant is made to. The caller's own id registers them for an event."
         },
         {
           "name": "expiresAt",
           "type": "date-time | null",
           "required": true,
-          "description": "When access ends; null never expires"
+          "description": "When access ends; null never expires. Not used when a person registers themselves for an event."
         },
         {
           "name": "contentId",
           "type": "string | null",
           "required": false,
-          "description": null
+          "description": "The course, download, community or event to grant. Leave out to grant a bundle."
         },
         {
           "name": "bundleId",
           "type": "string | null",
           "required": false,
-          "description": null
+          "description": "The bundle to grant. Leave out to grant a content item."
         }
       ]
     },
     {
       "name": "revoke_access",
       "title": "Revoke access",
-      "description": "Revoke a student's direct grant to one course, download, community or event (contentId) or to a bundle (bundleId), never both. Access through a bundle stays. grant_access makes it active again.",
+      "description": "Revoke a person's grant to one course, download, community or event (contentId) or to a bundle (bundleId), never both. Revoking a grant to an event removes the attendee and frees the place. Access through another grant, such as a bundle that holds the item, stays. grant_access makes it active again. Returns the revoked grant.",
       "group": "Students, access and analytics",
       "kind": "destructive",
       "idempotent": false,
@@ -1988,19 +1948,19 @@
           "name": "orgUserId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The person whose grant is revoked."
         },
         {
           "name": "contentId",
           "type": "string | null",
           "required": false,
-          "description": null
+          "description": "The content item the grant is to. Leave out for a grant to a bundle."
         },
         {
           "name": "bundleId",
           "type": "string | null",
           "required": false,
-          "description": null
+          "description": "The bundle the grant is to. Leave out for a grant to a content item."
         }
       ]
     },
@@ -2017,7 +1977,7 @@
     {
       "name": "get_enrollment_trend",
       "title": "Get enrollment trend",
-      "description": "Daily enrollments across the organization for the last days (default 30, at most 365).",
+      "description": "Grants made per day for the last days (default 30, at most 365), one point per UTC day, days without a grant included. Without contentId: every grant of the organization, which needs analytics:read. With contentId: only the grants that open that course, download, community or event, to it or to a bundle that holds it, which needs progress:read on it. A grant made active again counts on that day.",
       "group": "Students, access and analytics",
       "kind": "read",
       "idempotent": true,
@@ -2027,7 +1987,13 @@
           "name": "days",
           "type": "integer",
           "required": false,
-          "description": null
+          "description": "How many days the series covers, ending today in UTC. 30 when absent."
+        },
+        {
+          "name": "contentId",
+          "type": "string",
+          "required": false,
+          "description": "A course, download, community or event. Counts only the grants that open it: grants to it, and grants to a bundle that holds it now."
         }
       ]
     },
@@ -2051,7 +2017,7 @@
     {
       "name": "list_course_learners",
       "title": "List course learners",
-      "description": "Page through a course's learners: everyone with a grant that opens it, directly or through a bundle, active or not, with that grant and their progress. Search by name or email.",
+      "description": "Page through a course's learners: everyone a grant opens the course to, directly or through a bundle, active or not. Each learner comes with their name, email and photo, the status, source and dates of their grant, and their progress: published activities, completed activities, percentage, last activity and completion date. counts has the learners per grant status among those the search matches. Search by name or email, filter by status, sort by name, grantedAt, lastActivityAt or progress with - in front for descending. Needs progress:read on the course.",
       "group": "Students, access and analytics",
       "kind": "read",
       "idempotent": true,
@@ -2079,42 +2045,19 @@
           "name": "search",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "Keeps learners whose first name, last name, full name, display name or email contains this text, ignoring case. An invited person matches only on the email of the organization's invite."
         },
         {
           "name": "status",
           "type": "\"active\" | \"expired\" | \"revoked\"",
           "required": false,
-          "description": "Only learners whose grant has this status."
+          "description": "Keeps learners whose grant has this status: `active`, `expired` or `revoked`."
         },
         {
           "name": "sort",
           "type": "\"name\" | \"-name\" | \"grantedAt\" | \"-grantedAt\" | \"lastActivityAt\" | \"-lastActivityAt\" | \"progress\" | \"-progress\"",
           "required": false,
-          "description": "Sort field, `-` for descending. Defaults to name. Learners without activity sort last."
-        }
-      ]
-    },
-    {
-      "name": "get_course_enrollment_trend",
-      "title": "Get course enrollment trend",
-      "description": "Daily enrollments in one course for the last days (default 30, at most 365).",
-      "group": "Students, access and analytics",
-      "kind": "read",
-      "idempotent": true,
-      "openWorld": false,
-      "fields": [
-        {
-          "name": "courseId",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
-        {
-          "name": "days",
-          "type": "integer",
-          "required": false,
-          "description": null
+          "description": "Sort key, with `-` in front for descending; `name` when absent. `name`: first name, then last name, then email, people without a name last. `grantedAt`: when their grant was made. `lastActivityAt`: when their progress last changed, learners without activity last. `progress`: completed activities."
         }
       ]
     },

@@ -1,8 +1,8 @@
 /**
  * Client-side composition over the bare-model API. The contract serves each
- * table as its own resource (modules, activities, activity→asset links,
- * entitlement grants); anything shaped for display — trees, joins, derived
- * status, settings defaults — is assembled here, never server-side.
+ * table as its own resource (modules, activities, activity→asset links);
+ * anything shaped for display — trees, joins, settings defaults — is assembled
+ * here, never server-side.
  */
 
 import type {
@@ -11,8 +11,6 @@ import type {
   Course,
   ContentType,
   CourseSettings,
-  EntitlementGrant,
-  EntitlementStatus,
   Module,
   ModuleTree,
 } from "./types";
@@ -30,13 +28,6 @@ export function courseSettingsOf(course: Course): CourseSettings {
 
 export function activityPublished(settings: Pick<ActivitySettings, "published">): boolean {
   return settings.published !== false;
-}
-
-/** active|expired|revoked — revoked wins; an elapsed expiry reads as expired. */
-export function entitlementStatusOf(grant: EntitlementGrant): EntitlementStatus {
-  if (grant.status === "revoked") return "revoked";
-  if (grant.expiresAt && new Date(grant.expiresAt).getTime() <= Date.now()) return "expired";
-  return "active";
 }
 
 const CONTENT_TYPE_BY_PREFIX: Record<string, ContentType> = {

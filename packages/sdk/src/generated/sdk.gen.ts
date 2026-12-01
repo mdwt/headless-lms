@@ -27,8 +27,6 @@ import type {
   AddDownloadAssetResponses,
   AddEventAssetErrors,
   AddEventAssetResponses,
-  AddEventAttendeeErrors,
-  AddEventAttendeeResponses,
   AddSpaceLinkErrors,
   AddSpaceLinkResponses,
   ApproveCommunityPostErrors,
@@ -44,8 +42,6 @@ import type {
   BookmarkPostErrors,
   BookmarkPostResponses,
   CancelEventErrors,
-  CancelEventRegistrationErrors,
-  CancelEventRegistrationResponses,
   CancelEventResponses,
   CancelInviteErrors,
   CancelInviteResponses,
@@ -173,14 +169,10 @@ import type {
   GetConnectionResponses,
   GetCourseAnalyticsErrors,
   GetCourseAnalyticsResponses,
-  GetCourseEnrollmentSeriesErrors,
-  GetCourseEnrollmentSeriesResponses,
   GetCourseErrors,
   GetCourseResponses,
   GetDownloadErrors,
   GetDownloadResponses,
-  GetEnrollmentSeriesErrors,
-  GetEnrollmentSeriesResponses,
   GetEventAnalyticsErrors,
   GetEventAnalyticsResponses,
   GetEventCalendarErrors,
@@ -322,6 +314,8 @@ import type {
   ListDownloadAssetsResponses,
   ListDownloadsErrors,
   ListDownloadsResponses,
+  ListEnrollmentSeriesErrors,
+  ListEnrollmentSeriesResponses,
   ListEntitlementsErrors,
   ListEntitlementsResponses,
   ListEventAssetsErrors,
@@ -392,8 +386,6 @@ import type {
   ReconnectIntegrationResponses,
   RefuseSpaceInviteErrors,
   RefuseSpaceInviteResponses,
-  RegisterForEventErrors,
-  RegisterForEventResponses,
   RegisterMemberDeviceErrors,
   RegisterMemberDeviceResponses,
   RemoveBundleItemErrors,
@@ -408,8 +400,6 @@ import type {
   RemoveDownloadAssetResponses,
   RemoveEventAssetErrors,
   RemoveEventAssetResponses,
-  RemoveEventAttendeeErrors,
-  RemoveEventAttendeeResponses,
   RemoveMemberDeviceErrors,
   RemoveMemberDeviceResponses,
   RemovePersonErrors,
@@ -6412,7 +6402,7 @@ export class Events {
   /**
    * List an event's attendees
    *
-   * Requires `events:read`. On the event or the org. The people attending, directly or through a bundle, by grant date. `source` is `bundle` for someone who attends only through a bundle.
+   * Requires `events:read` on the event or the org; 403 without it. Returns a page of the people who can open the event now, each once: those with an active grant to the event, and those with an active grant to a bundle that holds it. Each row has the person's name and photo, `source` and `grantedAt`. `source` is read from the grant to the event itself (`self`, `automation`, or `manual` for anything else) and is `bundle` for someone who attends only through a bundle. Sorted by `grantedAt`, oldest first; there is no other sort and no filter. Add an attendee with `POST /api/entitlements` and remove one with `POST /api/entitlements/revoke`. 400 when a parameter is invalid. 404 when the organization has no event with that id.
    */
   public static listEventAttendees<ThrowOnError extends boolean = false>(
     parameters: {
@@ -6442,83 +6432,6 @@ export class Events {
     >({
       responseStyle: "data",
       url: "/api/events/{eventId}/attendees",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Add an attendee to an event
-   *
-   * Requires `access:write`, or `events:write` on the event or the org. Grants the event to the person, with source `manual`. Adding someone who already attends changes nothing. 404 when the event or the person does not exist; 409 `not_published`, `ended` or `full`.
-   */
-  public static addEventAttendee<ThrowOnError extends boolean = false>(
-    parameters: {
-      eventId: string;
-      orgUserId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<AddEventAttendeeResponses, AddEventAttendeeErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "eventId" },
-            { in: "body", key: "orgUserId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).post<
-      AddEventAttendeeResponses,
-      AddEventAttendeeErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/events/{eventId}/attendees",
-      ...options,
-      ...params,
-      headers: {
-        "Content-Type": "application/json",
-        ...options?.headers,
-        ...params.headers,
-      },
-    });
-  }
-
-  /**
-   * Remove an attendee from an event
-   *
-   * Requires `access:write`, or `events:write` on the event or the org. Revokes the person's direct grant to the event. 404 when they have no direct active grant; someone who attends only through a bundle has none.
-   */
-  public static removeEventAttendee<ThrowOnError extends boolean = false>(
-    parameters: {
-      eventId: string;
-      orgUserId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<RemoveEventAttendeeResponses, RemoveEventAttendeeErrors, ThrowOnError, "data"> {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "eventId" },
-            { in: "path", key: "orgUserId" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).delete<
-      RemoveEventAttendeeResponses,
-      RemoveEventAttendeeErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/events/{eventId}/attendees/{orgUserId}",
       ...options,
       ...params,
     });
@@ -6634,61 +6547,6 @@ export class Events {
     >({
       responseStyle: "data",
       url: "/api/member/events/{eventId}/calendar",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Register for an event
-   *
-   * Any active member of the organization registers themselves for a published `public` event that has not started, with source `self`. 403 when the event is `private`; 404 when it does not exist or is not published; 409 `already_registered`, `started` or `full`.
-   */
-  public static registerForEvent<ThrowOnError extends boolean = false>(
-    parameters: {
-      eventId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<RegisterForEventResponses, RegisterForEventErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "eventId" }] }]);
-    return (options?.client ?? client).post<
-      RegisterForEventResponses,
-      RegisterForEventErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/events/{eventId}/register",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
-   * Cancel your registration for an event
-   *
-   * Any active member of the organization revokes their own direct grant to the event, which frees the place. 404 when the caller has no direct active grant.
-   */
-  public static cancelEventRegistration<ThrowOnError extends boolean = false>(
-    parameters: {
-      eventId: string;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    CancelEventRegistrationResponses,
-    CancelEventRegistrationErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "eventId" }] }]);
-    return (options?.client ?? client).post<
-      CancelEventRegistrationResponses,
-      CancelEventRegistrationErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/member/events/{eventId}/unregister",
       ...options,
       ...params,
     });
@@ -8983,20 +8841,37 @@ export class Discussion {
 
 export class Entitlements {
   /**
-   * List entitlements
+   * List grants
    *
-   * Requires one of `access:read`, `progress:read`. `access:read` lists every grant; `progress:read` on a course lists that course's grants when `contentId` names it. Holder names and email need `people:read`, or `progress:read` on the course; an invited holder shows only the email of the organization's invite.
+   * Requires `access:read`, which lists every grant of the organization. Without it, a caller who holds `progress:read` on the item named in `contentId` gets the grants to that item when it is a course, and an empty page when it is not; any other caller gets 403. Returns a page of grants, each with its status as it reads now (`active`, `expired` or `revoked`), the holder's name, email and photo, and `target`: the type, id and title of the content item or bundle the grant is to. The holder's name, email and photo are null unless the caller holds `people:read`, or `progress:read` on the course named in `contentId`; an invited holder shows only the email of the organization's invite. Filters: `search` (holder name or email, or the target's title), `status`, `source`, `orgUserId`, `contentId` (grants to that item, not to a bundle that holds it), `bundleId` and `type` (grants to a content item of that type). Sort keys, each with `-` for descending: `grantedAt`, `expiresAt`, `status`, `source`, `firstName`, `lastName`, `email` and `contentTitle`; `-grantedAt` when absent. 400 when a parameter is invalid.
    */
   public static listEntitlements<ThrowOnError extends boolean = false>(
     parameters?: {
       page?: number;
       pageSize?: number;
       search?: string;
-      sort?: string;
+      sort?:
+        | "grantedAt"
+        | "-grantedAt"
+        | "expiresAt"
+        | "-expiresAt"
+        | "status"
+        | "-status"
+        | "source"
+        | "-source"
+        | "firstName"
+        | "-firstName"
+        | "lastName"
+        | "-lastName"
+        | "email"
+        | "-email"
+        | "contentTitle"
+        | "-contentTitle";
       status?: "active" | "expired" | "revoked";
       source?: string;
       orgUserId?: string;
       contentId?: string;
+      bundleId?: string;
       type?: "course" | "download" | "community" | "event";
     },
     options?: Options<never, ThrowOnError>,
@@ -9014,6 +8889,7 @@ export class Entitlements {
             { in: "query", key: "source" },
             { in: "query", key: "orgUserId" },
             { in: "query", key: "contentId" },
+            { in: "query", key: "bundleId" },
             { in: "query", key: "type" },
           ],
         },
@@ -9035,7 +8911,7 @@ export class Entitlements {
   /**
    * Grant a person access to content or a bundle
    *
-   * Requires `access:write`; to grant an event, `events:write` on it is enough. Name exactly one of `contentId` and `bundleId`. A bundle grant covers whatever the bundle holds, now and later. Granting again makes a revoked or expired grant active with the new expiry. Granting to someone who already holds the grant sets the new expiry, and changes nothing when the expiry is the same. A grant to an event needs it published and not ended, with a place left when it has a capacity: 409 `not_published`, `ended` or `full` otherwise; granting it to someone who already holds it changes nothing. 404 when the content or the person does not exist.
+   * Requires `access:write`; 403 without it. For an event, `events:write` on the event is enough, and a person needs no permission to grant a published event to themselves, which is how a member registers. Name exactly one of `contentId` and `bundleId`. Returns the grant, with status 201. A bundle grant opens whatever the bundle holds, now and later. Granting again makes a revoked or expired grant active with the new expiry and emits `entitlement.created`. Granting to someone who already holds the grant sets the new expiry and emits `entitlement.updated`, and changes nothing when the expiry is the same. The grant's source is `self` when a person grants to themselves, `automation` when a workflow grants, `manual` otherwise. Registering yourself for an event (`orgUserId` is the caller): the event must be `public`, published and not started, with a place left when it has a capacity; the grant never expires. 403 when the event is `private`. 404 when the event is not published. 409 `already_registered` when the caller already attends, directly or through a bundle, `started` when it has started, `full` when no place is left. Adding someone else to an event: the event must be published and not ended, with a place left when it has a capacity. 409 `not_published`, `ended` or `full` otherwise; adding someone who already holds the grant changes nothing. Every grant to an event counts against its capacity, and a grant to a bundle that holds the event is not checked against it. 400 when the body is invalid. 404 when the content item or the person does not exist.
    */
   public static grantEntitlement<ThrowOnError extends boolean = false>(
     parameters: {
@@ -9078,9 +8954,50 @@ export class Entitlements {
   }
 
   /**
+   * Grants made per day over a trailing window
+   *
+   * Without `contentId`: requires `analytics:read`, 403 without it. With `contentId`: requires `progress:read` on that item, 403 without it. Returns one point per calendar day in UTC for the last `days` days, today included, oldest first, days without a grant included with a count of 0. A point counts the organization's grants whose `grantedAt` falls on that day: every grant, to a content item or a bundle, whatever its status now. A grant that was revoked or expired and made active again counts on the day it was made active again, not on the day it was first made. With `contentId`, a point counts only the grants that open that item: grants to the item, and grants to a bundle that holds it now. A person who holds both counts twice. 400 when a parameter is invalid. 404 when the organization has no content item with that id.
+   */
+  public static listEnrollmentSeries<ThrowOnError extends boolean = false>(
+    parameters?: {
+      days?: number;
+      contentId?: string;
+    },
+    options?: Options<never, ThrowOnError>,
+  ): RequestResult<
+    ListEnrollmentSeriesResponses,
+    ListEnrollmentSeriesErrors,
+    ThrowOnError,
+    "data"
+  > {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "query", key: "days" },
+            { in: "query", key: "contentId" },
+          ],
+        },
+      ],
+    );
+    return (options?.client ?? client).get<
+      ListEnrollmentSeriesResponses,
+      ListEnrollmentSeriesErrors,
+      ThrowOnError,
+      "data"
+    >({
+      responseStyle: "data",
+      url: "/api/entitlements/series",
+      ...options,
+      ...params,
+    });
+  }
+
+  /**
    * Revoke a person's grant to content or a bundle
    *
-   * Requires `access:write`; to revoke an event, `events:write` on it is enough, and a person may revoke their own. Name exactly one of `contentId` and `bundleId`. Revokes the person's direct grant; access through a bundle stays. Granting again makes it active. 404 when they have no direct active grant.
+   * Requires `access:write`; 403 without it. For an event, `events:write` on the event is enough, and a person needs no permission to revoke their own grant to an event, which is how a member cancels a registration and frees the place. Name exactly one of `contentId` and `bundleId`. Revokes the person's grant to that item or bundle, sets its `revokedAt` and emits `entitlement.deleted`. Returns the revoked grant. Access the person has through another grant stays: revoking a grant to an event leaves a person who also holds a bundle with the event attending. Granting again makes the grant active. 400 when the body is invalid. 404 when the content item does not exist, and when the person has no active grant to that item or bundle.
    */
   public static revokeEntitlement<ThrowOnError extends boolean = false>(
     parameters: {
@@ -9665,31 +9582,6 @@ export class Reporting {
   }
 
   /**
-   * Enrollments granted per day over a trailing window
-   *
-   * Requires `analytics:read`.
-   */
-  public static getEnrollmentSeries<ThrowOnError extends boolean = false>(
-    parameters?: {
-      days?: number;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<GetEnrollmentSeriesResponses, GetEnrollmentSeriesErrors, ThrowOnError, "data"> {
-    const params = buildClientParams([parameters], [{ args: [{ in: "query", key: "days" }] }]);
-    return (options?.client ?? client).get<
-      GetEnrollmentSeriesResponses,
-      GetEnrollmentSeriesErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/overview/enrollments",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
    * Completion and engagement stats for a course
    *
    * Requires `progress:read`.
@@ -9715,50 +9607,9 @@ export class Reporting {
   }
 
   /**
-   * Enrollments granted per day for a course over a trailing window
-   *
-   * Requires `progress:read`.
-   */
-  public static getCourseEnrollmentSeries<ThrowOnError extends boolean = false>(
-    parameters: {
-      id: string;
-      days?: number;
-    },
-    options?: Options<never, ThrowOnError>,
-  ): RequestResult<
-    GetCourseEnrollmentSeriesResponses,
-    GetCourseEnrollmentSeriesErrors,
-    ThrowOnError,
-    "data"
-  > {
-    const params = buildClientParams(
-      [parameters],
-      [
-        {
-          args: [
-            { in: "path", key: "id" },
-            { in: "query", key: "days" },
-          ],
-        },
-      ],
-    );
-    return (options?.client ?? client).get<
-      GetCourseEnrollmentSeriesResponses,
-      GetCourseEnrollmentSeriesErrors,
-      ThrowOnError,
-      "data"
-    >({
-      responseStyle: "data",
-      url: "/api/courses/{id}/analytics/enrollments",
-      ...options,
-      ...params,
-    });
-  }
-
-  /**
    * List a course's learners with their access and progress
    *
-   * Requires `progress:read`. Everyone with a grant that opens the course, directly or through a bundle, active or not, each with that grant and their progress. Paged, searched by name or email, filtered by grant status and sorted by name, grant date, last activity or progress, with the count per grant status.
+   * Requires `progress:read` on the course or the org; 403 without it. Names, emails and photos are shown to every caller who passes, and an invited person shows only the email of the organization's invite. Returns a page with one row per person a grant opens the course to, whether the grant is to the course or to a bundle that holds it now, and whether it is active, expired or revoked. Each row has the person, the grant shown for them (its status, source and dates; of several grants the active one before an expired one, an expired one before a revoked one) and their progress in the course: published activities, how many they completed, the percentage, their last activity and when they completed the course. `counts` has the number of learners per grant status among those `search` matches, whatever `status` is. Filters: `search` (name or email) and `status`. Sort keys, each with `-` for descending: `name`, `grantedAt`, `lastActivityAt` and `progress`; `name` when absent. 400 when a parameter is invalid. 404 when the organization has no course with that id.
    */
   public static listCourseLearners<ThrowOnError extends boolean = false>(
     parameters: {

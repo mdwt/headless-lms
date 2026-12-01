@@ -68,7 +68,6 @@ describe.skipIf(!url)("grants to an event on Postgres", () => {
           return event;
         },
       },
-      people: { getOrgUserProfilesByIds: async () => [], listOrgUserIds: async () => [] },
       permissions: { holders: async () => [], systemActor: () => system },
       uow: new DrizzleUnitOfWork(db, (tx: Tx) => ({
         entitlements: new SlowCountRepository(tx),

@@ -11241,13 +11241,25 @@ export type ListEventAttendeesResponses = {
    */
   200: {
     rows: Array<{
+      /**
+       * The person who attends.
+       */
       orgUserId: string;
+      /**
+       * The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.
+       */
       name: string;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
       avatarUrl: string | null;
       /**
-       * `self`: registered themselves. `manual`: added by staff or an API client. `bundle`: attends only through a bundle
+       * How they got their place. From their grant to the event itself: `self` registered themselves, `automation` a workflow granted it, `manual` anything else. `bundle`: they attend only through a grant to a bundle that holds the event.
        */
       source: "self" | "manual" | "automation" | "bundle";
+      /**
+       * When their grant to the event was made; for `bundle`, when the earliest bundle grant that opens it was made.
+       */
       grantedAt: string;
     }>;
     total: number;
@@ -11258,153 +11270,6 @@ export type ListEventAttendeesResponses = {
 
 export type ListEventAttendeesResponse =
   ListEventAttendeesResponses[keyof ListEventAttendeesResponses];
-
-export type AddEventAttendeeData = {
-  body: {
-    orgUserId: string;
-  };
-  path: {
-    eventId: string;
-  };
-  query?: never;
-  url: "/api/events/{eventId}/attendees";
-};
-
-export type AddEventAttendeeErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type AddEventAttendeeError = AddEventAttendeeErrors[keyof AddEventAttendeeErrors];
-
-export type AddEventAttendeeResponses = {
-  /**
-   * Default Response
-   */
-  204: unknown;
-};
-
-export type RemoveEventAttendeeData = {
-  body?: never;
-  path: {
-    eventId: string;
-    orgUserId: string;
-  };
-  query?: never;
-  url: "/api/events/{eventId}/attendees/{orgUserId}";
-};
-
-export type RemoveEventAttendeeErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type RemoveEventAttendeeError = RemoveEventAttendeeErrors[keyof RemoveEventAttendeeErrors];
-
-export type RemoveEventAttendeeResponses = {
-  /**
-   * Default Response
-   */
-  204: unknown;
-};
 
 export type GetEventAnalyticsData = {
   body?: never;
@@ -20161,8 +20026,17 @@ export type ListMemberEventsResponses = {
        * Up to 10 attendees, for the avatars
        */
       attendees: Array<{
+        /**
+         * The person who attends.
+         */
         orgUserId: string;
+        /**
+         * The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.
+         */
         name: string;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
         avatarUrl: string | null;
       }>;
       /**
@@ -20365,8 +20239,17 @@ export type GetMemberEventResponses = {
      * Up to 10 attendees, for the avatars
      */
     attendees: Array<{
+      /**
+       * The person who attends.
+       */
       orgUserId: string;
+      /**
+       * The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.
+       */
       name: string;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
       avatarUrl: string | null;
     }>;
     /**
@@ -20476,151 +20359,6 @@ export type GetEventCalendarResponses = {
 };
 
 export type GetEventCalendarResponse = GetEventCalendarResponses[keyof GetEventCalendarResponses];
-
-export type RegisterForEventData = {
-  body?: never;
-  path: {
-    eventId: string;
-  };
-  query?: never;
-  url: "/api/member/events/{eventId}/register";
-};
-
-export type RegisterForEventErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type RegisterForEventError = RegisterForEventErrors[keyof RegisterForEventErrors];
-
-export type RegisterForEventResponses = {
-  /**
-   * Default Response
-   */
-  204: unknown;
-};
-
-export type CancelEventRegistrationData = {
-  body?: never;
-  path: {
-    eventId: string;
-  };
-  query?: never;
-  url: "/api/member/events/{eventId}/unregister";
-};
-
-export type CancelEventRegistrationErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type CancelEventRegistrationError =
-  CancelEventRegistrationErrors[keyof CancelEventRegistrationErrors];
-
-export type CancelEventRegistrationResponses = {
-  /**
-   * Default Response
-   */
-  204: unknown;
-};
 
 export type ListMemberNotificationsData = {
   body?: never;
@@ -23477,12 +23215,53 @@ export type ListEntitlementsData = {
   query?: {
     page?: number;
     pageSize?: number;
+    /**
+     * Keeps grants whose holder's first name, last name, full name or email, or the title of what the grant is to, contains this text, ignoring case. An invited holder matches only on the email of the organization's invite. Holders are not searched for a caller who may not see people.
+     */
     search?: string;
-    sort?: string;
+    /**
+     * Sort key, with `-` in front for descending; `-grantedAt` when absent. `grantedAt`: when the grant was made. `expiresAt`: when it ends; grants that never expire come last ascending and first descending. `status`: `active`, `expired`, `revoked`. `source`: the source text. `firstName`, `lastName`, `email`: the holder, grants whose holder has none last; by `grantedAt` for a caller who may not see people. `contentTitle`: the title of what the grant is to, a bundle's name included.
+     */
+    sort?:
+      | "grantedAt"
+      | "-grantedAt"
+      | "expiresAt"
+      | "-expiresAt"
+      | "status"
+      | "-status"
+      | "source"
+      | "-source"
+      | "firstName"
+      | "-firstName"
+      | "lastName"
+      | "-lastName"
+      | "email"
+      | "-email"
+      | "contentTitle"
+      | "-contentTitle";
+    /**
+     * Keeps grants with this status as it reads now: `active`, `expired` or `revoked`.
+     */
     status?: "active" | "expired" | "revoked";
+    /**
+     * Keeps grants with exactly this source, such as `manual`, `self` or `automation`.
+     */
     source?: string;
+    /**
+     * Keeps the grants made to this person.
+     */
     orgUserId?: string;
+    /**
+     * Keeps the grants made to this content item. Grants to a bundle that holds it are not included.
+     */
     contentId?: string;
+    /**
+     * Keeps the grants made to this bundle.
+     */
+    bundleId?: string;
+    /**
+     * Keeps the grants made to a content item of this type. Grants to a bundle are not included.
+     */
     type?: "course" | "download" | "community" | "event";
   };
   url: "/api/entitlements";
@@ -23539,22 +23318,75 @@ export type ListEntitlementsResponses = {
   200: {
     rows: Array<{
       orgId: string;
+      /**
+       * The id of the grant.
+       */
       id: string;
+      /**
+       * The person the grant is made to.
+       */
       orgUserId: string;
+      /**
+       * The bundle the grant is to; null for a content item.
+       */
       bundleId: string | null;
+      /**
+       * The content item the grant is to; null for a grant to a bundle.
+       */
       contentId: string | null;
-      status: "active" | "revoked";
+      /**
+       * The status of a grant as it reads now. `revoked`: the grant was revoked. `expired`: it was not revoked and `expiresAt` has passed. `active`: neither.
+       */
+      status: "active" | "expired" | "revoked";
+      /**
+       * How the grant was made: `manual` by staff or an API client, `self` by the person registering for an event, `automation` by a workflow, or the id an integration gave.
+       */
       source: string;
+      /**
+       * When the grant was made, or last made active again.
+       */
       grantedAt: string;
+      /**
+       * When access ends; null never expires.
+       */
       expiresAt: string | null;
+      /**
+       * When it was revoked; null unless revoked.
+       */
       revokedAt: string | null;
       createdAt: string;
       updatedAt: string;
+      /**
+       * Null for an invited person, when not set, and when the caller may not see people.
+       */
       firstName: string | null;
+      /**
+       * Null for an invited person, when not set, and when the caller may not see people.
+       */
       lastName: string | null;
+      /**
+       * The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone, and when the caller may not see people.
+       */
       email: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person, when no photo is set, and when the caller may not see people.
+       */
+      image: string | null;
+      /**
+       * What the grant opens.
+       */
       target: {
+        /**
+         * What the grant is to: a content item of this type, or `bundle`.
+         */
         type: "course" | "download" | "community" | "event" | "bundle";
+        /**
+         * The id of that content item or bundle.
+         */
+        id: string;
+        /**
+         * The title of the content item, or the name of the bundle.
+         */
         title: string;
       };
     }>;
@@ -23568,11 +23400,20 @@ export type ListEntitlementsResponse = ListEntitlementsResponses[keyof ListEntit
 
 export type GrantEntitlementData = {
   body: {
+    /**
+     * The person the grant is made to. The caller's own id registers them for an event.
+     */
     orgUserId: string;
+    /**
+     * The course, download, community or event to grant. Leave out to grant a bundle.
+     */
     contentId?: string | null;
+    /**
+     * The bundle to grant. Leave out to grant a content item.
+     */
     bundleId?: string | null;
     /**
-     * When access ends; null never expires
+     * When access ends; null never expires. Not used when a person registers themselves for an event.
      */
     expiresAt: string | null;
   };
@@ -23647,14 +23488,41 @@ export type GrantEntitlementResponses = {
    */
   201: {
     orgId: string;
+    /**
+     * The id of the grant.
+     */
     id: string;
+    /**
+     * The person the grant is made to.
+     */
     orgUserId: string;
+    /**
+     * The bundle the grant is to; null for a content item.
+     */
     bundleId: string | null;
+    /**
+     * The content item the grant is to; null for a grant to a bundle.
+     */
     contentId: string | null;
+    /**
+     * The stored status: `active` or `revoked`. A grant past `expiresAt` is still stored as `active`; the grant list returns it as `expired`.
+     */
     status: "active" | "revoked";
+    /**
+     * How the grant was made: `manual` by staff or an API client, `self` by the person registering for an event, `automation` by a workflow, or the id an integration gave.
+     */
     source: string;
+    /**
+     * When the grant was made, or last made active again.
+     */
     grantedAt: string;
+    /**
+     * When access ends; null never expires.
+     */
     expiresAt: string | null;
+    /**
+     * When it was revoked; null unless revoked.
+     */
     revokedAt: string | null;
     createdAt: string;
     updatedAt: string;
@@ -23663,10 +23531,107 @@ export type GrantEntitlementResponses = {
 
 export type GrantEntitlementResponse = GrantEntitlementResponses[keyof GrantEntitlementResponses];
 
+export type ListEnrollmentSeriesData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * How many days the series covers, ending today in UTC. 30 when absent.
+     */
+    days?: number;
+    /**
+     * A course, download, community or event. Counts only the grants that open it: grants to it, and grants to a bundle that holds it now.
+     */
+    contentId?: string;
+  };
+  url: "/api/entitlements/series";
+};
+
+export type ListEnrollmentSeriesErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type ListEnrollmentSeriesError =
+  ListEnrollmentSeriesErrors[keyof ListEnrollmentSeriesErrors];
+
+export type ListEnrollmentSeriesResponses = {
+  /**
+   * Default Response
+   */
+  200: Array<{
+    /**
+     * A calendar day in UTC, as `YYYY-MM-DD`.
+     */
+    date: string;
+    /**
+     * The grants made on that day, by the date each was made or last made active again.
+     */
+    count: number;
+  }>;
+};
+
+export type ListEnrollmentSeriesResponse =
+  ListEnrollmentSeriesResponses[keyof ListEnrollmentSeriesResponses];
+
 export type RevokeEntitlementData = {
   body: {
+    /**
+     * The person whose grant is revoked.
+     */
     orgUserId: string;
+    /**
+     * The content item the grant is to. Leave out for a grant to a bundle.
+     */
     contentId?: string | null;
+    /**
+     * The bundle the grant is to. Leave out for a grant to a content item.
+     */
     bundleId?: string | null;
   };
   path?: never;
@@ -23732,14 +23697,41 @@ export type RevokeEntitlementResponses = {
    */
   200: {
     orgId: string;
+    /**
+     * The id of the grant.
+     */
     id: string;
+    /**
+     * The person the grant is made to.
+     */
     orgUserId: string;
+    /**
+     * The bundle the grant is to; null for a content item.
+     */
     bundleId: string | null;
+    /**
+     * The content item the grant is to; null for a grant to a bundle.
+     */
     contentId: string | null;
+    /**
+     * The stored status: `active` or `revoked`. A grant past `expiresAt` is still stored as `active`; the grant list returns it as `expired`.
+     */
     status: "active" | "revoked";
+    /**
+     * How the grant was made: `manual` by staff or an API client, `self` by the person registering for an event, `automation` by a workflow, or the id an integration gave.
+     */
     source: string;
+    /**
+     * When the grant was made, or last made active again.
+     */
     grantedAt: string;
+    /**
+     * When access ends; null never expires.
+     */
     expiresAt: string | null;
+    /**
+     * When it was revoked; null unless revoked.
+     */
     revokedAt: string | null;
     createdAt: string;
     updatedAt: string;
@@ -25396,72 +25388,6 @@ export type GetOverviewResponses = {
 
 export type GetOverviewResponse = GetOverviewResponses[keyof GetOverviewResponses];
 
-export type GetEnrollmentSeriesData = {
-  body?: never;
-  path?: never;
-  query?: {
-    days?: number;
-  };
-  url: "/api/overview/enrollments";
-};
-
-export type GetEnrollmentSeriesErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type GetEnrollmentSeriesError = GetEnrollmentSeriesErrors[keyof GetEnrollmentSeriesErrors];
-
-export type GetEnrollmentSeriesResponses = {
-  /**
-   * Default Response
-   */
-  200: Array<{
-    date: string;
-    count: number;
-  }>;
-};
-
-export type GetEnrollmentSeriesResponse =
-  GetEnrollmentSeriesResponses[keyof GetEnrollmentSeriesResponses];
-
 export type GetCourseAnalyticsData = {
   body?: never;
   path: {
@@ -25546,83 +25472,6 @@ export type GetCourseAnalyticsResponses = {
 export type GetCourseAnalyticsResponse =
   GetCourseAnalyticsResponses[keyof GetCourseAnalyticsResponses];
 
-export type GetCourseEnrollmentSeriesData = {
-  body?: never;
-  path: {
-    id: string;
-  };
-  query?: {
-    days?: number;
-  };
-  url: "/api/courses/{id}/analytics/enrollments";
-};
-
-export type GetCourseEnrollmentSeriesErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type GetCourseEnrollmentSeriesError =
-  GetCourseEnrollmentSeriesErrors[keyof GetCourseEnrollmentSeriesErrors];
-
-export type GetCourseEnrollmentSeriesResponses = {
-  /**
-   * Default Response
-   */
-  200: Array<{
-    date: string;
-    count: number;
-  }>;
-};
-
-export type GetCourseEnrollmentSeriesResponse =
-  GetCourseEnrollmentSeriesResponses[keyof GetCourseEnrollmentSeriesResponses];
-
 export type ListCourseLearnersData = {
   body?: never;
   path: {
@@ -25631,13 +25480,16 @@ export type ListCourseLearnersData = {
   query?: {
     page?: number;
     pageSize?: number;
+    /**
+     * Keeps learners whose first name, last name, full name, display name or email contains this text, ignoring case. An invited person matches only on the email of the organization's invite.
+     */
     search?: string;
     /**
-     * Only learners whose grant has this status.
+     * Keeps learners whose grant has this status: `active`, `expired` or `revoked`.
      */
     status?: "active" | "expired" | "revoked";
     /**
-     * Sort field, `-` for descending. Defaults to name. Learners without activity sort last.
+     * Sort key, with `-` in front for descending; `name` when absent. `name`: first name, then last name, then email, people without a name last. `grantedAt`: when their grant was made. `lastActivityAt`: when their progress last changed, learners without activity last. `progress`: completed activities.
      */
     sort?:
       | "name"
@@ -25710,38 +25562,65 @@ export type ListCourseLearnersResponses = {
    */
   200: {
     rows: Array<{
+      /**
+       * The org user id of the learner.
+       */
       id: string;
+      /**
+       * Null for an invited person, when not set.
+       */
       firstName: string | null;
+      /**
+       * Null for an invited person, when not set.
+       */
       lastName: string | null;
       /**
-       * An invited person's email is the one on the organization's own invite.
+       * The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.
        */
       email: string | null;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person, when no photo is set.
+       */
       image: string | null;
       /**
-       * The status of the grant that opens the course to them.
+       * The status of the grant that opens the course to them. Of several grants, the active one is shown before an expired one, and an expired one before a revoked one.
        */
       status: "active" | "expired" | "revoked";
       /**
-       * Where the grant came from.
+       * How that grant was made, such as `manual` or `automation`.
        */
       source: string;
+      /**
+       * When that grant was made, or last made active again.
+       */
       grantedAt: string;
+      /**
+       * When that grant ends; null never expires.
+       */
       expiresAt: string | null;
       /**
-       * When the grant was revoked; null unless revoked.
+       * When that grant was revoked; null unless revoked.
        */
       revokedAt: string | null;
       /**
        * Published activities in the course.
        */
       totalActivities: number;
+      /**
+       * Published activities of the course the learner completed.
+       */
       completedActivities: number;
       /**
-       * Completed published activities over the total, 0–100.
+       * 0 to 100: completed published activities over the total. 0 for a course with none.
        */
       progress: number;
+      /**
+       * When their progress in the course last changed. Null when they have none.
+       */
       lastActivityAt: string | null;
+      /**
+       * When they completed the course. Null until then.
+       */
       completedAt: string | null;
     }>;
     total: number;

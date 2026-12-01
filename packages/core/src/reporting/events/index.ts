@@ -1,15 +1,11 @@
 import type { FileUrls } from '../../assets/index.js';
 import { UNNAMED_MEMBER } from '../../identity/index.js';
 import type { OrganizationService, OrgUserProfile } from '../../organizations/index.js';
-import type { EventAttendee, EventAttendeeFace, EventAttendeeSource } from '../../types/index.js';
+import type { EventAttendeeFace } from '../../types/index.js';
 
-export interface EventAttendeeRow {
+export interface EventFaceRow {
   orgUserId: string;
-  source: EventAttendeeSource;
-  grantedAt: Date;
 }
-
-export type EventFaceRow = Pick<EventAttendeeRow, 'orgUserId'>;
 
 export interface EventFaces {
   total: number;
@@ -61,18 +57,5 @@ export function attendeeFace(
     orgUserId: row.orgUserId,
     name: shownName(person) ?? UNNAMED_MEMBER,
     avatarUrl: imageAssetId ? fileUrls.publicImage(orgId, row.orgUserId, imageAssetId) : null,
-  };
-}
-
-export function attendeeView(
-  orgId: string,
-  row: EventAttendeeRow,
-  person: OrgUserProfile | undefined,
-  fileUrls: Pick<FileUrls, 'publicImage'>,
-): EventAttendee {
-  return {
-    ...attendeeFace(orgId, row, person, fileUrls),
-    source: row.source,
-    grantedAt: row.grantedAt,
   };
 }

@@ -13,10 +13,8 @@ import { cache } from "react";
  * per-call `headers` option — never `client.setConfig` with request state.
  * `configureSdk` only sets the (constant) baseUrl and the error mapping.
  *
- * The API serves bare model rows; every display shape the dashboard needs —
- * the module→activity tree, entitlement rows joined with student identity and
- * content titles, download assets joined with file metadata — is composed here
- * from multiple bare reads (see lib/api/compose).
+ * The module→activity tree is composed here from two reads (see
+ * lib/api/compose); the other reads return the resource as the API serves it.
  *
  * Only SSR-prefetched **read** methods live here. Mutations and the browser-side
  * upload flow (presigned PUT straight to storage) stay client-side and are
@@ -43,7 +41,7 @@ import {
 } from "@headless-lms/sdk";
 
 import { assetsQuery, toQuery } from "./shared";
-import { buildModuleTree, entitlementStatusOf } from "./compose";
+import { buildModuleTree } from "./compose";
 import { authHeaders } from "./server-call";
 import { ApiError } from "./http";
 import type {
@@ -67,7 +65,6 @@ import type {
   DownloadAsset,
   EnrollmentSeries,
   Entitlement,
-  EntitlementGrant,
   EventAnalytics,
   EventAttendee,
   EventFile,
@@ -94,18 +91,6 @@ import type {
   Webhook,
 } from "./types";
 import type { PermissionDefinition } from "@/lib/permissions";
-
-function entitlementOf(grant: EntitlementGrant): Entitlement {
-  return {
-    ...grant,
-    status: entitlementStatusOf(grant),
-    content: { id: grant.contentId ?? grant.bundleId ?? grant.id, ...grant.target },
-  };
-}
-
-function entitlementPage(page: Paginated<EntitlementGrant>): Paginated<Entitlement> {
-  return { ...page, rows: page.rows.map(entitlementOf) };
-}
 
 function eventRange(filter: string | undefined): { from?: string; to?: string } {
   const now = new Date().toISOString();
@@ -192,13 +177,16 @@ const reads = {
     return await Reporting.getOverview(await authHeaders());
   },
   async enrollmentSeries(days: number): Promise<EnrollmentSeries> {
-    return await Reporting.getEnrollmentSeries({ days }, await authHeaders());
+    return await Entitlements.listEnrollmentSeries({ days }, await authHeaders());
   },
   async courseAnalytics(courseId: string): Promise<CourseAnalytics> {
     return await Reporting.getCourseAnalytics({ id: courseId }, await authHeaders());
   },
   async courseEnrollmentSeries(courseId: string, days: number): Promise<EnrollmentSeries> {
-    return await Reporting.getCourseEnrollmentSeries({ id: courseId, days }, await authHeaders());
+    return await Entitlements.listEnrollmentSeries(
+      { contentId: courseId, days },
+      await authHeaders(),
+    );
   },
   async courseLearners(courseId: string, params: ListParams): Promise<CourseLearnersPage> {
     return await Reporting.listCourseLearners(
@@ -335,30 +323,27 @@ const reads = {
     orgUserId: string,
     params: ListParams,
   ): Promise<Paginated<Entitlement>> {
-    const page = await Entitlements.listEntitlements(
+    return await Entitlements.listEntitlements(
       { ...toQuery(params, ["status"]), orgUserId },
       await authHeaders(),
     );
-    return entitlementPage(page);
   },
 
   // entitlements
   async listEntitlements(params: ListParams): Promise<Paginated<Entitlement>> {
-    const page = await Entitlements.listEntitlements(
+    return await Entitlements.listEntitlements(
       toQuery(params, ["status", "source"]),
       await authHeaders(),
     );
-    return entitlementPage(page);
   },
   async contentEntitlements(
     contentId: string,
     params: ListParams,
   ): Promise<Paginated<Entitlement>> {
-    const page = await Entitlements.listEntitlements(
+    return await Entitlements.listEntitlements(
       { ...toQuery(params, ["status"]), contentId },
       await authHeaders(),
     );
-    return entitlementPage(page);
   },
 
   // discussion (the comment list; settings ride on the course payload)

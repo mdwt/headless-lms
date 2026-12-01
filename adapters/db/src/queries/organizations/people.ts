@@ -12,7 +12,7 @@ import type {
   PersonListItem,
 } from "@headless-lms/core/types";
 import { contains } from "../../repositories/contains.js";
-import { holdsActiveGrant } from "../access.js";
+import { holdsActiveGrant, openItems } from "../access.js";
 import { contentTitleOf } from "../content-title.js";
 import type { QueryDb } from "../db.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
@@ -70,9 +70,9 @@ const avgProgress: Figure = (orgId, people) => sql`(
   ))::int as value
   from (
     select distinct ca.org_user_id, ca.content_id as course_id
-    from content_access ca
+    from ${openItems(sql`${orgId}`)} ca
     join courses c on c.org_id = ca.org_id and c.id = ca.content_id
-    where ca.org_id = ${orgId} and ca.org_user_id in (select id from ${people})
+    where ca.org_user_id in (select id from ${people})
   ) held
   left join (
     select a.course_id, count(*) as total

@@ -17,6 +17,7 @@ import {
   DrizzleIntegrationsQueries,
   DrizzleMemberRepository,
   DrizzleOrganizationsQueries,
+  DrizzleEntitlementsQueries,
   DrizzleOrganizationsRepository,
   DrizzleOutboxAppender,
   DrizzleOutboxStore,
@@ -51,7 +52,9 @@ import {
 import {
   EntitlementsServiceImpl,
   entitlementsJobs,
+  entitlementsQueryAccess,
   entitlementsRecurringJobs,
+  type EntitlementsQueries,
 } from '@headless-lms/core/entitlements';
 import { ProgressServiceImpl } from '@headless-lms/core/progress';
 import {
@@ -292,6 +295,7 @@ export interface Container {
     identity: GuardedQueries<IdentityQueries>;
     integrations: GuardedQueries<IntegrationsQueries>;
     organizations: GuardedQueries<OrganizationsQueries>;
+    entitlements: GuardedQueries<EntitlementsQueries>;
   };
   // Reporting read layer (composed cross-context reads; owns no domain rules).
   reporting: {
@@ -546,7 +550,6 @@ export async function buildContainer(
   const entitlements = new EntitlementsServiceImpl({
     repo: entitlementsRepo,
     content,
-    people: organizations,
     permissions: organizations,
     uow: entitlementsUow,
     logger: entitlementsLogger,
@@ -689,6 +692,10 @@ export async function buildContainer(
       new DrizzleOrganizationsQueries(db, { roles: orgRoleSet(options?.roles), fileUrls }),
       organizationsQueryAccess,
     ),
+    entitlements: guardQueries<EntitlementsQueries>(
+      new DrizzleEntitlementsQueries(db, { fileUrls }),
+      entitlementsQueryAccess,
+    ),
   };
 
   const reporting = {
@@ -698,7 +705,6 @@ export async function buildContainer(
       people: organizations,
       spaces: entitlements,
       events: content,
-      fileUrls,
     }),
     member: new MemberReportServiceImpl({
       repo: new DrizzleMemberRepository(db, reportingLogger),

@@ -20,3 +20,4 @@ export * from "./queries/automations.js";
 export * from "./queries/identity.js";
 export * from "./queries/integrations.js";
 export * from "./queries/organizations.js";
+export * from "./queries/entitlements.js";

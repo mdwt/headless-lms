@@ -32675,230 +32675,13 @@
       }
     },
     "/api/events/{eventId}/attendees": {
-      "post": {
-        "operationId": "addEventAttendee",
-        "summary": "Add an attendee to an event",
-        "tags": [
-          "Events"
-        ],
-        "description": "Requires `access:write`, or `events:write` on the event or the org. Grants the event to the person, with source `manual`. Adding someone who already attends changes nothing. 404 when the event or the person does not exist; 409 `not_published`, `ended` or `full`.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "orgUserId": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "required": [
-                  "orgUserId"
-                ]
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "eventId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "issues": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "path": {
-                            "type": "string",
-                            "description": "Where in the request, such as `body.topics[1].name`"
-                          },
-                          "message": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "path",
-                          "message"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      },
       "get": {
         "operationId": "listEventAttendees",
         "summary": "List an event's attendees",
         "tags": [
           "Events"
         ],
-        "description": "Requires `events:read`. On the event or the org. The people attending, directly or through a bundle, by grant date. `source` is `bundle` for someone who attends only through a bundle.",
+        "description": "Requires `events:read` on the event or the org; 403 without it. Returns a page of the people who can open the event now, each once: those with an active grant to the event, and those with an active grant to a bundle that holds it. Each row has the person's name and photo, `source` and `grantedAt`. `source` is read from the grant to the event itself (`self`, `automation`, or `manual` for anything else) and is `bundle` for someone who attends only through a bundle. Sorted by `grantedAt`, oldest first; there is no other sort and no filter. Add an attendee with `POST /api/entitlements` and remove one with `POST /api/entitlements/revoke`. 400 when a parameter is invalid. 404 when the organization has no event with that id.",
         "parameters": [
           {
             "schema": {
@@ -32946,13 +32729,16 @@
                         "properties": {
                           "orgUserId": {
                             "type": "string",
-                            "minLength": 1
+                            "minLength": 1,
+                            "description": "The person who attends."
                           },
                           "name": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "The display name the person set, else their first and last name, else `A member`. `A member` for an invited person."
                           },
                           "avatarUrl": {
                             "nullable": true,
+                            "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
                             "type": "string"
                           },
                           "source": {
@@ -32963,9 +32749,10 @@
                               "automation",
                               "bundle"
                             ],
-                            "description": "`self`: registered themselves. `manual`: added by staff or an API client. `bundle`: attends only through a bundle"
+                            "description": "How they got their place. From their grant to the event itself: `self` registered themselves, `automation` a workflow granted it, `manual` anything else. `bundle`: they attend only through a grant to a bundle that holds the event."
                           },
                           "grantedAt": {
+                            "description": "When their grant to the event was made; for `bundle`, when the earliest bundle grant that opens it was made.",
                             "type": "string",
                             "format": "date-time"
                           }
@@ -33004,189 +32791,6 @@
                   ],
                   "additionalProperties": false
                 }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "issues": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "path": {
-                            "type": "string",
-                            "description": "Where in the request, such as `body.topics[1].name`"
-                          },
-                          "message": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "path",
-                          "message"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/events/{eventId}/attendees/{orgUserId}": {
-      "delete": {
-        "operationId": "removeEventAttendee",
-        "summary": "Remove an attendee from an event",
-        "tags": [
-          "Events"
-        ],
-        "description": "Requires `access:write`, or `events:write` on the event or the org. Revokes the person's direct grant to the event. 404 when they have no direct active grant; someone who attends only through a bundle has none.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "eventId",
-            "required": true
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "orgUserId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {}
               }
             }
           },
@@ -60684,13 +60288,16 @@
                               "properties": {
                                 "orgUserId": {
                                   "type": "string",
-                                  "minLength": 1
+                                  "minLength": 1,
+                                  "description": "The person who attends."
                                 },
                                 "name": {
-                                  "type": "string"
+                                  "type": "string",
+                                  "description": "The display name the person set, else their first and last name, else `A member`. `A member` for an invited person."
                                 },
                                 "avatarUrl": {
                                   "nullable": true,
+                                  "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
                                   "type": "string"
                                 }
                               },
@@ -61241,13 +60848,16 @@
                         "properties": {
                           "orgUserId": {
                             "type": "string",
-                            "minLength": 1
+                            "minLength": 1,
+                            "description": "The person who attends."
                           },
                           "name": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "The display name the person set, else their first and last name, else `A member`. `A member` for an invited person."
                           },
                           "avatarUrl": {
                             "nullable": true,
+                            "description": "The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.",
                             "type": "string"
                           }
                         },
@@ -61519,381 +61129,6 @@
                   "type": "string",
                   "description": "`text/calendar`, one VEVENT"
                 }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "issues": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "path": {
-                            "type": "string",
-                            "description": "Where in the request, such as `body.topics[1].name`"
-                          },
-                          "message": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "path",
-                          "message"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/member/events/{eventId}/register": {
-      "post": {
-        "operationId": "registerForEvent",
-        "summary": "Register for an event",
-        "tags": [
-          "Events"
-        ],
-        "description": "Any active member of the organization registers themselves for a published `public` event that has not started, with source `self`. 403 when the event is `private`; 404 when it does not exist or is not published; 409 `already_registered`, `started` or `full`.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "eventId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "issues": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "path": {
-                            "type": "string",
-                            "description": "Where in the request, such as `body.topics[1].name`"
-                          },
-                          "message": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "path",
-                          "message"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/member/events/{eventId}/unregister": {
-      "post": {
-        "operationId": "cancelEventRegistration",
-        "summary": "Cancel your registration for an event",
-        "tags": [
-          "Events"
-        ],
-        "description": "Any active member of the organization revokes their own direct grant to the event, which frees the place. 404 when the caller has no direct active grant.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "eventId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {}
               }
             }
           },
@@ -70069,11 +69304,11 @@
     "/api/entitlements": {
       "get": {
         "operationId": "listEntitlements",
-        "summary": "List entitlements",
+        "summary": "List grants",
         "tags": [
           "Entitlements"
         ],
-        "description": "Requires one of `access:read`, `progress:read`. `access:read` lists every grant; `progress:read` on a course lists that course's grants when `contentId` names it. Holder names and email need `people:read`, or `progress:read` on the course; an invited holder shows only the email of the organization's invite.",
+        "description": "Requires `access:read`, which lists every grant of the organization. Without it, a caller who holds `progress:read` on the item named in `contentId` gets the grants to that item when it is a course, and an empty page when it is not; any other caller gets 403. Returns a page of grants, each with its status as it reads now (`active`, `expired` or `revoked`), the holder's name, email and photo, and `target`: the type, id and title of the content item or bundle the grant is to. The holder's name, email and photo are null unless the caller holds `people:read`, or `progress:read` on the course named in `contentId`; an invited holder shows only the email of the organization's invite. Filters: `search` (holder name or email, or the target's title), `status`, `source`, `orgUserId`, `contentId` (grants to that item, not to a bundle that holds it), `bundleId` and `type` (grants to a content item of that type). Sort keys, each with `-` for descending: `grantedAt`, `expiresAt`, `status`, `source`, `firstName`, `lastName`, `email` and `contentTitle`; `-grantedAt` when absent. 400 when a parameter is invalid.",
         "parameters": [
           {
             "schema": {
@@ -70104,15 +69339,35 @@
             },
             "in": "query",
             "name": "search",
-            "required": false
+            "required": false,
+            "description": "Keeps grants whose holder's first name, last name, full name or email, or the title of what the grant is to, contains this text, ignoring case. An invited holder matches only on the email of the organization's invite. Holders are not searched for a caller who may not see people."
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "grantedAt",
+                "-grantedAt",
+                "expiresAt",
+                "-expiresAt",
+                "status",
+                "-status",
+                "source",
+                "-source",
+                "firstName",
+                "-firstName",
+                "lastName",
+                "-lastName",
+                "email",
+                "-email",
+                "contentTitle",
+                "-contentTitle"
+              ]
             },
             "in": "query",
             "name": "sort",
-            "required": false
+            "required": false,
+            "description": "Sort key, with `-` in front for descending; `-grantedAt` when absent. `grantedAt`: when the grant was made. `expiresAt`: when it ends; grants that never expire come last ascending and first descending. `status`: `active`, `expired`, `revoked`. `source`: the source text. `firstName`, `lastName`, `email`: the holder, grants whose holder has none last; by `grantedAt` for a caller who may not see people. `contentTitle`: the title of what the grant is to, a bundle's name included."
           },
           {
             "schema": {
@@ -70125,7 +69380,8 @@
             },
             "in": "query",
             "name": "status",
-            "required": false
+            "required": false,
+            "description": "Keeps grants with this status as it reads now: `active`, `expired` or `revoked`."
           },
           {
             "schema": {
@@ -70133,23 +69389,38 @@
             },
             "in": "query",
             "name": "source",
-            "required": false
+            "required": false,
+            "description": "Keeps grants with exactly this source, such as `manual`, `self` or `automation`."
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             },
             "in": "query",
             "name": "orgUserId",
-            "required": false
+            "required": false,
+            "description": "Keeps the grants made to this person."
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "minLength": 1
             },
             "in": "query",
             "name": "contentId",
-            "required": false
+            "required": false,
+            "description": "Keeps the grants made to this content item. Grants to a bundle that holds it are not included."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "query",
+            "name": "bundleId",
+            "required": false,
+            "description": "Keeps the grants made to this bundle."
           },
           {
             "schema": {
@@ -70163,7 +69434,8 @@
             },
             "in": "query",
             "name": "type",
-            "required": false
+            "required": false,
+            "description": "Keeps the grants made to a content item of this type. Grants to a bundle are not included."
           }
         ],
         "responses": {
@@ -70185,19 +69457,23 @@
                           },
                           "id": {
                             "type": "string",
-                            "minLength": 1
+                            "minLength": 1,
+                            "description": "The id of the grant."
                           },
                           "orgUserId": {
                             "type": "string",
-                            "minLength": 1
+                            "minLength": 1,
+                            "description": "The person the grant is made to."
                           },
                           "bundleId": {
                             "nullable": true,
+                            "description": "The bundle the grant is to; null for a content item.",
                             "type": "string",
                             "minLength": 1
                           },
                           "contentId": {
                             "nullable": true,
+                            "description": "The content item the grant is to; null for a grant to a bundle.",
                             "type": "string",
                             "minLength": 1
                           },
@@ -70205,23 +69481,29 @@
                             "type": "string",
                             "enum": [
                               "active",
+                              "expired",
                               "revoked"
-                            ]
+                            ],
+                            "description": "The status of a grant as it reads now. `revoked`: the grant was revoked. `expired`: it was not revoked and `expiresAt` has passed. `active`: neither."
                           },
                           "source": {
-                            "type": "string"
+                            "type": "string",
+                            "description": "How the grant was made: `manual` by staff or an API client, `self` by the person registering for an event, `automation` by a workflow, or the id an integration gave."
                           },
                           "grantedAt": {
+                            "description": "When the grant was made, or last made active again.",
                             "type": "string",
                             "format": "date-time"
                           },
                           "expiresAt": {
                             "nullable": true,
+                            "description": "When access ends; null never expires.",
                             "type": "string",
                             "format": "date-time"
                           },
                           "revokedAt": {
                             "nullable": true,
+                            "description": "When it was revoked; null unless revoked.",
                             "type": "string",
                             "format": "date-time"
                           },
@@ -70235,14 +69517,22 @@
                           },
                           "firstName": {
                             "nullable": true,
+                            "description": "Null for an invited person, when not set, and when the caller may not see people.",
                             "type": "string"
                           },
                           "lastName": {
                             "nullable": true,
+                            "description": "Null for an invited person, when not set, and when the caller may not see people.",
                             "type": "string"
                           },
                           "email": {
                             "nullable": true,
+                            "description": "The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone, and when the caller may not see people.",
+                            "type": "string"
+                          },
+                          "image": {
+                            "nullable": true,
+                            "description": "The public URL of the profile photo the person set in this organization. Null for an invited person, when no photo is set, and when the caller may not see people.",
                             "type": "string"
                           },
                           "target": {
@@ -70256,17 +69546,26 @@
                                   "community",
                                   "event",
                                   "bundle"
-                                ]
+                                ],
+                                "description": "What the grant is to: a content item of this type, or `bundle`."
+                              },
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "description": "The id of that content item or bundle."
                               },
                               "title": {
-                                "type": "string"
+                                "type": "string",
+                                "description": "The title of the content item, or the name of the bundle."
                               }
                             },
                             "required": [
                               "type",
+                              "id",
                               "title"
                             ],
-                            "additionalProperties": false
+                            "additionalProperties": false,
+                            "description": "What the grant opens."
                           }
                         },
                         "required": [
@@ -70285,6 +69584,7 @@
                           "firstName",
                           "lastName",
                           "email",
+                          "image",
                           "target"
                         ],
                         "additionalProperties": false
@@ -70445,7 +69745,7 @@
         "tags": [
           "Entitlements"
         ],
-        "description": "Requires `access:write`; to grant an event, `events:write` on it is enough. Name exactly one of `contentId` and `bundleId`. A bundle grant covers whatever the bundle holds, now and later. Granting again makes a revoked or expired grant active with the new expiry. Granting to someone who already holds the grant sets the new expiry, and changes nothing when the expiry is the same. A grant to an event needs it published and not ended, with a place left when it has a capacity: 409 `not_published`, `ended` or `full` otherwise; granting it to someone who already holds it changes nothing. 404 when the content or the person does not exist.",
+        "description": "Requires `access:write`; 403 without it. For an event, `events:write` on the event is enough, and a person needs no permission to grant a published event to themselves, which is how a member registers. Name exactly one of `contentId` and `bundleId`. Returns the grant, with status 201. A bundle grant opens whatever the bundle holds, now and later. Granting again makes a revoked or expired grant active with the new expiry and emits `entitlement.created`. Granting to someone who already holds the grant sets the new expiry and emits `entitlement.updated`, and changes nothing when the expiry is the same. The grant's source is `self` when a person grants to themselves, `automation` when a workflow grants, `manual` otherwise. Registering yourself for an event (`orgUserId` is the caller): the event must be `public`, published and not started, with a place left when it has a capacity; the grant never expires. 403 when the event is `private`. 404 when the event is not published. 409 `already_registered` when the caller already attends, directly or through a bundle, `started` when it has started, `full` when no place is left. Adding someone else to an event: the event must be published and not ended, with a place left when it has a capacity. 409 `not_published`, `ended` or `full` otherwise; adding someone who already holds the grant changes nothing. Every grant to an event counts against its capacity, and a grant to a bundle that holds the event is not checked against it. 400 when the body is invalid. 404 when the content item or the person does not exist.",
         "requestBody": {
           "required": true,
           "content": {
@@ -70455,21 +69755,24 @@
                 "properties": {
                   "orgUserId": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "description": "The person the grant is made to. The caller's own id registers them for an event."
                   },
                   "contentId": {
+                    "description": "The course, download, community or event to grant. Leave out to grant a bundle.",
                     "nullable": true,
                     "type": "string",
                     "minLength": 1
                   },
                   "bundleId": {
+                    "description": "The bundle to grant. Leave out to grant a content item.",
                     "nullable": true,
                     "type": "string",
                     "minLength": 1
                   },
                   "expiresAt": {
                     "nullable": true,
-                    "description": "When access ends; null never expires",
+                    "description": "When access ends; null never expires. Not used when a person registers themselves for an event.",
                     "type": "string",
                     "format": "date-time",
                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
@@ -70497,19 +69800,23 @@
                     },
                     "id": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The id of the grant."
                     },
                     "orgUserId": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The person the grant is made to."
                     },
                     "bundleId": {
                       "nullable": true,
+                      "description": "The bundle the grant is to; null for a content item.",
                       "type": "string",
                       "minLength": 1
                     },
                     "contentId": {
                       "nullable": true,
+                      "description": "The content item the grant is to; null for a grant to a bundle.",
                       "type": "string",
                       "minLength": 1
                     },
@@ -70518,22 +69825,27 @@
                       "enum": [
                         "active",
                         "revoked"
-                      ]
+                      ],
+                      "description": "The stored status: `active` or `revoked`. A grant past `expiresAt` is still stored as `active`; the grant list returns it as `expired`."
                     },
                     "source": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "How the grant was made: `manual` by staff or an API client, `self` by the person registering for an event, `automation` by a workflow, or the id an integration gave."
                     },
                     "grantedAt": {
+                      "description": "When the grant was made, or last made active again.",
                       "type": "string",
                       "format": "date-time"
                     },
                     "expiresAt": {
                       "nullable": true,
+                      "description": "When access ends; null never expires.",
                       "type": "string",
                       "format": "date-time"
                     },
                     "revokedAt": {
                       "nullable": true,
+                      "description": "When it was revoked; null unless revoked.",
                       "type": "string",
                       "format": "date-time"
                     },
@@ -70738,6 +70050,217 @@
         }
       }
     },
+    "/api/entitlements/series": {
+      "get": {
+        "operationId": "listEnrollmentSeries",
+        "summary": "Grants made per day over a trailing window",
+        "tags": [
+          "Entitlements"
+        ],
+        "description": "Without `contentId`: requires `analytics:read`, 403 without it. With `contentId`: requires `progress:read` on that item, 403 without it. Returns one point per calendar day in UTC for the last `days` days, today included, oldest first, days without a grant included with a count of 0. A point counts the organization's grants whose `grantedAt` falls on that day: every grant, to a content item or a bundle, whatever its status now. A grant that was revoked or expired and made active again counts on the day it was made active again, not on the day it was first made. With `contentId`, a point counts only the grants that open that item: grants to the item, and grants to a bundle that holds it now. A person who holds both counts twice. 400 when a parameter is invalid. 404 when the organization has no content item with that id.",
+        "parameters": [
+          {
+            "schema": {
+              "default": 30,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365
+            },
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "description": "How many days the series covers, ending today in UTC. 30 when absent."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "query",
+            "name": "contentId",
+            "required": false,
+            "description": "A course, download, community or event. Counts only the grants that open it: grants to it, and grants to a bundle that holds it now."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string",
+                        "description": "A calendar day in UTC, as `YYYY-MM-DD`."
+                      },
+                      "count": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "The grants made on that day, by the date each was made or last made active again."
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "count"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "description": "Where in the request, such as `body.topics[1].name`"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/entitlements/revoke": {
       "post": {
         "operationId": "revokeEntitlement",
@@ -70745,7 +70268,7 @@
         "tags": [
           "Entitlements"
         ],
-        "description": "Requires `access:write`; to revoke an event, `events:write` on it is enough, and a person may revoke their own. Name exactly one of `contentId` and `bundleId`. Revokes the person's direct grant; access through a bundle stays. Granting again makes it active. 404 when they have no direct active grant.",
+        "description": "Requires `access:write`; 403 without it. For an event, `events:write` on the event is enough, and a person needs no permission to revoke their own grant to an event, which is how a member cancels a registration and frees the place. Name exactly one of `contentId` and `bundleId`. Revokes the person's grant to that item or bundle, sets its `revokedAt` and emits `entitlement.deleted`. Returns the revoked grant. Access the person has through another grant stays: revoking a grant to an event leaves a person who also holds a bundle with the event attending. Granting again makes the grant active. 400 when the body is invalid. 404 when the content item does not exist, and when the person has no active grant to that item or bundle.",
         "requestBody": {
           "required": true,
           "content": {
@@ -70755,14 +70278,17 @@
                 "properties": {
                   "orgUserId": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "description": "The person whose grant is revoked."
                   },
                   "contentId": {
+                    "description": "The content item the grant is to. Leave out for a grant to a bundle.",
                     "nullable": true,
                     "type": "string",
                     "minLength": 1
                   },
                   "bundleId": {
+                    "description": "The bundle the grant is to. Leave out for a grant to a content item.",
                     "nullable": true,
                     "type": "string",
                     "minLength": 1
@@ -70789,19 +70315,23 @@
                     },
                     "id": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The id of the grant."
                     },
                     "orgUserId": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The person the grant is made to."
                     },
                     "bundleId": {
                       "nullable": true,
+                      "description": "The bundle the grant is to; null for a content item.",
                       "type": "string",
                       "minLength": 1
                     },
                     "contentId": {
                       "nullable": true,
+                      "description": "The content item the grant is to; null for a grant to a bundle.",
                       "type": "string",
                       "minLength": 1
                     },
@@ -70810,22 +70340,27 @@
                       "enum": [
                         "active",
                         "revoked"
-                      ]
+                      ],
+                      "description": "The stored status: `active` or `revoked`. A grant past `expiresAt` is still stored as `active`; the grant list returns it as `expired`."
                     },
                     "source": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "How the grant was made: `manual` by staff or an API client, `self` by the person registering for an event, `automation` by a workflow, or the id an integration gave."
                     },
                     "grantedAt": {
+                      "description": "When the grant was made, or last made active again.",
                       "type": "string",
                       "format": "date-time"
                     },
                     "expiresAt": {
                       "nullable": true,
+                      "description": "When access ends; null never expires.",
                       "type": "string",
                       "format": "date-time"
                     },
                     "revokedAt": {
                       "nullable": true,
+                      "description": "When it was revoked; null unless revoked.",
                       "type": "string",
                       "format": "date-time"
                     },
@@ -74870,179 +74405,6 @@
         }
       }
     },
-    "/api/overview/enrollments": {
-      "get": {
-        "operationId": "getEnrollmentSeries",
-        "summary": "Enrollments granted per day over a trailing window",
-        "tags": [
-          "Reporting"
-        ],
-        "description": "Requires `analytics:read`.",
-        "parameters": [
-          {
-            "schema": {
-              "default": 30,
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 365
-            },
-            "in": "query",
-            "name": "days",
-            "required": false
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "date": {
-                        "type": "string"
-                      },
-                      "count": {
-                        "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991
-                      }
-                    },
-                    "required": [
-                      "date",
-                      "count"
-                    ],
-                    "additionalProperties": false
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "issues": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "path": {
-                            "type": "string",
-                            "description": "Where in the request, such as `body.topics[1].name`"
-                          },
-                          "message": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "path",
-                          "message"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/courses/{id}/analytics": {
       "get": {
         "operationId": "getCourseAnalytics",
@@ -75289,212 +74651,6 @@
         }
       }
     },
-    "/api/courses/{id}/analytics/enrollments": {
-      "get": {
-        "operationId": "getCourseEnrollmentSeries",
-        "summary": "Enrollments granted per day for a course over a trailing window",
-        "tags": [
-          "Reporting"
-        ],
-        "description": "Requires `progress:read`.",
-        "parameters": [
-          {
-            "schema": {
-              "default": 30,
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 365
-            },
-            "in": "query",
-            "name": "days",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "date": {
-                        "type": "string"
-                      },
-                      "count": {
-                        "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991
-                      }
-                    },
-                    "required": [
-                      "date",
-                      "count"
-                    ],
-                    "additionalProperties": false
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "issues": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "path": {
-                            "type": "string",
-                            "description": "Where in the request, such as `body.topics[1].name`"
-                          },
-                          "message": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "path",
-                          "message"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/courses/{courseId}/learners": {
       "get": {
         "operationId": "listCourseLearners",
@@ -75502,7 +74658,7 @@
         "tags": [
           "Reporting"
         ],
-        "description": "Requires `progress:read`. Everyone with a grant that opens the course, directly or through a bundle, active or not, each with that grant and their progress. Paged, searched by name or email, filtered by grant status and sorted by name, grant date, last activity or progress, with the count per grant status.",
+        "description": "Requires `progress:read` on the course or the org; 403 without it. Names, emails and photos are shown to every caller who passes, and an invited person shows only the email of the organization's invite. Returns a page with one row per person a grant opens the course to, whether the grant is to the course or to a bundle that holds it now, and whether it is active, expired or revoked. Each row has the person, the grant shown for them (its status, source and dates; of several grants the active one before an expired one, an expired one before a revoked one) and their progress in the course: published activities, how many they completed, the percentage, their last activity and when they completed the course. `counts` has the number of learners per grant status among those `search` matches, whatever `status` is. Filters: `search` (name or email) and `status`. Sort keys, each with `-` for descending: `name`, `grantedAt`, `lastActivityAt` and `progress`; `name` when absent. 400 when a parameter is invalid. 404 when the organization has no course with that id.",
         "parameters": [
           {
             "schema": {
@@ -75528,11 +74684,13 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "maxLength": 200
             },
             "in": "query",
             "name": "search",
-            "required": false
+            "required": false,
+            "description": "Keeps learners whose first name, last name, full name, display name or email contains this text, ignoring case. An invited person matches only on the email of the organization's invite."
           },
           {
             "schema": {
@@ -75546,7 +74704,7 @@
             "in": "query",
             "name": "status",
             "required": false,
-            "description": "Only learners whose grant has this status."
+            "description": "Keeps learners whose grant has this status: `active`, `expired` or `revoked`."
           },
           {
             "schema": {
@@ -75565,7 +74723,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "description": "Sort field, `-` for descending. Defaults to name. Learners without activity sort last."
+            "description": "Sort key, with `-` in front for descending; `name` when absent. `name`: first name, then last name, then email, people without a name last. `grantedAt`: when their grant was made. `lastActivityAt`: when their progress last changed, learners without activity last. `progress`: completed activities."
           },
           {
             "schema": {
@@ -75590,23 +74748,28 @@
                         "type": "object",
                         "properties": {
                           "id": {
-                            "type": "string"
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "The org user id of the learner."
                           },
                           "firstName": {
                             "nullable": true,
+                            "description": "Null for an invited person, when not set.",
                             "type": "string"
                           },
                           "lastName": {
                             "nullable": true,
+                            "description": "Null for an invited person, when not set.",
                             "type": "string"
                           },
                           "email": {
                             "nullable": true,
-                            "description": "An invited person's email is the one on the organization's own invite.",
+                            "description": "The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.",
                             "type": "string"
                           },
                           "image": {
                             "nullable": true,
+                            "description": "The public URL of the profile photo the person set in this organization. Null for an invited person, when no photo is set.",
                             "type": "string"
                           },
                           "status": {
@@ -75616,23 +74779,28 @@
                               "expired",
                               "revoked"
                             ],
-                            "description": "The status of the grant that opens the course to them."
+                            "description": "The status of the grant that opens the course to them. Of several grants, the active one is shown before an expired one, and an expired one before a revoked one."
                           },
                           "source": {
                             "type": "string",
-                            "description": "Where the grant came from."
+                            "description": "How that grant was made, such as `manual` or `automation`."
                           },
                           "grantedAt": {
-                            "type": "string"
+                            "description": "When that grant was made, or last made active again.",
+                            "type": "string",
+                            "format": "date-time"
                           },
                           "expiresAt": {
                             "nullable": true,
-                            "type": "string"
+                            "description": "When that grant ends; null never expires.",
+                            "type": "string",
+                            "format": "date-time"
                           },
                           "revokedAt": {
                             "nullable": true,
-                            "description": "When the grant was revoked; null unless revoked.",
-                            "type": "string"
+                            "description": "When that grant was revoked; null unless revoked.",
+                            "type": "string",
+                            "format": "date-time"
                           },
                           "totalActivities": {
                             "type": "integer",
@@ -75643,21 +74811,26 @@
                           "completedActivities": {
                             "type": "integer",
                             "minimum": -9007199254740991,
-                            "maximum": 9007199254740991
+                            "maximum": 9007199254740991,
+                            "description": "Published activities of the course the learner completed."
                           },
                           "progress": {
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991,
-                            "description": "Completed published activities over the total, 0–100."
+                            "description": "0 to 100: completed published activities over the total. 0 for a course with none."
                           },
                           "lastActivityAt": {
                             "nullable": true,
-                            "type": "string"
+                            "description": "When their progress in the course last changed. Null when they have none.",
+                            "type": "string",
+                            "format": "date-time"
                           },
                           "completedAt": {
                             "nullable": true,
-                            "type": "string"
+                            "description": "When they completed the course. Null until then.",
+                            "type": "string",
+                            "format": "date-time"
                           }
                         },
                         "required": [

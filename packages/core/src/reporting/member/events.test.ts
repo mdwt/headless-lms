@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MemberReportServiceImpl } from './service.js';
 import type { MemberReportRepository } from './ports.js';
-import type { EventAttendeeRow } from './model.js';
+import type { EventFaceRow } from '../events/index.js';
 import type { ContentServicePort, EventFile, EventView } from '../../content/index.js';
 import { createFileUrls } from '../../assets/index.js';
 import { actorWith, type OrgUserProfile } from '../../organizations/index.js';
-import { ForbiddenError, NotFoundError } from '../../shared/errors.js';
+import { NotFoundError } from '../../shared/errors.js';
 import { eventCalendar } from './calendar.js';
 
 const ORG = 'org_1';
@@ -83,24 +83,13 @@ const JAMES: OrgUserProfile = {
   imageAssetId: 'ast_james',
 };
 
-const ATTENDEES: EventAttendeeRow[] = [
-  {
-    orgUserId: 'ou_james',
-    source: 'self',
-    grantedAt: new Date('2026-05-02T09:00:00Z'),
-  },
-  {
-    orgUserId: 'ou_lucy',
-    source: 'bundle',
-    grantedAt: new Date('2026-05-03T09:00:00Z'),
-  },
-];
+const ATTENDEES: EventFaceRow[] = [{ orgUserId: 'ou_james' }, { orgUserId: 'ou_lucy' }];
 
 type World = {
   event?: EventView | null;
   attending?: string[];
   direct?: string[];
-  attendees?: EventAttendeeRow[];
+  attendees?: EventFaceRow[];
   ids?: string[];
   communityApp?: boolean;
 };
@@ -111,11 +100,6 @@ function build(world: World = {}) {
   const repo: MemberReportRepository = {
     directory: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
     spaceMemberCounts: async () => ({}),
-    eventAttendees: vi.fn(async (_o: string, _e: string, page) => ({
-      rows: attendees.slice(0, page.pageSize),
-      total: attendees.length,
-      ...page,
-    })),
     eventFaces: vi.fn(async (_o: string, ids: string[], limit: number) =>
       Object.fromEntries(
         ids.map((id) => [id, { total: attendees.length, rows: attendees.slice(0, limit) }]),
@@ -400,7 +384,6 @@ describe('the member event list', () => {
     expect(repo.eventFaces).toHaveBeenCalledTimes(1);
     expect(content.eventFilesFor).not.toHaveBeenCalled();
     expect(content.findEvent).not.toHaveBeenCalled();
-    expect(repo.eventAttendees).not.toHaveBeenCalled();
   });
 });
 
@@ -496,26 +479,5 @@ describe('eventCalendar', () => {
       );
     }
     expect(ics.replace(/\r\n /g, '')).toContain(`SUMMARY:${title}\r\n`);
-  });
-});
-
-describe('the attendee list in the member app', () => {
-  it('needs events:read on the event and lists the attendees with their source', async () => {
-    const { svc } = build();
-    const page = await svc.eventAttendees('evn_1', { page: 1, pageSize: 20 }, tom);
-    expect(page.rows.map((row) => [row.orgUserId, row.source])).toEqual([
-      ['ou_james', 'self'],
-      ['ou_lucy', 'bundle'],
-    ]);
-    await expect(svc.eventAttendees('evn_1', { page: 1, pageSize: 20 }, james)).rejects.toThrow(
-      ForbiddenError,
-    );
-  });
-
-  it('answers 404 for an event that does not exist', async () => {
-    const { svc } = build({ event: null });
-    await expect(svc.eventAttendees('evn_1', { page: 1, pageSize: 20 }, sarah)).rejects.toThrow(
-      NotFoundError,
-    );
   });
 });

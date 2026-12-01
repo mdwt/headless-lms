@@ -94,14 +94,15 @@ function columnsFor(
       header: () => <span className="sr-only">Actions</span>,
       enableSorting: false,
       enableHiding: false,
-      meta: { align: "right" },
       cell: ({ row }) =>
         canWrite ? (
-          <RowActions label={`Actions for ${row.original.name}`}>
-            <DropdownMenuItem variant="danger" onSelect={() => onRemove(row.original)}>
-              Remove role
-            </DropdownMenuItem>
-          </RowActions>
+          <div className="flex justify-end">
+            <RowActions label={`Actions for ${row.original.name}`}>
+              <DropdownMenuItem variant="danger" onSelect={() => onRemove(row.original)}>
+                Remove role
+              </DropdownMenuItem>
+            </RowActions>
+          </div>
         ) : null,
     },
   ];

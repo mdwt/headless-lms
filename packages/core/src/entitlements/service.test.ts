@@ -3,7 +3,6 @@ import { EntitlementsServiceImpl } from './service.js';
 import type {
   EntitlementsRepository,
   EntitlementsUnitOfWork,
-  PeopleReader,
   PermissionHolders,
   SpaceMembersQuery,
   ContentReader,
@@ -131,9 +130,8 @@ function fakeRepo(
       ? [{ contentId: 'cmy_1', bundleId: null }]
       : [];
   return {
-    list: vi.fn().mockResolvedValue({ rows: [SAMPLE], total: 1, page: 1, pageSize: 20 }),
     insert: vi.fn().mockResolvedValue(SAMPLE),
-    lockGrant: vi.fn().mockResolvedValue(SAMPLE),
+    lockActiveGrant: vi.fn().mockResolvedValue(SAMPLE),
     revoke: vi.fn().mockResolvedValue(SAMPLE),
     listGrantTargets: vi.fn(listGrantTargets),
     holdsAnyGrant: vi.fn().mockResolvedValue(false),
@@ -196,28 +194,6 @@ function fakeContent(over?: Partial<ContentReader>): ContentReader {
   };
 }
 
-function fakePeople(over?: Partial<PeopleReader>): PeopleReader {
-  return {
-    getOrgUserProfilesByIds: vi.fn(async (_orgId: string, ids: string[]) =>
-      [...new Set(ids)].map((id) => ({
-        id,
-        status: 'active' as const,
-        firstName: `First ${id}`,
-        lastName: `Last ${id}`,
-        email: `${id}@example.com`,
-        image: null,
-        displayName: null,
-        headline: null,
-        bio: null,
-        imageAssetOrgId: null,
-        imageAssetId: null,
-      })),
-    ),
-    listOrgUserIds: vi.fn().mockResolvedValue([]),
-    ...over,
-  };
-}
-
 /** Pass-through unit of work: runs the callback with the fake repo as the
  *  tx-bound scope plus a capturing outbox appender. */
 function fakeUow(repo: EntitlementsRepository) {
@@ -232,34 +208,20 @@ function fakeUow(repo: EntitlementsRepository) {
   return { uow, append, appended };
 }
 
-function build(
-  repo = fakeRepo(),
-  content = fakeContent(),
-  permissions = fakePermissions(),
-  people = fakePeople(),
-) {
+function build(repo = fakeRepo(), content = fakeContent(), permissions = fakePermissions()) {
   const { uow, append, appended } = fakeUow(repo);
   const svc = new EntitlementsServiceImpl({
     repo,
     content,
-    people,
     permissions,
     uow,
   });
-  return { svc, repo, content, append, appended, permissions, people };
+  return { svc, repo, content, append, appended, permissions };
 }
 
 describe('EntitlementsService', () => {
-  it('lists entitlements via the read repository without appending events', async () => {
-    const { svc, repo, append } = build();
-    const page = await svc.list({ page: 1, pageSize: 20 }, admin);
-    expect(page.rows).toHaveLength(1);
-    expect(repo.list).toHaveBeenCalledWith('org-1', { page: 1, pageSize: 20 });
-    expect(append).not.toHaveBeenCalled();
-  });
-
   it('grants an entitlement (insert) and returns it', async () => {
-    const { svc, repo } = build(fakeRepo({ lockGrant: vi.fn().mockResolvedValue(null) }));
+    const { svc, repo } = build(fakeRepo({ lockActiveGrant: vi.fn().mockResolvedValue(null) }));
     const result = await svc.grant({ orgUserId: 's1', contentId: 'c1', expiresAt: null }, admin);
     expect(result.id).toBe('e1');
     expect(repo.insert).toHaveBeenCalledWith('org-1', {
@@ -271,7 +233,7 @@ describe('EntitlementsService', () => {
   });
 
   it('appends entitlement.created (org + full snapshot) inside the unit of work', async () => {
-    const { svc, appended } = build(fakeRepo({ lockGrant: vi.fn().mockResolvedValue(null) }));
+    const { svc, appended } = build(fakeRepo({ lockActiveGrant: vi.fn().mockResolvedValue(null) }));
     await svc.grant({ orgUserId: 's1', contentId: 'c1', expiresAt: null }, admin);
     expect(appended).toEqual([
       expect.objectContaining({
@@ -285,13 +247,15 @@ describe('EntitlementsService', () => {
   it('writes nothing and emits nothing when the person already holds the grant unchanged', async () => {
     const expiresAt = new Date('2099-01-01T00:00:00Z');
     for (const held of [SAMPLE, { ...SAMPLE, expiresAt }]) {
-      const { svc, repo, append } = build(fakeRepo({ lockGrant: vi.fn().mockResolvedValue(held) }));
+      const { svc, repo, append } = build(
+        fakeRepo({ lockActiveGrant: vi.fn().mockResolvedValue(held) }),
+      );
       const result = await svc.grant(
         { orgUserId: 's1', contentId: 'c1', expiresAt: held.expiresAt && new Date(expiresAt) },
         admin,
       );
       expect(result).toBe(held);
-      expect(repo.lockGrant).toHaveBeenCalledWith('org-1', {
+      expect(repo.lockActiveGrant).toHaveBeenCalledWith('org-1', {
         orgUserId: 's1',
         contentId: 'c1',
         bundleId: null,
@@ -318,25 +282,10 @@ describe('EntitlementsService', () => {
     ]);
   });
 
-  it('emits entitlement.created when a revoked or expired grant is granted again', async () => {
-    const lapsed = [
-      { ...SAMPLE, status: 'revoked' as const },
-      { ...SAMPLE, expiresAt: new Date('2020-01-01T00:00:00Z') },
-    ];
-    for (const held of lapsed) {
-      const { svc, repo, appended } = build(
-        fakeRepo({ lockGrant: vi.fn().mockResolvedValue(held) }),
-      );
-      await svc.grant({ orgUserId: 's1', bundleId: null, contentId: 'c1', expiresAt: null }, admin);
-      expect(repo.insert).toHaveBeenCalledOnce();
-      expect(appended.map((event) => event.type)).toEqual(['entitlement.created']);
-    }
-  });
-
   it('looks for the held grant by bundle when a bundle is granted', async () => {
-    const { svc, repo } = build(fakeRepo({ lockGrant: vi.fn().mockResolvedValue(null) }));
+    const { svc, repo } = build(fakeRepo({ lockActiveGrant: vi.fn().mockResolvedValue(null) }));
     await svc.grant({ orgUserId: 's1', bundleId: 'bnd_1', expiresAt: null }, admin);
-    expect(repo.lockGrant).toHaveBeenCalledWith('org-1', {
+    expect(repo.lockActiveGrant).toHaveBeenCalledWith('org-1', {
       orgUserId: 's1',
       contentId: null,
       bundleId: 'bnd_1',
@@ -346,7 +295,7 @@ describe('EntitlementsService', () => {
   it('revokes a direct grant to content via the tx-bound repository', async () => {
     const { svc, repo } = build();
     await svc.revoke({ orgUserId: 's1', contentId: 'c1' }, admin);
-    expect(repo.lockGrant).toHaveBeenCalledWith('org-1', {
+    expect(repo.lockActiveGrant).toHaveBeenCalledWith('org-1', {
       orgUserId: 's1',
       contentId: 'c1',
       bundleId: null,
@@ -357,11 +306,11 @@ describe('EntitlementsService', () => {
   it('revokes a grant to a bundle without reading a content type', async () => {
     const bundleGrant = { ...SAMPLE, id: 'e2', contentId: null, bundleId: 'b1' };
     const { svc, repo, content } = build(
-      fakeRepo({ lockGrant: vi.fn().mockResolvedValue(bundleGrant) }),
+      fakeRepo({ lockActiveGrant: vi.fn().mockResolvedValue(bundleGrant) }),
     );
     await svc.revoke({ orgUserId: 's1', bundleId: 'b1' }, admin);
     expect(content.contentTypeOf).not.toHaveBeenCalled();
-    expect(repo.lockGrant).toHaveBeenCalledWith('org-1', {
+    expect(repo.lockActiveGrant).toHaveBeenCalledWith('org-1', {
       orgUserId: 's1',
       contentId: null,
       bundleId: 'b1',
@@ -382,7 +331,9 @@ describe('EntitlementsService', () => {
   });
 
   it('throws NotFoundError and appends nothing when revoke finds no grant to the bundle', async () => {
-    const { svc, repo, append } = build(fakeRepo({ lockGrant: vi.fn().mockResolvedValue(null) }));
+    const { svc, repo, append } = build(
+      fakeRepo({ lockActiveGrant: vi.fn().mockResolvedValue(null) }),
+    );
     await expect(svc.revoke({ orgUserId: 's1', bundleId: 'b1' }, admin)).rejects.toThrow(
       NotFoundError,
     );
@@ -393,7 +344,7 @@ describe('EntitlementsService', () => {
   it('does not append when the write fails — the error propagates out of run', async () => {
     const { svc, append } = build(
       fakeRepo({
-        lockGrant: vi.fn().mockResolvedValue(null),
+        lockActiveGrant: vi.fn().mockResolvedValue(null),
         insert: vi.fn().mockRejectedValue(new Error('boom')),
       }),
     );
@@ -501,13 +452,12 @@ describe('logging', () => {
     const { createCapturingLogger } = await import('../shared/logger.js');
     const { logger, entries } = createCapturingLogger();
     const repo = fakeRepo({
-      lockGrant: vi.fn().mockResolvedValueOnce(null).mockResolvedValue(SAMPLE),
+      lockActiveGrant: vi.fn().mockResolvedValueOnce(null).mockResolvedValue(SAMPLE),
     });
     const { uow } = fakeUow(repo);
     const svc = new EntitlementsServiceImpl({
       repo,
       content: fakeContent(),
-      people: fakePeople(),
       permissions: fakePermissions(),
       uow,
       logger,
@@ -944,7 +894,6 @@ describe('space members', () => {
     const svc = new EntitlementsServiceImpl({
       repo,
       content,
-      people: fakePeople(),
       permissions: fakePermissions(),
       uow: {
         run: async (fn) => {
@@ -1259,7 +1208,6 @@ describe('space member transitions', () => {
     const svc = new EntitlementsServiceImpl({
       repo,
       content: fakeContent(),
-      people: fakePeople(),
       permissions: fakePermissions(),
       uow,
     });
@@ -1352,7 +1300,9 @@ describe('grant from an automation', () => {
   const input = { orgUserId: 's1', contentId: 'c1', expiresAt: new Date('2026-09-01T00:00:00Z') };
 
   it('grants as the system actor with source automation and no actor in the metadata', async () => {
-    const { svc, repo, appended } = build(fakeRepo({ lockGrant: vi.fn().mockResolvedValue(null) }));
+    const { svc, repo, appended } = build(
+      fakeRepo({ lockActiveGrant: vi.fn().mockResolvedValue(null) }),
+    );
     await svc.grant(input, SYSTEM);
     expect(repo.insert).toHaveBeenCalledWith('org-1', { ...input, source: 'automation' });
     expect(appended).toEqual([
@@ -1360,10 +1310,8 @@ describe('grant from an automation', () => {
     ]);
   });
 
-  it('grants a revoked grant again, with the new expiry', async () => {
-    const { svc, repo } = build(
-      fakeRepo({ lockGrant: vi.fn().mockResolvedValue({ ...SAMPLE, status: 'revoked' }) }),
-    );
+  it('grants again, with the new expiry, when the person holds no active grant', async () => {
+    const { svc, repo } = build(fakeRepo({ lockActiveGrant: vi.fn().mockResolvedValue(null) }));
     await svc.grant(input, SYSTEM);
     expect(repo.insert).toHaveBeenCalledWith('org-1', { ...input, source: 'automation' });
   });
@@ -1393,7 +1341,6 @@ describe('permission checks', () => {
       inviteContent(),
     );
     const calls: Record<string, () => Promise<unknown>> = {
-      list: () => svc.list({ page: 1, pageSize: 20 }, nobody),
       revoke: () => svc.revoke({ orgUserId: 's1', contentId: 'c1' }, nobody),
       invite: () => svc.invite('cmy_1', 'spc_1', 'ou_member', nobody),
       addSpaceMember: () => svc.addSpaceMember('cmy_1', 'spc_1', 'ou_member', nobody),
@@ -1405,7 +1352,6 @@ describe('permission checks', () => {
       await expect(call(), name).rejects.toBeInstanceOf(ForbiddenError);
     }
     expect(append).not.toHaveBeenCalled();
-    expect(repo.list).not.toHaveBeenCalled();
     expect(repo.insertSpaceMember).not.toHaveBeenCalled();
   });
 
@@ -1421,7 +1367,6 @@ describe('permission checks', () => {
     await expect(svc.revoke({ orgUserId: 's1', contentId: 'crs_1' }, james)).rejects.toBeInstanceOf(
       ForbiddenError,
     );
-    await expect(svc.list({ page: 1, pageSize: 20 }, james)).rejects.toBeInstanceOf(ForbiddenError);
     expect(append).not.toHaveBeenCalled();
   });
 
@@ -1441,180 +1386,6 @@ describe('permission checks', () => {
         ForbiddenError,
       );
     }
-  });
-
-  it('lists every grant with access:read and refuses without it', async () => {
-    const { svc, repo } = build();
-    const reader = actorWith({ orgId: 'org-1', org: ['access:read'] });
-    await expect(svc.list({ page: 1, pageSize: 20 }, reader)).resolves.toMatchObject({ total: 1 });
-    await expect(svc.list({ page: 1, pageSize: 20 }, nobody)).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
-    expect(repo.list).toHaveBeenCalledTimes(1);
-  });
-
-  it('names the people on grant rows only for an actor who may see them', async () => {
-    const { svc, people } = build();
-    const query = { page: 1, pageSize: 20 };
-    const reader = actorWith({ orgId: 'org-1', org: ['access:read'] });
-    const instructor = actorWith({
-      orgId: 'org-1',
-      org: ['access:read'],
-      content: { crs_1: ['progress:read'] },
-    });
-    const peopleReader = actorWith({ orgId: 'org-1', org: ['access:read', 'people:read'] });
-    const named = async (q: typeof query & { contentId?: string }, actor: Actor) =>
-      (await svc.list(q, actor)).rows[0]?.firstName ?? null;
-    expect([
-      await named(query, reader),
-      await named({ ...query, contentId: 'crs_1' }, reader),
-      await named({ ...query, contentId: 'crs_1' }, instructor),
-      await named(query, instructor),
-      await named(query, peopleReader),
-    ]).toEqual([null, null, 'First s1', null, 'First s1']);
-    expect(people.getOrgUserProfilesByIds).toHaveBeenCalledTimes(2);
-  });
-
-  it('reads the people and the titles of a page in one call each', async () => {
-    const rows = [
-      SAMPLE,
-      { ...SAMPLE, id: 'e2', contentId: null, bundleId: 'b1' },
-      { ...SAMPLE, id: 'e3', orgUserId: 's2' },
-    ];
-    const { svc, people, content } = build(
-      fakeRepo({ list: vi.fn().mockResolvedValue({ rows, total: 3, page: 1, pageSize: 20 }) }),
-    );
-    const reader = actorWith({ orgId: 'org-1', org: ['access:read', 'people:read'] });
-    const page = await svc.list({ page: 1, pageSize: 20 }, reader);
-    expect(page.rows.map((row) => [row.id, row.firstName, row.target])).toEqual([
-      ['e1', 'First s1', { type: 'course', title: 'Title c1' }],
-      ['e2', 'First s1', { type: 'bundle', title: 'Title b1' }],
-      ['e3', 'First s2', { type: 'course', title: 'Title c1' }],
-    ]);
-    expect(people.getOrgUserProfilesByIds).toHaveBeenCalledTimes(1);
-    expect(people.getOrgUserProfilesByIds).toHaveBeenCalledWith('org-1', ['s1', 's1', 's2']);
-    expect(content.listContentTitles).toHaveBeenCalledTimes(1);
-    expect(content.listContentTitles).toHaveBeenCalledWith('org-1', { ids: ['c1', 'b1'] });
-  });
-
-  it('shows an invited holder by the invite email only', async () => {
-    const { svc } = build(
-      fakeRepo(),
-      fakeContent(),
-      fakePermissions(),
-      fakePeople({
-        getOrgUserProfilesByIds: vi.fn().mockResolvedValue([
-          {
-            id: 's1',
-            status: 'invited',
-            firstName: null,
-            lastName: null,
-            email: 'invite@example.com',
-            image: null,
-            displayName: null,
-            headline: null,
-            bio: null,
-            imageAssetOrgId: null,
-            imageAssetId: null,
-          },
-        ]),
-      }),
-    );
-    const reader = actorWith({ orgId: 'org-1', org: ['access:read', 'people:read'] });
-    const [row] = (await svc.list({ page: 1, pageSize: 20 }, reader)).rows;
-    expect(row).toMatchObject({ firstName: null, lastName: null, email: 'invite@example.com' });
-  });
-
-  it('searches holders through organizations and titles through content, holders only for an actor who may see people', async () => {
-    const people = fakePeople({ listOrgUserIds: vi.fn().mockResolvedValue(['s1']) });
-    const content = fakeContent({
-      listContentTitles: vi.fn(async (_orgId: string, query: { ids?: string[] }) =>
-        query.ids ? [] : [{ id: 'c9', type: 'course' as const, title: 'Pottery' }],
-      ),
-    });
-    const { svc, repo } = build(fakeRepo(), content, fakePermissions(), people);
-    const reader = actorWith({ orgId: 'org-1', org: ['access:read'] });
-    const peopleReader = actorWith({ orgId: 'org-1', org: ['access:read', 'people:read'] });
-    await svc.list({ page: 1, pageSize: 20, search: ' emma ' }, peopleReader);
-    await svc.list({ page: 1, pageSize: 20, search: 'emma' }, reader);
-    expect(people.listOrgUserIds).toHaveBeenCalledTimes(1);
-    expect(people.listOrgUserIds).toHaveBeenCalledWith('org-1', { search: 'emma' });
-    expect(content.listContentTitles).toHaveBeenCalledWith('org-1', { search: 'emma' });
-    expect(vi.mocked(repo.list).mock.calls.map((call) => call[1])).toEqual([
-      { page: 1, pageSize: 20, search: { orgUserIds: ['s1'], targetIds: ['c9'] } },
-      { page: 1, pageSize: 20, search: { orgUserIds: [], targetIds: ['c9'] } },
-    ]);
-  });
-
-  it('filters by type through the ids content gives for it', async () => {
-    const content = fakeContent({
-      listContentTitles: vi.fn(async (_orgId: string, query: { ids?: string[] }) =>
-        query.ids ? [] : [{ id: 'evn_1', type: 'event' as const, title: 'Open Studio' }],
-      ),
-    });
-    const { svc, repo } = build(fakeRepo(), content);
-    await svc.list({ page: 1, pageSize: 20, type: 'event' }, admin);
-    expect(content.listContentTitles).toHaveBeenCalledWith('org-1', { type: ['event'] });
-    expect(repo.list).toHaveBeenCalledWith('org-1', {
-      page: 1,
-      pageSize: 20,
-      targetIds: ['evn_1'],
-    });
-  });
-
-  it('sorts by holder in the order organizations gives and by title in the order content gives', async () => {
-    const people = fakePeople({ listOrgUserIds: vi.fn().mockResolvedValue(['s2', 's1']) });
-    const content = fakeContent({
-      listContentTitles: vi.fn(async (_orgId: string, query: { ids?: string[] }) =>
-        query.ids
-          ? []
-          : [
-              { id: 'b1', type: 'bundle' as const, title: 'Apron' },
-              { id: 'c1', type: 'course' as const, title: 'Clay' },
-            ],
-      ),
-    });
-    const { svc, repo } = build(fakeRepo(), content, fakePermissions(), people);
-    const peopleReader = actorWith({ orgId: 'org-1', org: ['access:read', 'people:read'] });
-    const reader = actorWith({ orgId: 'org-1', org: ['access:read'] });
-    await svc.list({ page: 1, pageSize: 20, sort: '-lastName' }, peopleReader);
-    await svc.list({ page: 1, pageSize: 20, sort: 'contentTitle' }, reader);
-    await svc.list({ page: 1, pageSize: 20, sort: '-contentTitle' }, reader);
-    await svc.list({ page: 1, pageSize: 20, sort: '-email' }, reader);
-    await svc.list({ page: 1, pageSize: 20, sort: 'expiresAt' }, reader);
-    expect(people.listOrgUserIds).toHaveBeenCalledWith('org-1', { sort: '-lastName' });
-    expect(vi.mocked(repo.list).mock.calls.map((call) => call[1])).toEqual([
-      { page: 1, pageSize: 20, order: { orgUserIds: ['s2', 's1'] } },
-      { page: 1, pageSize: 20, order: { targetIds: ['b1', 'c1'] } },
-      { page: 1, pageSize: 20, order: { targetIds: ['c1', 'b1'] } },
-      { page: 1, pageSize: 20, sort: '-grantedAt' },
-      { page: 1, pageSize: 20, sort: 'expiresAt' },
-    ]);
-  });
-
-  it("lists a course's learners with progress:read on that course only", async () => {
-    const { svc, repo } = build();
-    const james = actorWith({ orgId: 'org-1', content: { crs_1: ['progress:read'] } });
-    const query = { page: 1, pageSize: 20 };
-    await expect(svc.list({ ...query, contentId: 'crs_1' }, james)).resolves.toMatchObject({
-      total: 1,
-    });
-    await expect(svc.list({ ...query, contentId: 'crs_2' }, james)).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
-    await expect(svc.list(query, james)).rejects.toBeInstanceOf(ForbiddenError);
-    expect(repo.list).toHaveBeenCalledWith('org-1', { ...query, contentId: 'crs_1' });
-  });
-
-  it('refuses progress:read on the org for an item that is not a course', async () => {
-    const { svc } = build(
-      fakeRepo(),
-      fakeContent({ contentTypeOf: vi.fn().mockResolvedValue('download') }),
-    );
-    const viewer = actorWith({ orgId: 'org-1', org: ['progress:read'] });
-    await expect(
-      svc.list({ page: 1, pageSize: 20, contentId: 'dl_1' }, viewer),
-    ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
   it('needs communities:moderate on that community, as its member, to manage space members', async () => {
@@ -1752,17 +1523,15 @@ describe('holders passed to the repository', () => {
 
   it('passes the content and the bundles that hold it when listing who holds it', async () => {
     const content = fakeContent({
-      findBundleItems: vi
-        .fn()
-        .mockResolvedValue([
-          {
-            orgId: 'org-1',
-            bundleId: 'bnd_1',
-            contentId: 'crs_1',
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          },
-        ]),
+      findBundleItems: vi.fn().mockResolvedValue([
+        {
+          orgId: 'org-1',
+          bundleId: 'bnd_1',
+          contentId: 'crs_1',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      ]),
     });
     const { svc, repo } = build(fakeRepo(), content);
     await svc.grantedOrgUserIds('org-1', 'crs_1');
@@ -1887,7 +1656,7 @@ describe('grants to an event', () => {
   function eventRepo(over?: Partial<EntitlementsRepository>) {
     return fakeRepo({
       listGrantTargets: vi.fn().mockResolvedValue([]),
-      lockGrant: vi.fn().mockResolvedValue(null),
+      lockActiveGrant: vi.fn().mockResolvedValue(null),
       insert: vi.fn(async (_orgId, input) => ({
         ...SAMPLE,
         orgUserId: input.orgUserId,
@@ -1939,18 +1708,6 @@ describe('grants to an event', () => {
       }
     });
 
-    it('answers 404 on the event routes for an id that is no event', async () => {
-      for (const type of [null, 'course'] as const) {
-        const { svc } = build(
-          eventRepo(),
-          fakeContent({ contentTypeOf: vi.fn().mockResolvedValue(type) }),
-        );
-        await expect(
-          svc.grant({ ...register, contentType: 'event' }, james),
-        ).rejects.toBeInstanceOf(NotFoundError);
-      }
-    });
-
     it('refuses already_registered to an attendee, through a bundle too', async () => {
       const { svc, append } = build(
         eventRepo({
@@ -1965,17 +1722,15 @@ describe('grants to an event', () => {
           listGrantTargets: vi.fn().mockResolvedValue([{ contentId: null, bundleId: 'bnd_1' }]),
         }),
         fakeContent({
-          findBundleItems: vi
-            .fn()
-            .mockResolvedValue([
-              {
-                orgId: 'org-1',
-                bundleId: 'bnd_1',
-                contentId: 'evn_1',
-                createdAt: new Date(),
-                updatedAt: new Date(),
-              },
-            ]),
+          findBundleItems: vi.fn().mockResolvedValue([
+            {
+              orgId: 'org-1',
+              bundleId: 'bnd_1',
+              contentId: 'evn_1',
+              createdAt: new Date(),
+              updatedAt: new Date(),
+            },
+          ]),
         }),
       );
       await expect(bundled.svc.grant(register, james)).rejects.toMatchObject({
@@ -2044,7 +1799,6 @@ describe('grants to an event', () => {
       const svc = new EntitlementsServiceImpl({
         repo,
         content,
-        people: fakePeople(),
         permissions: fakePermissions(),
         uow: {
           run: async (fn) => {
@@ -2073,10 +1827,8 @@ describe('grants to an event', () => {
       expect(count).toBeLessThan(insert);
     });
 
-    it('reactivates a revoked grant through the upsert', async () => {
-      const repo = eventRepo({
-        lockGrant: vi.fn().mockResolvedValue({ ...SAMPLE, status: 'revoked' }),
-      });
+    it('registers through the upsert when the person holds no active grant', async () => {
+      const repo = eventRepo({ lockActiveGrant: vi.fn().mockResolvedValue(null) });
       const { svc, appended } = build(repo);
       await svc.grant(register, james);
       expect(repo.insert).toHaveBeenCalled();
@@ -2169,7 +1921,7 @@ describe('grants to an event', () => {
 
     it('changes nothing for a person who already holds an active grant', async () => {
       const existing = { ...SAMPLE, orgUserId: 'ou_emma', contentId: 'evn_1' };
-      const repo = eventRepo({ lockGrant: vi.fn().mockResolvedValue(existing) });
+      const repo = eventRepo({ lockActiveGrant: vi.fn().mockResolvedValue(existing) });
       const { svc, append } = build(repo, withEvent({ settings: { capacity: 1 } }));
       await expect(svc.grant(addEmma, tom)).resolves.toEqual(existing);
       expect(repo.insert).not.toHaveBeenCalled();
@@ -2215,16 +1967,10 @@ describe('grants to an event', () => {
       expect(full.repo.insert).not.toHaveBeenCalled();
     });
 
-    it('counts the places when the person holds only an expired grant to a full event', async () => {
-      const expired = {
-        ...SAMPLE,
-        orgUserId: 'ou_emma',
-        contentId: 'evn_1',
-        expiresAt: new Date(Date.now() - 60_000),
-      };
+    it('counts the places when the person holds no active grant to a full event', async () => {
       const { svc, repo } = build(
         eventRepo({
-          lockGrant: vi.fn().mockResolvedValue(expired),
+          lockActiveGrant: vi.fn().mockResolvedValue(null),
           grantedOrgUserIds: vi.fn().mockResolvedValue(['ou_a']),
         }),
         withEvent({ settings: { capacity: 1 } }),
@@ -2233,15 +1979,9 @@ describe('grants to an event', () => {
       expect(repo.insert).not.toHaveBeenCalled();
     });
 
-    it('grants a revoked grant again when there is a place', async () => {
-      const revoked = {
-        ...SAMPLE,
-        orgUserId: 'ou_emma',
-        contentId: 'evn_1',
-        status: 'revoked' as const,
-      };
+    it('grants again when the person holds no active grant and there is a place', async () => {
       const { svc, repo } = build(
-        eventRepo({ lockGrant: vi.fn().mockResolvedValue(revoked) }),
+        eventRepo({ lockActiveGrant: vi.fn().mockResolvedValue(null) }),
         withEvent({ settings: { capacity: 2 } }),
       );
       await svc.grant(addEmma, SYSTEM);
@@ -2257,10 +1997,12 @@ describe('grants to an event', () => {
     const emma = { orgUserId: 'ou_emma', contentId: 'evn_1' };
 
     it("revokes the caller's own grant to an event, as the actor", async () => {
-      const repo = eventRepo({ lockGrant: vi.fn().mockResolvedValue({ ...SAMPLE, id: 'e9' }) });
+      const repo = eventRepo({
+        lockActiveGrant: vi.fn().mockResolvedValue({ ...SAMPLE, id: 'e9' }),
+      });
       const { svc, appended } = build(repo);
       await svc.revoke(own, james);
-      expect(repo.lockGrant).toHaveBeenCalledWith('org-1', { ...own, bundleId: null });
+      expect(repo.lockActiveGrant).toHaveBeenCalledWith('org-1', { ...own, bundleId: null });
       expect(repo.revoke).toHaveBeenCalledWith('org-1', 'e9');
       expect(appended).toEqual([
         expect.objectContaining({ type: 'entitlement.deleted', metadata: { actorId: 'ou_james' } }),
@@ -2269,20 +2011,24 @@ describe('grants to an event', () => {
 
     it("revokes someone else's grant to an event with events:write or access:write", async () => {
       for (const actor of [tom, checkout]) {
-        const { svc, repo } = build(eventRepo({ lockGrant: vi.fn().mockResolvedValue(SAMPLE) }));
+        const { svc, repo } = build(
+          eventRepo({ lockActiveGrant: vi.fn().mockResolvedValue(SAMPLE) }),
+        );
         await svc.revoke(emma, actor);
         expect(repo.revoke).toHaveBeenCalledWith('org-1', 'e1');
       }
     });
 
     it("refuses 403 to revoke someone else's grant to an event without either", async () => {
-      const { svc, repo } = build(eventRepo({ lockGrant: vi.fn().mockResolvedValue(SAMPLE) }));
+      const { svc, repo } = build(
+        eventRepo({ lockActiveGrant: vi.fn().mockResolvedValue(SAMPLE) }),
+      );
       await expect(svc.revoke(emma, james)).rejects.toBeInstanceOf(ForbiddenError);
-      expect(repo.lockGrant).not.toHaveBeenCalled();
+      expect(repo.lockActiveGrant).not.toHaveBeenCalled();
     });
 
     it('needs access:write for content that is not an event', async () => {
-      const { svc, repo } = build(fakeRepo({ lockGrant: vi.fn().mockResolvedValue(SAMPLE) }));
+      const { svc, repo } = build(fakeRepo({ lockActiveGrant: vi.fn().mockResolvedValue(SAMPLE) }));
       const course = { orgUserId: 'ou_james', contentId: 'crs_1' };
       await expect(svc.revoke(course, james)).rejects.toBeInstanceOf(ForbiddenError);
       await expect(svc.revoke(course, tom)).rejects.toBeInstanceOf(ForbiddenError);
@@ -2291,60 +2037,38 @@ describe('grants to an event', () => {
     });
 
     it('answers 404 without a direct active grant', async () => {
-      const grants = [
-        null,
-        { ...SAMPLE, status: 'revoked' as const },
-        { ...SAMPLE, expiresAt: new Date('2020-01-01T00:00:00Z') },
-      ];
-      for (const grant of grants) {
-        const { svc, append } = build(eventRepo({ lockGrant: vi.fn().mockResolvedValue(grant) }));
-        await expect(svc.revoke(own, james)).rejects.toBeInstanceOf(NotFoundError);
-        expect(append).not.toHaveBeenCalled();
-      }
+      const { svc, append } = build(
+        eventRepo({ lockActiveGrant: vi.fn().mockResolvedValue(null) }),
+      );
+      await expect(svc.revoke(own, james)).rejects.toBeInstanceOf(NotFoundError);
+      expect(append).not.toHaveBeenCalled();
     });
   });
 
-  describe('on the event routes', () => {
-    it('answers 404 when the id is not an event, before any grant or revoke', async () => {
-      const repo = fakeRepo({
-        lockGrant: vi.fn().mockResolvedValue(SAMPLE),
-      });
-      const { svc, append } = build(repo);
-      const course = { orgUserId: 'ou_emma', contentId: 'crs_1', contentType: 'event' as const };
-      await expect(svc.grant({ ...course, expiresAt: null }, sarah)).rejects.toBeInstanceOf(
-        NotFoundError,
-      );
-      await expect(svc.revoke(course, sarah)).rejects.toBeInstanceOf(NotFoundError);
-      expect(repo.insert).not.toHaveBeenCalled();
-      expect(repo.lockGrant).not.toHaveBeenCalled();
-      expect(append).not.toHaveBeenCalled();
-    });
+  it('answers 404 for an id that does not exist', async () => {
+    const { svc } = build(
+      fakeRepo(),
+      fakeContent({ contentTypeOf: vi.fn().mockResolvedValue(null) }),
+    );
+    await expect(svc.grant(addEmma, sarah)).rejects.toBeInstanceOf(NotFoundError);
+  });
 
-    it('answers 404 for an id that does not exist', async () => {
-      const { svc } = build(
-        fakeRepo(),
-        fakeContent({ contentTypeOf: vi.fn().mockResolvedValue(null) }),
-      );
-      await expect(svc.grant({ ...addEmma, contentType: 'event' }, sarah)).rejects.toBeInstanceOf(
-        NotFoundError,
-      );
+  it('grants and revokes an event from its id alone', async () => {
+    const { svc, repo } = build(
+      eventRepo({
+        lockActiveGrant: vi.fn().mockResolvedValueOnce(null).mockResolvedValue(SAMPLE),
+      }),
+      withEvent(),
+    );
+    await svc.grant(addEmma, sarah);
+    expect(repo.insert).toHaveBeenCalledWith('org-1', {
+      orgUserId: 'ou_emma',
+      contentId: 'evn_1',
+      expiresAt: null,
+      source: 'manual',
     });
-
-    it('grants and revokes an event when the type matches', async () => {
-      const { svc, repo } = build(
-        eventRepo({ lockGrant: vi.fn().mockResolvedValueOnce(null).mockResolvedValue(SAMPLE) }),
-        withEvent(),
-      );
-      await svc.grant({ ...addEmma, contentType: 'event' }, sarah);
-      expect(repo.insert).toHaveBeenCalledWith('org-1', {
-        orgUserId: 'ou_emma',
-        contentId: 'evn_1',
-        expiresAt: null,
-        source: 'manual',
-      });
-      await svc.revoke({ orgUserId: 'ou_emma', contentId: 'evn_1', contentType: 'event' }, sarah);
-      expect(repo.revoke).toHaveBeenCalledWith('org-1', 'e1');
-    });
+    await svc.revoke({ orgUserId: 'ou_emma', contentId: 'evn_1' }, sarah);
+    expect(repo.revoke).toHaveBeenCalledWith('org-1', 'e1');
   });
 
   it('records the caller on revoke', async () => {

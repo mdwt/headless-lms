@@ -1,38 +1,27 @@
 import { sql } from "drizzle-orm";
-import type { StoredOrgRole } from "@headless-lms/core/organizations";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type {
   ContentType,
-  OrgUserStatus,
   Page,
   RoleHolderListItem,
   RoleHoldersQuery,
 } from "@headless-lms/core/types";
-import { holdsActiveGrant } from "../access.js";
+import { communityMember } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
-import {
-  defaultRoleCte,
-  personCtes,
-  roleCte,
-  storedRolesJson,
-  type OrganizationsQueryPorts,
-} from "./sql.js";
+import { defaultRoleCte, personCtes, roleCte, type OrganizationsQueryPorts } from "./sql.js";
 
 type RoleHolderRecord = Counted & {
-  stored_roles: StoredOrgRole[];
   org_user_id: string;
   role_key: string;
   role_name: string;
   content_id: string;
   content_type: ContentType;
-  status: OrgUserStatus;
   first_name: string | null;
   last_name: string | null;
   email: string | null;
   image_asset_id: string | null;
-  assigned_role_key: string | null;
-  holds_community: boolean;
+  community_member: boolean | null;
 };
 
 export async function listRoleHolders(
@@ -59,26 +48,22 @@ export async function listRoleHolders(
       order by ordinal
       ${pageBounds(query)}
     )
-    select counted.total, counted.stored_roles, paged.ordinal as position,
+    select counted.total, paged.ordinal as position,
       paged.org_user_id, paged.role_key, coalesce(r.name, paged.role_key) as role_name,
       paged.content_id, paged.content_type,
-      p.status, p.first_name, p.last_name, p.email, p.image_asset_id, p.assigned_role_key,
-      (
-        exists (
-          select 1 from communities c
-          where c.org_id = ${orgId} and c.id = paged.content_id and c.status = 'published'
-        )
-        and ${holdsActiveGrant(sql`${orgId}`, sql`paged.org_user_id`, sql`paged.content_id`)}
-      ) as holds_community
-    from (
-      select count(*)::int as total, ${storedRolesJson(orgId)} as stored_roles from holder
-    ) counted
+      p.first_name, p.last_name, p.email, p.image_asset_id,
+      case when paged.content_type = 'community' then ${communityMember(
+        ports.roles.defaults,
+        sql`${orgId}`,
+        sql`paged.org_user_id`,
+        sql`paged.content_id`,
+      )} end as community_member
+    from (select count(*)::int as total from holder) counted
     left join paged on true
     left join person p on p.id = paged.org_user_id
     left join role r on r.key = paged.role_key
     order by paged.ordinal
   `);
-  const stored = result.rows[0]?.stored_roles ?? [];
   return toPage(result.rows, query, (row) => ({
     orgUserId: row.org_user_id,
     roleKey: row.role_key,
@@ -91,21 +76,6 @@ export async function listRoleHolders(
     image: row.image_asset_id
       ? ports.fileUrls.publicImage(orgId, row.org_user_id, row.image_asset_id)
       : null,
-    communityMember:
-      row.content_type === "community"
-        ? row.holds_community ||
-          (row.status === "active" &&
-            ports.roles.holds(
-              "communities:read",
-              row.content_id,
-              [
-                ...(row.assigned_role_key
-                  ? [{ roleKey: row.assigned_role_key, contentId: null, contentType: null }]
-                  : []),
-                { roleKey: row.role_key, contentId: row.content_id, contentType: row.content_type },
-              ],
-              stored,
-            ))
-        : null,
+    communityMember: row.community_member,
   }));
 }
