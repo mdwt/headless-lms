@@ -153,4 +153,55 @@ describe('runTool', () => {
       expect.objectContaining({ tool: 'probe' }),
     );
   });
+
+  it('logs each call with the tool, the caller and how long it took', async () => {
+    const container = fakeContainer();
+    const logged = vi.spyOn(container.logger, 'info');
+    await runTool(
+      tool(() => ({ a: 1 })),
+      { id: 'x' },
+      toolContext(container),
+    );
+    expect(logged).toHaveBeenCalledWith(
+      'mcp tool called',
+      expect.objectContaining({
+        tool: 'probe',
+        orgId: 'org_1',
+        actorId: expect.any(String),
+        durationMs: expect.any(Number),
+      }),
+    );
+  });
+
+  it('logs refused input with the fields that failed', async () => {
+    const container = fakeContainer();
+    const logged = vi.spyOn(container.logger, 'info');
+    await runTool(
+      tool(() => ({ a: 1 })),
+      { id: 7 },
+      toolContext(container),
+    );
+    expect(logged).toHaveBeenCalledWith(
+      'mcp tool input refused',
+      expect.objectContaining({
+        tool: 'probe',
+        orgId: 'org_1',
+        issues: [expect.objectContaining({ path: 'id', code: 'invalid_type' })],
+      }),
+    );
+  });
+
+  it('logs a result that was not found', async () => {
+    const container = fakeContainer();
+    const logged = vi.spyOn(container.logger, 'info');
+    await runTool(
+      tool(() => null),
+      { id: 'x' },
+      toolContext(container),
+    );
+    expect(logged).toHaveBeenCalledWith(
+      'mcp tool refused',
+      expect.objectContaining({ tool: 'probe', status: 404 }),
+    );
+  });
 });

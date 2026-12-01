@@ -75,21 +75,41 @@ function describeFailure(error: unknown, tool: Tool, ctx: ToolContext): string {
   ctx.container.logger.error('mcp tool failed', {
     err: error instanceof Error ? error : new Error(String(error)),
     tool: tool.name,
+    orgId: ctx.caller.orgId,
+    actorId: ctx.caller.orgUserId,
   });
   return `Internal error (request ${ctx.requestId})`;
 }
 
 export async function runTool(tool: Tool, args: unknown, ctx: ToolContext): Promise<ToolResult> {
+  const subject = { tool: tool.name, orgId: ctx.caller.orgId, actorId: ctx.caller.orgUserId };
   const input = tool.input.safeParse(args);
   if (!input.success) {
+    ctx.container.logger.info('mcp tool input refused', {
+      ...subject,
+      issues: input.error.issues.map((issue) => ({
+        path: issue.path.join('.'),
+        code: issue.code,
+        message: issue.message,
+      })),
+    });
     return toolError(`Invalid input: ${z.prettifyError(input.error)}`);
   }
+  const started = performance.now();
   try {
     const result = await tool.call(input.data, ctx);
     if (result === null || result === false) {
+      ctx.container.logger.info('mcp tool refused', { ...subject, status: 404, error: 'not_found' });
       return toolError('Not found.');
     }
-    return toToolResult(tool.output && result !== undefined ? tool.output.parse(result) : result);
+    const shaped = toToolResult(
+      tool.output && result !== undefined ? tool.output.parse(result) : result,
+    );
+    ctx.container.logger.info('mcp tool called', {
+      ...subject,
+      durationMs: Math.round(performance.now() - started),
+    });
+    return shaped;
   } catch (error) {
     return toolError(describeFailure(error, tool, ctx));
   }
