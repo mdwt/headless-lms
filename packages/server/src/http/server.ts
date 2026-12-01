@@ -1,5 +1,5 @@
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
-import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
+import { serializerCompiler } from 'fastify-type-provider-zod';
 import type { Container } from '../app/container.js';
 import type { ServerConfig } from './config.js';
 import { registerCors } from './plugins/cors.js';
@@ -10,6 +10,7 @@ import { errorHandler, notFoundHandler } from './plugins/error-handler.js';
 import { registerRoutes } from './routes.js';
 import { registerMcp } from './mcp/route.js';
 import { trackEventStreams } from './sse.js';
+import { validatorCompiler } from './validation.js';
 
 const STREAMS_CLOSE_MS = 2000;
 
