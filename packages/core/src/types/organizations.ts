@@ -19,6 +19,14 @@ export type {
   RoleKey,
   OrgRoleRow,
   RoleAssignment,
+  ItemRole,
+  PersonListItem,
+  PersonDetail,
+  PeopleSort,
+  PeopleQuery,
+  RoleHolderListItem,
+  RoleHoldersQuery,
+  RoleDetail,
 } from './schemas/organizations.js';
 
 export type ContentId = string;

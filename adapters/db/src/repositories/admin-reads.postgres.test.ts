@@ -7,8 +7,6 @@ import { runMigrations } from "../migrate.js";
 import { DrizzleEntitlementsRepository } from "./entitlements.js";
 import { DrizzleDiscussionRepository } from "./discussion.js";
 import { DrizzleContentRepository } from "./content.js";
-import { DrizzleAdminRepository } from "./admin.js";
-import { DrizzleOrganizationsRepository } from "./organizations.js";
 import { adminReportsOn } from "./testing.js";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -409,51 +407,6 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
         ],
       ]);
     });
-
-    it("give each item role its title on students and on the team", async () => {
-      const elsewhere = genId("organization");
-      await pool.query(
-        "insert into organizations (id, name, slug, created_by) values ($1, 'Glass School', $1, (select created_by from organizations where id = $2))",
-        [elsewhere, org],
-      );
-      await pool.query("insert into content_items (org_id, id, type) values ($1, $2, 'course')", [
-        elsewhere,
-        course,
-      ]);
-      await pool.query(
-        "insert into courses (org_id, id, title, slug) values ($1, $2, 'Glass Blowing', $2)",
-        [elsewhere, course],
-      );
-      for (const [contentId, type] of [
-        [course, "course"],
-        [community, "community"],
-      ] as const) {
-        await pool.query(
-          `insert into role_assignments (org_id, id, org_user_id, role_key, content_id, content_type, assigned_by)
-           values ($1, $2, $3, 'instructor', $4, $5, 'system')`,
-          [org, genId("roleAssignment"), people.oliver, contentId, type],
-        );
-      }
-      const student = await new DrizzleAdminRepository(drizzle(pool)).getStudent(
-        org,
-        people.oliver,
-      );
-      expect(student?.items.map((item) => [item.contentType, item.title])).toEqual([
-        ["course", "Wheel Throwing"],
-        ["community", "Potters Circle"],
-      ]);
-      const team = await new DrizzleOrganizationsRepository(drizzle(pool)).findTeam(org, {
-        memberRoleKey: "member",
-        invited: [],
-      });
-      const oliver = team.find((row) => row.id === people.oliver);
-      expect(
-        oliver?.items.map((item) => [item.contentType, item.contentId, item.roleKey]).sort(),
-      ).toEqual([
-        ["community", community, "instructor"],
-        ["course", course, "instructor"],
-      ]);
-    });
   });
 
   describe("course learners", () => {
@@ -485,93 +438,6 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
       );
       expect(page?.rows.map((row) => row.firstName)).toEqual(["Oliver", "Sophie"]);
       expect(page?.counts).toEqual({ active: 2, expired: 0, revoked: 0 });
-    });
-  });
-
-  describe("student pages", () => {
-    it("sort by the progress, last activity and grant count each row shows", async () => {
-      const reports = adminReportsOn(drizzle(pool));
-      const system = reports.organizations.systemActor(org);
-      const progress = async (orgUserId: string, lesson: string, done: boolean, at: string) =>
-        pool.query(
-          `insert into progress_records (org_id, id, org_user_id, target_type, target_id, completed_at, updated_at)
-           values ($1, $2, $3, 'activity', $4, $5, $6)
-           on conflict do nothing`,
-          [org, genId("progress"), orgUserId, lesson, done ? at : null, at],
-        );
-      await pool.query(
-        `insert into entitlements (org_id, id, org_user_id, content_id, status, source)
-         values ($1, $2, $3, $4, 'active', 'manual')
-         on conflict do nothing`,
-        [org, genId("entitlement"), people.emma, course],
-      );
-      await progress(people.emma, lessons[0]!, true, "2026-06-01T09:00:00Z");
-      await progress(people.emma, lessons[1]!, true, "2026-06-02T09:00:00Z");
-      await progress(people.sophie, lessons[0]!, false, "2026-06-05T09:00:00Z");
-      const value = {
-        "-avgProgress": (row: { avgProgress: number }) => row.avgProgress,
-        "-entitlementCount": (row: { entitlementCount: number }) => row.entitlementCount,
-        "-lastActiveAt": (row: { lastActiveAt: string | null }) =>
-          row.lastActiveAt ? Date.parse(row.lastActiveAt) : -Infinity,
-      };
-      for (const [sort, of] of Object.entries(value)) {
-        const page = await reports.admin.listStudents({ page: 1, pageSize: 20, sort }, system);
-        const shown = page.rows.map((row) => of(row as never));
-        expect(shown, sort).toEqual([...shown].sort((a, b) => b - a));
-        expect(new Set(shown).size, sort).toBeGreaterThan(1);
-      }
-    });
-
-    it("page the same rows in the same order one at a time as all at once, whatever the sort", async () => {
-      const reports = adminReportsOn(drizzle(pool));
-      const system = reports.organizations.systemActor(org);
-      for (const sort of ["name", "-lastActiveAt", "-avgProgress", "entitlementCount"]) {
-        const all = await reports.admin.listStudents({ page: 1, pageSize: 20, sort }, system);
-        const single = [];
-        for (let page = 1; page <= all.total; page++) {
-          const one = await reports.admin.listStudents({ page, pageSize: 1, sort }, system);
-          single.push(...one.rows);
-        }
-        expect(single, sort).toEqual(all.rows);
-        expect(all.rows.length, sort).toBe(all.total);
-      }
-    });
-  });
-
-  describe("role holders", () => {
-    it("list each holder's assignment on the item", async () => {
-      const roles = new DrizzleOrganizationsRepository(drizzle(pool));
-      const holder = genId("orgUser");
-      const userId = genId("user");
-      await pool.query("insert into users (id, email, first_name) values ($1, $2, 'Grace')", [
-        userId,
-        `grace.${org}@test`,
-      ]);
-      await pool.query("insert into org_users (org_id, id, user_id) values ($1, $2, $3)", [
-        org,
-        holder,
-        userId,
-      ]);
-      for (const [contentId, type] of [
-        [community, "community"],
-        [download, "download"],
-      ] as const) {
-        await pool.query(
-          `insert into role_assignments (org_id, id, org_user_id, role_key, content_id, content_type, assigned_by)
-           values ($1, $2, $3, 'moderator', $4, $5, 'system')`,
-          [org, genId("roleAssignment"), holder, contentId, type],
-        );
-      }
-      const onCommunity = await roles.holdersOn(org, community);
-      expect(onCommunity.find((row) => row.orgUserId === holder)).toMatchObject({
-        roleKey: "moderator",
-        contentId: community,
-        contentType: "community",
-      });
-      const onDownload = await roles.holdersOn(org, download);
-      expect(onDownload.map((row) => [row.orgUserId, row.contentType])).toEqual([
-        [holder, "download"],
-      ]);
     });
   });
 

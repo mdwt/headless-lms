@@ -1,4 +1,4 @@
-// HTTP routes for per-course analytics (reporting).
+// HTTP routes for course and learner analytics (reporting).
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import {
@@ -9,6 +9,8 @@ import {
   CourseLearnersQuery,
   EnrollmentSeries,
   EnrollmentSeriesQuery,
+  StudentAnalytics,
+  StudentIdParam,
   refusals,
 } from '../schemas/index.js';
 import type { Container } from '../../app/container.js';
@@ -73,6 +75,24 @@ export async function courseAnalyticsRoutes(
     handler: async (req) => {
       const actor = await resolveActor(container, req);
       return container.reporting.admin.courseLearners(req.params.courseId, req.query, actor);
+    },
+  });
+
+  r.route({
+    method: 'GET',
+    url: '/api/students/:id/analytics',
+    preHandler: app.requireOrgSession,
+    schema: {
+      operationId: 'getStudentAnalytics',
+      tags: ['Reporting'],
+      summary: "A person's progress across courses",
+      description: `Requires \`people:read\`. Per-course progress and completion.`,
+      params: StudentIdParam,
+      response: { 200: StudentAnalytics, ...refusals(403, 404) },
+    },
+    handler: async (req) => {
+      const actor = await resolveActor(container, req);
+      return container.reporting.admin.studentAnalytics(req.params.id, actor);
     },
   });
 }

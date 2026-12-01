@@ -1,6 +1,5 @@
 // reporting/admin — read models for the admin app. Framework-free.
-import type { ContentType, OrgUserProfile, OrgUserStatus } from '../../types/index.js';
-import type { ItemRole } from '../../organizations/index.js';
+import type { OrgUserProfile } from '../../types/index.js';
 
 export type { EventAnalytics, EventAttendee } from '../../types/index.js';
 export type { EventAttendeeRow } from '../events/index.js';
@@ -61,39 +60,6 @@ export interface CourseAnalytics {
 export interface CourseEnrollmentPoint {
   date: string;
   count: number;
-}
-
-export interface Student extends Pick<
-  OrgUserProfile,
-  'id' | 'firstName' | 'lastName' | 'email' | 'image'
-> {
-  /** As typed on the invite form. `name` is the composed rendering name and
-   *  drifts once the person edits their own profile; these are what the admin
-   *  edits. Null for anyone who arrived by self-signup. */
-  firstName: string | null;
-  lastName: string | null;
-  email: string | null;
-  entitlementCount: number;
-  avgProgress: number;
-  /** `invited` until they accept — the admin added them, they have not arrived. */
-  status: OrgUserStatus;
-  joinedAt: string;
-  lastActiveAt: string | null;
-  /** The roles they hold on content items. */
-  items: ItemRole[];
-}
-
-export interface StudentItem {
-  contentId: string;
-  contentType: ContentType;
-  title: string;
-}
-
-export interface StudentRow extends Omit<
-  Student,
-  'items' | 'firstName' | 'lastName' | 'email' | 'image'
-> {
-  items: StudentItem[];
 }
 
 export interface StudentCourseProgress {
@@ -200,14 +166,6 @@ export type SpaceRosterRow = Omit<SpaceRosterEntry, 'firstName' | 'lastName' | '
 
 export interface SpaceRosterPage<T = SpaceRosterEntry> extends Page<T> {
   counts: Record<SpacePlacementStatus, number>;
-}
-
-export interface StudentsQuery {
-  page: number;
-  pageSize: number;
-  search?: string | undefined;
-  sort?: string | undefined;
-  withoutAccessTo?: string | undefined;
 }
 
 export interface Page<T> {

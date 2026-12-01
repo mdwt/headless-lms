@@ -43,6 +43,25 @@ migrations. The root `db:generate` / `db:migrate` scripts filter to this package
 plus `/shared/*`, `/reporting/*`, `/types` and `/schemas`. There is no root entry, so a
 context's internals are unreachable from outside it.
 
+## Queries
+
+Every GET route and MCP read tool calls one query. `docs/api-design.md` gives the rules; this is where the parts live.
+
+```
+packages/core/src/shared/queries.ts          QueryScope, QueryAccess, GuardedQueries, guardQueries
+packages/core/src/<context>/queries.ts       <Context>Queries and <context>QueryAccess
+packages/core/src/types/schemas/<context>.ts the zod schemas of what the queries return
+adapters/db/src/queries/db.ts                QueryDb
+adapters/db/src/queries/<context>.ts         Drizzle<Context>Queries, split into queries/<context>/*.ts when large
+adapters/db/src/queries/*.ts                 SQL fragments several queries share
+packages/server/src/app/container.ts         container.queries.<context>
+```
+
+- **Port.** `<Context>Queries` declares one method per read, `getX` for one item and `listX` for a list. The last parameter of every method is a scope with at least `orgId` and `viewerId`.
+- **Access rules.** `<context>QueryAccess` has one entry per port method. The entry checks the permission on the actor and returns the scope the SQL filters on. A port method without an entry does not compile.
+- **Implementation.** `Drizzle<Context>Queries` takes a `QueryDb`, which exposes the reading methods of the database only, and reads the rows of one page in one SQL statement.
+- **Wiring.** `container.queries.<context>` is `guardQueries(implementation, access)`. Each method takes the actor where the port takes the scope, so a route passes the actor and cannot call a query without its access rule.
+
 ## Builds
 
 Everything with a build step builds with **tsdown** (`tsdown.config.ts` per

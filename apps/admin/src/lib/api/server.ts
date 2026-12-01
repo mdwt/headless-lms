@@ -75,9 +75,9 @@ import type {
   EventItem,
   IntegrationConnection,
   ListParams,
-  Member,
   OrgRole,
-  RoleOnItem,
+  Person,
+  RoleHolder,
   NotificationCategoryList,
   NotificationTypeInfo,
   ModuleTree,
@@ -91,7 +91,6 @@ import type {
   Space,
   SpaceMemberStatus,
   SpaceRosterPage,
-  Student,
   StudentAnalytics,
   Webhook,
 } from "./types";
@@ -133,6 +132,30 @@ function personOf(person: QueuePerson): QueuePerson {
 }
 
 const LEARNER_SORTS = ["name", "grantedAt", "lastActivityAt", "progress"] as const;
+
+const PEOPLE_SORTS = [
+  "name",
+  "role",
+  "status",
+  "joinedAt",
+  "invitedAt",
+  "entitlementCount",
+  "avgProgress",
+  "lastActiveAt",
+] as const;
+
+type PeopleQuery = NonNullable<Parameters<typeof People.listPeople>[0]>;
+
+function peopleQuery(params: ListParams): PeopleQuery {
+  const sort = params.sort?.[0];
+  const key = sort ? PEOPLE_SORTS.find((known) => known === sort.id) : undefined;
+  return {
+    page: params.page,
+    pageSize: params.pageSize,
+    search: params.search || undefined,
+    sort: key && sort ? (sort.desc ? `-${key}` : key) : undefined,
+  };
+}
 
 function learnerSort(params: ListParams): CourseLearnerSort | undefined {
   const sort = params.sort?.[0];
@@ -279,12 +302,15 @@ const reads = {
     return await Events.getEventAnalytics({ eventId }, await authHeaders());
   },
 
-  // students
-  async listStudents(params: ListParams): Promise<Paginated<Student>> {
-    return await People.listStudents(toQuery(params, []), await authHeaders());
+  // people
+  async listPeople(
+    params: ListParams,
+    filter: Pick<PeopleQuery, "orgRole" | "status" | "team"> = {},
+  ): Promise<Paginated<Person>> {
+    return await People.listPeople({ ...peopleQuery(params), ...filter }, await authHeaders());
   },
-  async getStudent(id: string): Promise<Student> {
-    return await People.getStudent({ id }, await authHeaders());
+  async getPerson(orgUserId: string): Promise<Person> {
+    return await People.getPerson({ orgUserId }, await authHeaders());
   },
   async studentAnalytics(id: string): Promise<StudentAnalytics> {
     return await Reporting.getStudentAnalytics({ id }, await authHeaders());
@@ -335,16 +361,15 @@ const reads = {
     );
   },
 
-  // members
-  async listMembers(params: ListParams): Promise<Paginated<Member>> {
-    return await People.listTeam(toQuery(params, ["roleKey", "status"]), await authHeaders());
-  },
   // roles
   async listRoles(): Promise<OrgRole[]> {
     return await Roles.listRoles(await authHeaders());
   },
-  async rolesOn(contentId: string): Promise<RoleOnItem[]> {
-    return await People.listRolesOn({ contentId }, await authHeaders());
+  async roleHolders(contentId: string, params: ListParams): Promise<Paginated<RoleHolder>> {
+    return await People.listRoleHolders(
+      { contentId, page: params.page, pageSize: params.pageSize },
+      await authHeaders(),
+    );
   },
   async permissionList(): Promise<PermissionDefinition[]> {
     return await Access.listPermissions(await authHeaders());

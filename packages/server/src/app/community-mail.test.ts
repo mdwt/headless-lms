@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Community } from '@headless-lms/core/types';
 import { actorWith, type OrgUserProfile } from '@headless-lms/core/organizations';
-import { NotFoundError } from '@headless-lms/core/shared/errors';
 import { PlainBodyParser } from '@headless-lms/adapter-defaults/body';
 import { communityMail, type CommunityMailDeps } from './community-mail.js';
 
@@ -39,7 +38,7 @@ function deps(over: Partial<CommunityMailDeps> = {}): CommunityMailDeps {
       actorFor: reject,
       systemActor: () => SYSTEM,
       holders: reject,
-      getRole: reject,
+      findRole: reject,
       permissionsOfMany: reject,
     },
     posts: { find: reject },
@@ -266,21 +265,18 @@ describe('communityMail', () => {
     });
   });
 
-  it('reads a role as the system actor and answers null for a role the org lacks', async () => {
-    const getRole = vi.fn(async (key: string) => {
-      if (key === 'gone') {
-        throw new NotFoundError('Role', key);
-      }
-      return { name: 'Tutor', permissions: ['courses:write'] } as never;
-    });
-    const { mail } = communityMail(deps({ organizations: organizations({ getRole }) }));
+  it('reads a role of the organization and answers null for a role the org lacks', async () => {
+    const findRole = vi.fn(async (_orgId: string, key: string) =>
+      key === 'gone' ? null : ({ name: 'Tutor', permissions: ['courses:write'] } as never),
+    );
+    const { mail } = communityMail(deps({ organizations: organizations({ findRole }) }));
 
     await expect(mail.role('org_1', 'instructor')).resolves.toEqual({
       name: 'Tutor',
       permissions: ['courses:write'],
     });
     await expect(mail.role('org_1', 'gone')).resolves.toBeNull();
-    expect(getRole).toHaveBeenCalledWith('instructor', SYSTEM);
+    expect(findRole).toHaveBeenCalledWith('org_1', 'instructor');
   });
 
   it('asks organizations for the holders of a permission', async () => {

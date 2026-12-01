@@ -1,22 +1,5 @@
-// Students resource schemas.
+// A person's progress across courses.
 import { z } from 'zod';
-import { ListQuery, paginated, OrgUserProfileSchema } from './shared.js';
-import { ItemRole } from './members.js';
-
-export const OrgUserStatus = z.enum(['invited', 'active']);
-export type OrgUserStatus = z.infer<typeof OrgUserStatus>;
-
-export const Student = OrgUserProfileSchema.extend({
-  entitlementCount: z.number().int(),
-  /** 0–100, averaged across active entitlements. */
-  avgProgress: z.number().int(),
-  /** `invited` means an admin added them and they have not accepted yet. */
-  status: OrgUserStatus,
-  joinedAt: z.string(),
-  lastActiveAt: z.string().nullable(),
-  items: z.array(ItemRole).describe('The roles they hold on content items.'),
-});
-export type Student = z.infer<typeof Student>;
 
 export const StudentCourseProgress = z.object({
   courseId: z.string(),
@@ -39,17 +22,6 @@ export const StudentAnalytics = z.object({
   courses: z.array(StudentCourseProgress),
 });
 export type StudentAnalytics = z.infer<typeof StudentAnalytics>;
-
-export const StudentsQuery = ListQuery.extend({
-  withoutAccessTo: z
-    .string()
-    .optional()
-    .describe('Only students without active access to this content, for a grant picker.'),
-});
-export type StudentsQuery = z.infer<typeof StudentsQuery>;
-
-export const StudentsPage = paginated(Student);
-export type StudentsPage = z.infer<typeof StudentsPage>;
 
 export const StudentIdParam = z.object({ id: z.string() });
 export type StudentIdParam = z.infer<typeof StudentIdParam>;

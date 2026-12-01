@@ -188,14 +188,6 @@ describe.skipIf(!url)("course learners on Postgres", () => {
     expect(names(newest!.rows)).toEqual(["Lucy"]);
   });
 
-  it("lists as grant candidates only the students without active access to the course", async () => {
-    const page = await admin.listStudents(
-      { page: 1, pageSize: 20, sort: "name", withoutAccessTo: course },
-      system,
-    );
-    expect(names(page.rows)).toEqual(["Lucy", "Tom"]);
-  });
-
   it("gives a revoked grant's revoke date and none for the others", async () => {
     const page = await admin.courseLearners(course, { page: 1, pageSize: 20 }, system);
     const lucy = page!.rows.find((row) => row.id === people.lucy);

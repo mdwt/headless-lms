@@ -15,8 +15,6 @@ import type {
   OrgUser,
   OrgUsersQuery,
   StoredOrgRole,
-  TeamQuery,
-  TeamRow,
   UpdateOrganizationInput,
   UpdateOrgUserInput,
 } from "@headless-lms/core/organizations";
@@ -28,7 +26,7 @@ import { ConflictError, InvalidInputError } from "@headless-lms/core/shared/erro
 import { isUniqueViolation, pgErrorFields, translateDbErrors } from "./pg-errors.js";
 import * as roles from "./organizations/roles.js";
 import * as settings from "./organizations/settings.js";
-import { findInvitesByEmails, findOrgUsers, findTeam } from "./organizations/people.js";
+import { findInvitesByEmails, findOrgUsers } from "./organizations/people.js";
 
 const APP_TAKEN: Record<string, { code: string; message: string }> = {
   apps_domain_uq: { code: "domain_taken", message: "That domain is already in use" },
@@ -307,10 +305,6 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
     return findOrgUsers(this.db, orgId, filter);
   }
 
-  findTeam(orgId: string, query: TeamQuery): Promise<TeamRow[]> {
-    return findTeam(this.db, orgId, query);
-  }
-
   async createOrgUser(input: CreateOrgUserInput): Promise<OrgUser> {
     try {
       const [row] = await this.db
@@ -457,10 +451,6 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
     return roles.assignmentsOfMany(this.db, orgId, orgUserIds);
   }
 
-  holdersOn(orgId: string, contentId: string): Promise<RoleAssignment[]> {
-    return roles.holdersOn(this.db, orgId, contentId);
-  }
-
   holdersOf(orgId: string, roleKeys: string[], contentId?: string): Promise<string[]> {
     return roles.holdersOf(this.db, orgId, roleKeys, contentId);
   }
@@ -503,10 +493,6 @@ export class DrizzleOrganizationsRepository implements OrganizationsRepository {
 
   countHolders(orgId: string, roleKey: string, contentType?: ContentType | "org"): Promise<number> {
     return roles.countHolders(this.db, orgId, roleKey, contentType);
-  }
-
-  holderCounts(orgId: string): Promise<Record<string, number>> {
-    return roles.holderCounts(this.db, orgId);
   }
 
   ownerOrgUserId(orgId: string): Promise<string | null> {

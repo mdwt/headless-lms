@@ -27,7 +27,7 @@ export default async function StudentDetailPage({
   const canSeeAccess = permissions.has("access:read");
 
   const [student, entitlements, analytics] = await Promise.all([
-    serverApi.getStudent(studentId),
+    serverApi.getPerson(studentId),
     canSeeAccess
       ? serverApi.studentEntitlements(studentId, listParams)
       : Promise.resolve({ rows: [], total: 0, page: 1, pageSize: listParams.pageSize }),

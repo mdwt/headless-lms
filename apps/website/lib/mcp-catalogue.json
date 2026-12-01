@@ -1876,88 +1876,6 @@
       ]
     },
     {
-      "name": "list_students",
-      "title": "List students",
-      "description": "Search and page through the students with their access count, average progress, status and last activity.",
-      "group": "Students, access and analytics",
-      "kind": "read",
-      "idempotent": true,
-      "openWorld": false,
-      "fields": [
-        {
-          "name": "page",
-          "type": "integer",
-          "required": false,
-          "description": null
-        },
-        {
-          "name": "pageSize",
-          "type": "integer",
-          "required": false,
-          "description": null
-        },
-        {
-          "name": "search",
-          "type": "string",
-          "required": false,
-          "description": null
-        },
-        {
-          "name": "sort",
-          "type": "string",
-          "required": false,
-          "description": null
-        },
-        {
-          "name": "withoutAccessTo",
-          "type": "string",
-          "required": false,
-          "description": "Only students without active access to this content, for a grant picker."
-        }
-      ]
-    },
-    {
-      "name": "invite_student",
-      "title": "Invite student",
-      "description": "Invite someone by email as a student. They exist as an invited student at once. sendEmail false skips the email.",
-      "group": "Students, access and analytics",
-      "kind": "write",
-      "idempotent": false,
-      "openWorld": true,
-      "fields": [
-        {
-          "name": "email",
-          "type": "string",
-          "required": true,
-          "description": null
-        },
-        {
-          "name": "firstName",
-          "type": "string",
-          "required": false,
-          "description": null
-        },
-        {
-          "name": "lastName",
-          "type": "string",
-          "required": false,
-          "description": null
-        },
-        {
-          "name": "sendEmail",
-          "type": "boolean",
-          "required": false,
-          "description": null
-        },
-        {
-          "name": "domain",
-          "type": "string",
-          "required": false,
-          "description": "The domain the invite link opens, for a role with no permissions: one of the organization's apps (409 otherwise). Absent → the app that serves courses. An invite for a role with permissions opens the admin app."
-        }
-      ]
-    },
-    {
       "name": "list_access",
       "title": "List access",
       "description": "Who has access to what. Filter by student (orgUserId), content, type or status.",
@@ -2243,7 +2161,7 @@
     {
       "name": "list_roles",
       "title": "List roles",
-      "description": "The organization's roles with their levels, permissions and how many people hold each.",
+      "description": "Every role of the organization, the deployment's roles first and then the ones the organization added, each with its levels, team flag, permissions and how many people hold it. Needs roles:read.",
       "group": "Organization, roles and team",
       "kind": "read",
       "idempotent": true,
@@ -2253,7 +2171,7 @@
     {
       "name": "get_role",
       "title": "Get role",
-      "description": "One role with its levels and permissions.",
+      "description": "One role by its key, with its levels, team flag, permissions and how many people hold it. Needs roles:read.",
       "group": "Organization, roles and team",
       "kind": "read",
       "idempotent": true,
@@ -2270,7 +2188,7 @@
     {
       "name": "update_role",
       "title": "Update role",
-      "description": "Rename a role, or change its permissions, levels or team flag. Changes need every permission the role holds before and after.",
+      "description": "Rename a role, or change its description, permissions, levels or team flag. Changes need every permission the role holds before and after. Returns the role as get_role reads it afterwards.",
       "group": "Organization, roles and team",
       "kind": "write",
       "idempotent": true,
@@ -2317,7 +2235,7 @@
     {
       "name": "create_role",
       "title": "Create role",
-      "description": "Add a role to the organization, starting from a deployment role (base).",
+      "description": "Add a role to the organization, starting from a deployment role (base). Returns the new role with its generated key.",
       "group": "Organization, roles and team",
       "kind": "write",
       "idempotent": false,
@@ -2364,7 +2282,7 @@
     {
       "name": "reset_role",
       "title": "Reset role",
-      "description": "Reset a deployment role to the deployment's version.",
+      "description": "Reset a deployment role to the deployment's version, dropping the organization's changes to it. Returns the role as get_role reads it afterwards.",
       "group": "Organization, roles and team",
       "kind": "destructive",
       "idempotent": true,
@@ -2396,9 +2314,9 @@
       ]
     },
     {
-      "name": "list_team",
-      "title": "List team",
-      "description": "Everyone with an org role other than Member or a role on a content item, invited people included.",
+      "name": "list_people",
+      "title": "List people",
+      "description": "Search and page through everyone in the organization, active and invited. Each person comes with their name, email, status, org role, the roles they hold on content items with each item's title, the number of grants made to them, their average course progress and when they were last active; an invited person shows only the email and role on their invite. Filter by status, by orgRole (role keys, member included), by team (true: holds an org role other than Member or a role on an item; false: everyone else) or by withoutAccessTo (a content id no active grant opens to them). Sort by name, firstName, lastName, email, role, status, joinedAt, invitedAt, entitlementCount, avgProgress or lastActiveAt, with - in front for descending. Needs people:read.",
       "group": "Organization, roles and team",
       "kind": "read",
       "idempotent": true,
@@ -2420,32 +2338,44 @@
           "name": "search",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "Keeps people whose first name, last name, full name, display name or email contains this text, ignoring case. An invited person matches only on the email of the organization's invite."
         },
         {
           "name": "sort",
-          "type": "string",
+          "type": "\"name\" | \"-name\" | \"firstName\" | \"-firstName\" | \"lastName\" | \"-lastName\" | \"email\" | \"-email\" | \"role\" | \"-role\" | \"status\" | \"-status\" | \"joinedAt\" | \"-joinedAt\" | \"invitedAt\" | \"-invitedAt\" | \"entitlementCount\" | \"-entitlementCount\" | \"avgProgress\" | \"-avgProgress\" | \"lastActiveAt\" | \"-lastActiveAt\"",
           "required": false,
-          "description": null
-        },
-        {
-          "name": "roleKey",
-          "type": "string",
-          "required": false,
-          "description": null
+          "description": "Sort key, with `-` in front for descending; `name` when absent. `name` and `firstName`: first name, then last name. `lastName`: last name, then first name. `email`: email. With these four, invited people come after everyone else, by email. `role`: the name of the org role. `status`: active before invited. `joinedAt`, `invitedAt`, `lastActiveAt`: that date, people without one last. `entitlementCount`, `avgProgress`: that figure."
         },
         {
           "name": "status",
-          "type": "\"active\" | \"invited\"",
+          "type": "string | \"invited\" | \"active\"[]",
           "required": false,
-          "description": null
+          "description": "Keeps people with one of these statuses, `active` or `invited`. Repeat the parameter or separate the values with commas."
+        },
+        {
+          "name": "orgRole",
+          "type": "string | string[]",
+          "required": false,
+          "description": "Keeps people whose org role is one of these role keys, `member` included. For an invited person the org role is the one on their pending invite. Roles held on content items do not count. Repeat the parameter or separate the values with commas."
+        },
+        {
+          "name": "team",
+          "type": "string",
+          "required": false,
+          "description": "`true` keeps people who hold an org role other than Member or a role on any content item, or are invited to one. `false` keeps everyone else."
+        },
+        {
+          "name": "withoutAccessTo",
+          "type": "string",
+          "required": false,
+          "description": "The id of a course, download, community or event. Keeps people no active grant opens it to, directly or through a bundle."
         }
       ]
     },
     {
-      "name": "list_person_roles",
-      "title": "List a person's roles",
-      "description": "A person's org role and every role they hold on a content item.",
+      "name": "get_person",
+      "title": "Get person",
+      "description": "One person of the organization by their org user id, in the shape of a list_people row: name, email, status, org role, every role they hold on a content item, grant count, average progress and last activity. Needs people:read.",
       "group": "Organization, roles and team",
       "kind": "read",
       "idempotent": true,
@@ -2460,9 +2390,9 @@
       ]
     },
     {
-      "name": "list_roles_on_content",
-      "title": "List roles on content",
-      "description": "The people with a role on one course, download, community or event.",
+      "name": "list_role_holders",
+      "title": "List role holders",
+      "description": "Page through the people who hold a role on one course, download, community or event, oldest assignment first. Each holder comes with their name, email and the name of the role, and on a community with whether they can open it. Needs people:read.",
       "group": "Organization, roles and team",
       "kind": "read",
       "idempotent": true,
@@ -2473,13 +2403,25 @@
           "type": "string",
           "required": true,
           "description": null
+        },
+        {
+          "name": "page",
+          "type": "integer",
+          "required": false,
+          "description": null
+        },
+        {
+          "name": "pageSize",
+          "type": "integer",
+          "required": false,
+          "description": null
         }
       ]
     },
     {
       "name": "set_org_role",
       "title": "Set org role",
-      "description": "Set a person's org role. Needs every permission the old and the new role hold.",
+      "description": "Set a person's org role; for an invited person, the role on their pending invite. Needs every permission the old and the new role hold. Returns the person as get_person reads them afterwards.",
       "group": "Organization, roles and team",
       "kind": "write",
       "idempotent": true,
@@ -2502,7 +2444,7 @@
     {
       "name": "assign_role",
       "title": "Give a role on content",
-      "description": "Give a person a role on one course, download, community or event. The role must list the item's type.",
+      "description": "Give a person a role on one course, download, community or event, in place of any role they held there. The role must list the item's type. Returns the person as get_person reads them afterwards.",
       "group": "Organization, roles and team",
       "kind": "write",
       "idempotent": true,
@@ -2531,7 +2473,7 @@
     {
       "name": "unassign_role",
       "title": "Remove a role on content",
-      "description": "Remove a person's role on one course, download, community or event.",
+      "description": "Remove a person's role on one course, download, community or event. Their org role stays. Returns the person as get_person reads them afterwards.",
       "group": "Organization, roles and team",
       "kind": "destructive",
       "idempotent": true,

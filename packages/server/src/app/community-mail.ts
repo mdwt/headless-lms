@@ -9,7 +9,6 @@ import type {
 import type { EntitlementsService } from '@headless-lms/core/entitlements';
 import { UNNAMED_MEMBER } from '@headless-lms/core/identity';
 import type { OrganizationService } from '@headless-lms/core/organizations';
-import { NotFoundError } from '@headless-lms/core/shared/errors';
 import type { BodyParser } from '@headless-lms/core/shared/ports';
 
 export type CommunityMailDeps = {
@@ -41,7 +40,7 @@ export type CommunityMailDeps = {
     | 'actorFor'
     | 'systemActor'
     | 'holders'
-    | 'getRole'
+    | 'findRole'
     | 'permissionsOfMany'
   >;
   posts: Pick<PostService, 'find'>;
@@ -86,15 +85,8 @@ export function communityMail(deps: CommunityMailDeps): {
       return held ? permissions.filter((permission) => held.has(permission)) : [];
     },
     async role(orgId, roleKey) {
-      try {
-        const role = await deps.organizations.getRole(roleKey, system(orgId));
-        return { name: role.name, permissions: role.permissions };
-      } catch (err) {
-        if (err instanceof NotFoundError) {
-          return null;
-        }
-        throw err;
-      }
+      const role = await deps.organizations.findRole(orgId, roleKey);
+      return role && { name: role.name, permissions: role.permissions };
     },
     async orgName(orgId) {
       return (await deps.organizations.getById(orgId))?.name ?? null;

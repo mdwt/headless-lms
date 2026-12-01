@@ -30,10 +30,6 @@ describe.skipIf(!url)("people on Postgres", () => {
       );
     }
     await pool.query(
-      "insert into ba_user (id, name, email, email_verified, image, created_at, updated_at) values ($1, 'Sarah Lee', $2, true, 'https://img.test/sarah.png', now(), now())",
-      [`ba_${people.sarah.id}`, emailOf("sarah")],
-    );
-    await pool.query(
       "insert into user_profiles (user_id, display_name, headline, bio) values ($1, $2, 'Bakes bread', 'Twenty years of sourdough')",
       [people.sarah.id, people.sarah.display],
     );
@@ -45,7 +41,7 @@ describe.skipIf(!url)("people on Postgres", () => {
 
   const ids = () => Object.values(people).map((person) => person.id);
 
-  it("read each person with their profile and avatar, and nobody else", async () => {
+  it("read each person with their profile, and nobody else", async () => {
     const found = await repo.findUsersByIds([people.sarah.id, people.james.id, genId("user")]);
     const sarah = found.find((user) => user.id === people.sarah.id);
     expect(found).toHaveLength(2);
@@ -53,7 +49,6 @@ describe.skipIf(!url)("people on Postgres", () => {
       email: emailOf("sarah"),
       firstName: "Sarah",
       lastName: "Lee",
-      image: "https://img.test/sarah.png",
       displayName: "Chef Sarah",
       headline: "Bakes bread",
       bio: "Twenty years of sourdough",
@@ -62,26 +57,11 @@ describe.skipIf(!url)("people on Postgres", () => {
     });
     expect(found.find((user) => user.id === people.james.id)).toMatchObject({
       firstName: "James",
-      image: null,
       displayName: null,
       headline: null,
       bio: null,
     });
     await expect(repo.findUsersByIds([])).resolves.toEqual([]);
-  });
-
-  it("read people by their email whatever its case, and nobody else", async () => {
-    const found = await repo.findUsersByEmails([
-      emailOf("sarah"),
-      emailOf("james"),
-      `missing.${run}@example.com`,
-    ]);
-    expect(found.map((user) => user.id).sort()).toEqual([people.sarah.id, people.james.id].sort());
-    await expect(repo.findUsersByEmails([])).resolves.toEqual([]);
-    await pool.query("update users set email = upper(email) where id = $1", [people.emma.id]);
-    const [emma] = await repo.findUsersByEmails([emailOf("emma")]);
-    expect(emma?.id).toBe(people.emma.id);
-    await pool.query("update users set email = lower(email) where id = $1", [people.emma.id]);
   });
 
   it("search the given people by first name, last name, full name, display name or email", async () => {

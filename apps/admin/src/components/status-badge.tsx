@@ -6,7 +6,7 @@ import type {
   EntitlementStatus,
   EventStatus,
   IntegrationStatus,
-  MemberStatus,
+  PersonStatus,
   ItemRole,
 } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
@@ -68,7 +68,7 @@ export function EntitlementStatusBadge({ status }: { status: EntitlementStatus }
   );
 }
 
-export function MemberStatusBadge({ status }: { status: MemberStatus }) {
+export function MemberStatusBadge({ status }: { status: PersonStatus }) {
   return status === "active" ? (
     <StatusBadge variant="success" dot>
       Active

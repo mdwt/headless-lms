@@ -1,91 +1,88 @@
 import { z } from 'zod';
+import type {
+  PeopleQuery as DomainPeopleQuery,
+  RoleHoldersQuery as DomainRoleHoldersQuery,
+} from '@headless-lms/core/types';
 import {
-  contentTypeSchema,
+  idSchema,
   levelSchema,
+  orgUserStatusSchema,
+  peopleSortSchema,
   permissionSchema,
+  personDetailSchema,
+  personListItemSchema,
+  roleDetailSchema,
+  roleHolderListItemSchema,
   roleKeySchema,
 } from '@headless-lms/core/schemas';
-import { ListQuery, paginated, OrgUserProfileSchema } from './shared.js';
+import { ListQuery, PageQuery, manyOf, paginated, type Matches } from './shared.js';
 
-export const MemberStatus = z.enum(['active', 'invited']);
-export type MemberStatus = z.infer<typeof MemberStatus>;
+export const PersonListItem = personListItemSchema;
+export type PersonListItem = z.infer<typeof PersonListItem>;
 
-export const RoleRef = z.object({ key: z.string(), name: z.string() });
+export const PersonDetail = personDetailSchema;
+export type PersonDetail = z.infer<typeof PersonDetail>;
 
-export const ItemRole = z.object({
-  contentId: z.string(),
-  contentType: contentTypeSchema,
-  title: z.string(),
-  roleKey: z.string(),
-  roleName: z.string(),
+export const PeopleQuery = ListQuery.extend({
+  search: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .describe(
+      "Keeps people whose first name, last name, full name, display name or email contains this text, ignoring case. An invited person matches only on the email of the organization's invite.",
+    ),
+  sort: peopleSortSchema
+    .optional()
+    .describe(
+      'Sort key, with `-` in front for descending; `name` when absent. `name` and `firstName`: first name, then last name. `lastName`: last name, then first name. `email`: email. With these four, invited people come after everyone else, by email. `role`: the name of the org role. `status`: active before invited. `joinedAt`, `invitedAt`, `lastActiveAt`: that date, people without one last. `entitlementCount`, `avgProgress`: that figure.',
+    ),
+  status: manyOf(orgUserStatusSchema)
+    .optional()
+    .describe(
+      'Keeps people with one of these statuses, `active` or `invited`. Repeat the parameter or separate the values with commas.',
+    ),
+  orgRole: manyOf(z.string().max(64))
+    .optional()
+    .describe(
+      'Keeps people whose org role is one of these role keys, `member` included. For an invited person the org role is the one on their pending invite. Roles held on content items do not count. Repeat the parameter or separate the values with commas.',
+    ),
+  team: z
+    .stringbool()
+    .optional()
+    .describe(
+      '`true` keeps people who hold an org role other than Member or a role on any content item, or are invited to one. `false` keeps everyone else.',
+    ),
+  withoutAccessTo: idSchema
+    .optional()
+    .describe(
+      'The id of a course, download, community or event. Keeps people no active grant opens it to, directly or through a bundle.',
+    ),
 });
+export type PeopleQuery = z.infer<typeof PeopleQuery>;
+type _PeopleQueryMatches = Matches<DomainPeopleQuery, PeopleQuery>;
 
-export const Member = OrgUserProfileSchema.extend({
-  orgRole: RoleRef,
-  isOwner: z.boolean(),
-  items: z.array(ItemRole),
-  status: MemberStatus,
-  joinedAt: z.string().nullable(),
-  invitedAt: z.string().nullable(),
-});
-export type Member = z.infer<typeof Member>;
-
-export const MembersQuery = ListQuery.extend({
-  roleKey: z.string().optional(),
-  status: MemberStatus.optional(),
-});
-export type MembersQuery = z.infer<typeof MembersQuery>;
-
-export const MembersPage = paginated(Member);
-export type MembersPage = z.infer<typeof MembersPage>;
+export const PeoplePage = paginated(PersonListItem);
+export type PeoplePage = z.infer<typeof PeoplePage>;
 
 export const OrgUserIdParam = z.object({ orgUserId: z.string() });
 export const OrgUserContentParam = z.object({ orgUserId: z.string(), contentId: z.string() });
 export const ContentIdParam = z.object({ contentId: z.string() });
 export const RoleKeyParam = z.object({ key: z.string() });
 
-export const Assignment = z.object({
-  orgUserId: z.string(),
-  roleKey: z.string(),
-  roleName: z.string(),
-  contentId: z.string().nullable(),
-  contentType: contentTypeSchema.nullable(),
-});
-export const AssignmentList = z.array(Assignment);
+export const RoleHolderListItem = roleHolderListItemSchema;
+export type RoleHolderListItem = z.infer<typeof RoleHolderListItem>;
 
-export const RoleHolder = Assignment.extend({
-  firstName: z.string().nullable(),
-  lastName: z.string().nullable(),
-  email: z.string().nullable(),
-  image: z.string().nullable(),
-  communityMember: z
-    .boolean()
-    .nullable()
-    .describe('On a community, whether the holder can open it; null on other content.'),
-});
-export const RoleHolderList = z.array(RoleHolder);
+export const RoleHoldersQuery = PageQuery;
+type _RoleHoldersQueryMatches = Matches<DomainRoleHoldersQuery, z.infer<typeof RoleHoldersQuery>>;
+export const RoleHoldersPage = paginated(RoleHolderListItem);
+export type RoleHoldersPage = z.infer<typeof RoleHoldersPage>;
 
 export const SetRole = z.object({ roleKey: roleKeySchema });
 
-export const OrgRoleView = z.object({
-  key: z.string(),
-  name: z.string(),
-  description: z.string(),
-  base: z.string(),
-  levels: z.array(levelSchema),
-  team: z.boolean(),
-  permissions: z.array(permissionSchema),
-  system: z.boolean(),
-  added: z.boolean(),
-  customized: z.boolean(),
-  holders: z.number().int(),
-  givable: z
-    .boolean()
-    .describe(
-      'Whether the role can be given. False for the owner role, which moves only by transfer.',
-    ),
-});
-export const OrgRoleList = z.array(OrgRoleView);
+export const RoleDetail = roleDetailSchema;
+export type RoleDetail = z.infer<typeof RoleDetail>;
+export const RoleList = z.array(RoleDetail);
 
 const PermissionChoices = z.partialRecord(permissionSchema, z.boolean());
 

@@ -119,7 +119,6 @@ const KNOWN_VIOLATIONS = {
       issue: 55,
       methods: [
         "AdminReportRepository.courseLearners",
-        "AdminReportRepository.listStudents",
         "AdminReportRepository.communityMembers",
         "AdminReportRepository.spaceRoster",
         "AdminReportRepository.eventAttendees",
@@ -129,7 +128,7 @@ const KNOWN_VIOLATIONS = {
       ],
     },
   ],
-  foreignSqlInRepositories: [{ issue: 54, files: ["content-title.ts"], schema: ["content"] }],
+  foreignSqlInRepositories: [],
 };
 
 const KNOWN_PAGED_REPOSITORY_METHODS = KNOWN_VIOLATIONS.pagedRepositoryMethods.flatMap(
@@ -169,7 +168,7 @@ const repositorySchemaRule = (schemaModules, message, folder) => [
 const REPOSITORY_SCHEMA = [
   {
     files: ["identity.ts", "identity/*.ts"],
-    schema: ["identity", "better-auth"],
+    schema: ["identity"],
     owner: "identity",
   },
   {

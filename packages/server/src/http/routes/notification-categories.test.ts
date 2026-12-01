@@ -97,6 +97,7 @@ const container = {
       channels: registries.channels,
     }),
   },
+  queries: { organizations: {} },
 } as unknown as Container;
 
 let app: FastifyInstance;

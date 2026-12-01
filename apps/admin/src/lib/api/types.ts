@@ -24,7 +24,6 @@ import type {
   GetEnrollmentSeriesResponse,
   GetOverviewResponse,
   GetStudentAnalyticsResponse,
-  GetStudentResponse,
   GetWebhookResponse,
   GrantEntitlementResponse,
   GetActivityResponse,
@@ -55,11 +54,10 @@ import type {
   ListEventAssetsResponse,
   ListEventAttendeesResponse,
   ListEventsResponse,
-  ListTeamResponse,
+  ListPeopleResponse,
+  ListRoleHoldersResponse,
   ListRolesResponse,
-  ListRolesOnResponse,
   ListModulesResponse,
-  ListStudentsResponse,
   RequestUploadResponse,
   UpdateCourseSettingsResponse,
 } from "@headless-lms/sdk";
@@ -154,8 +152,6 @@ export interface SaveActivityInput {
   assetIds?: string[];
 }
 
-export type Student = GetStudentResponse;
-
 /** An entitlement as the API stores and returns it from a grant or a revoke. */
 export type EntitlementRecord = GrantEntitlementResponse;
 
@@ -172,11 +168,11 @@ export type Entitlement = Omit<EntitlementGrant, "status"> & {
   content: { id: string; type: ContentType | "bundle"; title: string };
 };
 
-export type Member = ListTeamResponse["rows"][number];
-export type MemberStatus = Member["status"];
-export type ItemRole = Member["items"][number];
+export type Person = ListPeopleResponse["rows"][number];
+export type PersonStatus = Person["status"];
+export type ItemRole = Person["items"][number];
 export type OrgRole = ListRolesResponse[number];
-export type RoleOnItem = ListRolesOnResponse[number];
+export type RoleHolder = ListRoleHoldersResponse["rows"][number];
 
 export type OverviewStats = GetOverviewResponse;
 export type EnrollmentSeries = GetEnrollmentSeriesResponse;
@@ -219,9 +215,8 @@ export type UploadTicket = RequestUploadResponse;
 export type CoursesPage = ListCoursesResponse;
 export type DownloadsPage = ListDownloadsResponse;
 export type BundlesPage = ListBundlesResponse;
-export type StudentsPage = ListStudentsResponse;
 export type EntitlementsPage = ListEntitlementsResponse;
-export type MembersPage = ListTeamResponse;
+export type PeoplePage = ListPeopleResponse;
 export type AssetsPage = ListAssetsResponse;
 
 // --- discussion --------------------------------------------------------------

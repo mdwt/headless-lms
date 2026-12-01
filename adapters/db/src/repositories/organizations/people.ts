@@ -1,13 +1,6 @@
 import { and, asc, eq, sql, type SQL } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type {
-  Invite,
-  OrgUser,
-  OrgUsersQuery,
-  TeamQuery,
-  TeamRow,
-} from "@headless-lms/core/organizations";
-import type { ContentType } from "@headless-lms/core/types";
+import type { Invite, OrgUser, OrgUsersQuery } from "@headless-lms/core/organizations";
 import { invites, orgUsers } from "../../schema/organizations.js";
 
 function textArray(values: string[]): SQL {
@@ -55,75 +48,4 @@ export async function findInvitesByEmails(
       sql`${invites.createdAt} desc`,
       sql`${invites.id} desc`,
     );
-}
-
-type TeamRecord = {
-  id: string;
-  user_id: string;
-  status: OrgUser["status"];
-  created_at: Date | string;
-  org_role_key: string | null;
-  items: { contentId: string; contentType: string; roleKey: string }[];
-};
-
-export async function findTeam(
-  db: NodePgDatabase,
-  orgId: string,
-  query: TeamQuery,
-): Promise<TeamRow[]> {
-  const invitedIds = query.invited.map((row) => row.orgUserId);
-  const invitedRoles = query.invited.map((row) => row.roleKey);
-  const orgRole = sql`coalesce(i.role_key, held.org_role_key, ${query.memberRoleKey})`;
-  const filters: SQL[] = [];
-  if (query.status) {
-    filters.push(sql`and ou.status = ${query.status}`);
-  }
-  if (query.roleKey) {
-    filters.push(
-      sql`and (${orgRole} = ${query.roleKey} or ${query.roleKey} = any(held.item_role_keys))`,
-    );
-  }
-  const result = await db.execute<TeamRecord>(sql`
-    with invited (org_user_id, role_key) as (
-      select * from unnest(${textArray(invitedIds)}, ${textArray(invitedRoles)})
-    ),
-    held as (
-      select ra.org_user_id,
-        max(ra.role_key) filter (where ra.content_id is null) as org_role_key,
-        coalesce(array_agg(ra.role_key) filter (where ra.content_id is not null), '{}') as item_role_keys,
-        coalesce(json_agg(json_build_object(
-            'contentId', ra.content_id,
-            'contentType', ra.content_type,
-            'roleKey', ra.role_key) order by ra.created_at, ra.content_id)
-          filter (where ra.content_id is not null), '[]'::json) as items
-      from role_assignments ra
-      where ra.org_id = ${orgId}
-      group by ra.org_user_id
-    ),
-    team as (
-      select org_user_id as id from held
-      union
-      select org_user_id from invited where role_key <> ${query.memberRoleKey}
-    )
-    select ou.id, ou.user_id, ou.status, ou.created_at,
-      held.org_role_key, coalesce(held.items, '[]'::json) as items
-    from team t
-    join org_users ou on ou.org_id = ${orgId} and ou.id = t.id
-    left join held on held.org_user_id = ou.id
-    left join invited i on i.org_user_id = ou.id and ou.status = 'invited'
-    where true ${sql.join(filters, sql` `)}
-    order by ou.id
-  `);
-  return result.rows.map((row) => ({
-    id: row.id,
-    userId: row.user_id,
-    status: row.status,
-    joinedAt: new Date(row.created_at),
-    orgRoleKey: row.org_role_key,
-    items: row.items.map((item) => ({
-      contentId: item.contentId,
-      contentType: item.contentType as ContentType,
-      roleKey: item.roleKey,
-    })),
-  }));
 }

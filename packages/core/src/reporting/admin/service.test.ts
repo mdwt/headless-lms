@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { actorWith, MEMBER_ROLE_KEY, type OrgUserProfile } from '../../organizations/index.js';
+import { actorWith, type OrgUserProfile } from '../../organizations/index.js';
 import type { OrgUserIdsQuery } from '../../organizations/index.js';
 import type { EffectivePermissions } from '../../shared/actor.js';
 import { ForbiddenError, NotFoundError } from '../../shared/errors.js';
@@ -8,16 +8,6 @@ import { AdminReportServiceImpl } from './service.js';
 import { createFileUrls } from '../../assets/index.js';
 
 const PAGE = { page: 1, pageSize: 20 };
-
-const STUDENT = {
-  id: 'ou_james',
-  status: 'active' as const,
-  entitlementCount: 1,
-  avgProgress: 0,
-  joinedAt: '2026-01-01T00:00:00.000Z',
-  lastActiveAt: null,
-  items: [{ contentId: 'crs_1', contentType: 'course' as const, title: 'Wheel Throwing' }],
-};
 
 function fakeRepo(): AdminReportRepository {
   return {
@@ -37,11 +27,8 @@ function fakeRepo(): AdminReportRepository {
       counts: { active: 0, expired: 0, revoked: 0 },
       ...PAGE,
     })),
-    listStudents: vi.fn(async () => ({ rows: [STUDENT], total: 1, ...PAGE })),
-    getStudent: vi.fn(async () => STUDENT),
     studentAnalytics: vi.fn(async () => null),
     communityAnalytics: vi.fn(async () => null),
-    listTeamInviteEmails: vi.fn(async () => []),
     communityMembers: vi.fn(async () => ({
       rows: ['ou_emma', 'ou_oliver'],
       total: 2,
@@ -130,19 +117,6 @@ function orgPeople() {
       }
       return [...named, ...matches.filter((one) => one.status === 'invited')].map((one) => one.id);
     }),
-    getOrgUsersByEmails: vi.fn(async (orgId: string, emails: string[]) => {
-      const wanted = new Set(emails.map((email) => email.toLowerCase()));
-      return PEOPLE.filter((one) => one.email && wanted.has(one.email.toLowerCase())).map(
-        (one) => ({
-          id: one.id,
-          orgId,
-          userId: `usr_${one.id}`,
-          status: one.status,
-          createdAt: EVENT_STARTS,
-          updatedAt: EVENT_STARTS,
-        }),
-      );
-    }),
   };
 }
 
@@ -205,8 +179,6 @@ describe('AdminReportService', () => {
       ['courseAnalytics', () => svc.courseAnalytics('crs_1', nobody)],
       ['courseEnrollments', () => svc.courseEnrollments('crs_1', 30, nobody)],
       ['courseLearners', () => svc.courseLearners('crs_1', PAGE, nobody)],
-      ['listStudents', () => svc.listStudents(PAGE, nobody)],
-      ['getStudent', () => svc.getStudent('ou_james', nobody)],
       ['studentAnalytics', () => svc.studentAnalytics('ou_james', nobody)],
       ['communityAnalytics', () => svc.communityAnalytics('cmy_1', nobody)],
       ['communityMembers', () => svc.communityMembers('cmy_1', PAGE, nobody)],
@@ -235,137 +207,6 @@ describe('AdminReportService', () => {
     const host = actorWith({ content: { cmy_1: ['communities:read'] } });
     await expect(svc.communityAnalytics('cmy_1', host)).rejects.toThrow(NotFoundError);
     await expect(svc.communityAnalytics('cmy_2', host)).rejects.toThrow(ForbiddenError);
-  });
-
-  it('lists students with people:read in name order, with their profile and item roles', async () => {
-    const { svc, repo } = build();
-    const admin = actorWith({ orgId: 'org_1', org: ['people:read'] });
-    const page = await svc.listStudents(PAGE, admin);
-    expect(repo.listTeamInviteEmails).toHaveBeenCalledWith('org_1', MEMBER_ROLE_KEY);
-    expect(repo.listStudents).toHaveBeenCalledWith('org_1', {
-      ...PAGE,
-      people: ['ou_emma', 'ou_james', 'ou_oliver', 'ou_lucy', 'ou_tutor'],
-      invitedTeam: [],
-    });
-    expect(page.rows[0]).toMatchObject({
-      firstName: 'James',
-      lastName: null,
-      email: 'james@example.com',
-    });
-    expect(page.rows[0]?.items).toEqual([
-      {
-        contentId: 'crs_1',
-        contentType: 'course',
-        title: 'Wheel Throwing',
-        roleKey: 'instructor',
-        roleName: 'Tutor',
-      },
-    ]);
-    await expect(svc.getStudent('ou_james', admin)).resolves.toMatchObject({
-      id: 'ou_james',
-      firstName: 'James',
-    });
-  });
-
-  it('shows an invited student only the email on the invite', async () => {
-    const { svc, repo } = build();
-    vi.mocked(repo.getStudent).mockResolvedValue({ ...STUDENT, id: 'ou_lucy', status: 'invited' });
-    await expect(
-      svc.getStudent('ou_lucy', actorWith({ org: ['people:read'] })),
-    ).resolves.toMatchObject({
-      id: 'ou_lucy',
-      firstName: null,
-      lastName: null,
-      email: 'lucy@invite.test',
-      image: null,
-    });
-  });
-
-  it('resolves only the team invite emails to org users, however many students are invited', async () => {
-    const repo = fakeRepo();
-    const invitedStudents = Array.from({ length: 500 }, (_, i) =>
-      person(`ou_student_${i}`, { status: 'invited', email: `student${i}@invite.test` }),
-    );
-    const everyone = [...PEOPLE, ...invitedStudents];
-    const lookups = {
-      getOrgUserProfilesByIds: vi.fn(async (_orgId: string, ids: string[]) =>
-        ids.flatMap((id) => everyone.filter((one) => one.id === id)),
-      ),
-      listOrgUserIds: vi.fn(async () => everyone.map((one) => one.id)),
-      getOrgUsersByEmails: orgPeople().getOrgUsersByEmails,
-    };
-    const svc = new AdminReportServiceImpl({
-      repo,
-      permissions: people,
-      people: lookups,
-      spaces,
-      events,
-      fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
-    });
-    vi.mocked(repo.listTeamInviteEmails).mockResolvedValue(['TUTOR@invite.test']);
-    vi.mocked(repo.listStudents).mockResolvedValue({ rows: [], total: 0, ...PAGE });
-
-    await svc.listStudents(
-      { ...PAGE, sort: '-avgProgress' },
-      actorWith({ orgId: 'org_1', org: ['people:read'] }),
-    );
-
-    expect(lookups.getOrgUsersByEmails).toHaveBeenCalledTimes(1);
-    expect(lookups.getOrgUsersByEmails).toHaveBeenCalledWith('org_1', ['TUTOR@invite.test']);
-    expect(lookups.listOrgUserIds).not.toHaveBeenCalled();
-    expect(lookups.getOrgUserProfilesByIds).not.toHaveBeenCalledWith(
-      'org_1',
-      expect.arrayContaining(['ou_student_0']),
-    );
-    expect(vi.mocked(repo.listStudents).mock.lastCall?.[1]).toMatchObject({
-      invitedTeam: ['ou_tutor'],
-    });
-  });
-
-  it('leaves an active org user with a pending team invite among the students', async () => {
-    const { svc, repo, lookups } = build();
-    vi.mocked(repo.listTeamInviteEmails).mockResolvedValue([
-      'emma@example.com',
-      'tutor@invite.test',
-    ]);
-
-    await svc.listStudents(
-      { ...PAGE, sort: '-avgProgress' },
-      actorWith({ orgId: 'org_1', org: ['people:read'] }),
-    );
-
-    expect(lookups.getOrgUsersByEmails).toHaveBeenCalledWith('org_1', [
-      'emma@example.com',
-      'tutor@invite.test',
-    ]);
-    expect(vi.mocked(repo.listStudents).mock.lastCall?.[1]).toMatchObject({
-      invitedTeam: ['ou_tutor'],
-    });
-  });
-
-  it('searches students through organizations and leaves out who was invited to the team', async () => {
-    const { svc, repo, lookups } = build();
-    vi.mocked(repo.listTeamInviteEmails).mockResolvedValue(['tutor@invite.test']);
-    const admin = actorWith({ orgId: 'org_1', org: ['people:read'] });
-    await svc.listStudents({ ...PAGE, search: ' invite ', sort: '-avgProgress' }, admin);
-    expect(lookups.listOrgUserIds).toHaveBeenCalledWith('org_1', {
-      search: 'invite',
-      sort: undefined,
-    });
-    expect(repo.listStudents).toHaveBeenLastCalledWith('org_1', {
-      ...PAGE,
-      search: ' invite ',
-      sort: '-avgProgress',
-      people: ['ou_lucy', 'ou_tutor'],
-      invitedTeam: ['ou_tutor'],
-    });
-    await svc.listStudents({ ...PAGE, sort: 'lastActiveAt' }, admin);
-    expect(vi.mocked(repo.listStudents).mock.lastCall?.[1]).not.toHaveProperty('people');
-    await svc.listStudents({ ...PAGE, sort: '-lastName' }, admin);
-    expect(lookups.listOrgUserIds).toHaveBeenCalledWith('org_1', {
-      search: undefined,
-      sort: '-lastName',
-    });
   });
 
   it('lists a community roster with access:read, each member team or not on that community', async () => {

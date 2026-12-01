@@ -14,3 +14,5 @@ export * from "./repositories/organizations.js";
 export * from "./repositories/outbox.js";
 export * from "./repositories/progress.js";
 export * from "./repositories/admin.js";
+export type { QueryDb } from "./queries/db.js";
+export * from "./queries/organizations.js";

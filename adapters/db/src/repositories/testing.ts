@@ -39,22 +39,16 @@ export function organizationsOn(db: NodePgDatabase): OrganizationServiceImpl {
     people: identity,
     content: () => ({
       contentTypeOf: (orgId, contentId) => content.contentTypeOf(orgId, contentId),
-      listContent: (query, actor) =>
-        content.listContent(actor.orgId, query, [
-          { type: "course" },
-          { type: "download" },
-          { type: "community" },
-          { type: "event" },
-        ]),
     }),
     images: { syncPublicImages: async () => {} },
+    fileUrls,
     uow: new DrizzleUnitOfWork(db, (tx) => ({
       organizations: new DrizzleOrganizationsRepository(tx),
       outbox: new DrizzleOutboxAppender(tx),
     })),
     orgAdmin: unused,
     sessions: unused,
-    grants: () => ({ holdsAnyGrant: async () => false, communityMembersAmong: async () => [] }),
+    grants: () => ({ holdsAnyGrant: async () => false }),
   });
 }
 

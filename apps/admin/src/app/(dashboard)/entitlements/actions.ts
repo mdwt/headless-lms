@@ -7,6 +7,7 @@ import { Content, Entitlements, People } from "@headless-lms/sdk";
 
 import { authHeaders } from "@/lib/api/server-call";
 import { personLines } from "@/lib/format";
+import { MEMBER_ROLE_KEY } from "@/lib/org-roles";
 import type { ContentType, EntitlementRecord } from "@/lib/api/types";
 
 const PICKER_SIZE = 20;
@@ -28,12 +29,13 @@ export async function searchStudentsAction(
   search: string,
   withoutAccessTo?: string,
 ): Promise<PickerStudent[]> {
-  const page = await People.listStudents(
+  const page = await People.listPeople(
     {
       page: 1,
       pageSize: PICKER_SIZE,
       sort: "name",
       search: search || undefined,
+      orgRole: MEMBER_ROLE_KEY,
       ...(withoutAccessTo ? { withoutAccessTo } : {}),
     },
     await authHeaders(),
