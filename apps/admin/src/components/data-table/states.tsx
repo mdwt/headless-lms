@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
-import { Ban, Inbox, RotateCw, SearchX } from "lucide-react";
+import { Ban, ChevronsLeft, Inbox, RotateCw, SearchX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -71,6 +71,29 @@ export function TableNoMatches({ onReset }: { onReset: () => void }) {
       </div>
       <Button variant="secondary" onClick={onReset}>
         Clear filters
+      </Button>
+    </div>
+  );
+}
+
+export function TablePastEnd({
+  lastPage,
+  onGoToPage,
+}: {
+  lastPage: number;
+  onGoToPage: (page: number) => void;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-4 px-6 py-20 text-center">
+      <ChevronsLeft className="size-6 text-ink-4" aria-hidden />
+      <div className="flex flex-col gap-1.5">
+        <p className="text-base font-semibold tracking-tight text-ink">No rows on this page</p>
+        <p className="text-sm text-pretty text-ink-3">
+          The list ends on page {lastPage.toLocaleString()}.
+        </p>
+      </div>
+      <Button variant="secondary" onClick={() => onGoToPage(lastPage)}>
+        Go to page {lastPage.toLocaleString()}
       </Button>
     </div>
   );

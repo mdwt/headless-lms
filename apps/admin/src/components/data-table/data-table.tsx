@@ -18,7 +18,15 @@ import { type DataTableState } from "./use-data-table";
 import { FacetedFilter, type FacetOption } from "./faceted-filter";
 import { ViewOptions } from "./view-options";
 import { Pagination } from "./pagination";
-import { EmptyState, TableError, TableForbidden, TableNoMatches, TableSkeleton } from "./states";
+import { pastLastPage } from "./page-bounds";
+import {
+  EmptyState,
+  TableError,
+  TableForbidden,
+  TableNoMatches,
+  TablePastEnd,
+  TableSkeleton,
+} from "./states";
 
 // Type the custom `meta.align` used by right-aligned columns so consumers get
 // `meta: { align: "right" }` checked and the render sites need no cast.
@@ -120,6 +128,7 @@ export function DataTable<TData>({
   const colCount = table.getVisibleLeafColumns().length;
   const filtered = isFiltered(state);
   const hasRows = (rows?.length ?? 0) > 0;
+  const lastPage = pastLastPage(total, state.page, state.pageSize);
   const ready = !isLoading && !isError;
   const resetFilters = () => {
     state.setSearch("");
@@ -184,7 +193,9 @@ export function DataTable<TData>({
         </div>
       </div>
 
-      {ready && !hasRows ? (
+      {ready && !hasRows && lastPage !== null ? (
+        <TablePastEnd lastPage={lastPage} onGoToPage={state.setPage} />
+      ) : ready && !hasRows ? (
         <TableNoMatches onReset={resetFilters} />
       ) : (
         <div className="-mx-4 -my-2 overflow-x-auto sm:-mx-6 lg:-mx-8">
