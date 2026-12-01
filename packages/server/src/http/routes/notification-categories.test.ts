@@ -5,6 +5,7 @@ import {
   DEFAULT_COMMUNITY_CATEGORIES,
   DEFAULT_ORG_CATEGORIES,
   NOTIFICATION_TYPES,
+  buildNotificationRegistries,
 } from '@headless-lms/core/automations';
 import { CommunityNotificationCategories } from '@headless-lms/core/content';
 import {
@@ -14,7 +15,6 @@ import {
 } from '@headless-lms/core/organizations';
 import type { Actor } from '@headless-lms/core/shared/actor';
 import type { Container } from '../../app/container.js';
-import { buildNotificationRegistries } from '../../app/notification-channels.js';
 import { registerAuth } from '../plugins/auth.js';
 import { errorHandler } from '../plugins/error-handler.js';
 import { mcpEndpoints } from '../../app/mcp-endpoints.js';

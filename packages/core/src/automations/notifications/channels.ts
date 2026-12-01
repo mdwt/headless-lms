@@ -10,13 +10,12 @@ import type {
   PushDevice,
   PushSender,
   StoredNotification,
-} from '@headless-lms/core/shared/ports';
-import { DEVICE_WINDOW_MS, PUSH } from '@headless-lms/core/automations';
-import type { PushConfig } from '@headless-lms/core/types';
-import { offeringConfigured } from '@headless-lms/core/shared/notification-categories';
-import { isEmailRejected, isEmailRenderError, type Mailer } from '@headless-lms/core/shared/mailer';
+} from '../../shared/ports.js';
+import type { PushConfig } from '../../types/index.js';
+import { offeringConfigured } from '../../shared/notification-categories.js';
+import { isEmailRejected, isEmailRenderError, type Mailer } from '../../shared/mailer.js';
+import { DEVICE_WINDOW_MS, IN_APP, PUSH } from './processor.js';
 
-export const IN_APP = 'inApp';
 export const EMAIL = 'email';
 
 const CONTENT_SUBJECTS = new Set(['course', 'download', 'community', 'event', 'bundle']);

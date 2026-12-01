@@ -43,7 +43,7 @@ function deps(over: Partial<ActionDeps> = {}): ActionDeps {
       communitiesOpenedBy: vi.fn(async () => ['cmy_1']),
       openSpaceNames: vi.fn(async () => ['Announcements']),
       displayName: vi.fn(async () => 'Ann'),
-      memberCommunityTitles: vi.fn(async () => [{ id: 'cmy_1', title: 'Founders' }]),
+      memberCommunityIds: vi.fn(async () => ['cmy_1']),
       space: vi.fn(async () => ({ name: 'Announcements', communityId: 'cmy_1', capacity: 4 })),
     },
     grants: { grant: vi.fn() },

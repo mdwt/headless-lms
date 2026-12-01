@@ -87,7 +87,7 @@ export interface CommunityMailReads {
   latestMessageBody(orgId: string, chatId: string): Promise<string | null>;
   pairBlocked(orgId: string, communityId: string, a: string, b: string): Promise<boolean>;
   activeMemberCount(orgId: string, spaceId: string): Promise<number>;
-  memberCommunityTitles(orgId: string, orgUserId: string): Promise<{ id: string; title: string }[]>;
+  memberCommunityIds(orgId: string, orgUserId: string): Promise<string[]>;
   recentMessageRecipients(
     orgId: string,
     automationId: string,
@@ -134,7 +134,7 @@ export const emptyCommunityMail: CommunityMailReads = {
   latestMessageBody: async () => null,
   pairBlocked: async () => false,
   activeMemberCount: async () => 0,
-  memberCommunityTitles: async () => [],
+  memberCommunityIds: async () => [],
   recentMessageRecipients: async () => [],
 };
 

@@ -479,6 +479,24 @@ export class EntitlementsServiceImpl implements EntitlementsService {
     return communities.filter((community) => opens(community, held)).map(({ id }) => id);
   }
 
+  async contentLostBy(
+    orgId: string,
+    grant: GrantTarget & { orgUserId: string },
+  ): Promise<string[]> {
+    const opened = grant.bundleId
+      ? (await this.content.findBundleItems(orgId, { bundleIds: [grant.bundleId] })).map(
+          (item) => item.contentId,
+        )
+      : grant.contentId
+        ? [grant.contentId]
+        : [];
+    if (opened.length === 0) {
+      return [];
+    }
+    const still = new Set(await this.listAccessibleContent(orgId, grant.orgUserId));
+    return opened.filter((contentId) => !still.has(contentId));
+  }
+
   async openCommunityIds(actor: Actor): Promise<string[]> {
     const readable = actor.permissions.where('communities:read');
     const [communities, held] = await Promise.all([

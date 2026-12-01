@@ -1,16 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-  DEFAULT_COMMUNITY_CATEGORIES,
-  DEFAULT_ORG_CATEGORIES,
-  NOTIFICATION_TYPES,
-} from '@headless-lms/core/automations';
-import { categoryListProblems } from '@headless-lms/core/shared/notification-categories';
-import { EmailRejectedError, EmailRenderError } from '@headless-lms/core/shared/mailer';
-import type {
-  NotificationChannel,
-  PushDevice,
-  StoredNotification,
-} from '@headless-lms/core/shared/ports';
+import { DEFAULT_COMMUNITY_CATEGORIES, DEFAULT_ORG_CATEGORIES } from './defaults.js';
+import { NOTIFICATION_TYPES } from './types.js';
+import { categoryListProblems } from '../../shared/notification-categories.js';
+import { EmailRejectedError, EmailRenderError } from '../../shared/mailer.js';
+import type { NotificationChannel, PushDevice, StoredNotification } from '../../shared/ports.js';
 import {
   buildChannelRegistry,
   buildNotificationRegistries,
@@ -18,7 +11,7 @@ import {
   configuredPushSender,
   emailParams,
   renderPushText,
-} from './notification-channels.js';
+} from './channels.js';
 
 const defaults = { community: DEFAULT_COMMUNITY_CATEGORIES, org: DEFAULT_ORG_CATEGORIES };
 

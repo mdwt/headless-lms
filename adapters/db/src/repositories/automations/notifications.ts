@@ -1,7 +1,6 @@
 import {
   and,
   arrayOverlaps,
-  desc,
   eq,
   inArray,
   isNotNull,

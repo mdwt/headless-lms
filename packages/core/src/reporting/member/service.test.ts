@@ -17,7 +17,6 @@ import type { Actor } from '../../shared/actor.js';
 
 const SYSTEM: Actor = actorWith({ id: 'system', orgId: 'o1', owner: true });
 const stu: Actor = actorWith({ id: 'stu_1', orgId: 'o1' });
-const ownerActor: Actor = actorWith({ id: 'ou_owner', orgId: 'o1', owner: true });
 function person(id: string, fields: Partial<OrgUserProfile>): OrgUserProfile {
   return {
     id,

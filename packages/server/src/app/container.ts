@@ -19,6 +19,7 @@ import {
   DrizzleOrganizationsQueries,
   DrizzleContentQueries,
   DrizzleEntitlementsQueries,
+  DrizzleNotificationTexts,
   DrizzleOrganizationsRepository,
   DrizzleOutboxAppender,
   DrizzleOutboxStore,
@@ -118,17 +119,19 @@ import {
   RECIPIENT_RULES,
   SchedulerChatDebounce,
   automationsQueryAccess,
+  buildNotificationRegistries,
+  communityMailReads,
+  configuredPushSender,
+  mailerLookups,
   notificationJobs,
+  notificationReads,
   type AutomationsQueries,
   type NotificationCategories,
 } from '@headless-lms/core/automations';
-import { buildNotificationRegistries, configuredPushSender } from './notification-channels.js';
 import { loadIntegrations } from './integrations.js';
 import { mcpEndpoints, type McpEndpoints } from './mcp-endpoints.js';
-import { communityMail } from './community-mail.js';
 import { installationOrigins } from './installation-origins.js';
 import { createMailerSources } from './mailer-sources.js';
-import { notificationReads } from './notification-reads.js';
 import { AdminReportServiceImpl } from '@headless-lms/core/reporting/admin';
 import { MemberReportServiceImpl } from '@headless-lms/core/reporting/member';
 import { Mailer, type MailerLookups } from '@headless-lms/core/shared/mailer';
@@ -754,34 +757,9 @@ export async function buildContainer(
   }));
   // Emails triggered by row-shaped events resolve their recipient and content
   // details at send time — the event carries ids only.
-  const mailerLookups: MailerLookups = {
-    orgUserPerson: async (orgId, orgUserId) => {
-      const [[orgUser], [person]] = await Promise.all([
-        organizations.getOrgUsersByIds(orgId, [orgUserId]),
-        organizations.getOrgUserProfilesByIds(orgId, [orgUserId]),
-      ]);
-      return orgUser && person?.email ? { userId: orgUser.userId, email: person.email } : null;
-    },
-    contentInfo: async (orgId, contentId) => {
-      const system = organizations.systemActor(orgId);
-      const course = await content.findCourse(contentId, system);
-      if (course) {
-        return { id: course.id, title: course.title, type: course.type };
-      }
-      const download = await content.findDownload(contentId, system);
-      if (download) {
-        return { id: download.id, title: download.title, type: download.type };
-      }
-      const community = await content.findCommunity(contentId, system);
-      if (community) {
-        return { id: community.id, title: community.title, type: community.type };
-      }
-      const event = await content.findEvent(contentId, system);
-      return event ? { id: event.id, title: event.title, type: event.type } : null;
-    },
-  };
-
-  const wired = communityMail({
+  const notificationTexts = new DrizzleNotificationTexts(db, orgRoleSet(options?.roles));
+  const lookups: MailerLookups = mailerLookups({ content, organizations, identity });
+  const wired = communityMailReads({
     content,
     entitlements,
     organizations,
@@ -790,6 +768,7 @@ export async function buildContainer(
     discussion,
     chats,
     bodies,
+    texts: notificationTexts,
   });
   const recipientReads = notificationReads({
     content,
@@ -800,6 +779,7 @@ export async function buildContainer(
     discussion,
     chats,
     bodies,
+    texts: notificationTexts,
     settings: notificationSettings,
   });
   const notificationProcessor = new NotificationProcessor({
@@ -820,7 +800,7 @@ export async function buildContainer(
     uow: automationsUow,
     engine: automationEngine,
     mailer,
-    lookups: mailerLookups,
+    lookups,
     integrations,
     systemActor: (orgId) => organizations.systemActor(orgId),
     credentials: credentialStore,

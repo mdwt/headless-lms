@@ -26,6 +26,25 @@ export {
   notificationJobs,
 } from './notifications/debounce.js';
 export { RECIPIENT_RULES } from './notifications/rules/index.js';
+export {
+  EMAIL,
+  buildChannelRegistry,
+  buildNotificationRegistries,
+  buildNotificationTypeRegistry,
+  configuredPushSender,
+  emailChannel,
+  emailParams,
+  emailTemplateFor,
+  pushChannel,
+  renderPushText,
+} from './notifications/channels.js';
+export type { ActiveDevices } from './notifications/channels.js';
+export { communityMailReads, mailerLookups, notificationReads } from './notifications/reads.js';
+export type {
+  CommunityMailDeps,
+  MailerLookupsDeps,
+  NotificationReadsDeps,
+} from './notifications/reads.js';
 export { NOTIFICATION_TYPES } from './notifications/types.js';
 export { DEFAULT_COMMUNITY_CATEGORIES, DEFAULT_ORG_CATEGORIES } from './notifications/defaults.js';
 export { MENTION_PATTERN, UNNAMED_MENTION, notificationExcerpt } from './notifications/excerpt.js';
@@ -56,6 +75,7 @@ export type {
   ChatDebounce,
   NotificationCategories,
   NotificationReads,
+  NotificationTexts,
   RecipientRule,
   NotificationsService,
   WebhookRequest,

@@ -447,6 +447,51 @@ describe('EntitlementsService', () => {
   });
 });
 
+describe('content lost with a grant', () => {
+  const item = (bundleId: string, contentId: string) => ({
+    orgId: 'org-1',
+    bundleId,
+    contentId,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+
+  it('names the bundle items the person no longer opens through any active grant', async () => {
+    const content = fakeContent({
+      findBundleItems: vi.fn(async (_orgId: string, query: { bundleIds?: string[] }) =>
+        query.bundleIds?.includes('b_lost')
+          ? [item('b_lost', 'c1'), item('b_lost', 'c2'), item('b_lost', 'c3')]
+          : [item('b_kept', 'c2')],
+      ),
+    });
+    const repo = fakeRepo({
+      listGrantTargets: vi.fn().mockResolvedValue([
+        { contentId: 'c3', bundleId: null },
+        { contentId: null, bundleId: 'b_kept' },
+      ]),
+    });
+    const { svc } = build(repo, content);
+
+    await expect(
+      svc.contentLostBy('org-1', { orgUserId: 's1', contentId: null, bundleId: 'b_lost' }),
+    ).resolves.toEqual(['c1']);
+    expect(repo.listGrantTargets).toHaveBeenCalledTimes(1);
+    expect(content.findBundleItems).toHaveBeenCalledTimes(2);
+  });
+
+  it('names a directly granted item only while no other grant opens it', async () => {
+    const repo = fakeRepo({ listGrantTargets: vi.fn().mockResolvedValue([]) });
+    const { svc } = build(repo);
+
+    await expect(
+      svc.contentLostBy('org-1', { orgUserId: 's1', contentId: 'c1', bundleId: null }),
+    ).resolves.toEqual(['c1']);
+    await expect(
+      svc.contentLostBy('org-1', { orgUserId: 's1', contentId: null, bundleId: null }),
+    ).resolves.toEqual([]);
+  });
+});
+
 describe('logging', () => {
   it('logs grant and revoke at info', async () => {
     const { createCapturingLogger } = await import('../shared/logger.js');

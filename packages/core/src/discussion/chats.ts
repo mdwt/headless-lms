@@ -27,7 +27,7 @@ import type {
 import type { Actor } from '../shared/actor.js';
 import type { NewDiscussionEvent } from './events.js';
 import { discussionEvents } from './events.js';
-import { authorName, authorView, authorsById } from './authors.js';
+import { authorView, authorsById } from './authors.js';
 import { activeSubscription } from './subscriptions.js';
 import { keepAllowed, mentionTokens, mentionViews } from './mentions.js';
 import { isTeam, teamBadge } from './rules.js';

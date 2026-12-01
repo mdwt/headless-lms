@@ -171,6 +171,8 @@ export interface EntitlementsService extends CommunityAccessReader {
   countActiveSpaceMembers(orgId: string, spaceId: string): Promise<number>;
   /** Org users who open every space of the community, so hold no place in its spaces. */
   everySpaceOpeners(orgId: string, communityId: string): Promise<string[]>;
+  /** The items the grant opens that the person no longer opens through any active grant. */
+  contentLostBy(orgId: string, grant: GrantTarget & { orgUserId: string }): Promise<string[]>;
 }
 
 // Outbound port (persistence contract the repository fulfils).

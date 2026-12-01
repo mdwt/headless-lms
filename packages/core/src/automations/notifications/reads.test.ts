@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { OrgUser } from '@headless-lms/core/types';
-import type { OrgUserProfile } from '@headless-lms/core/organizations';
-import { PlainBodyParser } from '@headless-lms/adapter-defaults/body';
-import { notificationReads, type NotificationReadsDeps } from './notification-reads.js';
+import type { OrgUser } from '../../types/index.js';
+import { notificationReads, type NotificationReadsDeps } from './reads.js';
 
 const reject = async (): Promise<never> => {
   throw new Error('not expected');
@@ -13,17 +11,14 @@ function deps(over: Partial<NotificationReadsDeps> = {}): NotificationReadsDeps 
     content: {
       findCommunity: reject,
       lookupSpace: reject,
-      listCommunitiesById: reject,
       getActivity: reject,
       getModule: reject,
       findCourse: reject,
-      findDownload: reject,
       findEvent: reject,
       findBundle: reject,
-      listBundleItems: reject,
+      listContentTitles: reject,
     },
     entitlements: {
-      openSpacesFor: reject,
       communitiesOpenedBy: reject,
       communityMembersAmong: reject,
       spaceOpenersAmong: reject,
@@ -33,16 +28,14 @@ function deps(over: Partial<NotificationReadsDeps> = {}): NotificationReadsDeps 
       grant: reject,
       communityMemberIds: reject,
       grantedOrgUserIds: reject,
-      hasAccess: reject,
+      contentLostBy: reject,
     },
     organizations: {
       getById: reject,
-      getOrgUserProfilesByIds: reject,
       actorFor: reject,
       systemActor: (orgId: string) => ({ id: 'system', orgId }) as never,
       holders: reject,
       findRole: reject,
-      permissionsOfMany: reject,
       getOrgUsersByIds: reject,
     },
     posts: { find: reject, publishedBetween: reject },
@@ -56,13 +49,13 @@ function deps(over: Partial<NotificationReadsDeps> = {}): NotificationReadsDeps 
       findMessage: reject,
     },
     settings: { switchedOn: reject },
-    bodies: new PlainBodyParser(),
+    bodies: { parse: (body: string) => ({ text: body, mentions: [], assetIds: [] }) },
+    texts: { displayNames: reject, spaceNames: reject, openSpaceNames: reject },
     ...over,
   };
 }
 
 const base = deps();
-const T = new Date('2026-11-01T00:00:00Z');
 
 describe('notificationReads', () => {
   it('reads thread participants of a post or a course activity from discussion', async () => {
@@ -171,22 +164,18 @@ describe('notificationReads', () => {
     });
   });
 
-  it('describes a bundle, a course, a download, a community or an event', async () => {
+  it('describes a bundle, or a content item from its one content title lookup', async () => {
+    const listContentTitles = vi.fn(async (_orgId: string, query: { ids?: string[] }) =>
+      query.ids?.includes('evn_1')
+        ? [{ id: 'evn_1', title: 'Conversation practice', type: 'event' as const }]
+        : [],
+    );
     const reads = notificationReads(
       deps({
         content: {
           ...base.content,
           findBundle: async () => ({ id: 'bun_1', name: 'Everything' }) as never,
-          findCourse: async (id) =>
-            (id === 'crs_1' ? { id, title: 'Spanish', type: 'course' } : null) as never,
-          findDownload: async (id) =>
-            (id === 'dwn_1' ? { id, title: 'Verbs', type: 'download' } : null) as never,
-          findCommunity: async (id) =>
-            (id === 'cmy_1' ? { id, title: 'Spring cohort', type: 'community' } : null) as never,
-          findEvent: async (id) =>
-            (id === 'evn_1'
-              ? { id, title: 'Conversation practice', type: 'event' }
-              : null) as never,
+          listContentTitles,
         },
       }),
     );
@@ -198,45 +187,22 @@ describe('notificationReads', () => {
       title: 'Everything',
       type: 'bundle',
     });
-    await expect(reads.contentInfo('org_1', { contentId: 'crs_1' })).resolves.toEqual({
-      title: 'Spanish',
-      type: 'course',
-    });
-    await expect(reads.contentInfo('org_1', { contentId: 'dwn_1' })).resolves.toEqual({
-      title: 'Verbs',
-      type: 'download',
-    });
-    await expect(reads.contentInfo('org_1', { contentId: 'cmy_1' })).resolves.toEqual({
-      title: 'Spring cohort',
-      type: 'community',
-    });
     await expect(reads.contentInfo('org_1', { contentId: 'x' })).resolves.toBeNull();
+    expect(listContentTitles).toHaveBeenCalledWith('org_1', {
+      ids: ['evn_1'],
+      type: ['course', 'download', 'community', 'event'],
+    });
   });
 
-  it('names the content a deleted grant opened that its person holds through no other grant', async () => {
-    const listBundleItems = vi.fn(async () => [
-      { orgId: 'org_1', bundleId: 'bnd_1', contentId: 'crs_1', createdAt: T, updatedAt: T },
-      { orgId: 'org_1', bundleId: 'bnd_1', contentId: 'cmy_1', createdAt: T, updatedAt: T },
-    ]);
-    const hasAccess = vi.fn(
-      async (_o: string, _u: string, contentId: string) => contentId === 'cmy_1',
-    );
+  it('asks entitlements once for the content a deleted grant opened that its person no longer holds', async () => {
+    const contentLostBy = vi.fn(async () => ['crs_1']);
     const reads = notificationReads(
-      deps({
-        content: { ...base.content, listBundleItems },
-        entitlements: { ...base.entitlements, hasAccess },
-      }),
+      deps({ entitlements: { ...base.entitlements, contentLostBy } }),
     );
-    await expect(
-      reads.contentLostBy('org_1', { orgUserId: 'ou_sarah', contentId: null, bundleId: 'bnd_1' }),
-    ).resolves.toEqual(['crs_1']);
-    expect(hasAccess).toHaveBeenCalledWith('org_1', 'ou_sarah', 'cmy_1');
-    await expect(
-      reads.contentLostBy('org_1', { orgUserId: 'ou_sarah', contentId: 'cmy_1', bundleId: null }),
-    ).resolves.toEqual([]);
-    await expect(
-      reads.contentLostBy('org_1', { orgUserId: 'ou_sarah', contentId: null, bundleId: null }),
-    ).resolves.toEqual([]);
+    const grant = { orgUserId: 'ou_sarah', contentId: null, bundleId: 'bnd_1' };
+    await expect(reads.contentLostBy('org_1', grant)).resolves.toEqual(['crs_1']);
+    expect(contentLostBy).toHaveBeenCalledTimes(1);
+    expect(contentLostBy).toHaveBeenCalledWith('org_1', grant);
   });
 
   it('reads a message that still stands', async () => {
@@ -263,26 +229,20 @@ describe('notificationReads', () => {
     await expect(reads.message('org_1', 'msg_deleted')).resolves.toBeNull();
   });
 
-  it('names the posts published in a window with their space and author', async () => {
+  it('names the posts published in a window with one read of the authors and one of the spaces', async () => {
     const from = new Date('2026-10-29T06:00:00Z');
     const to = new Date('2026-11-05T06:00:00Z');
     const publishedBetween = vi.fn(async () => [
       { postId: 'pst_1', spaceId: 'spc_1', title: 'Hola', orgUserId: 'ou_sarah', commentCount: 2 },
+      { postId: 'pst_2', spaceId: 'spc_1', title: 'Adios', orgUserId: 'ou_gone', commentCount: 0 },
+      { postId: 'pst_3', spaceId: 'spc_2', title: 'Hey', orgUserId: 'ou_sarah', commentCount: 1 },
     ]);
+    const displayNames = vi.fn(async () => ({ ou_sarah: 'Sarah' }));
+    const spaceNames = vi.fn(async () => ({ spc_1: 'Announcements' }));
     const reads = notificationReads(
       deps({
         posts: { ...base.posts, publishedBetween },
-        content: {
-          ...base.content,
-          lookupSpace: async () =>
-            ({ name: 'Announcements', communityId: 'cmy_1', capacity: null }) as never,
-        },
-        organizations: {
-          ...base.organizations,
-          getOrgUserProfilesByIds: async () => [
-            { id: 'ou_sarah', status: 'active', displayName: 'Sarah' } as OrgUserProfile,
-          ],
-        },
+        texts: { ...base.texts, displayNames, spaceNames },
       }),
     );
     await expect(reads.postsPublished('org_1', 'cmy_1', from, to)).resolves.toEqual([
@@ -294,8 +254,27 @@ describe('notificationReads', () => {
         spaceName: 'Announcements',
         commentCount: 2,
       },
+      {
+        postId: 'pst_2',
+        spaceId: 'spc_1',
+        title: 'Adios',
+        authorName: 'A member',
+        spaceName: 'Announcements',
+        commentCount: 0,
+      },
+      {
+        postId: 'pst_3',
+        spaceId: 'spc_2',
+        title: 'Hey',
+        authorName: 'Sarah',
+        spaceName: '',
+        commentCount: 1,
+      },
     ]);
     expect(publishedBetween).toHaveBeenCalledWith('org_1', 'cmy_1', from, to);
+    expect(displayNames).toHaveBeenCalledTimes(1);
+    expect(displayNames).toHaveBeenCalledWith('org_1', ['ou_sarah', 'ou_gone']);
+    expect(spaceNames).toHaveBeenCalledWith('org_1', ['spc_1', 'spc_2']);
   });
 
   it('keeps the community mail reads', async () => {

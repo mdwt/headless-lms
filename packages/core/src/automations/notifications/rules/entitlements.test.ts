@@ -81,8 +81,7 @@ function fakeReads(world: World = {}): NotificationReads {
     spaceOpenersAmong: async (_o, _s, ids) =>
       ids.filter((id) => (world.openers ?? ['ou_mia', 'ou_olivia']).includes(id)),
     communitiesOpenedBy: async () => world.opened ?? [],
-    memberCommunityTitles: async () =>
-      (world.held ?? []).map((id) => ({ id, title: TITLES[id] ?? '' })),
+    memberCommunityIds: async () => world.held ?? [],
     communityTitle: async (_o, id) => TITLES[id] ?? null,
     openSpaceNames: async (_o, _u, communityId) =>
       communityId === 'cmy_1' ? ['Announcements', 'Practice'] : ['Lobby'],
