@@ -255,13 +255,13 @@ export interface DiscussionRepository {
     communityId: string,
     blockerOrgUserId: string,
     blockedOrgUserId: string,
-  ): Promise<void>;
+  ): Promise<boolean>;
   unblockMember(
     orgId: string,
     communityId: string,
     blockerOrgUserId: string,
     blockedOrgUserId: string,
-  ): Promise<void>;
+  ): Promise<boolean>;
   isBlocked(orgId: string, communityId: string, a: string, b: string): Promise<boolean>;
   anyBlockedAmong(orgId: string, communityId: string, orgUserIds: string[]): Promise<boolean>;
   insertMessageFlag(orgId: string, flag: MessageFlag): Promise<MessageFlag | null>;
@@ -271,7 +271,7 @@ export interface DiscussionRepository {
     orgId: string,
     messageId: string,
     resolved: { resolvedAt: Date; resolvedBy: string; resolution: MessageFlagResolution },
-  ): Promise<void>;
+  ): Promise<number>;
   resolveOpenFlagsForChat(
     orgId: string,
     chatId: string,

@@ -601,6 +601,12 @@ const TRIGGERS: CatalogTrigger[] = [
     description: 'a message was reported',
   },
   {
+    event: discussionEvents.messageFlagsResolved,
+    label: 'Message reports resolved',
+    category: 'Discussion',
+    description: "a moderator resolved a message's open reports",
+  },
+  {
     event: discussionEvents.digestDue,
     label: 'Digest due',
     category: 'Discussion',

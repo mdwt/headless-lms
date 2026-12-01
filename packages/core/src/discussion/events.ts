@@ -4,6 +4,7 @@ import {
   commentFlagSchema,
   commentSchema,
   idSchema,
+  messageFlagResolutionSchema,
   messageFlagSchema,
   messageSchema,
   postFlagSchema,
@@ -149,6 +150,25 @@ const digestDueSchema = z
   .strict();
 const publicMessageFlag = messageFlagSchema.omit({ reason: true }).strip();
 
+const messageFlagsResolvedSchema = z
+  .object({
+    messageId: idSchema,
+    chatId: idSchema,
+    communityId: idSchema,
+    resolution: messageFlagResolutionSchema,
+    resolvedBy: idSchema,
+    resolvedAt: z.coerce.date(),
+  })
+  .strict();
+
+const memberBlockSchema = z
+  .object({
+    communityId: idSchema,
+    orgUserId: idSchema,
+    blockedOrgUserId: idSchema,
+  })
+  .strict();
+
 export const discussionEvents = {
   commentCreated: defineEvent({
     type: 'discussion.comment.created',
@@ -291,6 +311,22 @@ export const discussionEvents = {
     data: messageFlagSchema,
     publicData: publicMessageFlag,
   }),
+  messageFlagsResolved: defineEvent({
+    type: 'discussion.message.flags.resolved',
+    version: 1,
+    data: messageFlagsResolvedSchema,
+    publicData: messageFlagsResolvedSchema,
+  }),
+  memberBlocked: defineEvent({
+    type: 'discussion.member.blocked',
+    version: 1,
+    data: memberBlockSchema,
+  }),
+  memberUnblocked: defineEvent({
+    type: 'discussion.member.unblocked',
+    version: 1,
+    data: memberBlockSchema,
+  }),
   digestDue: defineEvent({
     type: 'discussion.digest.due',
     version: 2,
@@ -324,5 +360,8 @@ export type MessageReactionAdded = EventOf<typeof discussionEvents.messageReacti
 export type MessageReactionsChanged = EventOf<typeof discussionEvents.messageReactionsChanged>;
 export type MessageDeleted = EventOf<typeof discussionEvents.messageDeleted>;
 export type MessageReported = EventOf<typeof discussionEvents.messageReported>;
+export type MessageFlagsResolved = EventOf<typeof discussionEvents.messageFlagsResolved>;
+export type MemberBlocked = EventOf<typeof discussionEvents.memberBlocked>;
+export type MemberUnblocked = EventOf<typeof discussionEvents.memberUnblocked>;
 export type DigestDue = EventOf<typeof discussionEvents.digestDue>;
 export type NewDiscussionEvent = NewDomainEvent<DiscussionEvent>;
