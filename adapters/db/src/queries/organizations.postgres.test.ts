@@ -453,6 +453,55 @@ describe.skipIf(!url)("organizations queries on Postgres", () => {
       ]);
     });
 
+    it("counts as team only roles whose team flag is set, on the org and on items", async () => {
+      const own = genId("organization");
+      const ownScope: QueryScope = { orgId: own, viewerId: "ou_viewer" };
+      await pool.query(
+        "insert into organizations (id, name, slug, created_by) values ($1, 'Pottery Club', $1, $2)",
+        [own, owner],
+      );
+      const circle = genId("community");
+      await pool.query(
+        "insert into content_items (org_id, id, type) values ($1, $2, 'community')",
+        [own, circle],
+      );
+      await pool.query(
+        "insert into org_roles (org_id, id, key, name, base, team) values ($1, $2, 'role_mentor', 'Mentor', 'moderator', false), ($1, $3, 'moderator', 'Host', 'moderator', false)",
+        [own, genId("orgRole"), genId("orgRole")],
+      );
+      const named = {
+        emma: genId("orgUser"),
+        james: genId("orgUser"),
+        sarah: genId("orgUser"),
+        oliver: genId("orgUser"),
+      };
+      for (const [key, id] of Object.entries(named)) {
+        await person(own, id, `${key}.team`, [key, "Team"]);
+      }
+      const assign = (orgUserId: string, roleKey: string, contentId: string | null) =>
+        pool.query(
+          `insert into role_assignments (org_id, id, org_user_id, role_key, content_id, content_type, assigned_by)
+           values ($1, $2, $3, $4, $5, $6, 'system')`,
+          [
+            own,
+            genId("roleAssignment"),
+            orgUserId,
+            roleKey,
+            contentId,
+            contentId ? "community" : null,
+          ],
+        );
+      await assign(named.emma, "role_mentor", circle);
+      await assign(named.james, "moderator", null);
+      await assign(named.sarah, "instructor", null);
+      const teamOf = async (team: boolean) =>
+        (await queries.listPeople({ page: 1, pageSize: 20, team }, ownScope)).rows
+          .map((row) => row.firstName)
+          .sort();
+      expect(await teamOf(true)).toEqual(["sarah"]);
+      expect(await teamOf(false)).toEqual(["emma", "james", "oliver"]);
+    });
+
     it("leaves out people an active grant opens the item to, directly or through a bundle", async () => {
       expect(shown((await list({ withoutAccessTo: items.basics })).rows)).toEqual([
         "Emma",
@@ -491,7 +540,6 @@ describe.skipIf(!url)("organizations queries on Postgres", () => {
         "Emma",
         ...[...invited].reverse(),
       ]);
-      expect(await sorted("firstName")).toEqual(await sorted("name"));
       expect(await sorted("lastName")).toEqual([
         "Liam",
         "Sarah",

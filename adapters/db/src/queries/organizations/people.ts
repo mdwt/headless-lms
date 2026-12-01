@@ -1,5 +1,4 @@
 import { sql, type SQL } from "drizzle-orm";
-import { MEMBER_ROLE_KEY } from "@headless-lms/core/organizations";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type {
@@ -19,6 +18,7 @@ import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
 import { activityIsPublished, courseProgressPercent } from "../progress/sql.js";
 import {
   defaultRoleCte,
+  holdsTeamRole,
   personCtes,
   roleCte,
   textArray,
@@ -133,7 +133,7 @@ interface PeopleFilter extends Omit<PeopleQuery, "page" | "pageSize"> {
   id?: string;
 }
 
-function conditionsOf(orgId: string, filter: PeopleFilter): SQL[] {
+function conditionsOf(ports: OrganizationsQueryPorts, orgId: string, filter: PeopleFilter): SQL[] {
   const conditions: SQL[] = [];
   const search = filter.search?.trim();
   if (filter.id !== undefined) {
@@ -155,13 +155,7 @@ function conditionsOf(orgId: string, filter: PeopleFilter): SQL[] {
     conditions.push(sql`p.org_role_key = any(${textArray(filter.orgRole)})`);
   }
   if (filter.team !== undefined) {
-    const team = sql`(
-      p.org_role_key <> ${MEMBER_ROLE_KEY}
-      or exists (
-        select 1 from role_assignments ir
-        where ir.org_id = ${orgId} and ir.org_user_id = p.id and ir.content_id is not null
-      )
-    )`;
+    const team = holdsTeamRole(ports.roles.defaults, sql`${orgId}`, sql`p.id`, sql`p.org_role_key`);
     conditions.push(filter.team ? team : sql`not ${team}`);
   }
   if (filter.withoutAccessTo) {
@@ -180,7 +174,7 @@ async function readPeople(
   request: PageRequest,
 ): Promise<Page<PersonListItem>> {
   const ordering = orderingOf(filter.sort);
-  const conditions = conditionsOf(orgId, filter);
+  const conditions = conditionsOf(ports, orgId, filter);
   const matched = sql`matched`;
   const paged = sql`paged`;
   const result = await db.execute<PersonRecord>(sql`
