@@ -5,12 +5,13 @@ import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { teamBadge } from "@headless-lms/core/discussion";
 import { EntitlementsServiceImpl, type ContentReader } from "@headless-lms/core/entitlements";
 import {
+  ALL_PERMISSIONS,
   DEFAULT_ROLES,
   type OrganizationServiceImpl,
   type RoleDefinition,
 } from "@headless-lms/core/organizations";
 import { genId } from "@headless-lms/core/shared/id";
-import type { GrantStatus, Permission } from "@headless-lms/core/types";
+import type { GrantStatus } from "@headless-lms/core/types";
 import type { Tx } from "../client.js";
 import { runMigrations } from "../migrate.js";
 import { DrizzleContentRepository } from "../repositories/content.js";
@@ -578,21 +579,8 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
   });
 
   describe("holdsPermission", () => {
-    const permissions: Permission[] = [
-      "communities:read",
-      "communities:moderate",
-      "communities:write",
-      "courses:read",
-      "courses:write",
-      "progress:read",
-      "people:read",
-      "events:read",
-      "events:write",
-      "access:read",
-    ];
-
     it("agrees with the organizations service on who holds each permission, org-wide and on each item", async () => {
-      for (const permission of permissions) {
+      for (const permission of ALL_PERMISSIONS) {
         for (const on of [undefined, ...Object.values(items)]) {
           const held = await peopleWhere((orgId, orgUserId) =>
             holdsPermission(
