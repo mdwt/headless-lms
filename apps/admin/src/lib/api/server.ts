@@ -95,6 +95,7 @@ import type {
 } from "./types";
 import type { PermissionDefinition } from "@/lib/permissions";
 import { withMentionNames } from "@/lib/format";
+import { distinctCategories } from "@/lib/categories";
 
 const EXCERPT_LENGTH = 600;
 
@@ -207,6 +208,8 @@ function commentsQuery(params: ListParams): CommentsQuery {
   };
 }
 
+const CATEGORY_PAGE_SIZE = 100;
+
 const EVENT_STATUSES = ["draft", "published", "canceled"] as const;
 const EVENT_WHEN = ["upcoming", "past"] as const;
 
@@ -309,6 +312,19 @@ const reads = {
       },
       await authHeaders(),
     );
+  },
+  async courseCategories(): Promise<string[]> {
+    const headers = await authHeaders();
+    const rows: Course[] = [];
+    for (let page = 1; ; page++) {
+      const result = await Content.listCourses(
+        { page, pageSize: CATEGORY_PAGE_SIZE, sort: "category", permitted: true },
+        headers,
+      );
+      rows.push(...result.rows);
+      if (result.rows.length === 0 || page * CATEGORY_PAGE_SIZE >= result.total) break;
+    }
+    return distinctCategories(rows);
   },
   async getCourse(id: string): Promise<Course> {
     return await Content.getCourse({ courseId: id }, await authHeaders());

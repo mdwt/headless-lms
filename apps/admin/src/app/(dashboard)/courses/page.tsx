@@ -17,7 +17,10 @@ export default async function CoursesPage({
     initialSort: [{ id: "updatedAt", desc: true }],
   });
 
-  const { rows, total } = await serverApi.listCourses(params);
+  const [{ rows, total }, categories] = await Promise.all([
+    serverApi.listCourses(params),
+    serverApi.courseCategories(),
+  ]);
 
-  return <CoursesTable rows={rows} total={total} params={params} />;
+  return <CoursesTable rows={rows} total={total} params={params} categories={categories} />;
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -12,47 +12,27 @@ import { SettingsSection } from "@/components/forms/settings-section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import type { Course } from "@/lib/api/types";
 
 import { updateCourseDetailsAction } from "../../actions";
-
-// Kept in sync with the create/edit list dialog (`course-form-dialog`).
-const CATEGORIES = [
-  "Design",
-  "Engineering",
-  "Product",
-  "Marketing",
-  "Data",
-  "Leadership",
-  "Finance",
-  "Operations",
-] as const;
+import { CategoryInput } from "../../../_components/category-input";
 
 const schema = z.object({
   title: z.string().trim().min(1, "A title is required").max(120, "Keep it under 120 characters"),
-  category: z.string().min(1, "Pick a category"),
+  category: z.string().trim().min(1, "Enter a category").max(100, "Keep it under 100 characters"),
   description: z.string().trim().max(600, "Keep the description under 600 characters"),
 });
 
 type FormValues = z.infer<typeof schema>;
 
 /** Settings → Basics: the course's title, category, and description. */
-export function BasicsForm({ course }: { course: Course }) {
+export function BasicsForm({ course, categories }: { course: Course; categories: string[] }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const {
     register,
     handleSubmit,
     reset,
-    setValue,
-    control,
     formState: { errors, isDirty },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -68,8 +48,6 @@ export function BasicsForm({ course }: { course: Course }) {
     reset({ title: course.title, category: course.category, description: course.description });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [course.id, course.title, course.category, course.description]);
-
-  const category = useWatch({ control, name: "category" });
 
   function onValid(values: FormValues) {
     startTransition(async () => {
@@ -98,23 +76,13 @@ export function BasicsForm({ course }: { course: Course }) {
           <Input id="title" {...register("title")} />
         </Field>
         <Field id="category" label="Category" required error={errors.category?.message}>
-          <Select
-            value={category || undefined}
-            onValueChange={(v) =>
-              setValue("category", v, { shouldValidate: true, shouldDirty: true })
-            }
-          >
-            <SelectTrigger id="category" aria-invalid={Boolean(errors.category)}>
-              <SelectValue placeholder="Select a category" />
-            </SelectTrigger>
-            <SelectContent>
-              {CATEGORIES.map((c) => (
-                <SelectItem key={c} value={c}>
-                  {c}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <CategoryInput
+            id="category"
+            categories={categories}
+            placeholder="e.g. Marketing"
+            aria-invalid={Boolean(errors.category)}
+            {...register("category")}
+          />
         </Field>
         <Field
           id="description"
