@@ -48,6 +48,8 @@ export function CommentItem({
 }) {
   const [editing, setEditing] = useState(false);
   const [replying, setReplying] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const p = permissions(config, comment, orgUserId);
   const author = comment.author ? fullName(comment.author) : DELETED_USER;
 
@@ -62,6 +64,16 @@ export function CommentItem({
         {replies}
       </div>
     );
+  }
+
+  async function confirmDelete() {
+    setDeleting(true);
+    try {
+      await onRemove();
+    } finally {
+      setDeleting(false);
+      setConfirmingDelete(false);
+    }
   }
 
   const hasMenu = p.canReply || p.canEdit || p.canRemove || p.canReport;
@@ -107,7 +119,7 @@ export function CommentItem({
               <span className="text-[11.5px] text-ink-4">{relativeTime(comment.createdAt)}</span>
             </div>
 
-            {hasMenu && !editing && (
+            {hasMenu && !editing && !confirmingDelete && (
               <DropdownMenu>
                 <DropdownMenuTrigger
                   className="-mr-1 grid size-6 shrink-0 place-items-center rounded-md text-ink-4 transition-colors hover:bg-hover-surface hover:text-ink"
@@ -137,7 +149,7 @@ export function CommentItem({
                   {p.canRemove && (
                     <>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem variant="danger" onSelect={() => void onRemove()}>
+                      <DropdownMenuItem variant="danger" onSelect={() => setConfirmingDelete(true)}>
                         <Trash2 />
                         Delete
                       </DropdownMenuItem>
@@ -169,6 +181,30 @@ export function CommentItem({
             >
               {withMentionNames(comment.body ?? "", comment.mentions)}
             </p>
+          )}
+
+          {confirmingDelete && (
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-line-divider pt-2">
+              <span className="text-[13px] text-ink-2">Delete this comment?</span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setConfirmingDelete(false)}
+                  disabled={deleting}
+                  className="rounded-md px-2.5 py-1.5 text-[13px] font-medium text-ink-3 transition-colors hover:bg-hover-surface hover:text-ink"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void confirmDelete()}
+                  disabled={deleting}
+                  className="rounded-md bg-destructive px-3 py-1.5 text-[13px] font-semibold text-destructive-foreground transition-colors hover:bg-destructive/90 disabled:opacity-40"
+                >
+                  {deleting ? "Deleting…" : "Delete"}
+                </button>
+              </div>
+            </div>
           )}
         </div>
 
