@@ -53093,21 +53093,21 @@
                           },
                           "totalActivities": {
                             "type": "integer",
-                            "minimum": -9007199254740991,
+                            "minimum": 0,
                             "maximum": 9007199254740991,
                             "description": "Published activities in the course."
                           },
                           "completedActivities": {
                             "type": "integer",
-                            "minimum": -9007199254740991,
+                            "minimum": 0,
                             "maximum": 9007199254740991,
                             "description": "Published activities of the course the learner completed."
                           },
                           "progress": {
                             "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991,
-                            "description": "0 to 100: completed published activities over the total. 0 for a course with none."
+                            "minimum": 0,
+                            "maximum": 100,
+                            "description": "0 to 100: completed published activities over the total, rounded. 0 for a course with none."
                           },
                           "lastActivityAt": {
                             "nullable": true,

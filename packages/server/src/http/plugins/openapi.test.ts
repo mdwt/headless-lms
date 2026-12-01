@@ -179,6 +179,19 @@ describe('the OpenAPI contract', () => {
     }
   });
 
+  it('bounds every progress percentage of a course to 0 to 100', () => {
+    const response = (id: string) =>
+      operations.find((op) => op.operationId === id)!.responses['200']!.content![
+        'application/json'
+      ]!.schema;
+    for (const progress of [
+      response('listCourseLearners').properties!.rows!.items!.properties!.progress!,
+      response('getCourseProgress').properties!.progress!,
+    ]) {
+      expect(progress).toMatchObject({ minimum: 0, maximum: 100 });
+    }
+  });
+
   it('declares the event calendar file as text/calendar', () => {
     const op = operations.find((one) => one.operationId === 'getEventCalendar')!;
     expect(Object.keys(op.responses['200']!.content!)).toEqual(['text/calendar']);

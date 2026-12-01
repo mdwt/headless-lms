@@ -150,16 +150,19 @@ export const courseLearnerSchema = z
       .date()
       .nullable()
       .describe('When that grant was revoked; null unless revoked.'),
-    totalActivities: z.number().int().describe('Published activities in the course.'),
+    totalActivities: z.number().int().min(0).describe('Published activities in the course.'),
     completedActivities: z
       .number()
       .int()
+      .min(0)
       .describe('Published activities of the course the learner completed.'),
     progress: z
       .number()
       .int()
+      .min(0)
+      .max(100)
       .describe(
-        '0 to 100: completed published activities over the total. 0 for a course with none.',
+        '0 to 100: completed published activities over the total, rounded. 0 for a course with none.',
       ),
     lastActivityAt: z.coerce
       .date()

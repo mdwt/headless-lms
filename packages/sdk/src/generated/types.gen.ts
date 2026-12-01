@@ -22721,7 +22721,7 @@ export type ListCourseLearnersResponses = {
        */
       completedActivities: number;
       /**
-       * 0 to 100: completed published activities over the total. 0 for a course with none.
+       * 0 to 100: completed published activities over the total, rounded. 0 for a course with none.
        */
       progress: number;
       /**
