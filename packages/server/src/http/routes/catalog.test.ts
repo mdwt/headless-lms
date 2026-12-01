@@ -288,6 +288,7 @@ describe('content list route', () => {
         { page: 1, pageSize: 50, search: 'wheel', sort: '-title', type: ['course', 'download'] },
         {
           ...SCOPE,
+          communities: { reads: { org: true, content: [] }, moderates: { org: true, content: [] } },
           types: [
             { type: 'course', reads: { org: true, content: [] } },
             { type: 'download', reads: { org: true, content: [] } },
@@ -317,12 +318,14 @@ describe('content list route', () => {
     expect(calls).toEqual([]);
   });
 
-  it('refuses a caller who may read no type, and a type the caller may not read', async () => {
+  it('lists a member without permissions their communities only, and refuses a type the caller may not read', async () => {
     actor = MEMBER;
-    expect((await get('/api/content')).statusCode).toBe(403);
+    expect((await get('/api/content')).statusCode).toBe(200);
+    expect(calls[0]?.[2]).toMatchObject({ types: [{ type: 'community' }] });
+    expect((await get('/api/content?type=course')).statusCode).toBe(403);
     actor = TUTOR;
     expect((await get('/api/content?type=download')).statusCode).toBe(403);
-    expect(calls).toEqual([]);
+    expect(calls).toHaveLength(1);
   });
 });
 

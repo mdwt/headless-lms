@@ -25,7 +25,7 @@ A caller sees a course, download or event when they hold its type's read permiss
 **Bundles**
 
 - `listBundles`, `GET /api/bundles`, and `getBundle`, `GET /api/bundles/{bundleId}`: each bundle has `orgId`, `id`, `name`, `createdAt`, `updatedAt` and `items`, each `contentId`, `type` and `title`. Sort keys: `name`, `createdAt` and `updatedAt`. `createBundle`, `updateBundle`, `addBundleItem` and `removeBundleItem` return the bundle as `getBundle` does.
-- `listContent`, `GET /api/content`: `id`, `type`, `title` and `status` of courses, downloads, communities and events; a type is listed only to a caller who may read it, communities to a holder of `communities:read`. Filters `search`, `type` and `ids`; sorted by title ignoring case, `-title` reverses.
+- `listContent`, `GET /api/content`: `id`, `type`, `title` and `status` of courses, downloads, communities and events; courses, downloads and events only to a caller who may read the type; communities as `listCommunities` lists them, the ones the caller is a member of (an active grant to the published community or `communities:read` on it), so a member with no permission gets their communities and no 403. Filters `search`, `type` and `ids`; sorted by title ignoring case, `-title` reverses.
 
 **Events**
 

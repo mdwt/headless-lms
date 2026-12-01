@@ -7,7 +7,7 @@ import type {
   Page,
 } from "@headless-lms/core/types";
 import { contains } from "../../sql/contains.js";
-import { covers, holdsActiveGrant } from "../access.js";
+import { communityMember, covers, holdsActiveGrant, viewerStanding } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { textArray } from "../../sql/values.js";
 import { pagedSelect, toPage, type Counted } from "../page.js";
@@ -52,7 +52,11 @@ export async function listContent(
       select t.id, ${type}::text as type, t.title, t.status::text as status
       from ${CONTENT_TABLES[type]} t
       where t.org_id = ${scope.orgId}
-        and ${covers(reads, sql`t.id`)}
+        and ${
+          type === "community"
+            ? communityMember(viewerStanding(scope), sql`t.id`)
+            : covers(reads, sql`t.id`)
+        }
         ${query.ids ? sql`and t.id = any(${textArray(query.ids)})` : sql``}
         ${search ? sql`and ${contains(sql`t.title`, search)}` : sql``}`,
   );

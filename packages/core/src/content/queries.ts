@@ -43,7 +43,7 @@ export interface ReadScope extends QueryScope {
   reads: PermissionReach;
 }
 
-export interface ContentListScope extends QueryScope {
+export interface ContentListScope extends CommunityScope {
   types: { type: ContentType; reads: PermissionReach }[];
 }
 
@@ -87,10 +87,9 @@ function readScope(actor: Actor, permission: Permission): ReadScope {
   return { ...scopeOf(actor), reads: reachOf(actor, permission) };
 }
 
-const CONTENT_READERS: Record<ContentType, readonly Permission[]> = {
+const CONTENT_READERS: Record<Exclude<ContentType, 'community'>, readonly Permission[]> = {
   course: ['courses:read'],
   download: ['downloads:read'],
-  community: ['communities:read'],
   event: ['events:read'],
 };
 
@@ -98,8 +97,13 @@ const CONTENT_TYPES: readonly ContentType[] = ['course', 'download', 'community'
 
 function contentListScope(actor: Actor, query: ListContentQuery): ContentListScope {
   const asked = query.type?.length ? [...new Set(query.type)] : undefined;
+  const scope = communityScope(actor);
   const types: ContentListScope['types'] = [];
   for (const type of asked ?? CONTENT_TYPES) {
+    if (type === 'community') {
+      types.push({ type, reads: scope.communities.reads });
+      continue;
+    }
     const reads = reachOf(actor, ...CONTENT_READERS[type]);
     if (reads.org || reads.content.length > 0) {
       types.push({ type, reads });
@@ -110,7 +114,7 @@ function contentListScope(actor: Actor, query: ListContentQuery): ContentListSco
   if (types.length === 0) {
     throw new ForbiddenError('You cannot see any content');
   }
-  return { ...scopeOf(actor), types };
+  return { ...scope, types };
 }
 
 function spacesScope(actor: Actor): SpacesScope {

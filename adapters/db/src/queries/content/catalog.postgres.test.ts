@@ -920,6 +920,7 @@ describe.skipIf(!url)("content queries on Postgres", () => {
   describe("listContent", () => {
     const everything: ContentListScope = {
       ...plain,
+      communities: { reads: ALL, moderates: NONE },
       types: [
         { type: "course", reads: ALL },
         { type: "download", reads: ALL },
@@ -954,6 +955,7 @@ describe.skipIf(!url)("content queries on Postgres", () => {
         { page: 1, pageSize: 20 },
         {
           ...plain,
+          communities: { reads: NONE, moderates: NONE },
           types: [
             { type: "course", reads: { org: false, content: [courses.basics, foreign] } },
             { type: "event", reads: ALL },
@@ -988,6 +990,42 @@ describe.skipIf(!url)("content queries on Postgres", () => {
         page: 9,
         pageSize: 3,
       });
+    });
+
+    it("lists the communities the caller is a member of, as listCommunities does", async () => {
+      const communities = (viewerId: string, moderates: PermissionReach) =>
+        queries.listContent(
+          { page: 1, pageSize: 20 },
+          {
+            orgId: org,
+            viewerId,
+            communities: { reads: NONE, moderates },
+            types: [{ type: "community", reads: NONE }],
+          },
+        );
+      const onCohort = { org: false, content: [community] };
+
+      await grant(emma, { contentId: community });
+      expect((await communities(emma, onCohort)).rows.map((row) => row.id)).toEqual([community]);
+      expect((await communities(emma, NONE)).rows.map((row) => row.id)).toEqual([community]);
+      expect((await communities(sarah, onCohort)).rows).toEqual([]);
+      expect((await communities(emma, onCohort)).rows).toEqual(
+        (
+          await queries.listCommunities(
+            { page: 1, pageSize: 20 },
+            {
+              orgId: org,
+              viewerId: emma,
+              communities: { reads: NONE, moderates: onCohort },
+            },
+          )
+        ).rows.map((row) => ({
+          id: row.id,
+          type: "community",
+          title: row.title,
+          status: row.status,
+        })),
+      );
     });
   });
 });

@@ -33,7 +33,7 @@ export async function coursesRoutes(app: FastifyInstance, container: Container):
       operationId: 'listContent',
       tags: ['Content'],
       summary: 'List content of every type',
-      description: `Courses, downloads, communities and events in one list, each with its id, type, title and status. A type is listed only to a caller who may read it: \`courses:read\`, \`downloads:read\`, \`communities:read\`, \`events:read\`. A caller who holds the permission on single items only gets those items. Filters: \`search\` keeps titles that contain the text, \`type\` keeps the named types, \`ids\` keeps the named items. Sorted by title ignoring case; \`-title\` reverses it. 403 when \`type\` names a type the caller may not read, and for a caller who may read none.`,
+      description: `Courses, downloads, communities and events in one list, each with its id, type, title and status. Courses, downloads and events are listed only to a caller who may read the type: \`courses:read\`, \`downloads:read\`, \`events:read\`; a caller who holds the permission on single items only gets those items. Communities are listed as \`listCommunities\` lists them: the communities the caller is a member of, through an active grant that opens the published community or \`communities:read\` on it, so every member gets the communities they belong to. Filters: \`search\` keeps titles that contain the text, \`type\` keeps the named types, \`ids\` keeps the named items. Sorted by title ignoring case; \`-title\` reverses it. 403 when \`type\` names a course, download or event type the caller may not read.`,
       querystring: ContentQuery,
       response: { 200: ContentPage, ...refusals(403) },
     },

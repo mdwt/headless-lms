@@ -104,6 +104,7 @@ describe('contentQueryAccess', () => {
 
       expect(contentQueryAccess.listContent(owner, PAGE)).toEqual({
         ...SCOPE,
+        communities: { reads: { org: true, content: [] }, moderates: { org: true, content: [] } },
         types: [
           { type: 'course', reads: { org: true, content: [] } },
           { type: 'download', reads: { org: true, content: [] } },
@@ -113,7 +114,7 @@ describe('contentQueryAccess', () => {
       });
     });
 
-    it('keeps the types a caller may read, each limited to the items they hold it on', () => {
+    it('keeps the types a caller may read, each limited to the items they hold it on, and communities for everyone', () => {
       const moderator = actorWith({
         id: 'ou_emma',
         orgId: 'org_acme',
@@ -128,22 +129,30 @@ describe('contentQueryAccess', () => {
         { type: 'course', reads: { org: false, content: ['crs_1'] } },
         { type: 'community', reads: { org: false, content: ['cmy_2'] } },
       ]);
-      expect(() =>
+      expect(
         contentQueryAccess.listContent(
           actorWith({ orgId: 'org_acme', content: { cmy_1: ['communities:moderate'] } }),
           { ...PAGE, type: ['community'] },
         ),
-      ).toThrow(ForbiddenError);
+      ).toMatchObject({
+        communities: {
+          reads: { org: false, content: [] },
+          moderates: { org: false, content: ['cmy_1'] },
+        },
+        types: [{ type: 'community', reads: { org: false, content: [] } }],
+      });
       expect(
         contentQueryAccess.listContent(james, { ...PAGE, type: ['course', 'course'] }).types,
       ).toEqual([{ type: 'course', reads: { org: false, content: ['crs_1'] } }]);
     });
 
-    it('refuses a type the caller may not read, and a caller who may read none', () => {
+    it('refuses a type the caller may not read, and lists a member without permissions their communities only', () => {
       expect(() =>
         contentQueryAccess.listContent(james, { ...PAGE, type: ['course', 'download'] }),
       ).toThrow(ForbiddenError);
-      expect(() => contentQueryAccess.listContent(member, PAGE)).toThrow(ForbiddenError);
+      expect(contentQueryAccess.listContent(member, PAGE).types).toEqual([
+        { type: 'community', reads: { org: false, content: [] } },
+      ]);
     });
   });
 
