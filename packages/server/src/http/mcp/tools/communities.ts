@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   CommunitiesPage,
   CommunitiesQuery,
+  CommunityAnalytics,
   CommunityDetail,
   CommunityIdParam,
   CommunitySpaceParam,
@@ -228,12 +229,14 @@ export const communityTools: Tool[] = [
   defineTool({
     name: 'get_community_analytics',
     title: 'Get community analytics',
-    description: 'Membership, activity and moderation counts for one community.',
+    description:
+      'Seven counts for one community: the people an active grant opens it to, the people who wrote a post, a comment or a chat message in the last 30 days, the chat messages ever sent, the flags ever raised and how many are resolved, the expired grants that open it, and the people with such a grant who can open it now through another one. Needs communities:read on the community.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
     input: CommunityIdParam,
+    output: CommunityAnalytics,
     call: ({ communityId }, { container, caller }) =>
-      container.reporting.admin.communityAnalytics(communityId, caller.actor),
+      container.queries.reporting.getCommunityAnalytics(communityId, caller.actor),
   }),
 ];

@@ -1,24 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
-import { entitlements } from "../schema/entitlements.js";
 import { oneOf } from "./grant-covers.js";
 
 export type GrantedContentType = "course" | "download" | "community" | "event";
-
-export function grantOpensItem(orgId: string, contentId: string, type: GrantedContentType): SQL {
-  return sql`(
-    exists (
-      select 1 from content_items ci
-      where ci.org_id = ${orgId} and ci.id = ${contentId} and ci.type = ${type}
-    )
-    and (
-      ${entitlements.contentId} = ${contentId}
-      or ${entitlements.bundleId} = any (array(
-        select bi.bundle_id from bundle_items bi
-        where bi.org_id = ${orgId} and bi.content_id = ${contentId}
-      ))
-    )
-  )`;
-}
 
 export function activeGrantCovers(
   orgId: SQL,

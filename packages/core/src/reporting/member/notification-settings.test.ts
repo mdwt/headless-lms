@@ -61,12 +61,10 @@ function build(options: {
       listSpaces: async () => SPACES,
       findCommunity: async () => ({ settings: { digest: options.digest ?? null } }),
     } as unknown as ContentServicePort,
-    progress: {} as never,
     fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
     access: {
       isCommunityMember: async () => options.member ?? true,
       openSpaceIds: async () => options.openSpaces ?? ['spc_announcements', 'spc_practice'],
-      hasAccess: async () => false,
       listAccessibleContent: async () => [],
       openCommunityIds: async () => [],
     },

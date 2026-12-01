@@ -35,6 +35,7 @@ import {
   Integrations,
   Notifications,
   People,
+  Progress,
   Reporting,
   Roles,
 } from "@headless-lms/sdk";
@@ -75,7 +76,7 @@ import type {
   NotificationCategoryList,
   NotificationTypeInfo,
   ModuleTree,
-  OverviewStats,
+  Overview,
   Paginated,
   CommentsPage,
   Community,
@@ -85,7 +86,7 @@ import type {
   Space,
   SpaceMemberStatus,
   SpaceRosterPage,
-  StudentAnalytics,
+  PersonProgress,
   Webhook,
 } from "./types";
 import type { PermissionDefinition } from "@/lib/permissions";
@@ -183,14 +184,14 @@ function learnerStatus(params: ListParams): (typeof LEARNER_STATUSES)[number] | 
 
 const reads = {
   // reporting
-  async overview(): Promise<OverviewStats> {
+  async overview(): Promise<Overview> {
     return await Reporting.getOverview(await authHeaders());
   },
   async enrollmentSeries(days: number): Promise<EnrollmentSeries> {
     return await Entitlements.listEnrollmentSeries({ days }, await authHeaders());
   },
   async courseAnalytics(courseId: string): Promise<CourseAnalytics> {
-    return await Reporting.getCourseAnalytics({ id: courseId }, await authHeaders());
+    return await Progress.getCourseAnalytics({ id: courseId }, await authHeaders());
   },
   async courseEnrollmentSeries(courseId: string, days: number): Promise<EnrollmentSeries> {
     return await Entitlements.listEnrollmentSeries(
@@ -296,8 +297,8 @@ const reads = {
   async getPerson(orgUserId: string): Promise<Person> {
     return await People.getPerson({ orgUserId }, await authHeaders());
   },
-  async studentAnalytics(id: string): Promise<StudentAnalytics> {
-    return await Reporting.getStudentAnalytics({ id }, await authHeaders());
+  async personProgress(orgUserId: string): Promise<PersonProgress> {
+    return await Progress.getPersonProgress({ orgUserId }, await authHeaders());
   },
   async studentEntitlements(
     orgUserId: string,

@@ -11,8 +11,6 @@ import type {
   SubjectRef,
 } from '../../types/index.js';
 
-/** Per-course progress for the student surface. Derived on read against the
- *  current published structure — never stored. */
 export interface DirectoryRow {
   orgUserId: string;
   displayName: string | null;
@@ -39,17 +37,6 @@ export interface MemberViewer {
   orgRole: { key: string; name: string };
   permissions: Permission[];
   orgPermissions: Permission[];
-}
-
-export interface CourseProgressView {
-  /** Keyed by activity id; absent key = not started. */
-  activities: Record<string, 'in-progress' | 'completed'>;
-  /** Integer 0–100: completed ÷ current published activities, rounded. */
-  percent: number;
-  /** The course target's own record says so. */
-  completed: boolean;
-  /** Per-activity reported state (the record's position map); absent key = none reported. */
-  positions: Record<string, unknown>;
 }
 
 export interface NotificationItemView {

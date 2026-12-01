@@ -9,6 +9,7 @@ import type {
   ContentType,
   Course,
   CourseSettings,
+  CourseStatus,
   DigestSchedule,
   DmSettings,
   Download,
@@ -45,7 +46,7 @@ import type {
 } from './types.js';
 import type { Actor } from '../shared/actor.js';
 import type { OutboxAppender, UnitOfWork } from '../shared/ports.js';
-import type { SubjectRef } from '../types/index.js';
+import type { JsonValue, SubjectRef } from '../types/index.js';
 
 export interface ContentService
   extends
@@ -158,6 +159,13 @@ export interface CommunitiesService extends CommunityReader {
   ): Promise<void>;
 }
 
+export interface ActivityCourseStructure {
+  courseId: string;
+  courseStatus: CourseStatus;
+  completion: JsonValue | null;
+  modules: { id: string; activityIds: string[] }[];
+}
+
 export interface CourseManagementService {
   findCourse(id: string, actor: Actor): Promise<Course | null>;
   createCourse(input: CreateCourseInput, actor: Actor): Promise<Course>;
@@ -174,6 +182,10 @@ export interface CourseManagementService {
     actor: Actor,
   ): Promise<Activity[]>;
   getActivity(activityId: string, actor: Actor): Promise<Activity | null>;
+  findActivityCourseStructure(
+    activityId: string,
+    actor: Actor,
+  ): Promise<ActivityCourseStructure | null>;
   getModule(moduleId: string, actor: Actor): Promise<Module | null>;
   reorderModules(courseId: string, orderedIds: string[], actor: Actor): Promise<void>;
   createModule(courseId: string, title: string, actor: Actor): Promise<Module>;

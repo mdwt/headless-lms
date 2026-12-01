@@ -12,7 +12,6 @@ import type { ProgressRecord } from './model.js';
 import type {
   ContentAccessReader,
   CourseReader,
-  ProgressRepository,
   ProgressService,
   ProgressUnitOfWork,
   ProgressWriteScope,
@@ -20,16 +19,11 @@ import type {
 } from './ports.js';
 import type { ProgressReportItem, ProgressTarget, ReportProgressInput } from './types.js';
 import { progressEvents, type NewProgressEvent } from './events.js';
-import type { Activity, Module } from '../content/index.js';
+import type { ActivityCourseStructure } from '../content/index.js';
 import type { Actor } from '../shared/actor.js';
 import type { JsonValue } from '../types/index.js';
 import type { Logger } from '../shared/ports.js';
 import { noopLogger } from '../shared/logger.js';
-
-/** Mirrors reporting/member: `settings.published === false` is the only draft signal. */
-function isActivityPublished(settings: unknown): boolean {
-  return (settings as { published?: boolean } | null)?.published !== false;
-}
 
 /** Fold a report batch into the record's per-subject state map. Reserved keys
  *  (`asset` = subject, `completed` = claim) are stripped; the rest is the asset
@@ -57,8 +51,8 @@ function mergeReports(
 /** The completion-rule seam. Only `manual` ships: no authored rule → the
  *  learner's claim decides. Authored rules are never satisfied until their
  *  evaluators exist. Future rules evaluate against the accumulated state map. */
-function completionSatisfied(settings: unknown, claimed: boolean): boolean {
-  const rule = (settings as { completion?: { rule?: string } } | null)?.completion?.rule;
+function completionSatisfied(completion: JsonValue | null, claimed: boolean): boolean {
+  const rule = (completion as { rule?: string } | null)?.rule;
   if (!rule || rule === 'manual') {
     return claimed;
   }
@@ -68,7 +62,6 @@ function completionSatisfied(settings: unknown, claimed: boolean): boolean {
 type Reporter = ReportProgressInput & { orgUserId: string };
 
 export type ProgressServiceParams = {
-  repo: ProgressRepository;
   content: CourseReader;
   access: ContentAccessReader;
   system: SystemActors;
@@ -77,7 +70,6 @@ export type ProgressServiceParams = {
 };
 
 export class ProgressServiceImpl implements ProgressService {
-  private readonly repo: ProgressRepository;
   private readonly content: CourseReader;
   private readonly access: ContentAccessReader;
   private readonly system: SystemActors;
@@ -85,7 +77,6 @@ export class ProgressServiceImpl implements ProgressService {
   private readonly logger: Logger;
 
   constructor(params: ProgressServiceParams) {
-    this.repo = params.repo;
     this.content = params.content;
     this.access = params.access;
     this.system = params.system;
@@ -97,17 +88,15 @@ export class ProgressServiceImpl implements ProgressService {
     const orgId = actor.orgId;
     const input: Reporter = { ...report, orgUserId: actor.id };
     const system = this.system.systemActor(orgId);
-    const activity = await this.content.getActivity(input.activityId, system);
-    if (!activity || !isActivityPublished(activity.settings)) {
+    const structure = await this.content.findActivityCourseStructure(input.activityId, system);
+    if (!structure) {
       throw new NotFoundError('Activity', input.activityId);
     }
-    const courseId = activity.courseId;
-    const course = await this.content.findCourse(courseId, system);
+    const { courseId, modules } = structure;
     const opens =
-      course !== null &&
-      (actor.permissions.has('courses:read', courseId) ||
-        (course.status === 'published' &&
-          (await this.access.hasAccess(orgId, actor.id, courseId))));
+      actor.permissions.has('courses:read', courseId) ||
+      (structure.courseStatus === 'published' &&
+        (await this.access.hasAccess(orgId, actor.id, courseId)));
     if (!opens) {
       this.logger.warn('progress report refused — course not open', {
         orgId,
@@ -116,13 +105,11 @@ export class ProgressServiceImpl implements ProgressService {
       });
       throw new NotFoundError('Activity', input.activityId);
     }
-    const modules = await this.content.listCourseModules(courseId, system);
-    const courseActivities = await this.content.listCourseActivities(courseId, system);
     return this.uow.run(async (scope) => {
       // Serializes concurrent reports for this student+course (locks are tx-scoped;
       // both racers lock in the same order, the loser waits and then sees committed state).
       const lockIds = [
-        ...courseActivities.filter((a) => isActivityPublished(a.settings)).map((a) => a.id),
+        ...modules.flatMap((m) => m.activityIds),
         ...modules.map((m) => m.id),
         courseId,
       ];
@@ -133,21 +120,13 @@ export class ProgressServiceImpl implements ProgressService {
       if (state.changed) {
         record = (await scope.progress.update(orgId, record.id, { position: state.map })) ?? record;
       }
-      if (!record.completedAt && completionSatisfied(activity.settings, state.claimed)) {
+      if (!record.completedAt && completionSatisfied(structure.completion, state.claimed)) {
         record =
           (await scope.progress.update(orgId, record.id, {
             completedAt: new Date(),
           })) ?? record;
         events.push(progressEvents.progressCompleted.make({ orgId, data: record }));
-        await this.completeContainers(
-          orgId,
-          input,
-          courseId,
-          modules,
-          courseActivities,
-          scope,
-          events,
-        );
+        await this.completeContainers(orgId, input, courseId, modules, scope, events);
         this.logger.info('progress completed', { orgId, recordId: record.id });
       }
       if (events.length > 0) {
@@ -205,22 +184,16 @@ export class ProgressServiceImpl implements ProgressService {
     orgId: string,
     input: Reporter,
     courseId: string,
-    modules: Module[],
-    courseActivities: Activity[],
+    modules: ActivityCourseStructure['modules'],
     scope: ProgressWriteScope,
     events: NewProgressEvent[],
   ): Promise<void> {
-    const published = courseActivities.filter((a) => isActivityPublished(a.settings));
-    const byModule = modules.map((m) => ({
-      id: m.id,
-      activityIds: published.filter((a) => a.moduleId === m.id).map((a) => a.id),
-    }));
-    const allIds = byModule.flatMap((m) => m.activityIds);
+    const allIds = modules.flatMap((m) => m.activityIds);
     const records = await scope.progress.findByTargets(orgId, input.orgUserId, allIds);
     const done = new Set(
       records.filter((r) => r.targetType === 'activity' && r.completedAt).map((r) => r.targetId),
     );
-    const containing = byModule.find((m) => m.activityIds.includes(input.activityId));
+    const containing = modules.find((m) => m.activityIds.includes(input.activityId));
     if (containing && containing.activityIds.every((id) => done.has(id))) {
       await this.ensureContainerComplete(orgId, input, 'module', containing.id, scope, events);
     }
@@ -274,13 +247,5 @@ export class ProgressServiceImpl implements ProgressService {
         completedAt: new Date(),
       })) ?? existing;
     events.push(progressEvents.progressCompleted.make({ orgId, data: record }));
-  }
-
-  get(orgId: string, target: ProgressTarget): Promise<ProgressRecord | null> {
-    return this.repo.findByTarget(orgId, target);
-  }
-
-  listByTargets(orgId: string, orgUserId: string, targetIds: string[]): Promise<ProgressRecord[]> {
-    return this.repo.findByTargets(orgId, orgUserId, targetIds);
   }
 }

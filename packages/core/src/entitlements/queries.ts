@@ -8,6 +8,7 @@ import type {
   EnrollmentSeriesQuery,
   EntitlementListItem,
   EntitlementsQuery,
+  EventAnalytics,
   EventAttendee,
   EventAttendeesQuery,
   Page,
@@ -32,6 +33,7 @@ export interface EntitlementsQueries {
     scope: QueryScope,
   ): Promise<CourseLearnersPage>;
   listEnrollmentSeries(query: EnrollmentSeriesQuery, scope: QueryScope): Promise<EnrollmentPoint[]>;
+  getEventAnalytics(eventId: string, scope: QueryScope): Promise<EventAnalytics>;
 }
 
 function scopeOf(actor: Actor): QueryScope {
@@ -73,6 +75,10 @@ export const entitlementsQueryAccess: QueryAccess<EntitlementsQueries> = {
     } else {
       actor.permissions.require('progress:read', query.contentId);
     }
+    return scopeOf(actor);
+  },
+  getEventAnalytics: (actor, eventId) => {
+    actor.permissions.require('events:read', eventId);
     return scopeOf(actor);
   },
 };

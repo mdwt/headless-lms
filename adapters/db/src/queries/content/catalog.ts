@@ -25,17 +25,6 @@ export function seesItem(scope: ReadScope, item: SQL): SQL {
   return sql`(${covers(scope.reads, sql`${item}.id`)} or ${opensByGrant(scope, item)})`;
 }
 
-export function activityIsPublished(activity: SQL): SQL {
-  return sql`((${activity}.settings -> 'published') is distinct from 'false'::jsonb)`;
-}
-
-export function percentOf(done: SQL, total: SQL): SQL {
-  return sql`(case
-    when ${total} = 0 then 0
-    else round(least(${done}::numeric / ${total}, 1) * 100)
-  end)::int`;
-}
-
 export function sortOf(sort: string | undefined, fallback: string): { key: string; way: SQL } {
   const chosen = sort ?? fallback;
   return {

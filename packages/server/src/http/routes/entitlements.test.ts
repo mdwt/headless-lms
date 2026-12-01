@@ -10,6 +10,7 @@ import type {
   CourseLearner,
   Entitlement,
   EntitlementListItem,
+  EventAnalytics,
   EventAttendee,
 } from '@headless-lms/core/types';
 import type { Container } from '../../app/container.js';
@@ -20,6 +21,7 @@ import {
   CourseLearnersPage,
   EnrollmentSeries,
   EntitlementsPage,
+  EventAnalytics as EventAnalyticsSchema,
   EventAttendeesPage,
 } from '../schemas/index.js';
 import { resolvedCaller } from '../test-caller.js';
@@ -94,6 +96,16 @@ const LEARNER: CourseLearner = {
   completedAt: null,
 };
 const COUNTS = { active: 1, expired: 0, revoked: 0 };
+const EVENT_ANALYTICS: EventAnalytics = {
+  eventId: 'evn_1',
+  attendees: 9,
+  bySource: { self: 6, manual: 1, automation: 1, bundle: 1 },
+  revoked: 2,
+  grantsOverTime: [
+    { date: '2026-10-01', count: 5 },
+    { date: '2026-10-03', count: 3 },
+  ],
+};
 
 const calls: unknown[][] = [];
 
@@ -128,6 +140,13 @@ const port: EntitlementsQueries = {
       { date: '2026-10-01', count: 0 },
       { date: '2026-10-02', count: 3 },
     ];
+  },
+  getEventAnalytics: async (eventId, scope) => {
+    calls.push(['getEventAnalytics', eventId, scope]);
+    if (eventId !== 'evn_1') {
+      throw new NotFoundError('Event', eventId);
+    }
+    return EVENT_ANALYTICS;
   },
 };
 
@@ -421,5 +440,36 @@ describe('routes this replaced', () => {
 
     expect(res.statusCode).toBe(404);
     expect(calls).toEqual([]);
+  });
+});
+
+describe('event analytics route', () => {
+  it('returns the figures of an event to an events:read holder, in the shape the schema declares', async () => {
+    const res = await app.inject({ method: 'GET', url: '/api/events/evn_1/analytics' });
+
+    expect(res.statusCode).toBe(200);
+    expect(EventAnalyticsSchema.parse(res.json())).toEqual(EVENT_ANALYTICS);
+    expect(res.json()).not.toHaveProperty('capacity');
+    expect(calls).toEqual([['getEventAnalytics', 'evn_1', SCOPE]]);
+  });
+
+  it('opens it with events:read on that event only', async () => {
+    actor = actorWith({ id: orgUser.id, orgId: ORG.id, content: { evn_1: ['events:read'] } });
+    const own = await app.inject({ method: 'GET', url: '/api/events/evn_1/analytics' });
+    const other = await app.inject({ method: 'GET', url: '/api/events/evn_2/analytics' });
+
+    expect(own.statusCode).toBe(200);
+    expect(other.statusCode).toBe(403);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('answers 404 for an event that does not exist and 403 without events:read', async () => {
+    const missing = await app.inject({ method: 'GET', url: '/api/events/evn_9/analytics' });
+    actor = MEMBER;
+    const refused = await app.inject({ method: 'GET', url: '/api/events/evn_1/analytics' });
+
+    expect(missing.statusCode).toBe(404);
+    expect(refused.statusCode).toBe(403);
+    expect(calls).toHaveLength(1);
   });
 });

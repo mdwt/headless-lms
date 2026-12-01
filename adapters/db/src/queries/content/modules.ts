@@ -11,7 +11,8 @@ import type {
 } from "@headless-lms/core/types";
 import type { QueryDb } from "../db.js";
 import { toDate } from "../organizations/sql.js";
-import { activityIsPublished, seesItem } from "./catalog.js";
+import { seesItem } from "./catalog.js";
+import { activityIsPublished } from "../progress/sql.js";
 import { covers, type ContentQueryPorts } from "./reach.js";
 
 type ModuleRecord = {

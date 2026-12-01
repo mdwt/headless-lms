@@ -1,13 +1,14 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { ProgressServiceImpl } from './service.js';
-import type { ProgressRepository, ProgressUnitOfWork } from './ports.js';
+import type { CourseReader, ProgressRepository, ProgressUnitOfWork } from './ports.js';
 import type { ProgressRecord } from './model.js';
 import type { NewProgressEvent } from './events.js';
-import type { Activity, CourseManagementService, Module } from '../content/index.js';
+import type { Activity, Module } from '../content/index.js';
 import type { ProgressReportItem } from './types.js';
 import { NotFoundError } from '../shared/errors.js';
 import { actorWith } from '../organizations/index.js';
 import type { Actor } from '../shared/actor.js';
+import type { JsonValue } from '../types/index.js';
 
 const learner: Actor = actorWith({ id: 's1', orgId: 'org-1' });
 const SYSTEM: Actor = actorWith({ id: 'system', orgId: 'org-1', owner: true });
@@ -101,25 +102,28 @@ function fakeContent(
   modules: Module[],
   activities: Activity[],
   courseStatus: 'published' | 'draft' = 'published',
-): CourseManagementService {
+): CourseReader {
   return {
-    findCourse: vi.fn(async (id: string, actor: Actor) => {
+    findActivityCourseStructure: vi.fn(async (id: string, actor: Actor) => {
       expect(actor).toBe(SYSTEM);
-      return id === 'c1' ? { id, status: courseStatus } : null;
+      const published = activities.filter(
+        (a) => (a.settings as { published?: boolean } | null)?.published !== false,
+      );
+      const reported = published.find((a) => a.id === id);
+      if (!reported) {
+        return null;
+      }
+      return {
+        courseId: 'c1',
+        courseStatus,
+        completion: (reported.settings as { completion?: JsonValue } | null)?.completion ?? null,
+        modules: modules.map((m) => ({
+          id: m.id,
+          activityIds: published.filter((a) => a.moduleId === m.id).map((a) => a.id),
+        })),
+      };
     }),
-    listCourseModules: vi.fn(async (_id: string, actor: Actor) => {
-      expect(actor).toBe(SYSTEM);
-      return modules;
-    }),
-    listCourseActivities: vi.fn(async (_id: string, actor: Actor) => {
-      expect(actor).toBe(SYSTEM);
-      return activities;
-    }),
-    getActivity: vi.fn(async (id: string, actor: Actor) => {
-      expect(actor).toBe(SYSTEM);
-      return activities.find((a) => a.id === id) ?? null;
-    }),
-  } as unknown as CourseManagementService;
+  };
 }
 
 function makeService(
@@ -129,7 +133,6 @@ function makeService(
   const { repo, records } = fakeRepo();
   const { uow, appended } = fakeUow(repo);
   const svc = new ProgressServiceImpl({
-    repo,
     content: fakeContent(structure.modules, structure.activities, opts.courseStatus),
     access: { hasAccess: async () => opts.hasAccess ?? true },
     system: { systemActor: () => SYSTEM },
@@ -328,16 +331,5 @@ describe('ProgressService.report', () => {
     const record = await svc.report(input('a1', [{ completed: true }]), learner);
     expect(record.completedAt).toEqual(new Date('2026-07-23T10:00:00.000Z'));
     expect(appended.filter((e) => e.type === 'progress.record.completed')).toHaveLength(1);
-  });
-});
-
-describe('ProgressService reads', () => {
-  it('get and listByTargets return stored records', async () => {
-    const { svc } = makeService(structure());
-    await svc.report(input('a1', [{ completed: true }]), learner);
-    const rec = await svc.get('org-1', { orgUserId: 's1', targetType: 'activity', targetId: 'a1' });
-    expect(rec?.completedAt).toBeTruthy();
-    const list = await svc.listByTargets('org-1', 's1', ['a1', 'a2']);
-    expect(list).toHaveLength(1);
   });
 });

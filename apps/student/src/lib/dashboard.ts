@@ -1,7 +1,7 @@
 // Courses-page derivation. Pure functions over the server-fetched course list,
 // each course with the student's progress, plus the URL vocabulary the toolbar
 // writes into.
-import type { CourseProgress } from "./api/types";
+import type { CourseProgressSummary } from "./api/types";
 import type { CourseSummaryVM } from "./types";
 
 export type CourseState = "in-progress" | "not-started" | "completed" | "expired";
@@ -64,7 +64,7 @@ export function dashboardHref(params: DashboardParams): string {
 
 export function toCourseView(
   course: CourseSummaryVM,
-  progress: Pick<CourseProgress, "percent" | "completedLessons" | "startedLessons"> | null,
+  progress: Pick<CourseProgressSummary, "percent" | "completedLessons" | "startedLessons"> | null,
 ): CourseView {
   const percent = progress?.percent ?? 0;
   const done = progress?.completedLessons ?? 0;

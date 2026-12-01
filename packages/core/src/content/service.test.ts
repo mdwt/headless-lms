@@ -796,6 +796,86 @@ describe('hierarchy reads', () => {
   });
 });
 
+describe('the course structure a progress report is checked against', () => {
+  function structured() {
+    const repo = makeRepo();
+    vi.mocked(repo.listActivities).mockImplementation(async (_orgId, filter) =>
+      filter.ids
+        ? [makeActivity({ id: 'act2', settings: { completion: { rule: 'manual' } } })]
+        : [
+            makeActivity({ id: 'act1', moduleId: 'm1', seq: 0 }),
+            makeActivity({ id: 'act2', moduleId: 'm1', seq: 1 }),
+            makeActivity({ id: 'act3', moduleId: 'm2', seq: 0, settings: { published: false } }),
+            makeActivity({ id: 'act4', moduleId: 'm2', seq: 1, settings: { published: true } }),
+          ],
+    );
+    vi.mocked(repo.findCourseById).mockResolvedValue(makeCourse({ status: 'published' }));
+    vi.mocked(repo.listCourseModules).mockResolvedValue([
+      makeModule({ id: 'm1', seq: 0 }),
+      makeModule({ id: 'm2', seq: 1 }),
+      makeModule({ id: 'm3', seq: 2 }),
+    ]);
+    return repo;
+  }
+
+  it("returns the course's status, the activity's completion setting and the published activities by module", async () => {
+    const repo = structured();
+    const { svc } = build(repo);
+
+    expect(await svc.findActivityCourseStructure('act2', ownerIn('org1'))).toEqual({
+      courseId: 'c1',
+      courseStatus: 'published',
+      completion: { rule: 'manual' },
+      modules: [
+        { id: 'm1', activityIds: ['act1', 'act2'] },
+        { id: 'm2', activityIds: ['act4'] },
+        { id: 'm3', activityIds: [] },
+      ],
+    });
+    expect(repo.listActivities).toHaveBeenCalledWith('org1', { ids: ['act2'] }, [
+      'published',
+      'completion',
+    ]);
+    expect(repo.listActivities).toHaveBeenCalledWith('org1', { courseIds: ['c1'] }, ['published']);
+  });
+
+  it('reads the stored course and the two settings it needs, never the activity files', async () => {
+    const repo = structured();
+    const { svc } = build(repo);
+
+    await svc.findActivityCourseStructure('act2', ownerIn('org1'));
+
+    expect(repo.findActivity).not.toHaveBeenCalled();
+    expect(repo.listActivityAssetsForCourse).not.toHaveBeenCalled();
+  });
+
+  it('has no completion setting for an activity that authors none', async () => {
+    const repo = structured();
+    vi.mocked(repo.listActivities).mockResolvedValue([makeActivity({ id: 'act1' })]);
+    const { svc } = build(repo);
+
+    expect(await svc.findActivityCourseStructure('act1', ownerIn('org1'))).toMatchObject({
+      completion: null,
+    });
+  });
+
+  it('is null for an activity that does not exist, is not published, or has no course', async () => {
+    const repo = structured();
+    const { svc } = build(repo);
+
+    vi.mocked(repo.listActivities).mockResolvedValue([]);
+    expect(await svc.findActivityCourseStructure('nope', ownerIn('org1'))).toBeNull();
+    vi.mocked(repo.listActivities).mockResolvedValue([
+      makeActivity({ id: 'act3', settings: { published: false } }),
+    ]);
+    expect(await svc.findActivityCourseStructure('act3', ownerIn('org1'))).toBeNull();
+    expect(repo.findCourseById).not.toHaveBeenCalled();
+    vi.mocked(repo.listActivities).mockResolvedValue([makeActivity({ id: 'act2' })]);
+    vi.mocked(repo.findCourseById).mockResolvedValue(null);
+    expect(await svc.findActivityCourseStructure('act2', ownerIn('org1'))).toBeNull();
+  });
+});
+
 describe('logging', () => {
   it('logs course create/update/delete at info with ids', async () => {
     const { createCapturingLogger } = await import('../shared/logger.js');
@@ -1816,6 +1896,7 @@ describe('permissions', () => {
   it('refuses every method a person can call to an actor who holds nothing', async () => {
     const repo = makeRepo();
     vi.mocked(repo.findActivity).mockResolvedValue(makeActivity({ courseId: 'crs_x' }));
+    vi.mocked(repo.listActivities).mockResolvedValue([makeActivity({ courseId: 'crs_x' })]);
     vi.mocked(repo.findModule).mockResolvedValue(makeModule({ courseId: 'crs_x' }));
     const { svc, append } = build(repo);
     const nobody = actorWith({ orgId: 'org1' });
@@ -1827,6 +1908,7 @@ describe('permissions', () => {
       'listCourseModules',
       'listCourseActivities',
       'getActivity',
+      'findActivityCourseStructure',
       'getModule',
       'reorderModules',
       'createModule',

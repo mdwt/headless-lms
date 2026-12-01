@@ -8,10 +8,10 @@ import type {
   EventAttendeesQuery,
   Page,
 } from "@headless-lms/core/types";
-import { openItems } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { personCtes, toDate } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
+import { attendeeSource, eventAttendance } from "./event-attendance.js";
 import type { EntitlementsQueryPorts } from "./grants.js";
 
 type AttendeeRecord = Counted & {
@@ -34,13 +34,8 @@ export async function listEventAttendees(
   const result = await db.execute<AttendeeRecord>(sql`
     with ${personCtes(orgId)},
     attendee as (
-      select oi.org_user_id,
-        max(oi.source) filter (where oi.direct) as direct_source,
-        coalesce(min(oi.granted_at) filter (where oi.direct), min(oi.granted_at)) as granted_at
-      from ${openItems(sql`${orgId}`)} oi
-      join events ev on ev.org_id = oi.org_id and ev.id = oi.content_id
-      where oi.content_id = ${eventId}
-      group by oi.org_user_id
+      select a.org_user_id, a.direct_source, a.granted_at
+      from ${eventAttendance(sql`${orgId}`, sql`${eventId}`)} a
     ),
     paged as (
       select a.*,
@@ -57,11 +52,7 @@ export async function listEventAttendees(
         ${UNNAMED_MEMBER}
       ) as name,
       p.image_asset_id,
-      case
-        when paged.direct_source in ('self', 'automation') then paged.direct_source
-        when paged.direct_source is not null then 'manual'
-        else 'bundle'
-      end as source,
+      ${attendeeSource(sql`paged.direct_source`)} as source,
       paged.granted_at
     from (
       select count(*)::int as total,

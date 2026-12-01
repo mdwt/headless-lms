@@ -1,7 +1,6 @@
-import type { ContentServicePort, Course } from '../../content/index.js';
+import type { ContentServicePort } from '../../content/index.js';
 import { NotFoundError } from '../../shared/errors.js';
 import type { EntitlementsService } from '../../entitlements/index.js';
-import type { ProgressService } from '../../progress/index.js';
 import type { FileUrls } from '../../assets/index.js';
 import type { OrganizationService } from '../../organizations/index.js';
 import { PERMISSION_KEYS } from '../../types/schemas/organizations.js';
@@ -25,7 +24,6 @@ import type {
 import type { Actor } from '../../shared/actor.js';
 import type { Page } from '../../types/index.js';
 import type {
-  CourseProgressView,
   DirectoryEntry,
   DirectoryQuery,
   MemberViewer,
@@ -58,19 +56,12 @@ function itemView(
     : { type: ref.type, id: ref.id, title: found.title };
 }
 
-function isActivityPublished(settings: unknown): boolean {
-  return (settings as { published?: boolean } | null)?.published !== false;
-}
-
 type MemberAccess = Pick<
   EntitlementsService,
-  'isCommunityMember' | 'openSpaceIds' | 'hasAccess' | 'listAccessibleContent' | 'openCommunityIds'
+  'isCommunityMember' | 'openSpaceIds' | 'listAccessibleContent' | 'openCommunityIds'
 >;
 
-type MemberContent = Pick<
-  ContentServicePort,
-  'findCourse' | 'listCourseActivities' | 'findDownload' | 'findCommunity' | 'listSpaces'
->;
+type MemberContent = Pick<ContentServicePort, 'findDownload' | 'findCommunity' | 'listSpaces'>;
 
 type MemberPeople = Pick<
   OrganizationService,
@@ -80,7 +71,6 @@ type MemberPeople = Pick<
 export type MemberReportServiceParams = {
   repo: MemberReportRepository;
   content: MemberContent;
-  progress: Pick<ProgressService, 'get' | 'listByTargets'>;
   fileUrls: FileUrls;
   access: MemberAccess;
   people: MemberPeople;
@@ -97,7 +87,6 @@ export type MemberReportServiceParams = {
 export class MemberReportServiceImpl implements MemberReportService {
   private readonly repo: MemberReportRepository;
   private readonly content: MemberContent;
-  private readonly progress: Pick<ProgressService, 'get' | 'listByTargets'>;
   private readonly fileUrls: FileUrls;
   private readonly access: MemberAccess;
   private readonly people: MemberPeople;
@@ -110,7 +99,6 @@ export class MemberReportServiceImpl implements MemberReportService {
   constructor(params: MemberReportServiceParams) {
     this.repo = params.repo;
     this.content = params.content;
-    this.progress = params.progress;
     this.fileUrls = params.fileUrls;
     this.access = params.access;
     this.people = params.people;
@@ -300,57 +288,6 @@ export class MemberReportServiceImpl implements MemberReportService {
         readAt: row.readAt,
       };
     });
-  }
-
-  private async opensCourse(courseId: string, actor: Actor): Promise<Course | null> {
-    const reads = actor.permissions.has('courses:read', courseId);
-    if (!reads && !(await this.access.hasAccess(actor.orgId, actor.id, courseId))) {
-      return null;
-    }
-    const course = await this.content.findCourse(courseId, this.system(actor));
-    return course && (reads || course.status === 'published') ? course : null;
-  }
-
-  private async requireCourse(courseId: string, actor: Actor): Promise<Course> {
-    const course = await this.opensCourse(courseId, actor);
-    if (!course) {
-      throw new NotFoundError('Course', courseId);
-    }
-    return course;
-  }
-
-  async courseProgress(courseId: string, actor: Actor): Promise<CourseProgressView> {
-    await this.requireCourse(courseId, actor);
-    const orgId = actor.orgId;
-    const courseActivities = await this.content.listCourseActivities(courseId, this.system(actor));
-    const ids = courseActivities.filter((a) => isActivityPublished(a.settings)).map((a) => a.id);
-    const records = await this.progress.listByTargets(orgId, actor.id, ids);
-    const activities: CourseProgressView['activities'] = {};
-    const positions: CourseProgressView['positions'] = {};
-    let done = 0;
-    for (const r of records) {
-      if (r.targetType !== 'activity') {
-        continue;
-      }
-      activities[r.targetId] = r.completedAt ? 'completed' : 'in-progress';
-      if (r.completedAt) {
-        done += 1;
-      }
-      if (r.position != null) {
-        positions[r.targetId] = r.position;
-      }
-    }
-    const courseRecord = await this.progress.get(orgId, {
-      orgUserId: actor.id,
-      targetType: 'course',
-      targetId: courseId,
-    });
-    return {
-      activities,
-      percent: ids.length > 0 ? Math.round((done / ids.length) * 100) : 0,
-      completed: courseRecord?.completedAt != null,
-      positions,
-    };
   }
 
   async directory(

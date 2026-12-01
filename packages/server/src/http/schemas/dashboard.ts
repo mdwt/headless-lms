@@ -1,11 +1,5 @@
-// Dashboard / overview resource schemas.
-import { z } from 'zod';
+import { overviewSchema } from '@headless-lms/core/schemas';
+import type { z } from 'zod';
 
-export const OverviewStats = z.object({
-  publishedCourses: z.number().int(),
-  draftCourses: z.number().int(),
-  activeStudents: z.number().int(),
-  expiringSoon: z.number().int(),
-  upcomingEvents: z.number().int().describe('Published events that have not ended'),
-});
-export type OverviewStats = z.infer<typeof OverviewStats>;
+export const Overview = overviewSchema;
+export type Overview = z.infer<typeof Overview>;

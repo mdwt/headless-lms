@@ -5216,20 +5216,34 @@ export type GetCommunityAnalyticsResponses = {
    * Default Response
    */
   200: {
+    communityId: string;
+    /**
+     * People an active grant opens the community to now, through a grant to it or to a bundle that holds it. Each person counts once. Someone who reads the community through a role and holds no grant is not counted.
+     */
     memberCount: number;
+    /**
+     * People who wrote a post, a comment or a chat message in the community in the last 30 days, whatever its status now. Each person counts once.
+     */
     activeMembers: number;
-    postsPerSpace: Array<{
-      spaceId: string;
-      count: number;
-    }>;
-    commentsPerPost: Array<{
-      postId: string;
-      count: number;
-    }>;
+    /**
+     * Messages ever sent in the community's chats, deleted ones included.
+     */
     messagesSent: number;
+    /**
+     * Flags ever raised on the community's posts, comments and chat messages, resolved or not.
+     */
     flagsRaised: number;
+    /**
+     * Of those flags, the ones that are resolved.
+     */
     flagsResolved: number;
+    /**
+     * Grants that open the community, to it or to a bundle that holds it now, that are expired: not revoked and past `expiresAt`.
+     */
     grantsLapsed: number;
+    /**
+     * People who hold such an expired grant and can open the community now through another, active grant. Each person counts once.
+     */
     grantsRenewed: number;
   };
 };
@@ -12991,29 +13005,47 @@ export type GetEventAnalyticsResponses = {
    * Default Response
    */
   200: {
+    eventId: string;
     /**
-     * Attending now, directly or through a bundle
+     * People who can open the event now, through an active grant to it or to a bundle that holds it. Each person counts once.
      */
     attendees: number;
-    capacity: number | null;
     /**
-     * Attendees per source
+     * The attendees by how they got their place, read as `source` on the attendee list. The four add up to `attendees`.
      */
     bySource: {
+      /**
+       * Registered themselves.
+       */
       self: number;
+      /**
+       * Hold a grant to the event that is neither `self` nor `automation`, such as one staff or an integration made.
+       */
       manual: number;
+      /**
+       * Were granted the event by a workflow.
+       */
       automation: number;
+      /**
+       * Attend only through a grant to a bundle that holds the event.
+       */
       bundle: number;
     };
     /**
-     * Direct grants that are now revoked
+     * Grants to the event itself that are revoked now. Bundle grants are not counted.
      */
     revoked: number;
     /**
-     * Current direct grants by grant date (UTC), before the start
+     * The active grants to the event itself that were made before it starts, per day they were made or last made active again, oldest first. Days without a grant are left out, and bundle grants are not counted.
      */
     grantsOverTime: Array<{
+      /**
+       * A calendar day in UTC, as `YYYY-MM-DD`.
+       */
       date: string;
+      /**
+       * The grants made on that day.
+       */
       count: number;
     }>;
   };
@@ -19652,7 +19684,7 @@ export type ReportProgressResponses = {
 
 export type ReportProgressResponse = ReportProgressResponses[keyof ReportProgressResponses];
 
-export type GetMemberCourseProgressData = {
+export type GetCourseProgressData = {
   body?: never;
   path: {
     courseId: string;
@@ -19661,7 +19693,7 @@ export type GetMemberCourseProgressData = {
   url: "/api/member/courses/{courseId}/progress";
 };
 
-export type GetMemberCourseProgressErrors = {
+export type GetCourseProgressErrors = {
   /**
    * Default Response
    */
@@ -19711,27 +19743,69 @@ export type GetMemberCourseProgressErrors = {
   };
 };
 
-export type GetMemberCourseProgressError =
-  GetMemberCourseProgressErrors[keyof GetMemberCourseProgressErrors];
+export type GetCourseProgressError = GetCourseProgressErrors[keyof GetCourseProgressErrors];
 
-export type GetMemberCourseProgressResponses = {
+export type GetCourseProgressResponses = {
   /**
    * Default Response
    */
   200: {
-    activities: {
-      [key: string]: "in-progress" | "completed";
-    };
-    percent: number;
-    completed: boolean;
-    positions: {
-      [key: string]: unknown;
-    };
+    courseId: string;
+    /**
+     * Published activities in the course. Unpublished activities never count.
+     */
+    totalActivities: number;
+    /**
+     * Published activities of the course the person completed.
+     */
+    completedActivities: number;
+    /**
+     * 0 to 100: completed published activities over the total, rounded. 0 for a course with no published activity.
+     */
+    progress: number;
+    /**
+     * When the person first opened a published activity of the course. Null when they opened none.
+     */
+    startedAt: string | null;
+    /**
+     * When the person's progress on a published activity of the course last changed. Null when they opened none.
+     */
+    lastActivityAt: string | null;
+    /**
+     * When the person completed the course: the moment every activity published then was complete. Null until then. It stays when activities are published later.
+     */
+    completedAt: string | null;
+    /**
+     * One entry per published activity of the course, in course order: by module, then by position in the module.
+     */
+    activities: Array<{
+      activityId: string;
+      /**
+       * The module the activity is in.
+       */
+      moduleId: string;
+      /**
+       * `not-started`: the person never opened the activity. `in-progress`: opened and not complete. `completed`: complete.
+       */
+      status: "not-started" | "in-progress" | "completed";
+      /**
+       * When the person first opened the activity. Null for `not-started`.
+       */
+      startedAt: string | null;
+      /**
+       * When the activity was completed. Null unless `completed`.
+       */
+      completedAt: string | null;
+      /**
+       * What the player last reported for the activity, to resume from: an object keyed by asset id, or `self` for the activity itself, whose values are free-form JSON in the vocabulary of that asset type. Null when nothing was reported.
+       */
+      position: JsonValue;
+    }>;
   };
 };
 
-export type GetMemberCourseProgressResponse =
-  GetMemberCourseProgressResponses[keyof GetMemberCourseProgressResponses];
+export type GetCourseProgressResponse =
+  GetCourseProgressResponses[keyof GetCourseProgressResponses];
 
 export type ListActivityCommentsData = {
   body?: never;
@@ -25869,12 +25943,24 @@ export type GetOverviewResponses = {
    * Default Response
    */
   200: {
-    publishedCourses: number;
-    draftCourses: number;
-    activeStudents: number;
-    expiringSoon: number;
     /**
-     * Published events that have not ended
+     * Courses whose status is `published`.
+     */
+    publishedCourses: number;
+    /**
+     * Courses whose status is `draft`.
+     */
+    draftCourses: number;
+    /**
+     * People an active grant opens at least one content item to, whatever their role. Each person counts once.
+     */
+    peopleWithAccess: number;
+    /**
+     * Active grants, to a content item or a bundle, whose `expiresAt` falls within the next 14 days.
+     */
+    grantsExpiringSoon: number;
+    /**
+     * Published events that have not ended.
      */
     upcomingEvents: number;
   };
@@ -25948,16 +26034,47 @@ export type GetCourseAnalyticsResponses = {
    * Default Response
    */
   200: {
+    courseId: string;
+    /**
+     * People an active grant opens the course to now, through a grant to the course or to a bundle that holds it. Each person counts once.
+     */
     enrolled: number;
+    /**
+     * Enrolled people who opened a published activity of the course.
+     */
     started: number;
+    /**
+     * Enrolled people who completed the course.
+     */
     completed: number;
+    /**
+     * The mean of the enrolled people's progress in the course, each 0 to 100, rounded. 0 when nobody is enrolled.
+     */
     avgProgress: number;
+    /**
+     * One entry per published activity of the course, in course order: by module, then by position in the module.
+     */
     activities: Array<{
       activityId: string;
+      /**
+       * The title of the activity; empty when it has none.
+       */
       title: string;
+      /**
+       * The module the activity is in.
+       */
       moduleId: string;
+      /**
+       * The title of that module.
+       */
       moduleTitle: string;
+      /**
+       * Enrolled people who opened the activity, the ones who completed it included.
+       */
       started: number;
+      /**
+       * Enrolled people who completed the activity.
+       */
       completed: number;
     }>;
   };
@@ -26134,16 +26251,16 @@ export type ListCourseLearnersResponses = {
 export type ListCourseLearnersResponse =
   ListCourseLearnersResponses[keyof ListCourseLearnersResponses];
 
-export type GetStudentAnalyticsData = {
+export type GetPersonProgressData = {
   body?: never;
   path: {
-    id: string;
+    orgUserId: string;
   };
   query?: never;
-  url: "/api/students/{id}/analytics";
+  url: "/api/organizations/people/{orgUserId}/progress";
 };
 
-export type GetStudentAnalyticsErrors = {
+export type GetPersonProgressErrors = {
   /**
    * Default Response
    */
@@ -26193,32 +26310,72 @@ export type GetStudentAnalyticsErrors = {
   };
 };
 
-export type GetStudentAnalyticsError = GetStudentAnalyticsErrors[keyof GetStudentAnalyticsErrors];
+export type GetPersonProgressError = GetPersonProgressErrors[keyof GetPersonProgressErrors];
 
-export type GetStudentAnalyticsResponses = {
+export type GetPersonProgressResponses = {
   /**
    * Default Response
    */
   200: {
+    /**
+     * The person the progress is of.
+     */
+    orgUserId: string;
+    /**
+     * Courses an active grant opens to the person. The number of rows in `courses`.
+     */
     enrolled: number;
+    /**
+     * Of those courses, the ones where the person opened a published activity.
+     */
     started: number;
+    /**
+     * Of those courses, the ones the person completed.
+     */
     completed: number;
+    /**
+     * The mean of `progress` over those courses, rounded. 0 when there is none. The same figure as `avgProgress` on the person.
+     */
     avgProgress: number;
+    /**
+     * One row per course, by title, then by course id.
+     */
     courses: Array<{
       courseId: string;
+      /**
+       * The title of the course.
+       */
       title: string;
+      /**
+       * Published activities in the course. Unpublished activities never count.
+       */
       totalActivities: number;
+      /**
+       * Published activities of the course the person completed.
+       */
       completedActivities: number;
+      /**
+       * 0 to 100: completed published activities over the total, rounded. 0 for a course with no published activity.
+       */
       progress: number;
+      /**
+       * When the person first opened a published activity of the course. Null when they opened none.
+       */
       startedAt: string | null;
+      /**
+       * When the person's progress on a published activity of the course last changed. Null when they opened none.
+       */
       lastActivityAt: string | null;
+      /**
+       * When the person completed the course: the moment every activity published then was complete. Null until then. It stays when activities are published later.
+       */
       completedAt: string | null;
     }>;
   };
 };
 
-export type GetStudentAnalyticsResponse =
-  GetStudentAnalyticsResponses[keyof GetStudentAnalyticsResponses];
+export type GetPersonProgressResponse =
+  GetPersonProgressResponses[keyof GetPersonProgressResponses];
 
 export type RequestUploadData = {
   body: {

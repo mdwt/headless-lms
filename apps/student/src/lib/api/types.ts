@@ -1,4 +1,5 @@
 import type {
+  GetCourseProgressResponse,
   GetMemberViewerResponse,
   ListActivityCommentsResponse,
   GetCourseResponse,
@@ -14,7 +15,10 @@ export type Course = GetCourseResponse;
 /** The portal org's public identity (branding). */
 export type Org = GetMemberOrgResponse;
 export type CourseSummary = ListCoursesResponse["rows"][number];
-export type CourseProgress = NonNullable<CourseSummary["progress"]>;
+/** The caller's progress as a course row carries it. */
+export type CourseProgressSummary = NonNullable<CourseSummary["progress"]>;
+/** The caller's own progress in one course, per activity. */
+export type CourseProgress = GetCourseProgressResponse;
 export type Module = ListModulesResponse[number];
 export type Activity = ListActivitiesResponse[number];
 

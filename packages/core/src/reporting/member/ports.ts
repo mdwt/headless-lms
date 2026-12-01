@@ -1,7 +1,6 @@
 import type { Actor } from '../../shared/actor.js';
 import type { Page } from '../../types/index.js';
 import type {
-  CourseProgressView,
   DirectoryEntry,
   DirectoryQuery,
   MemberViewer,
@@ -17,7 +16,6 @@ import type { MemberActor } from '../../identity/index.js';
 export interface MemberReportService {
   /** Who the caller is in the org, and the permissions they hold. */
   viewer(actor: Actor): MemberViewer;
-  courseProgress(courseId: string, actor: Actor): Promise<CourseProgressView>;
   directory(
     communityId: string,
     query: DirectoryQuery,

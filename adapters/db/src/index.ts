@@ -22,3 +22,5 @@ export * from "./queries/integrations.js";
 export * from "./queries/organizations.js";
 export * from "./queries/content.js";
 export * from "./queries/entitlements.js";
+export * from "./queries/progress.js";
+export * from "./queries/reporting.js";

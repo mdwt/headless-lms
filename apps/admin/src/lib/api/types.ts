@@ -22,7 +22,7 @@ import type {
   GetEventResponse,
   GetCourseAnalyticsResponse,
   GetOverviewResponse,
-  GetStudentAnalyticsResponse,
+  GetPersonProgressResponse,
   GetWebhookResponse,
   GrantEntitlementResponse,
   GetActivityResponse,
@@ -162,7 +162,7 @@ export type ItemRole = Person["items"][number];
 export type OrgRole = ListRolesResponse[number];
 export type RoleHolder = ListRoleHoldersResponse["rows"][number];
 
-export type OverviewStats = GetOverviewResponse;
+export type Overview = GetOverviewResponse;
 export type EnrollmentSeries = ListEnrollmentSeriesResponse;
 export type EnrollmentPoint = EnrollmentSeries[number];
 export type CourseAnalytics = GetCourseAnalyticsResponse;
@@ -171,8 +171,8 @@ export type CourseLearnersPage = ListCourseLearnersResponse;
 export type CourseLearner = CourseLearnersPage["rows"][number];
 export type CourseLearnerSort = NonNullable<ListCourseLearnersData["query"]>["sort"] & string;
 export type LearnerCounts = CourseLearnersPage["counts"];
-export type StudentAnalytics = GetStudentAnalyticsResponse;
-export type StudentCourseProgress = StudentAnalytics["courses"][number];
+export type PersonProgress = GetPersonProgressResponse;
+export type PersonCourseProgress = PersonProgress["courses"][number];
 
 // --- media library (assets) ------------------------------------------------
 

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  communityAnalyticsSchema,
   communityDetailSchema,
   communityListItemSchema,
   communitySortSchema,
@@ -13,10 +14,7 @@ import {
   updateCommunityInputSchema,
   updateSpaceInputSchema,
 } from '@headless-lms/core/schemas';
-import type {
-  CommunityAnalytics as DomainCommunityAnalytics,
-  CommunityMember as DomainCommunityMember,
-} from '@headless-lms/core/reporting/admin';
+import type { CommunityMember as DomainCommunityMember } from '@headless-lms/core/reporting/admin';
 import type { DirectoryEntry as DomainDirectoryEntry } from '@headless-lms/core/reporting/member';
 import type { CommunitiesQuery as DomainCommunitiesQuery } from '@headless-lms/core/types';
 import { ListQuery, OrgUserProfileSchema, PageQuery, paginated, type Matches } from './shared.js';
@@ -148,16 +146,5 @@ export const DirectoryQuery = PageQuery.extend({
 });
 export const DirectoryPage = paginated(DirectoryEntry);
 
-export const CommunityAnalytics = z.object({
-  memberCount: z.number().int(),
-  activeMembers: z.number().int(),
-  postsPerSpace: z.array(z.object({ spaceId: z.string(), count: z.number().int() })),
-  commentsPerPost: z.array(z.object({ postId: z.string(), count: z.number().int() })),
-  messagesSent: z.number().int(),
-  flagsRaised: z.number().int(),
-  flagsResolved: z.number().int(),
-  grantsLapsed: z.number().int(),
-  grantsRenewed: z.number().int(),
-});
-type _AnalyticsMatches = Matches<DomainCommunityAnalytics, z.infer<typeof CommunityAnalytics>> &
-  Matches<z.infer<typeof CommunityAnalytics>, DomainCommunityAnalytics>;
+export const CommunityAnalytics = communityAnalyticsSchema;
+export type CommunityAnalytics = z.infer<typeof CommunityAnalytics>;

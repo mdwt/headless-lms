@@ -1,8 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { MemberReportServiceImpl, type MemberReportServiceParams } from './service.js';
 import type { MemberReportRepository } from './index.js';
-import type { Activity, ContentServicePort, Course, Module } from '../../content/index.js';
-import type { ProgressRecord, ProgressService } from '../../progress/index.js';
+import type { ContentServicePort } from '../../content/index.js';
 import { createFileUrls } from '../../assets/index.js';
 import { actorWith, type OrgUserProfile } from '../../organizations/index.js';
 import { NotFoundError } from '../../shared/errors.js';
@@ -61,89 +60,10 @@ const people: MemberReportServiceParams['people'] = {
 
 const AT = new Date('2026-01-01T00:00:00.000Z');
 
-function fakeProgress(records: ProgressRecord[]): ProgressService {
-  return {
-    report: async () => records[0]!,
-    get: async (_orgId, target) =>
-      records.find((r) => r.targetType === target.targetType && r.targetId === target.targetId) ??
-      null,
-    listByTargets: async (_orgId, _orgUserId, targetIds) =>
-      records.filter((r) => r.targetType === 'activity' && targetIds.includes(r.targetId)),
-  };
-}
-
-function progressRecord(
-  partial: Partial<ProgressRecord> & Pick<ProgressRecord, 'targetType' | 'targetId'>,
-): ProgressRecord {
-  return {
-    id: `p_${partial.targetId}`,
-    orgId: 'o1',
-    orgUserId: 'stu_1',
-    startedAt: new Date('2026-07-23T09:00:00Z'),
-    position: null,
-    completedAt: null,
-    createdAt: new Date('2026-07-23T09:00:00Z'),
-    updatedAt: new Date('2026-07-23T09:00:00Z'),
-    ...partial,
-  };
-}
-
-function course(id: string, status: 'draft' | 'published' = 'published'): Course {
-  return {
-    orgId: 'o1',
-    id,
-    type: 'course',
-    title: `C ${id}`,
-    slug: id,
-    description: '',
-    status,
-    category: '',
-    thumbnailAssetId: null,
-    settings: { transcriptDownloads: false },
-    createdAt: AT,
-    updatedAt: AT,
-  };
-}
-
-function activity(id: string, seq: number, settings: unknown = {}): Activity {
-  return {
-    orgId: 'o1',
-    id,
-    moduleId: 'm1',
-    courseId: 'c1',
-    seq,
-    settings: settings as Activity['settings'],
-    createdAt: AT,
-    updatedAt: AT,
-  };
-}
-
 function fakeRepo(): MemberReportRepository {
   return {
     directory: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
   };
-}
-
-function grantedAccess(grants: { orgId: string; contentId: string }[]) {
-  return {
-    ...deps.access,
-    hasAccess: async (orgId: string, _s: string, contentId: string) =>
-      grants.some((g) => g.orgId === orgId && g.contentId === contentId),
-    listAccessibleContent: async (orgId: string) =>
-      grants.filter((g) => g.orgId === orgId).map((g) => g.contentId),
-  };
-}
-
-function fakeContent(
-  courses: Record<string, Course>,
-  modules: Record<string, Module[]>,
-  activities: Record<string, Activity[]> = {},
-): ContentServicePort {
-  return {
-    findCourse: async (id: string) => courses[id] ?? null,
-    listCourseModules: async (courseId: string) => modules[courseId] ?? [],
-    listCourseActivities: async (courseId: string) => activities[courseId] ?? [],
-  } as unknown as ContentServicePort;
 }
 
 const fileUrls = createFileUrls((key) => `https://cdn.test/${key}`);
@@ -183,7 +103,6 @@ const deps: Pick<
   access: {
     isCommunityMember: async () => false,
     openSpaceIds: async () => [],
-    hasAccess: async () => false,
     listAccessibleContent: async () => [],
     openCommunityIds: async () => [],
   },
@@ -249,163 +168,6 @@ function fakeEntitlementReader(over: Partial<MemberReportRepository> = {}): Memb
   };
 }
 
-describe('MemberReportServiceImpl', () => {
-  it('opens the progress of a published course the student is enrolled in, and of no draft', async () => {
-    const svc = new MemberReportServiceImpl({
-      repo: fakeRepo(),
-      content: fakeContent({ c1: course('c1', 'published'), c2: course('c2', 'draft') }, {}),
-      progress: fakeProgress([]),
-      ...deps,
-      access: grantedAccess([
-        { orgId: 'o1', contentId: 'c1' },
-        { orgId: 'o1', contentId: 'c2' },
-      ]),
-    });
-    expect(await svc.courseProgress('c1', stu)).toMatchObject({ percent: 0 });
-    await expect(svc.courseProgress('c2', stu)).rejects.toThrow(NotFoundError);
-  });
-
-  it('throws NotFoundError for a course the student is not enrolled in', async () => {
-    const svc = new MemberReportServiceImpl({
-      repo: fakeRepo(),
-      content: fakeContent({ c1: course('c1') }, {}),
-      progress: fakeProgress([]),
-      ...deps,
-      access: grantedAccess([{ orgId: 'o1', contentId: 'c1' }]),
-    });
-    await expect(svc.courseProgress('cX', stu)).rejects.toThrow(NotFoundError);
-  });
-
-  it('does not open a course enrolled in another org', async () => {
-    const svc = new MemberReportServiceImpl({
-      repo: fakeRepo(),
-      content: fakeContent({ c1: course('c1') }, {}),
-      progress: fakeProgress([]),
-      ...deps,
-      access: grantedAccess([{ orgId: 'o2', contentId: 'c1' }]),
-    });
-    await expect(svc.courseProgress('c1', stu)).rejects.toThrow(NotFoundError);
-  });
-});
-
-// One module: a1 + a2 published, a3 a draft.
-const progressModules: Module[] = [
-  { orgId: 'o1', id: 'm1', courseId: 'c1', title: 'M1', seq: 0, createdAt: AT, updatedAt: AT },
-];
-const progressActivities: Activity[] = [
-  activity('a1', 0),
-  activity('a2', 1),
-  activity('a3', 2, { published: false }),
-];
-
-describe('MemberReportServiceImpl.courseProgress', () => {
-  it('throws NotFoundError when the student is not enrolled', async () => {
-    const svc = new MemberReportServiceImpl({
-      repo: fakeRepo(),
-      content: fakeContent(
-        { c1: course('c1') },
-        { c1: progressModules },
-        { c1: progressActivities },
-      ),
-      progress: fakeProgress([]),
-      ...deps,
-      access: grantedAccess([]),
-    });
-    await expect(svc.courseProgress('c1', stu)).rejects.toThrow(NotFoundError);
-  });
-
-  it('maps records to statuses and derives percent from published activities only', async () => {
-    const svc = new MemberReportServiceImpl({
-      repo: fakeRepo(),
-      content: fakeContent(
-        { c1: course('c1') },
-        { c1: progressModules },
-        { c1: progressActivities },
-      ),
-      progress: fakeProgress([
-        progressRecord({
-          targetType: 'activity',
-          targetId: 'a1',
-          completedAt: new Date('2026-07-23T09:30:00Z'),
-        }),
-        progressRecord({ targetType: 'activity', targetId: 'a2' }),
-        progressRecord({
-          targetType: 'activity',
-          targetId: 'a3',
-          completedAt: new Date('2026-07-23T09:31:00Z'),
-        }),
-      ]),
-      ...deps,
-      access: grantedAccess([{ orgId: 'o1', contentId: 'c1' }]),
-    });
-    const view = await svc.courseProgress('c1', stu);
-    // a3 is a draft — absent from the map and the denominator
-    expect(view).toEqual({
-      activities: { a1: 'completed', a2: 'in-progress' },
-      percent: 50,
-      completed: false,
-      positions: {},
-    });
-  });
-
-  it('completed reflects the course target record', async () => {
-    const svc = new MemberReportServiceImpl({
-      repo: fakeRepo(),
-      content: fakeContent(
-        { c1: course('c1') },
-        { c1: progressModules },
-        { c1: progressActivities },
-      ),
-      progress: fakeProgress([
-        progressRecord({
-          targetType: 'activity',
-          targetId: 'a1',
-          completedAt: new Date('2026-07-23T09:30:00Z'),
-        }),
-        progressRecord({
-          targetType: 'activity',
-          targetId: 'a2',
-          completedAt: new Date('2026-07-23T09:32:00Z'),
-        }),
-        progressRecord({
-          targetType: 'course',
-          targetId: 'c1',
-          completedAt: new Date('2026-07-23T09:32:00Z'),
-        }),
-      ]),
-      ...deps,
-      access: grantedAccess([{ orgId: 'o1', contentId: 'c1' }]),
-    });
-    const view = await svc.courseProgress('c1', stu);
-    expect(view).toMatchObject({ percent: 100, completed: true });
-  });
-
-  it('includes stored positions keyed by activity, omitting recordless activities', async () => {
-    const svc = new MemberReportServiceImpl({
-      repo: fakeRepo(),
-      content: fakeContent(
-        { c1: course('c1') },
-        { c1: progressModules },
-        { c1: progressActivities },
-      ),
-      progress: fakeProgress([
-        progressRecord({
-          targetType: 'activity',
-          targetId: 'a1',
-          position: { vid_1: { seconds: 612, furthest: 700, duration: 1475 } },
-        }),
-        progressRecord({ targetType: 'activity', targetId: 'a2' }),
-      ]),
-      ...deps,
-      access: grantedAccess([{ orgId: 'o1', contentId: 'c1' }]),
-    });
-    const view = await svc.courseProgress('c1', stu);
-    expect(view?.positions).toEqual({
-      a1: { vid_1: { seconds: 612, furthest: 700, duration: 1475 } },
-    });
-  });
-});
-
 describe('file URLs', () => {
   it('adds the signed photo URL to each directory entry', async () => {
     const svc = new MemberReportServiceImpl({
@@ -418,7 +180,6 @@ describe('file URLs', () => {
         }),
       }),
       content: fakeContentService({ findCommunity: async () => ({ id: 'cmy_1' }) as never }),
-      progress: fakeProgress([]),
       fileUrls,
       people,
       access: {
@@ -455,7 +216,6 @@ describe('file URLs', () => {
     const svc = new MemberReportServiceImpl({
       repo: fakeEntitlementReader({ directory }),
       content: fakeContentService({ findCommunity: async () => ({ id: 'cmy_1' }) as never }),
-      progress: fakeProgress([]),
       fileUrls,
       people,
       access: { ...deps.access, isCommunityMember: async () => true },
@@ -512,7 +272,6 @@ describe('file URLs', () => {
     const svc = new MemberReportServiceImpl({
       repo: fakeEntitlementReader(),
       content: fakeContentService(),
-      progress: fakeProgress([]),
       ...deps,
       notifications: { ...deps.notifications, list },
       titles: {
@@ -587,7 +346,6 @@ describe('file URLs', () => {
     const svc = new MemberReportServiceImpl({
       repo: fakeEntitlementReader(),
       content: fakeContentService(),
-      progress: fakeProgress([]),
       ...deps,
       notifications: { ...deps.notifications, get },
       titles: {
@@ -626,7 +384,6 @@ describe('file URLs', () => {
     const svc = new MemberReportServiceImpl({
       repo: fakeEntitlementReader(),
       content: fakeContentService(),
-      progress: fakeProgress([]),
       ...deps,
       access: { ...deps.access, openCommunityIds },
       notifications: { ...deps.notifications, unreadCounts },
@@ -645,61 +402,11 @@ describe('file URLs', () => {
   });
 });
 
-describe('read permissions open content without a grant', () => {
-  const james = actorWith({
-    id: 'ou_james',
-    orgId: 'o1',
-    content: { c1: ['courses:read'], cmy_1: ['communities:read'] },
-  });
-  const draftCourse = { ...course('c1', 'draft'), thumbnailAssetId: 'ast_cover' };
-  const build = () =>
-    new MemberReportServiceImpl({
-      repo: fakeRepo(),
-      content: fakeContentService({
-        findCourse: async (id) => (id === 'c1' || id === 'c2' ? { ...draftCourse, id } : null),
-        listCourseActivities: async () => progressActivities,
-        findCommunity: async (id) =>
-          ({ id, status: 'draft', thumbnailAssetId: 'ast_cmy' }) as never,
-      }),
-      progress: fakeProgress([]),
-      ...deps,
-    });
-
-  it('opens the progress of an unpublished course with courses:read on it', async () => {
-    const svc = build();
-    expect(await svc.courseProgress('c1', james)).toMatchObject({ percent: 0 });
-    await expect(svc.courseProgress('c2', james)).rejects.toThrow(NotFoundError);
-    await expect(svc.courseProgress('c1', stu)).rejects.toThrow(NotFoundError);
-  });
-});
-
 describe('a learner with a grant', () => {
-  it('opens their progress in a course, with every content read passing the system actor', async () => {
-    const seen: Actor[] = [];
-    const record = <T>(actor: Actor, value: T) => {
-      seen.push(actor);
-      return value;
-    };
-    const svc = new MemberReportServiceImpl({
-      repo: fakeRepo(),
-      content: fakeContentService({
-        findCourse: async (id, actor) => record(actor, id === 'c1' ? course('c1') : null),
-        listCourseActivities: async (_id, actor) => record(actor, progressActivities),
-      }),
-      progress: fakeProgress([]),
-      ...deps,
-      access: grantedAccess([{ orgId: 'o1', contentId: 'c1' }]),
-    });
-    expect(await svc.courseProgress('c1', stu)).toMatchObject({ percent: 0 });
-    expect(seen.length).toBeGreaterThan(0);
-    expect(seen.every((actor) => actor === SYSTEM)).toBe(true);
-  });
-
   it('refuses the directory of a community to someone who is not a member', async () => {
     const svc = new MemberReportServiceImpl({
       repo: fakeRepo(),
       content: fakeContentService({ findCommunity: async () => ({ id: 'cmy_1' }) as never }),
-      progress: fakeProgress([]),
       ...deps,
     });
     await expect(svc.directory('cmy_1', { page: 1, pageSize: 20 }, stu)).rejects.toThrow(
@@ -720,7 +427,6 @@ describe('directory and viewer', () => {
     const svc = new MemberReportServiceImpl({
       repo: { ...fakeRepo(), directory },
       content: fakeContentService({ findCommunity: async () => ({ id: 'cmy_1' }) as never }),
-      progress: fakeProgress([]),
       ...deps,
       access: { ...deps.access, isCommunityMember: async () => true },
       people: {
@@ -761,7 +467,6 @@ describe('directory and viewer', () => {
     const svc = new MemberReportServiceImpl({
       repo: fakeRepo(),
       content: fakeContentService(),
-      progress: fakeProgress([]),
       ...deps,
     });
     const james = actorWith({ id: 'ou_james', orgId: 'o1', content: { c1: ['courses:write'] } });

@@ -15,7 +15,8 @@ import { holdsActiveGrant } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { toDate } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
-import { activityIsPublished, opensByGrant, percentOf, seesItem, sortOf } from "./catalog.js";
+import { opensByGrant, seesItem, sortOf } from "./catalog.js";
+import { courseProgressOf } from "../progress/sql.js";
 import { CONTENT_SETTINGS, imageUrl, type ContentQueryPorts } from "./reach.js";
 
 type CourseRecord = Counted & {
@@ -137,12 +138,12 @@ async function readCourses(
       c.thumbnail_asset_id, c.created_at, c.updated_at,
       stored.value as settings,
       cover.key as thumbnail_key,
-      lessons.total as lesson_count,
+      mine.total_activities as lesson_count,
       ${holdsActiveGrant(sql`${scope.orgId}`, viewer, sql`c.id`)} as granted,
-      mine.completed as completed_lessons,
-      mine.started as started_lessons,
-      ${percentOf(sql`mine.completed`, sql`lessons.total`)} as percent,
-      finished.completed_at
+      mine.completed_activities as completed_lessons,
+      mine.started_activities as started_lessons,
+      mine.progress as percent,
+      mine.completed_at
     from (select count(*)::int as total from matched) counted
     left join paged on true
     left join matched c on c.id = paged.id
@@ -152,27 +153,7 @@ async function readCourses(
       and stored.scope_id = c.id
     left join assets cover
       on cover.org_id = c.org_id and cover.id = c.thumbnail_asset_id and cover.status = 'ready'
-    left join lateral (
-      select count(*)::int as total
-      from activities a
-      where a.org_id = c.org_id and a.course_id = c.id and ${activityIsPublished(sql`a`)}
-    ) lessons on true
-    left join lateral (
-      select (count(*) filter (where pr.completed_at is not null))::int as completed,
-        (count(*) filter (where pr.completed_at is null))::int as started
-      from progress_records pr
-      join activities a on a.org_id = pr.org_id and a.id = pr.target_id
-      where pr.org_id = c.org_id
-        and pr.org_user_id = ${viewer}
-        and pr.target_type = 'activity'
-        and a.course_id = c.id
-        and ${activityIsPublished(sql`a`)}
-    ) mine on true
-    left join progress_records finished
-      on finished.org_id = c.org_id
-      and finished.org_user_id = ${viewer}
-      and finished.target_type = 'course'
-      and finished.target_id = c.id
+    left join lateral ${courseProgressOf(sql`c.org_id`, viewer, sql`c.id`)} mine on true
     order by paged.ordinal
   `);
   const page = toPage(result.rows, request, (row) => row);
