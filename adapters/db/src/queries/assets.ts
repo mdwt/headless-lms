@@ -18,6 +18,7 @@ export interface AssetsQueryPorts {
 }
 
 type AssetRecord = Counted & {
+  item_open: boolean;
   org_id: string;
   id: string;
   key: string;
@@ -35,26 +36,43 @@ type AssetRecord = Counted & {
   updated_at: Date | string;
 };
 
-function visibleTo(scope: AssetScope): SQL {
-  if (scope.reach === "all") {
-    return sql`true`;
-  }
-  const own = sql`(a.source = 'member' and a.uploaded_by = ${scope.viewerId})`;
-  const writable = scope.reach
+function writableItem(reach: Exclude<AssetScope["reach"], "all">): SQL | null {
+  const writable = reach
     .filter((held) => held.everywhere || held.contentIds.length > 0)
     .map((held) =>
       held.everywhere
         ? sql`ci.type = ${held.type}`
         : sql`(ci.type = ${held.type} and ci.id = any(${textArray(held.contentIds)}))`,
     );
-  if (writable.length === 0) {
+  return writable.length === 0 ? null : sql`(${sql.join(writable, sql` or `)})`;
+}
+
+function visibleTo(scope: AssetScope): SQL {
+  if (scope.reach === "all") {
+    return sql`true`;
+  }
+  const own = sql`(a.source = 'member' and a.uploaded_by = ${scope.viewerId})`;
+  const writable = writableItem(scope.reach);
+  if (!writable) {
     return own;
   }
-  return sql`(${own} or exists (
+  return sql`(${own} or (a.source = 'library' and exists (
     select 1 from content_items ci
-    where ci.org_id = a.org_id and ci.id = a.content_id
-      and (${sql.join(writable, sql` or `)})
-  ))`;
+    where ci.org_id = a.org_id and ci.id = a.content_id and ${writable}
+  )))`;
+}
+
+function itemOpenTo(scope: AssetScope, contentId: string | undefined): SQL {
+  if (scope.reach === "all" || contentId === undefined) {
+    return sql`true`;
+  }
+  const writable = writableItem(scope.reach);
+  return writable
+    ? sql`exists (
+        select 1 from content_items ci
+        where ci.org_id = ${scope.orgId} and ci.id = ${contentId} and ${writable}
+      )`
+    : sql`false`;
 }
 
 function orderOf(sort: AssetSort | undefined): SQL {
@@ -77,7 +95,7 @@ export class DrizzleAssetsQueries implements AssetsQueries {
     private readonly ports: AssetsQueryPorts,
   ) {}
 
-  listAssets(query: AssetsQuery, scope: AssetScope): Promise<Page<AssetListItem>> {
+  async listAssets(query: AssetsQuery, scope: AssetScope): Promise<Page<AssetListItem>> {
     const conditions = [sql`a.source = ${query.source ?? "library"}`];
     if (query.kind) {
       conditions.push(sql`a.kind = ${query.kind}`);
@@ -89,15 +107,28 @@ export class DrizzleAssetsQueries implements AssetsQueries {
     if (search) {
       conditions.push(contains(sql`a.filename`, search));
     }
-    return this.readAssets(scope, conditions, orderOf(query.sort), query);
+    const page = await this.readAssets(
+      scope,
+      conditions,
+      orderOf(query.sort),
+      query,
+      itemOpenTo(scope, query.contentId),
+    );
+    if (!page.itemOpen) {
+      throw new NotFoundError("Content", query.contentId ?? "");
+    }
+    return page.assets;
   }
 
   async getAsset(id: string, scope: AssetScope): Promise<AssetDetail> {
-    const found = await this.readAssets(scope, [sql`a.id = ${id}`], orderOf(undefined), {
-      page: 1,
-      pageSize: 1,
-    });
-    const [asset] = found.rows;
+    const found = await this.readAssets(
+      scope,
+      [sql`a.id = ${id}`],
+      orderOf(undefined),
+      { page: 1, pageSize: 1 },
+      sql`true`,
+    );
+    const [asset] = found.assets.rows;
     if (!asset) {
       throw new NotFoundError("Asset", id);
     }
@@ -109,7 +140,8 @@ export class DrizzleAssetsQueries implements AssetsQueries {
     conditions: SQL[],
     order: SQL,
     request: PageRequest,
-  ): Promise<Page<AssetListItem>> {
+    itemOpen: SQL,
+  ): Promise<{ assets: Page<AssetListItem>; itemOpen: boolean }> {
     const result = await this.db.execute<AssetRecord>(sql`
       with matched as (
         select a.* from assets a
@@ -123,7 +155,7 @@ export class DrizzleAssetsQueries implements AssetsQueries {
         order by ordinal
         ${pageBounds(request)}
       )
-      select counted.total, paged.ordinal as position,
+      select counted.total, ${itemOpen} as item_open, paged.ordinal as position,
         paged.org_id, paged.id, paged.key, paged.kind, paged.source, paged.filename,
         paged.content_type, paged.size, paged.status, paged.uploaded_by, paged.content_id,
         paged.created_at, paged.updated_at,
@@ -153,6 +185,6 @@ export class DrizzleAssetsQueries implements AssetsQueries {
         updatedAt: toDate(row.updated_at),
       })),
     );
-    return { ...page, rows };
+    return { assets: { ...page, rows }, itemOpen: result.rows[0]?.item_open ?? true };
   }
 }

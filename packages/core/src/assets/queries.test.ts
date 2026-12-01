@@ -66,16 +66,24 @@ describe('assetsQueryAccess', () => {
       ]);
     });
 
-    it('refuses the library, member uploads and another item to a caller without media:read', () => {
+    it('refuses the library and member uploads to a caller without media:read', () => {
       const james = actorWith({ content: { crs_1: ['courses:write'] } });
 
       expect(() => assetsQueryAccess.listAssets(james, page)).toThrow(ForbiddenError);
       expect(() =>
         assetsQueryAccess.listAssets(james, { ...page, contentId: 'crs_1', source: 'member' }),
       ).toThrow(ForbiddenError);
-      expect(() => assetsQueryAccess.listAssets(james, { ...page, contentId: 'crs_2' })).toThrow(
-        ForbiddenError,
-      );
+    });
+
+    it('leaves another item to the statement, which answers 404 for it as for an item of another type', () => {
+      const james = actorWith({ content: { crs_1: ['courses:write'] } });
+
+      expect(assetsQueryAccess.listAssets(james, { ...page, contentId: 'crs_2' }).reach).toEqual([
+        { type: 'course', everywhere: false, contentIds: ['crs_1'] },
+        { type: 'download', everywhere: false, contentIds: [] },
+        { type: 'community', everywhere: false, contentIds: [] },
+        { type: 'event', everywhere: false, contentIds: [] },
+      ]);
     });
 
     it('refuses a caller who only reads the content item', () => {
