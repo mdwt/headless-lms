@@ -92,11 +92,8 @@ import type {
 } from "./types";
 import type { PermissionDefinition } from "@/lib/permissions";
 
-function eventRange(filter: string | undefined): { from?: string; to?: string } {
-  const now = new Date().toISOString();
-  if (filter === "upcoming") return { from: now };
-  if (filter === "past") return { to: now };
-  return {};
+function eventWhen(filter: string | undefined): "upcoming" | "past" | undefined {
+  return filter === "upcoming" || filter === "past" ? filter : undefined;
 }
 
 const EXCERPT_LENGTH = 600;
@@ -167,7 +164,10 @@ function commentsQuery(params: ListParams): CommentsQuery {
 const RUN_SORTS = ["startedAt", "finishedAt", "status"] as const;
 const RUN_STATUSES = ["running", "completed", "failed"] as const;
 
-type AutomationRunsQuery = Omit<Parameters<typeof Automations.listAutomationRuns>[0], "automationId">;
+type AutomationRunsQuery = Omit<
+  Parameters<typeof Automations.listAutomationRuns>[0],
+  "automationId"
+>;
 
 function runsQuery(params: ListParams): AutomationRunsQuery {
   const sort = params.sort?.[0];
@@ -316,7 +316,7 @@ const reads = {
           status === "draft" || status === "published" || status === "canceled"
             ? status
             : undefined,
-        ...eventRange(params.filters?.startsAt?.[0]),
+        when: eventWhen(params.filters?.startsAt?.[0]),
       },
       await authHeaders(),
     );
@@ -575,7 +575,10 @@ const reads = {
     );
   },
   async listAutomationRuns(id: string, params: ListParams): Promise<AutomationRunsPage> {
-    return await Automations.listAutomationRuns({ automationId: id, ...runsQuery(params) }, await authHeaders());
+    return await Automations.listAutomationRuns(
+      { automationId: id, ...runsQuery(params) },
+      await authHeaders(),
+    );
   },
   async listWebhooks(params: ListParams): Promise<Paginated<Webhook>> {
     return await Automations.listWebhooks(

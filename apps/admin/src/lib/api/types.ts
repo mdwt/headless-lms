@@ -13,7 +13,6 @@ import type {
   GetCourseResponse,
   ListCommentsResponse,
   GetBundleResponse,
-  GetCommunityAnalyticsResponse,
   GetCommunityNotificationCategoriesResponse,
   GetCommunityResponse,
   GetDownloadResponse,
@@ -208,7 +207,6 @@ export type Community = GetCommunityResponse;
 export type CommunityStatus = Community["status"];
 export type DmSettings = Community["settings"]["dm"];
 export type DigestSchedule = NonNullable<Community["settings"]["digest"]>;
-export type CommunityAnalytics = GetCommunityAnalyticsResponse;
 export type CommunityMember = ListCommunityMembersResponse["rows"][number];
 
 export type Space = ListSpacesResponse[number];

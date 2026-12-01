@@ -58,7 +58,11 @@ function AddAttendeeDialog({
     const person = people.optionFor(values.orgUserId);
     startTransition(async () => {
       try {
-        await addEventAttendeeAction(eventId, values.orgUserId);
+        const refusal = await addEventAttendeeAction(eventId, values.orgUserId);
+        if (refusal) {
+          toast.error("Couldn't add attendee", { description: refusal.refused });
+          return;
+        }
         toast.success(`${person?.label ?? "They"} added`);
         onOpenChange(false);
       } catch (e) {

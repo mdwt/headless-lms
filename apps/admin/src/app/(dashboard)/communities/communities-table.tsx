@@ -131,7 +131,9 @@ function CommunitiesTableInner({
         emptyDescription={
           canCreate
             ? "Create a community, then add the spaces members post in."
-            : "There are no communities yet."
+            : permissions.anywhere("communities:read")
+              ? "There are no communities yet."
+              : "You moderate a community while you're a member of it. Once you have access, it shows up here."
         }
         emptyAction={
           canCreate ? (

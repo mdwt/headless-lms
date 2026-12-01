@@ -5,7 +5,10 @@
 import { revalidatePath } from "next/cache";
 import { Content, Entitlements, People } from "@headless-lms/sdk";
 
+import { refusable, type Refusal } from "@/lib/api/refusal";
 import { authHeaders } from "@/lib/api/server-call";
+import { getPermissions } from "@/lib/auth/server-permissions";
+import { CONTENT_READS } from "@/lib/permissions";
 import { personLines } from "@/lib/format";
 import { MEMBER_ROLE_KEY } from "@/lib/org-roles";
 import type { ContentType, EntitlementRecord } from "@/lib/api/types";
@@ -44,25 +47,29 @@ export async function searchStudentsAction(
 }
 
 export async function searchGrantTargetsAction(search: string): Promise<PickerTarget[]> {
-  const headers = await authHeaders();
+  const [headers, permissions] = await Promise.all([authHeaders(), getPermissions()]);
   const [content, bundles] = await Promise.all([
-    Content.listContent(
-      { page: 1, pageSize: PICKER_SIZE, sort: "title", search: search || undefined },
-      headers,
-    ),
-    Content.listBundles(
-      { page: 1, pageSize: PICKER_SIZE, sort: "name", search: search || undefined },
-      headers,
-    ),
+    permissions.anywhereAny(CONTENT_READS)
+      ? Content.listContent(
+          { page: 1, pageSize: PICKER_SIZE, sort: "title", search: search || undefined },
+          headers,
+        )
+      : null,
+    permissions.anywhere("bundles:read")
+      ? Content.listBundles(
+          { page: 1, pageSize: PICKER_SIZE, sort: "name", search: search || undefined },
+          headers,
+        )
+      : null,
   ]);
   return [
-    ...bundles.rows.map((b) => ({
+    ...(bundles?.rows ?? []).map((b) => ({
       id: b.id,
       title: b.name,
       type: "bundle" as const,
       itemTitles: b.items.map((item) => item.title),
     })),
-    ...content.rows.map((c) => ({ id: c.id, title: c.title, type: c.type })),
+    ...(content?.rows ?? []).map((c) => ({ id: c.id, title: c.title, type: c.type })),
   ];
 }
 
@@ -76,11 +83,15 @@ export interface GrantEntitlementInput {
 
 export async function grantEntitlementAction(
   input: GrantEntitlementInput,
-): Promise<EntitlementRecord> {
-  const entitlement = await Entitlements.grantEntitlement(input, await authHeaders());
-  revalidatePath("/entitlements");
-  revalidatePath(`/students/${input.orgUserId}`);
-  return entitlement;
+): Promise<Refusal | null> {
+  const refusal = await refusable(async () => {
+    await Entitlements.grantEntitlement(input, await authHeaders());
+  });
+  if (!refusal) {
+    revalidatePath("/entitlements");
+    revalidatePath(`/students/${input.orgUserId}`);
+  }
+  return refusal;
 }
 
 export interface RevokeEntitlementInput {

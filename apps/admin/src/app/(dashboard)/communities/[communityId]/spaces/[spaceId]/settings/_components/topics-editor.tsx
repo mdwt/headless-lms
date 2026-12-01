@@ -31,13 +31,7 @@ function problemOf(drafts: Draft[]): string | null {
   return null;
 }
 
-export function TopicsEditor({
-  spaceId,
-  topics,
-}: {
-  spaceId: string;
-  topics: SpaceTopic[];
-}) {
+export function TopicsEditor({ spaceId, topics }: { spaceId: string; topics: SpaceTopic[] }) {
   const [drafts, setDrafts] = useState(() => draftsOf(topics));
   const [server, setServer] = useState(topics);
   const [isPending, startTransition] = useTransition();

@@ -6,11 +6,15 @@ import { revalidatePath } from "next/cache";
 import { Content } from "@headless-lms/sdk";
 
 import { authHeaders } from "@/lib/api/server-call";
+import { getPermissions } from "@/lib/auth/server-permissions";
+import { CONTENT_READS } from "@/lib/permissions";
 import type { Bundle } from "@/lib/api/types";
 
 export async function searchBundleContentAction(
   search: string,
 ): Promise<{ id: string; title: string; type: "course" | "download" | "community" | "event" }[]> {
+  const permissions = await getPermissions();
+  if (!permissions.anywhereAny(CONTENT_READS)) return [];
   const page = await Content.listContent(
     { page: 1, pageSize: 20, sort: "title", search: search || undefined },
     await authHeaders(),

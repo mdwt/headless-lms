@@ -19,13 +19,7 @@ const RULES: { key: keyof SpaceSettings; label: string; hint: string }[] = [
   { key: "reactions", label: "Reactions", hint: "Let members react to posts." },
 ];
 
-export function PostRules({
-  spaceId,
-  settings,
-}: {
-  spaceId: string;
-  settings: SpaceSettings;
-}) {
+export function PostRules({ spaceId, settings }: { spaceId: string; settings: SpaceSettings }) {
   const [value, setValue] = useState(settings);
   const [isPending, startTransition] = useTransition();
 

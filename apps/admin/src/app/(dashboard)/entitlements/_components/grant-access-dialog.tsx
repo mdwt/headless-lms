@@ -109,7 +109,11 @@ export function GrantAccessDialog({
     };
     startTransition(async () => {
       try {
-        await grantEntitlementAction(input);
+        const refusal = await grantEntitlementAction(input);
+        if (refusal) {
+          toast.error("Couldn't grant access", { description: refusal.refused });
+          return;
+        }
         toast.success("Access granted");
         onOpenChange(false);
       } catch (err) {

@@ -25,7 +25,10 @@ export async function updateAutomationAction(
   id: string,
   patch: Partial<SaveAutomationInput> & { enabled?: boolean },
 ): Promise<Automation> {
-  const automation = await Automations.updateAutomation({ automationId: id, ...patch }, await authHeaders());
+  const automation = await Automations.updateAutomation(
+    { automationId: id, ...patch },
+    await authHeaders(),
+  );
   revalidatePath("/automations/workflows");
   revalidatePath(`/automations/workflows/${id}`);
   return automation;

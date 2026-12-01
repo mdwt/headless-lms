@@ -28,7 +28,7 @@ export function CommunityHeader({
   stats,
 }: {
   community: Community;
-  stats: { spaceCount: number; memberCount: number | null };
+  stats: { spaceCount: number; memberCount: number };
 }) {
   const { id, title } = community;
   const permissions = usePermissions();
@@ -82,14 +82,10 @@ export function CommunityHeader({
             <span className="tabular-nums">
               {formatNumber(stats.spaceCount)} {stats.spaceCount === 1 ? "space" : "spaces"}
             </span>
-            {stats.memberCount !== null ? (
-              <>
-                <Dot />
-                <span className="tabular-nums">
-                  {formatNumber(stats.memberCount)} {stats.memberCount === 1 ? "member" : "members"}
-                </span>
-              </>
-            ) : null}
+            <Dot />
+            <span className="tabular-nums">
+              {formatNumber(stats.memberCount)} {stats.memberCount === 1 ? "member" : "members"}
+            </span>
             <Dot />
             <span>Updated {relativeTime(community.updatedAt)}</span>
           </div>

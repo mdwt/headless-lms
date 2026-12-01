@@ -101,12 +101,16 @@ export function StudentDetailView({
   const onReinstate = (e: Entitlement) =>
     startAccessUpdate(async () => {
       try {
-        await grantEntitlementAction({
+        const refusal = await grantEntitlementAction({
           orgUserId: e.orgUserId,
           contentId: e.contentId,
           bundleId: e.bundleId,
           expiresAt: e.expiresAt,
         });
+        if (refusal) {
+          toast.error("Couldn't update access", { description: refusal.refused });
+          return;
+        }
         toast.success("Access reinstated");
         router.refresh();
       } catch (err) {

@@ -44,7 +44,12 @@ export function ThumbnailField({
     setPreview(next);
     setBusy("save");
     try {
-      await setCourseThumbnailAction(courseId, next?.id ?? null);
+      const refusal = await setCourseThumbnailAction(courseId, next?.id ?? null);
+      if (refusal) {
+        setPreview(rollback);
+        toast.error("Could not save", { description: refusal.refused });
+        return;
+      }
       toast.success(next ? "Thumbnail updated" : "Thumbnail removed");
     } catch (err) {
       setPreview(rollback);

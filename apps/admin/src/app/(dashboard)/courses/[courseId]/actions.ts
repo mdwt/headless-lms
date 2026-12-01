@@ -8,12 +8,7 @@ import { Content, type JsonValueInput } from "@headless-lms/sdk";
 import editorModule from "@/editor.config";
 import { refusable, type Refusal } from "@/lib/api/refusal";
 import { authHeaders } from "@/lib/api/server-call";
-import type {
-  ActivitySettings,
-  Course,
-  CourseSettings,
-  ModuleTree,
-} from "@/lib/api/types";
+import type { ActivitySettings, Course, CourseSettings, ModuleTree } from "@/lib/api/types";
 
 import { activityAssetIds } from "./_lib/activity-asset-ids";
 import { saveRefusal, type SaveRefusal } from "./_lib/save-refusal";

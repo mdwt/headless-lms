@@ -3,26 +3,13 @@ import { requirePermission } from "@/lib/auth/server-permissions";
 import { parseListParams } from "@/lib/table/parse-list-params";
 
 import { CommunitiesTable } from "./communities-table";
-import { ModeratedCommunities } from "./_components/moderated-communities";
 
 export default async function CommunitiesPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { permissions } = await requirePermission(["communities:read", "communities:moderate"]);
-
-  if (!permissions.anywhere("communities:read")) {
-    const { rows } = await serverApi.listCommunities({
-      page: 1,
-      pageSize: 100,
-      sort: [{ id: "title", desc: false }],
-    });
-    const communities = rows
-      .filter((c) => c.member)
-      .map((c) => ({ id: c.id, title: c.title, spaceCount: c.spaceCount }));
-    return <ModeratedCommunities communities={communities} />;
-  }
+  await requirePermission(["communities:read", "communities:moderate"]);
 
   const params = parseListParams(await searchParams, {
     pageSize: 20,

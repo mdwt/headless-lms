@@ -363,7 +363,6 @@ describe.skipIf(!url)("community and space queries on Postgres", () => {
         updatedAt: new Date("2026-01-01T09:00:00Z"),
         memberCount: 3,
         spaceCount: 3,
-        member: true,
       });
       expect(page.rows[1]).toMatchObject({
         status: "draft",
@@ -371,7 +370,6 @@ describe.skipIf(!url)("community and space queries on Postgres", () => {
         settings: { dm: dmSettingsDefaults, digest: null },
         memberCount: 0,
         spaceCount: 1,
-        member: true,
       });
     });
 
@@ -379,7 +377,6 @@ describe.skipIf(!url)("community and space queries on Postgres", () => {
       for (const viewer of [people.james, people.liam]) {
         const page = await list(member(viewer));
         expect(titles(page.rows)).toEqual(["Spring cohort"]);
-        expect(page.rows[0]?.member).toBe(true);
         expect(page.total).toBe(1);
       }
       expect((await list(member(people.noah))).rows).toEqual([]);
@@ -389,7 +386,7 @@ describe.skipIf(!url)("community and space queries on Postgres", () => {
       const granted = await list(moderator(people.emma));
       const ungranted = await list(moderator(people.oliver));
 
-      expect(granted.rows.map((row) => [row.title, row.member])).toEqual([["Spring cohort", true]]);
+      expect(titles(granted.rows)).toEqual(["Spring cohort"]);
       expect(ungranted).toMatchObject({ rows: [], total: 0 });
     });
 
@@ -439,7 +436,6 @@ describe.skipIf(!url)("community and space queries on Postgres", () => {
         id: communities.cohort,
         memberCount: 3,
         spaceCount: 3,
-        member: true,
       });
       await expect(
         queries.getCommunity(communities.cohort, moderator(people.oliver)),

@@ -5,7 +5,6 @@ import { ArrowLeft, Download as DownloadIcon } from "lucide-react";
 import { requireAuth } from "@/lib/auth/server-session";
 import { memberApi } from "@/lib/api/server";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 export default async function DownloadDetailPage({
   params,
@@ -47,18 +46,15 @@ export default async function DownloadDetailPage({
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-card border border-line bg-surface">
-        {assets.map((asset, i) => (
+      <div className="flex flex-col border-t border-line-divider">
+        {assets.map((asset) => (
           <div
             key={asset.assetId}
-            className={cn(
-              "flex items-center justify-between gap-4 px-5 py-4",
-              i > 0 && "border-t border-line-divider",
-            )}
+            className="flex items-center justify-between gap-4 border-b border-line-divider py-4"
           >
             <div className="min-w-0">
               <div className="truncate text-[14.5px] font-medium">
-                {asset.displayName ?? `File ${i + 1}`}
+                {asset.displayName ?? asset.filename}
               </div>
             </div>
             <Button asChild variant="brand" size="pillSm" className="shrink-0">

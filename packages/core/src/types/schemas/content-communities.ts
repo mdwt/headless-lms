@@ -29,11 +29,6 @@ export const communityListItemSchema = communitySchema
         'The members of the community, as `listCommunityMembers` counts them: the people an active grant opens the published community to, directly or through a bundle, and the people who hold `communities:read` on it',
       ),
     spaceCount: z.number().int().min(0).describe('How many spaces the community has'),
-    member: z
-      .boolean()
-      .describe(
-        'Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. Only members see a community, so a returned community has it true',
-      ),
   })
   .strict();
 export type CommunityListItem = z.output<typeof communityListItemSchema>;

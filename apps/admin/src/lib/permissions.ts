@@ -64,3 +64,10 @@ export function groupPermissions<T extends { key: Permission }>(
     items: list,
   }));
 }
+
+export const CONTENT_READS: Permission[] = [
+  "courses:read",
+  "downloads:read",
+  "communities:read",
+  "events:read",
+];

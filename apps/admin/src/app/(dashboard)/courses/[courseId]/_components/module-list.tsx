@@ -230,12 +230,7 @@ function SortableModule({
             <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
               <div className="flex flex-col gap-0.5">
                 {items.map((item) => (
-                  <ItemRow
-                    key={item.id}
-                    item={item}
-                    courseId={courseId}
-                    canEdit={canEdit}
-                  />
+                  <ItemRow key={item.id} item={item} courseId={courseId} canEdit={canEdit} />
                 ))}
               </div>
             </SortableContext>

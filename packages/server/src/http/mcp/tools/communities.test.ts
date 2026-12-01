@@ -19,7 +19,6 @@ const COMMUNITY = {
   updatedAt: AT,
   memberCount: 0,
   spaceCount: 1,
-  member: true,
 };
 const SPACE = {
   orgId: 'org_1',

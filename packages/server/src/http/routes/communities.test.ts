@@ -34,7 +34,6 @@ const COMMUNITY: CommunityDetail = {
   updatedAt: AT,
   memberCount: 3,
   spaceCount: 1,
-  member: true,
 };
 const SPACE: SpaceListItem = {
   orgId: ORG.id,
@@ -167,7 +166,7 @@ describe('community routes', () => {
       { page: 2, pageSize: 5, search: 'cohort', status: 'published', sort: '-updatedAt' },
       JAMES,
     );
-    expect(res.json().rows[0]).toMatchObject({ id: 'cmy_1', memberCount: 3, member: true });
+    expect(res.json().rows[0]).toMatchObject({ id: 'cmy_1', memberCount: 3 });
   });
 
   it('refuses a sort key or a status the list does not have', async () => {

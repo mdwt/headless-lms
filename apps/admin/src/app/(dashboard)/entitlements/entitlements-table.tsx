@@ -61,12 +61,16 @@ function EntitlementsTableInner({
       startTransition(async () => {
         applyOptimistic({ id: e.id, status: "active" });
         try {
-          await grantEntitlementAction({
+          const refusal = await grantEntitlementAction({
             orgUserId: e.orgUserId,
             contentId: e.contentId,
             bundleId: e.bundleId,
             expiresAt: e.expiresAt,
           });
+          if (refusal) {
+            toast.error("Couldn't update access", { description: refusal.refused });
+            return;
+          }
           toast.success("Access reinstated");
         } catch (err) {
           toast.error("Couldn't update access", { description: (err as Error).message });

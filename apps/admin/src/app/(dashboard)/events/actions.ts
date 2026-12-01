@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Entitlements, Events } from "@headless-lms/sdk";
 
+import { refusable, type Refusal } from "@/lib/api/refusal";
 import { authHeaders } from "@/lib/api/server-call";
 import type {
   EventFile,
@@ -77,12 +78,18 @@ export async function deleteEventAndRedirectAction(eventId: string): Promise<voi
   redirect("/events");
 }
 
-export async function addEventAttendeeAction(eventId: string, orgUserId: string): Promise<void> {
-  await Entitlements.grantEntitlement(
-    { orgUserId, contentId: eventId, expiresAt: null },
-    await authHeaders(),
-  );
-  revalidateEvent();
+export async function addEventAttendeeAction(
+  eventId: string,
+  orgUserId: string,
+): Promise<Refusal | null> {
+  const refusal = await refusable(async () => {
+    await Entitlements.grantEntitlement(
+      { orgUserId, contentId: eventId, expiresAt: null },
+      await authHeaders(),
+    );
+  });
+  if (!refusal) revalidateEvent();
+  return refusal;
 }
 
 export async function removeEventAttendeeAction(eventId: string, orgUserId: string): Promise<void> {

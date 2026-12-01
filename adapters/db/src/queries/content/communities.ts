@@ -34,7 +34,6 @@ type CommunityRecord = Counted & {
   updated_at: Date | string;
   member_count: number;
   space_count: number;
-  member: boolean;
 };
 
 interface CommunitiesFilter extends Omit<CommunitiesQuery, "page" | "pageSize"> {
@@ -116,8 +115,7 @@ async function readCommunities(
       thumb.key as thumbnail_key,
       m.dm, m.digest, m.created_at, m.updated_at,
       coalesce(members.total, 0) as member_count,
-      coalesce(held.total, 0) as space_count,
-      coalesce(m.member, false) as member
+      coalesce(held.total, 0) as space_count
     from (select count(*)::int as total from matched) counted
     left join paged on true
     left join matched m on m.id = paged.id
@@ -170,7 +168,6 @@ async function toListItem(
     updatedAt: toDate(row.updated_at),
     memberCount: row.member_count,
     spaceCount: row.space_count,
-    member: row.member,
   };
 }
 
