@@ -81,7 +81,11 @@ export function registerOpenApi(app: FastifyInstance, config: ServerConfig): voi
           name: 'Communities',
           description: 'Communities, their spaces, topics, and direct-message settings',
         },
-        { name: 'Posts', description: 'Posts in a space, reactions, and the moderation queue' },
+        {
+          name: 'Posts',
+          description:
+            "Posts in a community's spaces: writing, reactions, bookmarks, flags and moderation",
+        },
         { name: 'Chats', description: 'Direct and group chats inside one community' },
         { name: 'Profile', description: 'The signed-in member profile' },
         {

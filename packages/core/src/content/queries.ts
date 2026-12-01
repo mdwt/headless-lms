@@ -1,6 +1,6 @@
-import type { Actor, EffectivePermissions } from '../shared/actor.js';
+import type { Actor } from '../shared/actor.js';
 import { ForbiddenError } from '../shared/errors.js';
-import type { QueryAccess, QueryScope } from '../shared/queries.js';
+import type { PermissionReach, QueryAccess, QueryScope } from '../shared/queries.js';
 import type {
   ActivityDetail,
   ActivityListItem,
@@ -29,7 +29,7 @@ import type {
   SpaceListItem,
 } from '../types/index.js';
 
-export type PermissionReach = ReturnType<EffectivePermissions['where']>;
+export type { PermissionReach };
 
 export interface ReadScope extends QueryScope {
   reads: PermissionReach;

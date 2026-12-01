@@ -2,12 +2,6 @@ import { describe, it, expect } from "vitest";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { DrizzleDiscussionRepository } from "./discussion.js";
 
-const at = "2026-01-01T00:00:00.000Z";
-
-function chatUserRow() {
-  return ["org1", "cmy_1", "cht_1", "ou_1", at, null, null, at, at];
-}
-
 function sequencedClient(answers: unknown[][][]) {
   const statements: { text: string; params: unknown[] }[] = [];
   const client = {
@@ -22,80 +16,20 @@ function sequencedClient(answers: unknown[][][]) {
   return { statements, repo: new DrizzleDiscussionRepository(drizzle({ client: client as never })) };
 }
 
-describe("DrizzleDiscussionRepository.listForUser", () => {
-  it("reads each chat's last message through a lateral limit-1 join and pages the inbox", async () => {
-    const chatRow = ["org1", "cht_1", "cmy_1", "direct", "open", "ou_1", null, null, at, at];
-    const { repo, statements } = sequencedClient([
-      [[...chatRow, null, 2, "msg_9", "ou_2", "Latest", at, null]],
-      [[1]],
-      [chatUserRow()],
-    ]);
-    const page = await repo.listChatsForUser("org1", "cmy_1", "ou_1", { page: 1, pageSize: 20 });
-    expect(page).toMatchObject({ total: 1, page: 1, pageSize: 20 });
-    expect(page.rows).toHaveLength(1);
-    expect(page.rows[0]).toMatchObject({
-      participantIds: ["ou_1"],
-      unread: 2,
-      lastMessage: {
-        id: "msg_9",
-        orgUserId: "ou_2",
-        body: "Latest",
-        createdAt: new Date(at),
-        deletedAt: null,
-      },
-    });
-    expect(statements).toHaveLength(3);
+describe("DrizzleDiscussionRepository.latestMessageBody", () => {
+  it("reads the body of the newest message of the chat", async () => {
+    const { repo, statements } = sequencedClient([[["Latest"]]]);
+    await expect(repo.latestMessageBody("org1", "cht_1")).resolves.toBe("Latest");
+    expect(statements).toHaveLength(1);
     expect(statements[0]?.text).toMatch(
-      /left join lateral \(select "id", "org_user_id", "body", "created_at", "deleted_at" from "messages" where \("messages"\."org_id" = "chats"\."org_id" and "messages"\."chat_id" = "chats"\."id"\) order by "messages"\."created_at" desc, "messages"\."id" desc limit \$\d+\) "last_message" on true/,
+      /^select "body" from "messages" where \("messages"\."org_id" = \$\d+ and "messages"\."chat_id" = \$\d+\) order by "messages"\."created_at" desc, "messages"\."id" desc limit \$\d+$/,
     );
-    expect(statements[0]?.text).toMatch(
-      /order by "chats"."updated_at" desc, "chats"."id" desc limit \$\d+$/,
-    );
-    expect(statements[0]?.text).not.toMatch(/distinct on/);
+    expect(statements[0]?.params).toEqual(["org1", "cht_1", 1]);
   });
 
-  it("counts unread the way unreadFor does: others' standing messages after the read marker", async () => {
-    const chatRow = ["org1", "cht_1", "cmy_1", "direct", "open", "ou_1", null, null, at, at];
-    const { repo, statements } = sequencedClient([
-      [[...chatRow, null, 0, null, null, null, null, null]],
-      [[1]],
-      [],
-    ]);
-    await repo.listChatsForUser("org1", "cmy_1", "ou_1", { page: 1, pageSize: 20 });
-    const text = statements[0]!.text.replace(/\s+/g, " ");
-    expect(text).toContain("and m.org_user_id <> $");
-    expect(text).toContain("and m.deleted_at is null");
-  });
-
-  it("serves a null last message for a chat with no messages", async () => {
-    const chatRow = ["org1", "cht_1", "cmy_1", "direct", "open", "ou_1", null, null, at, at];
-    const { repo } = sequencedClient([
-      [[...chatRow, null, 0, null, null, null, null, null]],
-      [[1]],
-      [],
-    ]);
-    const page = await repo.listChatsForUser("org1", "cmy_1", "ou_1", { page: 1, pageSize: 20 });
-    expect(page.rows[0]?.lastMessage).toBeNull();
-  });
-});
-
-describe("DrizzleDiscussionRepository.listMessages", () => {
-  it("pages newest first with a count", async () => {
-    const { repo, statements } = sequencedClient([[], [[3]]]);
-    await expect(repo.listMessages("org1", "cht_1", { page: 2, pageSize: 2 })).resolves.toEqual({
-      rows: [],
-      total: 3,
-      page: 2,
-      pageSize: 2,
-    });
-    expect(statements).toHaveLength(2);
-    expect(statements[0]?.text).toMatch(
-      /from "messages" where \("messages"\."org_id" = \$\d+ and "messages"\."chat_id" = \$\d+\) order by "messages"\."created_at" desc, "messages"\."id" desc limit \$\d+ offset \$\d+$/,
-    );
-    expect(statements[0]?.params).toEqual(["org1", "cht_1", 2, 2]);
-    expect(statements[1]?.text).toMatch(
-      /^select cast\(count\(\*\) as int\) .*from "messages" where /,
-    );
+  it("answers null for a chat without messages", async () => {
+    const { repo } = sequencedClient([[]]);
+    await expect(repo.latestMessageBody("org1", "cht_1")).resolves.toBeNull();
   });
 });
 

@@ -21,7 +21,8 @@ import { holdsActiveGrant, openItems } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { personBadge, toDate } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
-import { CONTENT_SETTINGS, covers, imageUrl, type ContentQueryPorts } from "./reach.js";
+import { CONTENT_SETTINGS, imageUrl, type ContentQueryPorts } from "./reach.js";
+import { covers } from "../reach.js";
 
 const EVENT_FACES = 10;
 

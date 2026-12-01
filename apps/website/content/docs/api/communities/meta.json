@@ -8,7 +8,6 @@
     "updateCommunity",
     "deleteCommunity",
     "getCommunityAnalytics",
-    "getCommunityMessageQueue",
     "listSpaces",
     "createSpace",
     "reorderSpaces",
@@ -27,23 +26,12 @@
     "approveCommunitySpaceRequest",
     "declineCommunitySpaceRequest",
     "removeCommunitySpaceMember",
-    "getCommunitySpaceQueue",
-    "getCommunityQueue",
-    "approveCommunityPost",
-    "removeCommunityPost",
-    "restoreCommunityPost",
-    "resolveCommunityPostFlags",
-    "removeCommunityComment",
-    "restoreCommunityComment",
-    "resolveCommunityCommentFlags",
-    "resolveCommunityMessageFlags",
-    "lockCommunityChat",
-    "unlockCommunityChat",
     "getMemberCommunityDirectory",
     "requestSpaceMembership",
     "acceptSpaceInvite",
     "refuseSpaceInvite",
     "leaveSpace",
-    "setSpaceSubscription"
+    "setSpaceSubscription",
+    "listFlags"
   ]
 }

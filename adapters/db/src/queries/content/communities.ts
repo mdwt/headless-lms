@@ -16,7 +16,8 @@ import { communityMemberWith, openItems } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { toDate } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
-import { CONTENT_SETTINGS, imageUrl, standingOfViewer, type ContentQueryPorts } from "./reach.js";
+import { CONTENT_SETTINGS, imageUrl, type ContentQueryPorts } from "./reach.js";
+import { standingOf } from "../reach.js";
 
 type CommunityRecord = Counted & {
   org_id: string;
@@ -85,7 +86,7 @@ async function readCommunities(
 ): Promise<Page<CommunityListItem>> {
   const orgId = scope.orgId;
   const org = sql`${orgId}`;
-  const standing = standingOfViewer(scope);
+  const standing = standingOf(scope);
   const result = await db.execute<CommunityRecord>(sql`
     with seen as (
       select c.org_id, c.id, c.title, c.slug, c.description, c.status, c.thumbnail_asset_id,

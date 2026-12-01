@@ -9,45 +9,37 @@ import {
 import type { Logger, PubSub } from '../shared/ports.js';
 import { noopLogger } from '../shared/logger.js';
 import type { DmSettings } from '../content/index.js';
-import type { AssetFiles, FileUrls, MemberImageReader } from '../assets/index.js';
+import type { MemberImageReader } from '../assets/index.js';
 import type {
   Chat,
+  ChatDetail,
   ChatLiveEvent,
-  ChatUnreadSummary,
   ChatUser,
-  LiveMessage,
   Message,
+  MessageDetail,
   MessageFlag,
   MessageFlagResolution,
-  MessageView,
-  Page,
   ReactionCounts,
   ReactionEmoji,
 } from '../types/index.js';
 import type { Actor } from '../shared/actor.js';
 import type { NewDiscussionEvent } from './events.js';
 import { discussionEvents } from './events.js';
-import { authorName, authorView, authorsById } from './authors.js';
-import { activeSubscription } from './subscriptions.js';
-import { keepAllowed, mentionTokens, mentionViews } from './mentions.js';
-import { isTeam, teamBadge } from './rules.js';
+import { authorName, authorsById } from './authors.js';
+import { keepAllowed, mentionTokens } from './mentions.js';
+import { isTeam } from './rules.js';
 import { ChatHub, TYPING, publishChange, type ChatHubOptions } from './live.js';
-import type { CommentAuthor } from './model.js';
+import type { ChatsQueries } from './queries/chats.js';
+import type { CommunityScope } from './queries/scope.js';
 import type {
   AuthorPermissionReader,
   AuthorProfileReader,
-  ChatInboxRow,
-  ChatListItem,
-  ChatListQuery,
   ChatLiveReads,
   ChatMemberStates,
   DiscussionRepository,
   ChatService,
   ChatUnread,
   DiscussionUnitOfWork,
-  LiveChat,
-  MessageQueue,
-  MessageQueueEntry,
   MessageReactions,
   SendMessageInput,
   StartDirectInput,
@@ -55,19 +47,18 @@ import type {
   CommunityAccess,
   SpaceReader,
 } from './ports.js';
-import { MODERATION_QUEUE_LIMIT } from './ports.js';
 
 const TYPING_FOR_MS = 5000;
 const TYPING_REPEAT_MS = 2000;
 
 export type ChatServiceParams = {
   repo: DiscussionRepository;
+  queries: ChatsQueries;
   access: CommunityAccess;
   content: Pick<SpaceReader, 'getDmSettings'>;
   authors: AuthorPermissionReader;
   profiles: AuthorProfileReader;
-  images: MemberImageReader & Pick<AssetFiles, 'fileLinks'>;
-  fileUrls: FileUrls;
+  images: MemberImageReader;
   uow: DiscussionUnitOfWork;
   pubsub?: PubSub;
   live?: ChatHubOptions;
@@ -85,12 +76,12 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
   /** This process's live chat hub; null without a PubSub. */
   readonly hub: ChatHub | null;
   private readonly repo: DiscussionRepository;
+  private readonly queries: ChatsQueries;
   private readonly access: CommunityAccess;
   private readonly content: Pick<SpaceReader, 'getDmSettings'>;
   private readonly authors: AuthorPermissionReader;
   private readonly profiles: AuthorProfileReader;
-  private readonly images: MemberImageReader & Pick<AssetFiles, 'fileLinks'>;
-  private readonly fileUrls: FileUrls;
+  private readonly images: MemberImageReader;
   private readonly uow: DiscussionUnitOfWork;
   private readonly pubsub: PubSub | null;
   private readonly logger: Logger;
@@ -98,12 +89,12 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
 
   constructor(params: ChatServiceParams) {
     this.repo = params.repo;
+    this.queries = params.queries;
     this.access = params.access;
     this.content = params.content;
     this.authors = params.authors;
     this.profiles = params.profiles;
     this.images = params.images;
-    this.fileUrls = params.fileUrls;
     this.uow = params.uow;
     this.pubsub = params.pubsub ?? null;
     this.logger = params.logger ?? noopLogger;
@@ -134,7 +125,12 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     };
     const saved = await this.uow.run(async ({ discussion, outbox }) => {
       await discussion.lockDirectPair(orgId, input.communityId, actor.id, input.orgUserId);
-      const existing = await discussion.findDirectChat(orgId, input.communityId, actor.id, input.orgUserId);
+      const existing = await discussion.findDirectChat(
+        orgId,
+        input.communityId,
+        actor.id,
+        input.orgUserId,
+      );
       if (existing) {
         const users = await discussion.chatParticipants(orgId, existing.id);
         const rejoin = users.some((user) => user.orgUserId === actor.id && user.leftAt !== null);
@@ -142,7 +138,16 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
           user.orgUserId === actor.id ? { ...user, leftAt: null } : user,
         );
         if (first) {
-          await this.assertMaySend(discussion, orgId, actor, existing, present, settings, first, teams);
+          await this.assertMaySend(
+            discussion,
+            orgId,
+            actor,
+            existing,
+            present,
+            settings,
+            first,
+            teams,
+          );
         }
         if (rejoin) {
           await discussion.joinChat(
@@ -368,7 +373,7 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     return saved;
   }
 
-  async send(chatId: string, input: SendMessageInput, actor: Actor): Promise<MessageView> {
+  async send(chatId: string, input: SendMessageInput, actor: Actor): Promise<Message> {
     const orgId = actor.orgId;
     const preview = await this.mustChat(this.repo, orgId, chatId);
     await this.requireActor(actor, preview.communityId);
@@ -429,10 +434,10 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
         actorId: actor.id,
       });
     }
-    return this.viewOf(actor, saved.message);
+    return saved.message;
   }
 
-  async editMessage(messageId: string, body: string, actor: Actor): Promise<MessageView> {
+  async editMessage(messageId: string, body: string, actor: Actor): Promise<Message> {
     const orgId = actor.orgId;
     const message = await this.mustMessage(this.repo, orgId, messageId);
     await this.requireWritableChat(actor, message.chatId);
@@ -443,7 +448,7 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
       throw new ConflictError('This message was deleted');
     }
     if (message.body === body) {
-      return this.viewOf(actor, message);
+      return message;
     }
     const now = new Date();
     const saved = await this.uow.run(async ({ discussion, outbox }) => {
@@ -465,10 +470,10 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
       return next;
     });
     this.logger.info('message edited', { orgId, messageId, actorId: actor.id });
-    return this.viewOf(actor, saved);
+    return saved;
   }
 
-  async deleteMessage(messageId: string, actor: Actor): Promise<MessageView> {
+  async deleteMessage(messageId: string, actor: Actor): Promise<Message> {
     const orgId = actor.orgId;
     const message = await this.mustMessage(this.repo, orgId, messageId);
     await this.requireActor(actor, message.communityId);
@@ -508,7 +513,7 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
       return next;
     });
     this.logger.info('message deleted', { orgId, messageId, actorId: actor.id });
-    return this.viewOf(actor, saved);
+    return saved;
   }
 
   async setReaction(
@@ -667,14 +672,10 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
   async resolveMessageFlags(
     messageId: string,
     resolution: Extract<MessageFlagResolution, 'dismissed'>,
-    communityId: string | null,
     actor: Actor,
   ): Promise<void> {
     const orgId = actor.orgId;
     const message = await this.mustMessage(this.repo, orgId, messageId);
-    if (communityId !== null && message.communityId !== communityId) {
-      throw new NotFoundError('Message', messageId);
-    }
     this.requireModerator(actor, message.communityId, 'resolve message flags');
     await this.requireActor(actor, message.communityId);
     await this.repo.resolveMessageFlags(orgId, messageId, {
@@ -691,64 +692,12 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     });
   }
 
-  async lock(chatId: string, communityId: string | null, actor: Actor): Promise<Chat> {
-    return this.setLock(actor, chatId, true, communityId);
+  async lock(chatId: string, actor: Actor): Promise<Chat> {
+    return this.setLock(actor, chatId, true);
   }
 
-  async unlock(chatId: string, communityId: string | null, actor: Actor): Promise<Chat> {
-    return this.setLock(actor, chatId, false, communityId);
-  }
-
-  async listChats(
-    communityId: string,
-    query: ChatListQuery,
-    actor: Actor,
-  ): Promise<Page<ChatListItem>> {
-    const orgId = actor.orgId;
-    await this.requireSettings(orgId, communityId);
-    await this.requireActor(actor, communityId);
-    const page = await this.repo.listChatsForUser(orgId, communityId, actor.id, query);
-    const items = await this.listItems(actor, communityId, page.rows);
-    this.logger.debug('chats listed', { orgId, communityId, count: items.length });
-    return { ...page, rows: items };
-  }
-
-  async chat(chatId: string, actor: Actor): Promise<ChatListItem> {
-    const orgId = actor.orgId;
-    const chat = await this.mustChat(this.repo, orgId, chatId);
-    await this.requireActor(actor, chat.communityId);
-    await this.requireActive(this.repo, orgId, chat.id, actor.id);
-    const row = await this.repo.chatInboxRow(orgId, chatId, actor.id);
-    if (!row) {
-      throw new NotFoundError('Chat', chatId);
-    }
-    const [item] = await this.listItems(actor, chat.communityId, [row]);
-    this.logger.debug('chat read', { orgId, chatId });
-    return item!;
-  }
-
-  async directChat(communityId: string, orgUserId: string, actor: Actor): Promise<ChatListItem> {
-    const orgId = actor.orgId;
-    await this.requireSettings(orgId, communityId);
-    await this.requireActor(actor, communityId);
-    const chat =
-      orgUserId === actor.id
-        ? null
-        : await this.repo.findDirectChat(orgId, communityId, actor.id, orgUserId);
-    const row = chat ? await this.repo.chatInboxRow(orgId, chat.id, actor.id) : null;
-    if (!row) {
-      throw new NotFoundError('Chat', orgUserId);
-    }
-    const [item] = await this.listItems(actor, communityId, [row]);
-    this.logger.debug('direct chat read', { orgId, communityId, chatId: row.chat.id });
-    return item!;
-  }
-
-  async unreadSummary(communityId: string, actor: Actor): Promise<ChatUnreadSummary> {
-    const orgId = actor.orgId;
-    await this.requireSettings(orgId, communityId);
-    await this.requireActor(actor, communityId);
-    return this.repo.chatUnreadSummary(orgId, communityId, actor.id, new Date());
+  async unlock(chatId: string, actor: Actor): Promise<Chat> {
+    return this.setLock(actor, chatId, false);
   }
 
   async typing(chatId: string, actor: Actor): Promise<void> {
@@ -797,10 +746,12 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     return this.hub.open({ communityId, actor });
   }
 
-  async messageViews(orgId: string, messageIds: string[]): Promise<LiveMessage[]> {
-    const messages = await this.repo.messagesByIds(orgId, [...new Set(messageIds)]);
-    const views = await this.withSenders(orgId, null, messages);
-    return views.map(({ viewerReaction: _viewerReaction, ...view }) => view);
+  messageFor(messageId: string, viewer: CommunityScope): Promise<MessageDetail | null> {
+    return this.shown(this.queries.getMessage(messageId, viewer));
+  }
+
+  chatFor(chatId: string, viewer: CommunityScope): Promise<ChatDetail | null> {
+    return this.shown(this.queries.getChat(chatId, viewer));
   }
 
   activeParticipants(orgId: string, chatId: string): Promise<string[]> {
@@ -812,75 +763,12 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     return counts[messageId]?.reactions ?? {};
   }
 
-  async liveChat(orgId: string, chatId: string): Promise<LiveChat | null> {
-    const chat = await this.repo.findChat(orgId, chatId);
-    if (!chat) {
-      return null;
-    }
-    const participantIds = await this.repo.activeChatParticipants(orgId, chatId);
-    const profiles = await this.participantsOf(orgId, chat.communityId, participantIds);
-    return {
-      chat,
-      participantIds,
-      participants: participantIds.flatMap((id) => profiles.get(id) ?? []),
-    };
-  }
-
   memberStates(
     orgId: string,
     communityId: string,
     orgUserIds: string[],
   ): Promise<ChatMemberStates[]> {
     return this.repo.chatMemberStates(orgId, communityId, orgUserIds, new Date());
-  }
-
-  async messages(
-    chatId: string,
-    query: { page: number; pageSize: number },
-    actor: Actor,
-  ): Promise<Page<MessageView>> {
-    const orgId = actor.orgId;
-    const chat = await this.mustChat(this.repo, orgId, chatId);
-    await this.requireActor(actor, chat.communityId);
-    await this.requireActive(this.repo, orgId, chat.id, actor.id);
-    const page = await this.repo.listMessages(orgId, chatId, query);
-    this.logger.debug('chat messages read', { orgId, chatId });
-    return {
-      ...page,
-      rows: await this.withSenders(orgId, actor, page.rows),
-    };
-  }
-
-  async messageQueue(communityId: string, actor: Actor): Promise<MessageQueue> {
-    const orgId = actor.orgId;
-    this.requireModerator(actor, communityId, 'message queue');
-    await this.requireActor(actor, communityId);
-    await this.requireSettings(orgId, communityId);
-    const flags = await this.repo.listOpenMessageFlags(orgId, communityId, MODERATION_QUEUE_LIMIT);
-    const messages = await this.repo.messagesByIds(orgId, [
-      ...new Set(flags.map((flag) => flag.messageId)),
-    ]);
-    const summaries = await this.repo.chatSummaries(orgId, [
-      ...new Set(messages.map((message) => message.chatId)),
-    ]);
-    const byChat = new Map(summaries.map((summary) => [summary.chat.id, summary]));
-    const views = await this.withSenders(orgId, actor, messages);
-    const entries: MessageQueueEntry[] = views.flatMap((message) => {
-      const summary = byChat.get(message.chatId);
-      if (!summary) {
-        return [];
-      }
-      return [
-        {
-          message,
-          flags: flags.filter((flag) => flag.messageId === message.id),
-          chat: summary.chat,
-          participantIds: summary.participantIds,
-        },
-      ];
-    });
-    this.logger.debug('message queue read', { orgId, communityId, count: entries.length });
-    return { entries };
   }
 
   async chatSummary(
@@ -932,26 +820,28 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
     return this.repo.findMessage(orgId, messageId);
   }
 
-  async latestMessageBody(orgId: string, chatId: string): Promise<string | null> {
-    const page = await this.repo.listMessages(orgId, chatId, { page: 1, pageSize: 1 });
-    return page.rows[0]?.body ?? null;
+  latestMessageBody(orgId: string, chatId: string): Promise<string | null> {
+    return this.repo.latestMessageBody(orgId, chatId);
   }
 
   isBlocked(orgId: string, communityId: string, a: string, b: string): Promise<boolean> {
     return this.repo.isBlocked(orgId, communityId, a, b);
   }
 
-  private async setLock(
-    actor: Actor,
-    chatId: string,
-    locked: boolean,
-    communityId: string | null,
-  ): Promise<Chat> {
+  private async shown<View>(read: Promise<View>): Promise<View | null> {
+    try {
+      return await read;
+    } catch (error) {
+      if (error instanceof NotFoundError) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  private async setLock(actor: Actor, chatId: string, locked: boolean): Promise<Chat> {
     const orgId = actor.orgId;
     const chat = await this.mustChat(this.repo, orgId, chatId);
-    if (communityId !== null && chat.communityId !== communityId) {
-      throw new NotFoundError('Chat', chatId);
-    }
     this.requireModerator(actor, chat.communityId, locked ? 'lock chat' : 'unlock chat');
     await this.requireActor(actor, chat.communityId);
     if (Boolean(chat.lockedAt) === locked) {
@@ -1338,126 +1228,5 @@ export class ChatServiceImpl implements ChatService, ChatLiveReads {
       data: { ...eventMessage(message), mentionedOrgUserIds },
       metadata: { ...this.meta(actor), chatStatus: chat.status },
     });
-  }
-
-  private async viewOf(actor: Actor, message: Message): Promise<MessageView> {
-    const [view] = await this.withSenders(actor.orgId, actor, [message]);
-    return view!;
-  }
-
-  private async withSenders(
-    orgId: string,
-    viewer: Actor | null,
-    messages: Message[],
-  ): Promise<MessageView[]> {
-    if (messages.length === 0) {
-      return [];
-    }
-    const messageIds = messages.map((message) => message.id);
-    const senderIds = [...new Set(messages.map((message) => message.orgUserId))];
-    const [records, permissions, attached, reactions, mentioned] = await Promise.all([
-      authorsById(this.profiles, orgId, senderIds),
-      this.authors.permissionsOfMany(orgId, senderIds),
-      this.repo.messageAttachmentsOf(orgId, messageIds),
-      this.repo.messageReactionsOf(orgId, messageIds, viewer?.id ?? ''),
-      mentionViews(this.repo, this.profiles, orgId, 'message', messageIds),
-    ]);
-    const hidden = (message: Message) =>
-      message.deletedAt !== null &&
-      !viewer?.permissions.has('communities:moderate', message.communityId);
-    const shown = (message: Message) => (hidden(message) ? [] : (attached[message.id] ?? []));
-    const links = await this.images.fileLinks(
-      orgId,
-      messages.flatMap((message) => shown(message).map((assetId) => ({ assetId }))),
-    );
-    return messages.map((message) => {
-      const record = records[message.orgUserId];
-      if (!record) {
-        throw new NotFoundError('Member', message.orgUserId);
-      }
-      const counts = reactions[message.id];
-      return {
-        ...(hidden(message) ? { ...message, body: '' } : message),
-        sender: authorView(
-          orgId,
-          record,
-          this.fileUrls,
-          teamBadge(permissions.get(message.orgUserId), message.communityId),
-        ),
-        attachments: shown(message).flatMap((assetId) => {
-          const url = links[assetId];
-          return url ? [{ assetId, url }] : [];
-        }),
-        reactions: counts?.reactions ?? {},
-        viewerReaction: counts?.viewerReaction ?? null,
-        mentions: hidden(message) ? [] : (mentioned[message.id] ?? []),
-      };
-    });
-  }
-
-  private async listItems(
-    actor: Actor,
-    communityId: string,
-    rows: ChatInboxRow[],
-  ): Promise<ChatListItem[]> {
-    const orgId = actor.orgId;
-    const seesDeleted = actor.permissions.has('communities:moderate', communityId);
-    const now = new Date();
-    const [subscribed, profiles] = await Promise.all([
-      this.repo.subscriptionsForViewer(
-        orgId,
-        actor.id,
-        'chat',
-        rows.map((item) => item.chat.id),
-      ),
-      this.participantsOf(
-        orgId,
-        communityId,
-        rows.flatMap((item) => item.participantIds),
-      ),
-    ]);
-    const subscriptionOf = new Map(subscribed.map((row) => [row.itemId, row]));
-    return rows.map((item) => ({
-      ...item,
-      participants: item.participantIds.flatMap((id) => profiles.get(id) ?? []),
-      subscription: activeSubscription(subscriptionOf.get(item.chat.id), now),
-      lastMessage:
-        item.lastMessage && item.lastMessage.deletedAt !== null && !seesDeleted
-          ? { ...item.lastMessage, body: '' }
-          : item.lastMessage,
-    }));
-  }
-
-  private async participantsOf(
-    orgId: string,
-    communityId: string,
-    orgUserIds: string[],
-  ): Promise<Map<string, CommentAuthor>> {
-    const ids = [...new Set(orgUserIds)];
-    if (ids.length === 0) {
-      return new Map();
-    }
-    const [records, permissions] = await Promise.all([
-      authorsById(this.profiles, orgId, ids),
-      this.authors.permissionsOfMany(orgId, ids),
-    ]);
-    return new Map(
-      ids.flatMap((id) => {
-        const record = records[id];
-        return record
-          ? [
-              [
-                id,
-                authorView(
-                  orgId,
-                  record,
-                  this.fileUrls,
-                  teamBadge(permissions.get(id), communityId),
-                ),
-              ] as const,
-            ]
-          : [];
-      }),
-    );
   }
 }

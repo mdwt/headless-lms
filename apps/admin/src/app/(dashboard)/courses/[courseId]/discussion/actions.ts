@@ -9,27 +9,31 @@ import { Discussion } from "@headless-lms/sdk";
 import { authHeaders } from "@/lib/api/server-call";
 
 export async function approveCommentAction(commentId: string): Promise<void> {
-  await Discussion.publishComment({ commentId, status: "published" }, await authHeaders());
+  await Discussion.approveComment({ commentId }, await authHeaders());
   revalidatePath("/courses/[courseId]/discussion", "page");
 }
 
-export async function moderateRemoveCommentAction(commentId: string): Promise<void> {
-  await Discussion.moderateRemoveComment({ commentId }, await authHeaders());
+export async function removeCommentAction(commentId: string): Promise<void> {
+  await Discussion.removeComment({ commentId }, await authHeaders());
   revalidatePath("/courses/[courseId]/discussion", "page");
 }
 
 export async function restoreCommentAction(commentId: string): Promise<void> {
-  await Discussion.publishComment({ commentId, status: "published" }, await authHeaders());
+  await Discussion.restoreComment({ commentId }, await authHeaders());
   revalidatePath("/courses/[courseId]/discussion", "page");
 }
 
-export async function replyToCommentAction(commentId: string, body: string): Promise<void> {
-  await Discussion.replyToComment({ commentId, body }, await authHeaders());
+export async function replyToCommentAction(
+  activityId: string,
+  parentId: string,
+  body: string,
+): Promise<void> {
+  await Discussion.createActivityComment({ activityId, parentId, body }, await authHeaders());
   revalidatePath("/courses/[courseId]/discussion", "page");
 }
 
-export async function resolveCommentReportsAction(commentId: string): Promise<void> {
-  await Discussion.dismissCommentReports({ commentId }, await authHeaders());
+export async function dismissCommentFlagsAction(commentId: string): Promise<void> {
+  await Discussion.resolveCommentFlags({ commentId, resolution: "dismissed" }, await authHeaders());
   revalidatePath("/courses/[courseId]/discussion", "page");
 }
 
@@ -38,9 +42,7 @@ export async function resolveCommentReportsAction(commentId: string): Promise<vo
 export async function bulkApproveCommentsAction(commentIds: string[]): Promise<void> {
   const headers = await authHeaders();
   await Promise.all(
-    commentIds.map((commentId) =>
-      Discussion.publishComment({ commentId, status: "published" }, headers),
-    ),
+    commentIds.map((commentId) => Discussion.approveComment({ commentId }, headers)),
   );
   revalidatePath("/courses/[courseId]/discussion", "page");
 }
@@ -48,7 +50,7 @@ export async function bulkApproveCommentsAction(commentIds: string[]): Promise<v
 export async function bulkRemoveCommentsAction(commentIds: string[]): Promise<void> {
   const headers = await authHeaders();
   await Promise.all(
-    commentIds.map((commentId) => Discussion.moderateRemoveComment({ commentId }, headers)),
+    commentIds.map((commentId) => Discussion.removeComment({ commentId }, headers)),
   );
   revalidatePath("/courses/[courseId]/discussion", "page");
 }

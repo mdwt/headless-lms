@@ -5,7 +5,6 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { genId } from "@headless-lms/core/shared/id";
 import { runMigrations } from "../migrate.js";
 import { DrizzleEntitlementsRepository } from "./entitlements.js";
-import { DrizzleDiscussionRepository } from "./discussion.js";
 import { DrizzleContentRepository } from "./content.js";
 import { adminReportsOn } from "./testing.js";
 
@@ -14,7 +13,6 @@ const url = process.env.TEST_DATABASE_URL;
 describe.skipIf(!url)("admin reads on Postgres", () => {
   let pool: pg.Pool;
   let entitlementsRepo: DrizzleEntitlementsRepository;
-  let discussion: DrizzleDiscussionRepository;
   let content: DrizzleContentRepository;
   const org = genId("organization");
   const course = genId("course");
@@ -39,36 +37,11 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
     ]);
   }
 
-  async function comment(
-    activityId: string,
-    body: string,
-    status: "pending" | "published" | "removed",
-  ): Promise<string> {
-    const id = genId("comment");
-    await pool.query(
-      `insert into comments (org_id, id, activity_id, org_user_id, body, status, removed_by)
-       values ($1, $2, $3, $4, $5, $6, $7)`,
-      [org, id, activityId, people.emma, body, status, status === "removed" ? people.oliver : null],
-    );
-    return id;
-  }
-
-  async function post(spaceId: string, status: "pending" | "published"): Promise<string> {
-    const id = genId("post");
-    await pool.query(
-      `insert into posts (org_id, id, community_id, space_id, org_user_id, title, body, status)
-       values ($1, $2, $3, $4, $5, 'Question', 'Body', $6)`,
-      [org, id, community, spaceId, people.emma, status],
-    );
-    return id;
-  }
-
   beforeAll(async () => {
     await runMigrations(url!);
     pool = new pg.Pool({ connectionString: url });
     const db = drizzle(pool);
     entitlementsRepo = new DrizzleEntitlementsRepository(db);
-    discussion = new DrizzleDiscussionRepository(db);
     content = new DrizzleContentRepository(db);
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);
@@ -195,141 +168,6 @@ describe.skipIf(!url)("admin reads on Postgres", () => {
         await client.query("rollback");
         client.release();
       }
-    });
-  });
-
-  describe("comment counts", () => {
-    beforeAll(async () => {
-      await comment(lessons[0]!, "How wet should the clay be?", "pending");
-      await comment(lessons[0]!, "Centering tips please", "published");
-      const flagged = await comment(lessons[0]!, "Buy cheap clay here", "published");
-      await comment(lessons[1]!, "Trimming question", "removed");
-      await pool.query(
-        "insert into comment_flags (org_id, id, comment_id, org_user_id, reason) values ($1, $2, $3, $4, 'spam')",
-        [org, genId("commentReport"), flagged, people.oliver],
-      );
-    });
-
-    async function lessonTitles(courseIds?: string[]) {
-      const found = await content.listActivities(org, courseIds ? { courseIds } : {}, ["title"]);
-      return Object.fromEntries(
-        found.map((activity) => [
-          activity.id,
-          String((activity.settings as { title?: string }).title ?? ""),
-        ]),
-      );
-    }
-
-    it("count every status and the reported comments in scope, whatever status and reported are", async () => {
-      const page = await discussion.listComments(
-        org,
-        {
-          page: 1,
-          pageSize: 20,
-          courseId: course,
-          status: "removed",
-        },
-        await lessonTitles([course]),
-      );
-      expect(page.total).toBe(1);
-      expect(page.counts).toEqual({ pending: 1, published: 2, removed: 1, reported: 1 });
-      const reported = await discussion.listComments(
-        org,
-        {
-          page: 1,
-          pageSize: 20,
-          courseId: course,
-          reported: true,
-        },
-        await lessonTitles([course]),
-      );
-      expect(reported.total).toBe(1);
-      expect(reported.counts).toEqual(page.counts);
-    });
-
-    it("count only what the search and the lesson match", async () => {
-      const searched = await discussion.listComments(
-        org,
-        {
-          page: 1,
-          pageSize: 20,
-          courseId: course,
-          search: "clay",
-        },
-        await lessonTitles([course]),
-      );
-      expect(searched.counts).toEqual({ pending: 1, published: 1, removed: 0, reported: 1 });
-      const lesson = await discussion.listComments(
-        org,
-        {
-          page: 1,
-          pageSize: 20,
-          activityId: lessons[1]!,
-        },
-        await lessonTitles(),
-      );
-      expect(lesson.counts).toEqual({ pending: 0, published: 0, removed: 1, reported: 0 });
-    });
-  });
-
-  describe("community moderation queue", () => {
-    beforeAll(async () => {
-      await post(spaces.general, "pending");
-      await post(spaces.advanced, "pending");
-      await post(spaces.advanced, "pending");
-      const flagged = await post(spaces.general, "published");
-      for (const reporter of [people.oliver, people.sophie]) {
-        await pool.query(
-          "insert into post_flags (org_id, id, post_id, org_user_id, reason) values ($1, $2, $3, $4, 'rude')",
-          [org, genId("postFlag"), flagged, reporter],
-        );
-      }
-      const commentId = genId("comment");
-      await pool.query(
-        `insert into comments (org_id, id, post_id, community_id, org_user_id, body)
-         values ($1, $2, $3, $4, $5, 'Off topic')`,
-        [org, commentId, flagged, community, people.emma],
-      );
-      await pool.query(
-        "insert into comment_flags (org_id, id, comment_id, org_user_id, reason) values ($1, $2, $3, $4, 'spam')",
-        [org, genId("commentReport"), commentId, people.oliver],
-      );
-    });
-
-    it("reads every space's queue at once, each flagged comment naming its space", async () => {
-      const ids = Object.values(spaces);
-      const [pending, flags, commentFlags] = await Promise.all([
-        discussion.listPendingPosts(org, ids, 100),
-        discussion.listOpenPostFlags(org, ids, 100),
-        discussion.listOpenCommentFlagsForSpaces(org, ids, 100),
-      ]);
-      expect(pending.map((row) => row.spaceId).sort()).toEqual(
-        [spaces.general, spaces.advanced, spaces.advanced].sort(),
-      );
-      expect(flags).toHaveLength(2);
-      expect(commentFlags.map((flag) => flag.comment.spaceId)).toEqual([spaces.general]);
-      const onePerSpace = await discussion.listPendingPosts(org, ids, 1);
-      expect(onePerSpace.map((row) => row.spaceId).sort()).toEqual(
-        [spaces.general, spaces.advanced].sort(),
-      );
-      const [flagsPerSpace, commentFlagsPerSpace] = await Promise.all([
-        discussion.listOpenPostFlags(org, ids, 1),
-        discussion.listOpenCommentFlagsForSpaces(org, ids, 1),
-      ]);
-      expect(flagsPerSpace).toHaveLength(1);
-      expect(commentFlagsPerSpace).toHaveLength(1);
-    });
-
-    it("counts each space's pending posts, flagged posts once each, and flagged comments", async () => {
-      const ids = Object.values(spaces);
-      const [pending, flaggedPosts, flaggedComments] = await Promise.all([
-        discussion.pendingPostCounts(org, ids),
-        discussion.flaggedPostCounts(org, ids),
-        discussion.flaggedCommentCounts(org, ids),
-      ]);
-      expect(pending).toEqual({ [spaces.general]: 1, [spaces.advanced]: 2 });
-      expect(flaggedPosts).toEqual({ [spaces.general]: 1 });
-      expect(flaggedComments).toEqual({ [spaces.general]: 1 });
     });
   });
 

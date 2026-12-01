@@ -20,7 +20,8 @@ import {
 } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { toDate } from "../organizations/sql.js";
-import { covers, imageUrl, standingOfViewer, type ContentQueryPorts } from "./reach.js";
+import { imageUrl, type ContentQueryPorts } from "./reach.js";
+import { covers, standingOf } from "../reach.js";
 
 interface TopicRecord {
   orgId: string;
@@ -98,7 +99,7 @@ async function readSpaces(
   const orgId = scope.orgId;
   const org = sql`${orgId}`;
   const viewer = sql`${scope.viewerId}`;
-  const standing = standingOfViewer(scope);
+  const standing = standingOf(scope);
   const defaults = ports.roles.defaults;
   const result = await db.execute<SpaceRecord>(sql`
     with community as (

@@ -35,6 +35,7 @@ import {
   Integrations,
   Notifications,
   People,
+  Posts,
   Progress,
   Reporting,
   Roles,
@@ -82,6 +83,7 @@ import type {
   Community,
   CommunityMember,
   CommunityModeration,
+  ModerationFlag,
   QueuePerson,
   Space,
   SpaceMemberStatus,
@@ -99,6 +101,8 @@ function eventRange(filter: string | undefined): { from?: string; to?: string } 
 }
 
 const EXCERPT_LENGTH = 600;
+
+const FLAGS_PAGE_SIZE = 100;
 
 function excerptOf(body: string): string {
   return body.length > EXCERPT_LENGTH ? `${body.slice(0, EXCERPT_LENGTH).trimEnd()}…` : body;
@@ -137,6 +141,26 @@ function peopleQuery(params: ListParams): PeopleQuery {
     pageSize: params.pageSize,
     search: params.search || undefined,
     sort: key && sort ? (sort.desc ? `-${key}` : key) : undefined,
+  };
+}
+
+const COMMENT_SORTS = ["createdAt", "updatedAt", "status", "title"] as const;
+const COMMENT_STATUSES = ["pending", "published", "removed"] as const;
+
+type CommentsQuery = NonNullable<Parameters<typeof Discussion.listComments>[0]>;
+
+function commentsQuery(params: ListParams): CommentsQuery {
+  const sort = params.sort?.[0];
+  const key = sort ? COMMENT_SORTS.find((known) => known === sort.id) : undefined;
+  const status = params.filters?.status?.[0];
+  const flagged = params.filters?.flagged?.[0];
+  return {
+    page: params.page,
+    pageSize: params.pageSize,
+    search: params.search || undefined,
+    sort: key && sort ? (sort.desc ? `-${key}` : key) : undefined,
+    status: COMMENT_STATUSES.find((known) => known === status),
+    flagged: flagged === "true" || flagged === "false" ? flagged : undefined,
   };
 }
 
@@ -328,17 +352,11 @@ const reads = {
   },
 
   // discussion (the comment list; settings ride on the course payload)
-  /** The staff comment list, scoped to one course. `status` and `reported` are
-   *  the two facets the Comments tab exposes; `reported` goes over the wire as
-   *  a string because query values always do. */
+  /** The staff comment list, scoped to one course. `status` and `flagged` are
+   *  the two facets the Comments tab exposes. */
   async listComments(courseId: string, params: ListParams): Promise<CommentsPage> {
-    const { reported, ...query } = toQuery(params, ["status", "reported"]);
     return await Discussion.listComments(
-      {
-        ...query,
-        courseId,
-        ...(reported === undefined ? {} : { reported: String(reported) }),
-      },
+      { ...commentsQuery(params), courseId },
       await authHeaders(),
     );
   },
@@ -401,69 +419,89 @@ const reads = {
       await authHeaders(),
     );
   },
-  async communityModeration(
-    communityId: string,
-    spaces: { id: string; name: string }[],
-    limit: number,
-  ): Promise<CommunityModeration> {
+  async communityModeration(communityId: string, limit: number): Promise<CommunityModeration> {
     const headers = await authHeaders();
-    const [queue, messages] = await Promise.all([
-      Communities.getCommunityQueue({ communityId, limit }, headers),
-      Communities.getCommunityMessageQueue({ communityId }, headers),
+    const [pending, flags] = await Promise.all([
+      Posts.listPosts(
+        { communityId, status: "pending", sort: "createdAt", page: 1, pageSize: limit },
+        headers,
+      ),
+      Communities.listFlags({ communityId, page: 1, pageSize: FLAGS_PAGE_SIZE }, headers),
     ]);
-    const spaceById = new Map(
-      spaces.map((space) => [space.id, { id: space.id, name: space.name }]),
-    );
-    const spaceOf = (spaceId: string) => spaceById.get(spaceId) ?? { id: spaceId, name: "Space" };
-    const postById = new Map(queue.flaggedPosts.map((post) => [post.id, post]));
-    const flagsByPost = Map.groupBy(queue.flags, (flag) => flag.postId);
-    const flagsByComment = Map.groupBy(queue.commentFlags, (flag) => flag.comment.id);
-    const totals = queue.counts.reduce(
-      (sum, c) => ({
-        pending: sum.pending + c.pending,
-        flaggedPosts: sum.flaggedPosts + c.flaggedPosts,
-        flaggedComments: sum.flaggedComments + c.flaggedComments,
-      }),
-      { pending: 0, flaggedPosts: 0, flaggedComments: 0 },
-    );
+    const flagged = [...Map.groupBy(flags.rows, (flag) => `${flag.type}:${flag.item.id}`).values()];
+    const reasons = (group: ModerationFlag[]) => group.map((flag) => flag.reason);
     return {
-      pending: queue.pending.map((post) => ({
+      pending: pending.rows.map((post) => ({
         id: post.id,
-        space: spaceOf(post.spaceId),
+        status: post.status,
+        space: post.space,
         author: personOf(post.author),
         title: post.title,
         excerpt: excerptOf(post.body),
         createdAt: post.createdAt,
         flags: [],
       })),
-      flaggedPosts: [...flagsByPost].flatMap(([postId, flags]) => {
-        const post = postById.get(postId);
-        return post
+      flaggedPosts: flagged.flatMap((group) => {
+        const [flag] = group;
+        return flag.type === "post"
           ? [
               {
-                id: post.id,
-                space: spaceOf(post.spaceId),
-                author: personOf(post.author),
-                title: post.title,
-                excerpt: excerptOf(post.body),
-                createdAt: post.createdAt,
-                flags: flags.map((flag) => flag.reason),
+                id: flag.item.id,
+                status: flag.item.status,
+                space: flag.space,
+                author: personOf(flag.item.author),
+                title: flag.item.title,
+                excerpt: excerptOf(flag.item.body),
+                createdAt: flag.item.createdAt,
+                flags: reasons(group),
               },
             ]
           : [];
       }),
-      flaggedComments: [...flagsByComment].map(([, flags]) => ({
-        id: flags[0].comment.id,
-        space: spaceOf(flags[0].comment.spaceId),
-        author: personOf(flags[0].comment.author),
-        title: null,
-        excerpt: excerptOf(flags[0].comment.body),
-        createdAt: null,
-        flags: flags.map((flag) => flag.reason),
-      })),
-      totals,
+      flaggedComments: flagged.flatMap((group) => {
+        const [flag] = group;
+        return flag.type === "comment"
+          ? [
+              {
+                id: flag.item.id,
+                status: flag.item.status,
+                space: flag.space,
+                author: personOf(flag.item.author),
+                title: null,
+                excerpt: excerptOf(flag.item.body),
+                createdAt: flag.item.createdAt,
+                flags: reasons(group),
+              },
+            ]
+          : [];
+      }),
+      messages: flagged.flatMap((group) => {
+        const [flag] = group;
+        return flag.type === "message"
+          ? [
+              {
+                id: flag.item.id,
+                author: personOf(flag.item.author),
+                excerpt: excerptOf(flag.item.body),
+                createdAt: flag.item.createdAt,
+                flags: reasons(group),
+                chat: {
+                  id: flag.chat.id,
+                  kind: flag.chat.kind,
+                  locked: flag.chat.lockedAt !== null,
+                  participantCount: flag.chat.participantCount,
+                },
+              },
+            ]
+          : [];
+      }),
+      totals: {
+        pending: pending.total,
+        flaggedPosts: flags.counts.post,
+        flaggedComments: flags.counts.comment,
+        flaggedMessages: flags.counts.message,
+      },
       limit,
-      messages: messages.entries,
     };
   },
 

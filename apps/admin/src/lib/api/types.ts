@@ -14,7 +14,6 @@ import type {
   ListCommentsResponse,
   GetBundleResponse,
   GetCommunityAnalyticsResponse,
-  GetCommunityMessageQueueResponse,
   GetCommunityNotificationCategoriesResponse,
   GetCommunityResponse,
   GetDownloadResponse,
@@ -48,6 +47,7 @@ import type {
   ListEntitlementsResponse,
   ListEventAttendeesResponse,
   ListEventsResponse,
+  ListFlagsResponse,
   ListPeopleResponse,
   ListRoleHoldersResponse,
   ListRolesResponse,
@@ -209,9 +209,9 @@ export type AssetsPage = ListAssetsResponse;
 // --- discussion --------------------------------------------------------------
 
 export type CommentsPage = ListCommentsResponse;
-export type CommentListItem = CommentsPage["rows"][number];
-export type CommentReportSummary = CommentListItem["reports"][number];
-export type CommentStatus = CommentListItem["status"];
+export type CommentView = CommentsPage["rows"][number];
+export type CommentFlag = NonNullable<CommentView["flags"]>[number];
+export type CommentStatus = CommentView["status"];
 /** A course's comment settings. Not a resource of its own: they ride on the
  *  course payload, so read and write both go through course settings. */
 export type CommentSettings = NonNullable<CourseSettings["comments"]>;
@@ -236,7 +236,7 @@ export type SpaceRosterEntry = SpaceRosterPage["rows"][number];
 export type SpaceMemberStatus = SpaceRosterEntry["status"];
 export type SpaceRosterCounts = SpaceRosterPage["counts"];
 
-export type MessageQueueEntry = GetCommunityMessageQueueResponse["entries"][number];
+export type ModerationFlag = ListFlagsResponse["rows"][number];
 
 export interface QueuePerson {
   firstName: string | null;
@@ -246,23 +246,40 @@ export interface QueuePerson {
   image: string | null;
 }
 
+export type QueueItemStatus = "draft" | "scheduled" | "pending" | "published" | "removed";
+
 export interface QueueEntry {
   id: string;
+  status: QueueItemStatus;
   space: { id: string; name: string };
   author: QueuePerson;
   title: string | null;
   excerpt: string;
-  createdAt: string | null;
+  createdAt: string;
   flags: string[];
+}
+
+export interface MessageQueueEntry {
+  id: string;
+  author: QueuePerson;
+  excerpt: string;
+  createdAt: string;
+  flags: string[];
+  chat: { id: string; kind: "direct" | "group"; locked: boolean; participantCount: number };
 }
 
 export interface CommunityModeration {
   pending: QueueEntry[];
   flaggedPosts: QueueEntry[];
   flaggedComments: QueueEntry[];
-  totals: { pending: number; flaggedPosts: number; flaggedComments: number };
-  limit: number;
   messages: MessageQueueEntry[];
+  totals: {
+    pending: number;
+    flaggedPosts: number;
+    flaggedComments: number;
+    flaggedMessages: number;
+  };
+  limit: number;
 }
 
 // --- auth / session (not part of the resource API) -------------------------

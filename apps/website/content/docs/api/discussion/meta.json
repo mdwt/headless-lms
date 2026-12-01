@@ -2,20 +2,16 @@
   "title": "Discussion",
   "description": "Learner comments, replies, reactions and moderation",
   "pages": [
+    "listComments",
     "listActivityComments",
-    "postComment",
+    "createActivityComment",
     "editComment",
-    "deleteComment",
+    "removeComment",
+    "restoreComment",
+    "approveComment",
     "clearCommentReaction",
     "setCommentReaction",
-    "reportComment",
-    "resolveCommentFlags",
-    "restoreMemberComment",
-    "approveMemberComment",
-    "listComments",
-    "publishComment",
-    "moderateRemoveComment",
-    "dismissCommentReports",
-    "replyToComment"
+    "flagComment",
+    "resolveCommentFlags"
   ]
 }

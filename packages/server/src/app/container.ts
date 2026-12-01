@@ -12,18 +12,22 @@ import {
   DrizzleAdminRepository,
   DrizzleDiscussionRepository,
   DrizzleEntitlementsRepository,
+  DrizzleFlagsQueries,
   DrizzleIdentityQueries,
   DrizzleIdentityRepository,
   DrizzleIntegrationsQueries,
   DrizzleMemberRepository,
   DrizzleOrganizationsQueries,
+  DrizzleChatsQueries,
   DrizzleContentQueries,
   DrizzleEntitlementsQueries,
   DrizzleOrganizationsRepository,
   DrizzleOutboxAppender,
   DrizzleOutboxStore,
+  DrizzlePostsQueries,
   DrizzleProgressRepository,
   DrizzleUnitOfWork,
+  DrizzleCommentsQueries,
   DrizzleProgressQueries,
   DrizzleReportingQueries,
 } from '@headless-lms/adapter-db';
@@ -76,10 +80,19 @@ import {
   DiscussionItemTitles,
   DiscussionServiceImpl,
   type AuthorPermissionReader,
+  chatsQueryAccess,
+  type ChatsQueries,
   PostServiceImpl,
   SubscriptionServiceImpl,
   discussionJobs,
   discussionRecurringJobs,
+  createPostFileUrls,
+  flagsQueryAccess,
+  postsQueryAccess,
+  type FlagsQueries,
+  type PostsQueries,
+  commentsQueryAccess,
+  type CommentsQueries,
 } from '@headless-lms/core/discussion';
 import {
   DevicesServiceImpl,
@@ -305,6 +318,10 @@ export interface Container {
     identity: GuardedQueries<IdentityQueries>;
     integrations: GuardedQueries<IntegrationsQueries>;
     organizations: GuardedQueries<OrganizationsQueries>;
+    posts: GuardedQueries<PostsQueries>;
+    flags: GuardedQueries<FlagsQueries>;
+    comments: GuardedQueries<CommentsQueries>;
+    chats: GuardedQueries<ChatsQueries>;
     content: GuardedQueries<ContentQueries>;
     entitlements: GuardedQueries<EntitlementsQueries>;
     progress: GuardedQueries<ProgressQueries>;
@@ -613,22 +630,26 @@ export async function buildContainer(
     access: entitlements,
     content,
     authors,
-    profiles: organizations,
     images: assets,
-    fileUrls,
     bodies,
     uow: discussionUow,
     scheduler: automationEngine,
     logger: discussionLogger,
   });
+  const assetLinks = createAssetLinks(storage, config.deliveryExpirySeconds);
+  const chatsQueries = new DrizzleChatsQueries(db, {
+    roles: orgRoleSet(options?.roles),
+    fileUrls,
+    links: assetLinks,
+  });
   const chats = new ChatServiceImpl({
     repo: discussionReads,
+    queries: chatsQueries,
     access: entitlements,
     content,
     authors,
     profiles: organizations,
     images: assets,
-    fileUrls,
     uow: discussionUow,
     ...(pubsub && { pubsub }),
     ...(options?.live && { live: options.live }),
@@ -642,7 +663,6 @@ export async function buildContainer(
     spaces: entitlements,
     authors,
     profiles: organizations,
-    fileUrls,
     uow: discussionUow,
     logger: discussionLogger,
   });
@@ -681,7 +701,6 @@ export async function buildContainer(
     content: new ContentItemTitles({ content, access: entitlements, organizations }),
   };
 
-  const assetLinks = createAssetLinks(storage, config.deliveryExpirySeconds);
   const queries: Container['queries'] = {
     assets: guardQueries<AssetsQueries>(
       new DrizzleAssetsQueries(db, { links: assetLinks }),
@@ -703,6 +722,28 @@ export async function buildContainer(
       new DrizzleOrganizationsQueries(db, { roles: orgRoleSet(options?.roles), fileUrls }),
       organizationsQueryAccess,
     ),
+    posts: guardQueries<PostsQueries>(
+      new DrizzlePostsQueries(db, {
+        roles: orgRoleSet(options?.roles),
+        fileUrls,
+        files: createPostFileUrls({ fileUrls, links: assetLinks }),
+        bodies,
+      }),
+      postsQueryAccess,
+    ),
+    flags: guardQueries<FlagsQueries>(
+      new DrizzleFlagsQueries(db, {
+        roles: orgRoleSet(options?.roles),
+        fileUrls,
+        links: assetLinks,
+      }),
+      flagsQueryAccess,
+    ),
+    comments: guardQueries<CommentsQueries>(
+      new DrizzleCommentsQueries(db, { roles: orgRoleSet(options?.roles), fileUrls }),
+      commentsQueryAccess,
+    ),
+    chats: guardQueries<ChatsQueries>(chatsQueries, chatsQueryAccess),
     content: guardQueries<ContentQueries>(
       new DrizzleContentQueries(db, {
         roles: orgRoleSet(options?.roles),

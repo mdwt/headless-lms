@@ -96,13 +96,6 @@ const KNOWN_VIOLATIONS = {
       issue: 54,
       methods: [
         "AutomationsRepository.listNotifications",
-        "DiscussionRepository.listCommentThreadsByPost",
-        "DiscussionRepository.listComments",
-        "DiscussionRepository.listPublishedPosts",
-        "DiscussionRepository.listPostsByAuthor",
-        "DiscussionRepository.listBookmarkedPosts",
-        "DiscussionRepository.listChatsForUser",
-        "DiscussionRepository.listMessages",
         "EntitlementsRepository.listSpaceMembers",
       ],
     },
