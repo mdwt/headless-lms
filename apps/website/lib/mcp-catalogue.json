@@ -271,7 +271,7 @@
       "resource": "access",
       "action": "read",
       "label": "See access",
-      "description": "See grants, including a community's roster of grant holders.",
+      "description": "See grants. With people:read, see every grant of the organization with its holder.",
       "about": "org",
       "implies": [],
       "roles": [
@@ -458,7 +458,7 @@
       "resource": "progress",
       "action": "read",
       "label": "See learners and progress",
-      "description": "See the course's learners, their progress and the course's analytics.",
+      "description": "See the course's learners with their emails, their progress, the grants to the course with their holders, and the course's analytics.",
       "about": "course",
       "implies": [],
       "roles": [
@@ -519,7 +519,7 @@
       "resource": "communities",
       "action": "read",
       "label": "See communities",
-      "description": "See the community, its spaces, notification categories and analytics in the admin app; be a member of it without a grant, unpublished included, open every space in it and see its thumbnail while unpublished.",
+      "description": "See the community, its spaces and notification categories in the admin app; be a member of it without a grant, unpublished included, open every space in it and see its thumbnail while unpublished.",
       "about": "community",
       "implies": [],
       "roles": [
@@ -565,7 +565,7 @@
       "resource": "communities",
       "action": "moderate",
       "label": "Moderate communities",
-      "description": "See the review queue, pending and removed posts, held comments and their titles; open every space; approve, remove, restore, pin and lock posts and comments; turn comments and reactions on and off; delete any message, see deleted messages, read reported attachments, lock chats, see the message queue; see every space member and locked spaces' rosters; invite, add, approve, decline and remove space members; resolve reports; be notified of reviews, reports and join requests. The holder's own posts publish without review.",
+      "description": "See the review queue, pending and removed posts, held comments and their titles; open every space; approve, remove, restore, pin and lock posts and comments; turn comments and reactions on and off; delete any message, see deleted messages, read reported attachments, lock chats, see the message queue; see every space member and locked spaces' rosters; invite, add, approve, decline and remove space members; resolve reports; be notified of reviews, reports and join requests; see the community's members, the grants to it with their holders, and its analytics. The holder's own posts publish without review.",
       "about": "community",
       "implies": [],
       "roles": [
@@ -580,7 +580,7 @@
       "resource": "events",
       "action": "read",
       "label": "See events",
-      "description": "See the event in the admin app, drafts and canceled included; open it without a grant; see its attendees and analytics.",
+      "description": "See the event in the admin app, drafts and canceled included; open it without a grant; see its attendees with their emails, the grants to it with their holders, and its analytics.",
       "about": "event",
       "implies": [],
       "roles": [
@@ -1649,7 +1649,7 @@
     {
       "name": "list_event_attendees",
       "title": "List event attendees",
-      "description": "Page through the people who can open an event now, through a grant to it or to a bundle that holds it, by grant date. Each attendee comes with their name, photo, grant date and source: self, automation or manual from the grant to the event itself, bundle for someone who attends only through a bundle. Add an attendee with grant_access and remove one with revoke_access. Needs events:read on the event.",
+      "description": "Page through the people who can open an event now, through a grant to it or to a bundle that holds it, by grant date. Each attendee comes with their name, email, photo, grant date and source: self, automation or manual from the grant to the event itself, bundle for someone who attends only through a bundle. Add an attendee with grant_access and remove one with revoke_access. Needs events:read on the event.",
       "group": "Events",
       "kind": "read",
       "idempotent": true,
@@ -1799,7 +1799,7 @@
     {
       "name": "list_access",
       "title": "List access",
-      "description": "Search and page through grants: who has access to what. Each grant comes with its status now (active, expired or revoked), source and dates, the holder's name, email and photo, and target: the type, id and title of the course, download, community, event or bundle it is to. Search by holder name or email or by the target's title. Filter by orgUserId, contentId (grants to that item, not to a bundle that holds it), bundleId, type, status or source. Sort by grantedAt, expiresAt, status, source, firstName, lastName, email or contentTitle, with - in front for descending; newest first by default. Needs access:read, or progress:read on the course named in contentId; holder names need people:read or that progress:read.",
+      "description": "Search and page through grants: who has access to what. Each grant comes with its status now (active, expired or revoked), source and dates, the holder's name, email and photo, and target: the type, id and title of the course, download, community, event or bundle it is to. Search by holder name or email or by the target's title. Filter by orgUserId, contentId (grants to that item, not to a bundle that holds it), bundleId, type, status or source. Sort by grantedAt, expiresAt, status, source, firstName, lastName, email or contentTitle, with - in front for descending; newest first by default. Needs access:read and people:read; without them, the item's people permission on the item named in contentId (progress:read on a course, events:read on an event, communities:moderate on a community) opens the grants to that item.",
       "group": "Students, access and analytics",
       "kind": "read",
       "idempotent": true,
@@ -1821,13 +1821,13 @@
           "name": "search",
           "type": "string",
           "required": false,
-          "description": "Keeps grants whose holder's first name, last name, full name or email, or the title of what the grant is to, contains this text, ignoring case. An invited holder matches only on the email of the organization's invite. Holders are not searched for a caller who may not see people."
+          "description": "Keeps grants whose holder's first name, last name, full name or email, or the title of what the grant is to, contains this text, ignoring case. An invited holder matches only on the email of the organization's invite."
         },
         {
           "name": "sort",
           "type": "\"grantedAt\" | \"-grantedAt\" | \"expiresAt\" | \"-expiresAt\" | \"status\" | \"-status\" | \"source\" | \"-source\" | \"firstName\" | \"-firstName\" | \"lastName\" | \"-lastName\" | \"email\" | \"-email\" | \"contentTitle\" | \"-contentTitle\"",
           "required": false,
-          "description": "Sort key, with `-` in front for descending; `-grantedAt` when absent. `grantedAt`: when the grant was made. `expiresAt`: when it ends; grants that never expire come last ascending and first descending. `status`: `active`, `expired`, `revoked`. `source`: the source text. `firstName`, `lastName`, `email`: the holder, grants whose holder has none last; by `grantedAt` for a caller who may not see people. `contentTitle`: the title of what the grant is to, a bundle's name included."
+          "description": "Sort key, with `-` in front for descending; `-grantedAt` when absent. `grantedAt`: when the grant was made. `expiresAt`: when it ends; grants that never expire come last ascending and first descending. `status`: `active`, `expired`, `revoked`. `source`: the source text. `firstName`, `lastName`, `email`: the holder, grants whose holder has none last. `contentTitle`: the title of what the grant is to, a bundle's name included."
         },
         {
           "name": "status",
@@ -1944,7 +1944,7 @@
     {
       "name": "get_enrollment_trend",
       "title": "Get enrollment trend",
-      "description": "Grants made per day for the last days (default 30, at most 365), one point per UTC day, days without a grant included. Without contentId: every grant of the organization, which needs analytics:read. With contentId: only the grants that open that course, download, community or event, to it or to a bundle that holds it, which needs progress:read on it. A grant made active again counts on that day.",
+      "description": "Grants made per day for the last days (default 30, at most 365), one point per UTC day, days without a grant included. Without contentId: every grant of the organization, which needs analytics:read. With contentId: only the grants that open that course, download, community or event, to it or to a bundle that holds it, which needs the people permission of that item: progress:read on a course, events:read on an event, communities:moderate on a community (a download is refused). A grant made active again counts on that day.",
       "group": "Students, access and analytics",
       "kind": "read",
       "idempotent": true,
@@ -3664,7 +3664,7 @@
     {
       "name": "get_community_analytics",
       "title": "Get community analytics",
-      "description": "Seven counts for one community: the people an active grant opens it to, the people who wrote a post, a comment or a chat message in the last 30 days, the chat messages ever sent, the flags ever raised and how many are resolved, the expired grants that open it, and the people with such a grant who can open it now through another one. Needs communities:read on the community.",
+      "description": "Seven counts for one community: the people an active grant opens it to, the people who wrote a post, a comment or a chat message in the last 30 days, the chat messages ever sent, the flags ever raised and how many are resolved, the expired grants that open it, and the people with such a grant who can open it now through another one. Needs communities:moderate on the community.",
       "group": "Communities",
       "kind": "read",
       "idempotent": true,
@@ -3681,7 +3681,7 @@
     {
       "name": "list_community_members",
       "title": "List community members",
-      "description": "Page through the members of a community: everyone an active grant opens the published community to, directly or through a bundle, and everyone who holds communities:read on it. Each person comes with their name, display name, headline, bio, photo, whether they are team there and under which role name, and whether they open every space; the email only with people:read. Search by name (and email with people:read), filter by team (true or false), by notInSpace (a space id: people who can still be placed in it) or leave out ids with excluding. Sort by name, firstName or lastName, with - in front for descending. For a holder of communities:read or communities:moderate on the community, or a member of it.",
+      "description": "Page through the members of a community: everyone an active grant opens the published community to, directly or through a bundle, and everyone who holds communities:read on it. Each person comes with their name, display name, headline, bio, photo, whether they are team there and under which role name, and whether they open every space; no email. Search by name, filter by team (true or false), by notInSpace (a space id: people who can still be placed in it) or leave out ids with excluding. Sort by name, firstName or lastName, with - in front for descending. For a holder of communities:read or communities:moderate on the community, or a member of it.",
       "group": "Community members",
       "kind": "read",
       "idempotent": true,
@@ -3709,7 +3709,7 @@
           "name": "search",
           "type": "string",
           "required": false,
-          "description": "Keeps people whose first name, last name, full name or display name contains this text, ignoring case. For a caller who holds `people:read`, the email is searched too. An invited person matches on the email only."
+          "description": "Keeps people whose first name, last name, full name or display name contains this text, ignoring case. Emails are not searched, so an invited person, who has no name here yet, never matches."
         },
         {
           "name": "sort",
@@ -3740,7 +3740,7 @@
     {
       "name": "list_space_members",
       "title": "List space members",
-      "description": "Page through the placements of a space: each with its status (requested, invited, active or revoked), source, dates and the person joined in, and counts per status. A member of the community who holds communities:moderate on it sees every placement; anyone else who can open the space sees active members only. People who open every space through their role are not listed. Filter by status, search by name (and email with people:read), sort by createdAt, updatedAt or name, with - in front for descending.",
+      "description": "Page through the placements of a space: each with its status (requested, invited, active or revoked), source, dates and the person joined in, and counts per status. A member of the community who holds communities:moderate on it sees every placement; anyone else who can open the space sees active members only. People who open every space through their role are not listed, nor active placements of people who no longer hold the community. No email. Filter by status, search by name, sort by createdAt, updatedAt or name, with - in front for descending.",
       "group": "Community members",
       "kind": "read",
       "idempotent": true,
@@ -3768,7 +3768,7 @@
           "name": "search",
           "type": "string",
           "required": false,
-          "description": "Keeps placements whose person has a first name, last name, full name or display name that contains this text, ignoring case. For a caller who holds `people:read`, the email is searched too."
+          "description": "Keeps placements whose person has a first name, last name, full name or display name that contains this text, ignoring case. Emails are not searched."
         },
         {
           "name": "sort",

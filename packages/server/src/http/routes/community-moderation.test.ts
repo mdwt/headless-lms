@@ -41,7 +41,6 @@ const SARAH: CommunityMemberListItem = {
   headline: 'Potter',
   bio: null,
   image: null,
-  email: null,
   team: false,
   roleName: null,
   opensEverySpace: false,
@@ -60,7 +59,6 @@ const SCOPE = {
   viewerId: 'ou_emma',
   reads: { org: false, content: [] },
   moderates: { org: false, content: ['cmy_1'] },
-  people: false,
 };
 
 const unused = async () => {

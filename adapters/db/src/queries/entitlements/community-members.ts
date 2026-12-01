@@ -9,8 +9,8 @@ import type {
 } from "@headless-lms/core/types";
 import { communityMember, communityMemberWith, opensEverySpace } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { standingOf } from "../reach.js";
-import { personCtes, textArray } from "../organizations/sql.js";
+import { covers, standingOf } from "../reach.js";
+import { textArray } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
 import {
   communityPerson,
@@ -76,16 +76,13 @@ export async function listCommunityMembers(
   const defaults = ports.roles.defaults;
   const org = sql`${orgId}`;
   const community = sql`${communityId}`;
-  const sees = communityMemberWith(
-    standingOf(scope, scope),
-    org,
-    sql`${scope.viewerId}`,
-    sql`c.id`,
-  );
+  const sees = sql`(
+    ${covers(scope.moderates, sql`c.id`)}
+    or ${communityMemberWith(standingOf(scope, scope), org, sql`${scope.viewerId}`, sql`c.id`)}
+  )`;
   const conditions = conditionsOf(orgId, query);
   const result = await db.execute<CommunityMemberRecord>(sql`
-    with ${personCtes(orgId)},
-    viewer as (
+    with viewer as (
       select exists (
         select 1 from communities c
         where c.org_id = ${orgId} and c.id = ${communityId} and ${sees}
@@ -96,7 +93,7 @@ export async function listCommunityMembers(
         ${opensEverySpace(defaults, org, sql`ou.id`, community)} as opens_every_space
       from org_users ou
       cross join viewer v
-      join lateral ${communityPerson(defaults, orgId, sql`ou.id`, community, scope.people)} cp on true
+      join lateral ${communityPerson(defaults, orgId, sql`ou.id`, community)} cp on true
       where ou.org_id = ${orgId}
         and v.found
         and ${communityMember(defaults, org, sql`ou.id`, community)}
@@ -114,7 +111,7 @@ export async function listCommunityMembers(
     )
     select counted.total, v.found, paged.ordinal as position,
       m.org_user_id, m.first_name, m.last_name, m.display_name, m.headline, m.bio,
-      m.image_asset_id, m.email, m.team, m.role_name, m.opens_every_space
+      m.image_asset_id, m.team, m.role_name, m.opens_every_space
     from (select count(*)::int as total from matched) counted
     cross join viewer v
     left join paged on true

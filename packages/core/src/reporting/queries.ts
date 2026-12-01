@@ -17,7 +17,7 @@ export const reportingQueryAccess: QueryAccess<ReportingQueries> = {
     return scopeOf(actor);
   },
   getCommunityAnalytics: (actor, communityId) => {
-    actor.permissions.require('communities:read', communityId);
+    actor.permissions.require('communities:moderate', communityId);
     return scopeOf(actor);
   },
 };

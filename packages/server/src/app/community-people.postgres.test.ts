@@ -145,7 +145,6 @@ describe.skipIf(!url)('community people and the caller, end to end on Postgres',
       [sarah, true, true],
       [james, false, false],
     ]);
-    expect(page.rows.map((row) => row.email)).toEqual([emails.sarah, emails.james]);
     expect(page.rows[0]).toMatchObject({ roleName: 'Owner', displayName: 'Sarah Lee' });
     const detail = await call('GET', `/api/communities/${community}`);
     expect((detail.json() as { memberCount: number }).memberCount).toBe(page.total);

@@ -5,9 +5,12 @@ export { opensSpace, seesSpace } from './rules.js';
 export { entitlementsQueryAccess } from './queries.js';
 export type {
   CommunityPeopleScope,
+  EnrollmentSeriesScope,
   EntitlementsQueries,
   GrantScope,
   GrantsScope,
+  ItemPeople,
+  ItemPeopleReach,
 } from './queries.js';
 export { GRANTS_EXPIRE_JOB, entitlementsJobs, entitlementsRecurringJobs } from './jobs.js';
 export type {

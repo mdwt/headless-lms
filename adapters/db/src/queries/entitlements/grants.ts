@@ -17,6 +17,7 @@ import { contentTitleOf } from "../content-title.js";
 import type { QueryDb } from "../db.js";
 import { personCtes, textArray, toDate } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
+import { covers } from "../reach.js";
 
 export interface EntitlementsQueryPorts {
   fileUrls: Pick<FileUrls, "publicImage">;
@@ -108,25 +109,25 @@ export async function listGrants(
   scope: GrantsScope,
 ): Promise<Page<EntitlementListItem>> {
   const orgId = scope.orgId;
-  const isCourse = scope.course
-    ? sql`exists (select 1 from courses lc where lc.org_id = ${orgId} and lc.id = ${scope.course})`
-    : sql`false`;
+  const item = scope.item;
+  const found = item
+    ? sql`exists (
+        select 1 from content_items fi
+        where fi.org_id = ${orgId}
+          and fi.id = ${item.id}
+          and fi.type = any(${textArray(item.types)})
+      )`
+    : sql`true`;
   const conditions = conditionsOf(query);
-  const result = await db.execute<GrantRecord>(sql`
+  const result = await db.execute<GrantRecord & { found: boolean }>(sql`
     with ${personCtes(orgId)},
-    viewer as (
-      select ${scope.people ? sql`true` : isCourse} as sees_people,
-        ${scope.everyGrant ? sql`true` : isCourse} as sees_grants
-    ),
     grant_row as (
       select e.org_id, e.id, e.org_user_id, e.bundle_id, e.content_id,
         ${grantStatus(sql`e`)} as status,
         e.source, e.granted_at, e.expires_at, e.revoked_at, e.created_at, e.updated_at,
-        case when v.sees_people then p.first_name end as first_name,
-        case when v.sees_people then p.last_name end as last_name,
-        case when v.sees_people then concat_ws(' ', p.first_name, p.last_name) end as full_name,
-        case when v.sees_people then p.email end as email,
-        case when v.sees_people then p.image_asset_id end as image_asset_id,
+        p.first_name, p.last_name,
+        concat_ws(' ', p.first_name, p.last_name) as full_name,
+        p.email, p.image_asset_id,
         coalesce(i.type, 'bundle') as target_type,
         coalesce(
           case
@@ -136,13 +137,11 @@ export async function listGrants(
           ''
         ) as target_title
       from entitlements e
-      cross join viewer v
       left join person p on p.id = e.org_user_id
       left join content_items i on i.org_id = e.org_id and i.id = e.content_id
       left join bundles b on b.org_id = e.org_id and b.id = e.bundle_id
       where e.org_id = ${orgId}
-        and v.sees_grants
-        ${scope.everyGrant ? sql`` : sql`and e.content_id = ${scope.course}`}
+        ${item ? sql`and e.content_id = ${item.id} and i.type = any(${textArray(item.types)})` : sql``}
     ),
     matched as (
       select g.* from grant_row g
@@ -154,15 +153,18 @@ export async function listGrants(
       order by ordinal
       ${pageBounds(query)}
     )
-    select counted.total, paged.ordinal as position,
+    select counted.total, counted.found, paged.ordinal as position,
       m.org_id, m.id, m.org_user_id, m.bundle_id, m.content_id, m.status, m.source,
       m.granted_at, m.expires_at, m.revoked_at, m.created_at, m.updated_at,
       m.first_name, m.last_name, m.email, m.image_asset_id, m.target_type, m.target_title
-    from (select count(*)::int as total from matched) counted
+    from (select count(*)::int as total, ${found} as found from matched) counted
     left join paged on true
     left join matched m on m.id = paged.id
     order by paged.ordinal
   `);
+  if (item && !result.rows[0]?.found) {
+    throw new NotFoundError("Content", item.id);
+  }
   return toPage(result.rows, query, (row) => toGrant(ports, orgId, row));
 }
 
@@ -198,15 +200,6 @@ function toGrant(
   };
 }
 
-function reaches(reach: { org: boolean; content: string[] }, contentId: SQL): SQL {
-  if (reach.org) {
-    return sql`true`;
-  }
-  return reach.content.length > 0
-    ? sql`${contentId} = any(${textArray(reach.content)})`
-    : sql`false`;
-}
-
 export async function getGrant(
   db: QueryDb,
   ports: EntitlementsQueryPorts,
@@ -215,20 +208,17 @@ export async function getGrant(
 ): Promise<EntitlementListItem> {
   const orgId = scope.orgId;
   const reached = sql`(
-    (i.type = 'event' and ${reaches(scope.events, sql`e.content_id`)})
-    or (i.type = 'course' and ${reaches(scope.courses, sql`e.content_id`)})
+    (i.type = 'course' and ${covers(scope.items.course, sql`e.content_id`)})
+    or (i.type = 'event' and ${covers(scope.items.event, sql`e.content_id`)})
+    or (i.type = 'community' and ${covers(scope.items.community, sql`e.content_id`)})
   )`;
   const own = sql`e.org_user_id = ${scope.viewerId}`;
-  const seesPeople = scope.people ? sql`true` : sql`(${own} or ${reached})`;
   const result = await db.execute<Omit<GrantRecord, "total" | "position">>(sql`
     with ${personCtes(orgId)}
     select e.org_id, e.id, e.org_user_id, e.bundle_id, e.content_id,
       ${grantStatus(sql`e`)} as status,
       e.source, e.granted_at, e.expires_at, e.revoked_at, e.created_at, e.updated_at,
-      case when ${seesPeople} then p.first_name end as first_name,
-      case when ${seesPeople} then p.last_name end as last_name,
-      case when ${seesPeople} then p.email end as email,
-      case when ${seesPeople} then p.image_asset_id end as image_asset_id,
+      p.first_name, p.last_name, p.email, p.image_asset_id,
       coalesce(i.type, 'bundle') as target_type,
       coalesce(
         case

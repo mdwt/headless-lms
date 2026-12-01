@@ -81,7 +81,7 @@ export const CommunityMembersQuery = PageQuery.extend({
     .max(200)
     .optional()
     .describe(
-      'Keeps people whose first name, last name, full name or display name contains this text, ignoring case. For a caller who holds `people:read`, the email is searched too. An invited person matches on the email only.',
+      'Keeps people whose first name, last name, full name or display name contains this text, ignoring case. Emails are not searched, so an invited person, who has no name here yet, never matches.',
     ),
   sort: communityMemberSortSchema
     .optional()
@@ -118,7 +118,7 @@ export const SpaceMembersQuery = PageQuery.extend({
     .max(200)
     .optional()
     .describe(
-      'Keeps placements whose person has a first name, last name, full name or display name that contains this text, ignoring case. For a caller who holds `people:read`, the email is searched too.',
+      'Keeps placements whose person has a first name, last name, full name or display name that contains this text, ignoring case. Emails are not searched.',
     ),
   sort: spaceMemberSortSchema
     .optional()

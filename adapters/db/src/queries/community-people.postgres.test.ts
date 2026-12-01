@@ -57,17 +57,15 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
     viewerId: people.sarah,
     reads: everywhere,
     moderates: everywhere,
-    people: true,
   };
   const as = (
     viewer: keyof typeof people,
-    held: { reads?: boolean; moderates?: boolean; people?: boolean } = {},
+    held: { reads?: boolean; moderates?: boolean } = {},
   ): CommunityPeopleScope => ({
     orgId: org,
     viewerId: people[viewer],
     reads: held.reads ? { org: false, content: [cohort] } : nowhere,
     moderates: held.moderates ? { org: false, content: [cohort] } : nowhere,
-    people: held.people ?? false,
   });
   const page = { page: 1, pageSize: 20 };
   const nameOf = (orgUserId: string) =>
@@ -321,7 +319,6 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
         headline: "Founder",
         bio: "Teaches Spanish.",
         image: fileUrls.publicImage(org, people.sarah, photo),
-        email: emailOf("sarah"),
         team: true,
         roleName: "Owner",
         opensEverySpace: true,
@@ -334,7 +331,6 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
         headline: null,
         bio: null,
         image: null,
-        email: emailOf("james"),
         team: false,
         roleName: null,
         opensEverySpace: false,
@@ -352,7 +348,7 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       expect(rows.get("zoe")).toMatchObject({ displayName: "Zed", team: false });
     });
 
-    it("keeps an invited person's profile back and shows the email on the invite", async () => {
+    it("keeps an invited person's profile back", async () => {
       const isla = (await members()).rows.find((row) => row.orgUserId === people.isla);
 
       expect(isla).toEqual({
@@ -363,7 +359,6 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
         headline: null,
         bio: null,
         image: null,
-        email: emailOf("isla").toUpperCase(),
         team: false,
         roleName: null,
         opensEverySpace: false,
@@ -380,25 +375,12 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       }
     });
 
-    it("gives the email only to a caller who may see people", async () => {
-      const seen = await members({}, as("james"));
-      const withPeople = await members({}, as("james", { people: true }));
-
-      expect(seen.rows.map((row) => row.email)).toEqual(Array(9).fill(null));
-      expect(withPeople.rows.every((row) => row.email !== null)).toBe(true);
-      expect(seen.rows.map(({ email: _email, ...row }) => row)).toEqual(
-        withPeople.rows.map(({ email: _email, ...row }) => row),
-      );
-    });
-
-    it("opens to a member, a reader and a moderator who is a member, and to nobody else", async () => {
+    it("opens to a member, a reader and a moderator, and to nobody else", async () => {
       expect(await memberNames({}, as("james"))).toHaveLength(9);
       expect(await memberNames({}, as("isla"))).toHaveLength(9);
       expect(await memberNames({}, as("oliver", { moderates: true }))).toHaveLength(9);
       expect(await memberNames({}, as("liam", { reads: true }))).toHaveLength(9);
-      await expect(members({}, as("liam", { moderates: true }))).rejects.toBeInstanceOf(
-        NotFoundError,
-      );
+      expect(await memberNames({}, as("liam", { moderates: true }))).toHaveLength(9);
 
       for (const stranger of ["liam", "noah", "ruby"] as const) {
         await expect(members({}, as(stranger))).rejects.toBeInstanceOf(NotFoundError);
@@ -419,11 +401,11 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
     it("reads one organization only", async () => {
       const there = await members(
         {},
-        { orgId: elsewhere, viewerId: outsider, reads: nowhere, moderates: nowhere, people: true },
+        { orgId: elsewhere, viewerId: outsider, reads: nowhere, moderates: nowhere },
       );
 
-      expect(there.rows.map((row) => [row.orgUserId, row.firstName, row.email])).toEqual([
-        [outsider, "Piper", emailOf("piper")],
+      expect(there.rows.map((row) => [row.orgUserId, row.firstName])).toEqual([
+        [outsider, "Piper"],
       ]);
     });
 
@@ -432,15 +414,14 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       await expect(members({}, as("james"), draft)).rejects.toBeInstanceOf(NotFoundError);
     });
 
-    it("searches names and, for a caller who may see people, emails", async () => {
+    it("searches names, never emails", async () => {
       expect(await memberNames({ search: "PARK" })).toEqual(["james"]);
       expect(await memberNames({ search: "james pa" })).toEqual(["james"]);
       expect(await memberNames({ search: "  profe " })).toEqual(["sarah"]);
       expect(await memberNames({ search: "lee" })).toEqual(["sarah"]);
       expect(await memberNames({ search: "moore" })).toEqual([]);
-      expect(await memberNames({ search: `emma.${run}` })).toEqual(["emma"]);
-      expect(await memberNames({ search: `isla.${run}` })).toEqual(["isla"]);
-      expect(await memberNames({ search: `emma.${run}` }, as("james"))).toEqual([]);
+      expect(await memberNames({ search: `emma.${run}` })).toEqual([]);
+      expect(await memberNames({ search: `isla.${run}` })).toEqual([]);
       expect(await memberNames({ search: "100%" })).toEqual([]);
     });
 
@@ -660,7 +641,6 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
         headline: null,
         bio: null,
         image: null,
-        email: emailOf("james"),
         team: false,
         roleName: null,
         status: "active",
@@ -700,16 +680,14 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       expect(revoked.total).toBe(1);
     });
 
-    it("searches names and emails and counts among the matches", async () => {
+    it("searches names and counts among the matches", async () => {
       const lucy = await placed({ search: "dunn" });
 
       expect(lucy.rows.map((row) => nameOf(row.orgUserId))).toEqual(["lucy"]);
       expect(lucy.total).toBe(1);
       expect(lucy.counts).toEqual({ ...none, active: 1 });
-      expect(await placedNames({ search: `emma.${run}` })).toEqual(["emma"]);
-      expect(
-        await placedNames({ search: `emma.${run}` }, as("oliver", { moderates: true })),
-      ).toEqual([]);
+      expect(await placedNames({ search: "stone" })).toEqual(["emma"]);
+      expect(await placedNames({ search: `emma.${run}` })).toEqual([]);
       expect(await placedNames({ search: "tom", status: "active" })).toEqual([]);
     });
 
@@ -755,13 +733,13 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       expect(beyond.counts).toEqual({ requested: 1, invited: 1, active: 2, revoked: 1 });
     });
 
-    it("shows a person who opens the space its active members only, without emails", async () => {
+    it("shows a person who opens the space its active members only", async () => {
       for (const scope of [as("james"), as("liam", { reads: true })]) {
         const result = await placed({}, scope);
 
-        expect(result.rows.map((row) => [nameOf(row.orgUserId), row.status, row.email])).toEqual([
-          ["james", "active", null],
-          ["lucy", "active", null],
+        expect(result.rows.map((row) => [nameOf(row.orgUserId), row.status])).toEqual([
+          ["james", "active"],
+          ["lucy", "active"],
         ]);
         expect(result.total).toBe(2);
         expect(result.counts).toEqual({ ...none, active: 2 });
@@ -827,13 +805,12 @@ describe.skipIf(!url)("community people queries on Postgres", () => {
       expect(await read("emma", as("emma"))).toMatchObject({
         id: placements.emma,
         status: "requested",
-        email: null,
       });
       expect(await read("tom", as("tom"))).toMatchObject({ status: "revoked" });
     });
 
     it("shows a person who opens the space the active placements of others only", async () => {
-      expect(await read("lucy", as("james"))).toMatchObject({ id: placements.lucy, email: null });
+      expect(await read("lucy", as("james"))).toMatchObject({ id: placements.lucy });
       await expect(read("emma", as("james"))).rejects.toBeInstanceOf(NotFoundError);
       await expect(read("tom", as("james"))).rejects.toBeInstanceOf(NotFoundError);
       await expect(read("james", as("zoe"))).rejects.toBeInstanceOf(NotFoundError);

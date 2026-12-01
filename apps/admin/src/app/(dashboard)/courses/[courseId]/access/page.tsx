@@ -1,8 +1,6 @@
 import { serverApi } from "@/lib/api/server";
 import { requirePermission } from "@/lib/auth/server-permissions";
 import { parseListParams } from "@/lib/table/parse-list-params";
-import { AccessGrantsList } from "@/components/access-grants-list";
-import { GrantAccessButton } from "@/components/grant-access-button";
 
 import { CourseLearnersTable } from "./_components/course-learners-table";
 
@@ -14,41 +12,20 @@ export default async function CourseAccessTab({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { courseId } = await params;
-  const { permissions } = await requirePermission(["access:read", "progress:read"], courseId);
+  const { permissions } = await requirePermission("progress:read", courseId);
   const canGrant = permissions.has("access:write") && permissions.has("people:read");
 
   const listParams = parseListParams(await searchParams, { pageSize: 20, initialSort: [] });
-
-  if (permissions.has("progress:read", courseId)) {
-    const page = await serverApi.courseLearners(courseId, listParams);
-    return (
-      <CourseLearnersTable
-        courseId={courseId}
-        rows={page.rows}
-        total={page.total}
-        counts={page.counts}
-        params={listParams}
-        canGrant={canGrant}
-      />
-    );
-  }
-
-  const page = await serverApi.contentEntitlements(courseId, listParams);
+  const page = await serverApi.courseLearners(courseId, listParams);
 
   return (
-    <AccessGrantsList
+    <CourseLearnersTable
+      courseId={courseId}
       rows={page.rows}
       total={page.total}
+      counts={page.counts}
       params={listParams}
-      emptyDescription="Students granted access to this course will appear here."
-      action={
-        canGrant ? <GrantAccessButton contentId={courseId} contentNoun="course" /> : undefined
-      }
-      emptyAction={
-        canGrant ? (
-          <GrantAccessButton contentId={courseId} contentNoun="course" variant="secondary" />
-        ) : undefined
-      }
+      canGrant={canGrant}
     />
   );
 }

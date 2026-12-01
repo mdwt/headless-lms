@@ -7171,7 +7171,7 @@ export type ListCommunityMembersData = {
     page?: number;
     pageSize?: number;
     /**
-     * Keeps people whose first name, last name, full name or display name contains this text, ignoring case. For a caller who holds `people:read`, the email is searched too. An invited person matches on the email only.
+     * Keeps people whose first name, last name, full name or display name contains this text, ignoring case. Emails are not searched, so an invited person, who has no name here yet, never matches.
      */
     search?: string;
     /**
@@ -7282,10 +7282,6 @@ export type ListCommunityMembersResponses = {
        */
       image: string | null;
       /**
-       * The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.
-       */
-      email: string | null;
-      /**
        * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
        */
       team: boolean;
@@ -7316,7 +7312,7 @@ export type ListSpaceMembersData = {
     page?: number;
     pageSize?: number;
     /**
-     * Keeps placements whose person has a first name, last name, full name or display name that contains this text, ignoring case. For a caller who holds `people:read`, the email is searched too.
+     * Keeps placements whose person has a first name, last name, full name or display name that contains this text, ignoring case. Emails are not searched.
      */
     search?: string;
     /**
@@ -7421,10 +7417,6 @@ export type ListSpaceMembersResponses = {
        * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
-      /**
-       * The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.
-       */
-      email: string | null;
       /**
        * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
        */
@@ -7576,10 +7568,6 @@ export type AddSpaceMemberResponses = {
      */
     image: string | null;
     /**
-     * The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.
-     */
-    email: string | null;
-    /**
      * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
      */
     team: boolean;
@@ -7717,10 +7705,6 @@ export type InviteSpaceMemberResponses = {
      */
     image: string | null;
     /**
-     * The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.
-     */
-    email: string | null;
-    /**
      * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
      */
     team: boolean;
@@ -7857,10 +7841,6 @@ export type ApproveSpaceRequestResponses = {
      * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
      */
     image: string | null;
-    /**
-     * The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.
-     */
-    email: string | null;
     /**
      * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
      */
@@ -8076,10 +8056,6 @@ export type RemoveSpaceMemberResponses = {
      */
     image: string | null;
     /**
-     * The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.
-     */
-    email: string | null;
-    /**
      * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
      */
     team: boolean;
@@ -8217,10 +8193,6 @@ export type RequestSpaceMembershipResponses = {
      */
     image: string | null;
     /**
-     * The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.
-     */
-    email: string | null;
-    /**
      * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
      */
     team: boolean;
@@ -8356,10 +8328,6 @@ export type AcceptSpaceInviteResponses = {
      * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
      */
     image: string | null;
-    /**
-     * The person's email, for a caller who holds `people:read`; null for every other caller. For an invited person, the email on the organization's own invite, or null when that invite is gone.
-     */
-    email: string | null;
     /**
      * Whether the person is shown as team in the community: their role on the community, or else their org role, is a team role.
      */
@@ -12162,6 +12130,10 @@ export type ListEventAttendeesResponses = {
        * The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.
        */
       name: string;
+      /**
+       * The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.
+       */
+      email: string | null;
       /**
        * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
@@ -20380,11 +20352,11 @@ export type ListEntitlementsData = {
     page?: number;
     pageSize?: number;
     /**
-     * Keeps grants whose holder's first name, last name, full name or email, or the title of what the grant is to, contains this text, ignoring case. An invited holder matches only on the email of the organization's invite. Holders are not searched for a caller who may not see people.
+     * Keeps grants whose holder's first name, last name, full name or email, or the title of what the grant is to, contains this text, ignoring case. An invited holder matches only on the email of the organization's invite.
      */
     search?: string;
     /**
-     * Sort key, with `-` in front for descending; `-grantedAt` when absent. `grantedAt`: when the grant was made. `expiresAt`: when it ends; grants that never expire come last ascending and first descending. `status`: `active`, `expired`, `revoked`. `source`: the source text. `firstName`, `lastName`, `email`: the holder, grants whose holder has none last; by `grantedAt` for a caller who may not see people. `contentTitle`: the title of what the grant is to, a bundle's name included.
+     * Sort key, with `-` in front for descending; `-grantedAt` when absent. `grantedAt`: when the grant was made. `expiresAt`: when it ends; grants that never expire come last ascending and first descending. `status`: `active`, `expired`, `revoked`. `source`: the source text. `firstName`, `lastName`, `email`: the holder, grants whose holder has none last. `contentTitle`: the title of what the grant is to, a bundle's name included.
      */
     sort?:
       | "grantedAt"
@@ -20521,19 +20493,19 @@ export type ListEntitlementsResponses = {
       createdAt: string;
       updatedAt: string;
       /**
-       * Null for an invited person, when not set, and when the caller may not see people.
+       * Null for an invited person and when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person, when not set, and when the caller may not see people.
+       * Null for an invited person and when not set.
        */
       lastName: string | null;
       /**
-       * The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone, and when the caller may not see people.
+       * The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.
        */
       email: string | null;
       /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person, when no photo is set, and when the caller may not see people.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
@@ -20691,19 +20663,19 @@ export type GrantEntitlementResponses = {
     createdAt: string;
     updatedAt: string;
     /**
-     * Null for an invited person, when not set, and when the caller may not see people.
+     * Null for an invited person and when not set.
      */
     firstName: string | null;
     /**
-     * Null for an invited person, when not set, and when the caller may not see people.
+     * Null for an invited person and when not set.
      */
     lastName: string | null;
     /**
-     * The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone, and when the caller may not see people.
+     * The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.
      */
     email: string | null;
     /**
-     * The public URL of the profile photo the person set in this organization. Null for an invited person, when no photo is set, and when the caller may not see people.
+     * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
      */
     image: string | null;
     /**
@@ -20933,19 +20905,19 @@ export type RevokeEntitlementResponses = {
     createdAt: string;
     updatedAt: string;
     /**
-     * Null for an invited person, when not set, and when the caller may not see people.
+     * Null for an invited person and when not set.
      */
     firstName: string | null;
     /**
-     * Null for an invited person, when not set, and when the caller may not see people.
+     * Null for an invited person and when not set.
      */
     lastName: string | null;
     /**
-     * The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone, and when the caller may not see people.
+     * The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone.
      */
     email: string | null;
     /**
-     * The public URL of the profile photo the person set in this organization. Null for an invited person, when no photo is set, and when the caller may not see people.
+     * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
      */
     image: string | null;
     /**
@@ -22969,11 +22941,11 @@ export type ListCourseLearnersResponses = {
        */
       id: string;
       /**
-       * Null for an invited person, when not set.
+       * Null for an invited person and when not set.
        */
       firstName: string | null;
       /**
-       * Null for an invited person, when not set.
+       * Null for an invited person and when not set.
        */
       lastName: string | null;
       /**
@@ -22981,7 +22953,7 @@ export type ListCourseLearnersResponses = {
        */
       email: string | null;
       /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person, when no photo is set.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**

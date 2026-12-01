@@ -230,7 +230,7 @@ export const communityTools: Tool[] = [
     name: 'get_community_analytics',
     title: 'Get community analytics',
     description:
-      'Seven counts for one community: the people an active grant opens it to, the people who wrote a post, a comment or a chat message in the last 30 days, the chat messages ever sent, the flags ever raised and how many are resolved, the expired grants that open it, and the people with such a grant who can open it now through another one. Needs communities:read on the community.',
+      'Seven counts for one community: the people an active grant opens it to, the people who wrote a post, a comment or a chat message in the last 30 days, the chat messages ever sent, the flags ever raised and how many are resolved, the expired grants that open it, and the people with such a grant who can open it now through another one. Needs communities:moderate on the community.',
     kind: 'read',
     idempotent: true,
     openWorld: false,

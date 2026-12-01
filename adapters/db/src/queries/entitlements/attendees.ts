@@ -18,6 +18,7 @@ type AttendeeRecord = Counted & {
   found: boolean;
   org_user_id: string;
   name: string;
+  email: string | null;
   image_asset_id: string | null;
   source: EventAttendeeSource;
   granted_at: Date | string;
@@ -51,6 +52,7 @@ export async function listEventAttendees(
         nullif(btrim(concat_ws(' ', p.first_name, p.last_name)), ''),
         ${UNNAMED_MEMBER}
       ) as name,
+      p.email,
       p.image_asset_id,
       ${attendeeSource(sql`paged.direct_source`)} as source,
       paged.granted_at
@@ -71,6 +73,7 @@ export async function listEventAttendees(
   return toPage(result.rows, query, (row) => ({
     orgUserId: row.org_user_id,
     name: row.name,
+    email: row.email,
     avatarUrl: row.image_asset_id
       ? ports.fileUrls.publicImage(orgId, row.org_user_id, row.image_asset_id)
       : null,
