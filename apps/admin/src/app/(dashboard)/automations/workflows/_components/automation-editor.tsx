@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState, useTransition } from "react";
 import Link from "@/components/ui/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, History, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -265,6 +265,14 @@ export function AutomationEditor({
               aria-label="Enabled"
             />
           </label>
+          {automation ? (
+            <Button variant="ghost" size="sm" asChild>
+              <Link href={`/automations/workflows/${automation.id}/runs`}>
+                <History />
+                Runs
+              </Link>
+            </Button>
+          ) : null}
           {automation && canDelete ? (
             <Button variant="destructive" size="sm" onClick={() => setDeleteOpen(true)}>
               Delete

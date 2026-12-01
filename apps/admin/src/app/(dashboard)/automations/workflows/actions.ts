@@ -7,7 +7,7 @@ import { Automations, Integrations } from "@headless-lms/sdk";
 
 import { refusable, refusableValue, type Refusal } from "@/lib/api/refusal";
 import { authHeaders } from "@/lib/api/server-call";
-import type { Automation, AutomationAction } from "@/lib/api/types";
+import type { Automation, AutomationAction, AutomationRun } from "@/lib/api/types";
 
 export interface SaveAutomationInput {
   name: string;
@@ -59,5 +59,16 @@ export async function invokeConnectionActionAction(
       await authHeaders(),
     );
     return output;
+  });
+}
+
+export async function rerunWorkflowRunAction(
+  automationId: string,
+  runId: string,
+): Promise<AutomationRun | Refusal> {
+  return refusableValue(async () => {
+    const run = await Automations.rerunAutomationRun({ runId }, await authHeaders());
+    revalidatePath(`/automations/workflows/${automationId}/runs`);
+    return run;
   });
 }

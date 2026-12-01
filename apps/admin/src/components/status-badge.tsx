@@ -148,6 +148,20 @@ export function EnabledBadge({ enabled }: { enabled: boolean }) {
   );
 }
 
+export function RunStatusBadge({ status }: { status: AutomationRunStatus }) {
+  const map = {
+    completed: { variant: "success", label: "Completed" },
+    failed: { variant: "danger", label: "Failed" },
+    running: { variant: "neutral", label: "Running" },
+  } as const;
+  const { variant, label } = map[status];
+  return (
+    <StatusBadge variant={variant} dot>
+      {label}
+    </StatusBadge>
+  );
+}
+
 export function DeliveryStatusBadge({ status }: { status: AutomationRunStatus }) {
   const map = {
     completed: { variant: "success", label: "Delivered" },
