@@ -10,10 +10,9 @@ import type {
 import { communityMember, opensEverySpace, peopleStanding, viewerStanding } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { textArray } from "../../sql/values.js";
-import { personCtes } from "../organizations/sql.js";
+import { personBadge, personBadges, personCtes } from "../organizations/sql.js";
 import { pagedSelect, toPage, type Counted } from "../page.js";
 import {
-  communityPerson,
   personMatches,
   toCommunityPerson,
   type CommunityPersonRecord,
@@ -87,11 +86,18 @@ export async function listCommunityMembers(
       ) as found
     ),
     member as (
-      select cp.*,
+      select p.id as org_user_id, p.first_name, p.last_name, p.display_name, p.headline, p.bio,
+        p.image_asset_id, p.email,
+        ${query.team !== undefined ? sql`badge.team,` : sql``}
         ${opensEverySpace(peopleStanding(defaults, org, sql`ou.id`), community)} as opens_every_space
       from org_users ou
       cross join viewer v
-      join lateral ${communityPerson(defaults, orgId, sql`ou.id`, community)} cp on true
+      join person p on p.id = ou.id
+      ${
+        query.team !== undefined
+          ? sql`join lateral ${personBadges(defaults, org, sql`ou.id`, community)} badge on true`
+          : sql``
+      }
       where ou.org_id = ${orgId}
         and v.found
         and ${communityMember(peopleStanding(defaults, org, sql`ou.id`), community)}
@@ -107,8 +113,9 @@ export async function listCommunityMembers(
       request: query,
       counted: { found: sql`(select v.found from viewer v)` },
       columns: sql`m.org_user_id, m.first_name, m.last_name, m.display_name, m.headline, m.bio,
-        m.image_asset_id, m.email, m.team, m.role_name, m.opens_every_space`,
-      joins: sql`left join matched m on m.org_user_id = paged.org_user_id`,
+        m.image_asset_id, m.email, shown.team, shown.role_name, m.opens_every_space`,
+      joins: sql`left join matched m on m.org_user_id = paged.org_user_id
+        left join lateral ${personBadge(defaults, org, sql`paged.org_user_id`, community)} shown on true`,
     })}
   `);
   if (!result.rows[0]?.found) {

@@ -15,3 +15,4 @@ Faster reads on large organizations; every response is unchanged.
 - `listAutomationRuns` and `getAutomationRun` order and count runs on their id, status and times, and read the full row (event, action results) only for the runs on the page.
 - `listComments` counts its four status figures in one pass and pages the scoped comments directly when no status or flag filter applies.
 - `listCourseLearners` reads progress only for the learners on the page, except when sorting by progress or last activity.
+- `listCommunityMembers` sorts and searches on the people's names and reads each member's badge (team, role name) for the page only, except with the `team` filter.
