@@ -14,6 +14,7 @@ import type {
   JsonValue,
   MentionView,
   Page,
+  PostAsset,
   PostDetail,
   PostListItem,
   PostStatus,
@@ -179,7 +180,7 @@ async function toPost(
 ): Promise<PostListItem> {
   const fileOf = new Map(row.files.map((file) => [file.id, file]));
   const shown = ports.bodies.parse(row.body).assetIds.flatMap((id) => fileOf.get(id) ?? []);
-  const [coverUrl, links] = await Promise.all([
+  const [coverUrl, assets] = await Promise.all([
     row.cover_asset_id === null
       ? null
       : ports.files.cover({
@@ -189,7 +190,17 @@ async function toPost(
           assetId: row.cover_asset_id,
           key: row.cover_key,
         }),
-    Promise.all(shown.map((file) => ports.files.attachment(file))),
+    Promise.all(
+      shown.map(async (file): Promise<[string, PostAsset]> => [
+        file.id,
+        {
+          url: await ports.files.attachment(file),
+          kind: file.kind,
+          filename: file.filename,
+          size: file.size,
+        },
+      ]),
+    ),
   ]);
   return {
     orgId: row.org_id,
@@ -212,12 +223,7 @@ async function toPost(
     pinned: row.pinned,
     commentsClosed: row.comments_closed,
     reactionsEnabled: row.reactions_enabled,
-    assets: Object.fromEntries(
-      shown.map((file, index) => [
-        file.id,
-        { url: links[index]!, kind: file.kind, filename: file.filename, size: file.size },
-      ]),
-    ),
+    assets: Object.fromEntries(assets),
     reactions: row.reactions,
     viewerReaction: row.viewer_reaction,
     commentCount: row.comment_count,

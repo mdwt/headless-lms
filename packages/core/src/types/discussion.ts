@@ -24,6 +24,7 @@ export type {
   MessageReaction,
   MessageView,
   Post,
+  PostAsset,
   PostDetail,
   PostFlagSummary,
   PostListItem,
