@@ -1,22 +1,20 @@
 import { z } from 'zod';
-import { appNameSchema, appSlugSchema, domainSchema } from '@headless-lms/core/schemas';
+import {
+  appDescriptions,
+  appListItemSchema,
+  appNameSchema,
+  appSlugSchema,
+  domainSchema,
+} from '@headless-lms/core/schemas';
 import type { App as StoredApp } from '@headless-lms/core/types';
 
-const APP_NAME = "The app's name; `GET /api/app` returns it to the frontend on its domain";
-const APP_SLUG = "A short identifier, unique among the organization's apps";
-const APP_DOMAIN =
-  'The origin the app is reached at, such as https://learn.example.com: an http or https scheme, a domain and an optional port, with nothing else. It is stored as that origin, so a trailing slash or a default port is dropped';
-const APP_COURSES = 'Whether the app serves courses and downloads';
-const APP_COMMUNITY = 'Whether the app serves communities and events';
+const APP_NAME = appDescriptions.name;
+const APP_SLUG = appDescriptions.slug;
+const APP_DOMAIN = appDescriptions.domain;
+const APP_COURSES = appDescriptions.courses;
+const APP_COMMUNITY = appDescriptions.community;
 
-export const App = z.object({
-  id: z.string(),
-  name: z.string().describe(APP_NAME),
-  slug: z.string().describe(APP_SLUG),
-  domain: z.string().describe(APP_DOMAIN),
-  courses: z.boolean().describe(APP_COURSES),
-  community: z.boolean().describe(APP_COMMUNITY),
-});
+export const App = appListItemSchema;
 export type App = z.infer<typeof App>;
 
 export function appView(app: StoredApp): App {

@@ -50,7 +50,8 @@ export async function appsRoutes(app: FastifyInstance, container: Container): Pr
       description: `Requires \`organizations:read\`. An app is a frontend the organization runs on a domain; it serves courses, the community, or both. Links in emails, invites and calendar files use the domain of the app that serves what the link is about.`,
       response: { 200: AppList, ...refusals(403) },
     },
-    handler: async (req) => (await apps.list(await resolveActor(container, req))).map(appView),
+    handler: async (req) =>
+      container.queries.organizations.listApps(await resolveActor(container, req)),
   });
 
   r.route({

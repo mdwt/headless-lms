@@ -1,6 +1,8 @@
 import type { OrganizationsQueries, RolesScope } from "@headless-lms/core/organizations";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type {
+  AppListItem,
+  NotificationCategoryListInUse,
   OrganizationDetail,
   Page,
   PeopleQuery,
@@ -12,6 +14,8 @@ import type {
   RolesQuery,
 } from "@headless-lms/core/types";
 import type { QueryDb } from "./db.js";
+import { listApps } from "./organizations/apps.js";
+import { getOrgNotificationCategories } from "./organizations/notification-categories.js";
 import { getOrganization } from "./organizations/organization.js";
 import { getPerson, listPeople } from "./organizations/people.js";
 import { listRoleHolders } from "./organizations/role-holders.js";
@@ -52,5 +56,13 @@ export class DrizzleOrganizationsQueries implements OrganizationsQueries {
 
   getOrganization(scope: QueryScope): Promise<OrganizationDetail> {
     return getOrganization(this.db, scope);
+  }
+
+  listApps(scope: QueryScope): Promise<AppListItem[]> {
+    return listApps(this.db, scope);
+  }
+
+  getOrgNotificationCategories(scope: QueryScope): Promise<NotificationCategoryListInUse> {
+    return getOrgNotificationCategories(this.db, this.ports.categoryLists, scope);
   }
 }

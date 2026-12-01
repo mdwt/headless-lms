@@ -69,14 +69,13 @@ const container = {
     },
   },
   apps: {
-    list: record('listApps', [STORED]),
     create: record('createApp', STORED),
     update: record('updateApp', STORED),
     delete: record('deleteApp', undefined),
   },
   identity: { getUserByExternalId: async () => ({ id: 'usr_1' }) },
   requestContext: { set: () => {} },
-  queries: { organizations: {} },
+  queries: { organizations: { listApps: record('listApps', [CLUB]) } },
 } as unknown as Container;
 
 let app: FastifyInstance;

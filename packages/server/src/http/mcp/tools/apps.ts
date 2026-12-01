@@ -14,7 +14,7 @@ export const appTools: Tool[] = [
     input: noInput,
     output: z.object({ apps: AppList }),
     call: async (_input, { container, caller }) => ({
-      apps: (await container.apps.list(caller.actor)).map(appView),
+      apps: await container.queries.organizations.listApps(caller.actor),
     }),
   }),
   defineTool({

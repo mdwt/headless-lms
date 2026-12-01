@@ -66,7 +66,6 @@ function actor(orgId: string, held: Permission[]): Actor {
 
 const admin = actor(ACME, ['organizations:read', 'organizations:write']);
 const reader = actor(ACME, ['organizations:read']);
-const member = actor(ACME, []);
 
 function store(opts: Partial<OrgAppsParams> = {}) {
   const apps = new Map<string, App>();
@@ -116,11 +115,6 @@ beforeEach(async () => {
 });
 
 describe('managing apps', () => {
-  it("lists the organization's apps to a holder of organizations:read", async () => {
-    expect(await w.service.list(reader)).toEqual([LEARN, CLUB]);
-    await expect(w.service.list(member)).rejects.toBeInstanceOf(ForbiddenError);
-  });
-
   it('creates, changes and deletes an app, each needing organizations:write', async () => {
     await w.service.delete(CLUB.id, admin);
     const input = {

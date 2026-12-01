@@ -37,6 +37,31 @@ export const appSchema = z
   .strict();
 export type App = z.infer<typeof appSchema>;
 
+const APP_NAME = "The app's name; `GET /api/app` returns it to the frontend on its domain";
+const APP_SLUG = "A short identifier, unique among the organization's apps";
+const APP_DOMAIN =
+  'The origin the app is reached at, such as https://learn.example.com: an http or https scheme, a domain and an optional port, with nothing else. It is stored as that origin, so a trailing slash or a default port is dropped';
+const APP_COURSES = 'Whether the app serves courses and downloads';
+const APP_COMMUNITY = 'Whether the app serves communities and events';
+
+export const appDescriptions = {
+  name: APP_NAME,
+  slug: APP_SLUG,
+  domain: APP_DOMAIN,
+  courses: APP_COURSES,
+  community: APP_COMMUNITY,
+} as const;
+
+export const appListItemSchema = z.object({
+  id: idSchema,
+  name: z.string().describe(APP_NAME),
+  slug: z.string().describe(APP_SLUG),
+  domain: z.string().describe(APP_DOMAIN),
+  courses: z.boolean().describe(APP_COURSES),
+  community: z.boolean().describe(APP_COMMUNITY),
+});
+export type AppListItem = z.infer<typeof appListItemSchema>;
+
 export const appNameSchema = z.string().trim().min(1).max(100);
 export const appSlugSchema = z
   .string()

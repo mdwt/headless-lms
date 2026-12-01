@@ -100,6 +100,11 @@ const KNOWN_PAGED_REPOSITORY_METHODS = KNOWN_VIOLATIONS.pagedRepositoryMethods.f
 );
 const KNOWN_FOREIGN_SQL = KNOWN_VIOLATIONS.foreignSqlInRepositories;
 
+const ROUTES = "packages/server/src/http/routes";
+const MCP_TOOLS = "packages/server/src/http/mcp/tools";
+const READ_EXCEPTIONS = [];
+const WRITE_EXCEPTIONS = [];
+
 const sqlTablesRule = (allow, reason) => ["error", { tables: TABLE_MODULES, allow, reason }];
 
 const REPOSITORY_FOLDERS = ["identity", "organizations", "discussion", "automations"];
@@ -348,6 +353,14 @@ module.exports = {
             ],
           },
         ],
+      },
+    },
+    {
+      files: [`${ROUTES}/**/*.ts`, `${MCP_TOOLS}/**/*.ts`],
+      excludedFiles: ["**/*.test.ts"],
+      rules: {
+        "api-design/get-calls-one-query": ["error", { exceptions: READ_EXCEPTIONS }],
+        "api-design/command-not-query": ["error", { exceptions: WRITE_EXCEPTIONS }],
       },
     },
     {

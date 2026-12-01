@@ -14,6 +14,7 @@ import { genId } from "@headless-lms/core/shared/id";
 import type { EventListItem, EventsQuery } from "@headless-lms/core/types";
 import { runMigrations } from "../../migrate.js";
 import { DrizzleContentQueries } from "../content.js";
+import { categoryLists } from "../testing.js";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -168,6 +169,7 @@ describe.skipIf(!url)("event queries on Postgres", () => {
       roles: orgRoleSet(),
       fileUrls,
       links: { sign: async (key, saveAs) => signed(key, saveAs) },
+      categoryLists,
     });
     const owner = genId("user");
     await pool.query("insert into users (id, email) values ($1, $2)", [owner, `${owner}@test`]);

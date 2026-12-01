@@ -9,6 +9,7 @@ export type {
   NotificationListItem,
   NotificationUnreadCounts,
 } from './schemas/automations-notifications.js';
+export type { NotificationCategoryListInUse } from './schemas/notifications.js';
 export type {
   CommunityNotificationSettings,
   NotificationSettingChannel,

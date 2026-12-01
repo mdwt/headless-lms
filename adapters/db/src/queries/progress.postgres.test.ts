@@ -18,6 +18,7 @@ import { runMigrations } from "../migrate.js";
 import { DrizzleContentQueries } from "./content.js";
 import { DrizzleProgressQueries } from "./progress.js";
 import { activityIsPublished, courseProgressPercent } from "./progress/sql.js";
+import { categoryLists } from "./testing.js";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -519,6 +520,7 @@ describe.skipIf(!url)("progress queries on Postgres", () => {
         roles: orgRoleSet(),
         fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
         links,
+        categoryLists,
       });
       for (const viewer of [people.james, people.tom, people.lucy]) {
         const scope: ReadScope = {

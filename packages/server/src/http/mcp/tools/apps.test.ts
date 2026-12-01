@@ -16,9 +16,9 @@ const cases: ToolCase[] = [
   {
     tool: 'list_apps',
     args: {},
-    service: 'apps.list',
+    service: 'queries.organizations.listApps',
     expected: [OWNER],
-    returns: [STORED],
+    returns: [CLUB],
     shown: { apps: [CLUB] },
   },
   {

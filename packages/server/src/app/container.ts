@@ -152,6 +152,7 @@ import { installationOrigins } from './installation-origins.js';
 import { createMailerSources } from './mailer-sources.js';
 import { Mailer, type MailerLookups } from '@headless-lms/core/shared/mailer';
 import { guardQueries, type GuardedQueries } from '@headless-lms/core/shared/queries';
+import { createNotificationCategoryLists } from '@headless-lms/core/shared/notification-categories';
 import { platformKeyCheck, type PlatformConfig, type PlatformKeyCheck } from './platform.js';
 
 import type {
@@ -676,6 +677,10 @@ export async function buildContainer(
     repo: automationsRepo,
     logger: automationsLogger,
   });
+  const categoryLists = createNotificationCategoryLists(
+    notificationRegistries.types,
+    notificationRegistries.channels,
+  );
   const queries: Container['queries'] = {
     assets: guardQueries<AssetsQueries>(
       new DrizzleAssetsQueries(db, { links: assetLinks }),
@@ -700,7 +705,11 @@ export async function buildContainer(
       integrationsQueryAccess,
     ),
     organizations: guardQueries<OrganizationsQueries>(
-      new DrizzleOrganizationsQueries(db, { roles: orgRoleSet(options?.roles), fileUrls }),
+      new DrizzleOrganizationsQueries(db, {
+        roles: orgRoleSet(options?.roles),
+        fileUrls,
+        categoryLists,
+      }),
       organizationsQueryAccess,
     ),
     posts: guardQueries<PostsQueries>(
@@ -730,6 +739,7 @@ export async function buildContainer(
         roles: orgRoleSet(options?.roles),
         fileUrls,
         links: assetLinks,
+        categoryLists,
       }),
       contentQueryAccess,
     ),

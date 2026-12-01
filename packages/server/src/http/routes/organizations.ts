@@ -541,10 +541,10 @@ export async function organizationsRoutes(
       description: `Requires \`notification_categories:read\`. The list in use for notifications outside any community, with \`source\` saying whether it is the default or a stored list.`,
       response: { 200: NotificationCategoryList, ...refusals(403) },
     },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return container.notificationCategories.org.get(actor.orgId, actor);
-    },
+    handler: async (req) =>
+      container.queries.organizations.getOrgNotificationCategories(
+        await resolveActor(container, req),
+      ),
   });
 
   r.route({
@@ -555,13 +555,14 @@ export async function organizationsRoutes(
       operationId: 'replaceOrgNotificationCategories',
       tags: notificationTags,
       summary: "Replace the organization's notification categories",
-      description: `Requires \`notification_categories:write\`. Stores the whole list. 422 when a key repeats, a type cannot be in the org list, a reason is not allowed for its type, a channel is not configured, or earlier categories already cover everything a category covers.`,
+      description: `Requires \`notification_categories:write\`. Stores the whole list and returns it as \`getOrgNotificationCategories\` does. 422 when a key repeats, a type cannot be in the org list, a reason is not allowed for its type, a channel is not configured, or earlier categories already cover everything a category covers.`,
       body: ReplaceNotificationCategories,
       response: { 200: NotificationCategoryList, ...refusals(400, 403, 422) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return container.notificationCategories.org.replace(actor.orgId, req.body.categories, actor);
+      await container.notificationCategories.org.replace(actor.orgId, req.body.categories, actor);
+      return container.queries.organizations.getOrgNotificationCategories(actor);
     },
   });
 
