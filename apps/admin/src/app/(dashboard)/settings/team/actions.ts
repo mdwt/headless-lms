@@ -59,7 +59,7 @@ function revalidatePeople() {
   revalidatePath("/students");
 }
 
-export async function inviteMemberAction(input: { email: string; roleKey: string }): Promise<void> {
+export async function inviteMemberAction(input: { email: string; roleKey?: string }): Promise<void> {
   await People.createInvite(input, await authHeaders());
   revalidatePeople();
 }

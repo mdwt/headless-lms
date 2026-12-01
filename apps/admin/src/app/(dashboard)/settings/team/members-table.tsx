@@ -60,8 +60,14 @@ function MembersTableInner({
 
   const [isPending, startTransition] = useTransition();
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState("");
   const [removeTarget, setRemoveTarget] = useState<Person | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Person | null>(null);
+
+  const openInvite = useCallback(() => {
+    setInviteEmail("");
+    setInviteOpen(true);
+  }, []);
 
   const orgRoles = useMemo(() => givableOrgRoles(roles), [roles]);
   const teamKeys = useMemo(() => teamRoleKeys(roles), [roles]);
@@ -145,6 +151,10 @@ function MembersTableInner({
         onChangeRole,
         onResend,
         onCancelInvite: setCancelTarget,
+        onInviteAgain: (member: Person) => {
+          setInviteEmail(member.email ?? "");
+          setInviteOpen(true);
+        },
       }),
     [canSetRole, canWrite, canRemove, user.email, orgRoles, teamKeys, onChangeRole, onResend],
   );
@@ -176,7 +186,7 @@ function MembersTableInner({
         ]}
         toolbarActions={
           canInvite ? (
-            <Button variant="primary" size="sm" onClick={() => setInviteOpen(true)}>
+            <Button variant="primary" size="sm" onClick={() => openInvite()}>
               <UserPlus />
               Invite member
             </Button>
@@ -186,7 +196,7 @@ function MembersTableInner({
         emptyDescription="Invite teammates to help manage courses and students."
         emptyAction={
           canInvite ? (
-            <Button variant="primary" onClick={() => setInviteOpen(true)}>
+            <Button variant="primary" onClick={() => openInvite()}>
               <UserPlus />
               Invite member
             </Button>
@@ -195,7 +205,12 @@ function MembersTableInner({
       />
 
       {canInvite ? (
-        <InviteDialog open={inviteOpen} onOpenChange={setInviteOpen} roles={orgRoles} />
+        <InviteDialog
+          open={inviteOpen}
+          onOpenChange={setInviteOpen}
+          roles={orgRoles}
+          email={inviteEmail}
+        />
       ) : null}
 
       <ConfirmDialog

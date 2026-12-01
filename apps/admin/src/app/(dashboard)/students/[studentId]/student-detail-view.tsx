@@ -36,7 +36,12 @@ import type {
 
 import { GrantAccessDialog } from "../_components/grant-access-dialog";
 import { grantEntitlementAction, revokeEntitlementAction } from "../../entitlements/actions";
-import { removePersonAction, resendInviteAction } from "../../settings/team/actions";
+import {
+  inviteMemberAction,
+  removePersonAction,
+  resendInviteAction,
+} from "../../settings/team/actions";
+import { inviteState } from "@/lib/invite-state";
 import { UNREACHABLE } from "@/lib/api/refusal";
 
 /**
@@ -67,8 +72,19 @@ export function StudentDetailView({
   const [resending, startResend] = useTransition();
   const [updatingAccess, startAccessUpdate] = useTransition();
 
-  const onResendInvite = () =>
+  const onInvite = () =>
     startResend(async () => {
+      if (inviteState(student) === "not_invited") {
+        if (!student.email) return;
+        try {
+          await inviteMemberAction({ email: student.email });
+          toast.success("Invite sent", { description: student.email });
+          router.refresh();
+        } catch (err) {
+          toast.error("Couldn't send the invite", { description: (err as Error).message });
+        }
+        return;
+      }
       try {
         const refusal = await resendInviteAction(student.id);
         if (refusal) {
@@ -143,7 +159,7 @@ export function StudentDetailView({
       <StudentHeader
         student={student}
         resending={resending}
-        onResendInvite={permissions.has("people:write") ? onResendInvite : undefined}
+        onInvite={permissions.has("people:write") ? onInvite : undefined}
         onDelete={permissions.has("people:delete") ? () => setConfirmDelete(true) : undefined}
       />
 
@@ -241,17 +257,19 @@ export function StudentDetailView({
 function StudentHeader({
   student,
   resending,
-  onResendInvite,
+  onInvite,
   onDelete,
 }: {
   student: Person;
   resending: boolean;
-  onResendInvite?: () => void;
+  onInvite?: () => void;
   onDelete?: () => void;
 }) {
   // A student exists from the moment an admin adds them, so the page has to say
   // whether they have actually arrived.
-  const pending = student.status === "invited";
+  const state = inviteState(student);
+  const pending = state !== "active";
+  const since = student.joinedAt ?? student.invitedAt;
   const stats: { label: string; value: string }[] = [
     { label: "Entitlements", value: String(student.entitlementCount) },
     { label: "Avg. progress", value: `${Math.round(student.avgProgress)}%` },
@@ -270,19 +288,22 @@ function StudentHeader({
               <h1 className="truncate text-xl font-semibold tracking-tight text-ink text-balance">
                 {person.name}
               </h1>
-              {pending && <Badge variant="warning">Invite pending</Badge>}
+              {state === "invited" && <Badge variant="warning">Invite pending</Badge>}
+              {state === "not_invited" && <Badge variant="neutral">Not invited</Badge>}
             </div>
             {person.email ? <p className="truncate text-sm text-ink-3">{person.email}</p> : null}
-            <p className="text-xs text-ink-4">
-              {pending ? "Added" : "Joined"} {formatDate(student.joinedAt ?? student.invitedAt)}
-            </p>
+            {since ? (
+              <p className="text-xs text-ink-4">
+                {pending ? "Added" : "Joined"} {formatDate(since)}
+              </p>
+            ) : null}
           </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          {pending && onResendInvite ? (
-            <Button variant="secondary" size="sm" onClick={onResendInvite} disabled={resending}>
-              Resend invite
+          {pending && onInvite && (state === "invited" || student.email) ? (
+            <Button variant="secondary" size="sm" onClick={onInvite} disabled={resending}>
+              {state === "invited" ? "Resend invite" : "Send invite"}
             </Button>
           ) : null}
           {onDelete ? (
