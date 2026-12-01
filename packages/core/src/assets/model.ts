@@ -2,7 +2,6 @@ export type {
   AssetKind,
   AssetSource,
   AssetStatus,
-  AssetUrls,
   AssetView,
   Asset,
   RequestUploadInput,

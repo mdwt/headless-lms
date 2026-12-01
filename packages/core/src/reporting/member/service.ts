@@ -1,6 +1,7 @@
 import {
   eventSight,
   type ContentServicePort,
+  type Course,
   type EventSight,
   type EventView,
   type SpaceDetail,
@@ -36,22 +37,17 @@ import type {
 import type { Actor } from '../../shared/actor.js';
 import type { EventFile, Page, Permission } from '../../types/index.js';
 import type {
-  ActivityView,
   CommunityHome,
   CommunityHomeLink,
   CommunityHomeSpace,
   CourseProgressView,
-  CourseView,
   DirectoryEntry,
   DirectoryQuery,
-  DownloadFile,
-  DownloadView,
   EventAttendee,
   MemberEvent,
   MemberEventSummary,
   MemberEventsQuery,
   MemberViewer,
-  Module,
   NotificationItemView,
   NotificationView,
   NotificationsView,
@@ -109,11 +105,8 @@ type MemberAccess = Pick<
 type MemberContent = Pick<
   ContentServicePort,
   | 'findCourse'
-  | 'listCourseModules'
-  | 'listCourseActivityViews'
   | 'listCourseActivities'
   | 'findDownload'
-  | 'listDownloadAssets'
   | 'findCommunity'
   | 'listSpaces'
   | 'getSpace'
@@ -378,7 +371,7 @@ export class MemberReportServiceImpl implements MemberReportService {
     });
   }
 
-  private async opensCourse(courseId: string, actor: Actor): Promise<CourseView | null> {
+  private async opensCourse(courseId: string, actor: Actor): Promise<Course | null> {
     const reads = actor.permissions.has('courses:read', courseId);
     if (!reads && !(await this.access.hasAccess(actor.orgId, actor.id, courseId))) {
       return null;
@@ -387,43 +380,12 @@ export class MemberReportServiceImpl implements MemberReportService {
     return course && (reads || course.status === 'published') ? course : null;
   }
 
-  private async opensDownload(downloadId: string, actor: Actor): Promise<DownloadView | null> {
-    const reads = actor.permissions.has('downloads:read', downloadId);
-    if (!reads && !(await this.access.hasAccess(actor.orgId, actor.id, downloadId))) {
-      return null;
-    }
-    const download = await this.content.findDownload(downloadId, this.system(actor));
-    return download && (reads || download.status === 'published') ? download : null;
-  }
-
-  async listCourses(actor: Actor): Promise<CourseView[]> {
-    const ids = await this.access.listAccessibleContent(actor.orgId, actor.id, 'course');
-    const system = this.system(actor);
-    const courses = await Promise.all(ids.map((id) => this.content.findCourse(id, system)));
-    return courses.filter((c): c is CourseView => c !== null && c.status === 'published');
-  }
-
-  private async requireCourse(courseId: string, actor: Actor): Promise<CourseView> {
+  private async requireCourse(courseId: string, actor: Actor): Promise<Course> {
     const course = await this.opensCourse(courseId, actor);
     if (!course) {
       throw new NotFoundError('Course', courseId);
     }
     return course;
-  }
-
-  getCourse(courseId: string, actor: Actor): Promise<CourseView> {
-    return this.requireCourse(courseId, actor);
-  }
-
-  async listModules(courseId: string, actor: Actor): Promise<Module[]> {
-    await this.requireCourse(courseId, actor);
-    return this.content.listCourseModules(courseId, this.system(actor));
-  }
-
-  async listActivities(courseId: string, actor: Actor): Promise<ActivityView[]> {
-    await this.requireCourse(courseId, actor);
-    const activities = await this.content.listCourseActivityViews(courseId, this.system(actor));
-    return activities.filter((a) => isActivityPublished(a.settings));
   }
 
   async courseProgress(courseId: string, actor: Actor): Promise<CourseProgressView> {
@@ -458,25 +420,6 @@ export class MemberReportServiceImpl implements MemberReportService {
       completed: courseRecord?.completedAt != null,
       positions,
     };
-  }
-
-  async listDownloads(actor: Actor): Promise<DownloadView[]> {
-    const ids = await this.access.listAccessibleContent(actor.orgId, actor.id, 'download');
-    const system = this.system(actor);
-    const rows = await Promise.all(ids.map((id) => this.content.findDownload(id, system)));
-    return rows.filter((d): d is DownloadView => d !== null && d.status === 'published');
-  }
-
-  async getDownload(
-    downloadId: string,
-    actor: Actor,
-  ): Promise<{ download: DownloadView; assets: DownloadFile[] }> {
-    const download = await this.opensDownload(downloadId, actor);
-    if (!download) {
-      throw new NotFoundError('Download', downloadId);
-    }
-    const assets = await this.content.listDownloadAssets(downloadId, this.system(actor));
-    return { download, assets };
   }
 
   private async seeEvents(ids: string[], actor: Actor): Promise<SeenEvent[]> {

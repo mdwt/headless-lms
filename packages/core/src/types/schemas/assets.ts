@@ -35,9 +35,6 @@ export const assetViewSchema = assetSchema
   .strict();
 export type AssetView = z.output<typeof assetViewSchema>;
 
-export const assetUrlsSchema = z.record(idSchema, z.string());
-export type AssetUrls = z.infer<typeof assetUrlsSchema>;
-
 export const requestUploadInputSchema = z
   .object({
     filename: z.string().trim().min(1).max(255),

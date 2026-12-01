@@ -3,45 +3,27 @@
 // opaque settings blob at a position (`seq`) with a set of linked assets.
 import { z } from 'zod';
 import {
-  activityAssetSchema,
-  activitySchema,
-  activityViewSchema,
-  moduleSchema,
+  activityDetailSchema,
+  activityListItemSchema,
+  moduleListItemSchema,
   saveActivityInputSchema,
   idSchema,
 } from '@headless-lms/core/schemas';
 
-export const Activity = activityViewSchema;
-export type Activity = z.infer<typeof Activity>;
+export const ActivityListItem = activityListItemSchema;
+export type ActivityListItem = z.infer<typeof ActivityListItem>;
 
-export const ActivityAsset = activityAssetSchema;
-export type ActivityAsset = z.infer<typeof ActivityAsset>;
+export const ActivityDetail = activityDetailSchema;
+export type ActivityDetail = z.infer<typeof ActivityDetail>;
 
-export const Module = moduleSchema;
-export type Module = z.infer<typeof Module>;
+export const ModuleListItem = moduleListItemSchema;
+export type ModuleListItem = z.infer<typeof ModuleListItem>;
 
-/** Module/activity-write endpoints return the full, reordered module list. */
-export const ModuleList = z.array(Module);
+export const ModuleList = z.array(ModuleListItem);
 export type ModuleList = z.infer<typeof ModuleList>;
 
-/** A course's activities, each with the stable file URLs of the files it links, ordered by (moduleId, seq). */
-export const ActivityList = z.array(Activity);
+export const ActivityList = z.array(ActivityListItem);
 export type ActivityList = z.infer<typeof ActivityList>;
-
-/** A course's activity→asset link rows, ordered by (activityId, seq). */
-export const ActivityAssetList = z.array(ActivityAsset);
-
-export const ActivityOutlineQuery = z.object({
-  keys: z
-    .string()
-    .regex(/^[A-Za-z0-9_]+(,[A-Za-z0-9_]+){0,19}$/)
-    .transform((keys) => [...new Set(keys.split(','))])
-    .describe(
-      'Comma-separated top-level settings keys to keep, at most 20, e.g. `title,published`',
-    ),
-});
-export const ActivityOutline = z.array(activitySchema);
-export type ActivityAssetList = z.infer<typeof ActivityAssetList>;
 
 export const CourseIdPathParam = z.object({ courseId: z.string() });
 export type CourseIdPathParam = z.infer<typeof CourseIdPathParam>;
@@ -72,5 +54,12 @@ export const ReorderInput = z.object({
 });
 export type ReorderInput = z.infer<typeof ReorderInput>;
 
-export const SaveActivity = saveActivityInputSchema;
+export const SaveActivity = saveActivityInputSchema.extend({
+  settings: saveActivityInputSchema.shape.settings.describe(
+    'The whole settings of the activity: free-form JSON holding its title, content, completion rule and `published` (false makes it a draft). Replaces what is stored; leaving it out stores null.',
+  ),
+  assetIds: saveActivityInputSchema.shape.assetIds.describe(
+    'The ready library files the activity uses, in order. Replaces the recorded files; leaving it out on an update keeps them.',
+  ),
+});
 export type SaveActivity = z.infer<typeof SaveActivity>;

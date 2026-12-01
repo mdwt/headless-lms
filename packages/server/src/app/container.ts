@@ -13,6 +13,7 @@ import {
   DrizzleIdentityRepository,
   DrizzleMemberRepository,
   DrizzleOrganizationsQueries,
+  DrizzleContentQueries,
   DrizzleOrganizationsRepository,
   DrizzleOutboxAppender,
   DrizzleOutboxStore,
@@ -43,6 +44,8 @@ import {
   ContentItemTitles,
   ContentService,
   contentJobs,
+  contentQueryAccess,
+  type ContentQueries,
 } from '@headless-lms/core/content';
 import {
   EntitlementsServiceImpl,
@@ -88,6 +91,7 @@ import {
   assetsJobs,
   assetsRecurringJobs,
   createFileUrls,
+  createSignedFileUrls,
 } from '@headless-lms/core/assets';
 import { IntegrationsServiceImpl } from '@headless-lms/core/integrations';
 import {
@@ -273,6 +277,7 @@ export interface Container {
   notificationList: NotificationsServiceImpl;
   queries: {
     organizations: GuardedQueries<OrganizationsQueries>;
+    content: GuardedQueries<ContentQueries>;
   };
   // Reporting read layer (composed cross-context reads; owns no domain rules).
   reporting: {
@@ -651,6 +656,13 @@ export async function buildContainer(
     organizations: guardQueries<OrganizationsQueries>(
       new DrizzleOrganizationsQueries(db, { roles: orgRoleSet(options?.roles), fileUrls }),
       organizationsQueryAccess,
+    ),
+    content: guardQueries<ContentQueries>(
+      new DrizzleContentQueries(db, {
+        fileUrls,
+        signedUrls: createSignedFileUrls(storage, config.deliveryExpirySeconds),
+      }),
+      contentQueryAccess,
     ),
   };
 

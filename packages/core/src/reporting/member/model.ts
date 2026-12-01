@@ -19,14 +19,6 @@ export type {
   MemberEventsQuery,
 } from '../../types/index.js';
 
-export type {
-  ActivityView,
-  CourseView,
-  DownloadFile,
-  DownloadView,
-  Module,
-} from '../../content/index.js';
-
 /** Per-course progress for the student surface. Derived on read against the
  *  current published structure — never stored. */
 export interface DirectoryRow {

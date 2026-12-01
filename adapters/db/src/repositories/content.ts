@@ -29,8 +29,6 @@ import type {
   CommunityDigest,
   CommunityStatus,
   CommunityWithBundles,
-  BundleListItem,
-  ContentListItem,
   ContentRepository,
   Course,
   CourseSettings,
@@ -52,11 +50,7 @@ import type {
   AddEventAssetInput,
   CreateEventInput,
   ListEventsQuery,
-  ListBundlesQuery,
   ListCommunitiesQuery,
-  ListContentQuery,
-  ListCoursesQuery,
-  ListDownloadsQuery,
   Module,
   Page,
   PatchCommunitySettingsInput,
@@ -219,34 +213,9 @@ function toCourse(
   };
 }
 
-// Columns a caller may sort by. Default falls back to createdAt desc.
-const sortColumns: Record<string, AnyColumn | SQL> = {
-  title: courses.title,
-  slug: courses.slug,
-  status: courses.status,
-  category: courses.category,
-  createdAt: courses.createdAt,
-  updatedAt: courses.updatedAt,
-};
-
-const downloadSortColumns: Record<string, AnyColumn | SQL> = {
-  title: downloads.title,
-  slug: downloads.slug,
-  status: downloads.status,
-  category: downloads.category,
-  createdAt: downloads.createdAt,
-  updatedAt: downloads.updatedAt,
-};
-
 function toDownload(row: typeof downloads.$inferSelect): Download {
   return { ...row, status: row.status as DownloadStatus };
 }
-
-const bundleSortColumns: Record<string, AnyColumn | SQL> = {
-  name: bundles.name,
-  createdAt: bundles.createdAt,
-  updatedAt: bundles.updatedAt,
-};
 
 function keyedActivitySettings(settingsKeys: string[]) {
   const keys = sql`array[${sql.join(
@@ -335,107 +304,6 @@ export class DrizzleContentRepository implements ContentRepository {
         order by lower(title), id`,
     );
     return result.rows as { id: string; type: ContentType | "bundle"; title: string }[];
-  }
-
-  async listContent(
-    orgId: string,
-    query: ListContentQuery,
-    scopes: { type: ContentType; ids?: string[] }[],
-  ): Promise<Page<ContentListItem>> {
-    const page = { page: query.page, pageSize: query.pageSize };
-    if (scopes.length === 0 || query.ids?.length === 0) {
-      return { rows: [], total: 0, ...page };
-    }
-    const tables: Record<
-      ContentType,
-      typeof courses | typeof downloads | typeof communities | typeof events
-    > = { course: courses, download: downloads, community: communities, event: events };
-    const search = query.search?.trim();
-    const parts = scopes.map(({ type, ids }) => {
-      const table = tables[type];
-      const conditions: SQL[] = [eq(table.orgId, orgId)];
-      if (ids) {
-        conditions.push(inArray(table.id, ids));
-      }
-      if (query.ids) {
-        conditions.push(inArray(table.id, query.ids));
-      }
-      if (search) {
-        conditions.push(contains(table.title, search));
-      }
-      return sql`select ${table.id} as id, ${type}::text as type, ${table.title} as title, ${table.status}::text as status from ${table} where ${and(...conditions)}`;
-    });
-    const content = sql.join(parts, sql` union all `);
-    const direction = query.sort === "-title" ? sql`desc` : sql`asc`;
-    const [rows, totals] = await Promise.all([
-      this.db.execute(
-        sql`select id, type, title, status from (${content}) as content order by lower(title) ${direction}, id ${direction} limit ${query.pageSize} offset ${(query.page - 1) * query.pageSize}`,
-      ),
-      this.db.execute(sql`select cast(count(*) as int) as total from (${content}) as content`),
-    ]);
-    return {
-      rows: rows.rows as ContentListItem[],
-      total: (totals.rows[0] as { total: number } | undefined)?.total ?? 0,
-      ...page,
-    };
-  }
-
-  async listCourses(orgId: string, query: ListCoursesQuery, ids?: string[]): Promise<Page<Course>> {
-    if (ids?.length === 0) {
-      return { rows: [], total: 0, page: query.page, pageSize: query.pageSize };
-    }
-    const conditions: SQL[] = [eq(courses.orgId, orgId)];
-    if (ids) {
-      conditions.push(inArray(courses.id, ids));
-    }
-    if (query.status) {
-      conditions.push(eq(courses.status, query.status));
-    }
-    if (query.category) {
-      conditions.push(eq(courses.category, query.category));
-    }
-
-    const search = query.search?.trim();
-    if (search) {
-      const match = or(contains(courses.title, search), contains(courses.category, search));
-      if (match) {
-        conditions.push(match);
-      }
-    }
-
-    const where = and(...conditions);
-
-    // Resolve sort: `-` prefix = desc, default createdAt desc.
-    let sortKey = "createdAt";
-    let direction: "asc" | "desc" = "desc";
-    if (query.sort) {
-      const isDesc = query.sort.startsWith("-");
-      const key = isDesc ? query.sort.slice(1) : query.sort;
-      if (key in sortColumns) {
-        sortKey = key;
-        direction = isDesc ? "desc" : "asc";
-      }
-    }
-    const sortExpr = sortColumns[sortKey] ?? courses.createdAt;
-    const orderBy = direction === "desc" ? desc(sortExpr) : asc(sortExpr);
-
-    const rows = await this.db
-      .select({ course: courses, settingsValue: settings.value })
-      .from(courses)
-      .leftJoin(settings, courseSettingsJoin)
-      .where(where)
-      .orderBy(orderBy)
-      .limit(query.pageSize)
-      .offset((query.page - 1) * query.pageSize);
-
-    const [totalRow] = await this.db.select({ value: count() }).from(courses).where(where);
-
-    return {
-      rows: rows.map((row) => toCourse(row.course, row.settingsValue)),
-      total: totalRow?.value ?? 0,
-      page: query.page,
-      pageSize: query.pageSize,
-    };
   }
 
   async findCourseById(orgId: string, id: string): Promise<Course | null> {
@@ -542,18 +410,7 @@ export class DrizzleContentRepository implements ContentRepository {
     return this.tx((tx) => this.listModules(tx, orgId, courseId));
   }
 
-  async listActivitiesForCourse(
-    orgId: string,
-    courseId: string,
-    settingsKeys?: string[],
-  ): Promise<Activity[]> {
-    if (settingsKeys) {
-      return this.db
-        .select({ ...getTableColumns(activities), settings: keyedActivitySettings(settingsKeys) })
-        .from(activities)
-        .where(and(eq(activities.orgId, orgId), eq(activities.courseId, courseId)))
-        .orderBy(activities.moduleId, activities.seq);
-    }
+  async listActivitiesForCourse(orgId: string, courseId: string): Promise<Activity[]> {
     return this.db
       .select()
       .from(activities)
@@ -894,67 +751,6 @@ export class DrizzleContentRepository implements ContentRepository {
   }
 
   // --- downloads --------------------------------------------------------
-
-  async listDownloads(
-    orgId: string,
-    query: ListDownloadsQuery,
-    ids?: string[],
-  ): Promise<Page<Download>> {
-    if (ids?.length === 0) {
-      return { rows: [], total: 0, page: query.page, pageSize: query.pageSize };
-    }
-    const conditions: SQL[] = [eq(downloads.orgId, orgId)];
-    if (ids) {
-      conditions.push(inArray(downloads.id, ids));
-    }
-    if (query.status) {
-      conditions.push(eq(downloads.status, query.status));
-    }
-    if (query.category) {
-      conditions.push(eq(downloads.category, query.category));
-    }
-
-    const search = query.search?.trim();
-    if (search) {
-      const match = or(contains(downloads.title, search), contains(downloads.category, search));
-      if (match) {
-        conditions.push(match);
-      }
-    }
-
-    const where = and(...conditions);
-
-    // Resolve sort: `-` prefix = desc, default createdAt desc.
-    let sortKey = "createdAt";
-    let direction: "asc" | "desc" = "desc";
-    if (query.sort) {
-      const isDesc = query.sort.startsWith("-");
-      const key = isDesc ? query.sort.slice(1) : query.sort;
-      if (key in downloadSortColumns) {
-        sortKey = key;
-        direction = isDesc ? "desc" : "asc";
-      }
-    }
-    const sortExpr = downloadSortColumns[sortKey] ?? downloads.createdAt;
-    const orderBy = direction === "desc" ? desc(sortExpr) : asc(sortExpr);
-
-    const rows = await this.db
-      .select()
-      .from(downloads)
-      .where(where)
-      .orderBy(orderBy)
-      .limit(query.pageSize)
-      .offset((query.page - 1) * query.pageSize);
-
-    const [totalRow] = await this.db.select({ value: count() }).from(downloads).where(where);
-
-    return {
-      rows: rows.map(toDownload),
-      total: totalRow?.value ?? 0,
-      page: query.page,
-      pageSize: query.pageSize,
-    };
-  }
 
   async getDownload(orgId: string, id: string): Promise<Download | null> {
     const [row] = await this.db
@@ -1398,101 +1194,6 @@ export class DrizzleContentRepository implements ContentRepository {
   }
 
   // --- bundles ----------------------------------------------------------
-
-  async listBundles(orgId: string, query: ListBundlesQuery): Promise<Page<BundleListItem>> {
-    const conditions: SQL[] = [eq(bundles.orgId, orgId)];
-
-    const search = query.search?.trim();
-    if (search) {
-      conditions.push(contains(bundles.name, search));
-    }
-
-    const where = and(...conditions);
-
-    // Resolve sort: `-` prefix = desc, default createdAt desc.
-    let sortKey = "createdAt";
-    let direction: "asc" | "desc" = "desc";
-    if (query.sort) {
-      const isDesc = query.sort.startsWith("-");
-      const key = isDesc ? query.sort.slice(1) : query.sort;
-      if (key in bundleSortColumns) {
-        sortKey = key;
-        direction = isDesc ? "desc" : "asc";
-      }
-    }
-    const sortExpr = bundleSortColumns[sortKey] ?? bundles.createdAt;
-    const orderBy = direction === "desc" ? desc(sortExpr) : asc(sortExpr);
-
-    const rows = await this.db
-      .select()
-      .from(bundles)
-      .where(where)
-      .orderBy(orderBy, asc(bundles.id))
-      .limit(query.pageSize)
-      .offset((query.page - 1) * query.pageSize);
-
-    const [[totalRow], items] = await Promise.all([
-      this.db.select({ value: count() }).from(bundles).where(where),
-      rows.length === 0
-        ? Promise.resolve([])
-        : this.db
-            .select({
-              bundleId: bundleItems.bundleId,
-              contentId: bundleItems.contentId,
-              type: contentItems.type,
-              title: sql<string>`coalesce(${courses.title}, ${downloads.title}, ${communities.title}, ${events.title})`,
-            })
-            .from(bundleItems)
-            .innerJoin(
-              contentItems,
-              and(
-                eq(contentItems.orgId, bundleItems.orgId),
-                eq(contentItems.id, bundleItems.contentId),
-              ),
-            )
-            .leftJoin(
-              courses,
-              and(eq(courses.orgId, bundleItems.orgId), eq(courses.id, bundleItems.contentId)),
-            )
-            .leftJoin(
-              downloads,
-              and(eq(downloads.orgId, bundleItems.orgId), eq(downloads.id, bundleItems.contentId)),
-            )
-            .leftJoin(
-              communities,
-              and(
-                eq(communities.orgId, bundleItems.orgId),
-                eq(communities.id, bundleItems.contentId),
-              ),
-            )
-            .leftJoin(
-              events,
-              and(eq(events.orgId, bundleItems.orgId), eq(events.id, bundleItems.contentId)),
-            )
-            .where(
-              and(
-                eq(bundleItems.orgId, orgId),
-                inArray(
-                  bundleItems.bundleId,
-                  rows.map((row) => row.id),
-                ),
-              ),
-            )
-            .orderBy(asc(bundleItems.createdAt), asc(bundleItems.contentId)),
-    ]);
-
-    return {
-      rows: rows.map((row) => ({
-        ...row,
-        items: items
-          .filter((item) => item.bundleId === row.id)
-          .map(({ contentId, type, title }) => ({ contentId, type, title })),
-      })),
-      total: totalRow?.value ?? 0,
-      page: query.page,
-      pageSize: query.pageSize,
-    };
-  }
 
   async findBundleById(orgId: string, id: string): Promise<Bundle | null> {
     const [row] = await this.db
