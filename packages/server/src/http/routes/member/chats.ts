@@ -19,14 +19,12 @@ import {
   FlagReason,
   PageQuery,
   MarkRead,
-  MessageQueue,
   MessageFlag,
   MessageIdParam,
   MessagesPage,
   MessageView,
   OrgUserBody,
   Reactions,
-  ResolveMessageFlags,
   SendMessage,
   SetMute,
   SetReaction,
@@ -153,24 +151,6 @@ export async function memberChatRoutes(app: FastifyInstance, container: Containe
       const actor = await resolveActor(container, req);
       await chats.typing(req.params.chatId, actor);
       return reply.code(204).send();
-    },
-  });
-
-  r.route({
-    method: 'GET',
-    url: '/api/member/communities/:communityId/message-queue',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'getMemberMessageQueue',
-      tags,
-      summary: 'Open message flags in a community you moderate',
-      description: `Requires \`communities:moderate\`. Needed on the community, as a member of it. The messages in its chats with open flags, with the flags and the chat each is in. Holds at most the 100 oldest open flags; working the queue brings in the next ones.`,
-      params: CommunityParam,
-      response: { 200: MessageQueue, ...refusals(403, 404) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return chats.messageQueue(req.params.communityId, actor);
     },
   });
 
@@ -410,27 +390,6 @@ export async function memberChatRoutes(app: FastifyInstance, container: Containe
 
   r.route({
     method: 'POST',
-    url: '/api/member/messages/:messageId/flags/resolve',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'resolveMessageFlags',
-      tags,
-      summary: 'Dismiss the open flags on a message in a community you moderate',
-      description:
-        'For a moderator who is a member of the community. Closes every open flag and leaves the message up.',
-      params: MessageIdParam,
-      body: ResolveMessageFlags,
-      response: { 204: z.void(), ...refusals(403, 404) },
-    },
-    handler: async (req, reply) => {
-      const actor = await resolveActor(container, req);
-      await chats.resolveMessageFlags(req.params.messageId, req.body.resolution, null, actor);
-      return reply.code(204).send();
-    },
-  });
-
-  r.route({
-    method: 'POST',
     url: '/api/member/chats/:chatId/read',
     preHandler: app.requireOrgSession,
     schema: {
@@ -467,44 +426,6 @@ export async function memberChatRoutes(app: FastifyInstance, container: Containe
       const actor = await resolveActor(container, req);
       await container.subscriptions.setChat(req.params.chatId, req.body, actor);
       return reply.code(204).send();
-    },
-  });
-
-  r.route({
-    method: 'POST',
-    url: '/api/member/chats/:chatId/lock',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'lockChat',
-      tags,
-      summary: 'Lock a chat in a community you moderate',
-      description:
-        'For a moderator who is a member of the community. Nobody can send or edit messages until it is unlocked; its open message flags are resolved as `locked`. Locking a locked chat returns it unchanged.',
-      params: ChatIdParam,
-      response: { 200: Chat, ...refusals(403, 404) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return chats.lock(req.params.chatId, null, actor);
-    },
-  });
-
-  r.route({
-    method: 'POST',
-    url: '/api/member/chats/:chatId/unlock',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'unlockChat',
-      tags,
-      summary: 'Unlock a chat in a community you moderate',
-      description:
-        'For a moderator who is a member of the community. Unlocking an unlocked chat returns it unchanged.',
-      params: ChatIdParam,
-      response: { 200: Chat, ...refusals(403, 404) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return chats.unlock(req.params.chatId, null, actor);
     },
   });
 
