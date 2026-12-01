@@ -74,3 +74,6 @@ Automations saves a webhook's signing secret in the shared credential store, `cr
 - `automation.run.completed` — a run finishes successfully.
 - `automation.run.failed` — a run fails after its retries are exhausted.
 - `automation.action.failed` — a single action within a run fails.
+- `automation.notifications.filed` — the notifications of one event were stored, with their deliveries.
+- `automation.notifications.read` — a person marked one notification read, or every one matching a filter, with how many.
+- `automation.delivery.updated` — a delivery was sent, failed, or failed an attempt that will be retried.

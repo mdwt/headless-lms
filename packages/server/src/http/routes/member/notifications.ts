@@ -91,7 +91,7 @@ export async function memberNotificationRoutes(
       tags,
       summary: 'Mark one of your notifications read',
       description:
-        'For any member of the organization. Marking a read notification keeps its first read time. 404 when it is not yours.',
+        'For any member of the organization. Marks the notification read and emits `automation.notifications.read`. Marking a read notification keeps its first read time. 404 when it is not yours.',
       params: NotificationIdParam,
       response: { 204: z.void(), ...refusals(403, 404) },
     },
@@ -110,7 +110,7 @@ export async function memberNotificationRoutes(
       tags,
       summary: 'Mark your notifications matching the filters read',
       description:
-        'For any member of the organization. Takes the filters of the list in the query string, `includeOrg` included; with none, marks every notification read. 400 when the request has a body.',
+        'For any member of the organization. Takes the filters of the list in the query string, `includeOrg` included; with none, marks every notification read. Emits `automation.notifications.read` with the count when it marked any. 400 when the request has a body.',
       querystring: NotificationFilterQuery,
       response: { 204: z.void(), ...refusals(400, 403) },
     },

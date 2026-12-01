@@ -107,7 +107,8 @@ function excerptOf(body: string): string {
   return body.length > EXCERPT_LENGTH ? `${body.slice(0, EXCERPT_LENGTH).trimEnd()}…` : body;
 }
 
-function personOf(person: QueuePerson): QueuePerson {
+function personOf(person: QueuePerson | null): QueuePerson | null {
+  if (!person) return null;
   return {
     firstName: person.firstName,
     lastName: person.lastName,

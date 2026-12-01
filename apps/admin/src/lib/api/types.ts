@@ -249,7 +249,7 @@ export interface QueueEntry {
   id: string;
   status: QueueItemStatus;
   space: { id: string; name: string };
-  author: QueuePerson;
+  author: QueuePerson | null;
   title: string | null;
   excerpt: string;
   createdAt: string;
@@ -258,7 +258,7 @@ export interface QueueEntry {
 
 export interface MessageQueueEntry {
   id: string;
-  author: QueuePerson;
+  author: QueuePerson | null;
   excerpt: string;
   createdAt: string;
   flags: string[];

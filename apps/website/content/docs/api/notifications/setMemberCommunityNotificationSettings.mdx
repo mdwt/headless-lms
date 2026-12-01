@@ -15,8 +15,9 @@ _openapi:
           category on one channel, for all spaces or, for a per-space category,
           for one space; `enabled: null` removes your choice so the default
           applies again. Settings left out keep their values. Nothing else
-          changes and no event follows; the next notification filed under the
-          category uses the new values. Returns the settings as
+          changes; `identity.notification_settings.updated` is emitted with your
+          choices, and the next notification filed under the category uses the
+          new values. Returns the settings as
           `getMemberCommunityNotificationSettings` reads them afterwards. 400
           when the body is invalid. 403 for a caller who is not an active member
           of the organization. 404 when you cannot open the community. 422 when

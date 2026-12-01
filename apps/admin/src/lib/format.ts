@@ -11,6 +11,12 @@ export function fullName(p: {
   return [p.firstName, p.lastName].filter(Boolean).join(" ") || (p.email ?? "");
 }
 
+export function authorName(
+  p: { firstName?: string | null; lastName?: string | null; email?: string | null } | null,
+): string {
+  return p ? fullName(p) : "Deleted user";
+}
+
 export function personLines(
   p: { firstName?: string | null; lastName?: string | null; email?: string | null },
   fallback = "Unnamed person",

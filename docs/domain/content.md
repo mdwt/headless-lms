@@ -138,6 +138,7 @@ For the community type:
 For the event type:
 
 - `content.event.created`, `content.event.updated`, `content.event.deleted` — publishing, unpublishing and canceling are each an `updated` carrying the new status. An `updated` names the previous status, type, start and end, and whether the location changed, so a change that matters to attendees can be told from one that doesn't. The location and the recording never leave the system with these events.
+- `content.event.asset.added`, `content.event.asset.removed`, `content.event.asset.renamed`, `content.event.assets.reordered` — a file was attached to the event, taken off it, given another display name, or the files were put in another order. Each carries the event's files in order.
 - `content.event.starting_soon` — the event, how soon (a day or an hour) and when it starts, emitted by the reminder job.
 
 Other types will emit their own equivalents. The bundle emits `content.bundle.created`, `content.bundle.updated` and `content.bundle.deleted`, and `content.bundle.item.added` and `content.bundle.item.removed` when an item is put in it or taken out.

@@ -48,7 +48,7 @@ export function CommentItem({
   const [editing, setEditing] = useState(false);
   const [replying, setReplying] = useState(false);
   const p = permissions(config, comment, orgUserId);
-  const author = fullName(comment.author);
+  const author = comment.author ? fullName(comment.author) : "Deleted user";
 
   if (comment.status === "removed") {
     return (
@@ -64,7 +64,11 @@ export function CommentItem({
 
   return (
     <article className="flex gap-2.5">
-      <CommentAvatar name={author} image={comment.author.image} size={isReply ? "sm" : "md"} />
+      <CommentAvatar
+        name={author}
+        image={comment.author?.image ?? null}
+        size={isReply ? "sm" : "md"}
+      />
 
       <div className="min-w-0 flex-1">
         <div
@@ -83,7 +87,7 @@ export function CommentItem({
               >
                 {author}
               </span>
-              {comment.author.team && comment.author.roleName && (
+              {comment.author?.team && comment.author.roleName && (
                 <span
                   className="rounded px-1.5 py-0.5 text-[10.5px] font-semibold"
                   style={{ background: "var(--brand-soft)", color: "var(--brand-strong)" }}

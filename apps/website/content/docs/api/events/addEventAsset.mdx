@@ -12,7 +12,8 @@ _openapi:
     headings: []
     contents:
       - content: Requires `events:write` on the event (403 otherwise). Attaches the file
-          after the event's other files. Returns the event as `getEvent` does.
+          after the event's other files and emits `content.event.asset.added`
+          with the event's files in order. Returns the event as `getEvent` does.
           403 also when the file was not uploaded for the event and the caller
           lacks `media:read`. 404 when the event does not exist. 409 when the
           file is not a ready library file or is already attached.

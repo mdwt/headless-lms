@@ -47,7 +47,7 @@ Each query computes its figures against the course's current published structure
 
 1. **progress → courses** — progress references the lessons and assessments it tracks and reads the current structure to derive percentage; courses owns that structure and knows nothing of progress.
 2. **progress → entitlements** — opening an item is gated: entitlements resolves access (active grant, unlocked by drip/unlock rules) before progress records a start. Entitlements also reads progress during access resolution to evaluate those unlock rules. Entitlements decides access; progress records activity.
-3. **progress → organizations** — progress references the student's org user on each record; organizations owns the org user.
+3. **progress → organizations** — progress references the student's org user on each record; organizations owns the org user. A record means nothing without its student, so removing the person deletes their records.
 
 ## Tables
 

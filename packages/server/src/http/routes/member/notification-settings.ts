@@ -55,7 +55,7 @@ export async function memberNotificationSettingsRoutes(
       tags,
       summary: 'Switch notification categories on or off per channel in a community',
       description:
-        'For anyone who can open the community. Each setting switches one category on one channel, for all spaces or, for a per-space category, for one space; `enabled: null` removes your choice so the default applies again. Settings left out keep their values. Nothing else changes and no event follows; the next notification filed under the category uses the new values. Returns the settings as `getMemberCommunityNotificationSettings` reads them afterwards. 400 when the body is invalid. 403 for a caller who is not an active member of the organization. 404 when you cannot open the community. 422 when a category does not exist, does not offer the channel, the channel is locked, or `spaceId` is given for a category that is not per space.',
+        'For anyone who can open the community. Each setting switches one category on one channel, for all spaces or, for a per-space category, for one space; `enabled: null` removes your choice so the default applies again. Settings left out keep their values. Nothing else changes; `identity.notification_settings.updated` is emitted with your choices, and the next notification filed under the category uses the new values. Returns the settings as `getMemberCommunityNotificationSettings` reads them afterwards. 400 when the body is invalid. 403 for a caller who is not an active member of the organization. 404 when you cannot open the community. 422 when a category does not exist, does not offer the channel, the channel is locked, or `spaceId` is given for a category that is not per space.',
       params: CommunityParam,
       body: PatchNotificationSettings,
       response: { 200: CommunityNotificationSettings, ...refusals(400, 403, 404, 422) },
@@ -98,7 +98,7 @@ export async function memberNotificationSettingsRoutes(
       tags,
       summary: 'Switch notification categories outside any community on or off per channel',
       description:
-        "For any active member of the organization; no permission is needed. Works like the community settings, against the organization's categories; `enabled: null` removes your choice. Settings left out keep their values, and no event follows. Returns the settings as `getMemberNotificationSettings` reads them afterwards. 400 when the body is invalid. 403 for a caller who is not an active member of the organization. 422 when a category does not exist, does not offer the channel, the channel is locked, or `spaceId` is given.",
+        "For any active member of the organization; no permission is needed. Works like the community settings, against the organization's categories; `enabled: null` removes your choice. Settings left out keep their values, and `identity.notification_settings.updated` is emitted. Returns the settings as `getMemberNotificationSettings` reads them afterwards. 400 when the body is invalid. 403 for a caller who is not an active member of the organization. 422 when a category does not exist, does not offer the channel, the channel is locked, or `spaceId` is given.",
       body: PatchNotificationSettings,
       response: { 200: NotificationSettings, ...refusals(400, 403, 422) },
     },

@@ -103,7 +103,7 @@ A person is team on a content item when the role given to them there, or their o
 3. **No managing above you.** Removing a person needs `people:delete` and, wherever the person holds a permission, the remover holds it there or on the org.
 4. **Nobody changes their own assignments.**
 5. **Ownership** moves only by transfer, which the owner alone starts. The new owner must be an active org user; the previous owner takes the org role the owner names, Member by default. The owner can't be removed.
-6. **Removing a person** deletes their org user and their assignments, removes their Better Auth membership, and revokes their API keys, connected apps and tokens for the org. Organizations refuses to remove a person who has written posts, comments or messages in the org, and the refusal changes nothing.
+6. **Removing a person** deletes their org user and their assignments, cancels their pending invite, removes their Better Auth membership, and revokes their API keys, connected apps and tokens for the org. What they wrote stays: their posts, comments and messages keep their place with no author, and the record of who removed a post or comment, or started or locked a chat, is cleared. Their grants, progress, reactions, flags, follows, chat places, notifications, notification settings and devices in the org are deleted with them.
 7. **Deleting a content item** deletes the roles given on it.
 
 ## Apps
@@ -198,16 +198,17 @@ Better Auth writes the organizations and memberships in its `ba_organization` an
 
 ## Events
 
-- `organization.created`, `organization.updated`, `organization.deleted`
-- `organization.user.linked`, `organization.user.deleted` — an org user was added or removed, with their org role. `deleted` also stands for every row the database deleted or set to null with the org user, such as their grants, assignments, reactions and the record of who removed a post; none of those emits an event of its own.
+- `organization.created`, `organization.updated`, `organization.deleted` — `updated` also follows the platform storing metadata on an org it creates. `deleted` stands for every row of the org in every context, which the database deletes with it; none of those emits an event of its own.
+- `organization.user.linked`, `organization.user.deleted` — an org user was added or removed, with their org role. `deleted` also stands for every row the database deleted or set to null with the org user, such as their grants, assignments, progress, reactions, the author of their posts, comments and messages, and the record of who removed a post; none of those emits an event of its own.
 - `organization.user.updated` — an invited org user accepted their invite and is now active, with the org role the invite carries.
-- `organization.invite.created`, `organization.invite.accepted`, `organization.invite.canceled` — with the role the invite carries. Every acceptance emits `accepted`.
+- `organization.invite.created`, `organization.invite.updated`, `organization.invite.accepted`, `organization.invite.canceled` — with the role the invite carries. `updated` is a resend: a new link and expiry, with the resender as inviter. Every acceptance emits `accepted`, and removing a person with a pending invite emits `canceled`.
 - `organization.student.created`, `organization.student.linked`, `organization.student.deleted` — an org user with the org role Member was created, linked to an account, or deleted. `linked` means they can sign in.
 - `organization.role.updated` — a role was renamed, changed or reset, with what it was before and after.
 - `organization.role.created`, `organization.role.deleted` — the org added or deleted a role.
 - `organization.role.assigned` — a person's org role changed, or a role was given on a content item, with the role it replaced there.
 - `organization.role.unassigned` — a role was removed from a content item.
 - `organization.ownership.transferred` — with the previous and the new owner.
+- `organization.app.created`, `organization.app.updated`, `organization.app.deleted` — with the app.
 
 ## Multi-tenancy
 

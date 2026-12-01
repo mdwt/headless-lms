@@ -4,7 +4,7 @@ import type { CommentFlag, CommentView } from "@/lib/api/types";
 import { Badge } from "@/components/ui/badge";
 import { NameAvatar } from "@/components/ui/avatar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { fullName, relativeTime } from "@/lib/format";
+import { authorName, fullName, relativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const STATUS: Record<
@@ -33,7 +33,7 @@ export function CommentBody({
     <>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className={cn("text-sm font-semibold", removed ? "text-ink-3" : "text-ink")}>
-          {fullName(comment.author)}
+          {authorName(comment.author)}
         </span>
         <span className="truncate text-xs text-ink-3">{comment.authorEmail}</span>
         <span className="text-ink-faint">·</span>
@@ -83,11 +83,15 @@ function FlagsBadge({ flags }: { flags: CommentFlag[] }) {
 function Reply({ reply }: { reply: CommentView }) {
   return (
     <div className="flex gap-2.5 rounded-card bg-muted/50s p-3">
-      <NameAvatar name={fullName(reply.author)} image={reply.author.image} className="size-6" />
+      <NameAvatar
+        name={authorName(reply.author)}
+        image={reply.author?.image ?? null}
+        className="size-6"
+      />
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-ink">{fullName(reply.author)}</span>
-          {reply.author.team && reply.author.roleName ? (
+          <span className="text-xs font-semibold text-ink">{authorName(reply.author)}</span>
+          {reply.author?.team && reply.author.roleName ? (
             <Badge variant="brand">{reply.author.roleName}</Badge>
           ) : null}
           <span className="text-xs text-ink-3">{relativeTime(reply.createdAt)}</span>

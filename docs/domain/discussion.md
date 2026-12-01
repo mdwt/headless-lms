@@ -24,7 +24,8 @@ the author made.
   Its queries join the name and photo of authors, of the people who remove and
   flag, of the people mentioned and of chat participants, by the rule in
   organizations' "People in an organization", so an invited author shows no
-  name or photo.
+  name or photo. A comment, post or message whose author was removed from the
+  organization stays, with no author.
 - Owns a member's **follows and mutes** on posts, spaces and chats, the
   **mentions** in what members write, and the **digest ledger**.
 - Defines the timed work that publishes a scheduled post and that opens a
@@ -202,6 +203,8 @@ comments to one space.
 - `discussion.comment.updated` — a comment was edited; names the people it newly mentions.
 - `discussion.comment.reaction.added` — a comment got its first reaction of a kind from a
   person.
+- `discussion.comment.flags.resolved` — a moderator dismissed a comment's open flags, or
+  removed the comment and its open flags were resolved as removed.
 
 Each names the comment, its author, and the activity or post it attaches to. A
 comment on a post also carries the community id. A publish names everyone the
@@ -283,14 +286,16 @@ Events, in addition to the comment events: `discussion.post.created`, `discussio
 `discussion.chat.updated`, `discussion.chat.participant.added`, `discussion.message.sent`, `discussion.message.updated`,
 `discussion.message.deleted`, `discussion.message.reported`, `discussion.post.reaction.added`,
 `discussion.message.reaction.added`, `discussion.chat.read`, `discussion.message.reactions.changed`,
-`discussion.chat.muted` and `discussion.digest.due`. A publish names everyone a post or
+`discussion.chat.muted`, `discussion.post.flags.resolved` and `discussion.digest.due`. A publish names everyone a post or
 message mentions, an edit only the people it newly mentions, and a reaction
 event fires for a person's first reaction of a kind. `discussion.chat.read` fires when a
 participant's read mark moves forward, `discussion.message.reactions.changed` whenever a
 member's reaction on a message changes or is withdrawn, and `discussion.chat.muted` when
 a member mutes a chat or clears the mute. These three are a member's own state
 and have no public form: they are not automation triggers or webhook events. `discussion.digest.due` fires when a
-community's digest schedule comes round. A transition the row does not store,
+community's digest schedule comes round. `discussion.post.flags.resolved` fires when a
+moderator dismisses a post's open flags, or removes the post and its open flags are
+resolved as removed. A transition the row does not store,
 such as the status a post had before it published, is
 `metadata.previousStatus`. A comment on a post is created published, so of the
 publishing events it emits `discussion.comment.created` only.

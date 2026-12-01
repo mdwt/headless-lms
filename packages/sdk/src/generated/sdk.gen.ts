@@ -915,7 +915,7 @@ export class People {
   /**
    * Remove a person from the organization
    *
-   * Requires `people:delete`. Needs every permission the person holds, where they hold it. Revokes their API keys and connected apps here. The owner can't be removed (409); neither can someone whose posts must be kept (409).
+   * Requires `people:delete`. Needs every permission the person holds, where they hold it. Deletes their org user and their roles, cancels their pending invite (emitting `organization.invite.canceled`), emits `organization.user.deleted`, and revokes their API keys and connected apps here. Their grants, progress, reactions, flags, follows, chat places, notifications, notification settings and devices in the organization are deleted with them; the posts, comments and messages they wrote stay with a null author, and every record of them removing a post or comment, or starting or locking a chat, is set to null. The owner can't be removed (409).
    */
   public static removePerson<ThrowOnError extends boolean = false>(
     parameters: {
@@ -1172,7 +1172,7 @@ export class People {
   /**
    * Resend a person's pending invite
    *
-   * Requires `people:write`. Issues a new link; the resender becomes the inviter. `domain` is the domain the invite link opens and must be one of the organization's apps (409). An invite for a role with no permissions needs a domain to open: the one named, or else the app that serves courses (409 when there is neither).
+   * Requires `people:write`. Issues a new link and a new expiry, the resender becomes the inviter, and `organization.invite.updated` is emitted. `domain` is the domain the invite link opens and must be one of the organization's apps (409). An invite for a role with no permissions needs a domain to open: the one named, or else the app that serves courses (409 when there is neither).
    */
   public static resendInvite<ThrowOnError extends boolean = false>(
     parameters: {
@@ -1719,7 +1719,7 @@ export class Notifications {
   /**
    * Mark one of your notifications read
    *
-   * For any member of the organization. Marking a read notification keeps its first read time. 404 when it is not yours.
+   * For any member of the organization. Marks the notification read and emits `automation.notifications.read`. Marking a read notification keeps its first read time. 404 when it is not yours.
    */
   public static markMemberNotificationRead<ThrowOnError extends boolean = false>(
     parameters: {
@@ -1752,7 +1752,7 @@ export class Notifications {
   /**
    * Mark your notifications matching the filters read
    *
-   * For any member of the organization. Takes the filters of the list in the query string, `includeOrg` included; with none, marks every notification read. 400 when the request has a body.
+   * For any member of the organization. Takes the filters of the list in the query string, `includeOrg` included; with none, marks every notification read. Emits `automation.notifications.read` with the count when it marked any. 400 when the request has a body.
    */
   public static markAllMemberNotificationsRead<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -1836,7 +1836,7 @@ export class Notifications {
   /**
    * Switch notification categories on or off per channel in a community
    *
-   * For anyone who can open the community. Each setting switches one category on one channel, for all spaces or, for a per-space category, for one space; `enabled: null` removes your choice so the default applies again. Settings left out keep their values. Nothing else changes and no event follows; the next notification filed under the category uses the new values. Returns the settings as `getMemberCommunityNotificationSettings` reads them afterwards. 400 when the body is invalid. 403 for a caller who is not an active member of the organization. 404 when you cannot open the community. 422 when a category does not exist, does not offer the channel, the channel is locked, or `spaceId` is given for a category that is not per space.
+   * For anyone who can open the community. Each setting switches one category on one channel, for all spaces or, for a per-space category, for one space; `enabled: null` removes your choice so the default applies again. Settings left out keep their values. Nothing else changes; `identity.notification_settings.updated` is emitted with your choices, and the next notification filed under the category uses the new values. Returns the settings as `getMemberCommunityNotificationSettings` reads them afterwards. 400 when the body is invalid. 403 for a caller who is not an active member of the organization. 404 when you cannot open the community. 422 when a category does not exist, does not offer the channel, the channel is locked, or `spaceId` is given for a category that is not per space.
    */
   public static setMemberCommunityNotificationSettings<ThrowOnError extends boolean = false>(
     parameters: {
@@ -1915,7 +1915,7 @@ export class Notifications {
   /**
    * Switch notification categories outside any community on or off per channel
    *
-   * For any active member of the organization; no permission is needed. Works like the community settings, against the organization's categories; `enabled: null` removes your choice. Settings left out keep their values, and no event follows. Returns the settings as `getMemberNotificationSettings` reads them afterwards. 400 when the body is invalid. 403 for a caller who is not an active member of the organization. 422 when a category does not exist, does not offer the channel, the channel is locked, or `spaceId` is given.
+   * For any active member of the organization; no permission is needed. Works like the community settings, against the organization's categories; `enabled: null` removes your choice. Settings left out keep their values, and `identity.notification_settings.updated` is emitted. Returns the settings as `getMemberNotificationSettings` reads them afterwards. 400 when the body is invalid. 403 for a caller who is not an active member of the organization. 422 when a category does not exist, does not offer the channel, the channel is locked, or `spaceId` is given.
    */
   public static setMemberNotificationSettings<ThrowOnError extends boolean = false>(
     parameters: {
@@ -1978,7 +1978,7 @@ export class Notifications {
   /**
    * Register this device for push notifications, or refresh it
    *
-   * For anyone signed in to the organization; no permission is needed. Call it after sign-in and on every launch. A new token adds a device, a known token is refreshed and its `lastSeenAt` set to now, and a token another person registered moves to you. A browser sends its push subscription endpoint as `token` with its `keys`; an iOS app sends its bundle id as `appId` and its APNs `environment`. Returns the device in the shape of a row of the device list. 400 when the body is invalid. 403 for a caller who is not an active member of the organization. 422 when the provider is not configured, an `apns` `appId` is not one of the configured bundle ids, a `webpush` device has no `keys`, or `keys` or `environment` come with a provider they do not apply to.
+   * For anyone signed in to the organization; no permission is needed. Call it after sign-in and on every launch. A new token adds a device, a known token is refreshed and its `lastSeenAt` set to now, and a token another person registered moves to you. A browser sends its push subscription endpoint as `token` with its `keys`; an iOS app sends its bundle id as `appId` and its APNs `environment`. Emits `identity.device.registered`, without the token. Returns the device in the shape of a row of the device list. 400 when the body is invalid. 403 for a caller who is not an active member of the organization. 422 when the provider is not configured, an `apns` `appId` is not one of the configured bundle ids, a `webpush` device has no `keys`, or `keys` or `environment` come with a provider they do not apply to.
    */
   public static registerMemberDevice<ThrowOnError extends boolean = false>(
     parameters: {
@@ -2039,7 +2039,7 @@ export class Notifications {
   /**
    * Remove one of your devices
    *
-   * For the person who registered the device. Call it before signing out, so the next person on the device receives none of your pushes. 404 when the device is not yours.
+   * For the person who registered the device. Call it before signing out, so the next person on the device receives none of your pushes. Emits `identity.devices.removed`. 404 when the device is not yours.
    */
   public static removeMemberDevice<ThrowOnError extends boolean = false>(
     parameters: {
@@ -2118,7 +2118,7 @@ export class Apps {
   /**
    * Create an app
    *
-   * Requires `organizations:write`. Returns the app as it is listed by `listApps`, with status 201. 409, with the reason as `error`: `domain_taken` when another app has the domain, in this organization or any other; `domain_reserved` when the domain is the admin app's, the API's or another listed origin of the installation; `slug_taken`; `courses_taken` or `community_taken` when the organization already has an app that serves it. 400 when the app would serve neither, or the domain is not a bare origin: a path, a query, a username or password, a wildcard or a trailing dot is refused.
+   * Requires `organizations:write`. Emits `organization.app.created`. Returns the app as it is listed by `listApps`, with status 201. 409, with the reason as `error`: `domain_taken` when another app has the domain, in this organization or any other; `domain_reserved` when the domain is the admin app's, the API's or another listed origin of the installation; `slug_taken`; `courses_taken` or `community_taken` when the organization already has an app that serves it. 400 when the app would serve neither, or the domain is not a bare origin: a path, a query, a username or password, a wildcard or a trailing dot is refused.
    */
   public static createApp<ThrowOnError extends boolean = false>(
     parameters: {
@@ -2165,7 +2165,7 @@ export class Apps {
   /**
    * Delete an app
    *
-   * Requires `organizations:write`. Its domain stops reaching the organization, and frees up for another app.
+   * Requires `organizations:write`. Deletes the app and emits `organization.app.deleted`. Its domain stops reaching the organization, and frees up for another app.
    */
   public static deleteApp<ThrowOnError extends boolean = false>(
     parameters: {
@@ -2190,7 +2190,7 @@ export class Apps {
   /**
    * Change an app
    *
-   * Requires `organizations:write`. Changes what is sent and returns the app as it is listed by `listApps`; the next link uses the new domain, and people sign in on it from the next request. 409 and 400 for the same reasons as creating an app, 400 also when the change would leave the app serving neither.
+   * Requires `organizations:write`. Changes what is sent, emits `organization.app.updated` and returns the app as it is listed by `listApps`; the next link uses the new domain, and people sign in on it from the next request. 409 and 400 for the same reasons as creating an app, 400 also when the change would leave the app serving neither.
    */
   public static updateApp<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5165,7 +5165,7 @@ export class Events {
   /**
    * Attach a file to an event
    *
-   * Requires `events:write` on the event (403 otherwise). Attaches the file after the event's other files. Returns the event as `getEvent` does. 403 also when the file was not uploaded for the event and the caller lacks `media:read`. 404 when the event does not exist. 409 when the file is not a ready library file or is already attached.
+   * Requires `events:write` on the event (403 otherwise). Attaches the file after the event's other files and emits `content.event.asset.added` with the event's files in order. Returns the event as `getEvent` does. 403 also when the file was not uploaded for the event and the caller lacks `media:read`. 404 when the event does not exist. 409 when the file is not a ready library file or is already attached.
    */
   public static addEventAsset<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5208,7 +5208,7 @@ export class Events {
   /**
    * Reorder an event's files
    *
-   * Requires `events:write` on the event (403 otherwise). Sets the order of the attached files to the order of `assetIds`. Returns the event as `getEvent` does. 404 when the event does not exist. 409 when `assetIds` is not every attached file exactly once.
+   * Requires `events:write` on the event (403 otherwise). Sets the order of the attached files to the order of `assetIds` and emits `content.event.assets.reordered`. Returns the event as `getEvent` does. 404 when the event does not exist. 409 when `assetIds` is not every attached file exactly once.
    */
   public static reorderEventAssets<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5249,7 +5249,7 @@ export class Events {
   /**
    * Remove a file from an event
    *
-   * Requires `events:write` on the event (403 otherwise). Takes the file off the event; the library file itself stays, and a file that is not attached changes nothing. Returns the event as `getEvent` does. 404 when the event does not exist.
+   * Requires `events:write` on the event (403 otherwise). Takes the file off the event and emits `content.event.asset.removed`; the library file itself stays, and a file that is not attached changes nothing. Returns the event as `getEvent` does. 404 when the event does not exist.
    */
   public static removeEventAsset<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5285,7 +5285,7 @@ export class Events {
   /**
    * Set a file's display name within an event
    *
-   * Requires `events:write` on the event (403 otherwise). Sets the name the file shows under in this event; null shows the filename. The library file keeps its name, and a file that is not attached changes nothing. Returns the event as `getEvent` does. 404 when the event does not exist.
+   * Requires `events:write` on the event (403 otherwise). Sets the name the file shows under in this event; null shows the filename, and `content.event.asset.renamed` is emitted. The library file keeps its name, and a file that is not attached changes nothing. Returns the event as `getEvent` does. 404 when the event does not exist.
    */
   public static renameEventAsset<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5413,7 +5413,7 @@ export class Profile {
   /**
    * Update your profile
    *
-   * For any active member of the organization; no permission is needed. Changes only the fields sent; null clears one. Setting `imageAssetId` publishes that image as the profile photo in this organization, and clearing it withdraws the published copy. Returns the profile as `getMemberProfile` reads it afterwards. 400 when the body is invalid. 403 for a caller who is not an active member of the organization. 404 when `imageAssetId` is not a ready image the caller uploaded here as a member upload.
+   * For any active member of the organization; no permission is needed. Changes only the fields sent; null clears one. Emits `identity.profile.updated`. Setting `imageAssetId` publishes that image as the profile photo in this organization, and clearing it withdraws the published copy. Returns the profile as `getMemberProfile` reads it afterwards. 400 when the body is invalid. 403 for a caller who is not an active member of the organization. 404 when `imageAssetId` is not a ready image the caller uploaded here as a member upload.
    */
   public static updateMemberProfile<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -5776,7 +5776,7 @@ export class Discussion {
   /**
    * Remove a comment
    *
-   * For the author, and for a holder of `courses:moderate` on the course of a comment on an activity or `communities:moderate` on the community of a comment on a post; 403 for anyone else. Sets the status to `removed`, records who removed it and emits `discussion.comment.removed`. When someone other than the author removes it, its open flags are resolved as `removed`. Removing a removed comment changes nothing. Returns the comment as `getComment` reads it afterwards: its author with their badge, the activity or post it is on, reaction counts with your own reaction, the people it mentions and, when you moderate it, its open flags. 404 when the organization has no such comment, or it is on a post you cannot see. 403 when it is on an activity of a course you cannot open.
+   * For the author, and for a holder of `courses:moderate` on the course of a comment on an activity or `communities:moderate` on the community of a comment on a post; 403 for anyone else. Sets the status to `removed`, records who removed it and emits `discussion.comment.removed`. When someone other than the author removes it, its open flags are resolved as `removed` and `discussion.comment.flags.resolved` is emitted. Removing a removed comment changes nothing. Returns the comment as `getComment` reads it afterwards: its author with their badge, the activity or post it is on, reaction counts with your own reaction, the people it mentions and, when you moderate it, its open flags. 404 when the organization has no such comment, or it is on a post you cannot see. 403 when it is on an activity of a course you cannot open.
    */
   public static removeComment<ThrowOnError extends boolean = false>(
     parameters: {
@@ -5963,7 +5963,7 @@ export class Discussion {
   /**
    * Dismiss the open flags on a comment
    *
-   * Needs `courses:moderate` on the course for a comment on an activity, or `communities:moderate` on the community for a comment on a post; 403 without it. Closes every open flag on the comment with the given resolution and leaves the comment's status as it is. Returns the comment as `getComment` reads it afterwards: its author with their badge, the activity or post it is on, reaction counts with your own reaction, the people it mentions and, when you moderate it, its open flags. 400 when the body is invalid. 404 when the organization has no such comment, or it is on a post you cannot see. 403 when it is on an activity of a course you cannot open.
+   * Needs `courses:moderate` on the course for a comment on an activity, or `communities:moderate` on the community for a comment on a post; 403 without it. Closes every open flag on the comment with the given resolution and leaves the comment's status as it is. Emits `discussion.comment.flags.resolved` when there was an open flag; with none, nothing changes and no event follows. Returns the comment as `getComment` reads it afterwards: its author with their badge, the activity or post it is on, reaction counts with your own reaction, the people it mentions and, when you moderate it, its open flags. 400 when the body is invalid. 404 when the organization has no such comment, or it is on a post you cannot see. 403 when it is on an activity of a course you cannot open.
    */
   public static resolveCommentFlags<ThrowOnError extends boolean = false>(
     parameters: {
@@ -6388,7 +6388,7 @@ export class Posts {
   /**
    * Remove a post
    *
-   * For the author of the post, or a holder of `communities:moderate` on its community (403 for anyone else who can read it, 404 otherwise). A published or pending post becomes `removed` and records who removed it; when someone other than the author removes it, its open flags are resolved as `removed`. Emits `discussion.post.removed`. Returns the post as `getPost` reads it afterwards. 409 when the post is already removed, or is a draft or scheduled.
+   * For the author of the post, or a holder of `communities:moderate` on its community (403 for anyone else who can read it, 404 otherwise). A published or pending post becomes `removed` and records who removed it; when someone other than the author removes it, its open flags are resolved as `removed` and `discussion.post.flags.resolved` is emitted. Emits `discussion.post.removed`. Returns the post as `getPost` reads it afterwards. 409 when the post is already removed, or is a draft or scheduled.
    */
   public static removePost<ThrowOnError extends boolean = false>(
     parameters: {
@@ -6790,7 +6790,7 @@ export class Posts {
   /**
    * Dismiss the open flags on a post
    *
-   * Requires `communities:moderate` on the community of the post (403 otherwise), on a post the caller can read (404 otherwise). Closes every open flag on the post as `dismissed` and leaves the post up. Harmless when the post has no open flag. Returns the post as `getPost` reads it afterwards. Its `flags` is empty.
+   * Requires `communities:moderate` on the community of the post (403 otherwise), on a post the caller can read (404 otherwise). Closes every open flag on the post as `dismissed`, leaves the post up, and emits `discussion.post.flags.resolved`. With no open flag, nothing changes and no event follows. Returns the post as `getPost` reads it afterwards. Its `flags` is empty.
    */
   public static resolvePostFlags<ThrowOnError extends boolean = false>(
     parameters: {

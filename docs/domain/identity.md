@@ -51,5 +51,10 @@ Only Better Auth writes the auth provider's `ba_` tables, which hold accounts, s
 
 - `identity.user.created` — a person is created.
 - `identity.user.updated` — a person's details change.
+- `identity.profile.updated` — a person changed their profile.
+- `identity.notification_settings.updated` — a person changed their notification settings, with the choices they made.
+- `identity.device.registered`, `identity.devices.removed` — an app install registered for push, without its token, or devices were removed, by the person or because the provider reported them gone.
+
+The settings and device events are a person's own state and have no public form: they are not automation triggers or webhook events.
 
 `identity.user.deleted` is declared, and nothing emits it.

@@ -16,7 +16,8 @@ _openapi:
           known token is refreshed and its `lastSeenAt` set to now, and a token
           another person registered moves to you. A browser sends its push
           subscription endpoint as `token` with its `keys`; an iOS app sends its
-          bundle id as `appId` and its APNs `environment`. Returns the device in
+          bundle id as `appId` and its APNs `environment`. Emits
+          `identity.device.registered`, without the token. Returns the device in
           the shape of a row of the device list. 400 when the body is invalid.
           403 for a caller who is not an active member of the organization. 422
           when the provider is not configured, an `apns` `appId` is not one of

@@ -33,7 +33,8 @@ type Person = {
   image: string | null;
 };
 
-function nameOf(person: Person): string {
+function nameOf(person: Person | null): string {
+  if (!person) return "Deleted user";
   return person.displayName || fullName(person) || "Unknown person";
 }
 
@@ -364,7 +365,7 @@ function QueueItem({
   body,
   actions,
 }: {
-  person: Person;
+  person: Person | null;
   meta: ReactNode;
   flags?: string[];
   flagged?: boolean;
@@ -381,7 +382,11 @@ function QueueItem({
           : "flex gap-3 rounded-card border border-line bg-surface p-4"
       }
     >
-      <NameAvatar name={name} image={person.imageUrl ?? person.image} className="size-9" />
+      <NameAvatar
+        name={name}
+        image={person?.imageUrl ?? person?.image ?? null}
+        className="size-9"
+      />
       <div className="flex min-w-0 flex-1 flex-col gap-2.5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-3">
           <span className="font-semibold text-ink">{name}</span>

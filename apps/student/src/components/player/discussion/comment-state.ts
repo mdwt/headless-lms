@@ -146,7 +146,7 @@ export function permissions(
 ): CommentPermissions {
   const open = config.enabled;
   const live = comment.status !== "removed";
-  const isOwn = comment.author.id === orgUserId;
+  const isOwn = comment.author?.id === orgUserId;
   return {
     canReply:
       open && config.threaded && comment.parentId === null && comment.status === "published",

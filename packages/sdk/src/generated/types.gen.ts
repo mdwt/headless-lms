@@ -13502,7 +13502,7 @@ export type ListMemberNotificationsResponses = {
         name: string;
       } | null;
       /**
-       * Who acted. Null when no one did, or the person was deleted
+       * Who acted. Null when no one did, or the person was removed from the organization.
        */
       actor: {
         orgUserId: string;
@@ -13798,7 +13798,7 @@ export type GetMemberNotificationResponses = {
       name: string;
     } | null;
     /**
-     * Who acted. Null when no one did, or the person was deleted
+     * Who acted. Null when no one did, or the person was removed from the organization.
      */
     actor: {
       orgUserId: string;
@@ -15135,7 +15135,7 @@ export type ListCommentsResponses = {
         communityId: string;
       } | null;
       /**
-       * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+       * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community. Null when the person was removed from the organization.
        */
       author: {
         /**
@@ -15178,7 +15178,7 @@ export type ListCommentsResponses = {
          * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
          */
         roleName: string | null;
-      };
+      } | null;
       /**
        * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
        */
@@ -15484,7 +15484,7 @@ export type ListActivityCommentsResponses = {
         communityId: string;
       } | null;
       /**
-       * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+       * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community. Null when the person was removed from the organization.
        */
       author: {
         /**
@@ -15527,7 +15527,7 @@ export type ListActivityCommentsResponses = {
          * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
          */
         roleName: string | null;
-      };
+      } | null;
       /**
        * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
        */
@@ -15833,7 +15833,7 @@ export type CreateActivityCommentResponses = {
       communityId: string;
     } | null;
     /**
-     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community. Null when the person was removed from the organization.
      */
     author: {
       /**
@@ -15876,7 +15876,7 @@ export type CreateActivityCommentResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
      */
@@ -16154,7 +16154,7 @@ export type ListPostCommentsResponses = {
         communityId: string;
       } | null;
       /**
-       * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+       * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community. Null when the person was removed from the organization.
        */
       author: {
         /**
@@ -16197,7 +16197,7 @@ export type ListPostCommentsResponses = {
          * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
          */
         roleName: string | null;
-      };
+      } | null;
       /**
        * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
        */
@@ -16485,7 +16485,7 @@ export type CreatePostCommentResponses = {
       communityId: string;
     } | null;
     /**
-     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community. Null when the person was removed from the organization.
      */
     author: {
       /**
@@ -16528,7 +16528,7 @@ export type CreatePostCommentResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
      */
@@ -16804,7 +16804,7 @@ export type EditCommentResponses = {
       communityId: string;
     } | null;
     /**
-     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community. Null when the person was removed from the organization.
      */
     author: {
       /**
@@ -16847,7 +16847,7 @@ export type EditCommentResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
      */
@@ -17117,7 +17117,7 @@ export type RemoveCommentResponses = {
       communityId: string;
     } | null;
     /**
-     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community. Null when the person was removed from the organization.
      */
     author: {
       /**
@@ -17160,7 +17160,7 @@ export type RemoveCommentResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
      */
@@ -17430,7 +17430,7 @@ export type RestoreCommentResponses = {
       communityId: string;
     } | null;
     /**
-     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community. Null when the person was removed from the organization.
      */
     author: {
       /**
@@ -17473,7 +17473,7 @@ export type RestoreCommentResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
      */
@@ -17743,7 +17743,7 @@ export type ApproveCommentResponses = {
       communityId: string;
     } | null;
     /**
-     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community. Null when the person was removed from the organization.
      */
     author: {
       /**
@@ -17786,7 +17786,7 @@ export type ApproveCommentResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
      */
@@ -18057,7 +18057,7 @@ export type ClearCommentReactionResponses = {
       communityId: string;
     } | null;
     /**
-     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community. Null when the person was removed from the organization.
      */
     author: {
       /**
@@ -18100,7 +18100,7 @@ export type ClearCommentReactionResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
      */
@@ -18376,7 +18376,7 @@ export type SetCommentReactionResponses = {
       communityId: string;
     } | null;
     /**
-     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community. Null when the person was removed from the organization.
      */
     author: {
       /**
@@ -18419,7 +18419,7 @@ export type SetCommentReactionResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
      */
@@ -18695,7 +18695,7 @@ export type FlagCommentResponses = {
       communityId: string;
     } | null;
     /**
-     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community. Null when the person was removed from the organization.
      */
     author: {
       /**
@@ -18738,7 +18738,7 @@ export type FlagCommentResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
      */
@@ -19013,7 +19013,7 @@ export type ResolveCommentFlagsResponses = {
       communityId: string;
     } | null;
     /**
-     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community.
+     * The person who wrote it. `team` and `roleName` are their badge on the comment's course or community. Null when the person was removed from the organization.
      */
     author: {
       /**
@@ -19056,7 +19056,7 @@ export type ResolveCommentFlagsResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * The author's email, for a caller who holds `courses:moderate` on the course of a comment on an activity. Null for everyone else and for a comment on a post. For an invited author, the email on the organization's own invite.
      */
@@ -25168,11 +25168,11 @@ export type ListPostsResponses = {
         name: string;
       };
       /**
-       * The org user id of the author.
+       * The org user id of the author. Null when the person was removed from the organization.
        */
-      orgUserId: string;
+      orgUserId: string | null;
       /**
-       * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+       * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo. Null when the person was removed from the organization.
        */
       author: {
         /**
@@ -25215,7 +25215,7 @@ export type ListPostsResponses = {
          * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
          */
         roleName: string | null;
-      };
+      } | null;
       /**
        * One of the space's topics. Null when the post is under no topic.
        */
@@ -25506,11 +25506,11 @@ export type CreatePostResponses = {
       name: string;
     };
     /**
-     * The org user id of the author.
+     * The org user id of the author. Null when the person was removed from the organization.
      */
-    orgUserId: string;
+    orgUserId: string | null;
     /**
-     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo. Null when the person was removed from the organization.
      */
     author: {
       /**
@@ -25553,7 +25553,7 @@ export type CreatePostResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * One of the space's topics. Null when the post is under no topic.
      */
@@ -25802,11 +25802,11 @@ export type GetPostResponses = {
       name: string;
     };
     /**
-     * The org user id of the author.
+     * The org user id of the author. Null when the person was removed from the organization.
      */
-    orgUserId: string;
+    orgUserId: string | null;
     /**
-     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo. Null when the person was removed from the organization.
      */
     author: {
       /**
@@ -25849,7 +25849,7 @@ export type GetPostResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * One of the space's topics. Null when the post is under no topic.
      */
@@ -26124,11 +26124,11 @@ export type UpdatePostResponses = {
       name: string;
     };
     /**
-     * The org user id of the author.
+     * The org user id of the author. Null when the person was removed from the organization.
      */
-    orgUserId: string;
+    orgUserId: string | null;
     /**
-     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo. Null when the person was removed from the organization.
      */
     author: {
       /**
@@ -26171,7 +26171,7 @@ export type UpdatePostResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * One of the space's topics. Null when the post is under no topic.
      */
@@ -26428,11 +26428,11 @@ export type SubmitPostResponses = {
       name: string;
     };
     /**
-     * The org user id of the author.
+     * The org user id of the author. Null when the person was removed from the organization.
      */
-    orgUserId: string;
+    orgUserId: string | null;
     /**
-     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo. Null when the person was removed from the organization.
      */
     author: {
       /**
@@ -26475,7 +26475,7 @@ export type SubmitPostResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * One of the space's topics. Null when the post is under no topic.
      */
@@ -26751,11 +26751,11 @@ export type SchedulePostResponses = {
       name: string;
     };
     /**
-     * The org user id of the author.
+     * The org user id of the author. Null when the person was removed from the organization.
      */
-    orgUserId: string;
+    orgUserId: string | null;
     /**
-     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo. Null when the person was removed from the organization.
      */
     author: {
       /**
@@ -26798,7 +26798,7 @@ export type SchedulePostResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * One of the space's topics. Null when the post is under no topic.
      */
@@ -27055,11 +27055,11 @@ export type UnschedulePostResponses = {
       name: string;
     };
     /**
-     * The org user id of the author.
+     * The org user id of the author. Null when the person was removed from the organization.
      */
-    orgUserId: string;
+    orgUserId: string | null;
     /**
-     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo. Null when the person was removed from the organization.
      */
     author: {
       /**
@@ -27102,7 +27102,7 @@ export type UnschedulePostResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * One of the space's topics. Null when the post is under no topic.
      */
@@ -27359,11 +27359,11 @@ export type ApprovePostResponses = {
       name: string;
     };
     /**
-     * The org user id of the author.
+     * The org user id of the author. Null when the person was removed from the organization.
      */
-    orgUserId: string;
+    orgUserId: string | null;
     /**
-     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo. Null when the person was removed from the organization.
      */
     author: {
       /**
@@ -27406,7 +27406,7 @@ export type ApprovePostResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * One of the space's topics. Null when the post is under no topic.
      */
@@ -27663,11 +27663,11 @@ export type RemovePostResponses = {
       name: string;
     };
     /**
-     * The org user id of the author.
+     * The org user id of the author. Null when the person was removed from the organization.
      */
-    orgUserId: string;
+    orgUserId: string | null;
     /**
-     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo. Null when the person was removed from the organization.
      */
     author: {
       /**
@@ -27710,7 +27710,7 @@ export type RemovePostResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * One of the space's topics. Null when the post is under no topic.
      */
@@ -27967,11 +27967,11 @@ export type RestorePostResponses = {
       name: string;
     };
     /**
-     * The org user id of the author.
+     * The org user id of the author. Null when the person was removed from the organization.
      */
-    orgUserId: string;
+    orgUserId: string | null;
     /**
-     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo. Null when the person was removed from the organization.
      */
     author: {
       /**
@@ -28014,7 +28014,7 @@ export type RestorePostResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * One of the space's topics. Null when the post is under no topic.
      */
@@ -28271,11 +28271,11 @@ export type PinPostResponses = {
       name: string;
     };
     /**
-     * The org user id of the author.
+     * The org user id of the author. Null when the person was removed from the organization.
      */
-    orgUserId: string;
+    orgUserId: string | null;
     /**
-     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo. Null when the person was removed from the organization.
      */
     author: {
       /**
@@ -28318,7 +28318,7 @@ export type PinPostResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * One of the space's topics. Null when the post is under no topic.
      */
@@ -28575,11 +28575,11 @@ export type UnpinPostResponses = {
       name: string;
     };
     /**
-     * The org user id of the author.
+     * The org user id of the author. Null when the person was removed from the organization.
      */
-    orgUserId: string;
+    orgUserId: string | null;
     /**
-     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo. Null when the person was removed from the organization.
      */
     author: {
       /**
@@ -28622,7 +28622,7 @@ export type UnpinPostResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * One of the space's topics. Null when the post is under no topic.
      */
@@ -28879,11 +28879,11 @@ export type ClosePostCommentsResponses = {
       name: string;
     };
     /**
-     * The org user id of the author.
+     * The org user id of the author. Null when the person was removed from the organization.
      */
-    orgUserId: string;
+    orgUserId: string | null;
     /**
-     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo. Null when the person was removed from the organization.
      */
     author: {
       /**
@@ -28926,7 +28926,7 @@ export type ClosePostCommentsResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * One of the space's topics. Null when the post is under no topic.
      */
@@ -29184,11 +29184,11 @@ export type OpenPostCommentsResponses = {
       name: string;
     };
     /**
-     * The org user id of the author.
+     * The org user id of the author. Null when the person was removed from the organization.
      */
-    orgUserId: string;
+    orgUserId: string | null;
     /**
-     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo. Null when the person was removed from the organization.
      */
     author: {
       /**
@@ -29231,7 +29231,7 @@ export type OpenPostCommentsResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * One of the space's topics. Null when the post is under no topic.
      */
@@ -29494,11 +29494,11 @@ export type SetPostReactionPolicyResponses = {
       name: string;
     };
     /**
-     * The org user id of the author.
+     * The org user id of the author. Null when the person was removed from the organization.
      */
-    orgUserId: string;
+    orgUserId: string | null;
     /**
-     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo. Null when the person was removed from the organization.
      */
     author: {
       /**
@@ -29541,7 +29541,7 @@ export type SetPostReactionPolicyResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * One of the space's topics. Null when the post is under no topic.
      */
@@ -29791,11 +29791,11 @@ export type ClearPostReactionResponses = {
       name: string;
     };
     /**
-     * The org user id of the author.
+     * The org user id of the author. Null when the person was removed from the organization.
      */
-    orgUserId: string;
+    orgUserId: string | null;
     /**
-     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo. Null when the person was removed from the organization.
      */
     author: {
       /**
@@ -29838,7 +29838,7 @@ export type ClearPostReactionResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * One of the space's topics. Null when the post is under no topic.
      */
@@ -30093,11 +30093,11 @@ export type SetPostReactionResponses = {
       name: string;
     };
     /**
-     * The org user id of the author.
+     * The org user id of the author. Null when the person was removed from the organization.
      */
-    orgUserId: string;
+    orgUserId: string | null;
     /**
-     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo. Null when the person was removed from the organization.
      */
     author: {
       /**
@@ -30140,7 +30140,7 @@ export type SetPostReactionResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * One of the space's topics. Null when the post is under no topic.
      */
@@ -30611,11 +30611,11 @@ export type FlagPostResponses = {
       name: string;
     };
     /**
-     * The org user id of the author.
+     * The org user id of the author. Null when the person was removed from the organization.
      */
-    orgUserId: string;
+    orgUserId: string | null;
     /**
-     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo. Null when the person was removed from the organization.
      */
     author: {
       /**
@@ -30658,7 +30658,7 @@ export type FlagPostResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * One of the space's topics. Null when the post is under no topic.
      */
@@ -30912,11 +30912,11 @@ export type ResolvePostFlagsResponses = {
       name: string;
     };
     /**
-     * The org user id of the author.
+     * The org user id of the author. Null when the person was removed from the organization.
      */
-    orgUserId: string;
+    orgUserId: string | null;
     /**
-     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo.
+     * The author. `team` and `roleName` are the badge of their role on the community, or of their org role when they hold none there; an invited author has no names, headline or photo. Null when the person was removed from the organization.
      */
     author: {
       /**
@@ -30959,7 +30959,7 @@ export type ResolvePostFlagsResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * One of the space's topics. Null when the post is under no topic.
      */
@@ -31279,7 +31279,7 @@ export type ListFlagsResponses = {
             body: string;
             status: "draft" | "scheduled" | "pending" | "published" | "removed";
             /**
-             * The person who wrote the flagged item, with the badge of their role on the community.
+             * The person who wrote the flagged item, with the badge of their role on the community. Null when the person was removed from the organization.
              */
             author: {
               /**
@@ -31322,7 +31322,7 @@ export type ListFlagsResponses = {
                * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
                */
               roleName: string | null;
-            };
+            } | null;
             createdAt: string;
           };
           /**
@@ -31411,7 +31411,7 @@ export type ListFlagsResponses = {
             body: string;
             status: "pending" | "published" | "removed";
             /**
-             * The person who wrote the flagged item, with the badge of their role on the community.
+             * The person who wrote the flagged item, with the badge of their role on the community. Null when the person was removed from the organization.
              */
             author: {
               /**
@@ -31454,7 +31454,7 @@ export type ListFlagsResponses = {
                * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
                */
               roleName: string | null;
-            };
+            } | null;
             createdAt: string;
           };
           /**
@@ -31554,7 +31554,7 @@ export type ListFlagsResponses = {
               url: string;
             }>;
             /**
-             * The person who wrote the flagged item, with the badge of their role on the community.
+             * The person who wrote the flagged item, with the badge of their role on the community. Null when the person was removed from the organization.
              */
             author: {
               /**
@@ -31597,7 +31597,7 @@ export type ListFlagsResponses = {
                * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
                */
               roleName: string | null;
-            };
+            } | null;
             createdAt: string;
           };
           /**
@@ -31829,9 +31829,9 @@ export type ListChatsResponses = {
       lastMessage: {
         id: string;
         /**
-         * The org user id of the sender.
+         * The org user id of the sender. Null when the person was removed from the organization.
          */
-        orgUserId: string;
+        orgUserId: string | null;
         /**
          * The text. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
          */
@@ -31957,9 +31957,9 @@ export type StreamChatEventsResponses = {
           communityId: string;
           chatId: string;
           /**
-           * The org user id of the sender.
+           * The org user id of the sender. Null when the person was removed from the organization.
            */
-          orgUserId: string;
+          orgUserId: string | null;
           /**
            * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
            */
@@ -31989,7 +31989,7 @@ export type StreamChatEventsResponses = {
            */
           updatedAt: string;
           /**
-           * The sender: name, profile photo and, when they are team in the community, the name of their role there.
+           * The sender: name, profile photo and, when they are team in the community, the name of their role there. Null when the person was removed from the organization.
            */
           sender: {
             /**
@@ -32032,7 +32032,7 @@ export type StreamChatEventsResponses = {
              * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
              */
             roleName: string | null;
-          };
+          } | null;
           /**
            * The ready images attached to the message, in the order they were attached. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
            */
@@ -32138,9 +32138,9 @@ export type StreamChatEventsResponses = {
           communityId: string;
           chatId: string;
           /**
-           * The org user id of the sender.
+           * The org user id of the sender. Null when the person was removed from the organization.
            */
-          orgUserId: string;
+          orgUserId: string | null;
           /**
            * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
            */
@@ -32170,7 +32170,7 @@ export type StreamChatEventsResponses = {
            */
           updatedAt: string;
           /**
-           * The sender: name, profile photo and, when they are team in the community, the name of their role there.
+           * The sender: name, profile photo and, when they are team in the community, the name of their role there. Null when the person was removed from the organization.
            */
           sender: {
             /**
@@ -32213,7 +32213,7 @@ export type StreamChatEventsResponses = {
              * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
              */
             roleName: string | null;
-          };
+          } | null;
           /**
            * The ready images attached to the message, in the order they were attached. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
            */
@@ -32431,9 +32431,9 @@ export type StreamChatEventsResponses = {
           lastMessage: {
             id: string;
             /**
-             * The org user id of the sender.
+             * The org user id of the sender. Null when the person was removed from the organization.
              */
-            orgUserId: string;
+            orgUserId: string | null;
             /**
              * The text. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
              */
@@ -32684,9 +32684,9 @@ export type StartDirectChatResponses = {
     lastMessage: {
       id: string;
       /**
-       * The org user id of the sender.
+       * The org user id of the sender. Null when the person was removed from the organization.
        */
-      orgUserId: string;
+      orgUserId: string | null;
       /**
        * The text. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
        */
@@ -32887,9 +32887,9 @@ export type StartGroupChatResponses = {
     lastMessage: {
       id: string;
       /**
-       * The org user id of the sender.
+       * The org user id of the sender. Null when the person was removed from the organization.
        */
-      orgUserId: string;
+      orgUserId: string | null;
       /**
        * The text. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
        */
@@ -33221,9 +33221,9 @@ export type GetChatResponses = {
     lastMessage: {
       id: string;
       /**
-       * The org user id of the sender.
+       * The org user id of the sender. Null when the person was removed from the organization.
        */
-      orgUserId: string;
+      orgUserId: string | null;
       /**
        * The text. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
        */
@@ -33424,9 +33424,9 @@ export type AddChatParticipantResponses = {
     lastMessage: {
       id: string;
       /**
-       * The org user id of the sender.
+       * The org user id of the sender. Null when the person was removed from the organization.
        */
-      orgUserId: string;
+      orgUserId: string | null;
       /**
        * The text. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
        */
@@ -33691,9 +33691,9 @@ export type AcceptChatResponses = {
     lastMessage: {
       id: string;
       /**
-       * The org user id of the sender.
+       * The org user id of the sender. Null when the person was removed from the organization.
        */
-      orgUserId: string;
+      orgUserId: string | null;
       /**
        * The text. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
        */
@@ -33857,9 +33857,9 @@ export type ListMessagesResponses = {
       communityId: string;
       chatId: string;
       /**
-       * The org user id of the sender.
+       * The org user id of the sender. Null when the person was removed from the organization.
        */
-      orgUserId: string;
+      orgUserId: string | null;
       /**
        * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
        */
@@ -33889,7 +33889,7 @@ export type ListMessagesResponses = {
        */
       updatedAt: string;
       /**
-       * The sender: name, profile photo and, when they are team in the community, the name of their role there.
+       * The sender: name, profile photo and, when they are team in the community, the name of their role there. Null when the person was removed from the organization.
        */
       sender: {
         /**
@@ -33932,7 +33932,7 @@ export type ListMessagesResponses = {
          * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
          */
         roleName: string | null;
-      };
+      } | null;
       /**
        * The ready images attached to the message, in the order they were attached. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
        */
@@ -34129,9 +34129,9 @@ export type SendChatMessageResponses = {
     communityId: string;
     chatId: string;
     /**
-     * The org user id of the sender.
+     * The org user id of the sender. Null when the person was removed from the organization.
      */
-    orgUserId: string;
+    orgUserId: string | null;
     /**
      * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
      */
@@ -34161,7 +34161,7 @@ export type SendChatMessageResponses = {
      */
     updatedAt: string;
     /**
-     * The sender: name, profile photo and, when they are team in the community, the name of their role there.
+     * The sender: name, profile photo and, when they are team in the community, the name of their role there. Null when the person was removed from the organization.
      */
     sender: {
       /**
@@ -34204,7 +34204,7 @@ export type SendChatMessageResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * The ready images attached to the message, in the order they were attached. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
      */
@@ -34670,9 +34670,9 @@ export type DeleteChatMessageResponses = {
     communityId: string;
     chatId: string;
     /**
-     * The org user id of the sender.
+     * The org user id of the sender. Null when the person was removed from the organization.
      */
-    orgUserId: string;
+    orgUserId: string | null;
     /**
      * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
      */
@@ -34702,7 +34702,7 @@ export type DeleteChatMessageResponses = {
      */
     updatedAt: string;
     /**
-     * The sender: name, profile photo and, when they are team in the community, the name of their role there.
+     * The sender: name, profile photo and, when they are team in the community, the name of their role there. Null when the person was removed from the organization.
      */
     sender: {
       /**
@@ -34745,7 +34745,7 @@ export type DeleteChatMessageResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * The ready images attached to the message, in the order they were attached. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
      */
@@ -34927,9 +34927,9 @@ export type EditChatMessageResponses = {
     communityId: string;
     chatId: string;
     /**
-     * The org user id of the sender.
+     * The org user id of the sender. Null when the person was removed from the organization.
      */
-    orgUserId: string;
+    orgUserId: string | null;
     /**
      * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
      */
@@ -34959,7 +34959,7 @@ export type EditChatMessageResponses = {
      */
     updatedAt: string;
     /**
-     * The sender: name, profile photo and, when they are team in the community, the name of their role there.
+     * The sender: name, profile photo and, when they are team in the community, the name of their role there. Null when the person was removed from the organization.
      */
     sender: {
       /**
@@ -35002,7 +35002,7 @@ export type EditChatMessageResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * The ready images attached to the message, in the order they were attached. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
      */
@@ -35174,9 +35174,9 @@ export type ClearMessageReactionResponses = {
     communityId: string;
     chatId: string;
     /**
-     * The org user id of the sender.
+     * The org user id of the sender. Null when the person was removed from the organization.
      */
-    orgUserId: string;
+    orgUserId: string | null;
     /**
      * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
      */
@@ -35206,7 +35206,7 @@ export type ClearMessageReactionResponses = {
      */
     updatedAt: string;
     /**
-     * The sender: name, profile photo and, when they are team in the community, the name of their role there.
+     * The sender: name, profile photo and, when they are team in the community, the name of their role there. Null when the person was removed from the organization.
      */
     sender: {
       /**
@@ -35249,7 +35249,7 @@ export type ClearMessageReactionResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * The ready images attached to the message, in the order they were attached. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
      */
@@ -35426,9 +35426,9 @@ export type SetMessageReactionResponses = {
     communityId: string;
     chatId: string;
     /**
-     * The org user id of the sender.
+     * The org user id of the sender. Null when the person was removed from the organization.
      */
-    orgUserId: string;
+    orgUserId: string | null;
     /**
      * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
      */
@@ -35458,7 +35458,7 @@ export type SetMessageReactionResponses = {
      */
     updatedAt: string;
     /**
-     * The sender: name, profile photo and, when they are team in the community, the name of their role there.
+     * The sender: name, profile photo and, when they are team in the community, the name of their role there. Null when the person was removed from the organization.
      */
     sender: {
       /**
@@ -35501,7 +35501,7 @@ export type SetMessageReactionResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * The ready images attached to the message, in the order they were attached. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
      */
@@ -35678,9 +35678,9 @@ export type FlagMessageResponses = {
     communityId: string;
     chatId: string;
     /**
-     * The org user id of the sender.
+     * The org user id of the sender. Null when the person was removed from the organization.
      */
-    orgUserId: string;
+    orgUserId: string | null;
     /**
      * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
      */
@@ -35710,7 +35710,7 @@ export type FlagMessageResponses = {
      */
     updatedAt: string;
     /**
-     * The sender: name, profile photo and, when they are team in the community, the name of their role there.
+     * The sender: name, profile photo and, when they are team in the community, the name of their role there. Null when the person was removed from the organization.
      */
     sender: {
       /**
@@ -35753,7 +35753,7 @@ export type FlagMessageResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * The ready images attached to the message, in the order they were attached. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
      */
@@ -35929,9 +35929,9 @@ export type ResolveMessageFlagsResponses = {
     communityId: string;
     chatId: string;
     /**
-     * The org user id of the sender.
+     * The org user id of the sender. Null when the person was removed from the organization.
      */
-    orgUserId: string;
+    orgUserId: string | null;
     /**
      * The text, with each mention as a `<@orgUserId>` token. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
      */
@@ -35961,7 +35961,7 @@ export type ResolveMessageFlagsResponses = {
      */
     updatedAt: string;
     /**
-     * The sender: name, profile photo and, when they are team in the community, the name of their role there.
+     * The sender: name, profile photo and, when they are team in the community, the name of their role there. Null when the person was removed from the organization.
      */
     sender: {
       /**
@@ -36004,7 +36004,7 @@ export type ResolveMessageFlagsResponses = {
        * The name of their role when `team` is true: the role they hold on the course or community, else their org role. Null when `team` is false.
        */
       roleName: string | null;
-    };
+    } | null;
     /**
      * The ready images attached to the message, in the order they were attached. Empty for a deleted message, unless the caller holds `communities:moderate` on the community.
      */
