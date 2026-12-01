@@ -12,7 +12,7 @@ import { grantOpens, grantStatus } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { personCtes } from "../organizations/sql.js";
 import { toDate } from "../../sql/values.js";
-import { pageBounds, toPage, type Counted } from "../page.js";
+import { pagedSelect, toPage, type Counted } from "../page.js";
 import { activityIsPublished, courseProgressPercent } from "../progress/sql.js";
 import type { EntitlementsQueryPorts } from "../entitlements.js";
 
@@ -124,31 +124,24 @@ export async function listCourseLearners(
       select l.* from learner l
       ${query.status ? sql`where l.status = ${query.status}` : sql``}
     ),
-    paged as (
-      select m.*,
-        (row_number() over (order by ${orderOf(query.sort)}, m.org_user_id))::int as ordinal
-      from matched m
-      order by ordinal
-      ${pageBounds(query)}
-    )
-    select counted.total, counted.found, counted.active, counted.expired, counted.revoked,
-      counted.total_activities, paged.ordinal as position,
-      paged.org_user_id, paged.first_name, paged.last_name, paged.email, paged.image_asset_id,
-      paged.status, paged.source, paged.granted_at, paged.expires_at, paged.revoked_at,
-      paged.completed_activities,
-      ${courseProgressPercent(sql`paged.completed_activities`, sql`counted.total_activities`)} as progress,
-      paged.last_activity_at, paged.completed_at
-    from (
-      select (select count(*)::int from matched) as total,
-        exists (select 1 from course) as found,
-        (count(*) filter (where l.status = 'active'))::int as active,
-        (count(*) filter (where l.status = 'expired'))::int as expired,
-        (count(*) filter (where l.status = 'revoked'))::int as revoked,
-        (select count(*)::int from lesson) as total_activities
-      from learner l
-    ) counted
-    left join paged on true
-    order by paged.ordinal
+    ${pagedSelect({
+      from: sql`matched`,
+      key: sql`m.*`,
+      orderBy: sql`${orderOf(query.sort)}, m.org_user_id`,
+      request: query,
+      counted: {
+        found: sql`exists (select 1 from course)`,
+        active: sql`(select (count(*) filter (where l.status = 'active'))::int from learner l)`,
+        expired: sql`(select (count(*) filter (where l.status = 'expired'))::int from learner l)`,
+        revoked: sql`(select (count(*) filter (where l.status = 'revoked'))::int from learner l)`,
+        total_activities: sql`(select count(*)::int from lesson)`,
+      },
+      columns: sql`paged.org_user_id, paged.first_name, paged.last_name, paged.email, paged.image_asset_id,
+        paged.status, paged.source, paged.granted_at, paged.expires_at, paged.revoked_at,
+        paged.completed_activities,
+        ${courseProgressPercent(sql`paged.completed_activities`, sql`counted.total_activities`)} as progress,
+        paged.last_activity_at, paged.completed_at`,
+    })}
   `);
   const [first] = result.rows;
   if (!first?.found) {

@@ -10,7 +10,7 @@ import type {
 import { communityMember, opensEverySpace, personStanding, viewerStanding } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { textArray } from "../../sql/values.js";
-import { pageBounds, toPage, type Counted } from "../page.js";
+import { pagedSelect, toPage, type Counted } from "../page.js";
 import {
   communityPerson,
   personMatches,
@@ -98,21 +98,16 @@ export async function listCommunityMembers(
       select m.* from member m
       ${conditions.length > 0 ? sql`where ${sql.join(conditions, sql` and `)}` : sql``}
     ),
-    paged as (
-      select m.org_user_id,
-        (row_number() over (order by ${orderOf(query.sort)}, m.org_user_id))::int as ordinal
-      from matched m
-      order by ordinal
-      ${pageBounds(query)}
-    )
-    select counted.total, v.found, paged.ordinal as position,
-      m.org_user_id, m.first_name, m.last_name, m.display_name, m.headline, m.bio,
-      m.image_asset_id, m.team, m.role_name, m.opens_every_space
-    from (select count(*)::int as total from matched) counted
-    cross join viewer v
-    left join paged on true
-    left join matched m on m.org_user_id = paged.org_user_id
-    order by paged.ordinal
+    ${pagedSelect({
+      from: sql`matched`,
+      key: sql`m.org_user_id`,
+      orderBy: sql`${orderOf(query.sort)}, m.org_user_id`,
+      request: query,
+      counted: { found: sql`(select v.found from viewer v)` },
+      columns: sql`m.org_user_id, m.first_name, m.last_name, m.display_name, m.headline, m.bio,
+        m.image_asset_id, m.team, m.role_name, m.opens_every_space`,
+      joins: sql`left join matched m on m.org_user_id = paged.org_user_id`,
+    })}
   `);
   if (!result.rows[0]?.found) {
     throw new NotFoundError("Community", communityId);

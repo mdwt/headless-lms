@@ -20,7 +20,7 @@ import {
 } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { toDate } from "../../sql/values.js";
-import { pageBounds, toPage, type Counted } from "../page.js";
+import { pagedSelect, toPage, type Counted } from "../page.js";
 import {
   communityPerson,
   personMatches,
@@ -118,29 +118,22 @@ export async function listSpaceMembers(
       select s.* from searched s
       ${query.status ? sql`where s.status = ${query.status}` : sql``}
     ),
-    paged as (
-      select m.id, (row_number() over (order by ${orderOf(query.sort)}, m.id))::int as ordinal
-      from matched m
-      order by ordinal
-      ${pageBounds(query)}
-    )
-    select counted.total, counts.requested, counts.invited, counts.active, counts.revoked,
-      v.found, paged.ordinal as position,
-      m.id, m.status, m.source, m.created_at, m.updated_at,
-      m.org_user_id, m.first_name, m.last_name, m.display_name, m.headline, m.bio,
-      m.image_asset_id, m.team, m.role_name
-    from (select count(*)::int as total from matched) counted
-    cross join (
-      select (count(*) filter (where s.status = 'requested'))::int as requested,
-        (count(*) filter (where s.status = 'invited'))::int as invited,
-        (count(*) filter (where s.status = 'active'))::int as active,
-        (count(*) filter (where s.status = 'revoked'))::int as revoked
-      from searched s
-    ) counts
-    cross join viewer v
-    left join paged on true
-    left join matched m on m.id = paged.id
-    order by paged.ordinal
+    ${pagedSelect({
+      from: sql`matched`,
+      orderBy: sql`${orderOf(query.sort)}, m.id`,
+      request: query,
+      counted: {
+        requested: sql`(select (count(*) filter (where s.status = 'requested'))::int from searched s)`,
+        invited: sql`(select (count(*) filter (where s.status = 'invited'))::int from searched s)`,
+        active: sql`(select (count(*) filter (where s.status = 'active'))::int from searched s)`,
+        revoked: sql`(select (count(*) filter (where s.status = 'revoked'))::int from searched s)`,
+        found: sql`(select v.found from viewer v)`,
+      },
+      columns: sql`m.id, m.status, m.source, m.created_at, m.updated_at,
+        m.org_user_id, m.first_name, m.last_name, m.display_name, m.headline, m.bio,
+        m.image_asset_id, m.team, m.role_name`,
+      joins: sql`left join matched m on m.id = paged.id`,
+    })}
   `);
   const [first] = result.rows;
   if (!first?.found) {

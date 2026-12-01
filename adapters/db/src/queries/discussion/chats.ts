@@ -28,7 +28,7 @@ import { communityMember, viewerStanding } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { personBadge, type PersonBadgeRecord } from "../organizations/sql.js";
 import { toDate } from "../../sql/values.js";
-import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
+import { pagedSelect, toPage, type Counted, type PageRequest } from "../page.js";
 import { toAuthor } from "./badge.js";
 
 export interface ChatsQueryPorts {
@@ -160,63 +160,56 @@ async function readChats(
       select m.* from mine m
       ${conditions.length > 0 ? sql`where ${sql.join(conditions, sql` and `)}` : sql``}
     ),
-    paged as (
-      select m.*,
-        (row_number() over (order by m.updated_at desc, m.id desc))::int as ordinal
-      from matched m
-      order by ordinal
-      ${pageBounds(request)}
-    )
-    select counted.total, counted.member, counted.unread_total, counted.requests_total,
-      paged.ordinal as position,
-      paged.id, paged.community_id, paged.kind, paged.status, paged.created_by,
-      paged.locked_at, paged.locked_by, paged.created_at, paged.updated_at,
-      paged.request, paged.last_read_message_id, paged.unread,
-      paged.subscription_state, paged.muted_until,
-      latest.message as last_message,
-      coalesce(people.participants, '[]'::json) as participants
-    from (
-      select
-        (select count(*)::int from matched) as total,
-        exists (select 1 from community) as member,
-        (
+    ${pagedSelect({
+      from: sql`matched`,
+      key: sql`m.*`,
+      orderBy: sql`m.updated_at desc, m.id desc`,
+      request,
+      counted: {
+        member: sql`exists (select 1 from community)`,
+        unread_total: sql`(
           select coalesce(sum(${unreadToward(
             sql`m.request`,
             sql`coalesce(m.subscription_state = 'muted', false)`,
             sql`m.unread`,
           )}), 0)::int
           from mine m
-        ) as unread_total,
-        (select count(*)::int from mine m where m.request) as requests_total
-    ) counted
-    left join paged on true
-    left join lateral (
-      select json_build_object(
-          'id', sent.id,
-          'orgUserId', sent.org_user_id,
-          'body', case when sent.deleted_at is not null then '' else sent.body end,
-          'createdAt', sent.created_at,
-          'deletedAt', sent.deleted_at
-        ) as message
-      from messages sent
-      where sent.org_id = ${orgId} and sent.chat_id = paged.id
-      order by sent.created_at desc, sent.id desc
-      limit 1
-    ) latest on true
-    left join lateral (
-      select json_agg(row_to_json(badge) order by badge.id collate "C") as participants
-      from chat_users present
-      join lateral ${personBadge(
-        defaults,
-        org,
-        sql`present.org_user_id`,
-        sql`paged.community_id`,
-      )} badge on true
-      where present.org_id = ${orgId}
-        and present.chat_id = paged.id
-        and present.left_at is null
-    ) people on true
-    order by paged.ordinal
+        )`,
+        requests_total: sql`(select count(*)::int from mine m where m.request)`,
+      },
+      columns: sql`paged.id, paged.community_id, paged.kind, paged.status, paged.created_by,
+        paged.locked_at, paged.locked_by, paged.created_at, paged.updated_at,
+        paged.request, paged.last_read_message_id, paged.unread,
+        paged.subscription_state, paged.muted_until,
+        latest.message as last_message,
+        coalesce(people.participants, '[]'::json) as participants`,
+      joins: sql`left join lateral (
+          select json_build_object(
+              'id', sent.id,
+              'orgUserId', sent.org_user_id,
+              'body', case when sent.deleted_at is not null then '' else sent.body end,
+              'createdAt', sent.created_at,
+              'deletedAt', sent.deleted_at
+            ) as message
+          from messages sent
+          where sent.org_id = ${orgId} and sent.chat_id = paged.id
+          order by sent.created_at desc, sent.id desc
+          limit 1
+        ) latest on true
+        left join lateral (
+          select json_agg(row_to_json(badge) order by badge.id collate "C") as participants
+          from chat_users present
+          join lateral ${personBadge(
+            defaults,
+            org,
+            sql`present.org_user_id`,
+            sql`paged.community_id`,
+          )} badge on true
+          where present.org_id = ${orgId}
+            and present.chat_id = paged.id
+            and present.left_at is null
+        ) people on true`,
+    })}
   `);
   const [first] = result.rows;
   return {
@@ -333,76 +326,68 @@ async function readMessages(
       where m.org_id = ${orgId}
         ${"messageId" in target ? sql`and m.id = ${target.messageId}` : sql``}
     ),
-    paged as (
-      select m.*,
-        (row_number() over (order by m.created_at desc, m.id desc))::int as ordinal
-      from matched m
-      order by ordinal
-      ${pageBounds(request)}
-    )
-    select counted.total, counted.visible, paged.ordinal as position,
-      paged.id, paged.community_id, paged.chat_id, paged.org_user_id,
-      case when ${hidden} then '' else paged.body end as body,
-      paged.reply_to_id, paged.client_id, paged.edited_at, paged.deleted_at,
-      paged.created_at, paged.updated_at,
-      sender.badge as sender,
-      coalesce(files.attachments, '[]'::json) as attachments,
-      coalesce(reacted.reactions, '{}'::json) as reactions,
-      own.emoji as viewer_reaction,
-      coalesce(named.mentions, '[]'::json) as mentions
-    from (
-      select
-        (select count(*)::int from matched) as total,
-        exists (select 1 from chat) as visible
-    ) counted
-    left join paged on true
-    left join lateral (
-      select row_to_json(badge) as badge
-      from ${personBadge(defaults, org, sql`paged.org_user_id`, sql`paged.community_id`)} badge
-    ) sender on true
-    left join lateral (
-      select json_agg(
-          json_build_object('assetId', attached.asset_id, 'key', file.key)
-          order by attached.seq, attached.asset_id
-        ) as attachments
-      from message_attachments attached
-      join assets file
-        on file.org_id = attached.org_id
-        and file.id = attached.asset_id
-        and file.status = 'ready'
-      where attached.org_id = ${orgId}
-        and attached.message_id = paged.id
-        and not ${hidden}
-    ) files on true
-    left join lateral (
-      select json_object_agg(tally.emoji, tally.count) as reactions
-      from (
-        select given.emoji, count(*)::int as count
-        from message_reactions given
-        where given.org_id = ${orgId} and given.message_id = paged.id
-        group by given.emoji
-      ) tally
-    ) reacted on true
-    left join message_reactions own
-      on own.org_id = ${orgId}
-      and own.message_id = paged.id
-      and own.org_user_id = ${viewerId}
-    left join lateral (
-      select json_agg(
-          json_build_object(
-            'orgUserId', mention.org_user_id,
-            'name', coalesce(person.display_name, ${UNNAMED})
-          )
-          order by mention.created_at, mention.org_user_id
-        ) as mentions
-      from mentions mention
-      join lateral ${personBadge(defaults, org, sql`mention.org_user_id`, sql`null`)} person on true
-      where mention.org_id = ${orgId}
-        and mention.item_type = 'message'
-        and mention.item_id = paged.id
-        and not ${hidden}
-    ) named on true
-    order by paged.ordinal
+    ${pagedSelect({
+      from: sql`matched`,
+      key: sql`m.*`,
+      orderBy: sql`m.created_at desc, m.id desc`,
+      request,
+      counted: { visible: sql`exists (select 1 from chat)` },
+      columns: sql`paged.id, paged.community_id, paged.chat_id, paged.org_user_id,
+        case when ${hidden} then '' else paged.body end as body,
+        paged.reply_to_id, paged.client_id, paged.edited_at, paged.deleted_at,
+        paged.created_at, paged.updated_at,
+        sender.badge as sender,
+        coalesce(files.attachments, '[]'::json) as attachments,
+        coalesce(reacted.reactions, '{}'::json) as reactions,
+        own.emoji as viewer_reaction,
+        coalesce(named.mentions, '[]'::json) as mentions`,
+      joins: sql`left join lateral (
+          select row_to_json(badge) as badge
+          from ${personBadge(defaults, org, sql`paged.org_user_id`, sql`paged.community_id`)} badge
+        ) sender on true
+        left join lateral (
+          select json_agg(
+              json_build_object('assetId', attached.asset_id, 'key', file.key)
+              order by attached.seq, attached.asset_id
+            ) as attachments
+          from message_attachments attached
+          join assets file
+            on file.org_id = attached.org_id
+            and file.id = attached.asset_id
+            and file.status = 'ready'
+          where attached.org_id = ${orgId}
+            and attached.message_id = paged.id
+            and not ${hidden}
+        ) files on true
+        left join lateral (
+          select json_object_agg(tally.emoji, tally.count) as reactions
+          from (
+            select given.emoji, count(*)::int as count
+            from message_reactions given
+            where given.org_id = ${orgId} and given.message_id = paged.id
+            group by given.emoji
+          ) tally
+        ) reacted on true
+        left join message_reactions own
+          on own.org_id = ${orgId}
+          and own.message_id = paged.id
+          and own.org_user_id = ${viewerId}
+        left join lateral (
+          select json_agg(
+              json_build_object(
+                'orgUserId', mention.org_user_id,
+                'name', coalesce(person.display_name, ${UNNAMED})
+              )
+              order by mention.created_at, mention.org_user_id
+            ) as mentions
+          from mentions mention
+          join lateral ${personBadge(defaults, org, sql`mention.org_user_id`, sql`null`)} person on true
+          where mention.org_id = ${orgId}
+            and mention.item_type = 'message'
+            and mention.item_id = paged.id
+            and not ${hidden}
+        ) named on true`,
+    })}
   `);
   const keys = [...new Set(result.rows.flatMap((row) => row.attachments.map((file) => file.key)))];
   const links = new Map(

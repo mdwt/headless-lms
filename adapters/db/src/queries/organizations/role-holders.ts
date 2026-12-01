@@ -9,7 +9,7 @@ import type {
 } from "@headless-lms/core/types";
 import { communityMember, personStanding } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { pageBounds, toPage, type Counted } from "../page.js";
+import { pagedSelect, toPage, type Counted } from "../page.js";
 import { defaultRoleCte, personCtes, roleCte } from "./sql.js";
 import type { OrganizationsQueryPorts } from "../organizations.js";
 
@@ -44,31 +44,25 @@ export async function listRoleHolders(
       from role_assignments ra
       where ra.org_id = ${orgId} and ra.content_id = ${contentId}
     ),
-    paged as (
-      select h.*,
-        (row_number() over (order by h.created_at, h.org_user_id))::int as ordinal
-      from holder h
-      order by ordinal
-      ${pageBounds(query)}
-    )
-    select counted.total, counted.found, paged.ordinal as position,
-      paged.org_user_id, paged.role_key, coalesce(r.name, paged.role_key) as role_name,
-      paged.content_id, paged.content_type,
-      p.first_name, p.last_name, p.email, p.image_asset_id,
-      case when paged.content_type = 'community' then ${communityMember(
-        personStanding(ports.roles.defaults, sql`${orgId}`, sql`paged.org_user_id`), sql`paged.content_id`,
-      )} end as community_member
-    from (
-      select count(*)::int as total,
-        exists (
+    ${pagedSelect({
+      from: sql`holder`,
+      key: sql`m.*`,
+      orderBy: sql`m.created_at, m.org_user_id`,
+      request: query,
+      counted: {
+        found: sql`exists (
           select 1 from content_items ci where ci.org_id = ${orgId} and ci.id = ${contentId}
-        ) as found
-      from holder
-    ) counted
-    left join paged on true
-    left join person p on p.id = paged.org_user_id
-    left join role r on r.key = paged.role_key
-    order by paged.ordinal
+        )`,
+      },
+      columns: sql`paged.org_user_id, paged.role_key, coalesce(r.name, paged.role_key) as role_name,
+        paged.content_id, paged.content_type,
+        p.first_name, p.last_name, p.email, p.image_asset_id,
+        case when paged.content_type = 'community' then ${communityMember(
+          personStanding(ports.roles.defaults, sql`${orgId}`, sql`paged.org_user_id`), sql`paged.content_id`,
+        )} end as community_member`,
+      joins: sql`left join person p on p.id = paged.org_user_id
+        left join role r on r.key = paged.role_key`,
+    })}
   `);
   if (!result.rows[0]?.found) {
     throw new NotFoundError("Content", contentId);

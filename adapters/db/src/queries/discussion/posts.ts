@@ -27,7 +27,7 @@ import { communityMember, viewerStanding } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { personBadge, type PersonBadgeRecord } from "../organizations/sql.js";
 import { textArray, toDate } from "../../sql/values.js";
-import { pageBounds, type Counted, type PageRequest } from "../page.js";
+import { pagedSelect, type Counted, type PageRequest } from "../page.js";
 import { badgeJson, toAuthor } from "./badge.js";
 import { postVisible } from "./post-visible.js";
 import { communityExists } from "./standing.js";
@@ -263,73 +263,69 @@ async function readPosts(
           sql` `,
         )}
     ),
-    paged as (
-      select m.id, (row_number() over (order by ${ordering.by}))::int as ordinal
-      from matched m
-      order by ordinal
-      ${pageBounds(request)}
-    )
-    select counted.total, paged.ordinal as position, ${found} as found,
-      p.org_id, p.id, p.community_id, p.space_id, s.name as space_name, p.org_user_id,
-      ${badgeJson(defaults, orgId, sql`p.org_user_id`, sql`p.community_id`)} as author,
-      p.topic_id, p.title, p.body, p.extra, p.cover_asset_id, cover.key as cover_key,
-      p.status, p.scheduled_at, p.published_at, p.removed_by, p.pinned,
-      p.comments_closed, p.reactions_enabled,
-      coalesce((
-        select json_agg(json_build_object(
-          'id', a.id, 'key', a.key, 'kind', a.kind, 'filename', a.filename,
-          'contentType', a.content_type, 'size', a.size))
-        from assets a
-        where a.org_id = p.org_id
-          and a.id = any(regexp_split_to_array(p.body, '[^A-Za-z0-9_]+'))
-          and a.source = 'member'
-          and a.status = 'ready'
-      ), '[]'::json) as files,
-      coalesce((
-        select json_object_agg(r.emoji, r.total)
-        from (
-          select pr.emoji, count(*)::int as total
-          from post_reactions pr
-          where pr.org_id = p.org_id and pr.post_id = p.id
-          group by pr.emoji
-        ) r
-      ), '{}'::json) as reactions,
-      (
-        select pr.emoji from post_reactions pr
-        where pr.org_id = p.org_id and pr.post_id = p.id and pr.org_user_id = ${viewerId}
-      ) as viewer_reaction,
-      (
-        select count(*)::int from comments c
-        where c.org_id = p.org_id and c.post_id = p.id and c.status = 'published'
-      ) as comment_count,
-      sub.state as subscription_state, sub.muted_until,
-      exists ${bookmarkOn(sql`p`, viewerId)} as bookmarked,
-      coalesce((
-        select json_agg(json_build_object(
-            'orgUserId', mn.org_user_id,
-            'name', coalesce(mentioned.display_name, ${UNNAMED}::text))
-          order by mn.created_at, mn.org_user_id)
-        from mentions mn
-        join lateral ${personBadge(defaults, orgId, sql`mn.org_user_id`, sql`null`)} mentioned on true
-        where mn.org_id = p.org_id and mn.item_type = 'post' and mn.item_id = p.id
-      ), '[]'::json) as mentions,
-      p.created_at, p.updated_at
-    from (select count(*)::int as total from matched) counted
-    left join paged on true
-    left join posts p on p.org_id = ${orgId} and p.id = paged.id
-    left join spaces s on s.org_id = p.org_id and s.id = p.space_id
-    left join assets cover
-      on cover.org_id = p.org_id and cover.id = p.cover_asset_id and cover.status = 'ready'
-    left join subscriptions sub
-      on sub.org_id = p.org_id
-      and sub.org_user_id = ${viewerId}
-      and sub.item_type = 'post'
-      and sub.item_id = p.id
-      and not ${subscriptionLapsed(
-        { state: sql`sub.state`, mutedUntil: sql`sub.muted_until` },
-        sql`now()`,
-      )}
-    order by paged.ordinal
+    ${pagedSelect({
+      from: sql`matched`,
+      orderBy: ordering.by,
+      request,
+      columns: sql`${found} as found,
+        p.org_id, p.id, p.community_id, p.space_id, s.name as space_name, p.org_user_id,
+        ${badgeJson(defaults, orgId, sql`p.org_user_id`, sql`p.community_id`)} as author,
+        p.topic_id, p.title, p.body, p.extra, p.cover_asset_id, cover.key as cover_key,
+        p.status, p.scheduled_at, p.published_at, p.removed_by, p.pinned,
+        p.comments_closed, p.reactions_enabled,
+        coalesce((
+          select json_agg(json_build_object(
+            'id', a.id, 'key', a.key, 'kind', a.kind, 'filename', a.filename,
+            'contentType', a.content_type, 'size', a.size))
+          from assets a
+          where a.org_id = p.org_id
+            and a.id = any(regexp_split_to_array(p.body, '[^A-Za-z0-9_]+'))
+            and a.source = 'member'
+            and a.status = 'ready'
+        ), '[]'::json) as files,
+        coalesce((
+          select json_object_agg(r.emoji, r.total)
+          from (
+            select pr.emoji, count(*)::int as total
+            from post_reactions pr
+            where pr.org_id = p.org_id and pr.post_id = p.id
+            group by pr.emoji
+          ) r
+        ), '{}'::json) as reactions,
+        (
+          select pr.emoji from post_reactions pr
+          where pr.org_id = p.org_id and pr.post_id = p.id and pr.org_user_id = ${viewerId}
+        ) as viewer_reaction,
+        (
+          select count(*)::int from comments c
+          where c.org_id = p.org_id and c.post_id = p.id and c.status = 'published'
+        ) as comment_count,
+        sub.state as subscription_state, sub.muted_until,
+        exists ${bookmarkOn(sql`p`, viewerId)} as bookmarked,
+        coalesce((
+          select json_agg(json_build_object(
+              'orgUserId', mn.org_user_id,
+              'name', coalesce(mentioned.display_name, ${UNNAMED}::text))
+            order by mn.created_at, mn.org_user_id)
+          from mentions mn
+          join lateral ${personBadge(defaults, orgId, sql`mn.org_user_id`, sql`null`)} mentioned on true
+          where mn.org_id = p.org_id and mn.item_type = 'post' and mn.item_id = p.id
+        ), '[]'::json) as mentions,
+        p.created_at, p.updated_at`,
+      joins: sql`left join posts p on p.org_id = ${orgId} and p.id = paged.id
+        left join spaces s on s.org_id = p.org_id and s.id = p.space_id
+        left join assets cover
+          on cover.org_id = p.org_id and cover.id = p.cover_asset_id and cover.status = 'ready'
+        left join subscriptions sub
+          on sub.org_id = p.org_id
+          and sub.org_user_id = ${viewerId}
+          and sub.item_type = 'post'
+          and sub.item_id = p.id
+          and not ${subscriptionLapsed(
+            { state: sql`sub.state`, mutedUntil: sql`sub.muted_until` },
+            sql`now()`,
+          )}`,
+    })}
   `);
   const [first] = result.rows;
   const rows = first && first.position !== null ? result.rows : [];

@@ -16,7 +16,7 @@ import type { QueryDb } from "../db.js";
 import type { EntitlementsQueryPorts } from "../entitlements.js";
 import { personCtes } from "../organizations/sql.js";
 import { textArray, toDate } from "../../sql/values.js";
-import { pageBounds, toPage, type Counted } from "../page.js";
+import { pagedSelect, toPage, type Counted } from "../page.js";
 
 type GrantRecord = Counted & {
   org_id: string;
@@ -43,23 +43,23 @@ function orderOf(sort: EntitlementSort | undefined): SQL {
   const direction = sort?.startsWith("-") ? sql`desc` : sql`asc`;
   switch (sort?.replace(/^-/, "")) {
     case "grantedAt":
-      return sql`g.granted_at ${direction}`;
+      return sql`m.granted_at ${direction}`;
     case "expiresAt":
-      return sql`g.expires_at ${direction}`;
+      return sql`m.expires_at ${direction}`;
     case "status":
-      return sql`g.status ${direction}`;
+      return sql`m.status ${direction}`;
     case "source":
-      return sql`g.source ${direction}`;
+      return sql`m.source ${direction}`;
     case "firstName":
-      return sql`g.first_name ${direction} nulls last, g.last_name ${direction} nulls last, g.email ${direction} nulls last, g.granted_at ${direction}`;
+      return sql`m.first_name ${direction} nulls last, m.last_name ${direction} nulls last, m.email ${direction} nulls last, m.granted_at ${direction}`;
     case "lastName":
-      return sql`g.last_name ${direction} nulls last, g.first_name ${direction} nulls last, g.email ${direction} nulls last, g.granted_at ${direction}`;
+      return sql`m.last_name ${direction} nulls last, m.first_name ${direction} nulls last, m.email ${direction} nulls last, m.granted_at ${direction}`;
     case "email":
-      return sql`g.email ${direction} nulls last, g.granted_at ${direction}`;
+      return sql`m.email ${direction} nulls last, m.granted_at ${direction}`;
     case "contentTitle":
-      return sql`lower(g.target_title) ${direction}`;
+      return sql`lower(m.target_title) ${direction}`;
     default:
-      return sql`g.granted_at desc`;
+      return sql`m.granted_at desc`;
   }
 }
 
@@ -144,20 +144,16 @@ export async function listGrants(
       select g.* from grant_row g
       ${conditions.length > 0 ? sql`where ${sql.join(conditions, sql` and `)}` : sql``}
     ),
-    paged as (
-      select g.id, (row_number() over (order by ${orderOf(query.sort)}, g.id))::int as ordinal
-      from matched g
-      order by ordinal
-      ${pageBounds(query)}
-    )
-    select counted.total, counted.found, paged.ordinal as position,
-      m.org_id, m.id, m.org_user_id, m.bundle_id, m.content_id, m.status, m.source,
-      m.granted_at, m.expires_at, m.revoked_at, m.created_at, m.updated_at,
-      m.first_name, m.last_name, m.email, m.image_asset_id, m.target_type, m.target_title
-    from (select count(*)::int as total, ${found} as found from matched) counted
-    left join paged on true
-    left join matched m on m.id = paged.id
-    order by paged.ordinal
+    ${pagedSelect({
+      from: sql`matched`,
+      orderBy: sql`${orderOf(query.sort)}, m.id`,
+      request: query,
+      counted: { found },
+      columns: sql`m.org_id, m.id, m.org_user_id, m.bundle_id, m.content_id, m.status, m.source,
+        m.granted_at, m.expires_at, m.revoked_at, m.created_at, m.updated_at,
+        m.first_name, m.last_name, m.email, m.image_asset_id, m.target_type, m.target_title`,
+      joins: sql`left join matched m on m.id = paged.id`,
+    })}
   `);
   if (item && !result.rows[0]?.found) {
     throw new NotFoundError("Content", item.id);

@@ -12,7 +12,7 @@ import { contains } from "../../sql/contains.js";
 import { contentTitleOf } from "../content-title.js";
 import type { QueryDb } from "../db.js";
 import { toDate } from "../../sql/values.js";
-import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
+import { pagedSelect, toPage, type Counted, type PageRequest } from "../page.js";
 import { sortOf } from "./catalog.js";
 
 type BundleRecord = Counted & {
@@ -50,30 +50,24 @@ async function readBundles(
         ${filter.id === undefined ? sql`` : sql`and b.id = ${filter.id}`}
         ${search ? sql`and ${contains(sql`b.name`, search)}` : sql``}
     ),
-    paged as (
-      select m.id,
-        (row_number() over (order by ${SORTS[key] ?? sql`m.created_at`} ${way}, m.id))::int as ordinal
-      from matched m
-      order by ordinal
-      ${pageBounds(request)}
-    )
-    select counted.total, paged.ordinal as position,
-      b.org_id, b.id, b.name, b.created_at, b.updated_at,
-      coalesce(held.items, '[]'::json) as items
-    from (select count(*)::int as total from matched) counted
-    left join paged on true
-    left join matched b on b.id = paged.id
-    left join lateral (
-      select json_agg(json_build_object(
-          'contentId', bi.content_id,
-          'type', ci.type,
-          'title', coalesce(${contentTitleOf(sql`bi.org_id`, sql`bi.content_id`)}, ''))
-        order by bi.created_at, bi.content_id) as items
-      from bundle_items bi
-      join content_items ci on ci.org_id = bi.org_id and ci.id = bi.content_id
-      where bi.org_id = b.org_id and bi.bundle_id = b.id
-    ) held on true
-    order by paged.ordinal
+    ${pagedSelect({
+      from: sql`matched`,
+      orderBy: sql`${SORTS[key] ?? sql`m.created_at`} ${way}, m.id`,
+      request,
+      columns: sql`b.org_id, b.id, b.name, b.created_at, b.updated_at,
+        coalesce(held.items, '[]'::json) as items`,
+      joins: sql`left join matched b on b.id = paged.id
+        left join lateral (
+          select json_agg(json_build_object(
+              'contentId', bi.content_id,
+              'type', ci.type,
+              'title', coalesce(${contentTitleOf(sql`bi.org_id`, sql`bi.content_id`)}, ''))
+            order by bi.created_at, bi.content_id) as items
+          from bundle_items bi
+          join content_items ci on ci.org_id = bi.org_id and ci.id = bi.content_id
+          where bi.org_id = b.org_id and bi.bundle_id = b.id
+        ) held on true`,
+    })}
   `);
   return toPage(result.rows, request, (row) => ({
     orgId: row.org_id,

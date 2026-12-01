@@ -10,7 +10,7 @@ import { contains } from "../../sql/contains.js";
 import { covers, holdsActiveGrant } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { textArray } from "../../sql/values.js";
-import { pageBounds, toPage, type Counted } from "../page.js";
+import { pagedSelect, toPage, type Counted } from "../page.js";
 
 export function opensByGrant(scope: ReadScope, item: SQL): SQL {
   return sql`(${item}.status = 'published' and ${holdsActiveGrant(
@@ -59,18 +59,13 @@ export async function listContent(
   const way = query.sort === "-title" ? sql`desc` : sql`asc`;
   const result = await db.execute<ContentRecord>(sql`
     with matched as (${sql.join(parts, sql` union all `)}),
-    paged as (
-      select m.*,
-        (row_number() over (order by lower(m.title) ${way}, m.id ${way}))::int as ordinal
-      from matched m
-      order by ordinal
-      ${pageBounds(query)}
-    )
-    select counted.total, paged.ordinal as position,
-      paged.id, paged.type, paged.title, paged.status
-    from (select count(*)::int as total from matched) counted
-    left join paged on true
-    order by paged.ordinal
+    ${pagedSelect({
+      from: sql`matched`,
+      key: sql`m.*`,
+      orderBy: sql`lower(m.title) ${way}, m.id ${way}`,
+      request: query,
+      columns: sql`paged.id, paged.type, paged.title, paged.status`,
+    })}
   `);
   return toPage(result.rows, query, (row) => ({
     id: row.id,

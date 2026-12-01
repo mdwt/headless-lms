@@ -22,7 +22,7 @@ import { communityMember, viewerStanding } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { personBadge, type PersonBadgeRecord } from "../organizations/sql.js";
 import { toDate } from "../../sql/values.js";
-import { pageBounds, type Counted } from "../page.js";
+import { pagedSelect, type Counted } from "../page.js";
 import { badgeJson, toAuthor, toFlagView, type FlagRecord } from "./badge.js";
 import { postVisible } from "./post-visible.js";
 import { communityExists } from "./standing.js";
@@ -193,74 +193,69 @@ export class DrizzleFlagsQueries implements FlagsQueries {
         select i.* from scoped i
         ${narrowed.length > 0 ? sql`where ${sql.join(narrowed, sql` and `)}` : sql``}
       ),
-      paged as (
-        select m.*,
-          (row_number() over (order by m.flagged_at, m.type, m.item_id))::int as ordinal
-        from matched m
-        order by ordinal
-        ${pageBounds(query)}
-      )
-      select counted.total, counted.counts, paged.ordinal as position,
-        (
-          ${communityExists(orgId, community)}
-          and ${communityMember(standing, community)}
-        ) as found,
-        paged.type, paged.item_id, paged.flagged_at,
-        (
-          select json_agg(json_build_object(
-              'id', f.id, 'reason', f.reason, 'createdAt', f.created_at,
-              'reporter', ${badgeOf(sql`f.reporter_id`)})
-            order by f.created_at, f.id)
-          from flag f
-          where f.type = paged.type and f.item_id = paged.item_id
-        ) as flags,
-        coalesce((
-          select json_agg(json_build_object(
-              'orgUserId', mn.org_user_id,
-              'name', coalesce(named.display_name, ${UNNAMED}::text))
-            order by mn.created_at, mn.org_user_id)
-          from mentions mn
-          join lateral ${personBadge(defaults, orgId, sql`mn.org_user_id`, sql`null`)} named on true
-          where mn.org_id = ${orgId} and mn.item_type = paged.type and mn.item_id = paged.item_id
-        ), '[]'::json) as mentions,
-        coalesce(post.body, comment.body, message.body) as body,
-        coalesce(post.created_at, comment.created_at, message.created_at) as item_created_at,
-        ${badgeOf(sql`coalesce(post.org_user_id, comment.org_user_id, message.org_user_id)`)} as author,
-        coalesce(post.title, commented.title) as title,
-        coalesce(post.status, comment.status) as status,
-        comment.post_id,
-        s.id as space_id, s.name as space_name,
-        message.deleted_at,
-        coalesce((
-          select json_agg(json_build_object('assetId', ma.asset_id, 'key', a.key)
-            order by ma.seq, ma.asset_id)
-          from message_attachments ma
-          join assets a on a.org_id = ma.org_id and a.id = ma.asset_id and a.status = 'ready'
-          where ma.org_id = message.org_id and ma.message_id = message.id
-        ), '[]'::json) as attachments,
-        chat.id as chat_id, chat.kind as chat_kind, chat.locked_at as chat_locked_at,
-        (
-          select count(*)::int from chat_users cu
-          where cu.org_id = chat.org_id and cu.chat_id = chat.id and cu.left_at is null
-        ) as participant_count
-      from (
-        select (select count(*)::int from matched) as total,
-          coalesce((
+      ${pagedSelect({
+        from: sql`matched`,
+        key: sql`m.*`,
+        orderBy: sql`m.flagged_at, m.type, m.item_id`,
+        request: query,
+        counted: {
+          counts: sql`coalesce((
             select json_object_agg(t.type, t.items)
             from (select i.type, count(*)::int as items from scoped i group by i.type) t
-          ), '{}'::json) as counts
-      ) counted
-      left join paged on true
-      left join posts post
-        on paged.type = 'post' and post.org_id = ${orgId} and post.id = paged.item_id
-      left join comments comment
-        on paged.type = 'comment' and comment.org_id = ${orgId} and comment.id = paged.item_id
-      left join posts commented on commented.org_id = comment.org_id and commented.id = comment.post_id
-      left join messages message
-        on paged.type = 'message' and message.org_id = ${orgId} and message.id = paged.item_id
-      left join chats chat on chat.org_id = message.org_id and chat.id = message.chat_id
-      left join spaces s on s.org_id = ${orgId} and s.id = paged.space_id
-      order by paged.ordinal
+          ), '{}'::json)`,
+        },
+        columns: sql`(
+            ${communityExists(orgId, community)}
+            and ${communityMember(standing, community)}
+          ) as found,
+          paged.type, paged.item_id, paged.flagged_at,
+          (
+            select json_agg(json_build_object(
+                'id', f.id, 'reason', f.reason, 'createdAt', f.created_at,
+                'reporter', ${badgeOf(sql`f.reporter_id`)})
+              order by f.created_at, f.id)
+            from flag f
+            where f.type = paged.type and f.item_id = paged.item_id
+          ) as flags,
+          coalesce((
+            select json_agg(json_build_object(
+                'orgUserId', mn.org_user_id,
+                'name', coalesce(named.display_name, ${UNNAMED}::text))
+              order by mn.created_at, mn.org_user_id)
+            from mentions mn
+            join lateral ${personBadge(defaults, orgId, sql`mn.org_user_id`, sql`null`)} named on true
+            where mn.org_id = ${orgId} and mn.item_type = paged.type and mn.item_id = paged.item_id
+          ), '[]'::json) as mentions,
+          coalesce(post.body, comment.body, message.body) as body,
+          coalesce(post.created_at, comment.created_at, message.created_at) as item_created_at,
+          ${badgeOf(sql`coalesce(post.org_user_id, comment.org_user_id, message.org_user_id)`)} as author,
+          coalesce(post.title, commented.title) as title,
+          coalesce(post.status, comment.status) as status,
+          comment.post_id,
+          s.id as space_id, s.name as space_name,
+          message.deleted_at,
+          coalesce((
+            select json_agg(json_build_object('assetId', ma.asset_id, 'key', a.key)
+              order by ma.seq, ma.asset_id)
+            from message_attachments ma
+            join assets a on a.org_id = ma.org_id and a.id = ma.asset_id and a.status = 'ready'
+            where ma.org_id = message.org_id and ma.message_id = message.id
+          ), '[]'::json) as attachments,
+          chat.id as chat_id, chat.kind as chat_kind, chat.locked_at as chat_locked_at,
+          (
+            select count(*)::int from chat_users cu
+            where cu.org_id = chat.org_id and cu.chat_id = chat.id and cu.left_at is null
+          ) as participant_count`,
+        joins: sql`left join posts post
+            on paged.type = 'post' and post.org_id = ${orgId} and post.id = paged.item_id
+          left join comments comment
+            on paged.type = 'comment' and comment.org_id = ${orgId} and comment.id = paged.item_id
+          left join posts commented on commented.org_id = comment.org_id and commented.id = comment.post_id
+          left join messages message
+            on paged.type = 'message' and message.org_id = ${orgId} and message.id = paged.item_id
+          left join chats chat on chat.org_id = message.org_id and chat.id = message.chat_id
+          left join spaces s on s.org_id = ${orgId} and s.id = paged.space_id`,
+      })}
     `);
     const [first] = result.rows;
     if (!first?.found) {

@@ -13,7 +13,7 @@ import { contains } from "../../sql/contains.js";
 import { covers } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { toDate } from "../../sql/values.js";
-import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
+import { pagedSelect, toPage, type Counted, type PageRequest } from "../page.js";
 import { opensByGrant, seesItem, sortOf } from "./catalog.js";
 import { imageUrl } from "./images.js";
 import type { ContentQueryPorts } from "../content.js";
@@ -95,32 +95,26 @@ function downloadsSql(
       from downloads d
       where ${sql.join(conditionsOf(scope, filter), sql` and `)}
     ),
-    paged as (
-      select m.id,
-        (row_number() over (order by ${SORTS[key] ?? sql`m.created_at`} ${way}, m.id))::int as ordinal
-      from matched m
-      order by ordinal
-      ${pageBounds(request)}
-    )
-    select counted.total, paged.ordinal as position,
-      d.org_id, d.id, d.title, d.slug, d.description, d.status, d.category,
-      d.thumbnail_asset_id, d.created_at, d.updated_at,
-      cover.key as thumbnail_key,
-      held.file_count, held.total_size
-      ${detail ? sql`, ${detail.columns}` : sql``}
-    from (select count(*)::int as total from matched) counted
-    left join paged on true
-    left join matched d on d.id = paged.id
-    left join assets cover
-      on cover.org_id = d.org_id and cover.id = d.thumbnail_asset_id and cover.status = 'ready'
-    left join lateral (
-      select count(*)::int as file_count, coalesce(sum(f.size), 0)::float8 as total_size
-      from download_assets da
-      join assets f on f.org_id = da.org_id and f.id = da.asset_id and f.status = 'ready'
-      where da.org_id = d.org_id and da.download_id = d.id
-    ) held on true
-    ${detail ? detail.joins : sql``}
-    order by paged.ordinal
+    ${pagedSelect({
+      from: sql`matched`,
+      orderBy: sql`${SORTS[key] ?? sql`m.created_at`} ${way}, m.id`,
+      request,
+      columns: sql`d.org_id, d.id, d.title, d.slug, d.description, d.status, d.category,
+        d.thumbnail_asset_id, d.created_at, d.updated_at,
+        cover.key as thumbnail_key,
+        held.file_count, held.total_size
+        ${detail ? sql`, ${detail.columns}` : sql``}`,
+      joins: sql`left join matched d on d.id = paged.id
+        left join assets cover
+          on cover.org_id = d.org_id and cover.id = d.thumbnail_asset_id and cover.status = 'ready'
+        left join lateral (
+          select count(*)::int as file_count, coalesce(sum(f.size), 0)::float8 as total_size
+          from download_assets da
+          join assets f on f.org_id = da.org_id and f.id = da.asset_id and f.status = 'ready'
+          where da.org_id = d.org_id and da.download_id = d.id
+        ) held on true
+        ${detail ? detail.joins : sql``}`,
+    })}
   `;
 }
 

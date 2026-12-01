@@ -11,7 +11,7 @@ import type {
 import type { QueryDb } from "../db.js";
 import { personCtes } from "../organizations/sql.js";
 import { toDate } from "../../sql/values.js";
-import { pageBounds, toPage, type Counted } from "../page.js";
+import { pagedSelect, toPage, type Counted } from "../page.js";
 import { attendeeSource, eventAttendance } from "./event-attendance.js";
 import type { EntitlementsQueryPorts } from "../entitlements.js";
 
@@ -39,30 +39,24 @@ export async function listEventAttendees(
       select a.org_user_id, a.direct_source, a.granted_at
       from ${eventAttendance(sql`${orgId}`, sql`${eventId}`)} a
     ),
-    paged as (
-      select a.*,
-        (row_number() over (order by a.granted_at, a.org_user_id))::int as ordinal
-      from attendee a
-      order by ordinal
-      ${pageBounds(query)}
-    )
-    select counted.total, counted.found, paged.ordinal as position,
-      paged.org_user_id,
-      coalesce(p.display_name, ${UNNAMED_MEMBER}) as name,
-      p.email,
-      p.image_asset_id,
-      ${attendeeSource(sql`paged.direct_source`)} as source,
-      paged.granted_at
-    from (
-      select count(*)::int as total,
-        exists (
+    ${pagedSelect({
+      from: sql`attendee`,
+      key: sql`m.*`,
+      orderBy: sql`m.granted_at, m.org_user_id`,
+      request: query,
+      counted: {
+        found: sql`exists (
           select 1 from events found where found.org_id = ${orgId} and found.id = ${eventId}
-        ) as found
-      from attendee
-    ) counted
-    left join paged on true
-    left join person p on p.id = paged.org_user_id
-    order by paged.ordinal
+        )`,
+      },
+      columns: sql`paged.org_user_id,
+        coalesce(p.display_name, ${UNNAMED_MEMBER}) as name,
+        p.email,
+        p.image_asset_id,
+        ${attendeeSource(sql`paged.direct_source`)} as source,
+        paged.granted_at`,
+      joins: sql`left join person p on p.id = paged.org_user_id`,
+    })}
   `);
   if (!result.rows[0]?.found) {
     throw new NotFoundError("Event", eventId);

@@ -14,7 +14,7 @@ import { contains } from "../../sql/contains.js";
 import { holdsActiveGrant, openItems } from "../access.js";
 import { contentTitleOf } from "../content-title.js";
 import type { QueryDb } from "../db.js";
-import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
+import { pagedSelect, toPage, type Counted, type PageRequest } from "../page.js";
 import { courseProgressOf } from "../progress/sql.js";
 import {
   defaultRoleCte,
@@ -166,39 +166,36 @@ async function readPeople(
       left join role r on r.key = p.org_role_key
       ${conditions.length > 0 ? sql`where ${sql.join(conditions, sql` and `)}` : sql``}
     ),
-    paged as (
-      select m.id, (row_number() over (order by ${ordering.by}, m.id))::int as ordinal
-      from matched m
-      ${ordering.figure ? sql`left join ${ordering.figure(orgId, matched)} f on f.org_user_id = m.id` : sql``}
-      order by ordinal
-      ${pageBounds(request)}
-    )
-    select counted.total, paged.ordinal as position,
-      m.id, m.status, m.first_name, m.last_name, m.email, m.image_asset_id,
-      m.joined_at, m.invited_at, m.org_role_key, m.org_role_name, m.is_owner,
-      coalesce(grants.value, 0) as entitlement_count,
-      coalesce(progress.value, 0) as avg_progress,
-      active.value as last_active_at,
-      coalesce(held.items, '[]'::json) as items
-    from (select count(*)::int as total from matched) counted
-    left join paged on true
-    left join matched m on m.id = paged.id
-    left join ${grantCounts(orgId, paged)} grants on grants.org_user_id = paged.id
-    left join ${avgProgress(orgId, paged)} progress on progress.org_user_id = paged.id
-    left join ${lastActive(orgId, paged)} active on active.org_user_id = paged.id
-    left join lateral (
-      select json_agg(json_build_object(
-          'contentId', ra.content_id,
-          'contentType', ra.content_type,
-          'title', coalesce(${contentTitleOf(sql`ra.org_id`, sql`ra.content_id`)}, ''),
-          'roleKey', ra.role_key,
-          'roleName', coalesce(ir.name, ra.role_key))
-        order by ra.created_at, ra.content_id) as items
-      from role_assignments ra
-      left join role ir on ir.key = ra.role_key
-      where ra.org_id = ${orgId} and ra.org_user_id = paged.id and ra.content_id is not null
-    ) held on true
-    order by paged.ordinal
+    ${pagedSelect({
+      from: matched,
+      orderBy: sql`${ordering.by}, m.id`,
+      orderJoins: ordering.figure
+        ? sql`left join ${ordering.figure(orgId, matched)} f on f.org_user_id = m.id`
+        : undefined,
+      request,
+      columns: sql`m.id, m.status, m.first_name, m.last_name, m.email, m.image_asset_id,
+        m.joined_at, m.invited_at, m.org_role_key, m.org_role_name, m.is_owner,
+        coalesce(grants.value, 0) as entitlement_count,
+        coalesce(progress.value, 0) as avg_progress,
+        active.value as last_active_at,
+        coalesce(held.items, '[]'::json) as items`,
+      joins: sql`left join matched m on m.id = paged.id
+        left join ${grantCounts(orgId, paged)} grants on grants.org_user_id = paged.id
+        left join ${avgProgress(orgId, paged)} progress on progress.org_user_id = paged.id
+        left join ${lastActive(orgId, paged)} active on active.org_user_id = paged.id
+        left join lateral (
+          select json_agg(json_build_object(
+              'contentId', ra.content_id,
+              'contentType', ra.content_type,
+              'title', coalesce(${contentTitleOf(sql`ra.org_id`, sql`ra.content_id`)}, ''),
+              'roleKey', ra.role_key,
+              'roleName', coalesce(ir.name, ra.role_key))
+            order by ra.created_at, ra.content_id) as items
+          from role_assignments ra
+          left join role ir on ir.key = ra.role_key
+          where ra.org_id = ${orgId} and ra.org_user_id = paged.id and ra.content_id is not null
+        ) held on true`,
+    })}
   `);
   return toPage(result.rows, request, (row) => ({
     id: row.id,

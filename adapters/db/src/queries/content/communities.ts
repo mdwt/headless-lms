@@ -16,7 +16,7 @@ import { contains } from "../../sql/contains.js";
 import { communityMember, personStanding, viewerStanding } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { toDate } from "../../sql/values.js";
-import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
+import { pagedSelect, toPage, type Counted, type PageRequest } from "../page.js";
 import { imageUrl } from "./images.js";
 import type { ContentQueryPorts } from "../content.js";
 
@@ -109,35 +109,30 @@ async function readCommunities(
       select s.* from seen s
       where ${sql.join(conditionsOf(filter), sql` and `)}
     ),
-    paged as (
-      select m.id, (row_number() over (order by ${orderingOf(filter.sort)}))::int as ordinal
-      from matched m
-      order by ordinal
-      ${pageBounds(request)}
-    )
-    select counted.total, paged.ordinal as position,
-      m.org_id, m.id, m.title, m.slug, m.description, m.status, m.thumbnail_asset_id,
-      thumb.key as thumbnail_key,
-      m.dm, m.digest, m.created_at, m.updated_at,
-      coalesce(members.total, 0) as member_count,
-      coalesce(held.total, 0) as space_count
-    from (select count(*)::int as total from matched) counted
-    left join paged on true
-    left join matched m on m.id = paged.id
-    left join assets thumb
-      on thumb.org_id = m.org_id and thumb.id = m.thumbnail_asset_id and thumb.status = 'ready'
-    left join lateral (
-      select count(*)::int as total
-      from org_users ou
-      where ou.org_id = m.org_id
-        and ${communityMember(personStanding(ports.roles.defaults, org, sql`ou.id`), sql`m.id`)}
-    ) members on true
-    left join lateral (
-      select count(*)::int as total
-      from spaces sp
-      where sp.org_id = m.org_id and sp.community_id = m.id
-    ) held on true
-    order by paged.ordinal
+    ${pagedSelect({
+      from: sql`matched`,
+      orderBy: orderingOf(filter.sort),
+      request,
+      columns: sql`m.org_id, m.id, m.title, m.slug, m.description, m.status, m.thumbnail_asset_id,
+        thumb.key as thumbnail_key,
+        m.dm, m.digest, m.created_at, m.updated_at,
+        coalesce(members.total, 0) as member_count,
+        coalesce(held.total, 0) as space_count`,
+      joins: sql`left join matched m on m.id = paged.id
+        left join assets thumb
+          on thumb.org_id = m.org_id and thumb.id = m.thumbnail_asset_id and thumb.status = 'ready'
+        left join lateral (
+          select count(*)::int as total
+          from org_users ou
+          where ou.org_id = m.org_id
+            and ${communityMember(personStanding(ports.roles.defaults, org, sql`ou.id`), sql`m.id`)}
+        ) members on true
+        left join lateral (
+          select count(*)::int as total
+          from spaces sp
+          where sp.org_id = m.org_id and sp.community_id = m.id
+        ) held on true`,
+    })}
   `);
   const page = toPage(result.rows, request, (row) => row);
   return {

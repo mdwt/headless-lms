@@ -30,7 +30,7 @@ import type { QueryDb } from "../db.js";
 import { grantOpensLesson } from "../lessons.js";
 import { personBadge, personCtes, type PersonBadgeRecord } from "../organizations/sql.js";
 import { toDate } from "../../sql/values.js";
-import { pageBounds, toPage, type Counted } from "../page.js";
+import { pageBounds, pagedSelect, toPage, type Counted } from "../page.js";
 import { toAuthor, toFlagView, type FlagRecord } from "./badge.js";
 import { covers, viewerStanding } from "../access.js";
 import { postVisible } from "./post-visible.js";
@@ -397,6 +397,7 @@ async function listComments(
   if (query.flagged !== undefined) {
     kept.push(query.flagged ? sql`s.flagged` : sql`not s.flagged`);
   }
+  const tally = (where: SQL) => sql`(select (count(*) filter (where ${where}))::int from scoped s)`;
   const result = await db.execute<ModerationRecord>(sql`
     with ${personCtes(scope.orgId)},
     located as (${located(scope, sql`true`)}),
@@ -413,27 +414,20 @@ async function listComments(
       select s.* from scoped s
       ${kept.length > 0 ? sql`where ${sql.join(kept, sql` and `)}` : sql``}
     ),
-    paged as (
-      select m.id, (row_number() over (order by ${orderOf(query.sort)}, m.id))::int as ordinal
-      from matched m
-      order by ordinal
-      ${pageBounds(query)}
-    )
-    select counted.total, paged.ordinal as position,
-      tally.count_pending, tally.count_published, tally.count_removed, tally.count_flagged,
-      ${columns}
-    from (select count(*)::int as total from matched) counted
-    cross join (
-      select (count(*) filter (where s.status = 'pending'))::int as count_pending,
-        (count(*) filter (where s.status = 'published'))::int as count_published,
-        (count(*) filter (where s.status = 'removed'))::int as count_removed,
-        (count(*) filter (where s.flagged))::int as count_flagged
-      from scoped s
-    ) tally
-    left join paged on true
-    left join matched l on l.id = paged.id
-    ${joins}
-    order by paged.ordinal
+    ${pagedSelect({
+      from: sql`matched`,
+      orderBy: sql`${orderOf(query.sort)}, m.id`,
+      request: query,
+      counted: {
+        count_pending: tally(sql`s.status = 'pending'`),
+        count_published: tally(sql`s.status = 'published'`),
+        count_removed: tally(sql`s.status = 'removed'`),
+        count_flagged: tally(sql`s.flagged`),
+      },
+      columns,
+      joins: sql`left join matched l on l.id = paged.id
+        ${joins}`,
+    })}
   `);
   const [first] = result.rows;
   return {

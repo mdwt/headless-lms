@@ -32,7 +32,7 @@ import type {
 import { getNotification, getUnreadCounts, listNotifications } from "./automations/notifications.js";
 import { contains } from "../sql/contains.js";
 import type { QueryDb } from "./db.js";
-import { pageBounds, toPage, type Counted, type PageRequest } from "./page.js";
+import { pagedSelect, toPage, type Counted, type PageRequest } from "./page.js";
 import { textArray, toDate } from "../sql/values.js";
 
 export interface AutomationsQueryPorts {
@@ -83,15 +83,15 @@ function automationOrder(sort: AutomationSort = "-createdAt"): SQL {
   const direction = sort.startsWith("-") ? sql`desc` : sql`asc`;
   switch (sort.replace(/^-/, "")) {
     case "name":
-      return sql`lower(a.name) ${direction}`;
+      return sql`lower(m.name) ${direction}`;
     case "trigger":
-      return sql`lower(coalesce(a.triggers[1], '')) ${direction}`;
+      return sql`lower(coalesce(m.triggers[1], '')) ${direction}`;
     case "steps":
-      return sql`jsonb_array_length(a.actions) ${direction}`;
+      return sql`jsonb_array_length(m.actions) ${direction}`;
     case "updatedAt":
-      return sql`a.updated_at ${direction}`;
+      return sql`m.updated_at ${direction}`;
     default:
-      return sql`a.created_at ${direction}`;
+      return sql`m.created_at ${direction}`;
   }
 }
 
@@ -99,13 +99,13 @@ function webhookOrder(sort: WebhookSort = "-createdAt"): SQL {
   const direction = sort.startsWith("-") ? sql`desc` : sql`asc`;
   switch (sort.replace(/^-/, "")) {
     case "url":
-      return sql`lower(a.url) ${direction}`;
+      return sql`lower(m.url) ${direction}`;
     case "events":
-      return sql`cardinality(a.events) ${direction}`;
+      return sql`cardinality(m.events) ${direction}`;
     case "updatedAt":
-      return sql`a.updated_at ${direction}`;
+      return sql`m.updated_at ${direction}`;
     default:
-      return sql`a.created_at ${direction}`;
+      return sql`m.created_at ${direction}`;
   }
 }
 
@@ -159,13 +159,13 @@ function runOrder(sort: AutomationRunSort | undefined): SQL {
   const direction = sort?.startsWith("-") ? sql`desc` : sql`asc`;
   switch (sort?.replace(/^-/, "")) {
     case "startedAt":
-      return sql`r.started_at ${direction}`;
+      return sql`m.started_at ${direction}`;
     case "finishedAt":
-      return sql`r.finished_at ${direction} nulls last`;
+      return sql`m.finished_at ${direction} nulls last`;
     case "status":
-      return sql`r.status ${direction}, r.started_at desc`;
+      return sql`m.status ${direction}, m.started_at desc`;
     default:
-      return sql`r.started_at desc`;
+      return sql`m.started_at desc`;
   }
 }
 
@@ -263,18 +263,14 @@ export class DrizzleAutomationsQueries implements AutomationsQueries {
         where a.org_id = ${orgId} and a.kind = 'workflow'
           ${conditions.length > 0 ? sql`and ${sql.join(conditions, sql` and `)}` : sql``}
       ),
-      paged as (
-        select a.*, (row_number() over (order by ${automationOrder(filter.sort)}, a.id))::int as ordinal
-        from matched a
-        order by ordinal
-        ${pageBounds(request)}
-      )
-      select counted.total, paged.ordinal as position,
-        paged.org_id, paged.id, paged.name, paged.description, paged.triggers, paged.actions,
-        paged.enabled, paged.filter, paged.created_at, paged.updated_at
-      from (select count(*)::int as total from matched) counted
-      left join paged on true
-      order by paged.ordinal
+      ${pagedSelect({
+        from: sql`matched`,
+        key: sql`m.*`,
+        orderBy: sql`${automationOrder(filter.sort)}, m.id`,
+        request,
+        columns: sql`paged.org_id, paged.id, paged.name, paged.description, paged.triggers,
+          paged.actions, paged.enabled, paged.filter, paged.created_at, paged.updated_at`,
+      })}
     `);
     return toPage(result.rows, request, (row) => ({
       orgId: row.org_id,
@@ -310,18 +306,14 @@ export class DrizzleAutomationsQueries implements AutomationsQueries {
         select a.* from webhook a
         ${conditions.length > 0 ? sql`where ${sql.join(conditions, sql` and `)}` : sql``}
       ),
-      paged as (
-        select a.*, (row_number() over (order by ${webhookOrder(filter.sort)}, a.id))::int as ordinal
-        from matched a
-        order by ordinal
-        ${pageBounds(request)}
-      )
-      select counted.total, paged.ordinal as position,
-        paged.org_id, paged.id, paged.url, paged.events, paged.description, paged.enabled,
-        paged.created_at, paged.updated_at
-      from (select count(*)::int as total from matched) counted
-      left join paged on true
-      order by paged.ordinal
+      ${pagedSelect({
+        from: sql`matched`,
+        key: sql`m.*`,
+        orderBy: sql`${webhookOrder(filter.sort)}, m.id`,
+        request,
+        columns: sql`paged.org_id, paged.id, paged.url, paged.events, paged.description,
+          paged.enabled, paged.created_at, paged.updated_at`,
+      })}
     `);
     return toPage(result.rows, request, (row) => ({
       orgId: row.org_id,
@@ -346,19 +338,15 @@ export class DrizzleAutomationsQueries implements AutomationsQueries {
         select r.* from automation_runs r
         where r.org_id = ${orgId} and ${sql.join(conditions, sql` and `)}
       ),
-      paged as (
-        select r.*, (row_number() over (order by ${order}, r.id))::int as ordinal
-        from matched r
-        order by ordinal
-        ${pageBounds(request)}
-      )
-      select counted.total, paged.ordinal as position,
-        paged.org_id, paged.id, paged.automation_id, paged.trigger, paged.event_id, paged.event,
-        paged.status, paged.action_results, paged.started_at, paged.finished_at,
-        paged.created_at, paged.updated_at
-      from (select count(*)::int as total from matched) counted
-      left join paged on true
-      order by paged.ordinal
+      ${pagedSelect({
+        from: sql`matched`,
+        key: sql`m.*`,
+        orderBy: sql`${order}, m.id`,
+        request,
+        columns: sql`paged.org_id, paged.id, paged.automation_id, paged.trigger, paged.event_id,
+          paged.event, paged.status, paged.action_results, paged.started_at, paged.finished_at,
+          paged.created_at, paged.updated_at`,
+      })}
     `);
     return toPage(result.rows, request, (row) => ({
       orgId: row.org_id,

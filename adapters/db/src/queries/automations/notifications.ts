@@ -36,7 +36,7 @@ import { eventSeen, eventTypeOf } from "../event-sight.js";
 import { grantOpensLesson } from "../lessons.js";
 import { personBadge } from "../organizations/sql.js";
 import { toDate } from "../../sql/values.js";
-import { pageBounds, type Counted, type PageRequest } from "../page.js";
+import { pagedSelect, type Counted, type PageRequest } from "../page.js";
 
 type SubjectType = NotificationItem["type"];
 
@@ -322,37 +322,29 @@ async function readPage(
       select n.* from ${visibleTo(v)} n
       ${conditions.length > 0 ? sql`where ${sql.join(conditions, sql` and `)}` : sql``}
     ),
-    paged as (
-      select m.org_id, m.id,
-        (row_number() over (order by m.created_at desc, m.id desc))::int as ordinal
-      from matched m
-      order by ordinal
-      ${pageBounds(request)}
-    )
-    select counted.total, counted.unread, paged.ordinal as position,
-      m.id, m.type, m.scope, m.reasons, m.matched_reason, m.category, m.display,
-      m.community_id, community.title as community_title,
-      m.space_id, space.title as space_name,
-      m.actor_id, actor.display_name as actor_name, actor.image_asset_id as actor_image_asset_id,
-      actor.team as actor_team, actor.role_name as actor_role_name,
-      m.subject_type, m.subject_id, subject.title as subject_title,
-      subject.body as subject_body, subject.names as subject_names,
-      m.parent_type, m.parent_id, parent.title as parent_title,
-      parent.body as parent_body, parent.names as parent_names,
-      m.created_at, m.read_at
-    from (
-      select count(*)::int as total,
-        (count(*) filter (where read_at is null))::int as unread
-      from matched
-    ) counted
-    left join paged on true
-    left join matched m on m.org_id = paged.org_id and m.id = paged.id
-    left join lateral ${badge} actor on true
-    left join lateral ${itemOf(v, sql`'community'`, sql`m.community_id`)} community on true
-    left join lateral ${itemOf(v, sql`'space'`, sql`m.space_id`)} space on true
-    ${itemColumns(v, "subject", sql`m.subject_type`, sql`m.subject_id`)}
-    ${itemColumns(v, "parent", sql`m.parent_type`, sql`m.parent_id`)}
-    order by paged.ordinal
+    ${pagedSelect({
+      from: sql`matched`,
+      key: sql`m.org_id, m.id`,
+      orderBy: sql`m.created_at desc, m.id desc`,
+      request,
+      counted: { unread: sql`(count(*) filter (where read_at is null))::int` },
+      columns: sql`m.id, m.type, m.scope, m.reasons, m.matched_reason, m.category, m.display,
+        m.community_id, community.title as community_title,
+        m.space_id, space.title as space_name,
+        m.actor_id, actor.display_name as actor_name, actor.image_asset_id as actor_image_asset_id,
+        actor.team as actor_team, actor.role_name as actor_role_name,
+        m.subject_type, m.subject_id, subject.title as subject_title,
+        subject.body as subject_body, subject.names as subject_names,
+        m.parent_type, m.parent_id, parent.title as parent_title,
+        parent.body as parent_body, parent.names as parent_names,
+        m.created_at, m.read_at`,
+      joins: sql`left join matched m on m.org_id = paged.org_id and m.id = paged.id
+        left join lateral ${badge} actor on true
+        left join lateral ${itemOf(v, sql`'community'`, sql`m.community_id`)} community on true
+        left join lateral ${itemOf(v, sql`'space'`, sql`m.space_id`)} space on true
+        ${itemColumns(v, "subject", sql`m.subject_type`, sql`m.subject_id`)}
+        ${itemColumns(v, "parent", sql`m.parent_type`, sql`m.parent_id`)}`,
+    })}
   `);
   const [first] = result.rows;
   return {

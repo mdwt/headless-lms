@@ -23,7 +23,7 @@ import type { QueryDb } from "../db.js";
 import { eventSeen, eventTypeOf } from "../event-sight.js";
 import { personBadge } from "../organizations/sql.js";
 import { toDate } from "../../sql/values.js";
-import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
+import { pagedSelect, toPage, type Counted, type PageRequest } from "../page.js";
 import { imageUrl } from "./images.js";
 import type { ContentQueryPorts } from "../content.js";
 
@@ -174,60 +174,55 @@ async function readEvents(
       select s.* from seen s
       where ${sql.join(conditionsOf(filter), sql` and `)}
     ),
-    paged as (
-      select m.id, (row_number() over (order by ${orderingOf(filter.sort)}))::int as ordinal
-      from matched m
-      order by ordinal
-      ${pageBounds(request)}
-    )
-    select counted.total, paged.ordinal as position,
-      m.org_id, m.id, m.title, m.description, m.thumbnail_asset_id,
-      thumb.key as thumbnail_key,
-      m.status, m.starts_at, m.ends_at, m.time_zone,
-      case when m.reads or m.attending then m.location end as location,
-      case when m.reads or (m.attending and m.ends_at <= now() and m.settings_replay)
-        then m.recording end as recording,
-      m.settings_type, m.settings_capacity,
-      m.settings_notifications,
-      m.settings_replay, m.created_at, m.updated_at,
-      coalesce(attendance.total, 0) as attendee_count,
-      case when m.settings_capacity is not null
-        then greatest(m.settings_capacity - coalesce(attendance.total, 0), 0) end as places_left,
-      coalesce(faces.rows, '[]'::json) as faces,
-      coalesce(m.attending, false) as attending,
-      ${withFiles ? sql`coalesce(files.rows, '[]'::json)` : sql`'[]'::json`} as files,
-      app.domain as app_domain
-    from (select count(*)::int as total from matched) counted
-    left join paged on true
-    left join matched m on m.id = paged.id
-    left join assets thumb
-      on thumb.org_id = m.org_id and thumb.id = m.thumbnail_asset_id and thumb.status = 'ready'
-    left join lateral (
-      select count(distinct a.org_user_id)::int as total
-      from ${openItems(org)} a
-      where a.content_id = paged.id
-    ) attendance on true
-    left join lateral (
-      select json_agg(json_build_object(
-          'orgUserId', top.org_user_id,
-          'name', badge.display_name,
-          'imageAssetId', badge.image_asset_id)
-        order by top.granted_at, top.org_user_id) as rows
-      from (
-        select a.org_user_id,
-          coalesce(min(a.granted_at) filter (where a.direct), min(a.granted_at)) as granted_at
-        from ${openItems(org)} a
-        where a.content_id = paged.id
-        group by a.org_user_id
-        order by 2, 1
-        limit ${EVENT_FACES}
-      ) top
-      join lateral ${personBadge(ports.roles.defaults, org, sql`top.org_user_id`, sql`null`)} badge
-        on true
-    ) faces on true
-    ${withFiles ? filesOf : sql``}
-    left join apps app on app.org_id = m.org_id and app.community
-    order by paged.ordinal
+    ${pagedSelect({
+      from: sql`matched`,
+      orderBy: orderingOf(filter.sort),
+      request,
+      columns: sql`m.org_id, m.id, m.title, m.description, m.thumbnail_asset_id,
+        thumb.key as thumbnail_key,
+        m.status, m.starts_at, m.ends_at, m.time_zone,
+        case when m.reads or m.attending then m.location end as location,
+        case when m.reads or (m.attending and m.ends_at <= now() and m.settings_replay)
+          then m.recording end as recording,
+        m.settings_type, m.settings_capacity,
+        m.settings_notifications,
+        m.settings_replay, m.created_at, m.updated_at,
+        coalesce(attendance.total, 0) as attendee_count,
+        case when m.settings_capacity is not null
+          then greatest(m.settings_capacity - coalesce(attendance.total, 0), 0) end as places_left,
+        coalesce(faces.rows, '[]'::json) as faces,
+        coalesce(m.attending, false) as attending,
+        ${withFiles ? sql`coalesce(files.rows, '[]'::json)` : sql`'[]'::json`} as files,
+        app.domain as app_domain`,
+      joins: sql`left join matched m on m.id = paged.id
+        left join assets thumb
+          on thumb.org_id = m.org_id and thumb.id = m.thumbnail_asset_id and thumb.status = 'ready'
+        left join lateral (
+          select count(distinct a.org_user_id)::int as total
+          from ${openItems(org)} a
+          where a.content_id = paged.id
+        ) attendance on true
+        left join lateral (
+          select json_agg(json_build_object(
+              'orgUserId', top.org_user_id,
+              'name', badge.display_name,
+              'imageAssetId', badge.image_asset_id)
+            order by top.granted_at, top.org_user_id) as rows
+          from (
+            select a.org_user_id,
+              coalesce(min(a.granted_at) filter (where a.direct), min(a.granted_at)) as granted_at
+            from ${openItems(org)} a
+            where a.content_id = paged.id
+            group by a.org_user_id
+            order by 2, 1
+            limit ${EVENT_FACES}
+          ) top
+          join lateral ${personBadge(ports.roles.defaults, org, sql`top.org_user_id`, sql`null`)} badge
+            on true
+        ) faces on true
+        ${withFiles ? filesOf : sql``}
+        left join apps app on app.org_id = m.org_id and app.community`,
+    })}
   `);
   return toPage(result.rows, request, (row) => row);
 }

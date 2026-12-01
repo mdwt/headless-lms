@@ -16,7 +16,7 @@ import { contains } from "../../sql/contains.js";
 import { covers } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { toDate } from "../../sql/values.js";
-import { pageBounds, toPage, type Counted, type PageRequest } from "../page.js";
+import { pagedSelect, toPage, type Counted, type PageRequest } from "../page.js";
 import { opensByGrant, seesItem, sortOf } from "./catalog.js";
 import { courseProgressOf } from "../progress/sql.js";
 import { imageUrl } from "./images.js";
@@ -154,32 +154,24 @@ async function readCourses(
       left join lateral ${courseProgressOf(sql`c.org_id`, viewer, sql`c.id`)} mine on true
       where ${sql.join(conditionsOf(scope, filter), sql` and `)}
     ),
-    paged as (
-      select m.id,
-        (row_number() over (
-          order by ${SORTS[key] ?? sql`m.created_at`} ${way} nulls last, m.id
-        ))::int as ordinal
-      from matched m
-      order by ordinal
-      ${pageBounds(request)}
-    )
-    select counted.total, paged.ordinal as position,
-      c.org_id, c.id, c.title, c.slug, c.description, c.status, c.category,
-      c.thumbnail_asset_id, c.created_at, c.updated_at,
-      stored.value as settings,
-      cover.key as thumbnail_key,
-      c.lesson_count, c.granted, c.completed_lessons, c.started_lessons, c.percent,
-      c.progress_completed_at, c.last_activity_at
-    from (select count(*)::int as total from matched) counted
-    left join paged on true
-    left join matched c on c.id = paged.id
-    left join settings stored
-      on stored.org_id = c.org_id
-      and stored.namespace = ${CONTENT_SETTINGS_NAMESPACE}
-      and stored.scope_id = c.id
-    left join assets cover
-      on cover.org_id = c.org_id and cover.id = c.thumbnail_asset_id and cover.status = 'ready'
-    order by paged.ordinal
+    ${pagedSelect({
+      from: sql`matched`,
+      orderBy: sql`${SORTS[key] ?? sql`m.created_at`} ${way} nulls last, m.id`,
+      request,
+      columns: sql`c.org_id, c.id, c.title, c.slug, c.description, c.status, c.category,
+        c.thumbnail_asset_id, c.created_at, c.updated_at,
+        stored.value as settings,
+        cover.key as thumbnail_key,
+        c.lesson_count, c.granted, c.completed_lessons, c.started_lessons, c.percent,
+        c.progress_completed_at, c.last_activity_at`,
+      joins: sql`left join matched c on c.id = paged.id
+        left join settings stored
+          on stored.org_id = c.org_id
+          and stored.namespace = ${CONTENT_SETTINGS_NAMESPACE}
+          and stored.scope_id = c.id
+        left join assets cover
+          on cover.org_id = c.org_id and cover.id = c.thumbnail_asset_id and cover.status = 'ready'`,
+    })}
   `);
   const page = toPage(result.rows, request, (row) => row);
   return { ...page, rows: await Promise.all(page.rows.map((row) => toCourse(ports, row))) };

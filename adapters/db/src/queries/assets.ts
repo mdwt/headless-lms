@@ -11,7 +11,7 @@ import type {
 import { contains } from "../sql/contains.js";
 import type { QueryDb } from "./db.js";
 import { textArray, toDate } from "../sql/values.js";
-import { pageBounds, toPage, type Counted, type PageRequest } from "./page.js";
+import { pagedSelect, toPage, type Counted, type PageRequest } from "./page.js";
 
 export interface AssetsQueryPorts {
   links: AssetLinks;
@@ -79,13 +79,13 @@ function orderOf(sort: AssetSort | undefined): SQL {
   const direction = sort?.startsWith("-") ? sql`desc` : sql`asc`;
   switch (sort?.replace(/^-/, "")) {
     case "filename":
-      return sql`lower(a.filename) ${direction}`;
+      return sql`lower(m.filename) ${direction}`;
     case "size":
-      return sql`a.size ${direction}`;
+      return sql`m.size ${direction}`;
     case "createdAt":
-      return sql`a.created_at ${direction}`;
+      return sql`m.created_at ${direction}`;
     default:
-      return sql`a.created_at desc`;
+      return sql`m.created_at desc`;
   }
 }
 
@@ -149,22 +149,19 @@ export class DrizzleAssetsQueries implements AssetsQueries {
           and ${sql.join(conditions, sql` and `)}
           and ${visibleTo(scope)}
       ),
-      paged as (
-        select a.*, (row_number() over (order by ${order}, a.id))::int as ordinal
-        from matched a
-        order by ordinal
-        ${pageBounds(request)}
-      )
-      select counted.total, ${itemOpen} as item_open, paged.ordinal as position,
-        paged.org_id, paged.id, paged.key, paged.kind, paged.source, paged.filename,
-        paged.content_type, paged.size, paged.status, paged.uploaded_by, paged.content_id,
-        paged.created_at, paged.updated_at,
-        (paged.status = 'ready'
-          and (paged.source = 'library' or paged.uploaded_by = ${scope.viewerId})) as shown,
-        (paged.status = 'ready' and paged.source = 'library') as downloadable
-      from (select count(*)::int as total from matched) counted
-      left join paged on true
-      order by paged.ordinal
+      ${pagedSelect({
+        from: sql`matched`,
+        key: sql`m.*`,
+        orderBy: sql`${order}, m.id`,
+        request,
+        counted: { item_open: itemOpen },
+        columns: sql`paged.org_id, paged.id, paged.key, paged.kind, paged.source, paged.filename,
+          paged.content_type, paged.size, paged.status, paged.uploaded_by, paged.content_id,
+          paged.created_at, paged.updated_at,
+          (paged.status = 'ready'
+            and (paged.source = 'library' or paged.uploaded_by = ${scope.viewerId})) as shown,
+          (paged.status = 'ready' and paged.source = 'library') as downloadable`,
+      })}
     `);
     const page = toPage(result.rows, request, (row) => row);
     const rows = await Promise.all(
