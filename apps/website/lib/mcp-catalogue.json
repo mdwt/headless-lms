@@ -716,7 +716,7 @@
         },
         {
           "name": "granted",
-          "type": "string",
+          "type": "boolean",
           "required": false,
           "description": "`true` keeps the published courses an active grant opens to the caller, directly or through a bundle. `false` keeps the others the caller can see."
         }
@@ -983,7 +983,7 @@
         },
         {
           "name": "granted",
-          "type": "string",
+          "type": "boolean",
           "required": false,
           "description": "`true` keeps the published downloads an active grant opens to the caller, directly or through a bundle. `false` keeps the others the caller can see."
         }
@@ -1459,7 +1459,7 @@
         },
         {
           "name": "attending",
-          "type": "string",
+          "type": "boolean",
           "required": false,
           "description": "`true` keeps the events an active grant opens to the caller, `false` the ones none does."
         }
@@ -2079,7 +2079,7 @@
       "fields": [
         {
           "name": "grantable",
-          "type": "string",
+          "type": "boolean",
           "required": false,
           "description": "`true` keeps the roles whose every permission the caller holds on the organization or on any content item: the roles the caller can put on an API key. Member, which holds no permission, is always kept."
         }
@@ -2277,7 +2277,7 @@
         },
         {
           "name": "team",
-          "type": "string",
+          "type": "boolean",
           "required": false,
           "description": "`true` keeps people who hold an org role other than Member or a role on any content item, or are invited to one. `false` keeps everyone else."
         },
@@ -2960,7 +2960,7 @@
         },
         {
           "name": "flagged",
-          "type": "string",
+          "type": "boolean",
           "required": false,
           "description": "`true` keeps comments with at least one open flag, `false` keeps comments with none."
         },
@@ -3645,7 +3645,7 @@
         },
         {
           "name": "team",
-          "type": "string",
+          "type": "boolean",
           "required": false,
           "description": "`true` keeps the people shown as team in the community. `false` keeps everyone else."
         },
@@ -3955,7 +3955,7 @@
         },
         {
           "name": "bookmarked",
-          "type": "string",
+          "type": "boolean",
           "required": false,
           "description": "`true` keeps the posts the caller bookmarked, `false` the ones they did not. Omit for both."
         },
@@ -3967,7 +3967,7 @@
         },
         {
           "name": "flagged",
-          "type": "string",
+          "type": "boolean",
           "required": false,
           "description": "`true` keeps the posts with at least one open flag, `false` the ones with none. Requires `communities:moderate` on the community; 403 otherwise."
         }

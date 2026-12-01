@@ -16,7 +16,7 @@ import {
   roleHolderListItemSchema,
   roleKeySchema,
 } from '@headless-lms/core/schemas';
-import { ListQuery, PageQuery, manyOf, paginated, type Matches } from './shared.js';
+import { ListQuery, PageQuery, manyOf, paginated, queryBoolean, type Matches } from './shared.js';
 
 export const PersonListItem = personListItemSchema;
 export type PersonListItem = z.infer<typeof PersonListItem>;
@@ -48,8 +48,7 @@ export const PeopleQuery = ListQuery.extend({
     .describe(
       'Keeps people whose org role is one of these role keys, `member` included. For an invited person the org role is the one on their pending invite. Roles held on content items do not count. Repeat the parameter or separate the values with commas.',
     ),
-  team: z
-    .stringbool()
+  team: queryBoolean()
     .optional()
     .describe(
       '`true` keeps people who hold an org role other than Member or a role on any content item, or are invited to one. `false` keeps everyone else.',
@@ -86,8 +85,7 @@ export type RoleDetail = z.infer<typeof RoleDetail>;
 export const RoleList = z.array(RoleDetail);
 export const RolesQuery = z
   .object({
-    grantable: z
-      .stringbool()
+    grantable: queryBoolean()
       .optional()
       .describe(
         '`true` keeps the roles whose every permission the caller holds on the organization or on any content item: the roles the caller can put on an API key. Member, which holds no permission, is always kept.',

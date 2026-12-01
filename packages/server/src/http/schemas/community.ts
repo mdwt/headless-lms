@@ -24,7 +24,7 @@ import type {
   CommunityMembersQuery as DomainCommunityMembersQuery,
   SpaceMembersQuery as DomainSpaceMembersQuery,
 } from '@headless-lms/core/types';
-import { ListQuery, PageQuery, manyOf, paginated, type Matches } from './shared.js';
+import { ListQuery, PageQuery, manyOf, paginated, queryBoolean, type Matches } from './shared.js';
 
 export const CommunityListItem = communityListItemSchema;
 export const CommunityDetail = communityDetailSchema;
@@ -88,8 +88,7 @@ export const CommunityMembersQuery = PageQuery.extend({
     .describe(
       'Sort key, with `-` in front for descending; `name` when absent. `name`: the display name. `firstName`: first name, then last name. `lastName`: last name, then first name. People without the value come last in both directions.',
     ),
-  team: z
-    .stringbool()
+  team: queryBoolean()
     .optional()
     .describe(
       '`true` keeps the people shown as team in the community. `false` keeps everyone else.',

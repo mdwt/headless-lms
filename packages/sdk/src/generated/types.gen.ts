@@ -335,7 +335,7 @@ export type ListRolesData = {
     /**
      * `true` keeps the roles whose every permission the caller holds on the organization or on any content item: the roles the caller can put on an API key. Member, which holds no permission, is always kept.
      */
-    grantable?: string;
+    grantable?: boolean;
   };
   url: "/api/organizations/roles";
 };
@@ -1277,7 +1277,7 @@ export type ListPeopleData = {
     /**
      * `true` keeps people who hold an org role other than Member or a role on any content item, or are invited to one. `false` keeps everyone else.
      */
-    team?: string;
+    team?: boolean;
     /**
      * The id of a course, download, community or event. Keeps people no active grant opens it to, directly or through a bundle.
      */
@@ -1357,11 +1357,11 @@ export type ListPeopleResponses = {
        */
       image: string | null;
       /**
-       * `invited` until the person accepts their invite, `active` from then on.
+       * `invited` until the person accepts an invite, `active` from then on. An invited person whose invite was cancelled stays `invited`, with `invitedAt` null, while they hold a grant or a role on a content item; they can join only on a new invite.
        */
       status: "invited" | "active";
       /**
-       * When the person joined the organization. Null for an invited person.
+       * When the person became active in the organization: when they accepted their invite, or when they were added already active. Null for an invited person.
        */
       joinedAt: string | null;
       /**
@@ -1591,11 +1591,11 @@ export type GetPersonResponses = {
      */
     image: string | null;
     /**
-     * `invited` until the person accepts their invite, `active` from then on.
+     * `invited` until the person accepts an invite, `active` from then on. An invited person whose invite was cancelled stays `invited`, with `invitedAt` null, while they hold a grant or a role on a content item; they can join only on a new invite.
      */
     status: "invited" | "active";
     /**
-     * When the person joined the organization. Null for an invited person.
+     * When the person became active in the organization: when they accepted their invite, or when they were added already active. Null for an invited person.
      */
     joinedAt: string | null;
     /**
@@ -1755,11 +1755,11 @@ export type SetOrgRoleResponses = {
      */
     image: string | null;
     /**
-     * `invited` until the person accepts their invite, `active` from then on.
+     * `invited` until the person accepts an invite, `active` from then on. An invited person whose invite was cancelled stays `invited`, with `invitedAt` null, while they hold a grant or a role on a content item; they can join only on a new invite.
      */
     status: "invited" | "active";
     /**
-     * When the person joined the organization. Null for an invited person.
+     * When the person became active in the organization: when they accepted their invite, or when they were added already active. Null for an invited person.
      */
     joinedAt: string | null;
     /**
@@ -1910,11 +1910,11 @@ export type UnassignRoleResponses = {
      */
     image: string | null;
     /**
-     * `invited` until the person accepts their invite, `active` from then on.
+     * `invited` until the person accepts an invite, `active` from then on. An invited person whose invite was cancelled stays `invited`, with `invitedAt` null, while they hold a grant or a role on a content item; they can join only on a new invite.
      */
     status: "invited" | "active";
     /**
-     * When the person joined the organization. Null for an invited person.
+     * When the person became active in the organization: when they accepted their invite, or when they were added already active. Null for an invited person.
      */
     joinedAt: string | null;
     /**
@@ -2075,11 +2075,11 @@ export type AssignRoleResponses = {
      */
     image: string | null;
     /**
-     * `invited` until the person accepts their invite, `active` from then on.
+     * `invited` until the person accepts an invite, `active` from then on. An invited person whose invite was cancelled stays `invited`, with `invitedAt` null, while they hold a grant or a role on a content item; they can join only on a new invite.
      */
     status: "invited" | "active";
     /**
-     * When the person joined the organization. Null for an invited person.
+     * When the person became active in the organization: when they accepted their invite, or when they were added already active. Null for an invited person.
      */
     joinedAt: string | null;
     /**
@@ -3598,7 +3598,7 @@ export type ListCoursesData = {
     /**
      * `true` keeps the published courses an active grant opens to the caller, directly or through a bundle. `false` keeps the others the caller can see.
      */
-    granted?: string;
+    granted?: boolean;
   };
   url: "/api/courses";
 };
@@ -5324,7 +5324,7 @@ export type GetCommunityAnalyticsResponses = {
   200: {
     communityId: string;
     /**
-     * People an active grant opens the community to now, through a grant to it or to a bundle that holds it. Each person counts once. Someone who reads the community through a role and holds no grant is not counted.
+     * The members of the community, as `listCommunityMembers` counts them: the people an active grant opens the published community to, directly or through a bundle, and the people who hold `communities:read` on it. Each person counts once.
      */
     memberCount: number;
     /**
@@ -5489,7 +5489,7 @@ export type ListSpacesResponses = {
       title: string;
     }>;
     /**
-     * For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
+     * For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
      */
     memberCount: number;
     /**
@@ -5673,7 +5673,7 @@ export type CreateSpaceResponses = {
       title: string;
     }>;
     /**
-     * For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
+     * For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
      */
     memberCount: number;
     /**
@@ -5848,7 +5848,7 @@ export type ReorderSpacesResponses = {
       title: string;
     }>;
     /**
-     * For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
+     * For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
      */
     memberCount: number;
     /**
@@ -6080,7 +6080,7 @@ export type GetSpaceResponses = {
       title: string;
     }>;
     /**
-     * For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
+     * For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
      */
     memberCount: number;
     /**
@@ -6282,7 +6282,7 @@ export type UpdateSpaceResponses = {
       title: string;
     }>;
     /**
-     * For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
+     * For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
      */
     memberCount: number;
     /**
@@ -6464,7 +6464,7 @@ export type SetSpaceTopicsResponses = {
       title: string;
     }>;
     /**
-     * For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
+     * For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
      */
     memberCount: number;
     /**
@@ -6640,7 +6640,7 @@ export type AddSpaceLinkResponses = {
       title: string;
     }>;
     /**
-     * For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
+     * For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
      */
     memberCount: number;
     /**
@@ -6804,7 +6804,7 @@ export type RemoveSpaceLinkResponses = {
       title: string;
     }>;
     /**
-     * For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
+     * For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
      */
     memberCount: number;
     /**
@@ -6980,7 +6980,7 @@ export type ReorderSpaceLinksResponses = {
       title: string;
     }>;
     /**
-     * For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
+     * For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
      */
     memberCount: number;
     /**
@@ -7030,7 +7030,7 @@ export type ListCommunityMembersData = {
     /**
      * `true` keeps the people shown as team in the community. `false` keeps everyone else.
      */
-    team?: string;
+    team?: boolean;
     /**
      * The id of a space. Keeps the people who can still be placed in it: they do not open every space, and they have no request, invitation or membership in it. A removed placement does not count.
      */
@@ -8446,7 +8446,7 @@ export type ListDownloadsData = {
     /**
      * `true` keeps the published downloads an active grant opens to the caller, directly or through a bundle. `false` keeps the others the caller can see.
      */
-    granted?: string;
+    granted?: boolean;
   };
   url: "/api/downloads";
 };
@@ -9734,7 +9734,7 @@ export type ListEventsData = {
     /**
      * `true` keeps the events an active grant opens to the caller, `false` the ones none does.
      */
-    attending?: string;
+    attending?: boolean;
   };
   url: "/api/events";
 };
@@ -13288,7 +13288,7 @@ export type ListMemberNotificationsData = {
     /**
      * With `communityId`, `true` adds the org list (notifications in no community); not with `scope`
      */
-    includeOrg?: string;
+    includeOrg?: boolean;
     /**
      * One or more category keys, comma separated
      */
@@ -13304,7 +13304,7 @@ export type ListMemberNotificationsData = {
     /**
      * `true` for unread notifications only
      */
-    unread?: string;
+    unread?: boolean;
   };
   url: "/api/member/notifications";
 };
@@ -13902,7 +13902,7 @@ export type MarkAllMemberNotificationsReadData = {
     /**
      * With `communityId`, `true` adds the org list (notifications in no community); not with `scope`
      */
-    includeOrg?: string;
+    includeOrg?: boolean;
     /**
      * One or more category keys, comma separated
      */
@@ -13918,7 +13918,7 @@ export type MarkAllMemberNotificationsReadData = {
     /**
      * `true` for unread notifications only
      */
-    unread?: string;
+    unread?: boolean;
   };
   url: "/api/member/notifications/read";
 };
@@ -14940,7 +14940,7 @@ export type ListCommentsData = {
     /**
      * `true` keeps comments with at least one open flag, `false` keeps comments with none.
      */
-    flagged?: string;
+    flagged?: boolean;
     /**
      * Keeps comments on the activities of this course.
      */
@@ -24938,7 +24938,7 @@ export type ListPostsData = {
     /**
      * `true` keeps the posts the caller bookmarked, `false` the ones they did not. Omit for both.
      */
-    bookmarked?: string;
+    bookmarked?: boolean;
     /**
      * Keeps the posts in one of these statuses. Repeat the parameter or separate the values with commas. Omit for every status the caller may see. `published` is open to every reader of the space; `pending` and `removed` to the author and to holders of `communities:moderate` on the community; `draft` and `scheduled` to the author only. A status the caller may not see keeps no post of other people.
      */
@@ -24946,7 +24946,7 @@ export type ListPostsData = {
     /**
      * `true` keeps the posts with at least one open flag, `false` the ones with none. Requires `communities:moderate` on the community; 403 otherwise.
      */
-    flagged?: string;
+    flagged?: boolean;
   };
   url: "/api/communities/{communityId}/posts";
 };
@@ -31512,7 +31512,7 @@ export type ListChatsData = {
     /**
      * `true` for only the pending message requests to you, `false` for every other chat. Omit it for all of them.
      */
-    requests?: string;
+    requests?: boolean;
     /**
      * An org user id. Keeps only your direct chat with that person, so the page has one row or none.
      */

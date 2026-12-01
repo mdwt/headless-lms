@@ -650,7 +650,7 @@ export class Roles {
    */
   public static listRoles<ThrowOnError extends boolean = false>(
     parameters?: {
-      grantable?: string;
+      grantable?: boolean;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListRolesResponses, ListRolesErrors, ThrowOnError, "data"> {
@@ -877,7 +877,7 @@ export class People {
         | "-lastActiveAt";
       status?: string | Array<"invited" | "active">;
       orgRole?: string | Array<string>;
-      team?: string;
+      team?: boolean;
       withoutAccessTo?: string;
     },
     options?: Options<never, ThrowOnError>,
@@ -1614,11 +1614,11 @@ export class Notifications {
       pageSize?: number;
       scope?: "org" | "community";
       communityId?: string;
-      includeOrg?: string;
+      includeOrg?: boolean;
       category?: string;
       reason?: string;
       type?: string;
-      unread?: string;
+      unread?: boolean;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<
@@ -1758,11 +1758,11 @@ export class Notifications {
     parameters?: {
       scope?: "org" | "community";
       communityId?: string;
-      includeOrg?: string;
+      includeOrg?: boolean;
       category?: string;
       reason?: string;
       type?: string;
-      unread?: string;
+      unread?: boolean;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<
@@ -2307,7 +2307,7 @@ export class Content {
         | "-updatedAt";
       status?: "draft" | "published";
       category?: string;
-      granted?: string;
+      granted?: boolean;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListCoursesResponses, ListCoursesErrors, ThrowOnError, "data"> {
@@ -2523,7 +2523,7 @@ export class Content {
         | "-updatedAt";
       status?: "draft" | "published";
       category?: string;
-      granted?: string;
+      granted?: boolean;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListDownloadsResponses, ListDownloadsErrors, ThrowOnError, "data"> {
@@ -4234,7 +4234,7 @@ export class Communities {
       pageSize?: number;
       search?: string;
       sort?: "name" | "-name" | "firstName" | "-firstName" | "lastName" | "-lastName";
-      team?: string;
+      team?: boolean;
       notInSpace?: string;
       excluding?: string | Array<string>;
     },
@@ -4815,7 +4815,7 @@ export class Events {
       from?: string;
       to?: string;
       when?: "upcoming" | "past";
-      attending?: string;
+      attending?: boolean;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListEventsResponses, ListEventsErrors, ThrowOnError, "data"> {
@@ -5601,7 +5601,7 @@ export class Discussion {
         | "title"
         | "-title";
       status?: "pending" | "published" | "removed";
-      flagged?: string;
+      flagged?: boolean;
       courseId?: string;
       communityId?: string;
       activityId?: string;
@@ -6107,9 +6107,9 @@ export class Posts {
       spaceId?: string;
       topicId?: string;
       author?: string;
-      bookmarked?: string;
+      bookmarked?: boolean;
       status?: string | Array<"draft" | "scheduled" | "pending" | "published" | "removed">;
-      flagged?: string;
+      flagged?: boolean;
     },
     options?: Options<never, ThrowOnError>,
   ): RequestResult<ListPostsResponses, ListPostsErrors, ThrowOnError, "data"> {
@@ -8267,7 +8267,7 @@ export class Chats {
       communityId: string;
       page?: number;
       pageSize?: number;
-      requests?: string;
+      requests?: boolean;
       with?: string;
     },
     options?: Options<never, ThrowOnError>,
@@ -8416,7 +8416,7 @@ export class Chats {
   /**
    * Unblock a person in a community
    *
-   * For a member of the community: a person with an active grant that opens it while it is published, or who holds `communities:read` on it. Deletes your block of the person in the community; a block they made of you stays. Messages between you are accepted again once neither block stands. The chats you share are not changed, so a locked chat stays locked. Unblocking a person you did not block changes nothing. Emits no event. 400 when you name yourself. 403 when you are not a member. 404 when the community does not exist.
+   * For a member of the community: a person with an active grant that opens it while it is published, or who holds `communities:read` on it. Deletes your block of the person in the community; a block they made of you stays. Messages between you are accepted again once neither block stands. The chats you share are not changed, so a locked chat stays locked. Unblocking a person you did not block changes nothing. Lifting a block emits `discussion.member.unblocked`, which has no public form. 400 when you name yourself. 403 when you are not a member. 404 when the community does not exist.
    */
   public static unblockMember<ThrowOnError extends boolean = false>(
     parameters: {
@@ -8452,7 +8452,7 @@ export class Chats {
   /**
    * Block a person in a community
    *
-   * For a member of the community: a person with an active grant that opens it while it is published, or who holds `communities:read` on it. Records your block of another member of the community. While it stands, a message from either of you to the other is refused there (403 on send), in a direct chat and in a group chat you share, and neither of you can start a chat with the other. The chats you already share keep their status and their messages. Blocking the same person again changes nothing. Emits no event. 400 when you name yourself. 403 when you or the other person is not a member. 404 when the community does not exist.
+   * For a member of the community: a person with an active grant that opens it while it is published, or who holds `communities:read` on it. Records your block of another member of the community. While it stands, a message from either of you to the other is refused there (403 on send), in a direct chat and in a group chat you share, and neither of you can start a chat with the other. The chats you already share keep their status and their messages. Blocking the same person again changes nothing. A new block emits `discussion.member.blocked`, which has no public form: it is no automation trigger or webhook event, and the blocked person is not told. 400 when you name yourself. 403 when you or the other person is not a member. 404 when the community does not exist.
    */
   public static blockMember<ThrowOnError extends boolean = false>(
     parameters: {
@@ -9029,7 +9029,7 @@ export class Chats {
   /**
    * Dismiss the open flags on a message
    *
-   * Requires `communities:moderate` on the message's community and being a member of it; 403 otherwise. Resolves every open flag on the message as `dismissed` and leaves the message up. Emits no event. Returns the message as `getMessage` reads it afterwards, which a moderator can read without being in the chat; its `flags` is empty. 400 when the body is invalid. 404 when the message does not exist.
+   * Requires `communities:moderate` on the message's community and being a member of it; 403 otherwise. Resolves every open flag on the message as `dismissed` and leaves the message up. Emits `discussion.message.flags.resolved` when there was an open flag; with none, nothing changes and no event follows. Returns the message as `getMessage` reads it afterwards, which a moderator can read without being in the chat; its `flags` is empty. 400 when the body is invalid. 404 when the message does not exist.
    */
   public static resolveMessageFlags<ThrowOnError extends boolean = false>(
     parameters: {

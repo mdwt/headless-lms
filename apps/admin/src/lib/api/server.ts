@@ -159,7 +159,7 @@ function commentsQuery(params: ListParams): CommentsQuery {
     search: params.search || undefined,
     sort: key && sort ? (sort.desc ? `-${key}` : key) : undefined,
     status: COMMENT_STATUSES.find((known) => known === status),
-    flagged: flagged === "true" || flagged === "false" ? flagged : undefined,
+    flagged: flagged === "true" ? true : flagged === "false" ? false : undefined,
   };
 }
 
@@ -365,7 +365,7 @@ const reads = {
     return await Roles.listRoles({}, await authHeaders());
   },
   async grantableRoles(): Promise<OrgRole[]> {
-    return await Roles.listRoles({ grantable: "true" }, await authHeaders());
+    return await Roles.listRoles({ grantable: true }, await authHeaders());
   },
   async roleHolders(contentId: string, params: ListParams): Promise<Paginated<RoleHolder>> {
     return await People.listRoleHolders(

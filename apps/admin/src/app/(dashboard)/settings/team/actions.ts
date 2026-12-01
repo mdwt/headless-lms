@@ -45,7 +45,7 @@ export async function searchOwnershipCandidatesAction(
       search: search || undefined,
       sort: "name",
       status: "active",
-      team: "true",
+      team: true,
     },
     await authHeaders(),
   );

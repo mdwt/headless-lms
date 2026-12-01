@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { queryBoolean } from '../schemas/shared.js';
 import { toolInputSchema } from './input-schema.js';
 
 describe('toolInputSchema', () => {
@@ -19,5 +20,17 @@ describe('toolInputSchema', () => {
     expect(await schema['~standard'].validate({ reported: 'true' })).toEqual({
       value: { reported: 'true' },
     });
+  });
+
+  it('describes a boolean filter as a boolean, and takes it as JSON or as query text', () => {
+    const input = z.object({ reported: queryBoolean().optional() });
+    const json = toolInputSchema(input)['~standard'].jsonSchema.input({
+      target: 'draft-2020-12',
+    }) as { properties: Record<string, unknown> };
+    expect(json.properties.reported).toEqual({ type: 'boolean' });
+    expect(input.parse({ reported: true })).toEqual({ reported: true });
+    expect(input.parse({ reported: 'false' })).toEqual({ reported: false });
+    expect(input.parse({})).toEqual({});
+    expect(input.safeParse({ reported: 'maybe' }).success).toBe(false);
   });
 });

@@ -14,7 +14,7 @@ import {
   reorderDownloadAssetsInputSchema,
   idSchema,
 } from '@headless-lms/core/schemas';
-import { ListQuery, paginated, type Matches } from './shared.js';
+import { ListQuery, paginated, queryBoolean, type Matches } from './shared.js';
 
 export const DownloadStatus = downloadStatusSchema;
 export type DownloadStatus = z.infer<typeof DownloadStatus>;
@@ -68,8 +68,7 @@ export const DownloadsQuery = ListQuery.extend({
     .max(100)
     .optional()
     .describe('Keeps downloads in exactly this category.'),
-  granted: z
-    .stringbool()
+  granted: queryBoolean()
     .optional()
     .describe(
       '`true` keeps the published downloads an active grant opens to the caller, directly or through a bundle. `false` keeps the others the caller can see.',

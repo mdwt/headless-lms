@@ -806,7 +806,7 @@
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "boolean"
             },
             "in": "query",
             "name": "grantable",
@@ -2799,7 +2799,7 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "boolean"
             },
             "in": "query",
             "name": "team",
@@ -2861,11 +2861,11 @@
                               "invited",
                               "active"
                             ],
-                            "description": "`invited` until the person accepts their invite, `active` from then on."
+                            "description": "`invited` until the person accepts an invite, `active` from then on. An invited person whose invite was cancelled stays `invited`, with `invitedAt` null, while they hold a grant or a role on a content item; they can join only on a new invite."
                           },
                           "joinedAt": {
                             "nullable": true,
-                            "description": "When the person joined the organization. Null for an invited person.",
+                            "description": "When the person became active in the organization: when they accepted their invite, or when they were added already active. Null for an invited person.",
                             "type": "string",
                             "format": "date-time"
                           },
@@ -3186,11 +3186,11 @@
                         "invited",
                         "active"
                       ],
-                      "description": "`invited` until the person accepts their invite, `active` from then on."
+                      "description": "`invited` until the person accepts an invite, `active` from then on. An invited person whose invite was cancelled stays `invited`, with `invitedAt` null, while they hold a grant or a role on a content item; they can join only on a new invite."
                     },
                     "joinedAt": {
                       "nullable": true,
-                      "description": "When the person joined the organization. Null for an invited person.",
+                      "description": "When the person became active in the organization: when they accepted their invite, or when they were added already active. Null for an invited person.",
                       "type": "string",
                       "format": "date-time"
                     },
@@ -3730,11 +3730,11 @@
                         "invited",
                         "active"
                       ],
-                      "description": "`invited` until the person accepts their invite, `active` from then on."
+                      "description": "`invited` until the person accepts an invite, `active` from then on. An invited person whose invite was cancelled stays `invited`, with `invitedAt` null, while they hold a grant or a role on a content item; they can join only on a new invite."
                     },
                     "joinedAt": {
                       "nullable": true,
-                      "description": "When the person joined the organization. Null for an invited person.",
+                      "description": "When the person became active in the organization: when they accepted their invite, or when they were added already active. Null for an invited person.",
                       "type": "string",
                       "format": "date-time"
                     },
@@ -4109,11 +4109,11 @@
                         "invited",
                         "active"
                       ],
-                      "description": "`invited` until the person accepts their invite, `active` from then on."
+                      "description": "`invited` until the person accepts an invite, `active` from then on. An invited person whose invite was cancelled stays `invited`, with `invitedAt` null, while they hold a grant or a role on a content item; they can join only on a new invite."
                     },
                     "joinedAt": {
                       "nullable": true,
-                      "description": "When the person joined the organization. Null for an invited person.",
+                      "description": "When the person became active in the organization: when they accepted their invite, or when they were added already active. Null for an invited person.",
                       "type": "string",
                       "format": "date-time"
                     },
@@ -4465,11 +4465,11 @@
                         "invited",
                         "active"
                       ],
-                      "description": "`invited` until the person accepts their invite, `active` from then on."
+                      "description": "`invited` until the person accepts an invite, `active` from then on. An invited person whose invite was cancelled stays `invited`, with `invitedAt` null, while they hold a grant or a role on a content item; they can join only on a new invite."
                     },
                     "joinedAt": {
                       "nullable": true,
-                      "description": "When the person joined the organization. Null for an invited person.",
+                      "description": "When the person became active in the organization: when they accepted their invite, or when they were added already active. Null for an invited person.",
                       "type": "string",
                       "format": "date-time"
                     },
@@ -8305,7 +8305,7 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "boolean"
             },
             "in": "query",
             "name": "granted",
@@ -12616,7 +12616,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "People an active grant opens the community to now, through a grant to it or to a bundle that holds it. Each person counts once. Someone who reads the community through a role and holds no grant is not counted."
+                      "description": "The members of the community, as `listCommunityMembers` counts them: the people an active grant opens the published community to, directly or through a bundle, and the people who hold `communities:read` on it. Each person counts once."
                     },
                     "activeMembers": {
                       "type": "integer",
@@ -13059,7 +13059,7 @@
                         "type": "integer",
                         "minimum": 0,
                         "maximum": 9007199254740991,
-                        "description": "For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
+                        "description": "For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
                       },
                       "standing": {
                         "nullable": true,
@@ -13581,7 +13581,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
+                      "description": "For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
                     },
                     "standing": {
                       "nullable": true,
@@ -14074,7 +14074,7 @@
                         "type": "integer",
                         "minimum": 0,
                         "maximum": 9007199254740991,
-                        "description": "For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
+                        "description": "For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
                       },
                       "standing": {
                         "nullable": true,
@@ -14573,7 +14573,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
+                      "description": "For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
                     },
                     "standing": {
                       "nullable": true,
@@ -15116,7 +15116,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
+                      "description": "For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
                     },
                     "standing": {
                       "nullable": true,
@@ -15835,7 +15835,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
+                      "description": "For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
                     },
                     "standing": {
                       "nullable": true,
@@ -16354,7 +16354,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
+                      "description": "For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
                     },
                     "standing": {
                       "nullable": true,
@@ -16860,7 +16860,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
+                      "description": "For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
                     },
                     "standing": {
                       "nullable": true,
@@ -17359,7 +17359,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
+                      "description": "For an `all_members` space, the members of the community, as `listCommunityMembers` counts them. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted"
                     },
                     "standing": {
                       "nullable": true,
@@ -17670,7 +17670,7 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "boolean"
             },
             "in": "query",
             "name": "team",
@@ -21045,7 +21045,7 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "boolean"
             },
             "in": "query",
             "name": "granted",
@@ -24082,7 +24082,7 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "boolean"
             },
             "in": "query",
             "name": "attending",
@@ -33179,7 +33179,7 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "boolean"
             },
             "in": "query",
             "name": "includeOrg",
@@ -33218,7 +33218,7 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "boolean"
             },
             "in": "query",
             "name": "unread",
@@ -34449,7 +34449,7 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "boolean"
             },
             "in": "query",
             "name": "includeOrg",
@@ -34488,7 +34488,7 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "boolean"
             },
             "in": "query",
             "name": "unread",
@@ -36893,7 +36893,7 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "boolean"
             },
             "in": "query",
             "name": "flagged",
@@ -58592,7 +58592,7 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "boolean"
             },
             "in": "query",
             "name": "bookmarked",
@@ -58629,7 +58629,7 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "boolean"
             },
             "in": "query",
             "name": "flagged",
@@ -72420,7 +72420,7 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "boolean"
             },
             "in": "query",
             "name": "requests",
@@ -75187,7 +75187,7 @@
         "tags": [
           "Chats"
         ],
-        "description": "For a member of the community: a person with an active grant that opens it while it is published, or who holds `communities:read` on it. Records your block of another member of the community. While it stands, a message from either of you to the other is refused there (403 on send), in a direct chat and in a group chat you share, and neither of you can start a chat with the other. The chats you already share keep their status and their messages. Blocking the same person again changes nothing. Emits no event. 400 when you name yourself. 403 when you or the other person is not a member. 404 when the community does not exist.",
+        "description": "For a member of the community: a person with an active grant that opens it while it is published, or who holds `communities:read` on it. Records your block of another member of the community. While it stands, a message from either of you to the other is refused there (403 on send), in a direct chat and in a group chat you share, and neither of you can start a chat with the other. The chats you already share keep their status and their messages. Blocking the same person again changes nothing. A new block emits `discussion.member.blocked`, which has no public form: it is no automation trigger or webhook event, and the blocked person is not told. 400 when you name yourself. 403 when you or the other person is not a member. 404 when the community does not exist.",
         "parameters": [
           {
             "schema": {
@@ -75369,7 +75369,7 @@
         "tags": [
           "Chats"
         ],
-        "description": "For a member of the community: a person with an active grant that opens it while it is published, or who holds `communities:read` on it. Deletes your block of the person in the community; a block they made of you stays. Messages between you are accepted again once neither block stands. The chats you share are not changed, so a locked chat stays locked. Unblocking a person you did not block changes nothing. Emits no event. 400 when you name yourself. 403 when you are not a member. 404 when the community does not exist.",
+        "description": "For a member of the community: a person with an active grant that opens it while it is published, or who holds `communities:read` on it. Deletes your block of the person in the community; a block they made of you stays. Messages between you are accepted again once neither block stands. The chats you share are not changed, so a locked chat stays locked. Unblocking a person you did not block changes nothing. Lifting a block emits `discussion.member.unblocked`, which has no public form. 400 when you name yourself. 403 when you are not a member. 404 when the community does not exist.",
         "parameters": [
           {
             "schema": {
@@ -80990,7 +80990,7 @@
         "tags": [
           "Chats"
         ],
-        "description": "Requires `communities:moderate` on the message's community and being a member of it; 403 otherwise. Resolves every open flag on the message as `dismissed` and leaves the message up. Emits no event. Returns the message as `getMessage` reads it afterwards, which a moderator can read without being in the chat; its `flags` is empty. 400 when the body is invalid. 404 when the message does not exist.",
+        "description": "Requires `communities:moderate` on the message's community and being a member of it; 403 otherwise. Resolves every open flag on the message as `dismissed` and leaves the message up. Emits `discussion.message.flags.resolved` when there was an open flag; with none, nothing changes and no event follows. Returns the message as `getMessage` reads it afterwards, which a moderator can read without being in the chat; its `flags` is empty. 400 when the body is invalid. 404 when the message does not exist.",
         "requestBody": {
           "required": true,
           "content": {
