@@ -12,11 +12,11 @@ import { NotFoundError } from "@headless-lms/core/shared/errors";
 import type { CommunityScope } from "@headless-lms/core/shared/queries";
 import { genId } from "@headless-lms/core/shared/id";
 import type { CommunityMembersQuery, SpaceMembersQuery } from "@headless-lms/core/types";
-import { runMigrations } from "../migrate.js";
-import { DrizzleContentQueries } from "./content.js";
-import { DrizzleEntitlementsQueries } from "./entitlements.js";
-import { DrizzleReportingQueries } from "./reporting.js";
-import { categoryLists } from "./testing.js";
+import { runMigrations } from "../../migrate.js";
+import { DrizzleContentQueries } from "../content.js";
+import { DrizzleEntitlementsQueries } from "../entitlements.js";
+import { DrizzleReportingQueries } from "../reporting.js";
+import { categoryLists } from "../testing.js";
 
 const url = process.env.TEST_DATABASE_URL;
 

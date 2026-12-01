@@ -15,19 +15,19 @@ import type { Actor } from "@headless-lms/core/shared/actor";
 import { ForbiddenError, NotFoundError } from "@headless-lms/core/shared/errors";
 import { genId } from "@headless-lms/core/shared/id";
 import { guardQueries, type GuardedQueries } from "@headless-lms/core/shared/queries";
-import { DrizzleContentQueries } from "./content.js";
-import { DrizzleCommentsQueries } from "./discussion/comments.js";
-import { DrizzleFlagsQueries } from "./discussion/flags.js";
-import { DrizzlePostsQueries } from "./discussion/posts.js";
+import { DrizzleContentQueries } from "../content.js";
+import { DrizzleCommentsQueries } from "./comments.js";
+import { DrizzleFlagsQueries } from "./flags.js";
+import { DrizzlePostsQueries } from "./posts.js";
 import {
   communityFixture,
   fileUrls,
   links,
   roles,
   type CommunityFixture,
-} from "./discussion/testing.js";
-import { DrizzleEntitlementsQueries } from "./entitlements.js";
-import { categoryLists } from "./testing.js";
+} from "./testing.js";
+import { DrizzleEntitlementsQueries } from "../entitlements.js";
+import { categoryLists } from "../testing.js";
 
 const url = process.env.TEST_DATABASE_URL;
 

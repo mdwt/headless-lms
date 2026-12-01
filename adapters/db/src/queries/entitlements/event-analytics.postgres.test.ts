@@ -7,8 +7,8 @@ import { eventAnalyticsSchema } from "@headless-lms/core/schemas";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
 import { genId } from "@headless-lms/core/shared/id";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
-import { runMigrations } from "../migrate.js";
-import { DrizzleEntitlementsQueries } from "./entitlements.js";
+import { runMigrations } from "../../migrate.js";
+import { DrizzleEntitlementsQueries } from "../entitlements.js";
 
 const url = process.env.TEST_DATABASE_URL;
 
