@@ -285,8 +285,8 @@ export async function resolvePostFlags(
   orgId: string,
   postId: string,
   resolved: { resolvedAt: Date; resolvedBy: string; resolution: PostFlagResolution },
-): Promise<void> {
-  await db
+): Promise<number> {
+  const rows = await db
     .update(postFlags)
     .set({
       resolvedAt: resolved.resolvedAt,
@@ -295,7 +295,9 @@ export async function resolvePostFlags(
     })
     .where(
       and(eq(postFlags.orgId, orgId), eq(postFlags.postId, postId), isNull(postFlags.resolvedAt)),
-    );
+    )
+    .returning({ id: postFlags.id });
+  return rows.length;
 }
 
 export async function topicsInUse(

@@ -18,6 +18,7 @@ import type {
 import type {
   AutomationEngine,
   AutomationsRepository,
+  AutomationsUnitOfWork,
   ChatDebounce,
   NewDelivery,
   NewNotification,
@@ -25,6 +26,7 @@ import type {
   NotificationReads,
   RecipientRule,
 } from '../ports.js';
+import { automationEvents } from '../events.js';
 
 export const IN_APP = 'inApp';
 export const PUSH = 'push';
@@ -68,7 +70,8 @@ export type NotificationProcessorParams = {
   categories: NotificationCategories;
   settings: Pick<NotificationSettingsService, 'getMany'>;
   devices: Pick<DevicesService, 'withActiveDevices'>;
-  repo: Pick<AutomationsRepository, 'insertNotifications' | 'pendingDeliveriesForEvent'>;
+  repo: Pick<AutomationsRepository, 'pendingDeliveriesForEvent'>;
+  uow: AutomationsUnitOfWork;
   engine: Pick<AutomationEngine, 'deliver'>;
   debounce?: ChatDebounce;
   now?: () => Date;
@@ -97,6 +100,7 @@ export class NotificationProcessor {
   private readonly settings: Pick<NotificationSettingsService, 'getMany'>;
   private readonly devices: Pick<DevicesService, 'withActiveDevices'>;
   private readonly repo: NotificationProcessorParams['repo'];
+  private readonly uow: AutomationsUnitOfWork;
   private readonly engine: Pick<AutomationEngine, 'deliver'>;
   private readonly debounce: ChatDebounce;
   private readonly now: () => Date;
@@ -111,6 +115,7 @@ export class NotificationProcessor {
     this.settings = params.settings;
     this.devices = params.devices;
     this.repo = params.repo;
+    this.uow = params.uow;
     this.engine = params.engine;
     this.debounce = params.debounce ?? noChatDebounce;
     this.now = params.now ?? (() => new Date());
@@ -158,11 +163,22 @@ export class NotificationProcessor {
       );
     }
     if (filed.length > 0) {
-      await this.repo.insertNotifications(
-        orgId,
-        filed.map((entry) => entry.notification),
-        filed.flatMap((entry) => entry.deliveries),
-      );
+      await this.uow.run(async ({ automations, outbox }) => {
+        await automations.insertNotifications(
+          orgId,
+          filed.map((entry) => entry.notification),
+          filed.flatMap((entry) => entry.deliveries),
+        );
+        await outbox.append([
+          automationEvents.notificationsFiled.make({
+            orgId,
+            data: {
+              sourceEventId,
+              notificationIds: filed.map((entry) => entry.notification.id),
+            },
+          }),
+        ]);
+      });
       this.logger.info('notifications filed', {
         orgId,
         sourceEventId,

@@ -471,14 +471,33 @@ export class DiscussionServiceImpl implements DiscussionService {
         // Roll back rather than emit an event for a transition that didn't happen.
         throw new NotFoundError('Comment', commentId);
       }
-      if (comment.orgUserId !== actor.id) {
-        await scope.discussion.resolveCommentFlags(orgId, commentId, {
-          resolvedAt: new Date(),
-          resolvedBy: actor.id,
-          resolution: 'removed',
-        });
-      }
+      const resolvedAt = new Date();
+      const resolved =
+        comment.orgUserId === actor.id
+          ? 0
+          : await scope.discussion.resolveCommentFlags(orgId, commentId, {
+              resolvedAt,
+              resolvedBy: actor.id,
+              resolution: 'removed',
+            });
       await scope.outbox.append([
+        ...(resolved > 0
+          ? [
+              discussionEvents.commentFlagsResolved.make({
+                orgId,
+                data: {
+                  commentId,
+                  activityId: comment.activityId,
+                  postId: comment.postId,
+                  communityId: comment.communityId,
+                  resolution: 'removed',
+                  resolvedBy: actor.id,
+                  resolvedAt,
+                },
+                metadata: { actorId: actor.id },
+              }),
+            ]
+          : []),
         discussionEvents.commentRemoved.make({
           orgId,
           data: updated,
@@ -620,10 +639,31 @@ export class DiscussionServiceImpl implements DiscussionService {
     const comment = await this.find(commentId, actor, 'flags resolve');
     const where = await this.whereOf(comment, actor);
     this.requireModerates(actor, where);
-    await this.repo.resolveCommentFlags(actor.orgId, commentId, {
-      resolvedAt: new Date(),
-      resolvedBy: actor.id,
-      resolution,
+    const resolvedAt = new Date();
+    await this.uow.run(async ({ discussion, outbox }) => {
+      const resolved = await discussion.resolveCommentFlags(actor.orgId, commentId, {
+        resolvedAt,
+        resolvedBy: actor.id,
+        resolution,
+      });
+      if (resolved === 0) {
+        return;
+      }
+      await outbox.append([
+        discussionEvents.commentFlagsResolved.make({
+          orgId: actor.orgId,
+          data: {
+            commentId,
+            activityId: comment.activityId,
+            postId: comment.postId,
+            communityId: comment.communityId,
+            resolution,
+            resolvedBy: actor.id,
+            resolvedAt,
+          },
+          metadata: { actorId: actor.id },
+        }),
+      ]);
     });
     this.logger.info('comment flags resolved', {
       orgId: actor.orgId,

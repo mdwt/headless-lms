@@ -1,11 +1,6 @@
 import type { IdentityRepository, IdentityService, IdentityUnitOfWork } from './ports.js';
 import type { User } from './model.js';
-import type {
-  MemberActor,
-  RequestedOn,
-  SessionAdmin,
-  UpdateProfileInput,
-} from './ports.js';
+import type { MemberActor, RequestedOn, SessionAdmin, UpdateProfileInput } from './ports.js';
 import type { CreateUserInput, UpdateUserInput } from './types.js';
 import type { Logger } from '../shared/ports.js';
 import { noopLogger } from '../shared/logger.js';
@@ -167,7 +162,17 @@ export class IdentityServiceImpl implements IdentityService {
     }
     const imageAssetOrgId =
       patch.imageAssetId === undefined ? undefined : patch.imageAssetId === null ? null : orgId;
-    const profile = await this.repo.upsertProfile(userId, { ...patch, imageAssetOrgId });
+    const profile = await this.uow.run(async ({ identity, outbox }) => {
+      const stored = await identity.upsertProfile(userId, { ...patch, imageAssetOrgId });
+      await outbox.append([
+        identityEvents.profileUpdated.make({
+          orgId,
+          data: stored,
+          metadata: { actorId: orgUserId },
+        }),
+      ]);
+      return stored;
+    });
     this.logger.info('profile updated', { userId });
     if (patch.imageAssetId !== undefined) {
       await this.images.syncPublicImages(

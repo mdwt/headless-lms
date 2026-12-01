@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { NotificationChannel } from '../../shared/ports.js';
+import type { NewDomainEvent, NotificationChannel } from '../../shared/ports.js';
+import type { AutomationsRepository, AutomationsUnitOfWork } from '../ports.js';
 import type { Delivery, PushDevice, StoredNotification } from '../../types/index.js';
 import {
   CHANNEL_NOT_CONFIGURED,
@@ -56,6 +57,7 @@ function device(id: string): PushDevice {
 function build(options: {
   found?: { delivery: Delivery; notification: StoredNotification } | null;
   channel?: Partial<NotificationChannel> | null;
+  failAppend?: boolean;
 }) {
   const repo = {
     findDelivery: vi.fn(async () =>
@@ -75,12 +77,33 @@ function build(options: {
           ...options.channel,
         };
   const devices = { removeDead: vi.fn(async () => {}) };
+  const appended: NewDomainEvent[] = [];
+  const uow: AutomationsUnitOfWork = {
+    run: async (fn) => {
+      const pending: NewDomainEvent[] = [];
+      const result = await fn({
+        automations: repo as unknown as AutomationsRepository,
+        credentials: {} as never,
+        outbox: {
+          append: async (events) => {
+            if (options.failAppend) {
+              throw new Error('outbox failed');
+            }
+            pending.push(...events);
+          },
+        },
+      });
+      appended.push(...pending);
+      return result;
+    },
+  };
   const task = new NotificationDelivery({
     repo,
+    uow,
     channels: { get: (key) => (key === 'push' ? channel : undefined) },
     devices,
   });
-  return { repo, channel, devices, task };
+  return { repo, channel, devices, task, appended };
 }
 
 const D = { orgId: 'org_1', deliveryId: 'ndl_1' };
@@ -193,5 +216,39 @@ describe('NotificationDelivery', () => {
     });
     await task.runDelivery(D, false);
     expect(repo.markDeliveryFailed).toHaveBeenCalledWith('org_1', 'ndl_1', NOT_ACCEPTED);
+  });
+
+  it('emits automation.delivery.updated with each status it writes', async () => {
+    const sent = build({});
+    await sent.task.runDelivery(D, false);
+    const failed = build({ channel: null });
+    await failed.task.runDelivery(D, false);
+    const retried = build({
+      channel: {
+        deliver: vi.fn(async () => {
+          throw new Error('apns 503');
+        }),
+      },
+    });
+    await expect(retried.task.runDelivery(D, false)).rejects.toThrow('apns 503');
+    expect(
+      [...sent.appended, ...failed.appended, ...retried.appended].map((event) => [
+        event.type,
+        event.data,
+      ]),
+    ).toEqual([
+      ['automation.delivery.updated', { id: 'ndl_1', status: 'sent', lastError: null }],
+      [
+        'automation.delivery.updated',
+        { id: 'ndl_1', status: 'failed', lastError: CHANNEL_NOT_CONFIGURED },
+      ],
+      ['automation.delivery.updated', { id: 'ndl_1', status: 'pending', lastError: 'apns 503' }],
+    ]);
+  });
+
+  it('fails the status write when its event cannot be saved', async () => {
+    const { task, appended } = build({ failAppend: true });
+    await expect(task.runDelivery(D, false)).rejects.toThrow('outbox failed');
+    expect(appended).toEqual([]);
   });
 });

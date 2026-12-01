@@ -36,6 +36,11 @@ const container = {
       },
       findById: async () => ACME,
     } as unknown as ConstructorParameters<typeof OrgApps>[0]['repo'],
+    uow: {
+      run: async () => {
+        throw new Error('not used');
+      },
+    },
     reservedDomains: [],
   }),
   requestContext: { set: (fields: Record<string, unknown>) => logContext.push(fields) },

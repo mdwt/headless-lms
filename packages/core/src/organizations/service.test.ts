@@ -60,8 +60,10 @@ function store(
     defaultRoles?: readonly RoleDefinition[];
     logger?: Logger;
     platform?: PlatformAccount;
+    failAppendTypes?: readonly string[];
   } = {},
 ) {
+  const { failAppendTypes = [], ...serviceOpts } = opts;
   const orgs = new Map<string, Organization>();
   const orgUsers = new Map<string, OrgUser>();
   const people = new Map<string, Person>();
@@ -75,7 +77,6 @@ function store(
     ['cmy_1', 'community'],
   ]);
   const events: NewDomainEvent[] = [];
-  const blocked = new Set<string>();
   const holdsGrant = new Set<string>();
   let seq = 0;
   const next = (prefix: string) => `${prefix}_${++seq}`;
@@ -247,11 +248,6 @@ function store(
       const u = orgUsers.get(id);
       if (!u) {
         return null;
-      }
-      if (blocked.has(id)) {
-        throw new ConflictError(
-          'This person has written posts, comments or messages and cannot be deleted',
-        );
       }
       orgUsers.delete(id);
       for (let i = assignments.length - 1; i >= 0; i--) {
@@ -522,15 +518,39 @@ function store(
   const uow: OrganizationsUnitOfWork = {
     run: async (fn) => {
       tx.open = true;
+      const saved = {
+        orgs: new Map(orgs),
+        orgUsers: new Map(orgUsers),
+        invites: new Map(invites),
+        apps: new Map(apps),
+        assignments: [...assignments],
+      };
+      const pending: NewDomainEvent[] = [];
       try {
-        return await fn({
+        const result = await fn({
           organizations: repo,
           outbox: {
             append: async (e) => {
-              events.push(...e);
+              pending.push(...e);
+              if (e.some((event) => failAppendTypes.includes(event.type))) {
+                throw new Error('outbox failed');
+              }
             },
           },
         });
+        events.push(...pending);
+        return result;
+      } catch (err) {
+        const restore = <K, V>(target: Map<K, V>, from: Map<K, V>) => {
+          target.clear();
+          from.forEach((value, key) => target.set(key, value));
+        };
+        restore(orgs, saved.orgs);
+        restore(orgUsers, saved.orgUsers);
+        restore(invites, saved.invites);
+        restore(apps, saved.apps);
+        assignments.splice(0, assignments.length, ...saved.assignments);
+        throw err;
       } finally {
         tx.open = false;
       }
@@ -558,7 +578,7 @@ function store(
   };
   const service: OrganizationServiceImpl = new OrganizationServiceImpl({
     repo,
-    apps: new OrgApps({ repo, reservedDomains: ['https://admin.platform.test'] }),
+    apps: new OrgApps({ repo, uow, reservedDomains: ['https://admin.platform.test'] }),
     people: guardedPeople,
     content: () => ({
       contentTypeOf: async (_orgId, id) => content.get(id) ?? null,
@@ -572,7 +592,7 @@ function store(
     grants: () => ({ holdsAnyGrant: async (_o, id) => holdsGrant.has(id) }),
     mailer: { send },
     inviteUrls: { adminAppUrl: 'https://admin.test' },
-    ...opts,
+    ...serviceOpts,
   });
 
   async function person(
@@ -626,7 +646,6 @@ function store(
     accounts,
     send,
     apps,
-    blocked,
     holdsGrant,
     person,
     actor,
@@ -973,13 +992,39 @@ describe('removePerson', () => {
     await expect(w.service.removePerson(s.oliver.orgUser.id, emma)).resolves.toBeUndefined();
   });
 
-  it('leaves the membership and keys when the removal is refused', async () => {
-    w.blocked.add(s.oliver.orgUser.id);
-    await expect(
-      w.service.removePerson(s.oliver.orgUser.id, await w.actor(s.liam.orgUser.id)),
-    ).rejects.toBeInstanceOf(ConflictError);
-    expect(w.orgAdmin.removeMembership).not.toHaveBeenCalled();
-    expect(w.apiKeys.revokeAllFor).not.toHaveBeenCalled();
+  it('cancels their pending invite and emits organization.invite.canceled with the removal', async () => {
+    const liam = await w.actor(s.liam.orgUser.id);
+    await w.service.createInvite({ email: 'ivy@example.com' }, liam, s.liam.person.id);
+    const ivy = w.findByEmail('ivy@example.com');
+    w.events.length = 0;
+
+    await w.service.removePerson(ivy.id, liam);
+
+    expect([...w.invites.values()].map((invite) => invite.status)).toEqual(['canceled']);
+    expect(w.events.map((event) => event.type)).toEqual([
+      'organization.invite.canceled',
+      'organization.user.deleted',
+      'organization.student.deleted',
+    ]);
+    expect(w.events[0]).toMatchObject({
+      data: { email: 'ivy@example.com', status: 'canceled' },
+      metadata: { actorId: liam.id },
+    });
+  });
+
+  it('keeps the person and their invite when the removal event cannot be saved', async () => {
+    const t = await world({ failAppendTypes: ['organization.user.deleted'] });
+    const liam = await t.w.actor(t.liam.orgUser.id);
+    await t.w.service.createInvite({ email: 'ivy@example.com' }, liam, t.liam.person.id);
+    const ivy = t.w.findByEmail('ivy@example.com');
+    const before = t.w.events.length;
+
+    await expect(t.w.service.removePerson(ivy.id, liam)).rejects.toThrow('outbox failed');
+
+    expect(t.w.orgUsers.has(ivy.id)).toBe(true);
+    expect([...t.w.invites.values()].map((invite) => invite.status)).toEqual(['pending']);
+    expect(t.w.events).toHaveLength(before);
+    expect(t.w.orgAdmin.removeMembership).not.toHaveBeenCalled();
   });
 });
 
@@ -1047,6 +1092,48 @@ describe('transferOwnership', () => {
 });
 
 describe('invites', () => {
+  it('resends an invite with organization.invite.updated, naming the resender as inviter', async () => {
+    await w.service.createInvite(
+      { email: 'ivy@example.com' },
+      await w.actor(s.sarah.orgUser.id),
+      s.sarah.person.id,
+    );
+    const before = [...w.invites.values()][0]!;
+    w.events.length = 0;
+    const liam = await w.actor(s.liam.orgUser.id);
+
+    await w.service.resendInvite(w.findByEmail('ivy@example.com').id, liam, s.liam.person.id);
+
+    const after = [...w.invites.values()][0]!;
+    expect(after.tokenHash).not.toBe(before.tokenHash);
+    expect(w.events).toEqual([
+      expect.objectContaining({
+        type: 'organization.invite.updated',
+        data: expect.objectContaining({ id: before.id, invitedBy: s.liam.person.id }),
+        metadata: { actorId: liam.id },
+      }),
+    ]);
+  });
+
+  it('keeps the old link and sends nothing when the resend event cannot be saved', async () => {
+    const t = await world({ failAppendTypes: ['organization.invite.updated'] });
+    const sarah = await t.w.actor(t.sarah.orgUser.id);
+    await t.w.service.createInvite({ email: 'ivy@example.com' }, sarah, t.sarah.person.id);
+    const before = [...t.w.invites.values()][0]!;
+    t.w.send.mockClear();
+
+    await expect(
+      t.w.service.resendInvite(
+        t.w.findByEmail('ivy@example.com').id,
+        await t.w.actor(t.liam.orgUser.id),
+        t.liam.person.id,
+      ),
+    ).rejects.toThrow('outbox failed');
+
+    expect([...t.w.invites.values()][0]).toEqual(before);
+    expect(t.w.send).not.toHaveBeenCalled();
+  });
+
   it("links a Member invite to the domain the invite names, when it is one of the organization's apps", async () => {
     await w.service.createInvite(
       { email: 'ivy@example.com', domain: 'https://club.test' },
@@ -1863,6 +1950,32 @@ describe('platform', () => {
     expect(p.accounts.createAccount).toHaveBeenCalledTimes(1);
     expect(second.apiKey.name).toBe('Platform');
     expect(second.organization.metadata).toEqual({});
+  });
+
+  it('stores the metadata with organization.updated, and keeps none when that event cannot be saved', async () => {
+    const p = store({ platform: PLATFORM });
+    const { organization } = await p.service.createPlatformOrganization({
+      name: 'Yoga',
+      slug: 'yoga',
+      metadata: { plan: 'pro' },
+    });
+    expect(p.events.filter((event) => event.type === 'organization.updated')).toEqual([
+      expect.objectContaining({
+        orgId: organization.id,
+        data: expect.objectContaining({ id: organization.id, metadata: { plan: 'pro' } }),
+      }),
+    ]);
+
+    const failing = store({ platform: PLATFORM, failAppendTypes: ['organization.updated'] });
+    await expect(
+      failing.service.createPlatformOrganization({
+        name: 'Yoga',
+        slug: 'yoga',
+        metadata: { plan: 'pro' },
+      }),
+    ).rejects.toThrow('outbox failed');
+    expect([...failing.orgs.values()].map((org) => org.metadata)).toEqual([{}]);
+    expect(failing.apiKeys.create).not.toHaveBeenCalled();
   });
 
   it('creates another key only in an org the platform account belongs to', async () => {

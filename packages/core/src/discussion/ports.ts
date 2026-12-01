@@ -141,7 +141,7 @@ export interface DiscussionRepository {
       resolvedBy: string;
       resolution: CommentFlagResolution;
     },
-  ): Promise<void>;
+  ): Promise<number>;
   insertPost(orgId: string, post: Post): Promise<Post>;
   updatePost(orgId: string, id: string, patch: PostPatch): Promise<Post | null>;
   updatePostIf(orgId: string, id: string, guard: PostGuard, patch: PostPatch): Promise<Post | null>;
@@ -169,7 +169,7 @@ export interface DiscussionRepository {
     orgId: string,
     postId: string,
     resolved: { resolvedAt: Date; resolvedBy: string; resolution: PostFlagResolution },
-  ): Promise<void>;
+  ): Promise<number>;
   lockDirectPair(
     orgId: string,
     communityId: string,
@@ -509,11 +509,7 @@ export interface ChatService extends ChatLiveReads {
   send(chatId: string, input: SendMessageInput, actor: Actor): Promise<Message>;
   editMessage(messageId: string, body: string, actor: Actor): Promise<Message>;
   deleteMessage(messageId: string, actor: Actor): Promise<Message>;
-  setReaction(
-    messageId: string,
-    emoji: ReactionEmoji | null,
-    actor: Actor,
-  ): Promise<void>;
+  setReaction(messageId: string, emoji: ReactionEmoji | null, actor: Actor): Promise<void>;
   markRead(chatId: string, messageId: string, actor: Actor): Promise<void>;
   block(communityId: string, orgUserId: string, actor: Actor): Promise<void>;
   unblock(communityId: string, orgUserId: string, actor: Actor): Promise<void>;

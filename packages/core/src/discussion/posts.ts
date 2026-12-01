@@ -427,14 +427,32 @@ export class PostServiceImpl implements PostService {
         status: 'removed',
         removedBy: actor.id,
       });
-      if (post.orgUserId !== actor.id) {
-        await discussion.resolvePostFlags(orgId, postId, {
-          resolvedAt: new Date(),
-          resolvedBy: actor.id,
-          resolution: 'removed',
-        });
-      }
+      const resolvedAt = new Date();
+      const resolved =
+        post.orgUserId === actor.id
+          ? 0
+          : await discussion.resolvePostFlags(orgId, postId, {
+              resolvedAt,
+              resolvedBy: actor.id,
+              resolution: 'removed',
+            });
       await outbox.append([
+        ...(resolved > 0
+          ? [
+              discussionEvents.postFlagsResolved.make({
+                orgId,
+                data: {
+                  postId,
+                  spaceId: post.spaceId,
+                  communityId: post.communityId,
+                  resolution: 'removed',
+                  resolvedBy: actor.id,
+                  resolvedAt,
+                },
+                metadata: this.meta(actor),
+              }),
+            ]
+          : []),
         discussionEvents.postRemoved.make({
           orgId,
           data: next,
@@ -611,10 +629,30 @@ export class PostServiceImpl implements PostService {
     const orgId = actor.orgId;
     const { post } = await this.loadVisible(actor, postId);
     this.requireModerator(actor, post, 'resolve flags');
-    await this.repo.resolvePostFlags(orgId, postId, {
-      resolvedAt: new Date(),
-      resolvedBy: actor.id,
-      resolution,
+    const resolvedAt = new Date();
+    await this.uow.run(async ({ discussion, outbox }) => {
+      const resolved = await discussion.resolvePostFlags(orgId, postId, {
+        resolvedAt,
+        resolvedBy: actor.id,
+        resolution,
+      });
+      if (resolved === 0) {
+        return;
+      }
+      await outbox.append([
+        discussionEvents.postFlagsResolved.make({
+          orgId,
+          data: {
+            postId,
+            spaceId: post.spaceId,
+            communityId: post.communityId,
+            resolution,
+            resolvedBy: actor.id,
+            resolvedAt,
+          },
+          metadata: this.meta(actor),
+        }),
+      ]);
     });
     this.logger.info('post flags resolved', { orgId, postId, resolution, actorId: actor.id });
   }

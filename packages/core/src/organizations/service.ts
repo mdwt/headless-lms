@@ -95,7 +95,6 @@ const SYSTEM_ID = 'system';
 
 type NewOrganizationEvent = NewDomainEvent<OrganizationEvent>;
 
-
 export interface InviteUrls {
   adminAppUrl: string;
 }
@@ -1015,6 +1014,21 @@ export class OrganizationServiceImpl implements OrganizationService {
           this.assertHoldsOn(editor, this.itemPermissions(role, row.contentType), row.contentId);
         }
       }
+      if (person) {
+        const pending = await organizations.findPendingInvite(orgId, person.email);
+        const canceled = pending
+          ? await organizations.setInviteStatus(orgId, pending.id, 'canceled')
+          : null;
+        if (canceled) {
+          await scope.outbox.append([
+            organizationEvents.inviteCanceled.make({
+              orgId,
+              data: canceled,
+              metadata: { actorId: actor.id },
+            }),
+          ]);
+        }
+      }
       await this.deleteOrgUserIn(scope, orgId, orgUser, held, actor.id);
     });
     this.logger.info('person removed', { orgId, orgUserId, actorId: actor.id });
@@ -1218,16 +1232,26 @@ export class OrganizationServiceImpl implements OrganizationService {
     const inviteDomain = await this.inviteDomain(orgId, domain, role, true);
     const { token, tokenHash } = generateInviteToken();
     const expiresAt = new Date(Date.now() + INVITE_TTL_MS);
-    const refreshed = await this.repo.setInviteToken(
-      orgId,
-      invite.id,
-      tokenHash,
-      expiresAt,
-      inviterUserId,
-    );
-    if (!refreshed) {
-      throw new NotFoundError('Invite', invite.id);
-    }
+    const refreshed = await this.uow.run(async ({ organizations, outbox }) => {
+      const next = await organizations.setInviteToken(
+        orgId,
+        invite.id,
+        tokenHash,
+        expiresAt,
+        inviterUserId,
+      );
+      if (!next) {
+        throw new NotFoundError('Invite', invite.id);
+      }
+      await outbox.append([
+        organizationEvents.inviteUpdated.make({
+          orgId,
+          data: next,
+          metadata: { actorId: actor.id },
+        }),
+      ]);
+      return next;
+    });
     await this.sendInviteEmail(refreshed, orgUserId, token, role, inviteDomain);
     this.logger.info('invite resent', {
       orgId,
@@ -1524,7 +1548,13 @@ export class OrganizationServiceImpl implements OrganizationService {
     if (!found) {
       throw new NotFoundError('Organization', created.id);
     }
-    const org = await this.repo.setMetadata(found.id, input.metadata ?? {});
+    const org = await this.uow.run(async ({ organizations, outbox }) => {
+      const stored = await organizations.setMetadata(found.id, input.metadata ?? {});
+      await outbox.append([
+        organizationEvents.organizationUpdated.make({ orgId: stored.id, data: stored }),
+      ]);
+      return stored;
+    });
     const apiKey = await this.platformKey(org, ownerExternalId, 'Platform');
     this.logger.info('platform organization created', { orgId: org.id, slug: org.slug });
     return { organization: platformDetails(org), apiKey };
@@ -1634,17 +1664,6 @@ export class OrganizationServiceImpl implements OrganizationService {
       ]);
     }
     steps.push(['profile photo', () => this.images.syncPublicImages(orgId, orgUserId, [])]);
-    if (person) {
-      steps.push([
-        'pending invite',
-        async () => {
-          const pending = await this.repo.findPendingInvite(orgId, person.email);
-          if (pending) {
-            await this.repo.setInviteStatus(orgId, pending.id, 'canceled');
-          }
-        },
-      ]);
-    }
     for (const [step, run] of steps) {
       for (let attempt = 1; attempt <= 3; attempt++) {
         try {

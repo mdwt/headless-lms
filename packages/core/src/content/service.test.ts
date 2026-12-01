@@ -2419,6 +2419,79 @@ describe('event assets', () => {
     expect(repo.renameEventAsset).toHaveBeenCalledWith('o1', 'evn_1', 'a1', 'Slides');
     expect(repo.removeEventAsset).toHaveBeenCalledWith('o1', 'evn_1', 'a1');
   });
+
+  it('emits the event file events with the ordered list, like a download', async () => {
+    const repo = makeRepo();
+    vi.mocked(repo.findEventById).mockResolvedValue(makeEvent());
+    const list = [makeEventAsset()];
+    vi.mocked(repo.listEventAssets).mockResolvedValue(list);
+    vi.mocked(repo.addEventAsset).mockResolvedValue(list);
+    vi.mocked(repo.renameEventAsset).mockResolvedValue(list);
+    vi.mocked(repo.reorderEventAssets).mockResolvedValue(list);
+    vi.mocked(repo.removeEventAsset).mockResolvedValue([]);
+    const { svc, appended } = build(
+      repo,
+      library(() => true, 'evn_1'),
+    );
+
+    await svc.addEventAsset('evn_1', { assetId: 'a1' }, tom);
+    await svc.renameEventAsset('evn_1', 'a1', 'Slides', tom);
+    await svc.reorderEventAssets('evn_1', ['a1'], tom);
+    await svc.removeEventAsset('evn_1', 'a1', tom);
+
+    expect(appended.map((event) => [event.type, event.data, event.metadata])).toEqual([
+      ['content.event.asset.added', { eventId: 'evn_1', assets: list }, { actorId: 'ou_tom' }],
+      ['content.event.asset.renamed', { eventId: 'evn_1', assets: list }, { actorId: 'ou_tom' }],
+      ['content.event.assets.reordered', { eventId: 'evn_1', assets: list }, { actorId: 'ou_tom' }],
+      ['content.event.asset.removed', { eventId: 'evn_1', assets: [] }, { actorId: 'ou_tom' }],
+    ]);
+  });
+
+  it('writes the event files in the unit of work and fails with its event', async () => {
+    const repo = makeRepo();
+    const tx = makeRepo();
+    vi.mocked(repo.findEventById).mockResolvedValue(makeEvent());
+    vi.mocked(tx.listEventAssets).mockResolvedValue([makeEventAsset()]);
+    vi.mocked(tx.addEventAsset).mockResolvedValue([makeEventAsset()]);
+    vi.mocked(tx.renameEventAsset).mockResolvedValue([makeEventAsset()]);
+    vi.mocked(tx.reorderEventAssets).mockResolvedValue([makeEventAsset()]);
+    vi.mocked(tx.removeEventAsset).mockResolvedValue([]);
+    const svc = new ContentService({
+      repo,
+      uow: {
+        run: (fn) =>
+          fn({
+            content: tx,
+            outbox: {
+              append: async () => {
+                throw new Error('outbox failed');
+              },
+            },
+          }),
+      },
+      libraryAssets: library(() => true, 'evn_1'),
+      files,
+      scheduler: fakeScheduler(),
+      postTopics: () => fakePostTopics(),
+    });
+
+    await expect(svc.addEventAsset('evn_1', { assetId: 'a1' }, tom)).rejects.toThrow(
+      'outbox failed',
+    );
+    await expect(svc.renameEventAsset('evn_1', 'a1', 'Slides', tom)).rejects.toThrow(
+      'outbox failed',
+    );
+    await expect(svc.reorderEventAssets('evn_1', ['a1'], tom)).rejects.toThrow('outbox failed');
+    await expect(svc.removeEventAsset('evn_1', 'a1', tom)).rejects.toThrow('outbox failed');
+    expect(tx.addEventAsset).toHaveBeenCalled();
+    expect(tx.renameEventAsset).toHaveBeenCalled();
+    expect(tx.reorderEventAssets).toHaveBeenCalled();
+    expect(tx.removeEventAsset).toHaveBeenCalled();
+    expect(repo.addEventAsset).not.toHaveBeenCalled();
+    expect(repo.renameEventAsset).not.toHaveBeenCalled();
+    expect(repo.reorderEventAssets).not.toHaveBeenCalled();
+    expect(repo.removeEventAsset).not.toHaveBeenCalled();
+  });
 });
 
 describe('reads for other contexts', () => {

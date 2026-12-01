@@ -35,18 +35,19 @@ export function organizationsOn(
   const unused = () => {
     throw new Error("not used");
   };
+  const uow = new DrizzleUnitOfWork(db, (tx) => ({
+    organizations: new DrizzleOrganizationsRepository(tx),
+    outbox: new DrizzleOutboxAppender(tx),
+  }));
   return new OrganizationServiceImpl({
     repo,
-    apps: new OrgApps({ repo, reservedDomains: [] }),
+    apps: new OrgApps({ repo, uow, reservedDomains: [] }),
     people: identity,
     content: () => ({
       contentTypeOf: (orgId, contentId) => content.contentTypeOf(orgId, contentId),
     }),
     images: { syncPublicImages: async () => {} },
-    uow: new DrizzleUnitOfWork(db, (tx) => ({
-      organizations: new DrizzleOrganizationsRepository(tx),
-      outbox: new DrizzleOutboxAppender(tx),
-    })),
+    uow,
     orgAdmin: unused,
     sessions: unused,
     grants: () => ({ holdsAnyGrant: async () => false }),

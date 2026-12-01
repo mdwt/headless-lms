@@ -1,11 +1,13 @@
 import { z } from 'zod';
 import {
   chatSchema,
+  commentFlagResolutionSchema,
   commentFlagSchema,
   commentSchema,
   idSchema,
   messageFlagSchema,
   messageSchema,
+  postFlagResolutionSchema,
   postFlagSchema,
   postSchema,
   reactionEmojiSchema,
@@ -149,6 +151,29 @@ const digestDueSchema = z
   .strict();
 const publicMessageFlag = messageFlagSchema.omit({ reason: true }).strip();
 
+const postFlagsResolvedSchema = z
+  .object({
+    postId: idSchema,
+    spaceId: idSchema,
+    communityId: idSchema,
+    resolution: postFlagResolutionSchema,
+    resolvedBy: idSchema,
+    resolvedAt: z.coerce.date(),
+  })
+  .strict();
+
+const commentFlagsResolvedSchema = z
+  .object({
+    commentId: idSchema,
+    activityId: idSchema.nullable(),
+    postId: idSchema.nullable(),
+    communityId: idSchema.nullable(),
+    resolution: commentFlagResolutionSchema,
+    resolvedBy: idSchema,
+    resolvedAt: z.coerce.date(),
+  })
+  .strict();
+
 export const discussionEvents = {
   commentCreated: defineEvent({
     type: 'discussion.comment.created',
@@ -291,6 +316,18 @@ export const discussionEvents = {
     data: messageFlagSchema,
     publicData: publicMessageFlag,
   }),
+  postFlagsResolved: defineEvent({
+    type: 'discussion.post.flags.resolved',
+    version: 1,
+    data: postFlagsResolvedSchema,
+    publicData: postFlagsResolvedSchema,
+  }),
+  commentFlagsResolved: defineEvent({
+    type: 'discussion.comment.flags.resolved',
+    version: 1,
+    data: commentFlagsResolvedSchema,
+    publicData: commentFlagsResolvedSchema,
+  }),
   digestDue: defineEvent({
     type: 'discussion.digest.due',
     version: 2,
@@ -299,6 +336,8 @@ export const discussionEvents = {
   }),
 };
 
+export type PostFlagsResolved = EventOf<typeof discussionEvents.postFlagsResolved>;
+export type CommentFlagsResolved = EventOf<typeof discussionEvents.commentFlagsResolved>;
 export type CommentCreated = EventOf<typeof discussionEvents.commentCreated>;
 export type CommentPublished = EventOf<typeof discussionEvents.commentPublished>;
 export type CommentUpdated = EventOf<typeof discussionEvents.commentUpdated>;

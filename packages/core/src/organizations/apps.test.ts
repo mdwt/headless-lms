@@ -8,6 +8,7 @@ import {
   NotFoundError,
 } from '../shared/errors.js';
 import type { App, Permission } from '../types/index.js';
+import type { OrganizationsRepository, OrganizationsUnitOfWork } from './ports.js';
 
 const ACME = 'org_acme';
 const GLOBEX = 'org_globex';
@@ -67,8 +68,9 @@ function actor(orgId: string, held: Permission[]): Actor {
 const admin = actor(ACME, ['organizations:read', 'organizations:write']);
 const reader = actor(ACME, ['organizations:read']);
 
-function store(opts: Partial<OrgAppsParams> = {}) {
+function store(opts: Partial<OrgAppsParams> = {}, failAppend = false) {
   const apps = new Map<string, App>();
+  const events: { type: string; data: unknown; metadata?: unknown }[] = [];
   const save = (app: App): App => {
     apps.set(app.id, app);
     return app;
@@ -98,12 +100,38 @@ function store(opts: Partial<OrgAppsParams> = {}) {
       return app;
     },
   };
+  const uow: OrganizationsUnitOfWork = {
+    run: async (fn) => {
+      const snapshot = new Map(apps);
+      const pending: typeof events = [];
+      try {
+        const result = await fn({
+          organizations: repo as unknown as OrganizationsRepository,
+          outbox: {
+            append: async (batch) => {
+              if (failAppend) {
+                throw new Error('outbox failed');
+              }
+              pending.push(...(batch as unknown as typeof events));
+            },
+          },
+        });
+        events.push(...pending);
+        return result;
+      } catch (err) {
+        apps.clear();
+        snapshot.forEach((app, id) => apps.set(id, app));
+        throw err;
+      }
+    },
+  };
   const service = new OrgApps({
     repo,
+    uow,
     reservedDomains: ['https://admin.platform.test', 'https://api.platform.test'],
     ...opts,
   });
-  return { apps, repo, service };
+  return { apps, repo, service, events };
 }
 
 let w: ReturnType<typeof store>;
@@ -137,6 +165,52 @@ describe('managing apps', () => {
     await expect(w.service.delete(created.id, reader)).rejects.toBeInstanceOf(ForbiddenError);
     await w.service.delete(created.id, admin);
     expect(await w.repo.listApps(ACME)).toEqual([LEARN]);
+  });
+
+  it('emits organization.app.created, updated and deleted with the app', async () => {
+    const created = await w.service.create(
+      {
+        name: 'Circle',
+        slug: 'circle',
+        domain: 'https://circle.test',
+        courses: true,
+        community: false,
+      },
+      actor(GLOBEX, ['organizations:write']),
+    );
+    const changed = await w.service.update(
+      created.id,
+      { name: 'Ring' },
+      actor(GLOBEX, ['organizations:write']),
+    );
+    await w.service.delete(created.id, actor(GLOBEX, ['organizations:write']));
+    expect(w.events.map((event) => [event.type, event.data])).toEqual([
+      ['organization.app.created', created],
+      ['organization.app.updated', changed],
+      ['organization.app.deleted', changed],
+    ]);
+    expect(
+      w.events.every((event) => (event.metadata as { actorId: string }).actorId === 'ou_1'),
+    ).toBe(true);
+  });
+
+  it('rolls each app write back when its event cannot be saved', async () => {
+    const failing = store({}, true);
+    await failing.repo.createApp(LEARN);
+    const input = {
+      name: 'Circle',
+      slug: 'circle',
+      domain: 'https://circle.test',
+      courses: false,
+      community: true,
+    };
+    await expect(failing.service.create(input, admin)).rejects.toThrow('outbox failed');
+    await expect(failing.service.update(LEARN.id, { name: 'Renamed' }, admin)).rejects.toThrow(
+      'outbox failed',
+    );
+    await expect(failing.service.delete(LEARN.id, admin)).rejects.toThrow('outbox failed');
+    expect(await failing.repo.listApps(ACME)).toEqual([LEARN]);
+    expect(failing.events).toEqual([]);
   });
 
   it("refuses the installation's own addresses as a domain", async () => {

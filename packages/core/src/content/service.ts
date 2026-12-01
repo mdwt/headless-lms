@@ -1057,7 +1057,16 @@ export class ContentService
       () => this.eventAssetIds(orgId, eventId),
       'An event',
     );
-    await this.uow.run(({ content }) => content.addEventAsset(orgId, eventId, input));
+    await this.uow.run(async ({ content, outbox }) => {
+      const assets = await content.addEventAsset(orgId, eventId, input);
+      await outbox.append([
+        contentEvents.eventAssetAdded.make({
+          orgId,
+          data: { eventId, assets },
+          metadata: actorMetadata(actor),
+        }),
+      ]);
+    });
     this.logger.info('event asset added', {
       orgId,
       eventId,
@@ -1069,7 +1078,16 @@ export class ContentService
   async removeEventAsset(eventId: string, assetId: string, actor: Actor): Promise<void> {
     this.require(actor, 'events:write', eventId);
     const orgId = actor.orgId;
-    await this.uow.run(({ content }) => content.removeEventAsset(orgId, eventId, assetId));
+    await this.uow.run(async ({ content, outbox }) => {
+      const assets = await content.removeEventAsset(orgId, eventId, assetId);
+      await outbox.append([
+        contentEvents.eventAssetRemoved.make({
+          orgId,
+          data: { eventId, assets },
+          metadata: actorMetadata(actor),
+        }),
+      ]);
+    });
     this.logger.info('event asset removed', { orgId, eventId, assetId, actorId: actor.id });
   }
 
@@ -1081,16 +1099,23 @@ export class ContentService
   ): Promise<void> {
     this.require(actor, 'events:write', eventId);
     const orgId = actor.orgId;
-    await this.uow.run(({ content }) =>
-      content.renameEventAsset(orgId, eventId, assetId, displayName),
-    );
+    await this.uow.run(async ({ content, outbox }) => {
+      const assets = await content.renameEventAsset(orgId, eventId, assetId, displayName);
+      await outbox.append([
+        contentEvents.eventAssetRenamed.make({
+          orgId,
+          data: { eventId, assets },
+          metadata: actorMetadata(actor),
+        }),
+      ]);
+    });
     this.logger.info('event asset renamed', { orgId, eventId, assetId, actorId: actor.id });
   }
 
   async reorderEventAssets(eventId: string, assetIds: string[], actor: Actor): Promise<void> {
     this.require(actor, 'events:write', eventId);
     const orgId = actor.orgId;
-    await this.uow.run(async ({ content }) => {
+    await this.uow.run(async ({ content, outbox }) => {
       const current = await content.listEventAssets(orgId, eventId);
       if (
         !sameIdSet(
@@ -1105,7 +1130,14 @@ export class ContentService
         });
         throw new ConflictError("Ordered asset ids does not match the event's current assets");
       }
-      return content.reorderEventAssets(orgId, eventId, assetIds);
+      const assets = await content.reorderEventAssets(orgId, eventId, assetIds);
+      await outbox.append([
+        contentEvents.eventAssetsReordered.make({
+          orgId,
+          data: { eventId, assets },
+          metadata: actorMetadata(actor),
+        }),
+      ]);
     });
     this.logger.debug('event assets reordered', { orgId, eventId });
   }

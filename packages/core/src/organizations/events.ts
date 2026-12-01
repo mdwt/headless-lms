@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  appSchema,
   contentTypeSchema,
   inviteSchema,
   levelSchema,
@@ -126,6 +127,12 @@ export const organizationEvents = {
     data: inviteSchema,
     publicData: publicInvite,
   }),
+  inviteUpdated: defineEvent({
+    type: 'organization.invite.updated',
+    version: 1,
+    data: inviteSchema,
+    publicData: publicInvite,
+  }),
   inviteCanceled: defineEvent({
     type: 'organization.invite.canceled',
     version: 2,
@@ -179,6 +186,24 @@ export const organizationEvents = {
     data: ownershipTransferred,
     publicData: ownershipTransferred,
   }),
+  appCreated: defineEvent({
+    type: 'organization.app.created',
+    version: 1,
+    data: appSchema,
+    publicData: appSchema,
+  }),
+  appUpdated: defineEvent({
+    type: 'organization.app.updated',
+    version: 1,
+    data: appSchema,
+    publicData: appSchema,
+  }),
+  appDeleted: defineEvent({
+    type: 'organization.app.deleted',
+    version: 1,
+    data: appSchema,
+    publicData: appSchema,
+  }),
   studentLinked: defineEvent({
     type: 'organization.student.linked',
     version: 2,
@@ -195,6 +220,7 @@ export type OrgUserDeleted = EventOf<typeof organizationEvents.orgUserDeleted>;
 export type OrgUserUpdated = EventOf<typeof organizationEvents.orgUserUpdated>;
 export type InviteCreated = EventOf<typeof organizationEvents.inviteCreated>;
 export type InviteAccepted = EventOf<typeof organizationEvents.inviteAccepted>;
+export type InviteUpdated = EventOf<typeof organizationEvents.inviteUpdated>;
 export type InviteCanceled = EventOf<typeof organizationEvents.inviteCanceled>;
 export type StudentCreated = EventOf<typeof organizationEvents.studentCreated>;
 export type StudentDeleted = EventOf<typeof organizationEvents.studentDeleted>;
@@ -205,4 +231,7 @@ export type RoleDeleted = EventOf<typeof organizationEvents.roleDeleted>;
 export type RoleAssigned = EventOf<typeof organizationEvents.roleAssigned>;
 export type RoleUnassigned = EventOf<typeof organizationEvents.roleUnassigned>;
 export type OwnershipTransferred = EventOf<typeof organizationEvents.ownershipTransferred>;
+export type AppCreated = EventOf<typeof organizationEvents.appCreated>;
+export type AppUpdated = EventOf<typeof organizationEvents.appUpdated>;
+export type AppDeleted = EventOf<typeof organizationEvents.appDeleted>;
 export type OrganizationEvent = EventOfValues<typeof organizationEvents>;

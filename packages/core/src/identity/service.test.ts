@@ -65,19 +65,30 @@ function fakeRepo(over?: Partial<IdentityRepository>): IdentityRepository {
 
 const fileUrls = createFileUrls((key) => `https://cdn.test/${key}`);
 
-function build(repo = fakeRepo(), reader: MemberImageReader = { ownsImage: async () => true }) {
+function build(
+  repo = fakeRepo(),
+  reader: MemberImageReader = { ownsImage: async () => true },
+  tx: { repo?: IdentityRepository; failAppend?: boolean } = {},
+) {
   const images = { ...reader, syncPublicImages: vi.fn(async () => {}) };
   const appended: NewDomainEvent[] = [];
   const uow: IdentityUnitOfWork = {
-    run: (fn) =>
-      fn({
-        identity: repo,
+    run: async (fn) => {
+      const pending: NewDomainEvent[] = [];
+      const result = await fn({
+        identity: tx.repo ?? repo,
         outbox: {
           append: async (events) => {
-            appended.push(...events);
+            if (tx.failAppend) {
+              throw new Error('outbox failed');
+            }
+            pending.push(...events);
           },
         },
-      }),
+      });
+      appended.push(...pending);
+      return result;
+    },
   };
   const mailer = { send: vi.fn() } as unknown as Mailer;
   const sessions = { confirmEmail: vi.fn(async () => {}) };
@@ -276,6 +287,44 @@ describe('updateProfile', () => {
       imageAssetId: null,
       imageAssetOrgId: null,
     });
+  });
+});
+
+describe('updateProfile events', () => {
+  it('stores the profile in the unit of work and emits identity.profile.updated', async () => {
+    const repo = fakeRepo({ findUserById: vi.fn().mockResolvedValue(PROVISIONED) });
+    const scoped = fakeRepo();
+    const { service, appended } = build(repo, undefined, { repo: scoped });
+
+    await service.updateProfile({ headline: 'Hi' }, memberOf('usr_invited', 'ou_1', 'org-1'));
+
+    expect(repo.upsertProfile).not.toHaveBeenCalled();
+    expect(scoped.upsertProfile).toHaveBeenCalledWith('usr_invited', { headline: 'Hi' });
+    expect(appended).toEqual([
+      expect.objectContaining({
+        type: 'identity.profile.updated',
+        orgId: 'org-1',
+        data: expect.objectContaining({ userId: 'usr_invited', headline: 'Hi' }),
+        metadata: { actorId: 'ou_1' },
+      }),
+    ]);
+  });
+
+  it('fails the change and publishes no photo when the event cannot be saved', async () => {
+    const repo = fakeRepo({ findUserById: vi.fn().mockResolvedValue(PROVISIONED) });
+    const scoped = fakeRepo();
+    const { service, appended, images } = build(repo, undefined, {
+      repo: scoped,
+      failAppend: true,
+    });
+
+    await expect(
+      service.updateProfile({ imageAssetId: 'ast_1' }, memberOf('usr_invited', 'ou_1', 'org-1')),
+    ).rejects.toThrow('outbox failed');
+
+    expect(repo.upsertProfile).not.toHaveBeenCalled();
+    expect(appended).toEqual([]);
+    expect(images.syncPublicImages).not.toHaveBeenCalled();
   });
 });
 

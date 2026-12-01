@@ -457,6 +457,7 @@ export async function buildContainer(
   const platform = config.platform ? platformKeyCheck(config.platform) : null;
   const apps = new OrgApps({
     repo: organizationsRepo,
+    uow: organizationsUow,
     reservedDomains: installationOrigins(config),
     logger: logger.child({ name: 'apps' }),
   });
@@ -577,6 +578,7 @@ export async function buildContainer(
   const identityLogger = logger.child({ name: 'identity' });
   const notificationSettings = new NotificationSettingsServiceImpl({
     repo: identityRepo,
+    uow: identityUoW,
     categories: {
       communityList: async (orgId, communityId) =>
         (await notificationCategories.community.get(communityId, organizations.systemActor(orgId)))
@@ -593,6 +595,7 @@ export async function buildContainer(
   });
   const devices = new DevicesServiceImpl({
     repo: identityRepo,
+    uow: identityUoW,
     push: pushConfig,
     logger: identityLogger,
   });
@@ -673,8 +676,16 @@ export async function buildContainer(
   });
 
   const automationsRepo = new DrizzleAutomationsRepository(db, automationsLogger);
+  // Automations: run writes + outbox append in one tx; the engine drives
+  // execution (register below), integrations supplies the loaded
+  // integrations' actions for `available`.
+  const automationsUow = new DrizzleUnitOfWork(db, (tx) => ({
+    automations: new DrizzleAutomationsRepository(tx, automationsLogger),
+    credentials: new DrizzleCredentialStore(tx, config.credentialStoreKey, automationsLogger),
+    outbox: new DrizzleOutboxAppender(tx, automationsLogger),
+  }));
   const notificationList = new NotificationsServiceImpl({
-    repo: automationsRepo,
+    uow: automationsUow,
     logger: automationsLogger,
   });
   const categoryLists = createNotificationCategoryLists(
@@ -788,14 +799,6 @@ export async function buildContainer(
     logger: integrationsLogger,
   });
 
-  // Automations: run writes + outbox append in one tx; the engine drives
-  // execution (register below), integrations supplies the loaded
-  // integrations' actions for `available`.
-  const automationsUow = new DrizzleUnitOfWork(db, (tx) => ({
-    automations: new DrizzleAutomationsRepository(tx, automationsLogger),
-    credentials: new DrizzleCredentialStore(tx, config.credentialStoreKey, automationsLogger),
-    outbox: new DrizzleOutboxAppender(tx, automationsLogger),
-  }));
   // Emails triggered by row-shaped events resolve their recipient and content
   // details at send time — the event carries ids only.
   const notificationTexts = new DrizzleNotificationTexts(db, orgRoleSet(options?.roles));
@@ -832,6 +835,7 @@ export async function buildContainer(
     settings: notificationSettings,
     devices,
     repo: automationsRepo,
+    uow: automationsUow,
     engine: automationEngine,
     debounce: new SchedulerChatDebounce(automationEngine),
     logger: automationsLogger,
@@ -856,6 +860,7 @@ export async function buildContainer(
   automationEngine.registerDeliveries(
     new NotificationDelivery({
       repo: automationsRepo,
+      uow: automationsUow,
       channels: notificationRegistries.channels,
       devices,
       logger: automationsLogger,

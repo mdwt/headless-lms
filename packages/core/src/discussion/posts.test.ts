@@ -200,6 +200,7 @@ function harness(options?: {
   >;
   scheduler?: Partial<Pick<Scheduler, 'at' | 'cancel'>>;
   bodies?: BodyParser;
+  failAppendTypes?: readonly string[];
 }) {
   const rows: Post[] = [];
   const closed = new Set<string>();
@@ -304,13 +305,16 @@ function harness(options?: {
       return flag ? { ...flag } : null;
     },
     async resolvePostFlags(orgId, postId, resolved) {
+      let count = 0;
       for (const flag of flags) {
         if (flag.orgId === orgId && flag.postId === postId && !flag.resolvedAt) {
           flag.resolvedAt = resolved.resolvedAt;
           flag.resolvedBy = resolved.resolvedBy;
           flag.resolution = resolved.resolution;
+          count += 1;
         }
       }
+      return count;
     },
   } satisfies Partial<DiscussionRepository>;
 
@@ -367,15 +371,29 @@ function harness(options?: {
   const uow: DiscussionUnitOfWork = {
     run: async (fn) => {
       tx.open = true;
+      const saved = {
+        rows: rows.map((row) => ({ ...row })),
+        flags: flags.map((flag) => ({ ...flag })),
+      };
+      const pending: NewDomainEvent[][] = [];
       try {
-        return await fn({
+        const result = await fn({
           discussion,
           outbox: {
             async append(events: NewDomainEvent[]) {
-              calls.push(events);
+              if (events.some((event) => options?.failAppendTypes?.includes(event.type))) {
+                throw new Error('outbox failed');
+              }
+              pending.push(events);
             },
           },
         });
+        calls.push(...pending);
+        return result;
+      } catch (err) {
+        rows.splice(0, rows.length, ...saved.rows);
+        flags.splice(0, flags.length, ...saved.flags);
+        throw err;
       } finally {
         tx.open = false;
       }
@@ -601,6 +619,55 @@ describe('posts', () => {
     expect(flags[0]).toMatchObject({ resolution: 'removed', resolvedBy: moderator.id });
   });
 
+  it('emits discussion.post.flags.resolved when flags are dismissed or the post is removed', async () => {
+    const { svc, calls } = harness();
+    const created = await svc.create(draftInput(), member);
+    await svc.flag(created.id, 'spam', other);
+    await svc.resolveFlags(created.id, 'dismissed', moderator);
+    await svc.resolveFlags(created.id, 'dismissed', moderator);
+    const second = await svc.create(draftInput(), member);
+    await svc.flag(second.id, 'spam', other);
+    await svc.remove(second.id, moderator);
+    const resolved = calls
+      .flat()
+      .filter((event) => event.type === 'discussion.post.flags.resolved');
+    expect(resolved.map((event) => event.data)).toEqual([
+      {
+        postId: created.id,
+        spaceId: created.spaceId,
+        communityId: created.communityId,
+        resolution: 'dismissed',
+        resolvedBy: moderator.id,
+        resolvedAt: expect.any(Date),
+      },
+      {
+        postId: second.id,
+        spaceId: second.spaceId,
+        communityId: second.communityId,
+        resolution: 'removed',
+        resolvedBy: moderator.id,
+        resolvedAt: expect.any(Date),
+      },
+    ]);
+  });
+
+  it('leaves the flags open and the post up when the resolution event cannot be saved', async () => {
+    const { svc, flags, calls } = harness({
+      failAppendTypes: ['discussion.post.flags.resolved'],
+    });
+    const created = await svc.create(draftInput(), member);
+    await svc.flag(created.id, 'spam', other);
+    await expect(svc.resolveFlags(created.id, 'dismissed', moderator)).rejects.toThrow(
+      'outbox failed',
+    );
+    await expect(svc.remove(created.id, moderator)).rejects.toThrow('outbox failed');
+    expect(flags[0]).toMatchObject({ resolvedAt: null, resolution: null });
+    expect((await svc.find(created.orgId, created.id))?.status).toBe('published');
+    expect(calls.flat().some((event) => event.type === 'discussion.post.flags.resolved')).toBe(
+      false,
+    );
+  });
+
   it('refuses to remove a draft or a scheduled post', async () => {
     const { svc, calls } = harness();
     const draft = await svc.create(draftInput({ mode: 'draft' }), member);
@@ -670,7 +737,7 @@ describe('posts', () => {
     await expect(readPost(svc, draft.id, member)).resolves.toMatchObject({ title: 'Draft' });
   });
 
-  it('flags a visible post once and lets a moderator resolve the flag without an event', async () => {
+  it('flags a visible post once and lets a moderator resolve the flag', async () => {
     const { svc, calls, flags } = harness();
     const created = await svc.create(draftInput(), member);
     const flagged = await svc.flag(created.id, 'spam', other);
@@ -685,7 +752,12 @@ describe('posts', () => {
       ForbiddenError,
     );
     await svc.resolveFlags(created.id, 'dismissed', moderator);
-    expect(calls).toHaveLength(before);
+    expect(
+      calls
+        .slice(before)
+        .flat()
+        .map((event) => event.type),
+    ).toEqual(['discussion.post.flags.resolved']);
     expect(flags.find((flag) => flag.id === flagged.id)?.resolution).toBe('dismissed');
   });
 

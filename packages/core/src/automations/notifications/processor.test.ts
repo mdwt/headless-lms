@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { NotFoundError } from '../../shared/errors.js';
-import type { DomainEvent } from '../../shared/ports.js';
+import type { DomainEvent, NewDomainEvent } from '../../shared/ports.js';
 import type {
   NotificationCategory,
   Reason,
@@ -8,7 +8,13 @@ import type {
   StoredSetting,
 } from '../../types/index.js';
 import { emptyCommunityMail } from '../community-mail.js';
-import type { NewDelivery, NewNotification, NotificationReads } from '../ports.js';
+import type {
+  AutomationsRepository,
+  AutomationsUnitOfWork,
+  NewDelivery,
+  NewNotification,
+  NotificationReads,
+} from '../ports.js';
 import { DEFAULT_COMMUNITY_CATEGORIES, DEFAULT_ORG_CATEGORIES } from './defaults.js';
 import { NotificationProcessor } from './processor.js';
 import { NOTIFICATION_TYPES } from './types.js';
@@ -149,10 +155,41 @@ type Options = {
   muted?: string[];
   deletedCommunities?: string[];
   categoryError?: Error;
+  failAppend?: boolean;
 };
 
 function build(options: Options = {}) {
   const repo = memoryRepo();
+  const appended: NewDomainEvent[] = [];
+  const uow: AutomationsUnitOfWork = {
+    run: async (fn) => {
+      const saved = {
+        notifications: [...repo.notifications],
+        deliveries: repo.deliveries.map((delivery) => ({ ...delivery })),
+      };
+      const pending: NewDomainEvent[] = [];
+      try {
+        const result = await fn({
+          automations: repo as unknown as AutomationsRepository,
+          credentials: {} as never,
+          outbox: {
+            append: async (events) => {
+              if (options.failAppend) {
+                throw new Error('outbox failed');
+              }
+              pending.push(...events);
+            },
+          },
+        });
+        appended.push(...pending);
+        return result;
+      } catch (err) {
+        repo.notifications.splice(0, repo.notifications.length, ...saved.notifications);
+        repo.deliveries.splice(0, repo.deliveries.length, ...saved.deliveries);
+        throw err;
+      }
+    },
+  };
   const configured = options.configured ?? ['inApp', 'email', 'push'];
   const reads: NotificationReads = {
     ...emptyCommunityMail,
@@ -218,11 +255,23 @@ function build(options: Options = {}) {
     settings: { getMany },
     devices: { withActiveDevices },
     repo,
+    uow,
     engine: { deliver },
     debounce,
     now: () => NOW,
   });
-  return { processor, repo, reads, listFor, getMany, withActiveDevices, deliver, debounce, rule };
+  return {
+    processor,
+    repo,
+    reads,
+    listFor,
+    getMany,
+    withActiveDevices,
+    deliver,
+    debounce,
+    rule,
+    appended,
+  };
 }
 
 function stored(repo: ReturnType<typeof memoryRepo>, userId: string) {
@@ -278,6 +327,34 @@ describe('NotificationProcessor', () => {
     expect(repo.insertNotifications).toHaveBeenCalledTimes(1);
     expect(deliver).toHaveBeenCalledTimes(2);
     expect(deliver.mock.calls.map(([d]) => d.orgId)).toEqual(['org_1', 'org_1']);
+  });
+
+  it('files the notifications and their deliveries with automation.notifications.filed in one unit of work', async () => {
+    const { processor, repo, appended } = build({
+      devices: ['usr_sarah'],
+      lists: [mentionList([who('ou_sarah', 'mentioned')])],
+    });
+    await processor.process(EVENT);
+    expect(appended).toEqual([
+      expect.objectContaining({
+        type: 'automation.notifications.filed',
+        orgId: 'org_1',
+        data: { sourceEventId: 'evt_1', notificationIds: repo.notifications.map((row) => row.id) },
+      }),
+    ]);
+  });
+
+  it('stores no notification and dispatches no delivery when the filing event cannot be saved', async () => {
+    const { processor, repo, deliver, appended } = build({
+      devices: ['usr_sarah'],
+      failAppend: true,
+      lists: [mentionList([who('ou_sarah', 'mentioned')])],
+    });
+    await expect(processor.process(EVENT)).rejects.toThrow('outbox failed');
+    expect(repo.notifications).toEqual([]);
+    expect(repo.deliveries).toEqual([]);
+    expect(deliver).not.toHaveBeenCalled();
+    expect(appended).toEqual([]);
   });
 
   it('falls through to the next matching category when every channel of the first is off', async () => {

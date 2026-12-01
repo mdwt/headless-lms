@@ -95,7 +95,7 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
       resolvedBy: string;
       resolution: CommentFlagResolution;
     },
-  ): Promise<void> {
+  ): Promise<number> {
     return commentQueries.resolveCommentFlags(this.db, orgId, commentId, resolved);
   }
 
@@ -170,7 +170,7 @@ export class DrizzleDiscussionRepository implements DiscussionRepository {
     orgId: string,
     postId: string,
     resolved: { resolvedAt: Date; resolvedBy: string; resolution: PostFlagResolution },
-  ): Promise<void> {
+  ): Promise<number> {
     return postQueries.resolvePostFlags(this.db, orgId, postId, resolved);
   }
 

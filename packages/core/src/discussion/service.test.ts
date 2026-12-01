@@ -167,13 +167,16 @@ export function fakeRepo() {
       return found ? { ...found } : null;
     },
     async resolveCommentFlags(orgId, commentId, resolved) {
+      let count = 0;
       for (const f of flags) {
         if (f.orgId === orgId && f.commentId === commentId && !f.resolvedAt) {
           f.resolvedAt = resolved.resolvedAt;
           f.resolvedBy = resolved.resolvedBy;
           f.resolution = resolved.resolution;
+          count += 1;
         }
       }
+      return count;
     },
   } satisfies Partial<DiscussionRepository>;
   const orgUsers = {
@@ -272,6 +275,7 @@ export function makeService(fake = fakeRepo(), gate = fakeAccess(), options: Har
         run: async (fn) => {
           tx.open = true;
           const snapshot = fake.comments.map((comment) => ({ ...comment }));
+          const flagSnapshot = fake.flags.map((flag) => ({ ...flag }));
           const pending: NewDiscussionEvent[] = [];
           try {
             const result = await fn({
@@ -293,6 +297,7 @@ export function makeService(fake = fakeRepo(), gate = fakeAccess(), options: Har
             return result;
           } catch (err) {
             fake.comments.splice(0, fake.comments.length, ...snapshot);
+            fake.flags.splice(0, fake.flags.length, ...flagSnapshot);
             throw err;
           } finally {
             tx.open = false;
@@ -818,6 +823,64 @@ describe('flags', () => {
     await service.flag(commentId, 'spam', other);
     await service.remove(commentId, staff);
     expect(flags[0]).toMatchObject({ resolution: 'removed', resolvedBy: staff.id });
+  });
+
+  it('emits discussion.comment.flags.resolved when flags are dismissed or the comment is removed', async () => {
+    const dismissed = await openCourse({ transactional: true });
+    const first = await say(dismissed.service, 'a1');
+    await dismissed.service.flag(first, 'spam', other);
+    await dismissed.service.resolveFlags(first, 'dismissed', staff);
+    await dismissed.service.resolveFlags(first, 'dismissed', staff);
+    const removed = await openCourse({ transactional: true });
+    const second = await say(removed.service, 'a1');
+    await removed.service.flag(second, 'spam', other);
+    await removed.service.remove(second, staff);
+    const resolved = [...dismissed.appended, ...removed.appended].filter(
+      (event) => event.type === 'discussion.comment.flags.resolved',
+    );
+    expect(resolved.map((event) => [event.data, event.metadata])).toEqual([
+      [
+        {
+          commentId: first,
+          activityId: 'a1',
+          postId: null,
+          communityId: null,
+          resolution: 'dismissed',
+          resolvedBy: staff.id,
+          resolvedAt: expect.any(Date),
+        },
+        { actorId: staff.id },
+      ],
+      [
+        {
+          commentId: second,
+          activityId: 'a1',
+          postId: null,
+          communityId: null,
+          resolution: 'removed',
+          resolvedBy: staff.id,
+          resolvedAt: expect.any(Date),
+        },
+        { actorId: staff.id },
+      ],
+    ]);
+  });
+
+  it('leaves the flags open when the resolution event cannot be saved', async () => {
+    const { service, flags, appended } = await openCourse({
+      transactional: true,
+      failAppendTypes: ['discussion.comment.flags.resolved'],
+    });
+    const commentId = await say(service, 'a1');
+    await service.flag(commentId, 'spam', other);
+    await expect(service.resolveFlags(commentId, 'dismissed', staff)).rejects.toThrow(
+      'outbox failed',
+    );
+    await expect(service.remove(commentId, staff)).rejects.toThrow('outbox failed');
+    expect(flags[0]).toMatchObject({ resolvedAt: null, resolution: null });
+    expect(appended.some((event) => event.type === 'discussion.comment.flags.resolved')).toBe(
+      false,
+    );
   });
 
   it('leaves open flags open when the author removes their own comment', async () => {

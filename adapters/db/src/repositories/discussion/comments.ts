@@ -188,8 +188,8 @@ export async function resolveCommentFlags(
     resolvedBy: string;
     resolution: CommentFlagResolution;
   },
-): Promise<void> {
-  await db
+): Promise<number> {
+  const rows = await db
     .update(commentFlags)
     .set({
       resolvedAt: resolved.resolvedAt,
@@ -202,5 +202,7 @@ export async function resolveCommentFlags(
         eq(commentFlags.commentId, commentId),
         isNull(commentFlags.resolvedAt),
       ),
-    );
+    )
+    .returning({ id: commentFlags.id });
+  return rows.length;
 }
