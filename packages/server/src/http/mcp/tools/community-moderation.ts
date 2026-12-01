@@ -1,10 +1,10 @@
 import {
-  CommunityChatParam,
+  ChatIdParam,
   CommunityCommentParam,
   CommunityIdParam,
-  CommunityMessageParam,
   CommunityPostParam,
   CommunitySpaceParam,
+  MessageIdParam,
   ResolveMessageFlags,
   ResolvePostFlags,
 } from '../../schemas/index.js';
@@ -34,18 +34,6 @@ export const communityModerationTools: Tool[] = [
     input: CommunityIdParam,
     call: ({ communityId }, { container, caller }) =>
       container.posts.communityModerationQueue(communityId, caller.actor),
-  }),
-  defineTool({
-    name: 'get_message_moderation_queue',
-    title: 'Get message moderation queue',
-    description:
-      "The messages in a community's chats with open flags, with the flags and the chat each is in. Holds at most the 100 oldest open flags.",
-    kind: 'read',
-    idempotent: true,
-    openWorld: false,
-    input: CommunityIdParam,
-    call: ({ communityId }, { container, caller }) =>
-      container.chats.messageQueue(communityId, caller.actor),
   }),
   defineTool({
     name: 'approve_post',
@@ -129,35 +117,39 @@ export const communityModerationTools: Tool[] = [
   defineTool({
     name: 'dismiss_message_flags',
     title: 'Dismiss message flags',
-    description: 'Close every open flag on a chat message and leave it up.',
+    description:
+      "Resolve every open flag on a chat message as dismissed and leave the message up. Needs communities:moderate on the message's community. Returns nothing.",
     kind: 'write',
     idempotent: true,
     openWorld: false,
-    input: ResolveMessageFlags.extend(CommunityMessageParam.shape),
-    call: ({ communityId, messageId, resolution }, { container, caller }) =>
-      container.chats.resolveMessageFlags(messageId, resolution, communityId, caller.actor),
+    input: ResolveMessageFlags.extend(MessageIdParam.shape),
+    call: ({ messageId, resolution }, { container, caller }) =>
+      container.chats.resolveMessageFlags(messageId, resolution, caller.actor),
   }),
   defineTool({
     name: 'lock_chat',
     title: 'Lock chat',
     description:
-      'Stop everyone sending or editing messages in a chat until it is unlocked. Its open message flags are resolved as locked.',
+      "Stop everyone sending or editing messages in a chat until it is unlocked. The open flags on its messages are resolved as locked. Locking a locked chat changes nothing. Needs communities:moderate on the chat's community. Returns nothing.",
     kind: 'destructive',
     idempotent: true,
     openWorld: false,
-    input: CommunityChatParam,
-    call: ({ communityId, chatId }, { container, caller }) =>
-      container.chats.lock(chatId, communityId, caller.actor),
+    input: ChatIdParam,
+    call: async ({ chatId }, { container, caller }) => {
+      await container.chats.lock(chatId, caller.actor);
+    },
   }),
   defineTool({
     name: 'unlock_chat',
     title: 'Unlock chat',
-    description: 'Let the participants of a locked chat send messages again.',
+    description:
+      "Let the participants of a locked chat send and edit messages again. Flags resolved by the lock stay resolved. Needs communities:moderate on the chat's community. Returns nothing.",
     kind: 'write',
     idempotent: true,
     openWorld: false,
-    input: CommunityChatParam,
-    call: ({ communityId, chatId }, { container, caller }) =>
-      container.chats.unlock(chatId, communityId, caller.actor),
+    input: ChatIdParam,
+    call: async ({ chatId }, { container, caller }) => {
+      await container.chats.unlock(chatId, caller.actor);
+    },
   }),
 ];

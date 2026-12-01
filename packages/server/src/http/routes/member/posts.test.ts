@@ -6,7 +6,6 @@ import { registerAuth } from '../../plugins/auth.js';
 import { errorHandler } from '../../plugins/error-handler.js';
 import { memberCommentsRoutes } from './comments.js';
 import { memberPostRoutes } from './posts.js';
-import { memberChatRoutes } from './chats.js';
 import { mcpEndpoints } from '../../../app/mcp-endpoints.js';
 import { ConflictError, UnavailableError } from '@headless-lms/core/shared/errors';
 import { actorWith } from '@headless-lms/core/organizations';
@@ -91,7 +90,6 @@ const container = {
     restore: record('restoreComment', COMMENT_VIEW),
     approve: record('approveComment', COMMENT),
   },
-  chats: { messageQueue: record('messageQueue', { entries: [] }) },
   posts: {
     spaceFeed: record('spaceFeed', { rows: [], total: 0, page: 1, pageSize: 5 }),
     moderationQueue: record('moderationQueue', {
@@ -126,7 +124,6 @@ beforeAll(async () => {
   registerAuth(app, container);
   await memberCommentsRoutes(app, container);
   await memberPostRoutes(app, container);
-  await memberChatRoutes(app, container);
   await app.ready();
 });
 

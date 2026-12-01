@@ -63,16 +63,11 @@ export type {
   StartDirectInput,
   StartGroupInput,
   SendMessageInput,
-  ChatListItem,
-  ChatListQuery,
-  ChatInboxRow,
   ChatLiveReads,
   ChatMemberState,
   ChatMemberStates,
   ChatUnread,
-  LiveChat,
   ReactionChange,
-  MessageQueue,
   ChatService,
   DigestScheduleReader,
   DigestService,
@@ -98,4 +93,11 @@ export type {
   ReactionEmoji,
 } from './types.js';
 export type { DiscussionEvent } from './events.js';
-export type { ChatLiveEvent, ChatUnreadSummary, LiveMessage } from '../types/index.js';
+export type { ChatLiveEvent, ChatUnreadSummary } from '../types/index.js';
+export { chatsQueryAccess, chatsQueryScope } from './queries/chats.js';
+export type {
+  ChatsPage,
+  ChatsQueries,
+  ChatsQueryScope,
+  PermissionReach,
+} from './queries/chats.js';

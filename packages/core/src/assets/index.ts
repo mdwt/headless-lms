@@ -24,6 +24,8 @@ export type {
 } from './ports.js';
 export { createFileUrls, publicImageKey, publicImagePrefix } from './file-urls.js';
 export type { FileUrls } from './file-urls.js';
+export { createFileLinks } from './file-links.js';
+export type { FileLinks } from './file-links.js';
 export type { AssetCreated, AssetDeleted, AssetEvent, AssetReady } from './events.js';
 export type {
   Asset,

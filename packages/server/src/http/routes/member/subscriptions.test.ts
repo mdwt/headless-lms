@@ -7,7 +7,7 @@ import type { Container } from '../../../app/container.js';
 import { registerAuth } from '../../plugins/auth.js';
 import { errorHandler } from '../../plugins/error-handler.js';
 import { mcpEndpoints } from '../../../app/mcp-endpoints.js';
-import { memberChatRoutes } from './chats.js';
+import { chatRoutes } from '../chats.js';
 import { memberCommunityRoutes } from './community.js';
 import { memberPostRoutes } from './posts.js';
 import { resolvedCaller } from '../../test-caller.js';
@@ -48,6 +48,7 @@ const container = {
   identity: {
     getUserByExternalId: async () => USER,
   },
+  queries: { chats: {} },
   subscriptions: {
     setPost: record('setPost'),
     setSpace: record('setSpace'),
@@ -65,7 +66,7 @@ beforeAll(async () => {
   registerAuth(app, container);
   await memberPostRoutes(app, container);
   await memberCommunityRoutes(app, container);
-  await memberChatRoutes(app, container);
+  await chatRoutes(app, container);
   await app.ready();
 });
 
@@ -106,17 +107,14 @@ describe('member subscription routes', () => {
     });
     const chat = await app.inject({
       method: 'PUT',
-      url: '/api/member/chats/cht_1/subscription',
+      url: '/api/chats/cht_1/subscription',
       payload: { state: 'none' },
     });
     expect([space.statusCode, chat.statusCode]).toEqual([204, 204]);
     expect(last('setSpace')).toEqual(['spc_1', { state: 'muted' }, ACTOR]);
     expect(last('setChat')).toEqual(['cht_1', { state: 'none' }, ACTOR]);
     const before = calls.length;
-    for (const url of [
-      '/api/member/spaces/spc_1/subscription',
-      '/api/member/chats/cht_1/subscription',
-    ]) {
+    for (const url of ['/api/member/spaces/spc_1/subscription', '/api/chats/cht_1/subscription']) {
       const res = await app.inject({ method: 'PUT', url, payload: { state: 'following' } });
       expect(res.statusCode).toBe(400);
     }
@@ -147,6 +145,7 @@ describe('member subscription routes', () => {
       ['DELETE', '/api/member/posts/pst_1/follow'],
       ['POST', '/api/member/chats/cht_1/mute'],
       ['POST', '/api/member/chats/cht_1/unmute'],
+      ['PUT', '/api/member/chats/cht_1/subscription'],
     ] as const) {
       expect((await app.inject({ method, url })).statusCode).toBe(404);
     }

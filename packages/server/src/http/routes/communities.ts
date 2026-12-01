@@ -12,7 +12,6 @@ import {
   CommunitiesQuery,
   CreateCommunity,
   CreateSpace,
-  MessageQueue,
   NotificationCategoryList,
   OrderedIds,
   PatchCommunitySettings,
@@ -243,23 +242,6 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
     handler: async (req) => {
       const actor = await resolveActor(container, req);
       return container.reporting.admin.communityAnalytics(req.params.communityId, actor);
-    },
-  });
-
-  r.route({
-    method: 'GET',
-    url: '/api/communities/:communityId/message-queue',
-    schema: {
-      operationId: 'getCommunityMessageQueue',
-      tags,
-      summary: 'Open message flags in a community',
-      description: `Requires \`communities:moderate\`. The messages in the community's chats with open flags, with the flags and the chat each is in. Holds at most the 100 oldest open flags; working the queue brings in the next ones.`,
-      params: CommunityIdParam,
-      response: { 200: MessageQueue, ...refusals(403, 404) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return container.chats.messageQueue(req.params.communityId, actor);
     },
   });
 

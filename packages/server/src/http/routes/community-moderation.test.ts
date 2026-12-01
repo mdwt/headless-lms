@@ -102,7 +102,6 @@ const container = {
     resolveFlags: record('resolvePostFlags', () => undefined),
   },
   discussion: { resolveReports: record('resolveReports', () => undefined) },
-  chats: { resolveMessageFlags: record('resolveMessageFlags', () => undefined) },
 } as unknown as Container;
 
 let app: FastifyInstance;
@@ -228,15 +227,9 @@ describe('community moderation routes', () => {
       url: '/api/communities/cmy_1/comments/cmt_1/flags/resolve',
       payload: { resolution: 'dismissed' },
     });
-    const message = await app.inject({
-      method: 'POST',
-      url: '/api/communities/cmy_1/messages/msg_1/flags/resolve',
-      payload: { resolution: 'dismissed' },
-    });
-    expect([post.statusCode, comment.statusCode, message.statusCode]).toEqual([204, 204, 204]);
+    expect([post.statusCode, comment.statusCode]).toEqual([204, 204]);
     expect(last('resolvePostFlags')).toEqual(['pst_1', 'dismissed', 'cmy_1', EMMA]);
     expect(last('resolveReports')).toEqual(['cmt_1', { communityId: 'cmy_1' }, EMMA]);
-    expect(last('resolveMessageFlags')).toEqual(['msg_1', 'dismissed', 'cmy_1', EMMA]);
   });
 
   it('accepts only a dismissal when resolving post flags', async () => {

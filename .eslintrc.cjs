@@ -109,8 +109,6 @@ const KNOWN_VIOLATIONS = {
         "DiscussionRepository.listPublishedPosts",
         "DiscussionRepository.listPostsByAuthor",
         "DiscussionRepository.listBookmarkedPosts",
-        "DiscussionRepository.listChatsForUser",
-        "DiscussionRepository.listMessages",
         "EntitlementsRepository.list",
         "EntitlementsRepository.listSpaceMembers",
       ],

@@ -3,11 +3,12 @@ import type { DomainEvent, EventBus, EventDefinition, JsonValue, PubSub } from '
 import { createCapturingLogger } from '../shared/logger.js';
 import type { Actor } from '../shared/actor.js';
 import { actorWith } from '../organizations/index.js';
-import type { Chat, ChatLiveEvent, LiveMessage } from '../types/index.js';
+import type { Chat, ChatDetail, ChatLiveEvent, MessageDetail } from '../types/index.js';
 import type { CommentAuthor } from './model.js';
 import { discussionEvents } from './events.js';
 import { CHAT_CHANNEL, ChatHub, ChatLiveForwarder, type ChatChange } from './live.js';
 import type { ChatLiveReads, ChatMemberStates } from './ports.js';
+import { chatsQueryScope } from './queries/chats.js';
 
 const ORG = 'org_1';
 const COMMUNITY = 'cmy_1';
@@ -83,6 +84,7 @@ function world() {
   const chats = new Map<string, { chat: Chat; active: Set<string> }>();
   const messages = new Map<string, StoredMessage>();
   const reactions = new Map<string, Record<string, number>>();
+  const own = new Map<string, string>();
   const unread = new Map<string, number>();
   const counts = { participants: 0, chats: 0, messages: 0, states: 0 };
   const control: { fail: boolean; gate: Promise<void> | null } = { fail: false, gate: null };
@@ -103,50 +105,56 @@ function world() {
       await guard();
       return [...(chatOf(chatId)?.active ?? [])].sort();
     },
-    async messageViews(_orgId, ids) {
+    async messageFor(messageId, viewer): Promise<MessageDetail | null> {
       counts.messages += 1;
       await guard();
-      return ids.flatMap((id): LiveMessage[] => {
-        const stored = messages.get(id);
-        if (!stored) {
-          return [];
-        }
-        const deleted = stored.deletedAt !== null;
-        return [
-          {
-            orgId: ORG,
-            id,
-            communityId: chatOf(stored.chatId)!.chat.communityId,
-            chatId: stored.chatId,
-            orgUserId: stored.orgUserId,
-            body: deleted ? '' : stored.body,
-            replyToId: null,
-            clientId: null,
-            editedAt: null,
-            deletedAt: stored.deletedAt,
-            createdAt: AT,
-            updatedAt: AT,
-            sender: profile(stored.orgUserId),
-            attachments: [],
-            reactions: reactions.get(id) ?? {},
-            mentions: [],
-          },
-        ];
-      });
+      const stored = messages.get(messageId);
+      const entry = stored && chatOf(stored.chatId);
+      if (!stored || !entry || !entry.active.has(viewer.viewerId)) {
+        return null;
+      }
+      const deleted = stored.deletedAt !== null;
+      return {
+        id: messageId,
+        communityId: entry.chat.communityId,
+        chatId: stored.chatId,
+        orgUserId: stored.orgUserId,
+        body: deleted ? '' : stored.body,
+        replyToId: null,
+        clientId: null,
+        editedAt: null,
+        deletedAt: stored.deletedAt,
+        createdAt: AT,
+        updatedAt: AT,
+        sender: profile(stored.orgUserId),
+        attachments: [],
+        reactions: reactions.get(messageId) ?? {},
+        viewerReaction: own.get(`${viewer.viewerId}:${messageId}`) ?? null,
+        mentions: [],
+      };
     },
     async messageReactions(_orgId, messageId) {
       await guard();
       return reactions.get(messageId) ?? {};
     },
-    async liveChat(_orgId, chatId) {
+    async chatFor(chatId, viewer): Promise<ChatDetail | null> {
       counts.chats += 1;
       await guard();
       const entry = chatOf(chatId);
-      if (!entry) {
+      if (!entry || !entry.active.has(viewer.viewerId)) {
         return null;
       }
-      const participantIds = [...entry.active].sort();
-      return { chat: { ...entry.chat }, participantIds, participants: participantIds.map(profile) };
+      const { orgId: _orgId, ...chat } = entry.chat;
+      return {
+        ...chat,
+        participants: [...entry.active].sort().map(profile),
+        request:
+          chat.kind === 'direct' && chat.status === 'pending' && chat.createdBy !== viewer.viewerId,
+        lastReadMessageId: null,
+        unread: unread.get(`${viewer.viewerId}:${chatId}`) ?? 0,
+        subscription: null,
+        lastMessage: null,
+      };
     },
     async memberStates(_orgId, communityId, orgUserIds): Promise<ChatMemberStates[]> {
       counts.states += 1;
@@ -186,6 +194,7 @@ function world() {
     control,
     messages,
     reactions,
+    own,
     unread,
     addChat(
       id: string,
@@ -328,11 +337,15 @@ describe('ChatHub', () => {
     );
     await until(() => of(s, 'unread').length === 2);
     expect(of(s, 'chat.updated')).toEqual([
-      expect.objectContaining({
+      {
+        type: 'chat.updated',
         chatId: 'cht_3',
-        chat: expect.objectContaining({ status: 'pending' }),
-      }),
+        chat: await w.reads.chatFor('cht_3', chatsQueryScope(sarah)),
+      },
     ]);
+    expect(of(s, 'chat.updated')[0]).toMatchObject({
+      chat: { status: 'pending', request: true, unread: 1 },
+    });
     expect(of(s, 'chat.state')).toEqual([
       {
         type: 'chat.state',
@@ -705,16 +718,31 @@ describe('ChatHub', () => {
     await hub.close();
   });
 
-  it('pushes no viewer reaction, no deleted body and no other member’s state', async () => {
+  it('pushes each viewer the message as they read it, no deleted body and no other member’s state', async () => {
     const { w, bus, hub, open, change } = setup();
     await hub.start();
     w.addChat('cht_1', [sarah.id, james.id]);
     w.message('msg_8', 'cht_1', james.id, 'Secret');
+    w.reactions.set('msg_8', { '👍': 1 });
+    w.own.set(`${sarah.id}:msg_8`, '👍');
     const s = open(sarah);
     const j = open(james);
     await until(() => of(s, 'unread').length === 1 && of(j, 'unread').length === 1);
     bus.deliver(change({ event: SENT, chatId: 'cht_1', messageId: 'msg_8' }));
-    await until(() => of(s, 'message.created').length === 1);
+    await until(
+      () => of(s, 'message.created').length === 1 && of(j, 'message.created').length === 1,
+    );
+    expect(of(s, 'message.created')[0]).toEqual({
+      type: 'message.created',
+      chatId: 'cht_1',
+      message: await w.reads.messageFor('msg_8', chatsQueryScope(sarah)),
+    });
+    expect(of(s, 'message.created')[0]).toMatchObject({
+      message: { reactions: { '👍': 1 }, viewerReaction: '👍' },
+    });
+    expect(of(j, 'message.created')[0]).toMatchObject({
+      message: { reactions: { '👍': 1 }, viewerReaction: null },
+    });
     w.messages.get('msg_8')!.deletedAt = AT;
     bus.deliver(change({ event: DELETED, chatId: 'cht_1', messageId: 'msg_8' }));
     await until(() => of(s, 'message.deleted').length === 1);
@@ -727,11 +755,6 @@ describe('ChatHub', () => {
       of(j, 'chat.state').some((event) => event.type === 'chat.state' && event.unread === 7),
     );
     await settle();
-    for (const event of [...s.events, ...j.events]) {
-      if (event.type === 'message.created' || event.type === 'message.updated') {
-        expect(event.message).not.toHaveProperty('viewerReaction');
-      }
-    }
     expect(JSON.stringify(of(s, 'message.deleted'))).not.toContain('Secret');
     expect(
       of(s, 'chat.state').some((event) => event.type === 'chat.state' && event.unread === 7),
