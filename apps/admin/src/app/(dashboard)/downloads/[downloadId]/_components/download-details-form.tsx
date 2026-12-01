@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -69,7 +69,8 @@ export function DownloadDetailsForm({ download }: { download: Download }) {
         }
         toast.success("Changes saved");
         router.refresh();
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't Save", { description: UNREACHABLE });
       }
     });
@@ -155,6 +156,7 @@ function ThumbnailField({
       toast.success("Thumbnail updated");
       router.refresh();
     } catch (e) {
+      unstable_rethrow(e);
       toast.error("Couldn't update thumbnail", {
         description: e instanceof ApiError ? e.message : (e as Error).message,
       });

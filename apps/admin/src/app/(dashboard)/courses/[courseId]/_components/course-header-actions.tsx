@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -44,7 +44,8 @@ export function CourseHeaderActions({
           return;
         }
         toast.success(next === "published" ? "Course published" : "Moved to draft");
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't update status", { description: UNREACHABLE });
         router.refresh();
       }
@@ -61,7 +62,8 @@ export function CourseHeaderActions({
         }
         toast.success("Course duplicated");
         router.push(`/courses/${copy.id}/content`);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't duplicate course", { description: UNREACHABLE });
       }
     });
@@ -77,7 +79,8 @@ export function CourseHeaderActions({
         }
         toast.success("Course deleted");
         router.push("/courses");
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't delete course", { description: UNREACHABLE });
       }
     });

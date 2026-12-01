@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useEffect, useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -88,7 +89,8 @@ export function BundleFormDialog({
         }
         toast.success(isEdit ? "Changes saved" : "Bundle created");
         onOpenChange(false);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error(isEdit ? "Couldn't save" : "Couldn't create bundle", {
           description: UNREACHABLE,
         });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import {
   Controller,
   useForm,
@@ -75,7 +75,8 @@ function useSave(eventId: string, success: string) {
         }
         toast.success(success);
         router.refresh();
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't save", { description: UNREACHABLE });
       }
     });
@@ -210,6 +211,7 @@ function CoverField({
       toast.success("Cover updated");
       router.refresh();
     } catch (e) {
+      unstable_rethrow(e);
       toast.error("Couldn't update cover", {
         description: e instanceof ApiError ? e.message : (e as Error).message,
       });

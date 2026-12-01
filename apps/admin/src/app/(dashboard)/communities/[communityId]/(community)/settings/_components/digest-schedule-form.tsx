@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useEffect, useMemo, useTransition } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -111,7 +112,8 @@ export function DigestScheduleForm({
         }
         reset(valuesOf(saved));
         toast.success(saved ? "Digest schedule saved" : "Digest turned off");
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't save the digest schedule", { description: UNREACHABLE });
       }
     });

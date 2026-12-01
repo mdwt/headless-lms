@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -61,7 +61,8 @@ export function CommunityFormDialog({
         toast.success("Community created");
         onOpenChange(false);
         router.push(`/communities/${community.id}/spaces`);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't create community", { description: UNREACHABLE });
       }
     });

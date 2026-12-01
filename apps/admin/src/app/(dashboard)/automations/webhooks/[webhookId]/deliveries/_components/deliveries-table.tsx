@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useMemo, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { DataTable } from "@/components/data-table/data-table";
@@ -41,7 +41,8 @@ function DeliveriesTableInner({
           }
           toast.success("Delivery resent");
           router.refresh();
-        } catch {
+        } catch (e) {
+          unstable_rethrow(e);
           toast.error("Couldn't resend", { description: UNREACHABLE });
         }
       });

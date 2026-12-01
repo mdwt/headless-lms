@@ -9,6 +9,7 @@
  * The grid is the same `AssetCard`, in select mode.
  */
 
+import { unstable_rethrow } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Loader2, Search } from "lucide-react";
 
@@ -101,7 +102,8 @@ export function AssetPickerDialog({
         }
         setResult({ key: requestKey, rows: res.rows, total: res.total, error: null });
       })
-      .catch(() => {
+      .catch((e: unknown) => {
+        unstable_rethrow(e);
         if (cancelled) return;
         setResult({ key: requestKey, rows: [], total: 0, error: UNREACHABLE });
       });

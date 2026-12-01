@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useEffect, useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -65,7 +66,8 @@ export function SetRoleDialog({
           description: `${person.name} is now ${next?.name ?? "updated"}`,
         });
         onOpenChange(false);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't change org role", { description: UNREACHABLE });
       }
     });

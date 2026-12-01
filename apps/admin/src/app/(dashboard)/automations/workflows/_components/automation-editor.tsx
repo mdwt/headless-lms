@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState, useTransition } from "react";
 import Link from "@/components/ui/link";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { ArrowLeft, History, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -188,7 +188,8 @@ export function AutomationEditor({
           toast.success("Workflow created");
           router.replace(`/automations/workflows/${created.id}`);
         }
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't save workflow", { description: UNREACHABLE });
       }
     });
@@ -205,7 +206,8 @@ export function AutomationEditor({
         }
         toast.success("Workflow deleted");
         router.push("/automations/workflows");
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't delete workflow", { description: UNREACHABLE });
       }
     });

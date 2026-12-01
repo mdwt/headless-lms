@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
 import Link from "@/components/ui/link";
 import { useSortable } from "@dnd-kit/sortable";
@@ -55,7 +56,8 @@ export function ItemRow({
           return;
         }
         toast.success(next ? "Activity published" : "Moved to draft");
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Something went wrong", { description: UNREACHABLE });
       }
     });
@@ -71,7 +73,8 @@ export function ItemRow({
         }
         toast.success("Activity deleted");
         setConfirmOpen(false);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Something went wrong", { description: UNREACHABLE });
       }
     });

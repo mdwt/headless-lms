@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -28,7 +28,8 @@ export function WebhookHeaderActions({ webhook }: { webhook: Webhook }) {
         }
         toast.success(enabled ? "Webhook enabled" : "Webhook disabled");
         router.refresh();
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't update webhook", { description: UNREACHABLE });
       }
     });
@@ -44,7 +45,8 @@ export function WebhookHeaderActions({ webhook }: { webhook: Webhook }) {
         }
         toast.success("Webhook deleted");
         router.push("/automations/webhooks");
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't delete webhook", { description: UNREACHABLE });
       }
     });

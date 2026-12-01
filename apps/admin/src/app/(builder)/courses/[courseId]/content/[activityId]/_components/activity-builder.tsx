@@ -11,7 +11,7 @@ import {
 } from "react";
 import dynamic from "next/dynamic";
 import Link from "@/components/ui/link";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -248,7 +248,8 @@ export function ActivityBuilder({
       toast.success("Saved");
       router.refresh();
       return true;
-    } catch {
+    } catch (e) {
+      unstable_rethrow(e);
       toast.error("Couldn't save activity", { description: UNREACHABLE });
       return false;
     } finally {
@@ -299,7 +300,8 @@ export function ActivityBuilder({
       }
       toast.success("Activity deleted");
       router.push(base);
-    } catch {
+    } catch (e) {
+      unstable_rethrow(e);
       toast.error("Couldn't delete activity", { description: UNREACHABLE });
       setDeleting(false);
     }

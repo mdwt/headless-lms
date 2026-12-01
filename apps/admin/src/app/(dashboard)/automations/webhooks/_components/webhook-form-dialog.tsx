@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -59,7 +59,8 @@ export function WebhookFormDialog({
         toast.success("Webhook created");
         onOpenChange(false);
         router.push(`/automations/webhooks/${webhook.id}`);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't create webhook", { description: UNREACHABLE });
       }
     });

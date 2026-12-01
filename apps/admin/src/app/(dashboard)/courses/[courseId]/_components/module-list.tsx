@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import {
   DndContext,
   KeyboardSensor,
@@ -107,7 +107,8 @@ function SortableModule({
           router.refresh();
           return;
         }
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Something went wrong", { description: UNREACHABLE });
         router.refresh(); // reconcile local order with the server
       }
@@ -130,7 +131,8 @@ function SortableModule({
           return;
         }
         toast.success("Module renamed");
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Something went wrong", { description: UNREACHABLE });
         setTitleDraft(module.title);
       }
@@ -289,7 +291,8 @@ function SortableModule({
                   }
                   toast.success("Module deleted");
                   setConfirmOpen(false);
-                } catch {
+                } catch (e) {
+                  unstable_rethrow(e);
                   toast.error("Something went wrong", { description: UNREACHABLE });
                 }
               });
@@ -323,7 +326,8 @@ export function ModuleComposer({ courseId }: { courseId: string }) {
         toast.success("Module added");
         setTitle("");
         setOpen(false);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Something went wrong", { description: UNREACHABLE });
       }
     });
@@ -414,7 +418,8 @@ export function ModuleList({
           router.refresh();
           return;
         }
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Something went wrong", { description: UNREACHABLE });
         router.refresh(); // reconcile local order with the server
       }

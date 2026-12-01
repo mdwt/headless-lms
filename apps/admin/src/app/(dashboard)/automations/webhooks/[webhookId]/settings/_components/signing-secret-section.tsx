@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Copy, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
@@ -40,7 +41,8 @@ export function SigningSecretSection({ webhookId }: { webhookId: string }) {
           return;
         }
         setVisible(true);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't reveal the secret", { description: UNREACHABLE });
       }
     });
@@ -57,6 +59,7 @@ export function SigningSecretSection({ webhookId }: { webhookId: string }) {
         await navigator.clipboard.writeText(revealed);
         toast.success("Signing secret copied");
       } catch (err) {
+        unstable_rethrow(err);
         toast.error("Couldn't copy the secret", { description: (err as Error).message });
       }
     });
@@ -74,7 +77,8 @@ export function SigningSecretSection({ webhookId }: { webhookId: string }) {
         setVisible(true);
         setConfirmingRotate(false);
         toast.success("Signing secret rotated");
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't rotate the secret", { description: UNREACHABLE });
       }
     });

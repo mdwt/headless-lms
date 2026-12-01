@@ -38,7 +38,8 @@ export function DownloadHeader({ download }: { download: DownloadDetail }) {
           return;
         }
         toast.success(next === "published" ? "Download published" : "Moved to draft");
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't update status", { description: UNREACHABLE });
         router.refresh();
       }

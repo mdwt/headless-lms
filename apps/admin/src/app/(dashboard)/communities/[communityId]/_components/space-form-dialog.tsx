@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -79,7 +79,8 @@ export function SpaceFormDialog({
         toast.success("Space created");
         onOpenChange(false);
         router.push(`/communities/${communityId}/spaces/${space.id}`);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't create space", { description: UNREACHABLE });
       }
     });

@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { Globe, Plus } from "lucide-react";
 import { toast } from "sonner";
 
@@ -66,7 +66,8 @@ function AppsTableInner({
           toast.success("App deleted", { description: target.name });
         }
         setDeleteTarget(null);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't delete app", { description: UNREACHABLE });
       }
     });

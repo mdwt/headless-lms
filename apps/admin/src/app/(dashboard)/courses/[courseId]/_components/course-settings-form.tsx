@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -46,7 +46,8 @@ export function CourseSettingsForm({ course }: { course: Course }) {
       // Re-baseline against what the server stored (clears the dirty state).
       reset({ transcriptDownloads: updated.transcriptDownloads });
       router.refresh();
-    } catch {
+    } catch (e) {
+      unstable_rethrow(e);
       toast.error("Couldn't save settings", { description: UNREACHABLE });
     }
   }

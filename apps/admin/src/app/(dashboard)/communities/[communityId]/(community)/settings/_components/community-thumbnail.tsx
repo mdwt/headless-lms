@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useRef, useState } from "react";
 import { ImageIcon, Loader2, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -45,7 +46,8 @@ export function CommunityThumbnail({
         return;
       }
       toast.success(next ? "Thumbnail updated" : "Thumbnail removed");
-    } catch {
+    } catch (e) {
+      unstable_rethrow(e);
       setPreview(rollback);
       toast.error("Couldn't save", { description: UNREACHABLE });
     } finally {
@@ -82,6 +84,7 @@ export function CommunityThumbnail({
       if (!asset.url) throw new Error(`${file.name} has not finished uploading`);
       await save({ id: asset.id, url: asset.url });
     } catch (err) {
+      unstable_rethrow(err);
       toast.error("Upload failed", { description: (err as Error).message });
       setBusy(null);
     }

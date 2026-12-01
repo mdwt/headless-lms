@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useMemo, useOptimistic, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 
@@ -58,7 +58,8 @@ function WebhooksTableInner({
             return;
           }
           toast.success(enabled ? "Webhook enabled" : "Webhook disabled");
-        } catch {
+        } catch (e) {
+          unstable_rethrow(e);
           toast.error("Couldn't update webhook", { description: UNREACHABLE });
         }
       });
@@ -83,7 +84,8 @@ function WebhooksTableInner({
         }
         toast.success("Webhook deleted");
         setDeleteTarget(null);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't delete webhook", { description: UNREACHABLE });
       }
     });

@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import {
   Suspense,
   useCallback,
@@ -125,6 +126,7 @@ function MediaViewInner({
           toast.success("Uploaded", { description: file.name });
           window.setTimeout(() => setUploads((l) => l.filter((u) => u.id !== id)), 2500);
         } catch (e) {
+          unstable_rethrow(e);
           patchUpload(id, { status: "error" });
           toast.error("Upload failed", {
             description: e instanceof ApiError ? e.message : file.name,
@@ -152,7 +154,8 @@ function MediaViewInner({
         }
         toast.success("File deleted");
         setToDelete(null);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't delete file", { description: UNREACHABLE });
       }
     });
@@ -246,7 +249,8 @@ function MediaViewInner({
                     if (!a.url) throw new Error("No link");
                     await navigator.clipboard.writeText(a.url);
                     toast.success("Link copied");
-                  } catch {
+                  } catch (e) {
+                    unstable_rethrow(e);
                     toast.error("Couldn't copy link");
                   }
                 }}

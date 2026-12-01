@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useMemo, useOptimistic, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/page-header";
@@ -67,7 +67,8 @@ function EventsTableInner({
             return;
           }
           toast.success(next === "published" ? "Event published" : "Moved to draft");
-        } catch {
+        } catch (e) {
+          unstable_rethrow(e);
           toast.error("Couldn't update status", { description: UNREACHABLE });
         }
       });
@@ -87,7 +88,8 @@ function EventsTableInner({
         }
         toast.success("Event deleted");
         setToDelete(null);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't delete event", { description: UNREACHABLE });
       }
     });

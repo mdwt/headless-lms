@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
@@ -73,7 +74,8 @@ export function DirectMessageSettings({
           return;
         }
         setValue(saved);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         setValue(previous);
         setGroupSize(String(previous.groupSize));
         toast.error("Couldn't save", { description: UNREACHABLE });

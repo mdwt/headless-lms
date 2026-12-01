@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useEffect, useTransition } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -75,7 +76,8 @@ export function InviteDialog({
         }
         toast.success("Invitation sent", { description: values.email });
         onOpenChange(false);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't send invite", { description: UNREACHABLE });
       }
     });

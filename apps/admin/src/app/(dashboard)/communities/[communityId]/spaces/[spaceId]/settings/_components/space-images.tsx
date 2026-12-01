@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useRef, useState } from "react";
 import { ImageIcon, Loader2, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -93,7 +94,8 @@ function SpaceImage({
         return;
       }
       toast.success(next ? `${slot.label} updated` : `${slot.label} removed`);
-    } catch {
+    } catch (e) {
+      unstable_rethrow(e);
       setPreview(rollback);
       toast.error("Couldn't save", { description: UNREACHABLE });
     } finally {
@@ -130,6 +132,7 @@ function SpaceImage({
       if (!asset.url) throw new Error(`${file.name} has not finished uploading`);
       await save({ id: asset.id, url: asset.url });
     } catch (err) {
+      unstable_rethrow(err);
       toast.error("Upload failed", { description: (err as Error).message });
       setBusy(null);
     }

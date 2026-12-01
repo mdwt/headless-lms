@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -81,7 +81,8 @@ export function TransferOwnership({
         toast.success("Ownership transferred", { description: newOwner?.label });
         setConfirming(null);
         router.refresh();
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't transfer ownership", { description: UNREACHABLE });
       }
     });

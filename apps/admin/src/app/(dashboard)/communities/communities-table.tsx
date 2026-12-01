@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useMemo, useOptimistic, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { MessagesSquare } from "lucide-react";
 import { toast } from "sonner";
 
@@ -64,7 +64,8 @@ function CommunitiesTableInner({
             return;
           }
           toast.success(next === "published" ? "Community published" : "Moved to draft");
-        } catch {
+        } catch (e) {
+          unstable_rethrow(e);
           toast.error("Couldn't update status", { description: UNREACHABLE });
         }
       });
@@ -84,7 +85,8 @@ function CommunitiesTableInner({
         }
         toast.success("Community deleted");
         setToDelete(null);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't delete community", { description: UNREACHABLE });
       }
     });

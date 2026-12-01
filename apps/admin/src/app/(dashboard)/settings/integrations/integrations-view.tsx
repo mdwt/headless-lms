@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useCallback, useState, useTransition } from "react";
 import { Blocks, MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
@@ -59,7 +60,8 @@ export function IntegrationsView({ rows }: { rows: IntegrationRow[] }) {
         }
         toast.success(`${displayName(row.integration.id)} disconnected`);
         setDisconnectTarget(null);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't disconnect", { description: UNREACHABLE });
       }
     });

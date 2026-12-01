@@ -69,7 +69,8 @@ export function EventHeader({
           return;
         }
         toast.success(next === "published" ? "Event published" : "Moved to draft");
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't update status", { description: UNREACHABLE });
         router.refresh();
       }
@@ -87,7 +88,8 @@ export function EventHeader({
         }
         toast.success("Event canceled");
         setConfirming(null);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't cancel event", { description: UNREACHABLE });
         router.refresh();
       }

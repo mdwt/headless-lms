@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -54,7 +54,8 @@ export function GeneralView({
       // Reset the form's baseline to the saved values (clears the dirty state).
       reset({ name: org.name, slug: org.slug });
       router.refresh();
-    } catch {
+    } catch (e) {
+      unstable_rethrow(e);
       toast.error("Couldn't update organization", { description: UNREACHABLE });
     }
   }

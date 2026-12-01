@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import type { ColumnDef } from "@tanstack/react-table";
 import { toast } from "sonner";
 
@@ -116,7 +116,8 @@ function AttendeesTableInner({
         }
         toast.success(`${attendee.name} removed`);
         setRemoving(null);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't remove attendee", { description: UNREACHABLE });
       }
     });

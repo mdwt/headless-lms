@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import type { JsonValueInput } from "@headless-lms/sdk";
 
 import { useEffect, useTransition } from "react";
@@ -59,7 +60,8 @@ export function ReconnectDialog({
         }
         toast.success(`${name} reconnected`);
         onOpenChange(false);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error(`Couldn't reconnect ${name}`, { description: UNREACHABLE });
       }
     });

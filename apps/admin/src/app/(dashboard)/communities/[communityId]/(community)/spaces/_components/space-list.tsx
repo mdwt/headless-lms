@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "@/components/ui/link";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import {
   DndContext,
   KeyboardSensor,
@@ -78,7 +78,8 @@ export function SpaceList({
           router.refresh();
           return;
         }
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't reorder spaces", { description: UNREACHABLE });
         router.refresh();
       }

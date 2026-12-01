@@ -2,7 +2,7 @@
 
 import { Suspense, useState, useTransition, type ReactNode } from "react";
 import Link from "@/components/ui/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { unstable_rethrow, usePathname, useSearchParams } from "next/navigation";
 import { Check, Mail, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -78,7 +78,8 @@ function SpaceMembersInner({
           }
           toast.success(done);
           resolve(true);
-        } catch {
+        } catch (e) {
+          unstable_rethrow(e);
           toast.error("Couldn't complete", { description: UNREACHABLE });
           resolve(false);
         }

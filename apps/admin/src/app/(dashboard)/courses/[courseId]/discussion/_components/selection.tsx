@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import {
   createContext,
   useCallback,
@@ -79,7 +80,8 @@ export function SelectionBar({ ids }: { ids: string[] }) {
         }
         clear();
         toast.success(label);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Could not complete", { description: UNREACHABLE });
       }
     });

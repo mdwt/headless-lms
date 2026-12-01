@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useMemo, useOptimistic, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/page-header";
@@ -89,7 +89,8 @@ function CoursesTableInner({
             return;
           }
           toast.success(next === "published" ? "Course published" : "Moved to draft");
-        } catch {
+        } catch (e) {
+          unstable_rethrow(e);
           toast.error("Couldn't update status", { description: UNREACHABLE });
         }
       });
@@ -109,7 +110,8 @@ function CoursesTableInner({
         }
         toast.success("Course deleted");
         setToDelete(null);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't delete course", { description: UNREACHABLE });
       }
     });

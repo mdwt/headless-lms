@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 import { Check, Flag, Lock, LockOpen, RotateCcw, ShieldCheck, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -324,7 +325,8 @@ function QueueSection<T>({
           total: next.total,
           page: next.page,
         }));
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't load more", { description: UNREACHABLE });
       }
     });
@@ -431,7 +433,8 @@ function ItemActions({ actions }: { actions: ItemAction[] }) {
           return;
         }
         toast.success(action.done);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't complete", { description: UNREACHABLE });
       }
     });

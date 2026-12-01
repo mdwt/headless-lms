@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useMemo, useOptimistic, useState, useTransition } from "react";
 import Link from "@/components/ui/link";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/page-header";
@@ -67,7 +67,8 @@ function AutomationsTableInner({
             return;
           }
           toast.success(enabled ? "Workflow enabled" : "Workflow disabled");
-        } catch {
+        } catch (e) {
+          unstable_rethrow(e);
           toast.error("Couldn't update workflow", { description: UNREACHABLE });
         }
       });
@@ -94,7 +95,8 @@ function AutomationsTableInner({
         }
         toast.success("Workflow deleted");
         setDeleteTarget(null);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't delete workflow", { description: UNREACHABLE });
       }
     });

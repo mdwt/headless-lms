@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Plus, X } from "lucide-react";
 import { toast } from "sonner";
@@ -63,7 +64,8 @@ export function TopicsEditor({ spaceId, topics }: { spaceId: string; topics: Spa
           return;
         }
         toast.success("Topics saved");
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't save topics", { description: UNREACHABLE });
       }
     });

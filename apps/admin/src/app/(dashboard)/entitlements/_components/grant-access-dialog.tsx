@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useEffect, useTransition } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -119,7 +120,8 @@ export function GrantAccessDialog({
         }
         toast.success("Access granted");
         onOpenChange(false);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't grant access", { description: UNREACHABLE });
       }
     });

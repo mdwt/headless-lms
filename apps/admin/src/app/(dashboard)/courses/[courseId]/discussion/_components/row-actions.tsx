@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Check, CornerUpLeft, MoreHorizontal, RotateCcw, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -54,7 +55,8 @@ export function RowActions({
         }
         done?.();
         toast.success(label);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Could not complete", { description: UNREACHABLE });
       }
     });

@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useMemo, useOptimistic, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/page-header";
@@ -87,7 +87,8 @@ function DownloadsTableInner({
             return;
           }
           toast.success(next === "published" ? "Download published" : "Moved to draft");
-        } catch {
+        } catch (e) {
+          unstable_rethrow(e);
           toast.error("Couldn't update status", { description: UNREACHABLE });
         }
       });
@@ -107,7 +108,8 @@ function DownloadsTableInner({
         }
         toast.success("Download deleted");
         setToDelete(null);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't delete download", { description: UNREACHABLE });
       }
     });

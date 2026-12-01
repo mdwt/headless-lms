@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { BookOpen, CalendarDays, Download, Plus, Users, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -71,7 +71,8 @@ export function LinksEditor({
           router.refresh();
           return;
         }
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't reorder links", { description: UNREACHABLE });
         router.refresh();
       }
@@ -87,7 +88,8 @@ export function LinksEditor({
           return;
         }
         toast.success("Link removed");
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't remove link", { description: UNREACHABLE });
       }
     });
@@ -182,7 +184,8 @@ function AddLinkDialog({
         toast.success("Link added");
         setContentId("");
         onOpenChange(false);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't add link", { description: UNREACHABLE });
       }
     });

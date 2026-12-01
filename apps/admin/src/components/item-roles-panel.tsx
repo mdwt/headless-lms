@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -161,7 +161,8 @@ function ItemRolesPanelInner({
         toast.success("Role removed", { description: row.name });
         setRemoving(null);
         router.refresh();
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't remove role", { description: UNREACHABLE });
       }
     });
@@ -293,7 +294,8 @@ function GiveRoleDialog({
         toast.success("Role given", { description });
         onOpenChange(false);
         router.refresh();
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't give role", { description: UNREACHABLE });
       }
     });

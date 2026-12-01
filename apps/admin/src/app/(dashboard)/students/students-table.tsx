@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 
@@ -71,7 +71,8 @@ function StudentsTableInner({
         }
         toast.success("Removed from org");
         setToDelete(null);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't remove student", { description: UNREACHABLE });
       }
     });
@@ -86,7 +87,8 @@ function StudentsTableInner({
           return;
         }
         toast.success("Invitation resent", { description: student.email });
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't resend invite", { description: UNREACHABLE });
       }
     });
@@ -103,7 +105,8 @@ function StudentsTableInner({
           return;
         }
         toast.success("Invitation sent", { description: email });
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't send invite", { description: UNREACHABLE });
       }
     });

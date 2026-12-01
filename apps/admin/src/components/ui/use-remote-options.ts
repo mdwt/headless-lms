@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -40,7 +41,8 @@ export function useRemoteOptions<T extends ComboboxOption = ComboboxOption>(
           }
           setResult({ query: wanted, options });
           setSeen((known) => new Map([...known, ...options.map((o) => [o.value, o] as const)]));
-        } catch {
+        } catch (e) {
+          unstable_rethrow(e);
           if (stale) return;
           setResult({ query: wanted, options: [] });
           toast.error("Couldn't search", { description: UNREACHABLE });

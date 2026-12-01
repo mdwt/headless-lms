@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useEffect, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -68,7 +69,8 @@ export function NewActivityDialog({
           toast.error("Something went wrong", { description: modules.refused });
           return;
         }
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Something went wrong", { description: UNREACHABLE });
         return;
       }

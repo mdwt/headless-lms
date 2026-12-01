@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -85,7 +85,8 @@ export function CreateApiKeyDialog({
         }
         setCreatedKey(created.key);
         router.refresh();
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't create the key", { description: UNREACHABLE });
       }
     });
@@ -97,6 +98,7 @@ export function CreateApiKeyDialog({
       await navigator.clipboard.writeText(createdKey);
       toast.success("API key copied");
     } catch (err) {
+      unstable_rethrow(err);
       toast.error("Couldn't copy the key", { description: (err as Error).message });
     }
   }

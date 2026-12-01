@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useMemo, useOptimistic, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { UserPlus } from "lucide-react";
 import { toast } from "sonner";
 
@@ -91,7 +91,8 @@ function MembersTableInner({
           toast.success("Org role updated", {
             description: `${fullName(member)} is now ${next.name}`,
           });
-        } catch {
+        } catch (e) {
+          unstable_rethrow(e);
           toast.error("Couldn't change org role", { description: UNREACHABLE });
         }
       });
@@ -108,7 +109,8 @@ function MembersTableInner({
           return;
         }
         toast.success("Invitation resent", { description: member.email });
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't resend invite", { description: UNREACHABLE });
       }
     });
@@ -126,7 +128,8 @@ function MembersTableInner({
         }
         toast.success("Invitation cancelled", { description: member.email });
         setCancelTarget(null);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't cancel invite", { description: UNREACHABLE });
       }
     });
@@ -144,7 +147,8 @@ function MembersTableInner({
         }
         toast.success("Member removed");
         setRemoveTarget(null);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't remove member", { description: UNREACHABLE });
       }
     });

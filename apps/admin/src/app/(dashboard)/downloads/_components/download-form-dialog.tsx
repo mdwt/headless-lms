@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useEffect, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -87,7 +88,8 @@ export function DownloadFormDialog({
         }
         toast.success(isEdit ? "Changes saved" : "Download created");
         onOpenChange(false);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error(isEdit ? "Couldn't Save" : "Couldn't create download", {
           description: UNREACHABLE,
         });

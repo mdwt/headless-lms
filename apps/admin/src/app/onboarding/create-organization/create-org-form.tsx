@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -37,7 +38,8 @@ export function CreateOrgForm() {
         toast.error("Couldn't create organization", { description: org.refused });
         return;
       }
-    } catch {
+    } catch (e) {
+      unstable_rethrow(e);
       toast.error("Couldn't create organization", { description: UNREACHABLE });
       return;
     }

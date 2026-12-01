@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -88,7 +88,8 @@ export function RolesView({
         toast.success(kind === "reset" ? "Role reset" : "Role deleted", { description: role.name });
         setChange(null);
         router.refresh();
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error(failed, { description: UNREACHABLE });
       }
     });
@@ -275,7 +276,8 @@ function RenameRoleDialog({
         toast.success("Role renamed", { description: values.name });
         onOpenChange(false);
         router.refresh();
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't rename role", { description: UNREACHABLE });
       }
     });
@@ -344,7 +346,8 @@ function CreateRoleDialog({
         toast.success("Role added", { description: values.name });
         onOpenChange(false);
         router.refresh();
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't add role", { description: UNREACHABLE });
       }
     });

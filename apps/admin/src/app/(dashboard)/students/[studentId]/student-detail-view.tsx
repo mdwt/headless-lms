@@ -2,7 +2,7 @@
 
 import { Suspense, useState, useTransition } from "react";
 import Link from "@/components/ui/link";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 
@@ -84,7 +84,8 @@ export function StudentDetailView({
           }
           toast.success("Invite sent", { description: student.email });
           router.refresh();
-        } catch {
+        } catch (e) {
+          unstable_rethrow(e);
           toast.error("Couldn't send the invite", { description: UNREACHABLE });
         }
         return;
@@ -97,7 +98,8 @@ export function StudentDetailView({
         }
         toast.success("Invite sent", { description: student.email });
         router.refresh();
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't send the invite", { description: UNREACHABLE });
       }
     });
@@ -117,7 +119,8 @@ export function StudentDetailView({
         }
         toast.success("Access reinstated");
         router.refresh();
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't update access", { description: UNREACHABLE });
       }
     });
@@ -139,7 +142,8 @@ export function StudentDetailView({
         toast.success("Access revoked");
         setRevokeTarget(null);
         router.refresh();
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't update access", { description: UNREACHABLE });
       }
     });
@@ -156,7 +160,8 @@ export function StudentDetailView({
         }
         toast.success("Removed from org");
         router.push("/students");
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't remove student", { description: UNREACHABLE });
       }
     });

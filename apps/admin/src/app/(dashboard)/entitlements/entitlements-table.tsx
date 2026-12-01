@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useMemo, useOptimistic, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/page-header";
@@ -73,7 +73,8 @@ function EntitlementsTableInner({
             return;
           }
           toast.success("Access reinstated");
-        } catch {
+        } catch (e) {
+          unstable_rethrow(e);
           toast.error("Couldn't update access", { description: UNREACHABLE });
         }
       });
@@ -98,7 +99,8 @@ function EntitlementsTableInner({
         }
         toast.success("Access revoked");
         setRevokeTarget(null);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't update access", { description: UNREACHABLE });
       }
     });

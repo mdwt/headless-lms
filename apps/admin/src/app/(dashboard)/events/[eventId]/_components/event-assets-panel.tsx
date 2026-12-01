@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import {
   DndContext,
   KeyboardSensor,
@@ -232,7 +232,8 @@ export function EventFilesPanel({
           return;
         }
         setAssets(updated);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Something went wrong", { description: UNREACHABLE });
         router.refresh();
       }
@@ -259,6 +260,7 @@ export function EventFilesPanel({
       setAssets(updated);
       toast.success("File added");
     } catch (e) {
+      unstable_rethrow(e);
       toast.error("Couldn't add file", {
         description: e instanceof ApiError ? e.message : (e as Error).message,
       });
@@ -280,7 +282,8 @@ export function EventFilesPanel({
         setAssets(updated);
         toast.success("File renamed");
         setRenaming(null);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't rename file", { description: UNREACHABLE });
       }
     });
@@ -299,7 +302,8 @@ export function EventFilesPanel({
         setAssets(updated);
         toast.success("File removed");
         setRemoving(null);
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't remove file", { description: UNREACHABLE });
       }
     });

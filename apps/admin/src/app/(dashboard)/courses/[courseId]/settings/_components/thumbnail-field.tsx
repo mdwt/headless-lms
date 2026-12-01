@@ -8,6 +8,7 @@
  * library URL.
  */
 
+import { unstable_rethrow } from "next/navigation";
 import { useRef, useState } from "react";
 import { ImageIcon, Loader2, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -52,7 +53,8 @@ export function ThumbnailField({
         return;
       }
       toast.success(next ? "Thumbnail updated" : "Thumbnail removed");
-    } catch {
+    } catch (e) {
+      unstable_rethrow(e);
       setPreview(rollback);
       toast.error("Could not save", { description: UNREACHABLE });
     } finally {
@@ -66,6 +68,7 @@ export function ThumbnailField({
       if (!asset.url) throw new Error(`${asset.filename} cannot be shown`);
       await save({ id: asset.id, url: asset.url });
     } catch (err) {
+      unstable_rethrow(err);
       toast.error("Couldn't use that file", { description: (err as Error).message });
     }
   }
@@ -90,6 +93,7 @@ export function ThumbnailField({
       if (!asset.url) throw new Error(`${file.name} has not finished uploading`);
       await save({ id: asset.id, url: asset.url });
     } catch (err) {
+      unstable_rethrow(err);
       toast.error("Upload failed", { description: (err as Error).message });
       setBusy(null);
     }

@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useEffect, useTransition } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -71,7 +72,8 @@ export function SpaceAccessForm({ space }: { space: Space }) {
           return;
         }
         toast.success("Changes saved");
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't save", { description: UNREACHABLE });
       }
     });

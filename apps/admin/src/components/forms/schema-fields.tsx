@@ -1,5 +1,6 @@
 "use client";
 
+import { unstable_rethrow } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Controller, type Control, type FieldValues } from "react-hook-form";
 
@@ -230,7 +231,8 @@ function RemoteOptionsSelect({
           : [];
         setResult({ key, ok: true, options });
       })
-      .catch(() => {
+      .catch((e: unknown) => {
+        unstable_rethrow(e);
         if (alive) setResult({ key, ok: false, options: [] });
       });
     return () => {

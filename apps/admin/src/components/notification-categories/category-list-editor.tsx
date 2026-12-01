@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { Lock, Pencil, Plus, RotateCcw, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -145,7 +145,8 @@ export function CategoryListEditor({
         }
         toast.success("Categories saved");
         router.refresh();
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't save the categories", { description: UNREACHABLE });
       }
     });
@@ -162,7 +163,8 @@ export function CategoryListEditor({
         setConfirmingReset(false);
         toast.success("Default categories restored");
         router.refresh();
-      } catch {
+      } catch (e) {
+        unstable_rethrow(e);
         toast.error("Couldn't restore the defaults", { description: UNREACHABLE });
       }
     });
