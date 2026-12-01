@@ -4,15 +4,13 @@
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import {
-  Course,
+  CourseDetail,
   CourseIdParam,
-  CourseSettings,
   ContentPage,
   ContentQuery,
   CoursesPage,
   CoursesQuery,
   CreateCourse,
-  PatchCourseSettings,
   UpdateCourse,
   refusals,
 } from '../schemas/index.js';
@@ -20,9 +18,12 @@ import { z } from 'zod';
 import type { Container } from '../../app/container.js';
 import { resolveActor } from '../scope.js';
 
+const NOT_ACTIVE = '403 for a person who has not accepted their invite to the organization.';
+
 export async function coursesRoutes(app: FastifyInstance, container: Container): Promise<void> {
   const r = app.withTypeProvider<ZodTypeProvider>();
   const courses = container.content;
+  const queries = container.queries.content;
 
   r.route({
     method: 'GET',
@@ -32,14 +33,11 @@ export async function coursesRoutes(app: FastifyInstance, container: Container):
       operationId: 'listContent',
       tags: ['Content'],
       summary: 'List content of every type',
-      description: `Courses, downloads, communities and events in one list, searched by title and sorted by title. Each type is listed only to an actor who may read it: \`courses:read\`, \`downloads:read\`, \`communities:read\` or \`communities:moderate\`, \`events:read\`. Naming a type in \`type\` that the actor may not read is a 403, as is an actor who may read none.`,
+      description: `Courses, downloads, communities and events in one list, each with its id, type, title and status. A type is listed only to a caller who may read it: \`courses:read\`, \`downloads:read\`, \`communities:read\` or \`communities:moderate\`, \`events:read\`. A caller who holds the permission on single items only gets those items. Filters: \`search\` keeps titles that contain the text, \`type\` keeps the named types, \`ids\` keeps the named items. Sorted by title ignoring case; \`-title\` reverses it. 403 when \`type\` names a type the caller may not read, and for a caller who may read none.`,
       querystring: ContentQuery,
       response: { 200: ContentPage, ...refusals(403) },
     },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return courses.listContent(req.query, actor);
-    },
+    handler: async (req) => queries.listContent(req.query, await resolveActor(container, req)),
   });
 
   r.route({
@@ -50,14 +48,11 @@ export async function coursesRoutes(app: FastifyInstance, container: Container):
       operationId: 'listCourses',
       tags: ['Content'],
       summary: 'List courses',
-      description: `Requires \`courses:read\`. Every course in the organization, drafts included, filtered by status and category and searched by title.`,
+      description: `For any member of the organization. Returns the courses the caller can see: every course they hold \`courses:read\` on, drafts included, and every published course an active grant opens to them, directly or through a bundle. A caller who can see none gets an empty page. Each course carries its cover URL, its number of lessons (published activities) and, when an active grant to it is held by the caller, the caller's own progress. Filters: \`search\` (title or category contains the text), \`status\`, \`category\`, and \`granted\` to keep or leave out the courses a grant opens. Sort keys: \`title\`, \`slug\`, \`status\`, \`category\`, \`createdAt\`, \`updatedAt\`, each with \`-\` in front for descending; \`-createdAt\` when absent. ${NOT_ACTIVE}`,
       querystring: CoursesQuery,
       response: { 200: CoursesPage, ...refusals(403) },
     },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return courses.listCourses(req.query, actor);
-    },
+    handler: async (req) => queries.listCourses(req.query, await resolveActor(container, req)),
   });
 
   r.route({
@@ -68,14 +63,11 @@ export async function coursesRoutes(app: FastifyInstance, container: Container):
       operationId: 'getCourse',
       tags: ['Content'],
       summary: 'Get a course',
-      description: 'Requires `courses:read`.',
+      description: `For a caller who holds \`courses:read\` on the course, or holds an active grant that opens it while it is published. Returns the course with its settings, cover URL, number of lessons and, when an active grant to it is held by the caller, the caller's own progress. 404 when the course does not exist or the caller cannot see it. ${NOT_ACTIVE}`,
       params: CourseIdParam,
-      response: { 200: Course, ...refusals(403, 404) },
+      response: { 200: CourseDetail, ...refusals(403, 404) },
     },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return courses.getCourse(req.params.id, actor);
-    },
+    handler: async (req) => queries.getCourse(req.params.id, await resolveActor(container, req)),
   });
 
   r.route({
@@ -86,14 +78,14 @@ export async function coursesRoutes(app: FastifyInstance, container: Container):
       operationId: 'createCourse',
       tags: ['Content'],
       summary: 'Create a course',
-      description: `Requires \`courses:write\`. The course starts as a draft. 409 when its slug is taken.`,
+      description: `Requires \`courses:write\` on the org (403 otherwise). Creates a draft course with default settings and no modules, and emits \`content.course.created\`. Returns the course as \`getCourse\` reads it. 409 when a course with the same slug, made from the title, exists.`,
       body: CreateCourse,
-      response: { 201: Course, ...refusals(403, 409) },
+      response: { 201: CourseDetail, ...refusals(403, 409) },
     },
     handler: async (req, reply) => {
       const actor = await resolveActor(container, req);
       const course = await courses.createCourse(req.body, actor);
-      return reply.code(201).send(course);
+      return reply.code(201).send(await queries.getCourse(course.id, actor));
     },
   });
 
@@ -105,33 +97,15 @@ export async function coursesRoutes(app: FastifyInstance, container: Container):
       operationId: 'updateCourse',
       tags: ['Content'],
       summary: 'Update a course',
-      description: `Requires \`courses:write\`. Changes only the fields sent. \`thumbnailAssetId\` must be a ready library image (409 otherwise); null clears it. A file it does not already use must be uploaded for it, or the caller needs \`media:read\` (403 otherwise).`,
+      description: `Requires \`courses:write\` on the course (403 otherwise). Changes only the fields sent; \`settings\` is merged into the current settings. \`status\` publishes or unpublishes the course, which makes its cover public or private again. Emits \`content.course.updated\`. Returns the course as \`getCourse\` reads it. \`thumbnailAssetId\` must be a ready library image (409 otherwise); a file the course does not already use must be uploaded for it, or the caller needs \`media:read\` (403 otherwise). 404 when the course does not exist.`,
       params: CourseIdParam,
       body: UpdateCourse,
-      response: { 200: Course, ...refusals(403, 404, 409) },
+      response: { 200: CourseDetail, ...refusals(403, 404, 409) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return courses.updateCourse(req.params.id, req.body, actor);
-    },
-  });
-
-  r.route({
-    method: 'PATCH',
-    url: '/api/courses/:id/settings',
-    preHandler: app.requireOrgSession,
-    schema: {
-      operationId: 'updateCourseSettings',
-      tags: ['Content'],
-      summary: "Update a course's settings",
-      description: `Requires \`courses:write\`. Merges the settings sent into the current ones.`,
-      params: CourseIdParam,
-      body: PatchCourseSettings,
-      response: { 200: CourseSettings, ...refusals(403, 404) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return courses.patchCourseSettings(req.params.id, req.body, actor);
+      await courses.updateCourse(req.params.id, req.body, actor);
+      return queries.getCourse(req.params.id, actor);
     },
   });
 
@@ -143,7 +117,7 @@ export async function coursesRoutes(app: FastifyInstance, container: Container):
       operationId: 'deleteCourse',
       tags: ['Content'],
       summary: 'Delete a course',
-      description: 'Requires `courses:delete`.',
+      description: `Requires \`courses:delete\` on the course (403 otherwise). Deletes the course with its modules, activities and the grants made to it, and removes it from every bundle and space link. Its library files are kept. Emits \`content.course.deleted\`. 404 when the course does not exist.`,
       params: CourseIdParam,
       response: { 204: z.void(), ...refusals(403, 404) },
     },

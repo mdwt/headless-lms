@@ -4,8 +4,8 @@ import { z } from 'zod';
 import type { Container } from '../../app/container.js';
 import { resolveActor } from '../scope.js';
 import {
-  Community,
   CommunityAnalytics,
+  CommunityDetail,
   CommunityIdParam,
   CommunitySpaceParam,
   CommunitiesPage,
@@ -15,20 +15,25 @@ import {
   MessageQueue,
   NotificationCategoryList,
   OrderedIds,
-  PatchCommunitySettings,
   ReplaceNotificationCategories,
   SetSpaceTopics,
-  SpaceDetail,
   SpaceLinkBody,
   SpaceLinkParam,
+  SpaceListItem,
   UpdateCommunity,
   UpdateSpace,
   refusals,
 } from '../schemas/index.js';
 
+const SEES = `A caller sees a community they hold \`communities:read\` or \`communities:moderate\` on in any status, and a published community an active grant opens to them.`;
+const LOCKED = `A space the caller cannot open comes back with \`locked\` true, without its description, capacity, settings, topics, links and subscription.`;
+const RETURNS_COMMUNITY = `Returns the community as \`getCommunity\` does.`;
+const RETURNS_SPACE = `Returns the space as \`getSpace\` does.`;
+
 export async function communitiesRoutes(app: FastifyInstance, container: Container): Promise<void> {
   const r = app.withTypeProvider<ZodTypeProvider>();
   const content = container.content;
+  const queries = container.queries.content;
   const tags = ['Communities'];
 
   r.route({
@@ -38,14 +43,11 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
       operationId: 'listCommunities',
       tags,
       summary: 'List communities',
-      description: `Requires one of \`communities:read\`, \`communities:moderate\`. Pages every community in the organization, drafts included, filtered by \`status\` and searched by title.`,
+      description: `Needs no permission. ${SEES} Every other community is left out. Each row is the community with its settings, its cover URL, \`memberCount\`, \`spaceCount\` and \`member\` for the caller. Filters: \`search\` (title or description contains) and \`status\`. Sort: \`title\`, \`slug\`, \`status\`, \`createdAt\` or \`updatedAt\`, with \`-\` in front for descending; \`-createdAt\` when absent. 400 for a query value outside these.`,
       querystring: CommunitiesQuery,
-      response: { 200: CommunitiesPage, ...refusals(403) },
+      response: { 200: CommunitiesPage, ...refusals(400, 403) },
     },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return content.listCommunities(req.query, actor);
-    },
+    handler: async (req) => queries.listCommunities(req.query, await resolveActor(container, req)),
   });
 
   r.route({
@@ -55,15 +57,15 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
       operationId: 'createCommunity',
       tags,
       summary: 'Create a community',
-      description: `Requires \`communities:write\`. The community starts as a draft with the default direct-message settings and no spaces. Members see it once it is published and they hold it.`,
+      description: `Requires \`communities:write\` on the org (403 otherwise). Creates the community as a draft with the default direct-message settings, no digest schedule and no spaces; its slug is derived from the title. Emits \`content.community.created\`. ${RETURNS_COMMUNITY} 400 when the body is invalid. 409 when another community of the organization has the same slug.`,
       body: CreateCommunity,
-      response: { 201: Community, ...refusals(403, 409) },
+      response: { 201: CommunityDetail, ...refusals(400, 403, 409) },
     },
     handler: async (req, reply) => {
       const actor = await resolveActor(container, req);
-      const community = await content.createCommunity(req.body, actor);
-      req.log.info({ communityId: community.id }, 'community created');
-      return reply.code(201).send(community);
+      const communityId = await content.createCommunity(req.body, actor);
+      req.log.info({ communityId }, 'community created');
+      return reply.code(201).send(await queries.getCommunity(communityId, actor));
     },
   });
 
@@ -74,14 +76,12 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
       operationId: 'getCommunity',
       tags,
       summary: 'Get a community',
-      description: `Requires one of \`communities:read\`, \`communities:moderate\`. Any community of the organization, drafts included.`,
+      description: `Needs no permission. ${SEES} Returns the community with its settings, its cover URL, \`memberCount\`, \`spaceCount\` and \`member\` for the caller. 404 when the community does not exist or the caller does not see it.`,
       params: CommunityIdParam,
-      response: { 200: Community, ...refusals(403, 404) },
+      response: { 200: CommunityDetail, ...refusals(403, 404) },
     },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return content.getCommunity(req.params.communityId, actor);
-    },
+    handler: async (req) =>
+      queries.getCommunity(req.params.communityId, await resolveActor(container, req)),
   });
 
   r.route({
@@ -91,14 +91,15 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
       operationId: 'updateCommunity',
       tags,
       summary: 'Update a community',
-      description: `Requires \`communities:write\`. Changes only the fields sent. \`thumbnailAssetId\` must be a ready library image (409 otherwise); null clears it. A file it does not already use must be uploaded for it, or the caller needs \`media:read\` (403 otherwise).`,
+      description: `Requires \`communities:write\` on the community (403 otherwise). Changes only the fields sent. \`status\` publishes or unpublishes it: publishing makes it visible to its members and its cover and space images public, unpublishing hides it again and deletes nothing. \`thumbnailAssetId\` must be a ready library image; null clears it. \`settings\` changes only the settings sent: the direct-message settings decide who may message whom from then on, and \`digest\` sets when the community digest goes out, or null stops it; the first digest after a change goes out at the next slot. Emits \`content.community.updated\`. ${RETURNS_COMMUNITY} 400 when the body is invalid. 403 also when \`thumbnailAssetId\` names a file that was not uploaded for the community and the caller lacks \`media:read\`. 404 when the community does not exist. 409 when \`thumbnailAssetId\` is not a ready library file.`,
       params: CommunityIdParam,
       body: UpdateCommunity,
-      response: { 200: Community, ...refusals(403, 404, 409) },
+      response: { 200: CommunityDetail, ...refusals(400, 403, 404, 409) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return content.updateCommunity(req.params.communityId, req.body, actor);
+      await content.updateCommunity(req.params.communityId, req.body, actor);
+      return queries.getCommunity(req.params.communityId, actor);
     },
   });
 
@@ -117,24 +118,6 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
       const actor = await resolveActor(container, req);
       await content.deleteCommunity(req.params.communityId, actor);
       return reply.code(204).send();
-    },
-  });
-
-  r.route({
-    method: 'PATCH',
-    url: '/api/communities/:communityId/settings',
-    schema: {
-      operationId: 'patchCommunitySettings',
-      tags,
-      summary: 'Change the direct-message and digest settings of a community',
-      description: `Requires \`communities:write\`. Changes only the settings sent; the rest keep their values. The direct-message settings decide who may message whom from then on. \`digest\` sets when the community digest goes out, or \`null\` stops it; the first digest after a change goes out at the next slot.`,
-      params: CommunityIdParam,
-      body: PatchCommunitySettings,
-      response: { 200: Community, ...refusals(403, 404) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return content.patchCommunitySettings(req.params.communityId, req.body, actor);
     },
   });
 
@@ -196,40 +179,6 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
   });
 
   r.route({
-    method: 'POST',
-    url: '/api/communities/:communityId/publish',
-    schema: {
-      operationId: 'publishCommunity',
-      tags,
-      summary: 'Publish a community',
-      description: `Requires \`communities:write\`. Makes the community visible to the people who hold it.`,
-      params: CommunityIdParam,
-      response: { 200: Community, ...refusals(403, 404, 409) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return content.publishCommunity(req.params.communityId, actor);
-    },
-  });
-
-  r.route({
-    method: 'POST',
-    url: '/api/communities/:communityId/unpublish',
-    schema: {
-      operationId: 'unpublishCommunity',
-      tags,
-      summary: 'Unpublish a community',
-      description: `Requires \`communities:write\`. Hides the community from members again; nothing in it is deleted.`,
-      params: CommunityIdParam,
-      response: { 200: Community, ...refusals(403, 404, 409) },
-    },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return content.unpublishCommunity(req.params.communityId, actor);
-    },
-  });
-
-  r.route({
     method: 'GET',
     url: '/api/communities/:communityId/analytics',
     schema: {
@@ -269,17 +218,15 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
     method: 'GET',
     url: '/api/communities/:communityId/spaces',
     schema: {
-      operationId: 'listCommunitySpaces',
+      operationId: 'listSpaces',
       tags,
       summary: 'List the spaces in a community',
-      description: `Requires one of \`communities:read\`, \`communities:moderate\`. Every space in order, with its topics and links.`,
+      description: `Needs no permission. For a caller who sees the community as \`getCommunity\` does. The spaces in order, each with its image URLs, topics, links with the type and title of what they link, \`memberCount\`, and for the caller \`standing\`, \`locked\`, \`full\` and \`subscription\`. A \`by_invite\` space is left out unless the caller opens every space of the community or holds a place in it that is not revoked. ${LOCKED} 404 when the community does not exist or the caller does not see it.`,
       params: CommunityIdParam,
-      response: { 200: z.array(SpaceDetail), ...refusals(403, 404) },
+      response: { 200: z.array(SpaceListItem), ...refusals(403, 404) },
     },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return content.listSpaces(req.params.communityId, actor);
-    },
+    handler: async (req) =>
+      queries.listSpaces(req.params.communityId, await resolveActor(container, req)),
   });
 
   r.route({
@@ -289,15 +236,15 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
       operationId: 'createSpace',
       tags,
       summary: 'Create a space',
-      description: `Requires \`communities:write\`. The space is added last. An \`all_members\` space cannot have a capacity (409).`,
+      description: `Requires \`communities:write\` on the community (403 otherwise). Adds the space after the community's other spaces. Emits \`content.community.space.created\`. ${RETURNS_SPACE} 400 when the body is invalid or an \`all_members\` space is given a capacity. 404 when the community does not exist.`,
       params: CommunityIdParam,
       body: CreateSpace,
-      response: { 201: SpaceDetail, ...refusals(403, 404, 409) },
+      response: { 201: SpaceListItem, ...refusals(400, 403, 404) },
     },
     handler: async (req, reply) => {
       const actor = await resolveActor(container, req);
-      const space = await content.createSpace(req.params.communityId, req.body, actor);
-      return reply.code(201).send(space);
+      const spaceId = await content.createSpace(req.params.communityId, req.body, actor);
+      return reply.code(201).send(await queries.getSpace(req.params.communityId, spaceId, actor));
     },
   });
 
@@ -308,14 +255,15 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
       operationId: 'reorderSpaces',
       tags,
       summary: 'Reorder the spaces in a community',
-      description: `Requires \`communities:write\`. Send every space id of the community exactly once (409 otherwise).`,
+      description: `Requires \`communities:write\` on the community (403 otherwise). Sets the order of the spaces to the order of \`ids\`. Emits \`content.community.spaces.reordered\`. Returns the spaces as \`listSpaces\` does. 404 when the community does not exist. 409 when \`ids\` is not every space of the community exactly once.`,
       params: CommunityIdParam,
       body: OrderedIds,
-      response: { 200: z.array(SpaceDetail), ...refusals(403, 404, 409) },
+      response: { 200: z.array(SpaceListItem), ...refusals(400, 403, 404, 409) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return content.reorderSpaces(req.params.communityId, req.body.ids, actor);
+      await content.reorderSpaces(req.params.communityId, req.body.ids, actor);
+      return queries.listSpaces(req.params.communityId, actor);
     },
   });
 
@@ -326,14 +274,16 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
       operationId: 'getSpace',
       tags,
       summary: 'Get a space',
-      description: `Requires \`communities:read\`. The space with its topics and links.`,
+      description: `Needs no permission. For a caller who sees the community as \`getCommunity\` does. The space with its image URLs, topics, links with the type and title of what they link, \`memberCount\`, and for the caller \`standing\`, \`locked\`, \`full\` and \`subscription\`. ${LOCKED} 404 when the space is not in the community, the caller does not see the community, or it is a \`by_invite\` space and the caller neither opens every space nor holds a place in it that is not revoked.`,
       params: CommunitySpaceParam,
-      response: { 200: SpaceDetail, ...refusals(403, 404) },
+      response: { 200: SpaceListItem, ...refusals(403, 404) },
     },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return content.getCommunitySpace(req.params.communityId, req.params.spaceId, actor);
-    },
+    handler: async (req) =>
+      queries.getSpace(
+        req.params.communityId,
+        req.params.spaceId,
+        await resolveActor(container, req),
+      ),
   });
 
   r.route({
@@ -343,14 +293,15 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
       operationId: 'updateSpace',
       tags,
       summary: 'Update a space',
-      description: `Requires \`communities:write\`. Changes only the fields sent; \`settings\` merges into the current settings. An \`all_members\` space cannot have a capacity (409). \`coverAssetId\`, \`backgroundAssetId\` and \`iconAssetId\` take ready images from the media library, or null to clear one; without \`media:read\`, only images uploaded for the community (409 or 403 otherwise). In a published community the images are public.`,
+      description: `Requires \`communities:write\` on the community (403 otherwise). Changes only the fields sent; \`settings\` merges into the current settings. \`coverAssetId\`, \`backgroundAssetId\` and \`iconAssetId\` take ready library images, or null to clear one; in a published community the images are public. Emits \`content.community.space.updated\`. ${RETURNS_SPACE} 400 when the body is invalid or an \`all_members\` space would have a capacity. 403 also when an image was not uploaded for the community and the caller lacks \`media:read\`. 404 when the space is not in the community. 409 when an image is not a ready library file.`,
       params: CommunitySpaceParam,
       body: UpdateSpace,
-      response: { 200: SpaceDetail, ...refusals(403, 404, 409) },
+      response: { 200: SpaceListItem, ...refusals(400, 403, 404, 409) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return content.updateSpace(req.params.communityId, req.params.spaceId, req.body, actor);
+      await content.updateSpace(req.params.communityId, req.params.spaceId, req.body, actor);
+      return queries.getSpace(req.params.communityId, req.params.spaceId, actor);
     },
   });
 
@@ -379,14 +330,15 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
       operationId: 'setSpaceTopics',
       tags,
       summary: 'Replace the topics on a space',
-      description: `Requires \`communities:write\`. The list replaces the current topics: an entry with an \`id\` keeps and renames that topic, one without adds a topic, and a topic left out is deleted. Names must be unique (409), and a topic that posts use cannot be deleted (409).`,
+      description: `Requires \`communities:write\` on the community (403 otherwise). The list replaces the current topics: an entry with an \`id\` keeps and renames that topic, one without adds a topic, and a topic left out is deleted. Emits \`content.community.space.updated\`. ${RETURNS_SPACE} 400 when the body is invalid or two entries have the same name. 404 when the space is not in the community. 409 when a topic that posts use would be deleted.`,
       params: CommunitySpaceParam,
       body: SetSpaceTopics,
-      response: { 200: SpaceDetail, ...refusals(403, 404, 409) },
+      response: { 200: SpaceListItem, ...refusals(400, 403, 404, 409) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return content.setSpaceTopics(req.params.communityId, req.params.spaceId, req.body, actor);
+      await content.setSpaceTopics(req.params.communityId, req.params.spaceId, req.body, actor);
+      return queries.getSpace(req.params.communityId, req.params.spaceId, actor);
     },
   });
 
@@ -397,20 +349,22 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
       operationId: 'addSpaceLink',
       tags,
       summary: 'Link a course, download, or community into a space',
-      description: `Requires \`communities:write\`. The link is added last. Linking the same content twice is a 409.`,
+      description: `Requires \`communities:write\` on the community (403 otherwise). Adds the link after the space's other links. A link shows the item in the space and grants nothing. Emits \`content.community.space.updated\`. ${RETURNS_SPACE} 400 when the body is invalid. 404 when the space is not in the community, or the content is not a course, download or community of the organization. 409 when the space already links that content.`,
       params: CommunitySpaceParam,
       body: SpaceLinkBody,
-      response: { 201: SpaceDetail, ...refusals(403, 404, 409) },
+      response: { 201: SpaceListItem, ...refusals(400, 403, 404, 409) },
     },
     handler: async (req, reply) => {
       const actor = await resolveActor(container, req);
-      const space = await content.addSpaceLink(
+      await content.addSpaceLink(
         req.params.communityId,
         req.params.spaceId,
         req.body.contentId,
         actor,
       );
-      return reply.code(201).send(space);
+      return reply
+        .code(201)
+        .send(await queries.getSpace(req.params.communityId, req.params.spaceId, actor));
     },
   });
 
@@ -421,18 +375,19 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
       operationId: 'removeSpaceLink',
       tags,
       summary: 'Remove a link from a space',
-      description: `Requires \`communities:write\`. The linked content itself is untouched.`,
+      description: `Requires \`communities:write\` on the community (403 otherwise). Removes the link; the linked content itself is untouched, and a link the space does not have changes nothing. Emits \`content.community.space.updated\`. ${RETURNS_SPACE} 404 when the space is not in the community.`,
       params: SpaceLinkParam,
-      response: { 200: SpaceDetail, ...refusals(403, 404) },
+      response: { 200: SpaceListItem, ...refusals(403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return content.removeSpaceLink(
+      await content.removeSpaceLink(
         req.params.communityId,
         req.params.spaceId,
         req.params.linkId,
         actor,
       );
+      return queries.getSpace(req.params.communityId, req.params.spaceId, actor);
     },
   });
 
@@ -443,19 +398,20 @@ export async function communitiesRoutes(app: FastifyInstance, container: Contain
       operationId: 'reorderSpaceLinks',
       tags,
       summary: 'Reorder the links in a space',
-      description: `Requires \`communities:write\`. Send every link id of the space exactly once (409 otherwise).`,
+      description: `Requires \`communities:write\` on the community (403 otherwise). Sets the order of the links to the order of \`ids\`. Emits \`content.community.space.updated\`. ${RETURNS_SPACE} 400 when the body is invalid. 404 when the space is not in the community. 409 when \`ids\` is not every link of the space exactly once.`,
       params: CommunitySpaceParam,
       body: OrderedIds,
-      response: { 200: SpaceDetail, ...refusals(403, 404, 409) },
+      response: { 200: SpaceListItem, ...refusals(400, 403, 404, 409) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return content.reorderSpaceLinks(
+      await content.reorderSpaceLinks(
         req.params.communityId,
         req.params.spaceId,
         req.body.ids,
         actor,
       );
+      return queries.getSpace(req.params.communityId, req.params.spaceId, actor);
     },
   });
 }

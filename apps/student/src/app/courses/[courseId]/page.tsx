@@ -38,7 +38,7 @@ export default async function CoursePlayerPage({
     typeof activity === "string" && lessons.some((l) => l.id === activity) ? activity : null;
   // Render each activity's Plate content on the server so the client player
   // receives ready-made nodes (no client re-execution → no hydration mismatch).
-  // Media nodes take their URLs from the activity's `assetUrls`, served with it.
+  // Media nodes take their URLs from the activity's `files`, served with it.
   const renderedContent: Record<string, ReactNode> = {};
   for (const mod of adapted.modules) {
     for (const lesson of mod.lessons) {

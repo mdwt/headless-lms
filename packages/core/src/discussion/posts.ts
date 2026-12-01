@@ -56,7 +56,7 @@ import type { Page, ReactionEmoji } from './types.js';
 export type PostServiceParams = {
   repo: DiscussionRepository;
   access: CommunityAccess;
-  content: Pick<SpaceReader, 'getSpace'>;
+  content: Pick<SpaceReader, 'lookupSpace'>;
   authors: AuthorPermissionReader;
   profiles: AuthorProfileReader;
   images: MemberImageReader &
@@ -85,7 +85,7 @@ const DRAFT = {
 export class PostServiceImpl implements PostService {
   private readonly repo: DiscussionRepository;
   private readonly access: CommunityAccess;
-  private readonly content: Pick<SpaceReader, 'getSpace'>;
+  private readonly content: Pick<SpaceReader, 'lookupSpace'>;
   private readonly authors: AuthorPermissionReader;
   private readonly profiles: AuthorProfileReader;
   private readonly images: MemberImageReader &
@@ -342,7 +342,7 @@ export class PostServiceImpl implements PostService {
       });
       return;
     }
-    const space = await this.content.getSpace(post.spaceId, this.authors.systemActor(orgId));
+    const space = await this.content.lookupSpace(orgId, post.spaceId);
     if (!space) {
       this.logger.error('scheduled post has no space', { orgId, postId, spaceId: post.spaceId });
       return;
@@ -1130,7 +1130,7 @@ export class PostServiceImpl implements PostService {
     spaceId: string,
     communityId?: string | null,
   ): Promise<SpaceDetail | null> {
-    const space = await this.content.getSpace(spaceId, this.authors.systemActor(actor.orgId));
+    const space = await this.content.lookupSpace(actor.orgId, spaceId);
     if (!space || (communityId != null && space.communityId !== communityId)) {
       return null;
     }

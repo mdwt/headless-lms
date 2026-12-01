@@ -37,7 +37,7 @@ export const CreatePost = z
     extra: PostExtra.default({}),
     coverAssetId: idSchema
       .nullable()
-      .describe('A finalized image you uploaded through `requestMemberUpload`'),
+      .describe('A ready image you uploaded through `requestUpload` with `source: member`'),
     mode: z
       .enum(['draft', 'submit', 'schedule'])
       .describe(

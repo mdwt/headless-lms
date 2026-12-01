@@ -1,11 +1,12 @@
 import "server-only";
 
 /**
- * Server-side member reads for the student surface. Every call threads the
- * incoming request's session cookie via the per-call `headers` option (see
+ * Server-side reads for the student surface. Every call threads the incoming
+ * request's session cookie via the per-call `headers` option (see
  * `server-call.ts`), never the shared SDK client.
  *
- * A 404 means the student isn't enrolled in (or can't see) the course — the
+ * The course and download lists ask for `granted=true`: what a grant opens to
+ * the student. A 404 means the student can't see the course or download — the
  * reads return `null` so the RSC page can `notFound()`. A 401 never reaches
  * here: the SDK's error mapping redirects to /session/reset, which revokes the
  * rejected session before handing over to /login.
@@ -49,9 +50,25 @@ async function orNull<T>(read: () => Promise<T>): Promise<T | null> {
   }
 }
 
+const PAGE_SIZE = 100;
+
+async function everyPage<Row>(
+  read: (page: number) => Promise<{ rows: Row[]; total: number }>,
+): Promise<Row[]> {
+  const first = await read(1);
+  const pages = Math.ceil(first.total / PAGE_SIZE);
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(pages - 1, 0) }, (_, i) => read(i + 2)),
+  );
+  return [first, ...rest].flatMap((page) => page.rows);
+}
+
 export const memberApi = {
   async listCourses(): Promise<CourseSummary[]> {
-    return await Content.listMemberCourses(await authHeaders());
+    const headers = await authHeaders();
+    return everyPage((page) =>
+      Content.listCourses({ granted: "true", page, pageSize: PAGE_SIZE }, headers),
+    );
   },
   async org(): Promise<Org> {
     return await Organizations.getMemberOrg(await authHeaders());
@@ -61,16 +78,16 @@ export const memberApi = {
   },
   async getCourse(courseId: string): Promise<Course | null> {
     const headers = await authHeaders();
-    return orNullOn404(() => Content.getMemberCourse({ courseId }, headers));
+    return orNullOn404(() => Content.getCourse({ id: courseId }, headers));
   },
   async listModules(courseId: string): Promise<Module[] | null> {
     const headers = await authHeaders();
-    return orNullOn404(() => Content.listMemberModules({ courseId }, headers));
+    return orNullOn404(() => Content.listModules({ courseId }, headers));
   },
-  /** Published activities of an enrolled course, each with its files' URLs. */
+  /** The activities of a course the student can see, each with its files' URLs. */
   async listActivities(courseId: string): Promise<Activity[] | null> {
     const headers = await authHeaders();
-    return orNullOn404(() => Content.listMemberActivities({ courseId }, headers));
+    return orNullOn404(() => Content.listActivities({ courseId }, headers));
   },
   /** Progress is decoration on an otherwise-renderable page, so any failure
    *  (other than the 401 redirect) degrades to "no progress" rather than
@@ -80,10 +97,13 @@ export const memberApi = {
     return orNull(() => Progress.getCourseProgress({ courseId }, headers));
   },
   async listDownloads(): Promise<Download[]> {
-    return await Content.listMemberDownloads(await authHeaders());
+    const headers = await authHeaders();
+    return everyPage((page) =>
+      Content.listDownloads({ granted: "true", page, pageSize: PAGE_SIZE }, headers),
+    );
   },
   async getDownload(downloadId: string): Promise<DownloadDetail | null> {
     const headers = await authHeaders();
-    return orNullOn404(() => Content.getMemberDownload({ downloadId }, headers));
+    return orNullOn404(() => Content.getDownload({ downloadId }, headers));
   },
 };

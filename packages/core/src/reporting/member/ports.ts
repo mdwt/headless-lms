@@ -1,20 +1,9 @@
 import type { Actor } from '../../shared/actor.js';
 import type { Page } from '../../types/index.js';
 import type {
-  ActivityView,
-  CommunityHome,
-  CommunityHomeSpace,
-  CourseView,
   DirectoryEntry,
   DirectoryQuery,
-  DownloadFile,
-  DownloadView,
-  EventReader,
-  MemberEvent,
-  MemberEventSummary,
-  MemberEventsQuery,
   MemberViewer,
-  Module,
   NotificationView,
   NotificationsView,
   NotificationUnreadCounts,
@@ -23,30 +12,15 @@ import type {
 } from './model.js';
 import type { NotificationFilter } from '../../types/index.js';
 import type { MemberActor } from '../../identity/index.js';
-import type { EventFaces } from '../events/index.js';
 
 export interface MemberReportService {
   /** Who the caller is in the org, and the permissions they hold. */
   viewer(actor: Actor): MemberViewer;
-  listCourses(actor: Actor): Promise<CourseView[]>;
-  getCourse(courseId: string, actor: Actor): Promise<CourseView>;
-  listModules(courseId: string, actor: Actor): Promise<Module[]>;
-  listActivities(courseId: string, actor: Actor): Promise<ActivityView[]>;
-  listDownloads(actor: Actor): Promise<DownloadView[]>;
-  getDownload(
-    downloadId: string,
-    actor: Actor,
-  ): Promise<{ download: DownloadView; assets: DownloadFile[] }>;
-  getEvent(eventId: string, actor: Actor): Promise<MemberEvent>;
-  listEvents(query: MemberEventsQuery, actor: Actor): Promise<Page<MemberEventSummary>>;
-  eventCalendar(eventId: string, actor: Actor): Promise<string>;
   directory(
     communityId: string,
     query: DirectoryQuery,
     actor: Actor,
   ): Promise<Page<DirectoryEntry>>;
-  communityHome(communityId: string, actor: Actor): Promise<CommunityHome>;
-  communitySpace(communityId: string, spaceId: string, actor: Actor): Promise<CommunityHomeSpace>;
   notifications(
     filter: NotificationFilter,
     page: { page: number; pageSize: number },
@@ -69,18 +43,5 @@ export interface MemberReportRepository {
     communityId: string,
     query: DirectoryQuery & { people: string[] },
     readerIds: string[],
-  ): Promise<Page<string>>;
-  spaceMemberCounts(
-    orgId: string,
-    communityId: string,
-    excluding: string[],
-  ): Promise<Record<string, number>>;
-  eventFaces(orgId: string, eventIds: string[], limit: number): Promise<Record<string, EventFaces>>;
-  directEventGrants(orgId: string, orgUserId: string, eventIds: string[]): Promise<string[]>;
-  events(
-    orgId: string,
-    query: MemberEventsQuery,
-    reader: EventReader,
-    now: Date,
   ): Promise<Page<string>>;
 }

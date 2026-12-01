@@ -2,7 +2,9 @@
 import {
   createDb,
   type DatabasePoolOptions,
+  DrizzleAssetsQueries,
   DrizzleAssetsRepository,
+  DrizzleAutomationsQueries,
   DrizzleAutomationsRepository,
   DrizzleConnectionsRepository,
   DrizzleContentRepository,
@@ -10,9 +12,12 @@ import {
   DrizzleAdminRepository,
   DrizzleDiscussionRepository,
   DrizzleEntitlementsRepository,
+  DrizzleIdentityQueries,
   DrizzleIdentityRepository,
+  DrizzleIntegrationsQueries,
   DrizzleMemberRepository,
   DrizzleOrganizationsQueries,
+  DrizzleContentQueries,
   DrizzleEntitlementsQueries,
   DrizzleOrganizationsRepository,
   DrizzleOutboxAppender,
@@ -46,6 +51,8 @@ import {
   ContentItemTitles,
   ContentService,
   contentJobs,
+  contentQueryAccess,
+  type ContentQueries,
 } from '@headless-lms/core/content';
 import {
   EntitlementsServiceImpl,
@@ -78,6 +85,8 @@ import {
   DevicesServiceImpl,
   IdentityServiceImpl,
   NotificationSettingsServiceImpl,
+  identityQueryAccess,
+  type IdentityQueries,
   type SessionAdmin,
 } from '@headless-lms/core/identity';
 import {
@@ -96,10 +105,17 @@ import {
 import {
   AssetsServiceImpl,
   assetsJobs,
+  assetsQueryAccess,
   assetsRecurringJobs,
+  createAssetLinks,
   createFileUrls,
+  type AssetsQueries,
 } from '@headless-lms/core/assets';
-import { IntegrationsServiceImpl } from '@headless-lms/core/integrations';
+import {
+  IntegrationsServiceImpl,
+  integrationsQueryAccess,
+  type IntegrationsQueries,
+} from '@headless-lms/core/integrations';
 import {
   AutomationsServiceImpl,
   DEFAULT_COMMUNITY_CATEGORIES,
@@ -110,7 +126,9 @@ import {
   NotificationsServiceImpl,
   RECIPIENT_RULES,
   SchedulerChatDebounce,
+  automationsQueryAccess,
   notificationJobs,
+  type AutomationsQueries,
   type NotificationCategories,
 } from '@headless-lms/core/automations';
 import { buildNotificationRegistries, configuredPushSender } from './notification-channels.js';
@@ -282,7 +300,12 @@ export interface Container {
   devices: DevicesServiceImpl;
   notificationList: NotificationsServiceImpl;
   queries: {
+    assets: GuardedQueries<AssetsQueries>;
+    automations: GuardedQueries<AutomationsQueries>;
+    identity: GuardedQueries<IdentityQueries>;
+    integrations: GuardedQueries<IntegrationsQueries>;
     organizations: GuardedQueries<OrganizationsQueries>;
+    content: GuardedQueries<ContentQueries>;
     entitlements: GuardedQueries<EntitlementsQueries>;
     progress: GuardedQueries<ProgressQueries>;
     reporting: GuardedQueries<ReportingQueries>;
@@ -658,10 +681,35 @@ export async function buildContainer(
     content: new ContentItemTitles({ content, access: entitlements, organizations }),
   };
 
+  const assetLinks = createAssetLinks(storage, config.deliveryExpirySeconds);
   const queries: Container['queries'] = {
+    assets: guardQueries<AssetsQueries>(
+      new DrizzleAssetsQueries(db, { links: assetLinks }),
+      assetsQueryAccess,
+    ),
+    automations: guardQueries<AutomationsQueries>(
+      new DrizzleAutomationsQueries(db),
+      automationsQueryAccess,
+    ),
+    identity: guardQueries<IdentityQueries>(
+      new DrizzleIdentityQueries(db, { fileUrls }),
+      identityQueryAccess,
+    ),
+    integrations: guardQueries<IntegrationsQueries>(
+      new DrizzleIntegrationsQueries(db),
+      integrationsQueryAccess,
+    ),
     organizations: guardQueries<OrganizationsQueries>(
       new DrizzleOrganizationsQueries(db, { roles: orgRoleSet(options?.roles), fileUrls }),
       organizationsQueryAccess,
+    ),
+    content: guardQueries<ContentQueries>(
+      new DrizzleContentQueries(db, {
+        roles: orgRoleSet(options?.roles),
+        fileUrls,
+        links: assetLinks,
+      }),
+      contentQueryAccess,
     ),
     entitlements: guardQueries<EntitlementsQueries>(
       new DrizzleEntitlementsQueries(db, { fileUrls }),
@@ -689,11 +737,9 @@ export async function buildContainer(
       people: organizations,
       notifications: notificationList,
       titles: itemTitles,
-      subscriptions,
       notificationCategories,
       notificationSettings,
       channels: notificationRegistries.channels,
-      apps,
     }),
   };
 

@@ -2,6 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 import { sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import { createFileUrls, type AssetLinks } from "@headless-lms/core/assets";
+import type { ReadScope } from "@headless-lms/core/content";
+import { orgRoleSet } from "@headless-lms/core/organizations";
 import type { OwnProgressScope } from "@headless-lms/core/progress";
 import {
   courseAnalyticsSchema,
@@ -12,8 +15,9 @@ import { NotFoundError } from "@headless-lms/core/shared/errors";
 import { genId } from "@headless-lms/core/shared/id";
 import type { QueryScope } from "@headless-lms/core/shared/queries";
 import { runMigrations } from "../migrate.js";
+import { DrizzleContentQueries } from "./content.js";
 import { DrizzleProgressQueries } from "./progress.js";
-import { countsTowardCourseProgress, courseProgressPercent } from "./progress/sql.js";
+import { activityIsPublished, courseProgressPercent } from "./progress/sql.js";
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -304,7 +308,7 @@ describe.skipIf(!url)("progress queries on Postgres", () => {
         select a.id from activities a
         where a.org_id = ${org}
           and a.course_id = ${courses.wheel}
-          and ${countsTowardCourseProgress(sql`a`)}
+          and ${activityIsPublished(sql`a`)}
       `);
 
       expect(result.rows.map((row) => row.id).sort()).toEqual(
@@ -325,7 +329,7 @@ describe.skipIf(!url)("progress queries on Postgres", () => {
       ];
       for (const [settings, counts] of cases) {
         const result = await db.execute<{ counts: boolean }>(sql`
-          select ${countsTowardCourseProgress(sql`a`)} as counts
+          select ${activityIsPublished(sql`a`)} as counts
           from (select ${settings === null ? null : JSON.stringify(settings)}::jsonb as settings) a
         `);
         const core = (settings as { published?: unknown } | null)?.published !== false;
@@ -505,6 +509,34 @@ describe.skipIf(!url)("progress queries on Postgres", () => {
           readsCourse: true,
         }),
       ).rejects.toBeInstanceOf(NotFoundError);
+    });
+  });
+
+  describe("the progress a course row carries", () => {
+    it("shows each person the same figures as their own course progress", async () => {
+      const links: AssetLinks = { sign: async (key) => `https://signed.test/${key}` };
+      const content = new DrizzleContentQueries(db, {
+        roles: orgRoleSet(),
+        fileUrls: createFileUrls((key) => `https://cdn.test/${key}`),
+        links,
+      });
+      for (const viewer of [people.james, people.tom, people.lucy]) {
+        const scope: ReadScope = {
+          orgId: org,
+          viewerId: viewer,
+          reads: { org: true, content: [] },
+        };
+        const row = await content.getCourse(courses.wheel, scope);
+        const mine = await queries.getCourseProgress(courses.wheel, own(viewer));
+
+        expect(row.lessonCount).toBe(mine.totalActivities);
+        expect(row.progress).toEqual({
+          percent: mine.progress,
+          completedLessons: mine.completedActivities,
+          startedLessons: mine.activities.filter((one) => one.status === "in-progress").length,
+          completedAt: mine.completedAt,
+        });
+      }
     });
   });
 

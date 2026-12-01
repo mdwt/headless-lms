@@ -15,10 +15,10 @@ export default async function DownloadDetailPage({
   const { downloadId } = await params;
   const detailPromise = memberApi.getDownload(downloadId);
   await requireAuth(detailPromise);
-  const detail = await detailPromise;
-  if (!detail) notFound();
+  const download = await detailPromise;
+  if (!download) notFound();
 
-  const { download, assets } = detail;
+  const assets = download.files;
   const thumbnailUrl = download.thumbnailUrl;
 
   return (
@@ -50,7 +50,7 @@ export default async function DownloadDetailPage({
       <div className="overflow-hidden rounded-card border border-line bg-surface">
         {assets.map((asset, i) => (
           <div
-            key={asset.id}
+            key={asset.assetId}
             className={cn(
               "flex items-center justify-between gap-4 px-5 py-4",
               i > 0 && "border-t border-line-divider",

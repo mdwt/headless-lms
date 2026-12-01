@@ -1,7 +1,6 @@
 import { requireAuth } from "@/lib/auth/server-session";
 import { memberApi } from "@/lib/api/server";
 import { adaptCourseSummary } from "@/lib/adapt";
-import { completionOf } from "@/lib/progress";
 import {
   countByState,
   dashboardHref,
@@ -27,15 +26,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   // other as handled — no unhandledRejection noise while the request unwinds.
   const [rawCourses, org, sp] = await Promise.all([coursesPromise, orgPromise, paramsPromise]);
 
-  // Progress and activities are per-course on the API; fan out so the whole
-  // page — hero, stat chips, every bar — renders on the server instead of
-  // waiting on the client store to be seeded.
-  const [progress, activityLists] = await Promise.all([
-    Promise.all(rawCourses.map((c) => memberApi.courseProgress(c.id))),
-    Promise.all(rawCourses.map((c) => memberApi.listActivities(c.id))),
-  ]);
-  const courses = rawCourses.map((c, i) => adaptCourseSummary(c, activityLists[i]?.length ?? 0));
-  const views = courses.map((course, i) => toCourseView(course, completionOf(progress[i] ?? null)));
+  // Each course row carries its lesson count and the student's progress, so
+  // the whole page — hero, stat chips, every bar — renders from the one list.
+  const views = rawCourses.map((c) => toCourseView(adaptCourseSummary(c), c.progress));
 
   const view = parseDashboardParams(sp);
   const totals = countByState(views);
@@ -65,7 +58,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
         <CourseCollection
           views={visible}
           layout={view.layout}
-          enrolled={courses.length > 0}
+          enrolled={rawCourses.length > 0}
           showAllHref={dashboardHref({ ...view, filter: "all" })}
         />
       </main>

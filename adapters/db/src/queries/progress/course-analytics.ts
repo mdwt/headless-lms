@@ -4,7 +4,7 @@ import type { QueryScope } from "@headless-lms/core/shared/queries";
 import type { CourseAnalytics } from "@headless-lms/core/types";
 import { openItems } from "../access.js";
 import type { QueryDb } from "../db.js";
-import { countsTowardCourseProgress, courseProgressOf } from "./sql.js";
+import { activityIsPublished, courseProgressOf } from "./sql.js";
 
 type AnalyticsRecord = {
   found: boolean;
@@ -54,7 +54,7 @@ export async function getCourseAnalytics(
         join cohort on cohort.org_user_id = r.org_user_id
         where r.org_id = a.org_id and r.target_type = 'activity' and r.target_id = a.id
       ) engaged
-      where ${countsTowardCourseProgress(sql`a`)}
+      where ${activityIsPublished(sql`a`)}
     )
     select seen.found, totals.enrolled, totals.started, totals.completed, totals.avg_progress,
       f.activity_id, f.title, f.module_id, f.module_title,

@@ -2924,104 +2924,6 @@ export type ReplaceOrgNotificationCategoriesResponses = {
 export type ReplaceOrgNotificationCategoriesResponse =
   ReplaceOrgNotificationCategoriesResponses[keyof ReplaceOrgNotificationCategoriesResponses];
 
-export type GetDefaultNotificationCategoriesData = {
-  body?: never;
-  path?: never;
-  query: {
-    scope: "org" | "community";
-  };
-  url: "/api/notification-categories/defaults";
-};
-
-export type GetDefaultNotificationCategoriesErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type GetDefaultNotificationCategoriesError =
-  GetDefaultNotificationCategoriesErrors[keyof GetDefaultNotificationCategoriesErrors];
-
-export type GetDefaultNotificationCategoriesResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    categories: Array<{
-      key: string;
-      covers: Array<{
-        type: string;
-        reasons: Array<
-          | "subject"
-          | "post_author"
-          | "comment_author"
-          | "message_author"
-          | "follower"
-          | "thread_participant"
-          | "mentioned"
-          | "participant"
-          | "space_member"
-          | "community_member"
-          | "course_member"
-          | "event_member"
-          | "moderator"
-        >;
-      }>;
-      channels: {
-        [key: string]: {
-          default: boolean;
-          locked: boolean;
-        };
-      };
-      perSpace?: boolean;
-      spaceDefaults?: {
-        [key: string]: {
-          [key: string]: boolean;
-        };
-      };
-    }>;
-  };
-};
-
-export type GetDefaultNotificationCategoriesResponse =
-  GetDefaultNotificationCategoriesResponses[keyof GetDefaultNotificationCategoriesResponses];
-
 export type GetAppData = {
   body?: never;
   path?: never;
@@ -3467,9 +3369,12 @@ export type ListContentData = {
   query?: {
     page?: number;
     pageSize?: number;
+    /**
+     * Keeps items whose title contains this text, ignoring case.
+     */
     search?: string;
     /**
-     * By title; `-title` for Z to A.
+     * By title, ignoring case; `-title` for Z to A. `title` when absent.
      */
     sort?: "title" | "-title";
     /**
@@ -3537,6 +3442,9 @@ export type ListContentResponses = {
       id: string;
       type: "course" | "download" | "community" | "event";
       title: string;
+      /**
+       * The status of the item. Only an event can be `canceled`.
+       */
       status: "draft" | "published" | "canceled";
     }>;
     total: number;
@@ -3553,10 +3461,38 @@ export type ListCoursesData = {
   query?: {
     page?: number;
     pageSize?: number;
+    /**
+     * Keeps courses whose title or category contains this text, ignoring case.
+     */
     search?: string;
-    sort?: string;
+    /**
+     * Sort key, with `-` in front for descending; `-createdAt` when absent. `title` and `category` sort by that text ignoring case, `slug` and `status` by that value, `createdAt` and `updatedAt` by that date.
+     */
+    sort?:
+      | "title"
+      | "-title"
+      | "slug"
+      | "-slug"
+      | "status"
+      | "-status"
+      | "category"
+      | "-category"
+      | "createdAt"
+      | "-createdAt"
+      | "updatedAt"
+      | "-updatedAt";
+    /**
+     * Keeps courses with this status.
+     */
     status?: "draft" | "published";
+    /**
+     * Keeps courses in exactly this category.
+     */
     category?: string;
+    /**
+     * `true` keeps the published courses an active grant opens to the caller, directly or through a bundle. `false` keeps the others the caller can see.
+     */
+    granted?: string;
   };
   url: "/api/courses";
 };
@@ -3615,13 +3551,34 @@ export type ListCoursesResponses = {
       id: string;
       type: "course";
       title: string;
+      /**
+       * Made from the title when the course is created; unique in the organization.
+       */
       slug: string;
+      /**
+       * Empty when none was written.
+       */
       description: string;
+      /**
+       * `draft` until it is published. A grant opens a published course only.
+       */
       status: "draft" | "published";
+      /**
+       * A free label to group courses by. Empty when none was set.
+       */
       category: string;
+      /**
+       * The library image used as the cover; null without one.
+       */
       thumbnailAssetId: string | null;
       settings: {
+        /**
+         * Whether learners may download the transcripts of the course videos.
+         */
         transcriptDownloads: boolean;
+        /**
+         * The comment settings of the course activities. Absent until they are set; comments are then off.
+         */
         comments?: {
           enabled: boolean;
           threaded: boolean;
@@ -3631,7 +3588,35 @@ export type ListCoursesResponses = {
       };
       createdAt: string;
       updatedAt: string;
+      /**
+       * The cover image: a public URL for a published course, a signed link that expires for a draft. Null without a cover.
+       */
       thumbnailUrl: string | null;
+      /**
+       * The lessons of the course: its published activities.
+       */
+      lessonCount: number;
+      /**
+       * The caller's own progress through the lessons. Null unless an active grant, to the course or to a bundle that holds it, is held by the caller.
+       */
+      progress: {
+        /**
+         * The lessons the caller completed as a share of the lessons of the course, rounded to a whole percent. 0 for a course without lessons.
+         */
+        percent: number;
+        /**
+         * Lessons the caller completed.
+         */
+        completedLessons: number;
+        /**
+         * Lessons the caller opened and has not completed.
+         */
+        startedLessons: number;
+        /**
+         * When the caller completed the course; null until then.
+         */
+        completedAt: string | null;
+      } | null;
     }>;
     total: number;
     page: number;
@@ -3713,13 +3698,34 @@ export type CreateCourseResponses = {
     id: string;
     type: "course";
     title: string;
+    /**
+     * Made from the title when the course is created; unique in the organization.
+     */
     slug: string;
+    /**
+     * Empty when none was written.
+     */
     description: string;
+    /**
+     * `draft` until it is published. A grant opens a published course only.
+     */
     status: "draft" | "published";
+    /**
+     * A free label to group courses by. Empty when none was set.
+     */
     category: string;
+    /**
+     * The library image used as the cover; null without one.
+     */
     thumbnailAssetId: string | null;
     settings: {
+      /**
+       * Whether learners may download the transcripts of the course videos.
+       */
       transcriptDownloads: boolean;
+      /**
+       * The comment settings of the course activities. Absent until they are set; comments are then off.
+       */
       comments?: {
         enabled: boolean;
         threaded: boolean;
@@ -3729,7 +3735,35 @@ export type CreateCourseResponses = {
     };
     createdAt: string;
     updatedAt: string;
+    /**
+     * The cover image: a public URL for a published course, a signed link that expires for a draft. Null without a cover.
+     */
     thumbnailUrl: string | null;
+    /**
+     * The lessons of the course: its published activities.
+     */
+    lessonCount: number;
+    /**
+     * The caller's own progress through the lessons. Null unless an active grant, to the course or to a bundle that holds it, is held by the caller.
+     */
+    progress: {
+      /**
+       * The lessons the caller completed as a share of the lessons of the course, rounded to a whole percent. 0 for a course without lessons.
+       */
+      percent: number;
+      /**
+       * Lessons the caller completed.
+       */
+      completedLessons: number;
+      /**
+       * Lessons the caller opened and has not completed.
+       */
+      startedLessons: number;
+      /**
+       * When the caller completed the course; null until then.
+       */
+      completedAt: string | null;
+    } | null;
   };
 };
 
@@ -3873,13 +3907,34 @@ export type GetCourseResponses = {
     id: string;
     type: "course";
     title: string;
+    /**
+     * Made from the title when the course is created; unique in the organization.
+     */
     slug: string;
+    /**
+     * Empty when none was written.
+     */
     description: string;
+    /**
+     * `draft` until it is published. A grant opens a published course only.
+     */
     status: "draft" | "published";
+    /**
+     * A free label to group courses by. Empty when none was set.
+     */
     category: string;
+    /**
+     * The library image used as the cover; null without one.
+     */
     thumbnailAssetId: string | null;
     settings: {
+      /**
+       * Whether learners may download the transcripts of the course videos.
+       */
       transcriptDownloads: boolean;
+      /**
+       * The comment settings of the course activities. Absent until they are set; comments are then off.
+       */
       comments?: {
         enabled: boolean;
         threaded: boolean;
@@ -3889,7 +3944,35 @@ export type GetCourseResponses = {
     };
     createdAt: string;
     updatedAt: string;
+    /**
+     * The cover image: a public URL for a published course, a signed link that expires for a draft. Null without a cover.
+     */
     thumbnailUrl: string | null;
+    /**
+     * The lessons of the course: its published activities.
+     */
+    lessonCount: number;
+    /**
+     * The caller's own progress through the lessons. Null unless an active grant, to the course or to a bundle that holds it, is held by the caller.
+     */
+    progress: {
+      /**
+       * The lessons the caller completed as a share of the lessons of the course, rounded to a whole percent. 0 for a course without lessons.
+       */
+      percent: number;
+      /**
+       * Lessons the caller completed.
+       */
+      completedLessons: number;
+      /**
+       * Lessons the caller opened and has not completed.
+       */
+      startedLessons: number;
+      /**
+       * When the caller completed the course; null until then.
+       */
+      completedAt: string | null;
+    } | null;
   };
 };
 
@@ -3900,8 +3983,32 @@ export type UpdateCourseData = {
     title?: string;
     description?: string;
     category?: string;
+    /**
+     * `published` publishes the course, `draft` unpublishes it.
+     */
     status?: "draft" | "published";
+    /**
+     * A ready library image to use as the cover; null clears it.
+     */
     thumbnailAssetId?: string | null;
+    /**
+     * Merged into the current settings; settings left out keep their value.
+     */
+    settings?: {
+      /**
+       * Whether learners may download the transcripts of the course videos.
+       */
+      transcriptDownloads?: boolean;
+      /**
+       * The comment settings of the course activities. Absent until they are set; comments are then off.
+       */
+      comments?: {
+        enabled: boolean;
+        threaded: boolean;
+        requireReview: boolean;
+        reactions: boolean;
+      };
+    };
   };
   path: {
     id: string;
@@ -3979,13 +4086,34 @@ export type UpdateCourseResponses = {
     id: string;
     type: "course";
     title: string;
+    /**
+     * Made from the title when the course is created; unique in the organization.
+     */
     slug: string;
+    /**
+     * Empty when none was written.
+     */
     description: string;
+    /**
+     * `draft` until it is published. A grant opens a published course only.
+     */
     status: "draft" | "published";
+    /**
+     * A free label to group courses by. Empty when none was set.
+     */
     category: string;
+    /**
+     * The library image used as the cover; null without one.
+     */
     thumbnailAssetId: string | null;
     settings: {
+      /**
+       * Whether learners may download the transcripts of the course videos.
+       */
       transcriptDownloads: boolean;
+      /**
+       * The comment settings of the course activities. Absent until they are set; comments are then off.
+       */
       comments?: {
         enabled: boolean;
         threaded: boolean;
@@ -3995,99 +4123,39 @@ export type UpdateCourseResponses = {
     };
     createdAt: string;
     updatedAt: string;
+    /**
+     * The cover image: a public URL for a published course, a signed link that expires for a draft. Null without a cover.
+     */
     thumbnailUrl: string | null;
+    /**
+     * The lessons of the course: its published activities.
+     */
+    lessonCount: number;
+    /**
+     * The caller's own progress through the lessons. Null unless an active grant, to the course or to a bundle that holds it, is held by the caller.
+     */
+    progress: {
+      /**
+       * The lessons the caller completed as a share of the lessons of the course, rounded to a whole percent. 0 for a course without lessons.
+       */
+      percent: number;
+      /**
+       * Lessons the caller completed.
+       */
+      completedLessons: number;
+      /**
+       * Lessons the caller opened and has not completed.
+       */
+      startedLessons: number;
+      /**
+       * When the caller completed the course; null until then.
+       */
+      completedAt: string | null;
+    } | null;
   };
 };
 
 export type UpdateCourseResponse = UpdateCourseResponses[keyof UpdateCourseResponses];
-
-export type UpdateCourseSettingsData = {
-  body: {
-    transcriptDownloads?: boolean;
-    comments?: {
-      enabled: boolean;
-      threaded: boolean;
-      requireReview: boolean;
-      reactions: boolean;
-    };
-  };
-  path: {
-    id: string;
-  };
-  query?: never;
-  url: "/api/courses/{id}/settings";
-};
-
-export type UpdateCourseSettingsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type UpdateCourseSettingsError =
-  UpdateCourseSettingsErrors[keyof UpdateCourseSettingsErrors];
-
-export type UpdateCourseSettingsResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    transcriptDownloads: boolean;
-    comments?: {
-      enabled: boolean;
-      threaded: boolean;
-      requireReview: boolean;
-      reactions: boolean;
-    };
-  };
-};
-
-export type UpdateCourseSettingsResponse =
-  UpdateCourseSettingsResponses[keyof UpdateCourseSettingsResponses];
 
 export type ListCommunitiesData = {
   body?: never;
@@ -4095,8 +4163,27 @@ export type ListCommunitiesData = {
   query?: {
     page?: number;
     pageSize?: number;
+    /**
+     * Keeps communities whose title or description contains this text, ignoring case.
+     */
     search?: string;
-    sort?: string;
+    /**
+     * Sort key, with `-` in front for descending; `-createdAt` when absent. `title`, `slug` and `status` sort by that text, `createdAt` and `updatedAt` by that time.
+     */
+    sort?:
+      | "title"
+      | "-title"
+      | "slug"
+      | "-slug"
+      | "status"
+      | "-status"
+      | "createdAt"
+      | "-createdAt"
+      | "updatedAt"
+      | "-updatedAt";
+    /**
+     * Keeps communities with this status. A draft is only ever returned to a caller who holds `communities:read` or `communities:moderate` on it.
+     */
     status?: "draft" | "published";
   };
   url: "/api/communities";
@@ -4158,6 +4245,9 @@ export type ListCommunitiesResponses = {
       title: string;
       slug: string;
       description: string;
+      /**
+       * `draft`: only holders of `communities:read` or `communities:moderate` on it see it. `published`: its members see it
+       */
       status: "draft" | "published";
       thumbnailAssetId: string | null;
       settings: {
@@ -4188,7 +4278,22 @@ export type ListCommunitiesResponses = {
       };
       createdAt: string;
       updatedAt: string;
+      /**
+       * Where the cover image is served. A public URL for a published community, a signed link that expires for a draft. Null when no cover is set
+       */
       thumbnailUrl: string | null;
+      /**
+       * The people an active grant opens the community to, directly or through a bundle
+       */
+      memberCount: number;
+      /**
+       * How many spaces the community has
+       */
+      spaceCount: number;
+      /**
+       * Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. False for a caller who sees it only through `communities:moderate`
+       */
+      member: boolean;
     }>;
     total: number;
     page: number;
@@ -4200,7 +4305,13 @@ export type ListCommunitiesResponse = ListCommunitiesResponses[keyof ListCommuni
 
 export type CreateCommunityData = {
   body: {
+    /**
+     * The slug is derived from it
+     */
     title: string;
+    /**
+     * Empty when left out
+     */
     description?: string;
   };
   path?: never;
@@ -4271,6 +4382,9 @@ export type CreateCommunityResponses = {
     title: string;
     slug: string;
     description: string;
+    /**
+     * `draft`: only holders of `communities:read` or `communities:moderate` on it see it. `published`: its members see it
+     */
     status: "draft" | "published";
     thumbnailAssetId: string | null;
     settings: {
@@ -4301,7 +4415,22 @@ export type CreateCommunityResponses = {
     };
     createdAt: string;
     updatedAt: string;
+    /**
+     * Where the cover image is served. A public URL for a published community, a signed link that expires for a draft. Null when no cover is set
+     */
     thumbnailUrl: string | null;
+    /**
+     * The people an active grant opens the community to, directly or through a bundle
+     */
+    memberCount: number;
+    /**
+     * How many spaces the community has
+     */
+    spaceCount: number;
+    /**
+     * Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. False for a caller who sees it only through `communities:moderate`
+     */
+    member: boolean;
   };
 };
 
@@ -4447,6 +4576,9 @@ export type GetCommunityResponses = {
     title: string;
     slug: string;
     description: string;
+    /**
+     * `draft`: only holders of `communities:read` or `communities:moderate` on it see it. `published`: its members see it
+     */
     status: "draft" | "published";
     thumbnailAssetId: string | null;
     settings: {
@@ -4477,7 +4609,22 @@ export type GetCommunityResponses = {
     };
     createdAt: string;
     updatedAt: string;
+    /**
+     * Where the cover image is served. A public URL for a published community, a signed link that expires for a draft. Null when no cover is set
+     */
     thumbnailUrl: string | null;
+    /**
+     * The people an active grant opens the community to, directly or through a bundle
+     */
+    memberCount: number;
+    /**
+     * How many spaces the community has
+     */
+    spaceCount: number;
+    /**
+     * Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. False for a caller who sees it only through `communities:moderate`
+     */
+    member: boolean;
   };
 };
 
@@ -4487,8 +4634,47 @@ export type UpdateCommunityData = {
   body: {
     title?: string;
     description?: string;
+    /**
+     * `published` publishes the community, `draft` unpublishes it
+     */
     status?: "draft" | "published";
+    /**
+     * The cover image; null clears it
+     */
     thumbnailAssetId?: string | null;
+    /**
+     * The direct-message settings and the digest schedule. Fields left out keep their value
+     */
+    settings?: {
+      enabled?: boolean;
+      memberToMember?: boolean;
+      memberToTeam?: boolean;
+      teamToAnyone?: boolean;
+      firstMessageIsRequest?: boolean;
+      groupChats?: boolean;
+      /**
+       * The most people a group chat may hold, its creator included
+       */
+      groupSize?: number;
+      /**
+       * When the community digest goes out; null stops it
+       */
+      digest?: {
+        cadence: "daily" | "weekly";
+        /**
+         * The day a weekly digest goes out, 0 is Sunday; a daily digest ignores it
+         */
+        weekday: number;
+        /**
+         * The hour of the day it goes out, 0–23
+         */
+        hour: number;
+        /**
+         * The IANA time zone the weekday and hour are in, such as `Europe/Madrid`
+         */
+        timeZone: string;
+      } | null;
+    };
   };
   path: {
     communityId: string;
@@ -4568,6 +4754,9 @@ export type UpdateCommunityResponses = {
     title: string;
     slug: string;
     description: string;
+    /**
+     * `draft`: only holders of `communities:read` or `communities:moderate` on it see it. `published`: its members see it
+     */
     status: "draft" | "published";
     thumbnailAssetId: string | null;
     settings: {
@@ -4598,150 +4787,26 @@ export type UpdateCommunityResponses = {
     };
     createdAt: string;
     updatedAt: string;
+    /**
+     * Where the cover image is served. A public URL for a published community, a signed link that expires for a draft. Null when no cover is set
+     */
     thumbnailUrl: string | null;
+    /**
+     * The people an active grant opens the community to, directly or through a bundle
+     */
+    memberCount: number;
+    /**
+     * How many spaces the community has
+     */
+    spaceCount: number;
+    /**
+     * Whether the caller is a member: they hold `communities:read` on the community, or it is published and an active grant opens it to them. False for a caller who sees it only through `communities:moderate`
+     */
+    member: boolean;
   };
 };
 
 export type UpdateCommunityResponse = UpdateCommunityResponses[keyof UpdateCommunityResponses];
-
-export type PatchCommunitySettingsData = {
-  body: {
-    enabled?: boolean;
-    memberToMember?: boolean;
-    memberToTeam?: boolean;
-    teamToAnyone?: boolean;
-    firstMessageIsRequest?: boolean;
-    groupChats?: boolean;
-    /**
-     * The most people a group chat may hold, its creator included
-     */
-    groupSize?: number;
-    /**
-     * When the community digest goes out; null stops it
-     */
-    digest?: {
-      cadence: "daily" | "weekly";
-      /**
-       * The day a weekly digest goes out, 0 is Sunday; a daily digest ignores it
-       */
-      weekday: number;
-      /**
-       * The hour of the day it goes out, 0–23
-       */
-      hour: number;
-      /**
-       * The IANA time zone the weekday and hour are in, such as `Europe/Madrid`
-       */
-      timeZone: string;
-    } | null;
-  };
-  path: {
-    communityId: string;
-  };
-  query?: never;
-  url: "/api/communities/{communityId}/settings";
-};
-
-export type PatchCommunitySettingsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type PatchCommunitySettingsError =
-  PatchCommunitySettingsErrors[keyof PatchCommunitySettingsErrors];
-
-export type PatchCommunitySettingsResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    type: "community";
-    title: string;
-    slug: string;
-    description: string;
-    status: "draft" | "published";
-    thumbnailAssetId: string | null;
-    settings: {
-      dm: {
-        enabled: boolean;
-        memberToMember: boolean;
-        memberToTeam: boolean;
-        teamToAnyone: boolean;
-        firstMessageIsRequest: boolean;
-        groupChats: boolean;
-        groupSize: number;
-      };
-      digest: {
-        cadence: "daily" | "weekly";
-        /**
-         * The day a weekly digest goes out, 0 is Sunday; a daily digest ignores it
-         */
-        weekday: number;
-        /**
-         * The hour of the day it goes out, 0–23
-         */
-        hour: number;
-        /**
-         * The IANA time zone the weekday and hour are in, such as `Europe/Madrid`
-         */
-        timeZone: string;
-      } | null;
-    };
-    createdAt: string;
-    updatedAt: string;
-    thumbnailUrl: string | null;
-  };
-};
-
-export type PatchCommunitySettingsResponse =
-  PatchCommunitySettingsResponses[keyof PatchCommunitySettingsResponses];
 
 export type ResetCommunityNotificationCategoriesData = {
   body?: never;
@@ -5084,239 +5149,6 @@ export type ReplaceCommunityNotificationCategoriesResponses = {
 export type ReplaceCommunityNotificationCategoriesResponse =
   ReplaceCommunityNotificationCategoriesResponses[keyof ReplaceCommunityNotificationCategoriesResponses];
 
-export type PublishCommunityData = {
-  body?: never;
-  path: {
-    communityId: string;
-  };
-  query?: never;
-  url: "/api/communities/{communityId}/publish";
-};
-
-export type PublishCommunityErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type PublishCommunityError = PublishCommunityErrors[keyof PublishCommunityErrors];
-
-export type PublishCommunityResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    type: "community";
-    title: string;
-    slug: string;
-    description: string;
-    status: "draft" | "published";
-    thumbnailAssetId: string | null;
-    settings: {
-      dm: {
-        enabled: boolean;
-        memberToMember: boolean;
-        memberToTeam: boolean;
-        teamToAnyone: boolean;
-        firstMessageIsRequest: boolean;
-        groupChats: boolean;
-        groupSize: number;
-      };
-      digest: {
-        cadence: "daily" | "weekly";
-        /**
-         * The day a weekly digest goes out, 0 is Sunday; a daily digest ignores it
-         */
-        weekday: number;
-        /**
-         * The hour of the day it goes out, 0–23
-         */
-        hour: number;
-        /**
-         * The IANA time zone the weekday and hour are in, such as `Europe/Madrid`
-         */
-        timeZone: string;
-      } | null;
-    };
-    createdAt: string;
-    updatedAt: string;
-    thumbnailUrl: string | null;
-  };
-};
-
-export type PublishCommunityResponse = PublishCommunityResponses[keyof PublishCommunityResponses];
-
-export type UnpublishCommunityData = {
-  body?: never;
-  path: {
-    communityId: string;
-  };
-  query?: never;
-  url: "/api/communities/{communityId}/unpublish";
-};
-
-export type UnpublishCommunityErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type UnpublishCommunityError = UnpublishCommunityErrors[keyof UnpublishCommunityErrors];
-
-export type UnpublishCommunityResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    type: "community";
-    title: string;
-    slug: string;
-    description: string;
-    status: "draft" | "published";
-    thumbnailAssetId: string | null;
-    settings: {
-      dm: {
-        enabled: boolean;
-        memberToMember: boolean;
-        memberToTeam: boolean;
-        teamToAnyone: boolean;
-        firstMessageIsRequest: boolean;
-        groupChats: boolean;
-        groupSize: number;
-      };
-      digest: {
-        cadence: "daily" | "weekly";
-        /**
-         * The day a weekly digest goes out, 0 is Sunday; a daily digest ignores it
-         */
-        weekday: number;
-        /**
-         * The hour of the day it goes out, 0–23
-         */
-        hour: number;
-        /**
-         * The IANA time zone the weekday and hour are in, such as `Europe/Madrid`
-         */
-        timeZone: string;
-      } | null;
-    };
-    createdAt: string;
-    updatedAt: string;
-    thumbnailUrl: string | null;
-  };
-};
-
-export type UnpublishCommunityResponse =
-  UnpublishCommunityResponses[keyof UnpublishCommunityResponses];
-
 export type GetCommunityAnalyticsData = {
   body?: never;
   path: {
@@ -5558,7 +5390,7 @@ export type GetCommunityMessageQueueResponses = {
 export type GetCommunityMessageQueueResponse =
   GetCommunityMessageQueueResponses[keyof GetCommunityMessageQueueResponses];
 
-export type ListCommunitySpacesData = {
+export type ListSpacesData = {
   body?: never;
   path: {
     communityId: string;
@@ -5567,7 +5399,7 @@ export type ListCommunitySpacesData = {
   url: "/api/communities/{communityId}/spaces";
 };
 
-export type ListCommunitySpacesErrors = {
+export type ListSpacesErrors = {
   /**
    * Default Response
    */
@@ -5617,9 +5449,9 @@ export type ListCommunitySpacesErrors = {
   };
 };
 
-export type ListCommunitySpacesError = ListCommunitySpacesErrors[keyof ListCommunitySpacesErrors];
+export type ListSpacesError = ListSpacesErrors[keyof ListSpacesErrors];
 
-export type ListCommunitySpacesResponses = {
+export type ListSpacesResponses = {
   /**
    * Default Response
    */
@@ -5628,20 +5460,44 @@ export type ListCommunitySpacesResponses = {
     id: string;
     communityId: string;
     name: string;
-    description: string;
+    /**
+     * Null when the space is locked for the caller
+     */
+    description: string | null;
     seq: number;
     accessRule: "all_members" | "by_request" | "by_invite";
+    /**
+     * The most active members a `by_request` or `by_invite` space takes. Null without a limit, and when the space is locked for the caller
+     */
     capacity: number | null;
+    /**
+     * The defaults for posts in the space. Null when the space is locked for the caller
+     */
     settings: {
       comments: boolean;
       reactions: boolean;
       requireReview: boolean;
-    };
+    } | null;
     coverAssetId: string | null;
     backgroundAssetId: string | null;
     iconAssetId: string | null;
     createdAt: string;
     updatedAt: string;
+    /**
+     * Where the cover is served: a public URL in a published community, a signed link that expires in a draft one. Null when none is set
+     */
+    coverUrl: string | null;
+    /**
+     * The background image, served as `coverUrl` is
+     */
+    backgroundUrl: string | null;
+    /**
+     * The icon, served as `coverUrl` is
+     */
+    iconUrl: string | null;
+    /**
+     * The topics a post in the space may carry, in order. Empty when the space is locked
+     */
     topics: Array<{
       orgId: string;
       id: string;
@@ -5651,6 +5507,9 @@ export type ListCommunitySpacesResponses = {
       createdAt: string;
       updatedAt: string;
     }>;
+    /**
+     * The linked courses, downloads and communities, in order. A link to an unpublished item is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked
+     */
     links: Array<{
       orgId: string;
       id: string;
@@ -5662,21 +5521,52 @@ export type ListCommunitySpacesResponses = {
       type: "course" | "download" | "community" | "event";
       title: string;
     }>;
-    coverUrl: string | null;
-    backgroundUrl: string | null;
-    iconUrl: string | null;
+    /**
+     * For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
+     */
+    memberCount: number;
+    /**
+     * The status of the caller's place in the space. `requested`: they asked to join and no one has answered. `invited`: they may accept or refuse. `active`: they are a member of the space. `revoked`: their place was taken away or they left. Null when they hold no place
+     */
+    standing: "requested" | "invited" | "active" | "revoked";
+    /**
+     * True when the caller cannot open the space: they are not a member of the community, or the space is `by_request` or `by_invite` and they neither hold an active place nor open every space
+     */
+    locked: boolean;
+    /**
+     * True when the space has a capacity and `memberCount` has reached it
+     */
+    full: boolean;
+    /**
+     * The caller's mute on the space while it applies. Null without one, once it has run out, and when the space is locked
+     */
+    subscription: {
+      state: "following" | "muted";
+      mutedUntil: string | null;
+    } | null;
   }>;
 };
 
-export type ListCommunitySpacesResponse =
-  ListCommunitySpacesResponses[keyof ListCommunitySpacesResponses];
+export type ListSpacesResponse = ListSpacesResponses[keyof ListSpacesResponses];
 
 export type CreateSpaceData = {
   body: {
     name: string;
+    /**
+     * Empty when left out
+     */
     description?: string;
+    /**
+     * `all_members` when left out
+     */
     accessRule?: "all_members" | "by_request" | "by_invite";
+    /**
+     * The most active members the space takes; null for no limit. An `all_members` space takes none
+     */
     capacity?: number | null;
+    /**
+     * A setting left out takes its default: comments on, reactions on, no review
+     */
     settings?: {
       comments?: boolean;
       reactions?: boolean;
@@ -5733,14 +5623,6 @@ export type CreateSpaceErrors = {
   /**
    * Default Response
    */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
   500: {
     error: string;
     message?: string;
@@ -5759,20 +5641,44 @@ export type CreateSpaceResponses = {
     id: string;
     communityId: string;
     name: string;
-    description: string;
+    /**
+     * Null when the space is locked for the caller
+     */
+    description: string | null;
     seq: number;
     accessRule: "all_members" | "by_request" | "by_invite";
+    /**
+     * The most active members a `by_request` or `by_invite` space takes. Null without a limit, and when the space is locked for the caller
+     */
     capacity: number | null;
+    /**
+     * The defaults for posts in the space. Null when the space is locked for the caller
+     */
     settings: {
       comments: boolean;
       reactions: boolean;
       requireReview: boolean;
-    };
+    } | null;
     coverAssetId: string | null;
     backgroundAssetId: string | null;
     iconAssetId: string | null;
     createdAt: string;
     updatedAt: string;
+    /**
+     * Where the cover is served: a public URL in a published community, a signed link that expires in a draft one. Null when none is set
+     */
+    coverUrl: string | null;
+    /**
+     * The background image, served as `coverUrl` is
+     */
+    backgroundUrl: string | null;
+    /**
+     * The icon, served as `coverUrl` is
+     */
+    iconUrl: string | null;
+    /**
+     * The topics a post in the space may carry, in order. Empty when the space is locked
+     */
     topics: Array<{
       orgId: string;
       id: string;
@@ -5782,6 +5688,9 @@ export type CreateSpaceResponses = {
       createdAt: string;
       updatedAt: string;
     }>;
+    /**
+     * The linked courses, downloads and communities, in order. A link to an unpublished item is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked
+     */
     links: Array<{
       orgId: string;
       id: string;
@@ -5793,9 +5702,29 @@ export type CreateSpaceResponses = {
       type: "course" | "download" | "community" | "event";
       title: string;
     }>;
-    coverUrl: string | null;
-    backgroundUrl: string | null;
-    iconUrl: string | null;
+    /**
+     * For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
+     */
+    memberCount: number;
+    /**
+     * The status of the caller's place in the space. `requested`: they asked to join and no one has answered. `invited`: they may accept or refuse. `active`: they are a member of the space. `revoked`: their place was taken away or they left. Null when they hold no place
+     */
+    standing: "requested" | "invited" | "active" | "revoked";
+    /**
+     * True when the caller cannot open the space: they are not a member of the community, or the space is `by_request` or `by_invite` and they neither hold an active place nor open every space
+     */
+    locked: boolean;
+    /**
+     * True when the space has a capacity and `memberCount` has reached it
+     */
+    full: boolean;
+    /**
+     * The caller's mute on the space while it applies. Null without one, once it has run out, and when the space is locked
+     */
+    subscription: {
+      state: "following" | "muted";
+      mutedUntil: string | null;
+    } | null;
   };
 };
 
@@ -5884,20 +5813,44 @@ export type ReorderSpacesResponses = {
     id: string;
     communityId: string;
     name: string;
-    description: string;
+    /**
+     * Null when the space is locked for the caller
+     */
+    description: string | null;
     seq: number;
     accessRule: "all_members" | "by_request" | "by_invite";
+    /**
+     * The most active members a `by_request` or `by_invite` space takes. Null without a limit, and when the space is locked for the caller
+     */
     capacity: number | null;
+    /**
+     * The defaults for posts in the space. Null when the space is locked for the caller
+     */
     settings: {
       comments: boolean;
       reactions: boolean;
       requireReview: boolean;
-    };
+    } | null;
     coverAssetId: string | null;
     backgroundAssetId: string | null;
     iconAssetId: string | null;
     createdAt: string;
     updatedAt: string;
+    /**
+     * Where the cover is served: a public URL in a published community, a signed link that expires in a draft one. Null when none is set
+     */
+    coverUrl: string | null;
+    /**
+     * The background image, served as `coverUrl` is
+     */
+    backgroundUrl: string | null;
+    /**
+     * The icon, served as `coverUrl` is
+     */
+    iconUrl: string | null;
+    /**
+     * The topics a post in the space may carry, in order. Empty when the space is locked
+     */
     topics: Array<{
       orgId: string;
       id: string;
@@ -5907,6 +5860,9 @@ export type ReorderSpacesResponses = {
       createdAt: string;
       updatedAt: string;
     }>;
+    /**
+     * The linked courses, downloads and communities, in order. A link to an unpublished item is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked
+     */
     links: Array<{
       orgId: string;
       id: string;
@@ -5918,9 +5874,29 @@ export type ReorderSpacesResponses = {
       type: "course" | "download" | "community" | "event";
       title: string;
     }>;
-    coverUrl: string | null;
-    backgroundUrl: string | null;
-    iconUrl: string | null;
+    /**
+     * For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
+     */
+    memberCount: number;
+    /**
+     * The status of the caller's place in the space. `requested`: they asked to join and no one has answered. `invited`: they may accept or refuse. `active`: they are a member of the space. `revoked`: their place was taken away or they left. Null when they hold no place
+     */
+    standing: "requested" | "invited" | "active" | "revoked";
+    /**
+     * True when the caller cannot open the space: they are not a member of the community, or the space is `by_request` or `by_invite` and they neither hold an active place nor open every space
+     */
+    locked: boolean;
+    /**
+     * True when the space has a capacity and `memberCount` has reached it
+     */
+    full: boolean;
+    /**
+     * The caller's mute on the space while it applies. Null without one, once it has run out, and when the space is locked
+     */
+    subscription: {
+      state: "following" | "muted";
+      mutedUntil: string | null;
+    } | null;
   }>;
 };
 
@@ -6066,20 +6042,44 @@ export type GetSpaceResponses = {
     id: string;
     communityId: string;
     name: string;
-    description: string;
+    /**
+     * Null when the space is locked for the caller
+     */
+    description: string | null;
     seq: number;
     accessRule: "all_members" | "by_request" | "by_invite";
+    /**
+     * The most active members a `by_request` or `by_invite` space takes. Null without a limit, and when the space is locked for the caller
+     */
     capacity: number | null;
+    /**
+     * The defaults for posts in the space. Null when the space is locked for the caller
+     */
     settings: {
       comments: boolean;
       reactions: boolean;
       requireReview: boolean;
-    };
+    } | null;
     coverAssetId: string | null;
     backgroundAssetId: string | null;
     iconAssetId: string | null;
     createdAt: string;
     updatedAt: string;
+    /**
+     * Where the cover is served: a public URL in a published community, a signed link that expires in a draft one. Null when none is set
+     */
+    coverUrl: string | null;
+    /**
+     * The background image, served as `coverUrl` is
+     */
+    backgroundUrl: string | null;
+    /**
+     * The icon, served as `coverUrl` is
+     */
+    iconUrl: string | null;
+    /**
+     * The topics a post in the space may carry, in order. Empty when the space is locked
+     */
     topics: Array<{
       orgId: string;
       id: string;
@@ -6089,6 +6089,9 @@ export type GetSpaceResponses = {
       createdAt: string;
       updatedAt: string;
     }>;
+    /**
+     * The linked courses, downloads and communities, in order. A link to an unpublished item is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked
+     */
     links: Array<{
       orgId: string;
       id: string;
@@ -6100,9 +6103,29 @@ export type GetSpaceResponses = {
       type: "course" | "download" | "community" | "event";
       title: string;
     }>;
-    coverUrl: string | null;
-    backgroundUrl: string | null;
-    iconUrl: string | null;
+    /**
+     * For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
+     */
+    memberCount: number;
+    /**
+     * The status of the caller's place in the space. `requested`: they asked to join and no one has answered. `invited`: they may accept or refuse. `active`: they are a member of the space. `revoked`: their place was taken away or they left. Null when they hold no place
+     */
+    standing: "requested" | "invited" | "active" | "revoked";
+    /**
+     * True when the caller cannot open the space: they are not a member of the community, or the space is `by_request` or `by_invite` and they neither hold an active place nor open every space
+     */
+    locked: boolean;
+    /**
+     * True when the space has a capacity and `memberCount` has reached it
+     */
+    full: boolean;
+    /**
+     * The caller's mute on the space while it applies. Null without one, once it has run out, and when the space is locked
+     */
+    subscription: {
+      state: "following" | "muted";
+      mutedUntil: string | null;
+    } | null;
   };
 };
 
@@ -6112,15 +6135,33 @@ export type UpdateSpaceData = {
   body: {
     name?: string;
     description?: string;
+    /**
+     * `all_members`: every member of the community opens the space. `by_request`: a member asks and a moderator approves. `by_invite`: a moderator invites or adds the member
+     */
     accessRule?: "all_members" | "by_request" | "by_invite";
+    /**
+     * The most active members the space takes; null for no limit. An `all_members` space takes none
+     */
     capacity?: number | null;
+    /**
+     * Settings left out keep their value
+     */
     settings?: {
       comments?: boolean;
       reactions?: boolean;
       requireReview?: boolean;
     };
+    /**
+     * A ready library image; null clears it
+     */
     coverAssetId?: string | null;
+    /**
+     * A ready library image; null clears it
+     */
     backgroundAssetId?: string | null;
+    /**
+     * A ready library image; null clears it
+     */
     iconAssetId?: string | null;
   };
   path: {
@@ -6200,20 +6241,44 @@ export type UpdateSpaceResponses = {
     id: string;
     communityId: string;
     name: string;
-    description: string;
+    /**
+     * Null when the space is locked for the caller
+     */
+    description: string | null;
     seq: number;
     accessRule: "all_members" | "by_request" | "by_invite";
+    /**
+     * The most active members a `by_request` or `by_invite` space takes. Null without a limit, and when the space is locked for the caller
+     */
     capacity: number | null;
+    /**
+     * The defaults for posts in the space. Null when the space is locked for the caller
+     */
     settings: {
       comments: boolean;
       reactions: boolean;
       requireReview: boolean;
-    };
+    } | null;
     coverAssetId: string | null;
     backgroundAssetId: string | null;
     iconAssetId: string | null;
     createdAt: string;
     updatedAt: string;
+    /**
+     * Where the cover is served: a public URL in a published community, a signed link that expires in a draft one. Null when none is set
+     */
+    coverUrl: string | null;
+    /**
+     * The background image, served as `coverUrl` is
+     */
+    backgroundUrl: string | null;
+    /**
+     * The icon, served as `coverUrl` is
+     */
+    iconUrl: string | null;
+    /**
+     * The topics a post in the space may carry, in order. Empty when the space is locked
+     */
     topics: Array<{
       orgId: string;
       id: string;
@@ -6223,6 +6288,9 @@ export type UpdateSpaceResponses = {
       createdAt: string;
       updatedAt: string;
     }>;
+    /**
+     * The linked courses, downloads and communities, in order. A link to an unpublished item is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked
+     */
     links: Array<{
       orgId: string;
       id: string;
@@ -6234,9 +6302,29 @@ export type UpdateSpaceResponses = {
       type: "course" | "download" | "community" | "event";
       title: string;
     }>;
-    coverUrl: string | null;
-    backgroundUrl: string | null;
-    iconUrl: string | null;
+    /**
+     * For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
+     */
+    memberCount: number;
+    /**
+     * The status of the caller's place in the space. `requested`: they asked to join and no one has answered. `invited`: they may accept or refuse. `active`: they are a member of the space. `revoked`: their place was taken away or they left. Null when they hold no place
+     */
+    standing: "requested" | "invited" | "active" | "revoked";
+    /**
+     * True when the caller cannot open the space: they are not a member of the community, or the space is `by_request` or `by_invite` and they neither hold an active place nor open every space
+     */
+    locked: boolean;
+    /**
+     * True when the space has a capacity and `memberCount` has reached it
+     */
+    full: boolean;
+    /**
+     * The caller's mute on the space while it applies. Null without one, once it has run out, and when the space is locked
+     */
+    subscription: {
+      state: "following" | "muted";
+      mutedUntil: string | null;
+    } | null;
   };
 };
 
@@ -6332,20 +6420,44 @@ export type SetSpaceTopicsResponses = {
     id: string;
     communityId: string;
     name: string;
-    description: string;
+    /**
+     * Null when the space is locked for the caller
+     */
+    description: string | null;
     seq: number;
     accessRule: "all_members" | "by_request" | "by_invite";
+    /**
+     * The most active members a `by_request` or `by_invite` space takes. Null without a limit, and when the space is locked for the caller
+     */
     capacity: number | null;
+    /**
+     * The defaults for posts in the space. Null when the space is locked for the caller
+     */
     settings: {
       comments: boolean;
       reactions: boolean;
       requireReview: boolean;
-    };
+    } | null;
     coverAssetId: string | null;
     backgroundAssetId: string | null;
     iconAssetId: string | null;
     createdAt: string;
     updatedAt: string;
+    /**
+     * Where the cover is served: a public URL in a published community, a signed link that expires in a draft one. Null when none is set
+     */
+    coverUrl: string | null;
+    /**
+     * The background image, served as `coverUrl` is
+     */
+    backgroundUrl: string | null;
+    /**
+     * The icon, served as `coverUrl` is
+     */
+    iconUrl: string | null;
+    /**
+     * The topics a post in the space may carry, in order. Empty when the space is locked
+     */
     topics: Array<{
       orgId: string;
       id: string;
@@ -6355,6 +6467,9 @@ export type SetSpaceTopicsResponses = {
       createdAt: string;
       updatedAt: string;
     }>;
+    /**
+     * The linked courses, downloads and communities, in order. A link to an unpublished item is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked
+     */
     links: Array<{
       orgId: string;
       id: string;
@@ -6366,9 +6481,29 @@ export type SetSpaceTopicsResponses = {
       type: "course" | "download" | "community" | "event";
       title: string;
     }>;
-    coverUrl: string | null;
-    backgroundUrl: string | null;
-    iconUrl: string | null;
+    /**
+     * For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
+     */
+    memberCount: number;
+    /**
+     * The status of the caller's place in the space. `requested`: they asked to join and no one has answered. `invited`: they may accept or refuse. `active`: they are a member of the space. `revoked`: their place was taken away or they left. Null when they hold no place
+     */
+    standing: "requested" | "invited" | "active" | "revoked";
+    /**
+     * True when the caller cannot open the space: they are not a member of the community, or the space is `by_request` or `by_invite` and they neither hold an active place nor open every space
+     */
+    locked: boolean;
+    /**
+     * True when the space has a capacity and `memberCount` has reached it
+     */
+    full: boolean;
+    /**
+     * The caller's mute on the space while it applies. Null without one, once it has run out, and when the space is locked
+     */
+    subscription: {
+      state: "following" | "muted";
+      mutedUntil: string | null;
+    } | null;
   };
 };
 
@@ -6458,20 +6593,44 @@ export type AddSpaceLinkResponses = {
     id: string;
     communityId: string;
     name: string;
-    description: string;
+    /**
+     * Null when the space is locked for the caller
+     */
+    description: string | null;
     seq: number;
     accessRule: "all_members" | "by_request" | "by_invite";
+    /**
+     * The most active members a `by_request` or `by_invite` space takes. Null without a limit, and when the space is locked for the caller
+     */
     capacity: number | null;
+    /**
+     * The defaults for posts in the space. Null when the space is locked for the caller
+     */
     settings: {
       comments: boolean;
       reactions: boolean;
       requireReview: boolean;
-    };
+    } | null;
     coverAssetId: string | null;
     backgroundAssetId: string | null;
     iconAssetId: string | null;
     createdAt: string;
     updatedAt: string;
+    /**
+     * Where the cover is served: a public URL in a published community, a signed link that expires in a draft one. Null when none is set
+     */
+    coverUrl: string | null;
+    /**
+     * The background image, served as `coverUrl` is
+     */
+    backgroundUrl: string | null;
+    /**
+     * The icon, served as `coverUrl` is
+     */
+    iconUrl: string | null;
+    /**
+     * The topics a post in the space may carry, in order. Empty when the space is locked
+     */
     topics: Array<{
       orgId: string;
       id: string;
@@ -6481,6 +6640,9 @@ export type AddSpaceLinkResponses = {
       createdAt: string;
       updatedAt: string;
     }>;
+    /**
+     * The linked courses, downloads and communities, in order. A link to an unpublished item is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked
+     */
     links: Array<{
       orgId: string;
       id: string;
@@ -6492,9 +6654,29 @@ export type AddSpaceLinkResponses = {
       type: "course" | "download" | "community" | "event";
       title: string;
     }>;
-    coverUrl: string | null;
-    backgroundUrl: string | null;
-    iconUrl: string | null;
+    /**
+     * For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
+     */
+    memberCount: number;
+    /**
+     * The status of the caller's place in the space. `requested`: they asked to join and no one has answered. `invited`: they may accept or refuse. `active`: they are a member of the space. `revoked`: their place was taken away or they left. Null when they hold no place
+     */
+    standing: "requested" | "invited" | "active" | "revoked";
+    /**
+     * True when the caller cannot open the space: they are not a member of the community, or the space is `by_request` or `by_invite` and they neither hold an active place nor open every space
+     */
+    locked: boolean;
+    /**
+     * True when the space has a capacity and `memberCount` has reached it
+     */
+    full: boolean;
+    /**
+     * The caller's mute on the space while it applies. Null without one, once it has run out, and when the space is locked
+     */
+    subscription: {
+      state: "following" | "muted";
+      mutedUntil: string | null;
+    } | null;
   };
 };
 
@@ -6572,20 +6754,44 @@ export type RemoveSpaceLinkResponses = {
     id: string;
     communityId: string;
     name: string;
-    description: string;
+    /**
+     * Null when the space is locked for the caller
+     */
+    description: string | null;
     seq: number;
     accessRule: "all_members" | "by_request" | "by_invite";
+    /**
+     * The most active members a `by_request` or `by_invite` space takes. Null without a limit, and when the space is locked for the caller
+     */
     capacity: number | null;
+    /**
+     * The defaults for posts in the space. Null when the space is locked for the caller
+     */
     settings: {
       comments: boolean;
       reactions: boolean;
       requireReview: boolean;
-    };
+    } | null;
     coverAssetId: string | null;
     backgroundAssetId: string | null;
     iconAssetId: string | null;
     createdAt: string;
     updatedAt: string;
+    /**
+     * Where the cover is served: a public URL in a published community, a signed link that expires in a draft one. Null when none is set
+     */
+    coverUrl: string | null;
+    /**
+     * The background image, served as `coverUrl` is
+     */
+    backgroundUrl: string | null;
+    /**
+     * The icon, served as `coverUrl` is
+     */
+    iconUrl: string | null;
+    /**
+     * The topics a post in the space may carry, in order. Empty when the space is locked
+     */
     topics: Array<{
       orgId: string;
       id: string;
@@ -6595,6 +6801,9 @@ export type RemoveSpaceLinkResponses = {
       createdAt: string;
       updatedAt: string;
     }>;
+    /**
+     * The linked courses, downloads and communities, in order. A link to an unpublished item is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked
+     */
     links: Array<{
       orgId: string;
       id: string;
@@ -6606,9 +6815,29 @@ export type RemoveSpaceLinkResponses = {
       type: "course" | "download" | "community" | "event";
       title: string;
     }>;
-    coverUrl: string | null;
-    backgroundUrl: string | null;
-    iconUrl: string | null;
+    /**
+     * For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
+     */
+    memberCount: number;
+    /**
+     * The status of the caller's place in the space. `requested`: they asked to join and no one has answered. `invited`: they may accept or refuse. `active`: they are a member of the space. `revoked`: their place was taken away or they left. Null when they hold no place
+     */
+    standing: "requested" | "invited" | "active" | "revoked";
+    /**
+     * True when the caller cannot open the space: they are not a member of the community, or the space is `by_request` or `by_invite` and they neither hold an active place nor open every space
+     */
+    locked: boolean;
+    /**
+     * True when the space has a capacity and `memberCount` has reached it
+     */
+    full: boolean;
+    /**
+     * The caller's mute on the space while it applies. Null without one, once it has run out, and when the space is locked
+     */
+    subscription: {
+      state: "following" | "muted";
+      mutedUntil: string | null;
+    } | null;
   };
 };
 
@@ -6698,20 +6927,44 @@ export type ReorderSpaceLinksResponses = {
     id: string;
     communityId: string;
     name: string;
-    description: string;
+    /**
+     * Null when the space is locked for the caller
+     */
+    description: string | null;
     seq: number;
     accessRule: "all_members" | "by_request" | "by_invite";
+    /**
+     * The most active members a `by_request` or `by_invite` space takes. Null without a limit, and when the space is locked for the caller
+     */
     capacity: number | null;
+    /**
+     * The defaults for posts in the space. Null when the space is locked for the caller
+     */
     settings: {
       comments: boolean;
       reactions: boolean;
       requireReview: boolean;
-    };
+    } | null;
     coverAssetId: string | null;
     backgroundAssetId: string | null;
     iconAssetId: string | null;
     createdAt: string;
     updatedAt: string;
+    /**
+     * Where the cover is served: a public URL in a published community, a signed link that expires in a draft one. Null when none is set
+     */
+    coverUrl: string | null;
+    /**
+     * The background image, served as `coverUrl` is
+     */
+    backgroundUrl: string | null;
+    /**
+     * The icon, served as `coverUrl` is
+     */
+    iconUrl: string | null;
+    /**
+     * The topics a post in the space may carry, in order. Empty when the space is locked
+     */
     topics: Array<{
       orgId: string;
       id: string;
@@ -6721,6 +6974,9 @@ export type ReorderSpaceLinksResponses = {
       createdAt: string;
       updatedAt: string;
     }>;
+    /**
+     * The linked courses, downloads and communities, in order. A link to an unpublished item is left out unless the caller holds the read permission of its type on it or `communities:read` on this community. Empty when the space is locked
+     */
     links: Array<{
       orgId: string;
       id: string;
@@ -6732,9 +6988,29 @@ export type ReorderSpaceLinksResponses = {
       type: "course" | "download" | "community" | "event";
       title: string;
     }>;
-    coverUrl: string | null;
-    backgroundUrl: string | null;
-    iconUrl: string | null;
+    /**
+     * For an `all_members` space, the members of the published community through a grant. For a `by_request` or `by_invite` space, those of them with an active place in it; people who open every space hold no place and are not counted
+     */
+    memberCount: number;
+    /**
+     * The status of the caller's place in the space. `requested`: they asked to join and no one has answered. `invited`: they may accept or refuse. `active`: they are a member of the space. `revoked`: their place was taken away or they left. Null when they hold no place
+     */
+    standing: "requested" | "invited" | "active" | "revoked";
+    /**
+     * True when the caller cannot open the space: they are not a member of the community, or the space is `by_request` or `by_invite` and they neither hold an active place nor open every space
+     */
+    locked: boolean;
+    /**
+     * True when the space has a capacity and `memberCount` has reached it
+     */
+    full: boolean;
+    /**
+     * The caller's mute on the space while it applies. Null without one, once it has run out, and when the space is locked
+     */
+    subscription: {
+      state: "following" | "muted";
+      mutedUntil: string | null;
+    } | null;
   };
 };
 
@@ -9027,10 +9303,38 @@ export type ListDownloadsData = {
   query?: {
     page?: number;
     pageSize?: number;
+    /**
+     * Keeps downloads whose title or category contains this text, ignoring case.
+     */
     search?: string;
-    sort?: string;
+    /**
+     * Sort key, with `-` in front for descending; `-createdAt` when absent. `title` and `category` sort by that text ignoring case, `slug` and `status` by that value, `createdAt` and `updatedAt` by that date.
+     */
+    sort?:
+      | "title"
+      | "-title"
+      | "slug"
+      | "-slug"
+      | "status"
+      | "-status"
+      | "category"
+      | "-category"
+      | "createdAt"
+      | "-createdAt"
+      | "updatedAt"
+      | "-updatedAt";
+    /**
+     * Keeps downloads with this status.
+     */
     status?: "draft" | "published";
+    /**
+     * Keeps downloads in exactly this category.
+     */
     category?: string;
+    /**
+     * `true` keeps the published downloads an active grant opens to the caller, directly or through a bundle. `false` keeps the others the caller can see.
+     */
+    granted?: string;
   };
   url: "/api/downloads";
 };
@@ -9089,14 +9393,40 @@ export type ListDownloadsResponses = {
       id: string;
       type: "download";
       title: string;
+      /**
+       * Made from the title when the download is created; unique in the organization.
+       */
       slug: string;
+      /**
+       * Empty when none was written.
+       */
       description: string;
+      /**
+       * `draft` until it is published. A grant opens a published download only.
+       */
       status: "draft" | "published";
+      /**
+       * A free label to group downloads by. Empty when none was set.
+       */
       category: string;
+      /**
+       * The library image used as the cover; null without one.
+       */
       thumbnailAssetId: string | null;
       createdAt: string;
       updatedAt: string;
+      /**
+       * The cover image: a public URL for a published download, a signed link that expires for a draft. Null without a cover.
+       */
       thumbnailUrl: string | null;
+      /**
+       * How many files the download holds.
+       */
+      fileCount: number;
+      /**
+       * The size of those files together, in bytes.
+       */
+      totalSize: number;
     }>;
     total: number;
     page: number;
@@ -9178,14 +9508,77 @@ export type CreateDownloadResponses = {
     id: string;
     type: "download";
     title: string;
+    /**
+     * Made from the title when the download is created; unique in the organization.
+     */
     slug: string;
+    /**
+     * Empty when none was written.
+     */
     description: string;
+    /**
+     * `draft` until it is published. A grant opens a published download only.
+     */
     status: "draft" | "published";
+    /**
+     * A free label to group downloads by. Empty when none was set.
+     */
     category: string;
+    /**
+     * The library image used as the cover; null without one.
+     */
     thumbnailAssetId: string | null;
     createdAt: string;
     updatedAt: string;
+    /**
+     * The cover image: a public URL for a published download, a signed link that expires for a draft. Null without a cover.
+     */
     thumbnailUrl: string | null;
+    /**
+     * How many files the download holds.
+     */
+    fileCount: number;
+    /**
+     * The size of those files together, in bytes.
+     */
+    totalSize: number;
+    /**
+     * The files of the download, in order. Empty for a download without files.
+     */
+    files: Array<{
+      /**
+       * The library file.
+       */
+      assetId: string;
+      /**
+       * The position of the file in the download; files are listed lowest first.
+       */
+      seq: number;
+      /**
+       * The name the download shows the file under; null shows `filename`.
+       */
+      displayName: string | null;
+      /**
+       * The name the file was uploaded with.
+       */
+      filename: string;
+      /**
+       * The media type stored with the file, such as `application/pdf`.
+       */
+      contentType: string;
+      /**
+       * In bytes.
+       */
+      size: number;
+      /**
+       * A signed link that saves the file under its display name, or its filename without one. It expires; read the download again.
+       */
+      url: string;
+    }>;
+    /**
+     * How many people hold an active grant to the download, directly or through a bundle. Null for a caller without `access:read`.
+     */
+    accessCount: number | null;
   };
 };
 
@@ -9329,14 +9722,77 @@ export type GetDownloadResponses = {
     id: string;
     type: "download";
     title: string;
+    /**
+     * Made from the title when the download is created; unique in the organization.
+     */
     slug: string;
+    /**
+     * Empty when none was written.
+     */
     description: string;
+    /**
+     * `draft` until it is published. A grant opens a published download only.
+     */
     status: "draft" | "published";
+    /**
+     * A free label to group downloads by. Empty when none was set.
+     */
     category: string;
+    /**
+     * The library image used as the cover; null without one.
+     */
     thumbnailAssetId: string | null;
     createdAt: string;
     updatedAt: string;
+    /**
+     * The cover image: a public URL for a published download, a signed link that expires for a draft. Null without a cover.
+     */
     thumbnailUrl: string | null;
+    /**
+     * How many files the download holds.
+     */
+    fileCount: number;
+    /**
+     * The size of those files together, in bytes.
+     */
+    totalSize: number;
+    /**
+     * The files of the download, in order. Empty for a download without files.
+     */
+    files: Array<{
+      /**
+       * The library file.
+       */
+      assetId: string;
+      /**
+       * The position of the file in the download; files are listed lowest first.
+       */
+      seq: number;
+      /**
+       * The name the download shows the file under; null shows `filename`.
+       */
+      displayName: string | null;
+      /**
+       * The name the file was uploaded with.
+       */
+      filename: string;
+      /**
+       * The media type stored with the file, such as `application/pdf`.
+       */
+      contentType: string;
+      /**
+       * In bytes.
+       */
+      size: number;
+      /**
+       * A signed link that saves the file under its display name, or its filename without one. It expires; read the download again.
+       */
+      url: string;
+    }>;
+    /**
+     * How many people hold an active grant to the download, directly or through a bundle. Null for a caller without `access:read`.
+     */
+    accessCount: number | null;
   };
 };
 
@@ -9347,7 +9803,13 @@ export type UpdateDownloadData = {
     title?: string;
     description?: string;
     category?: string;
+    /**
+     * `published` publishes the download, `draft` unpublishes it.
+     */
     status?: "draft" | "published";
+    /**
+     * A ready library image to use as the cover; null clears it.
+     */
     thumbnailAssetId?: string | null;
   };
   path: {
@@ -9426,98 +9888,91 @@ export type UpdateDownloadResponses = {
     id: string;
     type: "download";
     title: string;
+    /**
+     * Made from the title when the download is created; unique in the organization.
+     */
     slug: string;
+    /**
+     * Empty when none was written.
+     */
     description: string;
+    /**
+     * `draft` until it is published. A grant opens a published download only.
+     */
     status: "draft" | "published";
+    /**
+     * A free label to group downloads by. Empty when none was set.
+     */
     category: string;
+    /**
+     * The library image used as the cover; null without one.
+     */
     thumbnailAssetId: string | null;
     createdAt: string;
     updatedAt: string;
+    /**
+     * The cover image: a public URL for a published download, a signed link that expires for a draft. Null without a cover.
+     */
     thumbnailUrl: string | null;
+    /**
+     * How many files the download holds.
+     */
+    fileCount: number;
+    /**
+     * The size of those files together, in bytes.
+     */
+    totalSize: number;
+    /**
+     * The files of the download, in order. Empty for a download without files.
+     */
+    files: Array<{
+      /**
+       * The library file.
+       */
+      assetId: string;
+      /**
+       * The position of the file in the download; files are listed lowest first.
+       */
+      seq: number;
+      /**
+       * The name the download shows the file under; null shows `filename`.
+       */
+      displayName: string | null;
+      /**
+       * The name the file was uploaded with.
+       */
+      filename: string;
+      /**
+       * The media type stored with the file, such as `application/pdf`.
+       */
+      contentType: string;
+      /**
+       * In bytes.
+       */
+      size: number;
+      /**
+       * A signed link that saves the file under its display name, or its filename without one. It expires; read the download again.
+       */
+      url: string;
+    }>;
+    /**
+     * How many people hold an active grant to the download, directly or through a bundle. Null for a caller without `access:read`.
+     */
+    accessCount: number | null;
   };
 };
 
 export type UpdateDownloadResponse = UpdateDownloadResponses[keyof UpdateDownloadResponses];
 
-export type ListDownloadAssetsData = {
-  body?: never;
-  path: {
-    downloadId: string;
-  };
-  query?: never;
-  url: "/api/downloads/{downloadId}/assets";
-};
-
-export type ListDownloadAssetsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListDownloadAssetsError = ListDownloadAssetsErrors[keyof ListDownloadAssetsErrors];
-
-export type ListDownloadAssetsResponses = {
-  /**
-   * Default Response
-   */
-  200: Array<{
-    orgId: string;
-    id: string;
-    downloadId: string;
-    assetId: string;
-    seq: number;
-    displayName: string | null;
-    createdAt: string;
-    updatedAt: string;
-    filename: string;
-    contentType: string;
-    size: number;
-    url: string;
-  }>;
-};
-
-export type ListDownloadAssetsResponse =
-  ListDownloadAssetsResponses[keyof ListDownloadAssetsResponses];
-
 export type AddDownloadAssetData = {
   body: {
+    /**
+     * A ready library file.
+     */
     assetId: string;
+    /**
+     * The name the download shows the file under; the filename when absent.
+     */
     displayName?: string;
   };
   path: {
@@ -9591,26 +10046,92 @@ export type AddDownloadAssetResponses = {
   /**
    * Default Response
    */
-  200: Array<{
+  200: {
     orgId: string;
     id: string;
-    downloadId: string;
-    assetId: string;
-    seq: number;
-    displayName: string | null;
+    type: "download";
+    title: string;
+    /**
+     * Made from the title when the download is created; unique in the organization.
+     */
+    slug: string;
+    /**
+     * Empty when none was written.
+     */
+    description: string;
+    /**
+     * `draft` until it is published. A grant opens a published download only.
+     */
+    status: "draft" | "published";
+    /**
+     * A free label to group downloads by. Empty when none was set.
+     */
+    category: string;
+    /**
+     * The library image used as the cover; null without one.
+     */
+    thumbnailAssetId: string | null;
     createdAt: string;
     updatedAt: string;
-    filename: string;
-    contentType: string;
-    size: number;
-    url: string;
-  }>;
+    /**
+     * The cover image: a public URL for a published download, a signed link that expires for a draft. Null without a cover.
+     */
+    thumbnailUrl: string | null;
+    /**
+     * How many files the download holds.
+     */
+    fileCount: number;
+    /**
+     * The size of those files together, in bytes.
+     */
+    totalSize: number;
+    /**
+     * The files of the download, in order. Empty for a download without files.
+     */
+    files: Array<{
+      /**
+       * The library file.
+       */
+      assetId: string;
+      /**
+       * The position of the file in the download; files are listed lowest first.
+       */
+      seq: number;
+      /**
+       * The name the download shows the file under; null shows `filename`.
+       */
+      displayName: string | null;
+      /**
+       * The name the file was uploaded with.
+       */
+      filename: string;
+      /**
+       * The media type stored with the file, such as `application/pdf`.
+       */
+      contentType: string;
+      /**
+       * In bytes.
+       */
+      size: number;
+      /**
+       * A signed link that saves the file under its display name, or its filename without one. It expires; read the download again.
+       */
+      url: string;
+    }>;
+    /**
+     * How many people hold an active grant to the download, directly or through a bundle. Null for a caller without `access:read`.
+     */
+    accessCount: number | null;
+  };
 };
 
 export type AddDownloadAssetResponse = AddDownloadAssetResponses[keyof AddDownloadAssetResponses];
 
 export type ReorderDownloadAssetsData = {
   body: {
+    /**
+     * Every file of the download, once each, in the new order.
+     */
     assetIds: Array<string>;
   };
   path: {
@@ -9685,20 +10206,83 @@ export type ReorderDownloadAssetsResponses = {
   /**
    * Default Response
    */
-  200: Array<{
+  200: {
     orgId: string;
     id: string;
-    downloadId: string;
-    assetId: string;
-    seq: number;
-    displayName: string | null;
+    type: "download";
+    title: string;
+    /**
+     * Made from the title when the download is created; unique in the organization.
+     */
+    slug: string;
+    /**
+     * Empty when none was written.
+     */
+    description: string;
+    /**
+     * `draft` until it is published. A grant opens a published download only.
+     */
+    status: "draft" | "published";
+    /**
+     * A free label to group downloads by. Empty when none was set.
+     */
+    category: string;
+    /**
+     * The library image used as the cover; null without one.
+     */
+    thumbnailAssetId: string | null;
     createdAt: string;
     updatedAt: string;
-    filename: string;
-    contentType: string;
-    size: number;
-    url: string;
-  }>;
+    /**
+     * The cover image: a public URL for a published download, a signed link that expires for a draft. Null without a cover.
+     */
+    thumbnailUrl: string | null;
+    /**
+     * How many files the download holds.
+     */
+    fileCount: number;
+    /**
+     * The size of those files together, in bytes.
+     */
+    totalSize: number;
+    /**
+     * The files of the download, in order. Empty for a download without files.
+     */
+    files: Array<{
+      /**
+       * The library file.
+       */
+      assetId: string;
+      /**
+       * The position of the file in the download; files are listed lowest first.
+       */
+      seq: number;
+      /**
+       * The name the download shows the file under; null shows `filename`.
+       */
+      displayName: string | null;
+      /**
+       * The name the file was uploaded with.
+       */
+      filename: string;
+      /**
+       * The media type stored with the file, such as `application/pdf`.
+       */
+      contentType: string;
+      /**
+       * In bytes.
+       */
+      size: number;
+      /**
+       * A signed link that saves the file under its display name, or its filename without one. It expires; read the download again.
+       */
+      url: string;
+    }>;
+    /**
+     * How many people hold an active grant to the download, directly or through a bundle. Null for a caller without `access:read`.
+     */
+    accessCount: number | null;
+  };
 };
 
 export type ReorderDownloadAssetsResponse =
@@ -9770,20 +10354,83 @@ export type RemoveDownloadAssetResponses = {
   /**
    * Default Response
    */
-  200: Array<{
+  200: {
     orgId: string;
     id: string;
-    downloadId: string;
-    assetId: string;
-    seq: number;
-    displayName: string | null;
+    type: "download";
+    title: string;
+    /**
+     * Made from the title when the download is created; unique in the organization.
+     */
+    slug: string;
+    /**
+     * Empty when none was written.
+     */
+    description: string;
+    /**
+     * `draft` until it is published. A grant opens a published download only.
+     */
+    status: "draft" | "published";
+    /**
+     * A free label to group downloads by. Empty when none was set.
+     */
+    category: string;
+    /**
+     * The library image used as the cover; null without one.
+     */
+    thumbnailAssetId: string | null;
     createdAt: string;
     updatedAt: string;
-    filename: string;
-    contentType: string;
-    size: number;
-    url: string;
-  }>;
+    /**
+     * The cover image: a public URL for a published download, a signed link that expires for a draft. Null without a cover.
+     */
+    thumbnailUrl: string | null;
+    /**
+     * How many files the download holds.
+     */
+    fileCount: number;
+    /**
+     * The size of those files together, in bytes.
+     */
+    totalSize: number;
+    /**
+     * The files of the download, in order. Empty for a download without files.
+     */
+    files: Array<{
+      /**
+       * The library file.
+       */
+      assetId: string;
+      /**
+       * The position of the file in the download; files are listed lowest first.
+       */
+      seq: number;
+      /**
+       * The name the download shows the file under; null shows `filename`.
+       */
+      displayName: string | null;
+      /**
+       * The name the file was uploaded with.
+       */
+      filename: string;
+      /**
+       * The media type stored with the file, such as `application/pdf`.
+       */
+      contentType: string;
+      /**
+       * In bytes.
+       */
+      size: number;
+      /**
+       * A signed link that saves the file under its display name, or its filename without one. It expires; read the download again.
+       */
+      url: string;
+    }>;
+    /**
+     * How many people hold an active grant to the download, directly or through a bundle. Null for a caller without `access:read`.
+     */
+    accessCount: number | null;
+  };
 };
 
 export type RemoveDownloadAssetResponse =
@@ -9791,6 +10438,9 @@ export type RemoveDownloadAssetResponse =
 
 export type RenameDownloadAssetData = {
   body: {
+    /**
+     * Null shows the filename again.
+     */
     displayName: string | null;
   };
   path: {
@@ -9857,20 +10507,83 @@ export type RenameDownloadAssetResponses = {
   /**
    * Default Response
    */
-  200: Array<{
+  200: {
     orgId: string;
     id: string;
-    downloadId: string;
-    assetId: string;
-    seq: number;
-    displayName: string | null;
+    type: "download";
+    title: string;
+    /**
+     * Made from the title when the download is created; unique in the organization.
+     */
+    slug: string;
+    /**
+     * Empty when none was written.
+     */
+    description: string;
+    /**
+     * `draft` until it is published. A grant opens a published download only.
+     */
+    status: "draft" | "published";
+    /**
+     * A free label to group downloads by. Empty when none was set.
+     */
+    category: string;
+    /**
+     * The library image used as the cover; null without one.
+     */
+    thumbnailAssetId: string | null;
     createdAt: string;
     updatedAt: string;
-    filename: string;
-    contentType: string;
-    size: number;
-    url: string;
-  }>;
+    /**
+     * The cover image: a public URL for a published download, a signed link that expires for a draft. Null without a cover.
+     */
+    thumbnailUrl: string | null;
+    /**
+     * How many files the download holds.
+     */
+    fileCount: number;
+    /**
+     * The size of those files together, in bytes.
+     */
+    totalSize: number;
+    /**
+     * The files of the download, in order. Empty for a download without files.
+     */
+    files: Array<{
+      /**
+       * The library file.
+       */
+      assetId: string;
+      /**
+       * The position of the file in the download; files are listed lowest first.
+       */
+      seq: number;
+      /**
+       * The name the download shows the file under; null shows `filename`.
+       */
+      displayName: string | null;
+      /**
+       * The name the file was uploaded with.
+       */
+      filename: string;
+      /**
+       * The media type stored with the file, such as `application/pdf`.
+       */
+      contentType: string;
+      /**
+       * In bytes.
+       */
+      size: number;
+      /**
+       * A signed link that saves the file under its display name, or its filename without one. It expires; read the download again.
+       */
+      url: string;
+    }>;
+    /**
+     * How many people hold an active grant to the download, directly or through a bundle. Null for a caller without `access:read`.
+     */
+    accessCount: number | null;
+  };
 };
 
 export type RenameDownloadAssetResponse =
@@ -9882,20 +10595,34 @@ export type ListEventsData = {
   query?: {
     page?: number;
     pageSize?: number;
+    /**
+     * Keeps events whose title contains this text, ignoring case.
+     */
     search?: string;
     /**
-     * Default `startsAt`
+     * Sort key, with `-` in front for descending; `startsAt` when absent. `startsAt`: the start time, earliest first. `title`: the title.
      */
     sort?: "startsAt" | "-startsAt" | "title" | "-title";
+    /**
+     * Keeps events with this status. A draft is only ever returned to a caller who holds `events:read` on it.
+     */
     status?: "draft" | "published" | "canceled";
     /**
-     * Events that end after this time
+     * Keeps events that end after this time.
      */
     from?: string;
     /**
-     * Events that start before this time
+     * Keeps events that start before this time.
      */
     to?: string;
+    /**
+     * `upcoming` keeps events that have not ended yet, `past` those that have. Both when absent.
+     */
+    when?: "upcoming" | "past";
+    /**
+     * `true` keeps the events an active grant opens to the caller, `false` the ones none does.
+     */
+    attending?: string;
   };
   url: "/api/events";
 };
@@ -9954,12 +10681,33 @@ export type ListEventsResponses = {
       id: string;
       type: "event";
       title: string;
+      /**
+       * Markdown
+       */
       description: string;
+      /**
+       * The cover image; null when none is set
+       */
       thumbnailAssetId: string | null;
+      /**
+       * `draft`: only holders of `events:read` on it see it. `published`: open for attendees. `canceled`: final. An event that has ended keeps its status; compare `endsAt` with the current time
+       */
       status: "draft" | "published" | "canceled";
       startsAt: string;
       endsAt: string;
+      /**
+       * The IANA time zone the times were set in
+       */
       timeZone: string;
+      createdAt: string;
+      updatedAt: string;
+      /**
+       * Where the cover image is served. A public URL for a published or canceled event, a signed link that expires for a draft. Null when no cover is set
+       */
+      thumbnailUrl: string | null;
+      /**
+       * Null when the caller neither attends the event nor holds `events:read` on it, and so sees it only because it is published and public
+       */
       location: {
         /**
          * Where the event takes place in person
@@ -9991,7 +10739,10 @@ export type ListEventsResponses = {
            */
           details: string | null;
         } | null;
-      };
+      } | null;
+      /**
+       * Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true
+       */
       recording: {
         /**
          * Where the recording is, `http` or `https`
@@ -10012,17 +10763,43 @@ export type ListEventsResponses = {
          */
         capacity: number | null;
         /**
-         * When false, no notifications are sent for the event
+         * When false, no notifications are sent for the event. Null for a caller without `events:read` on the event
          */
-        notifications: boolean;
+        notifications: boolean | null;
         /**
          * When true, attendees get the recording after the end
          */
         replay: boolean;
       };
-      createdAt: string;
-      updatedAt: string;
-      thumbnailUrl: string | null;
+      /**
+       * The people an active grant opens the event to, directly or through a bundle
+       */
+      attendeeCount: number;
+      /**
+       * `settings.capacity` less `attendeeCount`, never below 0. Null without a capacity
+       */
+      placesLeft: number | null;
+      /**
+       * The first 10 attendees by grant date, for showing their photos
+       */
+      attendees: Array<{
+        /**
+         * The person who attends.
+         */
+        orgUserId: string;
+        /**
+         * The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.
+         */
+        name: string;
+        /**
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+         */
+        avatarUrl: string | null;
+      }>;
+      /**
+       * Whether an active grant opens the event to the caller, directly or through a bundle
+       */
+      attending: boolean;
     }>;
     total: number;
     page: number;
@@ -10163,12 +10940,33 @@ export type CreateEventResponses = {
     id: string;
     type: "event";
     title: string;
+    /**
+     * Markdown
+     */
     description: string;
+    /**
+     * The cover image; null when none is set
+     */
     thumbnailAssetId: string | null;
+    /**
+     * `draft`: only holders of `events:read` on it see it. `published`: open for attendees. `canceled`: final. An event that has ended keeps its status; compare `endsAt` with the current time
+     */
     status: "draft" | "published" | "canceled";
     startsAt: string;
     endsAt: string;
+    /**
+     * The IANA time zone the times were set in
+     */
     timeZone: string;
+    createdAt: string;
+    updatedAt: string;
+    /**
+     * Where the cover image is served. A public URL for a published or canceled event, a signed link that expires for a draft. Null when no cover is set
+     */
+    thumbnailUrl: string | null;
+    /**
+     * Null when the caller neither attends the event nor holds `events:read` on it, and so sees it only because it is published and public
+     */
     location: {
       /**
        * Where the event takes place in person
@@ -10200,7 +10998,10 @@ export type CreateEventResponses = {
          */
         details: string | null;
       } | null;
-    };
+    } | null;
+    /**
+     * Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true
+     */
     recording: {
       /**
        * Where the recording is, `http` or `https`
@@ -10221,17 +11022,60 @@ export type CreateEventResponses = {
        */
       capacity: number | null;
       /**
-       * When false, no notifications are sent for the event
+       * When false, no notifications are sent for the event. Null for a caller without `events:read` on the event
        */
-      notifications: boolean;
+      notifications: boolean | null;
       /**
        * When true, attendees get the recording after the end
        */
       replay: boolean;
     };
-    createdAt: string;
-    updatedAt: string;
-    thumbnailUrl: string | null;
+    /**
+     * The people an active grant opens the event to, directly or through a bundle
+     */
+    attendeeCount: number;
+    /**
+     * `settings.capacity` less `attendeeCount`, never below 0. Null without a capacity
+     */
+    placesLeft: number | null;
+    /**
+     * The first 10 attendees by grant date, for showing their photos
+     */
+    attendees: Array<{
+      /**
+       * The person who attends.
+       */
+      orgUserId: string;
+      /**
+       * The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.
+       */
+      name: string;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      avatarUrl: string | null;
+    }>;
+    /**
+     * Whether an active grant opens the event to the caller, directly or through a bundle
+     */
+    attending: boolean;
+    /**
+     * The attached files in order, each with a signed download link that expires. Empty when the caller neither attends the event nor holds `events:read` on it
+     */
+    files: Array<{
+      orgId: string;
+      id: string;
+      eventId: string;
+      assetId: string;
+      seq: number;
+      displayName: string | null;
+      createdAt: string;
+      updatedAt: string;
+      filename: string;
+      contentType: string;
+      size: number;
+      url: string;
+    }>;
   };
 };
 
@@ -10375,12 +11219,33 @@ export type GetEventResponses = {
     id: string;
     type: "event";
     title: string;
+    /**
+     * Markdown
+     */
     description: string;
+    /**
+     * The cover image; null when none is set
+     */
     thumbnailAssetId: string | null;
+    /**
+     * `draft`: only holders of `events:read` on it see it. `published`: open for attendees. `canceled`: final. An event that has ended keeps its status; compare `endsAt` with the current time
+     */
     status: "draft" | "published" | "canceled";
     startsAt: string;
     endsAt: string;
+    /**
+     * The IANA time zone the times were set in
+     */
     timeZone: string;
+    createdAt: string;
+    updatedAt: string;
+    /**
+     * Where the cover image is served. A public URL for a published or canceled event, a signed link that expires for a draft. Null when no cover is set
+     */
+    thumbnailUrl: string | null;
+    /**
+     * Null when the caller neither attends the event nor holds `events:read` on it, and so sees it only because it is published and public
+     */
     location: {
       /**
        * Where the event takes place in person
@@ -10412,7 +11277,10 @@ export type GetEventResponses = {
          */
         details: string | null;
       } | null;
-    };
+    } | null;
+    /**
+     * Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true
+     */
     recording: {
       /**
        * Where the recording is, `http` or `https`
@@ -10433,17 +11301,60 @@ export type GetEventResponses = {
        */
       capacity: number | null;
       /**
-       * When false, no notifications are sent for the event
+       * When false, no notifications are sent for the event. Null for a caller without `events:read` on the event
        */
-      notifications: boolean;
+      notifications: boolean | null;
       /**
        * When true, attendees get the recording after the end
        */
       replay: boolean;
     };
-    createdAt: string;
-    updatedAt: string;
-    thumbnailUrl: string | null;
+    /**
+     * The people an active grant opens the event to, directly or through a bundle
+     */
+    attendeeCount: number;
+    /**
+     * `settings.capacity` less `attendeeCount`, never below 0. Null without a capacity
+     */
+    placesLeft: number | null;
+    /**
+     * The first 10 attendees by grant date, for showing their photos
+     */
+    attendees: Array<{
+      /**
+       * The person who attends.
+       */
+      orgUserId: string;
+      /**
+       * The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.
+       */
+      name: string;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      avatarUrl: string | null;
+    }>;
+    /**
+     * Whether an active grant opens the event to the caller, directly or through a bundle
+     */
+    attending: boolean;
+    /**
+     * The attached files in order, each with a signed download link that expires. Empty when the caller neither attends the event nor holds `events:read` on it
+     */
+    files: Array<{
+      orgId: string;
+      id: string;
+      eventId: string;
+      assetId: string;
+      seq: number;
+      displayName: string | null;
+      createdAt: string;
+      updatedAt: string;
+      filename: string;
+      contentType: string;
+      size: number;
+      url: string;
+    }>;
   };
 };
 
@@ -10616,12 +11527,33 @@ export type UpdateEventResponses = {
     id: string;
     type: "event";
     title: string;
+    /**
+     * Markdown
+     */
     description: string;
+    /**
+     * The cover image; null when none is set
+     */
     thumbnailAssetId: string | null;
+    /**
+     * `draft`: only holders of `events:read` on it see it. `published`: open for attendees. `canceled`: final. An event that has ended keeps its status; compare `endsAt` with the current time
+     */
     status: "draft" | "published" | "canceled";
     startsAt: string;
     endsAt: string;
+    /**
+     * The IANA time zone the times were set in
+     */
     timeZone: string;
+    createdAt: string;
+    updatedAt: string;
+    /**
+     * Where the cover image is served. A public URL for a published or canceled event, a signed link that expires for a draft. Null when no cover is set
+     */
+    thumbnailUrl: string | null;
+    /**
+     * Null when the caller neither attends the event nor holds `events:read` on it, and so sees it only because it is published and public
+     */
     location: {
       /**
        * Where the event takes place in person
@@ -10653,7 +11585,10 @@ export type UpdateEventResponses = {
          */
         details: string | null;
       } | null;
-    };
+    } | null;
+    /**
+     * Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true
+     */
     recording: {
       /**
        * Where the recording is, `http` or `https`
@@ -10674,21 +11609,134 @@ export type UpdateEventResponses = {
        */
       capacity: number | null;
       /**
-       * When false, no notifications are sent for the event
+       * When false, no notifications are sent for the event. Null for a caller without `events:read` on the event
        */
-      notifications: boolean;
+      notifications: boolean | null;
       /**
        * When true, attendees get the recording after the end
        */
       replay: boolean;
     };
-    createdAt: string;
-    updatedAt: string;
-    thumbnailUrl: string | null;
+    /**
+     * The people an active grant opens the event to, directly or through a bundle
+     */
+    attendeeCount: number;
+    /**
+     * `settings.capacity` less `attendeeCount`, never below 0. Null without a capacity
+     */
+    placesLeft: number | null;
+    /**
+     * The first 10 attendees by grant date, for showing their photos
+     */
+    attendees: Array<{
+      /**
+       * The person who attends.
+       */
+      orgUserId: string;
+      /**
+       * The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.
+       */
+      name: string;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      avatarUrl: string | null;
+    }>;
+    /**
+     * Whether an active grant opens the event to the caller, directly or through a bundle
+     */
+    attending: boolean;
+    /**
+     * The attached files in order, each with a signed download link that expires. Empty when the caller neither attends the event nor holds `events:read` on it
+     */
+    files: Array<{
+      orgId: string;
+      id: string;
+      eventId: string;
+      assetId: string;
+      seq: number;
+      displayName: string | null;
+      createdAt: string;
+      updatedAt: string;
+      filename: string;
+      contentType: string;
+      size: number;
+      url: string;
+    }>;
   };
 };
 
 export type UpdateEventResponse = UpdateEventResponses[keyof UpdateEventResponses];
+
+export type GetEventCalendarData = {
+  body?: never;
+  path: {
+    eventId: string;
+  };
+  query?: never;
+  url: "/api/events/{eventId}/calendar";
+};
+
+export type GetEventCalendarErrors = {
+  /**
+   * Default Response
+   */
+  400: {
+    error: string;
+    message?: string;
+    requestId?: string;
+    issues?: Array<{
+      /**
+       * Where in the request, such as `body.topics[1].name`
+       */
+      path: string;
+      message: string;
+    }>;
+  };
+  /**
+   * Default Response
+   */
+  401: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  403: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
+  500: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+};
+
+export type GetEventCalendarError = GetEventCalendarErrors[keyof GetEventCalendarErrors];
+
+export type GetEventCalendarResponses = {
+  /**
+   * `text/calendar`, one VEVENT
+   */
+  200: string;
+};
+
+export type GetEventCalendarResponse = GetEventCalendarResponses[keyof GetEventCalendarResponses];
 
 export type CancelEventData = {
   body?: never;
@@ -10768,12 +11816,33 @@ export type CancelEventResponses = {
     id: string;
     type: "event";
     title: string;
+    /**
+     * Markdown
+     */
     description: string;
+    /**
+     * The cover image; null when none is set
+     */
     thumbnailAssetId: string | null;
+    /**
+     * `draft`: only holders of `events:read` on it see it. `published`: open for attendees. `canceled`: final. An event that has ended keeps its status; compare `endsAt` with the current time
+     */
     status: "draft" | "published" | "canceled";
     startsAt: string;
     endsAt: string;
+    /**
+     * The IANA time zone the times were set in
+     */
     timeZone: string;
+    createdAt: string;
+    updatedAt: string;
+    /**
+     * Where the cover image is served. A public URL for a published or canceled event, a signed link that expires for a draft. Null when no cover is set
+     */
+    thumbnailUrl: string | null;
+    /**
+     * Null when the caller neither attends the event nor holds `events:read` on it, and so sees it only because it is published and public
+     */
     location: {
       /**
        * Where the event takes place in person
@@ -10805,7 +11874,10 @@ export type CancelEventResponses = {
          */
         details: string | null;
       } | null;
-    };
+    } | null;
+    /**
+     * Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true
+     */
     recording: {
       /**
        * Where the recording is, `http` or `https`
@@ -10826,108 +11898,74 @@ export type CancelEventResponses = {
        */
       capacity: number | null;
       /**
-       * When false, no notifications are sent for the event
+       * When false, no notifications are sent for the event. Null for a caller without `events:read` on the event
        */
-      notifications: boolean;
+      notifications: boolean | null;
       /**
        * When true, attendees get the recording after the end
        */
       replay: boolean;
     };
-    createdAt: string;
-    updatedAt: string;
-    thumbnailUrl: string | null;
+    /**
+     * The people an active grant opens the event to, directly or through a bundle
+     */
+    attendeeCount: number;
+    /**
+     * `settings.capacity` less `attendeeCount`, never below 0. Null without a capacity
+     */
+    placesLeft: number | null;
+    /**
+     * The first 10 attendees by grant date, for showing their photos
+     */
+    attendees: Array<{
+      /**
+       * The person who attends.
+       */
+      orgUserId: string;
+      /**
+       * The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.
+       */
+      name: string;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      avatarUrl: string | null;
+    }>;
+    /**
+     * Whether an active grant opens the event to the caller, directly or through a bundle
+     */
+    attending: boolean;
+    /**
+     * The attached files in order, each with a signed download link that expires. Empty when the caller neither attends the event nor holds `events:read` on it
+     */
+    files: Array<{
+      orgId: string;
+      id: string;
+      eventId: string;
+      assetId: string;
+      seq: number;
+      displayName: string | null;
+      createdAt: string;
+      updatedAt: string;
+      filename: string;
+      contentType: string;
+      size: number;
+      url: string;
+    }>;
   };
 };
 
 export type CancelEventResponse = CancelEventResponses[keyof CancelEventResponses];
 
-export type ListEventAssetsData = {
-  body?: never;
-  path: {
-    eventId: string;
-  };
-  query?: never;
-  url: "/api/events/{eventId}/assets";
-};
-
-export type ListEventAssetsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListEventAssetsError = ListEventAssetsErrors[keyof ListEventAssetsErrors];
-
-export type ListEventAssetsResponses = {
-  /**
-   * Default Response
-   */
-  200: Array<{
-    orgId: string;
-    id: string;
-    eventId: string;
-    assetId: string;
-    seq: number;
-    displayName: string | null;
-    createdAt: string;
-    updatedAt: string;
-    filename: string;
-    contentType: string;
-    size: number;
-    url: string;
-  }>;
-};
-
-export type ListEventAssetsResponse = ListEventAssetsResponses[keyof ListEventAssetsResponses];
-
 export type AddEventAssetData = {
   body: {
+    /**
+     * A ready file of the media library.
+     */
     assetId: string;
+    /**
+     * The name the file shows under in the event. The filename when left out.
+     */
     displayName?: string;
   };
   path: {
@@ -11001,26 +12039,157 @@ export type AddEventAssetResponses = {
   /**
    * Default Response
    */
-  200: Array<{
+  200: {
     orgId: string;
     id: string;
-    eventId: string;
-    assetId: string;
-    seq: number;
-    displayName: string | null;
+    type: "event";
+    title: string;
+    /**
+     * Markdown
+     */
+    description: string;
+    /**
+     * The cover image; null when none is set
+     */
+    thumbnailAssetId: string | null;
+    /**
+     * `draft`: only holders of `events:read` on it see it. `published`: open for attendees. `canceled`: final. An event that has ended keeps its status; compare `endsAt` with the current time
+     */
+    status: "draft" | "published" | "canceled";
+    startsAt: string;
+    endsAt: string;
+    /**
+     * The IANA time zone the times were set in
+     */
+    timeZone: string;
     createdAt: string;
     updatedAt: string;
-    filename: string;
-    contentType: string;
-    size: number;
-    url: string;
-  }>;
+    /**
+     * Where the cover image is served. A public URL for a published or canceled event, a signed link that expires for a draft. Null when no cover is set
+     */
+    thumbnailUrl: string | null;
+    /**
+     * Null when the caller neither attends the event nor holds `events:read` on it, and so sees it only because it is published and public
+     */
+    location: {
+      /**
+       * Where the event takes place in person
+       */
+      venue: {
+        name: string;
+        address: {
+          line1: string | null;
+          line2: string | null;
+          city: string | null;
+          region: string | null;
+          postalCode: string | null;
+          /**
+           * An ISO 3166-1 alpha-2 code, such as `GB`
+           */
+          country: string | null;
+        } | null;
+      } | null;
+      /**
+       * How to join online
+       */
+      online: {
+        /**
+         * The meeting link, `http` or `https`
+         */
+        url: string;
+        /**
+         * Such as a passcode or a dial-in number
+         */
+        details: string | null;
+      } | null;
+    } | null;
+    /**
+     * Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true
+     */
+    recording: {
+      /**
+       * Where the recording is, `http` or `https`
+       */
+      url: string;
+      /**
+       * Such as a passcode
+       */
+      details: string | null;
+    } | null;
+    settings: {
+      /**
+       * `public`: members register themselves. `private`: by grant only
+       */
+      type: "public" | "private";
+      /**
+       * The most attendees the event takes; null means no limit
+       */
+      capacity: number | null;
+      /**
+       * When false, no notifications are sent for the event. Null for a caller without `events:read` on the event
+       */
+      notifications: boolean | null;
+      /**
+       * When true, attendees get the recording after the end
+       */
+      replay: boolean;
+    };
+    /**
+     * The people an active grant opens the event to, directly or through a bundle
+     */
+    attendeeCount: number;
+    /**
+     * `settings.capacity` less `attendeeCount`, never below 0. Null without a capacity
+     */
+    placesLeft: number | null;
+    /**
+     * The first 10 attendees by grant date, for showing their photos
+     */
+    attendees: Array<{
+      /**
+       * The person who attends.
+       */
+      orgUserId: string;
+      /**
+       * The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.
+       */
+      name: string;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      avatarUrl: string | null;
+    }>;
+    /**
+     * Whether an active grant opens the event to the caller, directly or through a bundle
+     */
+    attending: boolean;
+    /**
+     * The attached files in order, each with a signed download link that expires. Empty when the caller neither attends the event nor holds `events:read` on it
+     */
+    files: Array<{
+      orgId: string;
+      id: string;
+      eventId: string;
+      assetId: string;
+      seq: number;
+      displayName: string | null;
+      createdAt: string;
+      updatedAt: string;
+      filename: string;
+      contentType: string;
+      size: number;
+      url: string;
+    }>;
+  };
 };
 
 export type AddEventAssetResponse = AddEventAssetResponses[keyof AddEventAssetResponses];
 
 export type ReorderEventAssetsData = {
   body: {
+    /**
+     * The `assetId` of every file attached to the event, once each, in the new order.
+     */
     assetIds: Array<string>;
   };
   path: {
@@ -11094,20 +12263,148 @@ export type ReorderEventAssetsResponses = {
   /**
    * Default Response
    */
-  200: Array<{
+  200: {
     orgId: string;
     id: string;
-    eventId: string;
-    assetId: string;
-    seq: number;
-    displayName: string | null;
+    type: "event";
+    title: string;
+    /**
+     * Markdown
+     */
+    description: string;
+    /**
+     * The cover image; null when none is set
+     */
+    thumbnailAssetId: string | null;
+    /**
+     * `draft`: only holders of `events:read` on it see it. `published`: open for attendees. `canceled`: final. An event that has ended keeps its status; compare `endsAt` with the current time
+     */
+    status: "draft" | "published" | "canceled";
+    startsAt: string;
+    endsAt: string;
+    /**
+     * The IANA time zone the times were set in
+     */
+    timeZone: string;
     createdAt: string;
     updatedAt: string;
-    filename: string;
-    contentType: string;
-    size: number;
-    url: string;
-  }>;
+    /**
+     * Where the cover image is served. A public URL for a published or canceled event, a signed link that expires for a draft. Null when no cover is set
+     */
+    thumbnailUrl: string | null;
+    /**
+     * Null when the caller neither attends the event nor holds `events:read` on it, and so sees it only because it is published and public
+     */
+    location: {
+      /**
+       * Where the event takes place in person
+       */
+      venue: {
+        name: string;
+        address: {
+          line1: string | null;
+          line2: string | null;
+          city: string | null;
+          region: string | null;
+          postalCode: string | null;
+          /**
+           * An ISO 3166-1 alpha-2 code, such as `GB`
+           */
+          country: string | null;
+        } | null;
+      } | null;
+      /**
+       * How to join online
+       */
+      online: {
+        /**
+         * The meeting link, `http` or `https`
+         */
+        url: string;
+        /**
+         * Such as a passcode or a dial-in number
+         */
+        details: string | null;
+      } | null;
+    } | null;
+    /**
+     * Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true
+     */
+    recording: {
+      /**
+       * Where the recording is, `http` or `https`
+       */
+      url: string;
+      /**
+       * Such as a passcode
+       */
+      details: string | null;
+    } | null;
+    settings: {
+      /**
+       * `public`: members register themselves. `private`: by grant only
+       */
+      type: "public" | "private";
+      /**
+       * The most attendees the event takes; null means no limit
+       */
+      capacity: number | null;
+      /**
+       * When false, no notifications are sent for the event. Null for a caller without `events:read` on the event
+       */
+      notifications: boolean | null;
+      /**
+       * When true, attendees get the recording after the end
+       */
+      replay: boolean;
+    };
+    /**
+     * The people an active grant opens the event to, directly or through a bundle
+     */
+    attendeeCount: number;
+    /**
+     * `settings.capacity` less `attendeeCount`, never below 0. Null without a capacity
+     */
+    placesLeft: number | null;
+    /**
+     * The first 10 attendees by grant date, for showing their photos
+     */
+    attendees: Array<{
+      /**
+       * The person who attends.
+       */
+      orgUserId: string;
+      /**
+       * The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.
+       */
+      name: string;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      avatarUrl: string | null;
+    }>;
+    /**
+     * Whether an active grant opens the event to the caller, directly or through a bundle
+     */
+    attending: boolean;
+    /**
+     * The attached files in order, each with a signed download link that expires. Empty when the caller neither attends the event nor holds `events:read` on it
+     */
+    files: Array<{
+      orgId: string;
+      id: string;
+      eventId: string;
+      assetId: string;
+      seq: number;
+      displayName: string | null;
+      createdAt: string;
+      updatedAt: string;
+      filename: string;
+      contentType: string;
+      size: number;
+      url: string;
+    }>;
+  };
 };
 
 export type ReorderEventAssetsResponse =
@@ -11179,26 +12476,157 @@ export type RemoveEventAssetResponses = {
   /**
    * Default Response
    */
-  200: Array<{
+  200: {
     orgId: string;
     id: string;
-    eventId: string;
-    assetId: string;
-    seq: number;
-    displayName: string | null;
+    type: "event";
+    title: string;
+    /**
+     * Markdown
+     */
+    description: string;
+    /**
+     * The cover image; null when none is set
+     */
+    thumbnailAssetId: string | null;
+    /**
+     * `draft`: only holders of `events:read` on it see it. `published`: open for attendees. `canceled`: final. An event that has ended keeps its status; compare `endsAt` with the current time
+     */
+    status: "draft" | "published" | "canceled";
+    startsAt: string;
+    endsAt: string;
+    /**
+     * The IANA time zone the times were set in
+     */
+    timeZone: string;
     createdAt: string;
     updatedAt: string;
-    filename: string;
-    contentType: string;
-    size: number;
-    url: string;
-  }>;
+    /**
+     * Where the cover image is served. A public URL for a published or canceled event, a signed link that expires for a draft. Null when no cover is set
+     */
+    thumbnailUrl: string | null;
+    /**
+     * Null when the caller neither attends the event nor holds `events:read` on it, and so sees it only because it is published and public
+     */
+    location: {
+      /**
+       * Where the event takes place in person
+       */
+      venue: {
+        name: string;
+        address: {
+          line1: string | null;
+          line2: string | null;
+          city: string | null;
+          region: string | null;
+          postalCode: string | null;
+          /**
+           * An ISO 3166-1 alpha-2 code, such as `GB`
+           */
+          country: string | null;
+        } | null;
+      } | null;
+      /**
+       * How to join online
+       */
+      online: {
+        /**
+         * The meeting link, `http` or `https`
+         */
+        url: string;
+        /**
+         * Such as a passcode or a dial-in number
+         */
+        details: string | null;
+      } | null;
+    } | null;
+    /**
+     * Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true
+     */
+    recording: {
+      /**
+       * Where the recording is, `http` or `https`
+       */
+      url: string;
+      /**
+       * Such as a passcode
+       */
+      details: string | null;
+    } | null;
+    settings: {
+      /**
+       * `public`: members register themselves. `private`: by grant only
+       */
+      type: "public" | "private";
+      /**
+       * The most attendees the event takes; null means no limit
+       */
+      capacity: number | null;
+      /**
+       * When false, no notifications are sent for the event. Null for a caller without `events:read` on the event
+       */
+      notifications: boolean | null;
+      /**
+       * When true, attendees get the recording after the end
+       */
+      replay: boolean;
+    };
+    /**
+     * The people an active grant opens the event to, directly or through a bundle
+     */
+    attendeeCount: number;
+    /**
+     * `settings.capacity` less `attendeeCount`, never below 0. Null without a capacity
+     */
+    placesLeft: number | null;
+    /**
+     * The first 10 attendees by grant date, for showing their photos
+     */
+    attendees: Array<{
+      /**
+       * The person who attends.
+       */
+      orgUserId: string;
+      /**
+       * The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.
+       */
+      name: string;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      avatarUrl: string | null;
+    }>;
+    /**
+     * Whether an active grant opens the event to the caller, directly or through a bundle
+     */
+    attending: boolean;
+    /**
+     * The attached files in order, each with a signed download link that expires. Empty when the caller neither attends the event nor holds `events:read` on it
+     */
+    files: Array<{
+      orgId: string;
+      id: string;
+      eventId: string;
+      assetId: string;
+      seq: number;
+      displayName: string | null;
+      createdAt: string;
+      updatedAt: string;
+      filename: string;
+      contentType: string;
+      size: number;
+      url: string;
+    }>;
+  };
 };
 
 export type RemoveEventAssetResponse = RemoveEventAssetResponses[keyof RemoveEventAssetResponses];
 
 export type RenameEventAssetData = {
   body: {
+    /**
+     * The name the file shows under in the event. Null shows the filename.
+     */
     displayName: string | null;
   };
   path: {
@@ -11265,20 +12693,148 @@ export type RenameEventAssetResponses = {
   /**
    * Default Response
    */
-  200: Array<{
+  200: {
     orgId: string;
     id: string;
-    eventId: string;
-    assetId: string;
-    seq: number;
-    displayName: string | null;
+    type: "event";
+    title: string;
+    /**
+     * Markdown
+     */
+    description: string;
+    /**
+     * The cover image; null when none is set
+     */
+    thumbnailAssetId: string | null;
+    /**
+     * `draft`: only holders of `events:read` on it see it. `published`: open for attendees. `canceled`: final. An event that has ended keeps its status; compare `endsAt` with the current time
+     */
+    status: "draft" | "published" | "canceled";
+    startsAt: string;
+    endsAt: string;
+    /**
+     * The IANA time zone the times were set in
+     */
+    timeZone: string;
     createdAt: string;
     updatedAt: string;
-    filename: string;
-    contentType: string;
-    size: number;
-    url: string;
-  }>;
+    /**
+     * Where the cover image is served. A public URL for a published or canceled event, a signed link that expires for a draft. Null when no cover is set
+     */
+    thumbnailUrl: string | null;
+    /**
+     * Null when the caller neither attends the event nor holds `events:read` on it, and so sees it only because it is published and public
+     */
+    location: {
+      /**
+       * Where the event takes place in person
+       */
+      venue: {
+        name: string;
+        address: {
+          line1: string | null;
+          line2: string | null;
+          city: string | null;
+          region: string | null;
+          postalCode: string | null;
+          /**
+           * An ISO 3166-1 alpha-2 code, such as `GB`
+           */
+          country: string | null;
+        } | null;
+      } | null;
+      /**
+       * How to join online
+       */
+      online: {
+        /**
+         * The meeting link, `http` or `https`
+         */
+        url: string;
+        /**
+         * Such as a passcode or a dial-in number
+         */
+        details: string | null;
+      } | null;
+    } | null;
+    /**
+     * Null when no recording is set. Also null for a caller without `events:read` on the event, unless they attend, the event has ended and `settings.replay` is true
+     */
+    recording: {
+      /**
+       * Where the recording is, `http` or `https`
+       */
+      url: string;
+      /**
+       * Such as a passcode
+       */
+      details: string | null;
+    } | null;
+    settings: {
+      /**
+       * `public`: members register themselves. `private`: by grant only
+       */
+      type: "public" | "private";
+      /**
+       * The most attendees the event takes; null means no limit
+       */
+      capacity: number | null;
+      /**
+       * When false, no notifications are sent for the event. Null for a caller without `events:read` on the event
+       */
+      notifications: boolean | null;
+      /**
+       * When true, attendees get the recording after the end
+       */
+      replay: boolean;
+    };
+    /**
+     * The people an active grant opens the event to, directly or through a bundle
+     */
+    attendeeCount: number;
+    /**
+     * `settings.capacity` less `attendeeCount`, never below 0. Null without a capacity
+     */
+    placesLeft: number | null;
+    /**
+     * The first 10 attendees by grant date, for showing their photos
+     */
+    attendees: Array<{
+      /**
+       * The person who attends.
+       */
+      orgUserId: string;
+      /**
+       * The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.
+       */
+      name: string;
+      /**
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
+       */
+      avatarUrl: string | null;
+    }>;
+    /**
+     * Whether an active grant opens the event to the caller, directly or through a bundle
+     */
+    attending: boolean;
+    /**
+     * The attached files in order, each with a signed download link that expires. Empty when the caller neither attends the event nor holds `events:read` on it
+     */
+    files: Array<{
+      orgId: string;
+      id: string;
+      eventId: string;
+      assetId: string;
+      seq: number;
+      displayName: string | null;
+      createdAt: string;
+      updatedAt: string;
+      filename: string;
+      contentType: string;
+      size: number;
+      url: string;
+    }>;
+  };
 };
 
 export type RenameEventAssetResponse = RenameEventAssetResponses[keyof RenameEventAssetResponses];
@@ -11504,8 +13060,14 @@ export type ListBundlesData = {
   query?: {
     page?: number;
     pageSize?: number;
+    /**
+     * Keeps bundles whose name contains this text, ignoring case.
+     */
     search?: string;
-    sort?: string;
+    /**
+     * Sort key, with `-` in front for descending; `-createdAt` when absent. `name` sorts by the name ignoring case, `createdAt` and `updatedAt` by that date.
+     */
+    sort?: "name" | "-name" | "createdAt" | "-createdAt" | "updatedAt" | "-updatedAt";
   };
   url: "/api/bundles";
 };
@@ -11565,9 +13127,18 @@ export type ListBundlesResponses = {
       name: string;
       createdAt: string;
       updatedAt: string;
+      /**
+       * What the bundle holds, in the order it was added. Empty for an empty bundle.
+       */
       items: Array<{
+        /**
+         * The course, download, community or event in the bundle.
+         */
         contentId: string;
         type: "course" | "download" | "community" | "event";
+        /**
+         * The title of that item.
+         */
         title: string;
       }>;
     }>;
@@ -11582,6 +13153,9 @@ export type ListBundlesResponse = ListBundlesResponses[keyof ListBundlesResponse
 export type CreateBundleData = {
   body: {
     name: string;
+    /**
+     * The courses, downloads, communities and events the bundle starts with.
+     */
     contentIds?: Array<string>;
   };
   path?: never;
@@ -11651,6 +13225,20 @@ export type CreateBundleResponses = {
     name: string;
     createdAt: string;
     updatedAt: string;
+    /**
+     * What the bundle holds, in the order it was added. Empty for an empty bundle.
+     */
+    items: Array<{
+      /**
+       * The course, download, community or event in the bundle.
+       */
+      contentId: string;
+      type: "course" | "download" | "community" | "event";
+      /**
+       * The title of that item.
+       */
+      title: string;
+    }>;
   };
 };
 
@@ -11795,6 +13383,20 @@ export type GetBundleResponses = {
     name: string;
     createdAt: string;
     updatedAt: string;
+    /**
+     * What the bundle holds, in the order it was added. Empty for an empty bundle.
+     */
+    items: Array<{
+      /**
+       * The course, download, community or event in the bundle.
+       */
+      contentId: string;
+      type: "course" | "download" | "community" | "event";
+      /**
+       * The title of that item.
+       */
+      title: string;
+    }>;
   };
 };
 
@@ -11873,81 +13475,30 @@ export type UpdateBundleResponses = {
     name: string;
     createdAt: string;
     updatedAt: string;
+    /**
+     * What the bundle holds, in the order it was added. Empty for an empty bundle.
+     */
+    items: Array<{
+      /**
+       * The course, download, community or event in the bundle.
+       */
+      contentId: string;
+      type: "course" | "download" | "community" | "event";
+      /**
+       * The title of that item.
+       */
+      title: string;
+    }>;
   };
 };
 
 export type UpdateBundleResponse = UpdateBundleResponses[keyof UpdateBundleResponses];
 
-export type ListBundleItemsData = {
-  body?: never;
-  path: {
-    bundleId: string;
-  };
-  query?: never;
-  url: "/api/bundles/{bundleId}/items";
-};
-
-export type ListBundleItemsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListBundleItemsError = ListBundleItemsErrors[keyof ListBundleItemsErrors];
-
-export type ListBundleItemsResponses = {
-  /**
-   * Default Response
-   */
-  200: Array<{
-    orgId: string;
-    bundleId: string;
-    contentId: string;
-    createdAt: string;
-    updatedAt: string;
-  }>;
-};
-
-export type ListBundleItemsResponse = ListBundleItemsResponses[keyof ListBundleItemsResponses];
-
 export type AddBundleItemData = {
   body: {
+    /**
+     * A course, download, community or event of the organization.
+     */
     contentId: string;
   };
   path: {
@@ -12013,13 +13564,27 @@ export type AddBundleItemResponses = {
   /**
    * Default Response
    */
-  200: Array<{
+  200: {
     orgId: string;
-    bundleId: string;
-    contentId: string;
+    id: string;
+    name: string;
     createdAt: string;
     updatedAt: string;
-  }>;
+    /**
+     * What the bundle holds, in the order it was added. Empty for an empty bundle.
+     */
+    items: Array<{
+      /**
+       * The course, download, community or event in the bundle.
+       */
+      contentId: string;
+      type: "course" | "download" | "community" | "event";
+      /**
+       * The title of that item.
+       */
+      title: string;
+    }>;
+  };
 };
 
 export type AddBundleItemResponse = AddBundleItemResponses[keyof AddBundleItemResponses];
@@ -12090,13 +13655,27 @@ export type RemoveBundleItemResponses = {
   /**
    * Default Response
    */
-  200: Array<{
+  200: {
     orgId: string;
-    bundleId: string;
-    contentId: string;
+    id: string;
+    name: string;
     createdAt: string;
     updatedAt: string;
-  }>;
+    /**
+     * What the bundle holds, in the order it was added. Empty for an empty bundle.
+     */
+    items: Array<{
+      /**
+       * The course, download, community or event in the bundle.
+       */
+      contentId: string;
+      type: "course" | "download" | "community" | "event";
+      /**
+       * The title of that item.
+       */
+      title: string;
+    }>;
+  };
 };
 
 export type RemoveBundleItemResponse = RemoveBundleItemResponses[keyof RemoveBundleItemResponses];
@@ -12324,15 +13903,39 @@ export type GetMemberProfileResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The person the profile belongs to. A person has one profile across the organizations they are in.
+     */
     userId: string;
+    /**
+     * Null when not set.
+     */
     displayName: string | null;
+    /**
+     * Null when not set.
+     */
     headline: string | null;
+    /**
+     * Null when not set.
+     */
     bio: string | null;
+    /**
+     * The asset of the profile photo. Null when no photo is set and when the photo was uploaded in another organization.
+     */
     imageAssetId: string | null;
-    extra: JsonValue;
-    createdAt: string;
-    updatedAt: string;
+    /**
+     * The public URL of the profile photo. Null when `imageAssetId` is.
+     */
     imageUrl: string | null;
+    extra: JsonValue;
+    /**
+     * When the profile was first saved. Null before that.
+     */
+    createdAt: string | null;
+    /**
+     * When the profile was last saved. Null before the first save.
+     */
+    updatedAt: string | null;
   };
 };
 
@@ -12340,11 +13943,20 @@ export type GetMemberProfileResponse = GetMemberProfileResponses[keyof GetMember
 
 export type UpdateMemberProfileData = {
   body: {
+    /**
+     * Null clears it.
+     */
     displayName?: string | null;
+    /**
+     * Null clears it.
+     */
     headline?: string | null;
+    /**
+     * Null clears it.
+     */
     bio?: string | null;
     /**
-     * A finalized image you uploaded through `requestMemberUpload`; null clears it
+     * A ready image you uploaded in this organization as a member upload (`requestUpload` with `source: member`); null clears the photo
      */
     imageAssetId?: string | null;
     extra?: JsonValueInput;
@@ -12411,385 +14023,44 @@ export type UpdateMemberProfileResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The person the profile belongs to. A person has one profile across the organizations they are in.
+     */
     userId: string;
+    /**
+     * Null when not set.
+     */
     displayName: string | null;
+    /**
+     * Null when not set.
+     */
     headline: string | null;
+    /**
+     * Null when not set.
+     */
     bio: string | null;
+    /**
+     * The asset of the profile photo. Null when no photo is set and when the photo was uploaded in another organization.
+     */
     imageAssetId: string | null;
-    extra: JsonValue;
-    createdAt: string;
-    updatedAt: string;
+    /**
+     * The public URL of the profile photo. Null when `imageAssetId` is.
+     */
     imageUrl: string | null;
+    extra: JsonValue;
+    /**
+     * When the profile was first saved. Null before that.
+     */
+    createdAt: string | null;
+    /**
+     * When the profile was last saved. Null before the first save.
+     */
+    updatedAt: string | null;
   };
 };
 
 export type UpdateMemberProfileResponse =
   UpdateMemberProfileResponses[keyof UpdateMemberProfileResponses];
-
-export type GetMemberCommunityHomeData = {
-  body?: never;
-  path: {
-    communityId: string;
-  };
-  query?: never;
-  url: "/api/member/communities/{communityId}/home";
-};
-
-export type GetMemberCommunityHomeErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type GetMemberCommunityHomeError =
-  GetMemberCommunityHomeErrors[keyof GetMemberCommunityHomeErrors];
-
-export type GetMemberCommunityHomeResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    communityId: string;
-    title: string;
-    description: string;
-    thumbnailUrl: string | null;
-    dm: {
-      enabled: boolean;
-      memberToMember: boolean;
-      memberToTeam: boolean;
-      teamToAnyone: boolean;
-      firstMessageIsRequest: boolean;
-      groupChats: boolean;
-      groupSize: number;
-    };
-    /**
-     * A space as the viewer sees it. A by-invite space the viewer is not invited to or a member of is never served
-     */
-    spaces: Array<
-      | {
-          id: string;
-          name: string;
-          /**
-           * Active space members
-           */
-          memberCount: number;
-          accessRule: "all_members" | "by_request" | "by_invite";
-          /**
-           * Where the viewer stands with this space, and so which action it offers. `open`: the viewer can open it without joining (an all-members space, or the viewer opens every space). `member`: the viewer belongs to it. `requested`: the viewer asked to join and awaits a decision. `invited`: the viewer may accept or refuse an invitation. `full`: it is at capacity. `none`: none of these; ask to join a `by_request` space, or wait for an invitation to a `by_invite` one.
-           */
-          standing: "open" | "member" | "requested" | "invited" | "full" | "none";
-          coverUrl: string | null;
-          backgroundUrl: string | null;
-          iconUrl: string | null;
-          /**
-           * The viewer cannot open this space. Only enough to request a place, accept an invite or contact the team is served; never its description, topics, links or settings
-           */
-          locked: true;
-        }
-      | {
-          id: string;
-          name: string;
-          /**
-           * Active space members
-           */
-          memberCount: number;
-          accessRule: "all_members" | "by_request" | "by_invite";
-          /**
-           * Where the viewer stands with this space, and so which action it offers. `open`: the viewer can open it without joining (an all-members space, or the viewer opens every space). `member`: the viewer belongs to it. `requested`: the viewer asked to join and awaits a decision. `invited`: the viewer may accept or refuse an invitation. `full`: it is at capacity. `none`: none of these; ask to join a `by_request` space, or wait for an invitation to a `by_invite` one.
-           */
-          standing: "open" | "member" | "requested" | "invited" | "full" | "none";
-          coverUrl: string | null;
-          backgroundUrl: string | null;
-          iconUrl: string | null;
-          /**
-           * The viewer can open this space and read its feed
-           */
-          locked: false;
-          description: string | null;
-          capacity: number | null;
-          settings: {
-            comments: boolean;
-            reactions: boolean;
-            requireReview: boolean;
-          };
-          topics: Array<{
-            id: string;
-            name: string;
-          }>;
-          /**
-           * Linked content that is published; a holder of the item's read permission also sees it unpublished
-           */
-          links: Array<{
-            id: string;
-            contentId: string;
-            type: "course" | "download" | "community";
-            title: string;
-          }>;
-          /**
-           * Your mute on this space while it applies; null when none
-           */
-          subscription: {
-            state: "following" | "muted";
-            mutedUntil: string | null;
-          } | null;
-        }
-    >;
-    /**
-     * The viewer in this community
-     */
-    viewer: {
-      /**
-       * What the viewer holds on this community
-       */
-      permissions: Array<
-        | "organizations:read"
-        | "organizations:write"
-        | "api_keys:read"
-        | "api_keys:write"
-        | "api_keys:delete"
-        | "notification_categories:read"
-        | "notification_categories:write"
-        | "integrations:read"
-        | "integrations:write"
-        | "integrations:delete"
-        | "analytics:read"
-        | "people:read"
-        | "people:write"
-        | "people:delete"
-        | "roles:read"
-        | "roles:write"
-        | "roles:delete"
-        | "access:read"
-        | "access:write"
-        | "bundles:read"
-        | "bundles:write"
-        | "bundles:delete"
-        | "media:read"
-        | "media:write"
-        | "media:delete"
-        | "courses:read"
-        | "courses:write"
-        | "courses:delete"
-        | "courses:moderate"
-        | "progress:read"
-        | "downloads:read"
-        | "downloads:write"
-        | "downloads:delete"
-        | "communities:read"
-        | "communities:write"
-        | "communities:delete"
-        | "communities:moderate"
-        | "events:read"
-        | "events:write"
-        | "events:delete"
-        | "automations:read"
-        | "automations:write"
-        | "automations:delete"
-      >;
-      /**
-       * The viewer opens every space, so holds no place in its spaces
-       */
-      opensEverySpace: boolean;
-      /**
-       * The viewer is shown as team here
-       */
-      team: boolean;
-      /**
-       * The name of the viewer's role here
-       */
-      roleName: string;
-      /**
-       * The viewer holds `events:write` on the org
-       */
-      canCreateEvents: boolean;
-    };
-  };
-};
-
-export type GetMemberCommunityHomeResponse =
-  GetMemberCommunityHomeResponses[keyof GetMemberCommunityHomeResponses];
-
-export type GetMemberSpaceData = {
-  body?: never;
-  path: {
-    communityId: string;
-    spaceId: string;
-  };
-  query?: never;
-  url: "/api/member/communities/{communityId}/spaces/{spaceId}";
-};
-
-export type GetMemberSpaceErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type GetMemberSpaceError = GetMemberSpaceErrors[keyof GetMemberSpaceErrors];
-
-export type GetMemberSpaceResponses = {
-  /**
-   * A space as the viewer sees it. A by-invite space the viewer is not invited to or a member of is never served
-   */
-  200:
-    | {
-        id: string;
-        name: string;
-        /**
-         * Active space members
-         */
-        memberCount: number;
-        accessRule: "all_members" | "by_request" | "by_invite";
-        /**
-         * Where the viewer stands with this space, and so which action it offers. `open`: the viewer can open it without joining (an all-members space, or the viewer opens every space). `member`: the viewer belongs to it. `requested`: the viewer asked to join and awaits a decision. `invited`: the viewer may accept or refuse an invitation. `full`: it is at capacity. `none`: none of these; ask to join a `by_request` space, or wait for an invitation to a `by_invite` one.
-         */
-        standing: "open" | "member" | "requested" | "invited" | "full" | "none";
-        coverUrl: string | null;
-        backgroundUrl: string | null;
-        iconUrl: string | null;
-        /**
-         * The viewer cannot open this space. Only enough to request a place, accept an invite or contact the team is served; never its description, topics, links or settings
-         */
-        locked: true;
-      }
-    | {
-        id: string;
-        name: string;
-        /**
-         * Active space members
-         */
-        memberCount: number;
-        accessRule: "all_members" | "by_request" | "by_invite";
-        /**
-         * Where the viewer stands with this space, and so which action it offers. `open`: the viewer can open it without joining (an all-members space, or the viewer opens every space). `member`: the viewer belongs to it. `requested`: the viewer asked to join and awaits a decision. `invited`: the viewer may accept or refuse an invitation. `full`: it is at capacity. `none`: none of these; ask to join a `by_request` space, or wait for an invitation to a `by_invite` one.
-         */
-        standing: "open" | "member" | "requested" | "invited" | "full" | "none";
-        coverUrl: string | null;
-        backgroundUrl: string | null;
-        iconUrl: string | null;
-        /**
-         * The viewer can open this space and read its feed
-         */
-        locked: false;
-        description: string | null;
-        capacity: number | null;
-        settings: {
-          comments: boolean;
-          reactions: boolean;
-          requireReview: boolean;
-        };
-        topics: Array<{
-          id: string;
-          name: string;
-        }>;
-        /**
-         * Linked content that is published; a holder of the item's read permission also sees it unpublished
-         */
-        links: Array<{
-          id: string;
-          contentId: string;
-          type: "course" | "download" | "community";
-          title: string;
-        }>;
-        /**
-         * Your mute on this space while it applies; null when none
-         */
-        subscription: {
-          state: "following" | "muted";
-          mutedUntil: string | null;
-        } | null;
-      };
-};
-
-export type GetMemberSpaceResponse = GetMemberSpaceResponses[keyof GetMemberSpaceResponses];
 
 export type GetMemberCommunityDirectoryData = {
   body?: never;
@@ -13884,7 +15155,7 @@ export type CreatePostData = {
     topicId: string | null;
     extra?: JsonValueInput;
     /**
-     * A finalized image you uploaded through `requestMemberUpload`
+     * A ready image you uploaded through `requestUpload` with `source: member`
      */
     coverAssetId: string | null;
     /**
@@ -16870,7 +18141,7 @@ export type StartDirectChatData = {
      */
     body: string | null;
     /**
-     * Up to 10 finalized images you uploaded through `requestMemberUpload`
+     * Up to 10 ready images you uploaded through `requestUpload` with `source: member`
      */
     assetIds?: Array<string>;
   };
@@ -17437,7 +18708,7 @@ export type SendChatMessageData = {
      */
     replyToId?: string | null;
     /**
-     * Up to 10 finalized images you uploaded through `requestMemberUpload`
+     * Up to 10 ready images you uploaded through `requestUpload` with `source: member`
      */
     assetIds?: Array<string>;
     /**
@@ -18335,329 +19606,6 @@ export type BlockMemberResponses = {
    */
   204: unknown;
 };
-
-export type ListMemberCoursesData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: "/api/member/courses";
-};
-
-export type ListMemberCoursesErrors = {
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListMemberCoursesError = ListMemberCoursesErrors[keyof ListMemberCoursesErrors];
-
-export type ListMemberCoursesResponses = {
-  /**
-   * Default Response
-   */
-  200: Array<{
-    orgId: string;
-    id: string;
-    type: "course";
-    title: string;
-    slug: string;
-    description: string;
-    status: "draft" | "published";
-    category: string;
-    thumbnailAssetId: string | null;
-    settings: {
-      transcriptDownloads: boolean;
-      comments?: {
-        enabled: boolean;
-        threaded: boolean;
-        requireReview: boolean;
-        reactions: boolean;
-      };
-    };
-    createdAt: string;
-    updatedAt: string;
-    thumbnailUrl: string | null;
-  }>;
-};
-
-export type ListMemberCoursesResponse =
-  ListMemberCoursesResponses[keyof ListMemberCoursesResponses];
-
-export type GetMemberCourseData = {
-  body?: never;
-  path: {
-    courseId: string;
-  };
-  query?: never;
-  url: "/api/member/courses/{courseId}";
-};
-
-export type GetMemberCourseErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type GetMemberCourseError = GetMemberCourseErrors[keyof GetMemberCourseErrors];
-
-export type GetMemberCourseResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    type: "course";
-    title: string;
-    slug: string;
-    description: string;
-    status: "draft" | "published";
-    category: string;
-    thumbnailAssetId: string | null;
-    settings: {
-      transcriptDownloads: boolean;
-      comments?: {
-        enabled: boolean;
-        threaded: boolean;
-        requireReview: boolean;
-        reactions: boolean;
-      };
-    };
-    createdAt: string;
-    updatedAt: string;
-    thumbnailUrl: string | null;
-  };
-};
-
-export type GetMemberCourseResponse = GetMemberCourseResponses[keyof GetMemberCourseResponses];
-
-export type ListMemberModulesData = {
-  body?: never;
-  path: {
-    courseId: string;
-  };
-  query?: never;
-  url: "/api/member/courses/{courseId}/modules";
-};
-
-export type ListMemberModulesErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListMemberModulesError = ListMemberModulesErrors[keyof ListMemberModulesErrors];
-
-export type ListMemberModulesResponses = {
-  /**
-   * Default Response
-   */
-  200: Array<{
-    orgId: string;
-    id: string;
-    courseId: string;
-    title: string;
-    seq: number;
-    createdAt: string;
-    updatedAt: string;
-  }>;
-};
-
-export type ListMemberModulesResponse =
-  ListMemberModulesResponses[keyof ListMemberModulesResponses];
-
-export type ListMemberActivitiesData = {
-  body?: never;
-  path: {
-    courseId: string;
-  };
-  query?: never;
-  url: "/api/member/courses/{courseId}/activities";
-};
-
-export type ListMemberActivitiesErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListMemberActivitiesError =
-  ListMemberActivitiesErrors[keyof ListMemberActivitiesErrors];
-
-export type ListMemberActivitiesResponses = {
-  /**
-   * Default Response
-   */
-  200: Array<{
-    orgId: string;
-    id: string;
-    moduleId: string;
-    courseId: string;
-    seq: number;
-    settings: JsonValue;
-    createdAt: string;
-    updatedAt: string;
-    assetUrls: {
-      [key: string]: string;
-    };
-  }>;
-};
-
-export type ListMemberActivitiesResponse =
-  ListMemberActivitiesResponses[keyof ListMemberActivitiesResponses];
 
 export type ReportProgressData = {
   body: {
@@ -19840,934 +20788,6 @@ export type ApproveMemberCommentResponses = {
 export type ApproveMemberCommentResponse =
   ApproveMemberCommentResponses[keyof ApproveMemberCommentResponses];
 
-export type RequestMemberUploadData = {
-  body: {
-    filename: string;
-    /**
-     * Any type. Only `image/png`, `image/jpeg`, `image/gif`, `image/webp` and `image/avif` count as images (a profile photo, a post cover, a message attachment); every other type is a file a post can show. The stored type and size are checked when the upload is finalized.
-     */
-    contentType: string;
-  };
-  path?: never;
-  query?: never;
-  url: "/api/member/uploads";
-};
-
-export type RequestMemberUploadErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type RequestMemberUploadError = RequestMemberUploadErrors[keyof RequestMemberUploadErrors];
-
-export type RequestMemberUploadResponses = {
-  /**
-   * Default Response
-   */
-  201: {
-    asset: {
-      orgId: string;
-      id: string;
-      /**
-       * The media class, derived by the server from the content type.
-       */
-      kind: "image" | "video" | "audio" | "document";
-      /**
-       * Where the file came from: `library` is the org's media, `member` is a person's own upload.
-       */
-      source: "library" | "member";
-      filename: string;
-      contentType: string;
-      size: number;
-      status: "pending" | "ready";
-      uploadedBy: string;
-      contentId: string | null;
-      createdAt: string;
-      updatedAt: string;
-      /**
-       * A short-lived signed URL that shows a ready library file. `null` while pending and for a member upload, which is served with what it is attached to.
-       */
-      url: string | null;
-      /**
-       * The same file as a download saved under its filename. `null` when `url` is.
-       */
-      downloadUrl: string | null;
-    };
-    uploadUrl: string;
-    method: "PUT";
-    expiresInSeconds: number;
-    headers: {
-      [key: string]: string;
-    };
-  };
-};
-
-export type RequestMemberUploadResponse =
-  RequestMemberUploadResponses[keyof RequestMemberUploadResponses];
-
-export type FinalizeMemberUploadData = {
-  body?: never;
-  path: {
-    id: string;
-  };
-  query?: never;
-  url: "/api/member/uploads/{id}/finalize";
-};
-
-export type FinalizeMemberUploadErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type FinalizeMemberUploadError =
-  FinalizeMemberUploadErrors[keyof FinalizeMemberUploadErrors];
-
-export type FinalizeMemberUploadResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    /**
-     * The media class, derived by the server from the content type.
-     */
-    kind: "image" | "video" | "audio" | "document";
-    /**
-     * Where the file came from: `library` is the org's media, `member` is a person's own upload.
-     */
-    source: "library" | "member";
-    filename: string;
-    contentType: string;
-    size: number;
-    status: "pending" | "ready";
-    uploadedBy: string;
-    contentId: string | null;
-    createdAt: string;
-    updatedAt: string;
-    /**
-     * A short-lived signed URL that shows a ready library file. `null` while pending and for a member upload, which is served with what it is attached to.
-     */
-    url: string | null;
-    /**
-     * The same file as a download saved under its filename. `null` when `url` is.
-     */
-    downloadUrl: string | null;
-  };
-};
-
-export type FinalizeMemberUploadResponse =
-  FinalizeMemberUploadResponses[keyof FinalizeMemberUploadResponses];
-
-export type DeleteMemberUploadData = {
-  body?: never;
-  path: {
-    id: string;
-  };
-  query?: never;
-  url: "/api/member/uploads/{id}";
-};
-
-export type DeleteMemberUploadErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  409: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type DeleteMemberUploadError = DeleteMemberUploadErrors[keyof DeleteMemberUploadErrors];
-
-export type DeleteMemberUploadResponses = {
-  /**
-   * Default Response
-   */
-  204: unknown;
-};
-
-export type ListMemberDownloadsData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: "/api/member/downloads";
-};
-
-export type ListMemberDownloadsErrors = {
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListMemberDownloadsError = ListMemberDownloadsErrors[keyof ListMemberDownloadsErrors];
-
-export type ListMemberDownloadsResponses = {
-  /**
-   * Default Response
-   */
-  200: Array<{
-    orgId: string;
-    id: string;
-    type: "download";
-    title: string;
-    slug: string;
-    description: string;
-    status: "draft" | "published";
-    category: string;
-    thumbnailAssetId: string | null;
-    createdAt: string;
-    updatedAt: string;
-    thumbnailUrl: string | null;
-  }>;
-};
-
-export type ListMemberDownloadsResponse =
-  ListMemberDownloadsResponses[keyof ListMemberDownloadsResponses];
-
-export type GetMemberDownloadData = {
-  body?: never;
-  path: {
-    downloadId: string;
-  };
-  query?: never;
-  url: "/api/member/downloads/{downloadId}";
-};
-
-export type GetMemberDownloadErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type GetMemberDownloadError = GetMemberDownloadErrors[keyof GetMemberDownloadErrors];
-
-export type GetMemberDownloadResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    download: {
-      orgId: string;
-      id: string;
-      type: "download";
-      title: string;
-      slug: string;
-      description: string;
-      status: "draft" | "published";
-      category: string;
-      thumbnailAssetId: string | null;
-      createdAt: string;
-      updatedAt: string;
-      thumbnailUrl: string | null;
-    };
-    assets: Array<{
-      orgId: string;
-      id: string;
-      downloadId: string;
-      assetId: string;
-      seq: number;
-      displayName: string | null;
-      createdAt: string;
-      updatedAt: string;
-      filename: string;
-      contentType: string;
-      size: number;
-      url: string;
-    }>;
-  };
-};
-
-export type GetMemberDownloadResponse =
-  GetMemberDownloadResponses[keyof GetMemberDownloadResponses];
-
-export type ListMemberEventsData = {
-  body?: never;
-  path?: never;
-  query?: {
-    page?: number;
-    pageSize?: number;
-    /**
-     * `upcoming` (default): not yet ended, soonest first. `past`: ended, latest first
-     */
-    when?: "upcoming" | "past";
-    /**
-     * `true`: only the events the caller attends
-     */
-    attending?: string;
-  };
-  url: "/api/member/events";
-};
-
-export type ListMemberEventsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListMemberEventsError = ListMemberEventsErrors[keyof ListMemberEventsErrors];
-
-export type ListMemberEventsResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    rows: Array<{
-      orgId: string;
-      id: string;
-      type: "event";
-      title: string;
-      thumbnailAssetId: string | null;
-      status: "draft" | "published" | "canceled";
-      startsAt: string;
-      endsAt: string;
-      timeZone: string;
-      recording: {
-        /**
-         * Where the recording is, `http` or `https`
-         */
-        url: string;
-        /**
-         * Such as a passcode
-         */
-        details: string | null;
-      } | null;
-      thumbnailUrl: string | null;
-      /**
-       * Null when the caller sees the event only because it is published and public
-       */
-      location: {
-        /**
-         * Where the event takes place in person
-         */
-        venue: {
-          name: string;
-          address: {
-            line1: string | null;
-            line2: string | null;
-            city: string | null;
-            region: string | null;
-            postalCode: string | null;
-            /**
-             * An ISO 3166-1 alpha-2 code, such as `GB`
-             */
-            country: string | null;
-          } | null;
-        } | null;
-        /**
-         * How to join online
-         */
-        online: {
-          /**
-           * The meeting link, `http` or `https`
-           */
-          url: string;
-          /**
-           * Such as a passcode or a dial-in number
-           */
-          details: string | null;
-        } | null;
-      } | null;
-      settings: {
-        /**
-         * `public`: members register themselves. `private`: by grant only
-         */
-        type: "public" | "private";
-        /**
-         * The most attendees the event takes; null means no limit
-         */
-        capacity: number | null;
-        /**
-         * When true, attendees get the recording after the end
-         */
-        replay: boolean;
-      };
-      attendeeCount: number;
-      /**
-       * Up to 10 attendees, for the avatars
-       */
-      attendees: Array<{
-        /**
-         * The person who attends.
-         */
-        orgUserId: string;
-        /**
-         * The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.
-         */
-        name: string;
-        /**
-         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-         */
-        avatarUrl: string | null;
-      }>;
-      /**
-       * Capacity less the attendees; null with no capacity
-       */
-      placesLeft: number | null;
-      viewer: {
-        /**
-         * The caller attends, directly or through a bundle
-         */
-        attending: boolean;
-        /**
-         * The caller may register now
-         */
-        canRegister: boolean;
-        /**
-         * The caller gets the location, files and recording
-         */
-        canOpen: boolean;
-        /**
-         * The caller holds a direct grant they may give up; false through a bundle only
-         */
-        canLeave: boolean;
-        /**
-         * The caller may add and remove attendees
-         */
-        canManageAttendees: boolean;
-        /**
-         * The caller may add attendees now: they manage attendees and the event is open
-         */
-        canAddAttendees: boolean;
-        canEdit: boolean;
-        canCancel: boolean;
-        canDelete: boolean;
-      };
-    }>;
-    total: number;
-    page: number;
-    pageSize: number;
-  };
-};
-
-export type ListMemberEventsResponse = ListMemberEventsResponses[keyof ListMemberEventsResponses];
-
-export type GetMemberEventData = {
-  body?: never;
-  path: {
-    eventId: string;
-  };
-  query?: never;
-  url: "/api/member/events/{eventId}";
-};
-
-export type GetMemberEventErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type GetMemberEventError = GetMemberEventErrors[keyof GetMemberEventErrors];
-
-export type GetMemberEventResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    orgId: string;
-    id: string;
-    type: "event";
-    title: string;
-    description: string;
-    thumbnailAssetId: string | null;
-    status: "draft" | "published" | "canceled";
-    startsAt: string;
-    endsAt: string;
-    timeZone: string;
-    recording: {
-      /**
-       * Where the recording is, `http` or `https`
-       */
-      url: string;
-      /**
-       * Such as a passcode
-       */
-      details: string | null;
-    } | null;
-    thumbnailUrl: string | null;
-    /**
-     * Null when the caller sees the event only because it is published and public
-     */
-    location: {
-      /**
-       * Where the event takes place in person
-       */
-      venue: {
-        name: string;
-        address: {
-          line1: string | null;
-          line2: string | null;
-          city: string | null;
-          region: string | null;
-          postalCode: string | null;
-          /**
-           * An ISO 3166-1 alpha-2 code, such as `GB`
-           */
-          country: string | null;
-        } | null;
-      } | null;
-      /**
-       * How to join online
-       */
-      online: {
-        /**
-         * The meeting link, `http` or `https`
-         */
-        url: string;
-        /**
-         * Such as a passcode or a dial-in number
-         */
-        details: string | null;
-      } | null;
-    } | null;
-    settings: {
-      /**
-       * `public`: members register themselves. `private`: by grant only
-       */
-      type: "public" | "private";
-      /**
-       * The most attendees the event takes; null means no limit
-       */
-      capacity: number | null;
-      /**
-       * When true, attendees get the recording after the end
-       */
-      replay: boolean;
-    };
-    /**
-     * Empty when the caller cannot open the event
-     */
-    files: Array<{
-      orgId: string;
-      id: string;
-      eventId: string;
-      assetId: string;
-      seq: number;
-      displayName: string | null;
-      createdAt: string;
-      updatedAt: string;
-      filename: string;
-      contentType: string;
-      size: number;
-      url: string;
-    }>;
-    attendeeCount: number;
-    /**
-     * Up to 10 attendees, for the avatars
-     */
-    attendees: Array<{
-      /**
-       * The person who attends.
-       */
-      orgUserId: string;
-      /**
-       * The display name the person set, else their first and last name, else `A member`. `A member` for an invited person.
-       */
-      name: string;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      avatarUrl: string | null;
-    }>;
-    /**
-     * Capacity less the attendees; null with no capacity
-     */
-    placesLeft: number | null;
-    viewer: {
-      /**
-       * The caller attends, directly or through a bundle
-       */
-      attending: boolean;
-      /**
-       * The caller may register now
-       */
-      canRegister: boolean;
-      /**
-       * The caller gets the location, files and recording
-       */
-      canOpen: boolean;
-      /**
-       * The caller holds a direct grant they may give up; false through a bundle only
-       */
-      canLeave: boolean;
-      /**
-       * The caller may add and remove attendees
-       */
-      canManageAttendees: boolean;
-      /**
-       * The caller may add attendees now: they manage attendees and the event is open
-       */
-      canAddAttendees: boolean;
-      canEdit: boolean;
-      canCancel: boolean;
-      canDelete: boolean;
-    };
-  };
-};
-
-export type GetMemberEventResponse = GetMemberEventResponses[keyof GetMemberEventResponses];
-
-export type GetEventCalendarData = {
-  body?: never;
-  path: {
-    eventId: string;
-  };
-  query?: never;
-  url: "/api/member/events/{eventId}/calendar";
-};
-
-export type GetEventCalendarErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  404: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type GetEventCalendarError = GetEventCalendarErrors[keyof GetEventCalendarErrors];
-
-export type GetEventCalendarResponses = {
-  /**
-   * `text/calendar`, one VEVENT
-   */
-  200: string;
-};
-
-export type GetEventCalendarResponse = GetEventCalendarResponses[keyof GetEventCalendarResponses];
-
 export type ListMemberNotificationsData = {
   body?: never;
   path?: never;
@@ -21782,12 +21802,33 @@ export type ListMemberDevicesResponses = {
    */
   200: Array<{
     id: string;
+    /**
+     * The push service the device registered with: `apns` for iOS, `fcm` for Android, `webpush` for a browser.
+     */
     provider: "apns" | "fcm" | "webpush";
+    /**
+     * The APNs device token, the FCM registration token, or the Web Push endpoint URL.
+     */
     token: string;
+    /**
+     * The Web Push subscription key of the browser. Null for `apns` and `fcm`.
+     */
     p256dh: string | null;
+    /**
+     * The Web Push authentication secret of the browser. Null for `apns` and `fcm`.
+     */
     auth: string | null;
+    /**
+     * The iOS bundle id or Android package name it registered with. Null when none was sent.
+     */
     appId: string | null;
+    /**
+     * The APNs environment of an `apns` device. Null for other providers and when not sent.
+     */
     environment: "production" | "sandbox";
+    /**
+     * When the device last registered. A device not seen for 30 days receives no push until it registers again.
+     */
     lastSeenAt: string;
   }>;
 };
@@ -21797,6 +21838,9 @@ export type ListMemberDevicesResponse =
 
 export type RegisterMemberDeviceData = {
   body: {
+    /**
+     * The push service: `apns` for iOS, `fcm` for Android, `webpush` for a browser.
+     */
     provider: "apns" | "fcm" | "webpush";
     /**
      * The APNs device token, the FCM registration token, or the Web Push endpoint URL
@@ -21806,7 +21850,13 @@ export type RegisterMemberDeviceData = {
      * The Web Push subscription keys; webpush only
      */
     keys?: {
+      /**
+       * The `p256dh` key of the push subscription.
+       */
       p256dh: string;
+      /**
+       * The `auth` secret of the push subscription.
+       */
       auth: string;
     };
     /**
@@ -21814,7 +21864,7 @@ export type RegisterMemberDeviceData = {
      */
     appId?: string;
     /**
-     * apns only
+     * The APNs environment the token belongs to; apns only
      */
     environment?: "production" | "sandbox";
   };
@@ -21889,12 +21939,34 @@ export type RegisterMemberDeviceResponses = {
    */
   200: {
     id: string;
+    /**
+     * The push service the device registered with: `apns` for iOS, `fcm` for Android, `webpush` for a browser.
+     */
     provider: "apns" | "fcm" | "webpush";
+    /**
+     * The APNs device token, the FCM registration token, or the Web Push endpoint URL.
+     */
     token: string;
+    /**
+     * The Web Push subscription key of the browser. Null for `apns` and `fcm`.
+     */
     p256dh: string | null;
+    /**
+     * The Web Push authentication secret of the browser. Null for `apns` and `fcm`.
+     */
     auth: string | null;
+    /**
+     * The iOS bundle id or Android package name it registered with. Null when none was sent.
+     */
     appId: string | null;
+    /**
+     * The APNs environment of an `apns` device. Null for other providers and when not sent.
+     */
     environment: "production" | "sandbox";
+    /**
+     * When the device last registered. A device not seen for 30 days receives no push until it registers again.
+     */
+    lastSeenAt: string;
   };
 };
 
@@ -21904,6 +21976,9 @@ export type RegisterMemberDeviceResponse =
 export type RemoveMemberDeviceData = {
   body?: never;
   path: {
+    /**
+     * The id of one of your devices.
+     */
     deviceId: string;
   };
   query?: never;
@@ -22010,6 +22085,9 @@ export type GetMemberPushConfigResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The `applicationServerKey` for `pushManager.subscribe`. Null when Web Push is not configured.
+     */
     vapidPublicKey: string | null;
   };
 };
@@ -22567,6 +22645,14 @@ export type ListModulesErrors = {
   /**
    * Default Response
    */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
   500: {
     error: string;
     message?: string;
@@ -22588,6 +22674,28 @@ export type ListModulesResponses = {
     seq: number;
     createdAt: string;
     updatedAt: string;
+    /**
+     * The activities of the module, in order. Empty for a module without any.
+     */
+    activities: Array<{
+      id: string;
+      /**
+       * The position of the activity in its module, from 0.
+       */
+      seq: number;
+      /**
+       * The title in the settings of the activity; null when it has none.
+       */
+      title: string | null;
+      /**
+       * The format of the content of the activity, as the editor that wrote it tagged it; null for an activity without content.
+       */
+      type: string | null;
+      /**
+       * False for a draft activity, which only a holder of `courses:read` is given.
+       */
+      published: boolean;
+    }>;
   }>;
 };
 
@@ -22660,6 +22768,28 @@ export type CreateModuleResponses = {
     seq: number;
     createdAt: string;
     updatedAt: string;
+    /**
+     * The activities of the module, in order. Empty for a module without any.
+     */
+    activities: Array<{
+      id: string;
+      /**
+       * The position of the activity in its module, from 0.
+       */
+      seq: number;
+      /**
+       * The title in the settings of the activity; null when it has none.
+       */
+      title: string | null;
+      /**
+       * The format of the content of the activity, as the editor that wrote it tagged it; null for an activity without content.
+       */
+      type: string | null;
+      /**
+       * False for a draft activity, which only a holder of `courses:read` is given.
+       */
+      published: boolean;
+    }>;
   }>;
 };
 
@@ -22709,6 +22839,14 @@ export type ListActivitiesErrors = {
   /**
    * Default Response
    */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
   500: {
     error: string;
     message?: string;
@@ -22731,9 +22869,36 @@ export type ListActivitiesResponses = {
     settings: JsonValue;
     createdAt: string;
     updatedAt: string;
-    assetUrls: {
-      [key: string]: string;
-    };
+    /**
+     * The library files the activity uses, in the order recorded when it was saved. Empty when it uses none.
+     */
+    files: Array<{
+      /**
+       * The library file.
+       */
+      assetId: string;
+      /**
+       * The position of the file among the files of the activity, from 0.
+       */
+      seq: number;
+      /**
+       * A signed link to the file. It expires; read the activity again.
+       */
+      url: string;
+      /**
+       * The name the file was uploaded with.
+       */
+      filename: string;
+      /**
+       * The media type stored with the file, such as `video/mp4`.
+       */
+      contentType: string;
+      /**
+       * In bytes.
+       */
+      size: number;
+      kind: "image" | "video" | "audio" | "document";
+    }>;
   }>;
 };
 
@@ -22814,161 +22979,40 @@ export type GetActivityResponses = {
     settings: JsonValue;
     createdAt: string;
     updatedAt: string;
-    assetUrls: {
-      [key: string]: string;
-    };
+    /**
+     * The library files the activity uses, in the order recorded when it was saved. Empty when it uses none.
+     */
+    files: Array<{
+      /**
+       * The library file.
+       */
+      assetId: string;
+      /**
+       * The position of the file among the files of the activity, from 0.
+       */
+      seq: number;
+      /**
+       * A signed link to the file. It expires; read the activity again.
+       */
+      url: string;
+      /**
+       * The name the file was uploaded with.
+       */
+      filename: string;
+      /**
+       * The media type stored with the file, such as `video/mp4`.
+       */
+      contentType: string;
+      /**
+       * In bytes.
+       */
+      size: number;
+      kind: "image" | "video" | "audio" | "document";
+    }>;
   };
 };
 
 export type GetActivityResponse = GetActivityResponses[keyof GetActivityResponses];
-
-export type ListActivityOutlineData = {
-  body?: never;
-  path: {
-    courseId: string;
-  };
-  query: {
-    /**
-     * Comma-separated top-level settings keys to keep, at most 20, e.g. `title,published`
-     */
-    keys: string;
-  };
-  url: "/api/courses/{courseId}/activity-outline";
-};
-
-export type ListActivityOutlineErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListActivityOutlineError = ListActivityOutlineErrors[keyof ListActivityOutlineErrors];
-
-export type ListActivityOutlineResponses = {
-  /**
-   * Default Response
-   */
-  200: Array<{
-    orgId: string;
-    id: string;
-    moduleId: string;
-    courseId: string;
-    seq: number;
-    settings: JsonValue;
-    createdAt: string;
-    updatedAt: string;
-  }>;
-};
-
-export type ListActivityOutlineResponse =
-  ListActivityOutlineResponses[keyof ListActivityOutlineResponses];
-
-export type ListActivityAssetsData = {
-  body?: never;
-  path: {
-    courseId: string;
-  };
-  query?: never;
-  url: "/api/courses/{courseId}/activity-assets";
-};
-
-export type ListActivityAssetsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
-  /**
-   * Default Response
-   */
-  401: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  403: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-  /**
-   * Default Response
-   */
-  500: {
-    error: string;
-    message?: string;
-    requestId?: string;
-  };
-};
-
-export type ListActivityAssetsError = ListActivityAssetsErrors[keyof ListActivityAssetsErrors];
-
-export type ListActivityAssetsResponses = {
-  /**
-   * Default Response
-   */
-  200: Array<{
-    orgId: string;
-    id: string;
-    activityId: string;
-    assetId: string;
-    seq: number;
-    createdAt: string;
-    updatedAt: string;
-  }>;
-};
-
-export type ListActivityAssetsResponse =
-  ListActivityAssetsResponses[keyof ListActivityAssetsResponses];
 
 export type ReorderModulesData = {
   body: {
@@ -23019,6 +23063,14 @@ export type ReorderModulesErrors = {
   /**
    * Default Response
    */
+  404: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
+  /**
+   * Default Response
+   */
   500: {
     error: string;
     message?: string;
@@ -23040,6 +23092,28 @@ export type ReorderModulesResponses = {
     seq: number;
     createdAt: string;
     updatedAt: string;
+    /**
+     * The activities of the module, in order. Empty for a module without any.
+     */
+    activities: Array<{
+      id: string;
+      /**
+       * The position of the activity in its module, from 0.
+       */
+      seq: number;
+      /**
+       * The title in the settings of the activity; null when it has none.
+       */
+      title: string | null;
+      /**
+       * The format of the content of the activity, as the editor that wrote it tagged it; null for an activity without content.
+       */
+      type: string | null;
+      /**
+       * False for a draft activity, which only a holder of `courses:read` is given.
+       */
+      published: boolean;
+    }>;
   }>;
 };
 
@@ -23119,6 +23193,28 @@ export type DeleteModuleResponses = {
     seq: number;
     createdAt: string;
     updatedAt: string;
+    /**
+     * The activities of the module, in order. Empty for a module without any.
+     */
+    activities: Array<{
+      id: string;
+      /**
+       * The position of the activity in its module, from 0.
+       */
+      seq: number;
+      /**
+       * The title in the settings of the activity; null when it has none.
+       */
+      title: string | null;
+      /**
+       * The format of the content of the activity, as the editor that wrote it tagged it; null for an activity without content.
+       */
+      type: string | null;
+      /**
+       * False for a draft activity, which only a holder of `courses:read` is given.
+       */
+      published: boolean;
+    }>;
   }>;
 };
 
@@ -23200,6 +23296,28 @@ export type UpdateModuleResponses = {
     seq: number;
     createdAt: string;
     updatedAt: string;
+    /**
+     * The activities of the module, in order. Empty for a module without any.
+     */
+    activities: Array<{
+      id: string;
+      /**
+       * The position of the activity in its module, from 0.
+       */
+      seq: number;
+      /**
+       * The title in the settings of the activity; null when it has none.
+       */
+      title: string | null;
+      /**
+       * The format of the content of the activity, as the editor that wrote it tagged it; null for an activity without content.
+       */
+      type: string | null;
+      /**
+       * False for a draft activity, which only a holder of `courses:read` is given.
+       */
+      published: boolean;
+    }>;
   }>;
 };
 
@@ -23292,6 +23410,28 @@ export type ReorderActivitiesResponses = {
     seq: number;
     createdAt: string;
     updatedAt: string;
+    /**
+     * The activities of the module, in order. Empty for a module without any.
+     */
+    activities: Array<{
+      id: string;
+      /**
+       * The position of the activity in its module, from 0.
+       */
+      seq: number;
+      /**
+       * The title in the settings of the activity; null when it has none.
+       */
+      title: string | null;
+      /**
+       * The format of the content of the activity, as the editor that wrote it tagged it; null for an activity without content.
+       */
+      type: string | null;
+      /**
+       * False for a draft activity, which only a holder of `courses:read` is given.
+       */
+      published: boolean;
+    }>;
   }>;
 };
 
@@ -23300,7 +23440,13 @@ export type ReorderActivitiesResponse =
 
 export type CreateActivityData = {
   body: {
+    /**
+     * The whole settings of the activity: free-form JSON holding its title, content, completion rule and `published` (false makes it a draft). Replaces what is stored; leaving it out stores null.
+     */
     settings?: JsonValueInput;
+    /**
+     * The ready library files the activity uses, in order. Replaces the recorded files; leaving it out on an update keeps them.
+     */
     assetIds?: Array<string>;
   };
   path: {
@@ -23383,6 +23529,28 @@ export type CreateActivityResponses = {
     seq: number;
     createdAt: string;
     updatedAt: string;
+    /**
+     * The activities of the module, in order. Empty for a module without any.
+     */
+    activities: Array<{
+      id: string;
+      /**
+       * The position of the activity in its module, from 0.
+       */
+      seq: number;
+      /**
+       * The title in the settings of the activity; null when it has none.
+       */
+      title: string | null;
+      /**
+       * The format of the content of the activity, as the editor that wrote it tagged it; null for an activity without content.
+       */
+      type: string | null;
+      /**
+       * False for a draft activity, which only a holder of `courses:read` is given.
+       */
+      published: boolean;
+    }>;
   }>;
 };
 
@@ -23463,6 +23631,28 @@ export type DeleteActivityResponses = {
     seq: number;
     createdAt: string;
     updatedAt: string;
+    /**
+     * The activities of the module, in order. Empty for a module without any.
+     */
+    activities: Array<{
+      id: string;
+      /**
+       * The position of the activity in its module, from 0.
+       */
+      seq: number;
+      /**
+       * The title in the settings of the activity; null when it has none.
+       */
+      title: string | null;
+      /**
+       * The format of the content of the activity, as the editor that wrote it tagged it; null for an activity without content.
+       */
+      type: string | null;
+      /**
+       * False for a draft activity, which only a holder of `courses:read` is given.
+       */
+      published: boolean;
+    }>;
   }>;
 };
 
@@ -23470,7 +23660,13 @@ export type DeleteActivityResponse = DeleteActivityResponses[keyof DeleteActivit
 
 export type UpdateActivityData = {
   body: {
+    /**
+     * The whole settings of the activity: free-form JSON holding its title, content, completion rule and `published` (false makes it a draft). Replaces what is stored; leaving it out stores null.
+     */
     settings?: JsonValueInput;
+    /**
+     * The ready library files the activity uses, in order. Replaces the recorded files; leaving it out on an update keeps them.
+     */
     assetIds?: Array<string>;
   };
   path: {
@@ -23554,6 +23750,28 @@ export type UpdateActivityResponses = {
     seq: number;
     createdAt: string;
     updatedAt: string;
+    /**
+     * The activities of the module, in order. Empty for a module without any.
+     */
+    activities: Array<{
+      id: string;
+      /**
+       * The position of the activity in its module, from 0.
+       */
+      seq: number;
+      /**
+       * The title in the settings of the activity; null when it has none.
+       */
+      title: string | null;
+      /**
+       * The format of the content of the activity, as the editor that wrote it tagged it; null for an activity without content.
+       */
+      type: string | null;
+      /**
+       * False for a draft activity, which only a holder of `courses:read` is given.
+       */
+      published: boolean;
+    }>;
   }>;
 };
 
@@ -24094,28 +24312,11 @@ export type RevokeEntitlementResponse =
 export type ListAutomationsData = {
   body?: never;
   path?: never;
-  query?: {
-    kind?: "workflow" | "webhook";
-  };
+  query?: never;
   url: "/api/automations";
 };
 
 export type ListAutomationsErrors = {
-  /**
-   * Default Response
-   */
-  400: {
-    error: string;
-    message?: string;
-    requestId?: string;
-    issues?: Array<{
-      /**
-       * Where in the request, such as `body.topics[1].name`
-       */
-      path: string;
-      message: string;
-    }>;
-  };
   /**
    * Default Response
    */
@@ -24149,19 +24350,42 @@ export type ListAutomationsResponses = {
    * Default Response
    */
   200: Array<{
+    /**
+     * The organization the workflow belongs to.
+     */
     orgId: string;
     id: string;
     name: string;
-    kind: "workflow" | "webhook";
+    /**
+     * Null when none was given.
+     */
     description: string | null;
+    /**
+     * What starts the workflow: event types such as `entitlement.created`, and schedules written as `schedule:` followed by a cron expression.
+     */
     triggers: Array<string>;
+    /**
+     * The steps of the workflow, run in this order.
+     */
     actions: Array<{
+      /**
+       * The action type: a built-in one such as `sendEmail`, or `<integrationId>.<actionId>` for an action of an integration.
+       */
       type: string;
+      /**
+       * Free-form JSON: the settings of this step, in the shape the input schema of its action type declares.
+       */
       input: {
         [key: string]: JsonValue;
       };
     }>;
+    /**
+     * A disabled workflow starts no runs.
+     */
     enabled: boolean;
+    /**
+     * Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null runs it for every event of its triggers.
+     */
     filter: {
       [key: string]: JsonValue;
     } | null;
@@ -24176,13 +24400,22 @@ export type CreateAutomationData = {
   body: {
     name: string;
     description?: string;
+    /**
+     * What starts the workflow: event types the system emits, and schedules written as `schedule:` followed by a cron expression. Duplicates are dropped.
+     */
     triggers: Array<string>;
+    /**
+     * The steps, run in this order. Each names an action type and gives its `input`, free-form JSON in the shape the input schema of that action type declares.
+     */
     actions: Array<{
       type: string;
       input: {
         [key: string]: JsonValueInput;
       };
     }>;
+    /**
+     * Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null or absent runs it for every event of its triggers.
+     */
     filter?: {
       [key: string]: JsonValueInput;
     } | null;
@@ -24241,19 +24474,42 @@ export type CreateAutomationResponses = {
    * Default Response
    */
   201: {
+    /**
+     * The organization the workflow belongs to.
+     */
     orgId: string;
     id: string;
     name: string;
-    kind: "workflow" | "webhook";
+    /**
+     * Null when none was given.
+     */
     description: string | null;
+    /**
+     * What starts the workflow: event types such as `entitlement.created`, and schedules written as `schedule:` followed by a cron expression.
+     */
     triggers: Array<string>;
+    /**
+     * The steps of the workflow, run in this order.
+     */
     actions: Array<{
+      /**
+       * The action type: a built-in one such as `sendEmail`, or `<integrationId>.<actionId>` for an action of an integration.
+       */
       type: string;
+      /**
+       * Free-form JSON: the settings of this step, in the shape the input schema of its action type declares.
+       */
       input: {
         [key: string]: JsonValue;
       };
     }>;
+    /**
+     * A disabled workflow starts no runs.
+     */
     enabled: boolean;
+    /**
+     * Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null runs it for every event of its triggers.
+     */
     filter: {
       [key: string]: JsonValue;
     } | null;
@@ -24375,6 +24631,9 @@ export type ListAutomationTriggersResponse =
 export type DeleteAutomationData = {
   body?: never;
   path: {
+    /**
+     * The id of the workflow or webhook.
+     */
     id: string;
   };
   query?: never;
@@ -24451,6 +24710,9 @@ export type DeleteAutomationResponses = {
 export type GetAutomationData = {
   body?: never;
   path: {
+    /**
+     * The id of the workflow or webhook.
+     */
     id: string;
   };
   query?: never;
@@ -24514,19 +24776,42 @@ export type GetAutomationResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The organization the workflow belongs to.
+     */
     orgId: string;
     id: string;
     name: string;
-    kind: "workflow" | "webhook";
+    /**
+     * Null when none was given.
+     */
     description: string | null;
+    /**
+     * What starts the workflow: event types such as `entitlement.created`, and schedules written as `schedule:` followed by a cron expression.
+     */
     triggers: Array<string>;
+    /**
+     * The steps of the workflow, run in this order.
+     */
     actions: Array<{
+      /**
+       * The action type: a built-in one such as `sendEmail`, or `<integrationId>.<actionId>` for an action of an integration.
+       */
       type: string;
+      /**
+       * Free-form JSON: the settings of this step, in the shape the input schema of its action type declares.
+       */
       input: {
         [key: string]: JsonValue;
       };
     }>;
+    /**
+     * A disabled workflow starts no runs.
+     */
     enabled: boolean;
+    /**
+     * Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null runs it for every event of its triggers.
+     */
     filter: {
       [key: string]: JsonValue;
     } | null;
@@ -24541,19 +24826,34 @@ export type UpdateAutomationData = {
   body: {
     name?: string;
     description?: string;
+    /**
+     * What starts the workflow: event types the system emits, and schedules written as `schedule:` followed by a cron expression. Duplicates are dropped.
+     */
     triggers?: Array<string>;
+    /**
+     * The steps, run in this order. Each names an action type and gives its `input`, free-form JSON in the shape the input schema of that action type declares.
+     */
     actions?: Array<{
       type: string;
       input: {
         [key: string]: JsonValueInput;
       };
     }>;
+    /**
+     * Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null or absent runs it for every event of its triggers.
+     */
     filter?: {
       [key: string]: JsonValueInput;
     } | null;
+    /**
+     * A disabled workflow starts no runs.
+     */
     enabled?: boolean;
   };
   path: {
+    /**
+     * The id of the workflow or webhook.
+     */
     id: string;
   };
   query?: never;
@@ -24625,19 +24925,42 @@ export type UpdateAutomationResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The organization the workflow belongs to.
+     */
     orgId: string;
     id: string;
     name: string;
-    kind: "workflow" | "webhook";
+    /**
+     * Null when none was given.
+     */
     description: string | null;
+    /**
+     * What starts the workflow: event types such as `entitlement.created`, and schedules written as `schedule:` followed by a cron expression.
+     */
     triggers: Array<string>;
+    /**
+     * The steps of the workflow, run in this order.
+     */
     actions: Array<{
+      /**
+       * The action type: a built-in one such as `sendEmail`, or `<integrationId>.<actionId>` for an action of an integration.
+       */
       type: string;
+      /**
+       * Free-form JSON: the settings of this step, in the shape the input schema of its action type declares.
+       */
       input: {
         [key: string]: JsonValue;
       };
     }>;
+    /**
+     * A disabled workflow starts no runs.
+     */
     enabled: boolean;
+    /**
+     * Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null runs it for every event of its triggers.
+     */
     filter: {
       [key: string]: JsonValue;
     } | null;
@@ -24651,14 +24974,22 @@ export type UpdateAutomationResponse = UpdateAutomationResponses[keyof UpdateAut
 export type ListAutomationRunsData = {
   body?: never;
   path: {
+    /**
+     * The id of the workflow or webhook.
+     */
     id: string;
   };
   query?: {
     page?: number;
     pageSize?: number;
-    search?: string;
-    sort?: string;
+    /**
+     * Keeps runs with this status: `running`, `completed` or `failed`.
+     */
     status?: "running" | "completed" | "failed";
+    /**
+     * Sort key, with `-` in front for descending; `-startedAt` when absent. `startedAt`: when the run started. `finishedAt`: when it finished, running runs last. `status`: the status in alphabetical order, latest start first within one status.
+     */
+    sort?: "startedAt" | "-startedAt" | "finishedAt" | "-finishedAt" | "status" | "-status";
   };
   url: "/api/automations/{id}/runs";
 };
@@ -24713,31 +25044,76 @@ export type ListAutomationRunsResponses = {
    */
   200: {
     rows: Array<{
+      /**
+       * The organization the run belongs to.
+       */
       orgId: string;
       id: string;
+      /**
+       * The workflow or webhook that ran. Its runs stay after it is deleted.
+       */
       automationId: string;
+      /**
+       * The event type that started the run.
+       */
       trigger: string;
+      /**
+       * The id of the event that started the run.
+       */
       eventId: string;
+      /**
+       * The event that started the run, as a webhook delivery of it carries it. Its `data` is free-form JSON: the public fields of that event type, or null when the type has none or the stored event does not fit them.
+       */
       event: {
+        /**
+         * The event type, such as `entitlement.created`.
+         */
         type: string;
+        /**
+         * The version of the event type.
+         */
         version: number;
+        /**
+         * The event id. A webhook delivery carries it as `webhook-id`.
+         */
         id: string;
         orgId: string;
+        /**
+         * When the event happened.
+         */
         occurredAt: string;
         data: JsonValue;
-        metadata?: {
-          [key: string]: JsonValue;
-        };
       };
+      /**
+       * `running` until every action finished; `completed` when all of them succeeded, `failed` otherwise.
+       */
       status: "running" | "completed" | "failed";
+      /**
+       * One result per action that ran, in order. Empty while the run is running.
+       */
       actionResults: Array<{
+        /**
+         * The position of the action in the workflow, from 0.
+         */
         index: number;
+        /**
+         * The action type that ran.
+         */
         type: string;
         status: "completed" | "failed";
+        /**
+         * Why the action failed, or which recipients a completed action could not deliver to. Absent when nothing went wrong.
+         */
         error?: string;
+        /**
+         * The org user ids the action delivered to. Absent when it had no recipients.
+         */
         recipients?: Array<string>;
       }>;
       startedAt: string;
+      /**
+       * Null while the run is running.
+       */
       finishedAt: string | null;
       createdAt: string;
       updatedAt: string;
@@ -24754,7 +25130,13 @@ export type ListAutomationRunsResponse =
 export type RerunAutomationRunData = {
   body?: never;
   path: {
+    /**
+     * The id of the workflow or webhook the run belongs to.
+     */
     id: string;
+    /**
+     * The id of the run.
+     */
     runId: string;
   };
   query?: never;
@@ -24826,31 +25208,76 @@ export type RerunAutomationRunResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The organization the run belongs to.
+     */
     orgId: string;
     id: string;
+    /**
+     * The workflow or webhook that ran. Its runs stay after it is deleted.
+     */
     automationId: string;
+    /**
+     * The event type that started the run.
+     */
     trigger: string;
+    /**
+     * The id of the event that started the run.
+     */
     eventId: string;
+    /**
+     * The event that started the run, as a webhook delivery of it carries it. Its `data` is free-form JSON: the public fields of that event type, or null when the type has none or the stored event does not fit them.
+     */
     event: {
+      /**
+       * The event type, such as `entitlement.created`.
+       */
       type: string;
+      /**
+       * The version of the event type.
+       */
       version: number;
+      /**
+       * The event id. A webhook delivery carries it as `webhook-id`.
+       */
       id: string;
       orgId: string;
+      /**
+       * When the event happened.
+       */
       occurredAt: string;
       data: JsonValue;
-      metadata?: {
-        [key: string]: JsonValue;
-      };
     };
+    /**
+     * `running` until every action finished; `completed` when all of them succeeded, `failed` otherwise.
+     */
     status: "running" | "completed" | "failed";
+    /**
+     * One result per action that ran, in order. Empty while the run is running.
+     */
     actionResults: Array<{
+      /**
+       * The position of the action in the workflow, from 0.
+       */
       index: number;
+      /**
+       * The action type that ran.
+       */
       type: string;
       status: "completed" | "failed";
+      /**
+       * Why the action failed, or which recipients a completed action could not deliver to. Absent when nothing went wrong.
+       */
       error?: string;
+      /**
+       * The org user ids the action delivered to. Absent when it had no recipients.
+       */
       recipients?: Array<string>;
     }>;
     startedAt: string;
+    /**
+     * Null while the run is running.
+     */
     finishedAt: string | null;
     createdAt: string;
     updatedAt: string;
@@ -24901,11 +25328,29 @@ export type ListWebhooksResponses = {
    * Default Response
    */
   200: Array<{
+    /**
+     * The organization the webhook belongs to.
+     */
     orgId: string;
+    /**
+     * The webhook id. Its deliveries are the automation runs of this id.
+     */
     id: string;
+    /**
+     * The address each subscribed event is POSTed to.
+     */
     url: string;
+    /**
+     * The event types delivered to `url`, such as `entitlement.created`.
+     */
     events: Array<string>;
+    /**
+     * Null when none was given.
+     */
     description: string | null;
+    /**
+     * A disabled webhook receives no deliveries.
+     */
     enabled: boolean;
     createdAt: string;
     updatedAt: string;
@@ -24916,7 +25361,13 @@ export type ListWebhooksResponse = ListWebhooksResponses[keyof ListWebhooksRespo
 
 export type CreateWebhookData = {
   body: {
+    /**
+     * The http or https address each subscribed event is POSTed to. It must be a public address.
+     */
     url: string;
+    /**
+     * The event types to deliver, from the trigger list. Duplicates are dropped.
+     */
     events: Array<string>;
     description?: string;
   };
@@ -24974,14 +25425,35 @@ export type CreateWebhookResponses = {
    * Default Response
    */
   201: {
+    /**
+     * The organization the webhook belongs to.
+     */
     orgId: string;
+    /**
+     * The webhook id. Its deliveries are the automation runs of this id.
+     */
     id: string;
+    /**
+     * The address each subscribed event is POSTed to.
+     */
     url: string;
+    /**
+     * The event types delivered to `url`, such as `entitlement.created`.
+     */
     events: Array<string>;
+    /**
+     * Null when none was given.
+     */
     description: string | null;
+    /**
+     * A disabled webhook receives no deliveries.
+     */
     enabled: boolean;
     createdAt: string;
     updatedAt: string;
+    /**
+     * The signing secret, `whsec_` followed by the base64 key that signs each delivery.
+     */
     secret: string;
   };
 };
@@ -24991,6 +25463,9 @@ export type CreateWebhookResponse = CreateWebhookResponses[keyof CreateWebhookRe
 export type DeleteWebhookData = {
   body?: never;
   path: {
+    /**
+     * The id of the workflow or webhook.
+     */
     id: string;
   };
   query?: never;
@@ -25059,6 +25534,9 @@ export type DeleteWebhookResponses = {
 export type GetWebhookData = {
   body?: never;
   path: {
+    /**
+     * The id of the workflow or webhook.
+     */
     id: string;
   };
   query?: never;
@@ -25122,11 +25600,29 @@ export type GetWebhookResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The organization the webhook belongs to.
+     */
     orgId: string;
+    /**
+     * The webhook id. Its deliveries are the automation runs of this id.
+     */
     id: string;
+    /**
+     * The address each subscribed event is POSTed to.
+     */
     url: string;
+    /**
+     * The event types delivered to `url`, such as `entitlement.created`.
+     */
     events: Array<string>;
+    /**
+     * Null when none was given.
+     */
     description: string | null;
+    /**
+     * A disabled webhook receives no deliveries.
+     */
     enabled: boolean;
     createdAt: string;
     updatedAt: string;
@@ -25137,12 +25633,24 @@ export type GetWebhookResponse = GetWebhookResponses[keyof GetWebhookResponses];
 
 export type UpdateWebhookData = {
   body: {
+    /**
+     * The http or https address each subscribed event is POSTed to. It must be a public address.
+     */
     url?: string;
+    /**
+     * The event types to deliver, from the trigger list. Duplicates are dropped.
+     */
     events?: Array<string>;
     description?: string;
+    /**
+     * A disabled webhook receives no deliveries.
+     */
     enabled?: boolean;
   };
   path: {
+    /**
+     * The id of the workflow or webhook.
+     */
     id: string;
   };
   query?: never;
@@ -25206,11 +25714,29 @@ export type UpdateWebhookResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The organization the webhook belongs to.
+     */
     orgId: string;
+    /**
+     * The webhook id. Its deliveries are the automation runs of this id.
+     */
     id: string;
+    /**
+     * The address each subscribed event is POSTed to.
+     */
     url: string;
+    /**
+     * The event types delivered to `url`, such as `entitlement.created`.
+     */
     events: Array<string>;
+    /**
+     * Null when none was given.
+     */
     description: string | null;
+    /**
+     * A disabled webhook receives no deliveries.
+     */
     enabled: boolean;
     createdAt: string;
     updatedAt: string;
@@ -25222,6 +25748,9 @@ export type UpdateWebhookResponse = UpdateWebhookResponses[keyof UpdateWebhookRe
 export type GetWebhookSecretData = {
   body?: never;
   path: {
+    /**
+     * The id of the workflow or webhook.
+     */
     id: string;
   };
   query?: never;
@@ -25285,6 +25814,9 @@ export type GetWebhookSecretResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The signing secret, `whsec_` followed by the base64 key that signs each delivery.
+     */
     secret: string;
   };
 };
@@ -25294,6 +25826,9 @@ export type GetWebhookSecretResponse = GetWebhookSecretResponses[keyof GetWebhoo
 export type RotateWebhookSecretData = {
   body?: never;
   path: {
+    /**
+     * The id of the workflow or webhook.
+     */
     id: string;
   };
   query?: never;
@@ -25357,6 +25892,9 @@ export type RotateWebhookSecretResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The signing secret, `whsec_` followed by the base64 key that signs each delivery.
+     */
     secret: string;
   };
 };
@@ -25841,13 +26379,20 @@ export type GetPersonProgressResponse =
 
 export type RequestUploadData = {
   body: {
+    /**
+     * The name of the file. A download of it is saved under this name.
+     */
     filename: string;
     /**
-     * The media class is derived from this.
+     * The MIME type of the file. The media class is derived from it. For a member upload any type is accepted, only `image/png`, `image/jpeg`, `image/gif`, `image/webp` and `image/avif` count as images, and the stored type and size are checked when the upload is confirmed.
      */
     contentType: string;
     /**
-     * The course, download or community the file is for.
+     * `library` registers a file of the organization's media. `member` registers a file of the caller's own: a profile photo, a post cover, a file shown in their post, a message attachment. `library` when absent.
+     */
+    source?: "library" | "member";
+    /**
+     * The course, download, community or event a library file is for; the asset records it. Not allowed with `source: member`.
      */
     contentId?: string;
   };
@@ -25913,37 +26458,73 @@ export type RequestUploadResponses = {
    * Default Response
    */
   201: {
+    /**
+     * The registered file, `pending` until it is confirmed.
+     */
     asset: {
+      /**
+       * The organization the file belongs to.
+       */
       orgId: string;
       id: string;
       /**
-       * The media class, derived by the server from the content type.
+       * The media class, derived by the server from the content type. A member upload is an `image` only when it is PNG, JPEG, GIF, WebP or AVIF.
        */
       kind: "image" | "video" | "audio" | "document";
       /**
-       * Where the file came from: `library` is the org's media, `member` is a person's own upload.
+       * Where the file came from: `library` is the organization's media, `member` is a person's own upload.
        */
       source: "library" | "member";
-      filename: string;
-      contentType: string;
-      size: number;
-      status: "pending" | "ready";
-      uploadedBy: string;
-      contentId: string | null;
-      createdAt: string;
-      updatedAt: string;
       /**
-       * A short-lived signed URL that shows a ready library file. `null` while pending and for a member upload, which is served with what it is attached to.
+       * The name the file was uploaded under.
+       */
+      filename: string;
+      /**
+       * The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed.
+       */
+      contentType: string;
+      /**
+       * The stored size in bytes. 0 while pending.
+       */
+      size: number;
+      /**
+       * `pending` from registering the upload until it is confirmed, `ready` afterwards.
+       */
+      status: "pending" | "ready";
+      /**
+       * The org user id of the person who registered the upload.
+       */
+      uploadedBy: string;
+      /**
+       * The course, download, community or event the file was uploaded for. Null for a library file uploaded for none and for every member upload.
+       */
+      contentId: string | null;
+      /**
+       * A short-lived signed URL that shows the file: of a ready library file, and of a ready member upload when its uploader reads it. Null while pending, and for a member upload read by anyone else, which is served with what it is attached to.
        */
       url: string | null;
       /**
-       * The same file as a download saved under its filename. `null` when `url` is.
+       * A short-lived signed URL that downloads a ready library file under its filename. Null while pending and for every member upload.
        */
       downloadUrl: string | null;
+      createdAt: string;
+      updatedAt: string;
     };
+    /**
+     * The presigned storage URL to send the bytes of the file to.
+     */
     uploadUrl: string;
+    /**
+     * The HTTP method to send them with.
+     */
     method: "PUT";
+    /**
+     * How long `uploadUrl` accepts the upload, in seconds from now.
+     */
     expiresInSeconds: number;
+    /**
+     * Headers to send with the upload, exactly as given.
+     */
     headers: {
       [key: string]: string;
     };
@@ -25955,6 +26536,9 @@ export type RequestUploadResponse = RequestUploadResponses[keyof RequestUploadRe
 export type ConfirmAssetData = {
   body?: never;
   path: {
+    /**
+     * The asset id.
+     */
     id: string;
   };
   query?: never;
@@ -26018,32 +26602,53 @@ export type ConfirmAssetResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The organization the file belongs to.
+     */
     orgId: string;
     id: string;
     /**
-     * The media class, derived by the server from the content type.
+     * The media class, derived by the server from the content type. A member upload is an `image` only when it is PNG, JPEG, GIF, WebP or AVIF.
      */
     kind: "image" | "video" | "audio" | "document";
     /**
-     * Where the file came from: `library` is the org's media, `member` is a person's own upload.
+     * Where the file came from: `library` is the organization's media, `member` is a person's own upload.
      */
     source: "library" | "member";
-    filename: string;
-    contentType: string;
-    size: number;
-    status: "pending" | "ready";
-    uploadedBy: string;
-    contentId: string | null;
-    createdAt: string;
-    updatedAt: string;
     /**
-     * A short-lived signed URL that shows a ready library file. `null` while pending and for a member upload, which is served with what it is attached to.
+     * The name the file was uploaded under.
+     */
+    filename: string;
+    /**
+     * The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed.
+     */
+    contentType: string;
+    /**
+     * The stored size in bytes. 0 while pending.
+     */
+    size: number;
+    /**
+     * `pending` from registering the upload until it is confirmed, `ready` afterwards.
+     */
+    status: "pending" | "ready";
+    /**
+     * The org user id of the person who registered the upload.
+     */
+    uploadedBy: string;
+    /**
+     * The course, download, community or event the file was uploaded for. Null for a library file uploaded for none and for every member upload.
+     */
+    contentId: string | null;
+    /**
+     * A short-lived signed URL that shows the file: of a ready library file, and of a ready member upload when its uploader reads it. Null while pending, and for a member upload read by anyone else, which is served with what it is attached to.
      */
     url: string | null;
     /**
-     * The same file as a download saved under its filename. `null` when `url` is.
+     * A short-lived signed URL that downloads a ready library file under its filename. Null while pending and for every member upload.
      */
     downloadUrl: string | null;
+    createdAt: string;
+    updatedAt: string;
   };
 };
 
@@ -26055,18 +26660,24 @@ export type ListAssetsData = {
   query?: {
     page?: number;
     pageSize?: number;
-    search?: string;
-    sort?: string;
     /**
-     * The media class, derived by the server from the content type.
+     * Keeps files whose filename contains this text, ignoring case.
+     */
+    search?: string;
+    /**
+     * Sort key, with `-` in front for descending; `-createdAt` when absent. `filename`: the filename, ignoring case. `size`: the stored size in bytes. `createdAt`: when the upload was registered.
+     */
+    sort?: "filename" | "-filename" | "size" | "-size" | "createdAt" | "-createdAt";
+    /**
+     * Keeps files of this media class: `image`, `video`, `audio` or `document`.
      */
     kind?: "image" | "video" | "audio" | "document";
     /**
-     * Defaults to `library`.
+     * `library` lists the organization's media, `member` lists people's own uploads. `library` when absent.
      */
     source?: "library" | "member";
     /**
-     * Only the files uploaded for this content item.
+     * The id of a course, download, community or event. Keeps the files uploaded for that item.
      */
     contentId?: string;
   };
@@ -26123,32 +26734,53 @@ export type ListAssetsResponses = {
    */
   200: {
     rows: Array<{
+      /**
+       * The organization the file belongs to.
+       */
       orgId: string;
       id: string;
       /**
-       * The media class, derived by the server from the content type.
+       * The media class, derived by the server from the content type. A member upload is an `image` only when it is PNG, JPEG, GIF, WebP or AVIF.
        */
       kind: "image" | "video" | "audio" | "document";
       /**
-       * Where the file came from: `library` is the org's media, `member` is a person's own upload.
+       * Where the file came from: `library` is the organization's media, `member` is a person's own upload.
        */
       source: "library" | "member";
-      filename: string;
-      contentType: string;
-      size: number;
-      status: "pending" | "ready";
-      uploadedBy: string;
-      contentId: string | null;
-      createdAt: string;
-      updatedAt: string;
       /**
-       * A short-lived signed URL that shows a ready library file. `null` while pending and for a member upload, which is served with what it is attached to.
+       * The name the file was uploaded under.
+       */
+      filename: string;
+      /**
+       * The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed.
+       */
+      contentType: string;
+      /**
+       * The stored size in bytes. 0 while pending.
+       */
+      size: number;
+      /**
+       * `pending` from registering the upload until it is confirmed, `ready` afterwards.
+       */
+      status: "pending" | "ready";
+      /**
+       * The org user id of the person who registered the upload.
+       */
+      uploadedBy: string;
+      /**
+       * The course, download, community or event the file was uploaded for. Null for a library file uploaded for none and for every member upload.
+       */
+      contentId: string | null;
+      /**
+       * A short-lived signed URL that shows the file: of a ready library file, and of a ready member upload when its uploader reads it. Null while pending, and for a member upload read by anyone else, which is served with what it is attached to.
        */
       url: string | null;
       /**
-       * The same file as a download saved under its filename. `null` when `url` is.
+       * A short-lived signed URL that downloads a ready library file under its filename. Null while pending and for every member upload.
        */
       downloadUrl: string | null;
+      createdAt: string;
+      updatedAt: string;
     }>;
     total: number;
     page: number;
@@ -26161,6 +26793,9 @@ export type ListAssetsResponse = ListAssetsResponses[keyof ListAssetsResponses];
 export type DeleteAssetData = {
   body?: never;
   path: {
+    /**
+     * The asset id.
+     */
     id: string;
   };
   query?: never;
@@ -26237,6 +26872,9 @@ export type DeleteAssetResponses = {
 export type GetAssetData = {
   body?: never;
   path: {
+    /**
+     * The asset id.
+     */
     id: string;
   };
   query?: never;
@@ -26300,32 +26938,53 @@ export type GetAssetResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The organization the file belongs to.
+     */
     orgId: string;
     id: string;
     /**
-     * The media class, derived by the server from the content type.
+     * The media class, derived by the server from the content type. A member upload is an `image` only when it is PNG, JPEG, GIF, WebP or AVIF.
      */
     kind: "image" | "video" | "audio" | "document";
     /**
-     * Where the file came from: `library` is the org's media, `member` is a person's own upload.
+     * Where the file came from: `library` is the organization's media, `member` is a person's own upload.
      */
     source: "library" | "member";
-    filename: string;
-    contentType: string;
-    size: number;
-    status: "pending" | "ready";
-    uploadedBy: string;
-    contentId: string | null;
-    createdAt: string;
-    updatedAt: string;
     /**
-     * A short-lived signed URL that shows a ready library file. `null` while pending and for a member upload, which is served with what it is attached to.
+     * The name the file was uploaded under.
+     */
+    filename: string;
+    /**
+     * The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed.
+     */
+    contentType: string;
+    /**
+     * The stored size in bytes. 0 while pending.
+     */
+    size: number;
+    /**
+     * `pending` from registering the upload until it is confirmed, `ready` afterwards.
+     */
+    status: "pending" | "ready";
+    /**
+     * The org user id of the person who registered the upload.
+     */
+    uploadedBy: string;
+    /**
+     * The course, download, community or event the file was uploaded for. Null for a library file uploaded for none and for every member upload.
+     */
+    contentId: string | null;
+    /**
+     * A short-lived signed URL that shows the file: of a ready library file, and of a ready member upload when its uploader reads it. Null while pending, and for a member upload read by anyone else, which is served with what it is attached to.
      */
     url: string | null;
     /**
-     * The same file as a download saved under its filename. `null` when `url` is.
+     * A short-lived signed URL that downloads a ready library file under its filename. Null while pending and for every member upload.
      */
     downloadUrl: string | null;
+    createdAt: string;
+    updatedAt: string;
   };
 };
 
@@ -26437,14 +27096,29 @@ export type ListConnectionsResponses = {
    * Default Response
    */
   200: Array<{
+    /**
+     * The organization the connection belongs to.
+     */
     orgId: string;
     id: string;
+    /**
+     * The integration this connects, such as `slack`: the `id` of one of the available integrations. An organization has at most one connection per integration.
+     */
     integrationId: string;
+    /**
+     * Free-form JSON: the configuration of the connection, in the shape the config schema of its integration declares. It holds no secret.
+     */
     config: {
       [key: string]: JsonValue;
     };
+    /**
+     * An inactive connection runs no action.
+     */
     active: boolean;
     createdAt: string;
+    /**
+     * When the configuration or the secrets last changed.
+     */
     updatedAt: string;
   }>;
 };
@@ -26453,10 +27127,19 @@ export type ListConnectionsResponse = ListConnectionsResponses[keyof ListConnect
 
 export type ConnectIntegrationData = {
   body: {
+    /**
+     * The `id` of one of the available integrations, such as `slack`.
+     */
     integrationId: string;
+    /**
+     * Free-form JSON: the secrets of the connection, such as API keys and tokens, in the shape the secrets schema of the integration declares. Stored encrypted and never returned.
+     */
     secrets: {
       [key: string]: JsonValueInput;
     };
+    /**
+     * Free-form JSON: the configuration, in the shape the config schema of the integration declares. Empty when absent.
+     */
     config?: {
       [key: string]: JsonValueInput;
     };
@@ -26523,14 +27206,29 @@ export type ConnectIntegrationResponses = {
    * Default Response
    */
   201: {
+    /**
+     * The organization the connection belongs to.
+     */
     orgId: string;
     id: string;
+    /**
+     * The integration this connects, such as `slack`: the `id` of one of the available integrations. An organization has at most one connection per integration.
+     */
     integrationId: string;
+    /**
+     * Free-form JSON: the configuration of the connection, in the shape the config schema of its integration declares. It holds no secret.
+     */
     config: {
       [key: string]: JsonValue;
     };
+    /**
+     * An inactive connection runs no action.
+     */
     active: boolean;
     createdAt: string;
+    /**
+     * When the configuration or the secrets last changed.
+     */
     updatedAt: string;
   };
 };
@@ -26541,6 +27239,9 @@ export type ConnectIntegrationResponse =
 export type DisconnectIntegrationData = {
   body?: never;
   path: {
+    /**
+     * The connection id.
+     */
     id: string;
   };
   query?: never;
@@ -26610,6 +27311,9 @@ export type DisconnectIntegrationResponses = {
 export type GetConnectionData = {
   body?: never;
   path: {
+    /**
+     * The connection id.
+     */
     id: string;
   };
   query?: never;
@@ -26673,14 +27377,29 @@ export type GetConnectionResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The organization the connection belongs to.
+     */
     orgId: string;
     id: string;
+    /**
+     * The integration this connects, such as `slack`: the `id` of one of the available integrations. An organization has at most one connection per integration.
+     */
     integrationId: string;
+    /**
+     * Free-form JSON: the configuration of the connection, in the shape the config schema of its integration declares. It holds no secret.
+     */
     config: {
       [key: string]: JsonValue;
     };
+    /**
+     * An inactive connection runs no action.
+     */
     active: boolean;
     createdAt: string;
+    /**
+     * When the configuration or the secrets last changed.
+     */
     updatedAt: string;
   };
 };
@@ -26689,12 +27408,21 @@ export type GetConnectionResponse = GetConnectionResponses[keyof GetConnectionRe
 
 export type ConfigureConnectionData = {
   body: {
+    /**
+     * Free-form JSON: the new configuration, in the shape the config schema of the integration declares. It replaces the stored one as a whole.
+     */
     config?: {
       [key: string]: JsonValueInput;
     };
+    /**
+     * An inactive connection runs no action.
+     */
     active?: boolean;
   };
   path: {
+    /**
+     * The connection id.
+     */
     id: string;
   };
   query?: never;
@@ -26758,14 +27486,29 @@ export type ConfigureConnectionResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The organization the connection belongs to.
+     */
     orgId: string;
     id: string;
+    /**
+     * The integration this connects, such as `slack`: the `id` of one of the available integrations. An organization has at most one connection per integration.
+     */
     integrationId: string;
+    /**
+     * Free-form JSON: the configuration of the connection, in the shape the config schema of its integration declares. It holds no secret.
+     */
     config: {
       [key: string]: JsonValue;
     };
+    /**
+     * An inactive connection runs no action.
+     */
     active: boolean;
     createdAt: string;
+    /**
+     * When the configuration or the secrets last changed.
+     */
     updatedAt: string;
   };
 };
@@ -26775,11 +27518,17 @@ export type ConfigureConnectionResponse =
 
 export type ReconnectIntegrationData = {
   body: {
+    /**
+     * Free-form JSON: the new secrets, in the shape the secrets schema of the integration declares. They replace the stored ones as a whole.
+     */
     secrets: {
       [key: string]: JsonValueInput;
     };
   };
   path: {
+    /**
+     * The connection id.
+     */
     id: string;
   };
   query?: never;
@@ -26844,14 +27593,29 @@ export type ReconnectIntegrationResponses = {
    * Default Response
    */
   200: {
+    /**
+     * The organization the connection belongs to.
+     */
     orgId: string;
     id: string;
+    /**
+     * The integration this connects, such as `slack`: the `id` of one of the available integrations. An organization has at most one connection per integration.
+     */
     integrationId: string;
+    /**
+     * Free-form JSON: the configuration of the connection, in the shape the config schema of its integration declares. It holds no secret.
+     */
     config: {
       [key: string]: JsonValue;
     };
+    /**
+     * An inactive connection runs no action.
+     */
     active: boolean;
     createdAt: string;
+    /**
+     * When the configuration or the secrets last changed.
+     */
     updatedAt: string;
   };
 };

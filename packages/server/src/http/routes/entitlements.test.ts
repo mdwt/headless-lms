@@ -29,7 +29,6 @@ import { courseAnalyticsRoutes } from './course-analytics.js';
 import { dashboardRoutes } from './dashboard.js';
 import { entitlementsRoutes } from './entitlements.js';
 import { eventsRoutes } from './events.js';
-import { memberEventsRoutes } from './member/events.js';
 
 const ORG = { id: 'org_1', name: 'Acme', slug: 'acme', externalId: 'org_1' };
 const orgUser = { id: 'ou_sarah', orgId: ORG.id, status: 'active' };
@@ -196,7 +195,6 @@ beforeAll(async () => {
   await eventsRoutes(app, container);
   await courseAnalyticsRoutes(app, container);
   await dashboardRoutes(app, container);
-  await memberEventsRoutes(app, container);
   await app.ready();
 });
 

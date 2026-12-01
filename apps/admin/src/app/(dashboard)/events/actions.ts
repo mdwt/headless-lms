@@ -95,9 +95,9 @@ export async function addEventAssetAction(
   assetId: string,
   displayName?: string,
 ): Promise<EventFile[]> {
-  const files = await Events.addEventAsset({ eventId, assetId, displayName }, await authHeaders());
+  const event = await Events.addEventAsset({ eventId, assetId, displayName }, await authHeaders());
   revalidateEvent();
-  return files;
+  return event.files;
 }
 
 export async function renameEventAssetAction(
@@ -105,28 +105,28 @@ export async function renameEventAssetAction(
   assetId: string,
   displayName: string | null,
 ): Promise<EventFile[]> {
-  const files = await Events.renameEventAsset(
+  const event = await Events.renameEventAsset(
     { eventId, assetId, displayName },
     await authHeaders(),
   );
   revalidateEvent();
-  return files;
+  return event.files;
 }
 
 export async function removeEventAssetAction(
   eventId: string,
   assetId: string,
 ): Promise<EventFile[]> {
-  const files = await Events.removeEventAsset({ eventId, assetId }, await authHeaders());
+  const event = await Events.removeEventAsset({ eventId, assetId }, await authHeaders());
   revalidateEvent();
-  return files;
+  return event.files;
 }
 
 export async function reorderEventAssetsAction(
   eventId: string,
   assetIds: string[],
 ): Promise<EventFile[]> {
-  const files = await Events.reorderEventAssets({ eventId, assetIds }, await authHeaders());
+  const event = await Events.reorderEventAssets({ eventId, assetIds }, await authHeaders());
   revalidateEvent();
-  return files;
+  return event.files;
 }

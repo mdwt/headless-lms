@@ -2,23 +2,25 @@ import type {
   GetCourseProgressResponse,
   GetMemberViewerResponse,
   ListActivityCommentsResponse,
-  GetMemberCourseResponse,
-  GetMemberDownloadResponse,
+  GetCourseResponse,
+  GetDownloadResponse,
   GetMemberOrgResponse,
-  ListMemberCoursesResponse,
-  ListMemberDownloadsResponse,
-  ListMemberActivitiesResponse,
-  ListMemberModulesResponse,
+  ListCoursesResponse,
+  ListDownloadsResponse,
+  ListActivitiesResponse,
+  ListModulesResponse,
 } from "@headless-lms/sdk";
 
-export type Course = GetMemberCourseResponse;
+export type Course = GetCourseResponse;
 /** The portal org's public identity (branding). */
 export type Org = GetMemberOrgResponse;
-export type CourseSummary = ListMemberCoursesResponse[number];
-export type Module = ListMemberModulesResponse[number];
-export type Activity = ListMemberActivitiesResponse[number];
-/** The caller's own progress in one course. */
+export type CourseSummary = ListCoursesResponse["rows"][number];
+/** The caller's progress as a course row carries it. */
+export type CourseProgressSummary = NonNullable<CourseSummary["progress"]>;
+/** The caller's own progress in one course, per activity. */
 export type CourseProgress = GetCourseProgressResponse;
+export type Module = ListModulesResponse[number];
+export type Activity = ListActivitiesResponse[number];
 
 /** One activity's comments as the learner may see them. */
 export type ActivityComments = ListActivityCommentsResponse;
@@ -29,9 +31,9 @@ export type ReactionEmoji = NonNullable<CommentView["viewerReaction"]>;
 export type ReactionCounts = CommentView["reactions"];
 /** Who the caller is inside the session's org. */
 export type Viewer = GetMemberViewerResponse;
-export type Download = ListMemberDownloadsResponse[number];
-export type DownloadDetail = GetMemberDownloadResponse;
-export type DownloadAsset = DownloadDetail["assets"][number];
+export type Download = ListDownloadsResponse["rows"][number];
+export type DownloadDetail = GetDownloadResponse;
+export type DownloadAsset = DownloadDetail["files"][number];
 
 /** The editor-agnostic content wrapper stored under `settings.content`. */
 export interface ActivityContent {

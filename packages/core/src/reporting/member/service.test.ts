@@ -1,17 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { MemberReportServiceImpl, type MemberReportServiceParams } from './service.js';
 import type { MemberReportRepository } from './index.js';
-import type {
-  Activity,
-  ActivityView,
-  ContentServicePort,
-  Course,
-  DownloadFile,
-  Module,
-  SpaceDetail,
-  SpaceView,
-} from '../../content/index.js';
-import type { SpaceMember } from '../../entitlements/index.js';
+import type { ContentServicePort } from '../../content/index.js';
 import { createFileUrls } from '../../assets/index.js';
 import { actorWith, type OrgUserProfile } from '../../organizations/index.js';
 import { NotFoundError } from '../../shared/errors.js';
@@ -20,11 +10,6 @@ import type { Actor } from '../../shared/actor.js';
 const SYSTEM: Actor = actorWith({ id: 'system', orgId: 'o1', owner: true });
 const stu: Actor = actorWith({ id: 'stu_1', orgId: 'o1' });
 const ownerActor: Actor = actorWith({ id: 'ou_owner', orgId: 'o1', owner: true });
-const modActor: Actor = actorWith({
-  id: 'ou_mod',
-  orgId: 'o1',
-  content: { cmy_1: ['communities:moderate'] },
-});
 function person(id: string, fields: Partial<OrgUserProfile>): OrgUserProfile {
   return {
     id,
@@ -75,92 +60,17 @@ const people: MemberReportServiceParams['people'] = {
 
 const AT = new Date('2026-01-01T00:00:00.000Z');
 
-function course(id: string, status: 'draft' | 'published' = 'published'): Course {
-  return {
-    orgId: 'o1',
-    id,
-    type: 'course',
-    title: `C ${id}`,
-    slug: id,
-    description: '',
-    status,
-    category: '',
-    thumbnailAssetId: null,
-    settings: { transcriptDownloads: false },
-    createdAt: AT,
-    updatedAt: AT,
-  };
-}
-
-function activity(id: string, seq: number, settings: unknown = {}): Activity {
-  return {
-    orgId: 'o1',
-    id,
-    moduleId: 'm1',
-    courseId: 'c1',
-    seq,
-    settings: settings as Activity['settings'],
-    createdAt: AT,
-    updatedAt: AT,
-  };
-}
-
 function fakeRepo(): MemberReportRepository {
   return {
     directory: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
-    spaceMemberCounts: async () => ({}),
-    eventFaces: async () => ({}),
-    directEventGrants: async () => [],
-    events: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
   };
-}
-
-function grantedAccess(grants: { orgId: string; contentId: string }[]) {
-  return {
-    ...deps.access,
-    hasAccess: async (orgId: string, _s: string, contentId: string) =>
-      grants.some((g) => g.orgId === orgId && g.contentId === contentId),
-    listAccessibleContent: async (orgId: string) =>
-      grants.filter((g) => g.orgId === orgId).map((g) => g.contentId),
-  };
-}
-
-function fakeContent(
-  courses: Record<string, Course>,
-  modules: Record<string, Module[]>,
-  activities: Record<string, Activity[]> = {},
-): ContentServicePort {
-  return {
-    findCourse: async (id: string) => courses[id] ?? null,
-    listCourseModules: async (courseId: string) => modules[courseId] ?? [],
-    listCourseActivities: async (courseId: string) => activities[courseId] ?? [],
-    listCourseActivityViews: async (courseId: string) =>
-      (activities[courseId] ?? []).map((a) => ({ ...a, assetUrls: {} })),
-  } as unknown as ContentServicePort;
 }
 
 const fileUrls = createFileUrls((key) => `https://cdn.test/${key}`);
-const COMMUNITY_APP = {
-  orgId: 'org_1',
-  id: 'app_1',
-  name: 'Club',
-  slug: 'club',
-  domain: 'https://app.test',
-  courses: true,
-  community: true,
-};
-
 const readers: Pick<
   MemberReportServiceParams,
-  | 'notifications'
-  | 'titles'
-  | 'subscriptions'
-  | 'notificationCategories'
-  | 'notificationSettings'
-  | 'channels'
-  | 'apps'
+  'notifications' | 'titles' | 'notificationCategories' | 'notificationSettings' | 'channels'
 > = {
-  apps: { of: async () => [COMMUNITY_APP] },
   notifications: {
     list: async () => ({ items: [], total: 0, unreadCount: 0 }),
     get: async () => null,
@@ -170,7 +80,6 @@ const readers: Pick<
     discussion: { titlesFor: async () => ({}) },
     content: { titlesFor: async () => ({}) },
   },
-  subscriptions: { viewerSubscriptions: async () => ({}) },
   notificationCategories: {
     community: { get: async () => ({ categories: [], source: 'default' }) },
     org: { get: async () => ({ categories: [], source: 'default' }) },
@@ -186,22 +95,16 @@ const deps: Pick<
   | 'people'
   | 'notifications'
   | 'titles'
-  | 'subscriptions'
   | 'notificationCategories'
   | 'notificationSettings'
   | 'channels'
-  | 'apps'
 > = {
   fileUrls,
   access: {
     isCommunityMember: async () => false,
     openSpaceIds: async () => [],
-    spaceStandings: async () => ({}),
-    hasAccess: async () => false,
     listAccessibleContent: async () => [],
     openCommunityIds: async () => [],
-    opensEverySpace: async () => false,
-    everySpaceOpeners: async () => [],
   },
   people,
   ...readers,
@@ -214,16 +117,12 @@ function fakeContentService(over: Partial<ContentServicePort> = {}): ContentServ
     throw new Error('not used');
   };
   return {
-    listCourses: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
     findCourse: async () => null,
     createCourse: rejectMutation,
     updateCourse: rejectMutation,
-    patchCourseSettings: rejectMutation,
     deleteCourse: rejectMutation,
     listCourseModules: async () => [],
     listCourseActivities: async () => [],
-    listCourseActivityViews: async () => [],
-    listCourseActivityAssets: async () => [],
     getActivity: async () => null,
     getModule: async () => null,
     reorderModules: rejectMutation,
@@ -233,28 +132,20 @@ function fakeContentService(over: Partial<ContentServicePort> = {}): ContentServ
     reorderActivities: rejectMutation,
     saveActivity: rejectMutation,
     deleteActivity: rejectMutation,
-    listDownloads: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
     findDownload: async () => null,
     createDownload: rejectMutation,
     updateDownload: rejectMutation,
     removeDownload: rejectMutation,
-    listDownloadAssets: async () => [],
     addDownloadAsset: rejectMutation,
     removeDownloadAsset: rejectMutation,
     renameDownloadAsset: rejectMutation,
     reorderDownloadAssets: rejectMutation,
-    listCommunities: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
     findCommunity: async () => null,
     listCommunitiesById: async () => [],
     communitiesWithDigest: async () => [],
     createCommunity: rejectMutation,
     updateCommunity: rejectMutation,
-    publishCommunity: rejectMutation,
-    unpublishCommunity: rejectMutation,
     deleteCommunity: rejectMutation,
-    patchCommunitySettings: rejectMutation,
-    getSpace: async () => null,
-    getCommunitySpace: async () => null,
     listSpaces: async () => [],
     getDmSettings: async () => null,
     createSpace: rejectMutation,
@@ -273,132 +164,11 @@ function fakeContentService(over: Partial<ContentServicePort> = {}): ContentServ
 function fakeEntitlementReader(over: Partial<MemberReportRepository> = {}): MemberReportRepository {
   return {
     directory: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
-    spaceMemberCounts: async () => ({}),
-    eventFaces: async () => ({}),
-    directEventGrants: async () => [],
-    events: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
     ...over,
   };
 }
 
-describe('MemberReportServiceImpl', () => {
-  it('lists only published courses the student is enrolled in', async () => {
-    const svc = new MemberReportServiceImpl({
-      repo: fakeRepo(),
-      content: fakeContent({ c1: course('c1', 'published'), c2: course('c2', 'draft') }, {}),
-      ...deps,
-      access: grantedAccess([
-        { orgId: 'o1', contentId: 'c1' },
-        { orgId: 'o1', contentId: 'c2' },
-      ]),
-    });
-    const rows = await svc.listCourses(stu);
-    expect(rows.map((c) => c.id)).toEqual(['c1']);
-  });
-
-  it('throws NotFoundError for a course the student is not enrolled in', async () => {
-    const svc = new MemberReportServiceImpl({
-      repo: fakeRepo(),
-      content: fakeContent({ c1: course('c1') }, {}),
-      ...deps,
-      access: grantedAccess([{ orgId: 'o1', contentId: 'c1' }]),
-    });
-    await expect(svc.getCourse('cX', stu)).rejects.toThrow(NotFoundError);
-    await expect(svc.listModules('cX', stu)).rejects.toThrow(NotFoundError);
-  });
-
-  it('does not return a course enrolled in another org', async () => {
-    const svc = new MemberReportServiceImpl({
-      repo: fakeRepo(),
-      content: fakeContent({ c1: course('c1') }, {}),
-      ...deps,
-      access: grantedAccess([{ orgId: 'o2', contentId: 'c1' }]),
-    });
-    expect(await svc.listCourses(stu)).toEqual([]);
-    await expect(svc.getCourse('c1', stu)).rejects.toThrow(NotFoundError);
-  });
-});
-
-// One module: a1 + a2 published, a3 a draft.
-const progressModules: Module[] = [
-  { orgId: 'o1', id: 'm1', courseId: 'c1', title: 'M1', seq: 0, createdAt: AT, updatedAt: AT },
-];
-const progressActivities: Activity[] = [
-  activity('a1', 0),
-  activity('a2', 1),
-  activity('a3', 2, { published: false }),
-];
-
 describe('file URLs', () => {
-  it('serves the published activity views of an enrolled course', async () => {
-    const views: ActivityView[] = [
-      { ...activity('a1', 0), assetUrls: { ast_video: 'https://signed/ast_video' } },
-      { ...activity('a2', 1, { published: false }), assetUrls: {} },
-    ];
-    const svc = new MemberReportServiceImpl({
-      repo: fakeEntitlementReader(),
-      content: fakeContentService({
-        findCourse: async () => ({ ...course('c1'), thumbnailUrl: null }),
-        listCourseActivityViews: async () => views,
-      }),
-      ...deps,
-      access: grantedAccess([{ orgId: 'o1', contentId: 'c1' }]),
-    });
-
-    expect(await svc.listActivities('c1', stu)).toEqual([views[0]]);
-  });
-
-  it('returns no activities for a course the student is not enrolled in', async () => {
-    const svc = new MemberReportServiceImpl({
-      repo: fakeEntitlementReader(),
-      content: fakeContentService(),
-      ...deps,
-    });
-
-    await expect(svc.listActivities('c1', stu)).rejects.toThrow(NotFoundError);
-  });
-
-  it('serves an entitled download with the files content signed', async () => {
-    const download = { id: 'd1', status: 'published', thumbnailUrl: null } as never;
-    const files: DownloadFile[] = [
-      {
-        orgId: 'o1',
-        id: 'da1',
-        downloadId: 'd1',
-        assetId: 'a1',
-        seq: 0,
-        displayName: 'Chapter One',
-        filename: 'Chapter One',
-        contentType: 'application/pdf',
-        size: 10,
-        url: 'https://signed/a1',
-        createdAt: AT,
-        updatedAt: AT,
-      },
-    ];
-    const svc = new MemberReportServiceImpl({
-      repo: fakeEntitlementReader(),
-      content: fakeContentService({
-        findDownload: async () => download,
-        listDownloadAssets: async () => files,
-      }),
-      ...deps,
-      access: grantedAccess([{ orgId: 'o1', contentId: 'd1' }]),
-    });
-
-    expect(await svc.getDownload('d1', stu)).toEqual({ download, assets: files });
-  });
-
-  it('serves no download the student is not entitled to', async () => {
-    const svc = new MemberReportServiceImpl({
-      repo: fakeEntitlementReader(),
-      content: fakeContentService({ findDownload: async () => ({ status: 'published' }) as never }),
-      ...deps,
-    });
-
-    await expect(svc.getDownload('d1', stu)).rejects.toThrow(NotFoundError);
-  });
-
   it('adds the signed photo URL to each directory entry', async () => {
     const svc = new MemberReportServiceImpl({
       repo: fakeEntitlementReader({
@@ -416,7 +186,6 @@ describe('file URLs', () => {
         ...deps.access,
         isCommunityMember: async () => true,
         openSpaceIds: async () => [],
-        spaceStandings: async () => ({}),
       },
       ...readers,
     });
@@ -633,373 +402,16 @@ describe('file URLs', () => {
   });
 });
 
-describe('community home', () => {
-  const student = stu;
-  const moderator = modActor;
-  const owner = ownerActor;
-  const everySpace = (actor: Actor) =>
-    actor.permissions.has('communities:read', 'cmy_1') ||
-    actor.permissions.has('communities:moderate', 'cmy_1');
-  const settings = { comments: true, reactions: true, requireReview: false };
-  let communityStatus: 'draft' | 'published' = 'published';
-  const topic = (spaceId: string) => ({
-    orgId: 'o1',
-    id: `top_${spaceId}`,
-    spaceId,
-    name: 'Wins',
-    seq: 0,
-    createdAt: AT,
-    updatedAt: AT,
-  });
-  const space = (
-    id: string,
-    accessRule: SpaceDetail['accessRule'],
-    over: Partial<SpaceView> = {},
-  ): SpaceView => ({
-    orgId: 'o1',
-    id,
-    communityId: 'cmy_1',
-    name: `Space ${id}`,
-    description: `About ${id}`,
-    seq: 0,
-    accessRule,
-    capacity: null,
-    settings,
-    coverAssetId: null,
-    backgroundAssetId: null,
-    iconAssetId: null,
-    coverUrl: null,
-    backgroundUrl: null,
-    iconUrl: null,
-    topics: [topic(id)],
-    links: [],
-    createdAt: AT,
-    updatedAt: AT,
-    ...over,
-  });
-  const link = (spaceId: string, contentId: string) => ({
-    orgId: 'o1',
-    id: `lnk_${contentId}`,
-    spaceId,
-    contentId,
-    seq: 0,
-    type: contentId.startsWith('d') ? ('download' as const) : ('course' as const),
-    title: contentId,
-    createdAt: AT,
-    updatedAt: AT,
-  });
-  const spaces = [
-    space('spc_all', 'all_members', {
-      links: [link('spc_all', 'c1'), link('spc_all', 'c_draft'), link('spc_all', 'd_draft')],
-    }),
-    space('spc_request', 'by_request', {
-      iconAssetId: 'ast_icon',
-      iconUrl: 'https://cdn.test/public/o1/spc_request/ast_icon',
-    }),
-    space('spc_secret', 'by_invite'),
-    space('spc_invited', 'by_invite'),
-    space('spc_joined', 'by_invite'),
-  ];
-  const build = (
-    standings: Record<string, SpaceMember['status']> = {},
-    muted: Record<string, { state: 'muted'; mutedUntil: Date | null }> = {},
-  ) =>
-    new MemberReportServiceImpl({
-      repo: fakeEntitlementReader({ spaceMemberCounts: async () => ({ spc_request: 4 }) }),
-      content: fakeContentService({
-        findCommunity: async (id) =>
-          id === 'cmy_1'
-            ? ({
-                id,
-                title: 'Founders',
-                description: '',
-                thumbnailUrl: null,
-                status: communityStatus,
-                settings: { dm: {} },
-              } as never)
-            : null,
-        listSpaces: async () => spaces,
-        getSpace: async (id) => spaces.find((row) => row.id === id) ?? null,
-        findCourse: async (id) =>
-          id === 'c1' || id === 'c_draft'
-            ? { ...course(id, id === 'c1' ? 'published' : 'draft'), thumbnailUrl: null }
-            : null,
-        findDownload: async (id) =>
-          id === 'd_draft' ? ({ id, title: 'Draft pack', status: 'draft' } as never) : null,
-      }),
+describe('a learner with a grant', () => {
+  it('refuses the directory of a community to someone who is not a member', async () => {
+    const svc = new MemberReportServiceImpl({
+      repo: fakeRepo(),
+      content: fakeContentService({ findCommunity: async () => ({ id: 'cmy_1' }) as never }),
       ...deps,
-      subscriptions: {
-        viewerSubscriptions: async (_o, orgUserId, itemType, itemIds) =>
-          orgUserId === student.id && itemType === 'space'
-            ? Object.fromEntries(itemIds.flatMap((id) => (muted[id] ? [[id, muted[id]]] : [])))
-            : {},
-      },
-      access: {
-        ...deps.access,
-        isCommunityMember: async () => true,
-        opensEverySpace: async (actor) => everySpace(actor),
-        openSpaceIds: async (_c, actor) =>
-          !everySpace(actor)
-            ? spaces
-                .filter((row) => row.accessRule === 'all_members' || standings[row.id] === 'active')
-                .map((row) => row.id)
-            : spaces.map((row) => row.id),
-        spaceStandings: async (_c, actor) => (everySpace(actor) ? {} : standings),
-      },
     });
-
-  it("shows a space's images in a published community, and in a draft one only with communities:read", async () => {
-    const svc = build();
-    const iconUrl = 'https://cdn.test/public/o1/spc_request/ast_icon';
-    const icon = async (actor: Actor) =>
-      (await svc.communityHome('cmy_1', actor)).spaces.find((row) => row.id === 'spc_request')
-        ?.iconUrl;
-    expect(await icon(student)).toBe(iconUrl);
-    communityStatus = 'draft';
-    try {
-      expect(await icon(student)).toBeNull();
-      expect((await svc.communitySpace('cmy_1', 'spc_request', student)).iconUrl).toBeNull();
-      expect(await icon(owner)).toBe(iconUrl);
-    } finally {
-      communityStatus = 'published';
-    }
-  });
-
-  it('hides an uninvited by-invite space and locks a space the member cannot open', async () => {
-    const svc = build({ spc_invited: 'invited', spc_joined: 'active' });
-    const home = await svc.communityHome('cmy_1', student);
-    expect(home?.spaces.map((row) => row.id)).toEqual([
-      'spc_all',
-      'spc_request',
-      'spc_invited',
-      'spc_joined',
-    ]);
-    const byId = new Map(home!.spaces.map((row) => [row.id, row]));
-    expect(byId.get('spc_request')).toEqual({
-      id: 'spc_request',
-      name: 'Space spc_request',
-      memberCount: 4,
-      accessRule: 'by_request',
-      standing: 'none',
-      coverUrl: null,
-      backgroundUrl: null,
-      iconUrl: 'https://cdn.test/public/o1/spc_request/ast_icon',
-      locked: true,
-    });
-    expect(byId.get('spc_invited')).toEqual({
-      id: 'spc_invited',
-      name: 'Space spc_invited',
-      memberCount: 0,
-      accessRule: 'by_invite',
-      standing: 'invited',
-      coverUrl: null,
-      backgroundUrl: null,
-      iconUrl: null,
-      locked: true,
-    });
-    expect(byId.get('spc_joined')).toMatchObject({
-      locked: false,
-      standing: 'member',
-      description: 'About spc_joined',
-      topics: [{ id: 'top_spc_joined', name: 'Wins' }],
-    });
-  });
-
-  it('carries your mute on each space you can open and leaves it off a locked one', async () => {
-    const until = new Date('2030-01-01T00:00:00Z');
-    const svc = build(
-      {},
-      {
-        spc_all: { state: 'muted', mutedUntil: until },
-        spc_request: { state: 'muted', mutedUntil: null },
-      },
-    );
-    const home = await svc.communityHome('cmy_1', student);
-    const byId = new Map(home!.spaces.map((row) => [row.id, row]));
-    expect(byId.get('spc_all')).toMatchObject({
-      locked: false,
-      subscription: { state: 'muted', mutedUntil: until },
-    });
-    expect(byId.get('spc_request')).not.toHaveProperty('subscription');
-    expect(await svc.communitySpace('cmy_1', 'spc_all', moderator)).toMatchObject({
-      subscription: null,
-    });
-  });
-
-  it('serves a locked space by id as its landing view and a hidden one as missing', async () => {
-    const svc = build({ spc_invited: 'invited', spc_secret: 'revoked' });
-    await expect(svc.communitySpace('cmy_1', 'spc_secret', student)).rejects.toThrow(NotFoundError);
-    await expect(svc.communitySpace('cmy_1', 'spc_missing', student)).rejects.toThrow(
+    await expect(svc.directory('cmy_1', { page: 1, pageSize: 20 }, stu)).rejects.toThrow(
       NotFoundError,
     );
-    const locked = await svc.communitySpace('cmy_1', 'spc_request', student);
-    expect(locked).toMatchObject({ locked: true });
-    expect(locked).not.toHaveProperty('description');
-    expect(locked).not.toHaveProperty('topics');
-    expect(locked).not.toHaveProperty('links');
-    expect(locked).not.toHaveProperty('settings');
-    expect(await svc.communitySpace('cmy_1', 'spc_invited', student)).toMatchObject({
-      locked: true,
-      standing: 'invited',
-    });
-  });
-
-  it('shows every space unlocked to a moderator and to staff', async () => {
-    const svc = build();
-    for (const actor of [moderator, owner]) {
-      const home = await svc.communityHome('cmy_1', actor);
-      expect(home?.spaces.map((row) => [row.id, row.locked])).toEqual(
-        spaces.map((row) => [row.id, false]),
-      );
-    }
-  });
-
-  it('leaves out links to unpublished content for members, but not for staff', async () => {
-    const svc = build();
-    const linked = async (actor: Actor) => {
-      const view = await svc.communitySpace('cmy_1', 'spc_all', actor);
-      return view && !view.locked ? view.links.map((row) => row.contentId) : null;
-    };
-    expect(await linked(student)).toEqual(['c1']);
-    expect(await linked(moderator)).toEqual(['c1']);
-    expect(await linked(owner)).toEqual(['c1', 'c_draft', 'd_draft']);
-  });
-});
-
-describe('read permissions open content without a grant', () => {
-  const james = actorWith({
-    id: 'ou_james',
-    orgId: 'o1',
-    content: { c1: ['courses:read'], d1: ['downloads:read'], cmy_1: ['communities:read'] },
-  });
-  const draftCourse = {
-    ...course('c1', 'draft'),
-    thumbnailAssetId: 'ast_cover',
-    thumbnailUrl: null,
-  };
-  const build = () =>
-    new MemberReportServiceImpl({
-      repo: fakeRepo(),
-      content: fakeContentService({
-        findCourse: async (id) => (id === 'c1' || id === 'c2' ? { ...draftCourse, id } : null),
-        listCourseModules: async () => progressModules,
-        findDownload: async (id) => ({ id, status: 'draft', thumbnailAssetId: 'ast_dl' }) as never,
-        listDownloadAssets: async () => [],
-        findCommunity: async (id) =>
-          ({ id, status: 'draft', thumbnailAssetId: 'ast_cmy' }) as never,
-      }),
-      ...deps,
-    });
-
-  it('opens an unpublished course and its modules with courses:read on it', async () => {
-    const svc = build();
-    expect(await svc.getCourse('c1', james)).toMatchObject({ id: 'c1' });
-    expect(await svc.listModules('c1', james)).toEqual(progressModules);
-    await expect(svc.getCourse('c2', james)).rejects.toThrow(NotFoundError);
-    await expect(svc.getCourse('c1', stu)).rejects.toThrow(NotFoundError);
-  });
-
-  it('opens an unpublished download with downloads:read on it', async () => {
-    const svc = build();
-    expect(await svc.getDownload('d1', james)).toMatchObject({ download: { id: 'd1' } });
-    await expect(svc.getDownload('d2', james)).rejects.toThrow(NotFoundError);
-  });
-});
-
-describe('a learner with a grant', () => {
-  it('opens their course and its lessons, with every content read passing the system actor', async () => {
-    const seen: Actor[] = [];
-    const record = <T>(actor: Actor, value: T) => {
-      seen.push(actor);
-      return value;
-    };
-    const svc = new MemberReportServiceImpl({
-      repo: fakeRepo(),
-      content: fakeContentService({
-        findCourse: async (id, actor) =>
-          record(actor, id === 'c1' ? { ...course('c1'), thumbnailUrl: null } : null),
-        listCourseModules: async (_id, actor) => record(actor, progressModules),
-        listCourseActivityViews: async (_id, actor) =>
-          record(
-            actor,
-            progressActivities.map((a) => ({ ...a, assetUrls: {} })),
-          ),
-      }),
-      ...deps,
-      access: grantedAccess([{ orgId: 'o1', contentId: 'c1' }]),
-    });
-    expect((await svc.listCourses(stu)).map((c) => c.id)).toEqual(['c1']);
-    expect(await svc.getCourse('c1', stu)).toMatchObject({ id: 'c1' });
-    expect(await svc.listModules('c1', stu)).toEqual(progressModules);
-    expect((await svc.listActivities('c1', stu))?.map((a) => a.id)).toEqual(['a1', 'a2']);
-    expect(seen.length).toBeGreaterThan(0);
-    expect(seen.every((actor) => actor === SYSTEM)).toBe(true);
-  });
-
-  it('opens their community home, with the viewer it sees there', async () => {
-    const getCommunity = vi.fn(async () => ({
-      id: 'cmy_1',
-      title: 'Spring cohort',
-      description: '',
-      thumbnailUrl: null,
-      status: 'published',
-      settings: { dm: {} },
-    }));
-    const svc = new MemberReportServiceImpl({
-      repo: fakeRepo(),
-      content: fakeContentService({
-        findCommunity: getCommunity as never,
-        listSpaces: async () => [],
-      }),
-      ...deps,
-      access: { ...deps.access, isCommunityMember: async () => true },
-    });
-    const home = await svc.communityHome('cmy_1', stu);
-    expect(home?.viewer).toEqual({
-      permissions: [],
-      opensEverySpace: false,
-      team: false,
-      roleName: 'Member',
-      canCreateEvents: false,
-    });
-    expect(getCommunity).toHaveBeenCalledWith('cmy_1', SYSTEM);
-    const emma = actorWith({
-      id: 'ou_emma',
-      orgId: 'o1',
-      content: { cmy_1: ['communities:moderate'] },
-      contentRoles: { cmy_1: { key: 'moderator', name: 'Moderator', team: true } },
-    });
-    const moderated = new MemberReportServiceImpl({
-      repo: fakeRepo(),
-      content: fakeContentService({
-        findCommunity: getCommunity as never,
-        listSpaces: async () => [],
-      }),
-      ...deps,
-      access: {
-        ...deps.access,
-        isCommunityMember: async () => true,
-        opensEverySpace: async () => true,
-      },
-    });
-    expect((await moderated.communityHome('cmy_1', emma))?.viewer).toEqual({
-      permissions: ['communities:moderate'],
-      opensEverySpace: true,
-      team: true,
-      roleName: 'Moderator',
-      canCreateEvents: false,
-    });
-    const tom = actorWith({ id: 'ou_tom', orgId: 'o1', org: ['events:write'] });
-    expect((await moderated.communityHome('cmy_1', tom))?.viewer.canCreateEvents).toBe(true);
-  });
-
-  it('refuses a community home to someone who is not a member', async () => {
-    const svc = new MemberReportServiceImpl({
-      repo: fakeRepo(),
-      content: fakeContentService(),
-      ...deps,
-    });
-    await expect(svc.communityHome('cmy_1', stu)).rejects.toThrow(NotFoundError);
   });
 });
 

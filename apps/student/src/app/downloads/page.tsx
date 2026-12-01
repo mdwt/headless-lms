@@ -8,10 +8,6 @@ export default async function DownloadsPage() {
   const downloadsPromise = memberApi.listDownloads();
   await requireAuth(downloadsPromise);
   const downloads = await downloadsPromise;
-  // File counts come from each download's own assets resource; the member list
-  // row is the bare download record.
-  const details = await Promise.all(downloads.map((d) => memberApi.getDownload(d.id)));
-  const fileCounts = new Map(downloads.map((d, i) => [d.id, details[i]?.assets.length ?? 0]));
 
   return (
     <div className="mx-auto max-w-[1180px] px-7 pb-[70px] pt-[30px]">
@@ -52,8 +48,7 @@ export default async function DownloadsPage() {
                   {download.description}
                 </p>
                 <div className="mt-auto text-[12.5px] text-ink-3">
-                  {fileCounts.get(download.id)}{" "}
-                  {fileCounts.get(download.id) === 1 ? "file" : "files"}
+                  {download.fileCount} {download.fileCount === 1 ? "file" : "files"}
                 </div>
               </div>
             </Link>

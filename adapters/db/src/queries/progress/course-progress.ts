@@ -1,19 +1,11 @@
 import { sql } from "drizzle-orm";
 import type { OwnProgressScope } from "@headless-lms/core/progress";
 import { NotFoundError } from "@headless-lms/core/shared/errors";
-import type {
-  ActivityProgressStatus,
-  CourseProgress,
-  JsonValue,
-} from "@headless-lms/core/types";
+import type { ActivityProgressStatus, CourseProgress, JsonValue } from "@headless-lms/core/types";
 import { holdsActiveGrant } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { toDate } from "../organizations/sql.js";
-import {
-  countsTowardCourseProgress,
-  courseProgressOf,
-  type CourseProgressRecord,
-} from "./sql.js";
+import { activityIsPublished, courseProgressOf, type CourseProgressRecord } from "./sql.js";
 
 type ProgressRecord = CourseProgressRecord & {
   found: boolean;
@@ -56,7 +48,7 @@ export async function getCourseProgress(
         and r.org_user_id = ${viewerId}
         and r.target_type = 'activity'
         and r.target_id = a.id
-      where ${countsTowardCourseProgress(sql`a`)}
+      where ${activityIsPublished(sql`a`)}
     )
     select seen.found,
       summary.total_activities, summary.completed_activities, summary.progress,

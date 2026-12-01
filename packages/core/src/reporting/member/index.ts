@@ -2,18 +2,10 @@
 export { MemberReportServiceImpl } from './service.js';
 export type { MemberReportService, MemberReportRepository } from './ports.js';
 export type {
-  CourseView,
-  Module,
   DirectoryEntry,
   DirectoryQuery,
   DirectoryRow,
-  CommunityHome,
-  CommunityHomeSpace,
-  CommunityViewer,
-  EventReader,
   MemberViewer,
-  LockedCommunitySpace,
-  OpenCommunitySpace,
   NotificationItemView,
   NotificationView,
   NotificationsView,

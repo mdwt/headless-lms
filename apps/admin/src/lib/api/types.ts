@@ -26,8 +26,6 @@ import type {
   GetWebhookResponse,
   GrantEntitlementResponse,
   GetActivityResponse,
-  ListActivityAssetsResponse,
-  ListActivityOutlineResponse,
   ListAssetsResponse,
   ListAutomationActionsResponse,
   ListAutomationRunsResponse,
@@ -37,29 +35,25 @@ import type {
   ListAppsResponse,
   ListAvailableIntegrationsResponse,
   ListConnectedAppsResponse,
-  ListBundleItemsResponse,
   ListBundlesResponse,
   ListConnectionsResponse,
   ListCommunityMembersResponse,
   ListCourseLearnersData,
   ListCourseLearnersResponse,
   ListCommunitySpaceRosterResponse,
-  ListCommunitySpacesResponse,
   ListNotificationTypesResponse,
   ListCoursesResponse,
-  ListDownloadAssetsResponse,
   ListDownloadsResponse,
   ListEnrollmentSeriesResponse,
   ListEntitlementsResponse,
-  ListEventAssetsResponse,
   ListEventAttendeesResponse,
   ListEventsResponse,
   ListPeopleResponse,
   ListRoleHoldersResponse,
   ListRolesResponse,
+  ListSpacesResponse,
   ListModulesResponse,
   RequestUploadResponse,
-  UpdateCourseSettingsResponse,
 } from "@headless-lms/sdk";
 
 // --- entities (straight from the SDK responses) ----------------------------
@@ -72,42 +66,42 @@ export type ApiKeyRole = ListApiKeyRolesResponse[number];
 export type Course = GetCourseResponse;
 export type CourseStatus = Course["status"];
 /** Course-wide delivery settings, served composed and complete on the course. */
-export type CourseSettings = UpdateCourseSettingsResponse;
+export type CourseSettings = Course["settings"];
 
-export type Download = GetDownloadResponse;
+/** A download as the list serves it, with its file count and size. */
+export type Download = ListDownloadsResponse["rows"][number];
 export type DownloadStatus = Download["status"];
-/** A download's file as the API serves it: the link row with its file's name, type, size and URL. */
-export type DownloadAsset = ListDownloadAssetsResponse[number];
+export type DownloadDetail = GetDownloadResponse;
+/** A file of a download: its name, type, size, position and link. */
+export type DownloadAsset = DownloadDetail["files"][number];
 
 export type EventItem = GetEventResponse;
 export type EventStatus = EventItem["status"];
-export type EventSettings = EventItem["settings"];
-export type EventLocation = EventItem["location"];
+export type EventSettings = Omit<EventItem["settings"], "notifications"> & {
+  notifications: boolean;
+};
+export type EventLocation = NonNullable<EventItem["location"]>;
 export type EventRecording = NonNullable<EventItem["recording"]>;
-export type EventFile = ListEventAssetsResponse[number];
+export type EventFile = EventItem["files"][number];
+export type EventListItem = ListEventsResponse["rows"][number];
 export type EventsPage = ListEventsResponse;
 export type EventAttendeesPage = ListEventAttendeesResponse;
 export type EventAttendee = EventAttendeesPage["rows"][number];
 export type EventAnalytics = GetEventAnalyticsResponse;
 
 export type Bundle = GetBundleResponse;
-/** Bare bundle→content link row, exactly as the API stores it. */
-export type BundleItem = ListBundleItemsResponse[number];
-/** A bundle as the list serves it, with what it contains, plus those items' ids. */
-export type BundleRow = ListBundlesResponse["rows"][number] & { contentIds: string[] };
+/** A bundle as the list serves it, with what it contains. */
+export type BundleRow = ListBundlesResponse["rows"][number];
 
-export type Module = ListModulesResponse[number];
+/** A module with its activities, as the API serves the course's module tree. */
+export type ModuleTree = ListModulesResponse[number];
+export type ActivityNode = ModuleTree["activities"][number];
 
 /**
  * An activity as the API serves it: a row whose content-specific data lives in
- * the opaque `settings` blob, with `assetUrls` for the files it links.
+ * the opaque `settings` blob, with the `files` it links.
  */
 export type Activity = GetActivityResponse;
-export type ActivityAssetLink = ListActivityAssetsResponse[number];
-export type ActivityNode = ListActivityOutlineResponse[number];
-
-/** The module→activity tree, composed client-side from the modules and the outline. */
-export type ModuleTree = Module & { activities: ActivityNode[] };
 
 /**
  * The activity's authored content, stored inside `settings.content`. `config`
@@ -191,7 +185,6 @@ export type IntegrationStatus = "connected" | "inactive" | "not_connected";
 // --- automations ------------------------------------------------------------
 
 export type Automation = GetAutomationResponse;
-export type AutomationKind = Automation["kind"];
 export type AutomationAction = Automation["actions"][number];
 export type AutomationRunsPage = ListAutomationRunsResponse;
 export type AutomationRun = AutomationRunsPage["rows"][number];
@@ -232,9 +225,9 @@ export type DigestSchedule = NonNullable<Community["settings"]["digest"]>;
 export type CommunityAnalytics = GetCommunityAnalyticsResponse;
 export type CommunityMember = ListCommunityMembersResponse["rows"][number];
 
-export type Space = ListCommunitySpacesResponse[number];
+export type Space = ListSpacesResponse[number];
 export type SpaceAccessRule = Space["accessRule"];
-export type SpaceSettings = Space["settings"];
+export type SpaceSettings = NonNullable<Space["settings"]>;
 export type SpaceTopic = Space["topics"][number];
 export type SpaceLinkRow = Space["links"][number];
 

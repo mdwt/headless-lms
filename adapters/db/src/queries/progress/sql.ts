@@ -1,6 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 
-export function countsTowardCourseProgress(activity: SQL): SQL {
+export function activityIsPublished(activity: SQL): SQL {
   return sql`((${activity}.settings -> 'published') is distinct from 'false'::jsonb)`;
 }
 
@@ -14,6 +14,7 @@ export function courseProgressPercent(completed: SQL, total: SQL): SQL<number> {
 export type CourseProgressRecord = {
   total_activities: number;
   completed_activities: number;
+  started_activities: number;
   progress: number;
   started_at: Date | string | null;
   last_activity_at: Date | string | null;
@@ -23,6 +24,7 @@ export type CourseProgressRecord = {
 export function courseProgressOf(orgId: SQL, orgUserId: SQL, courseId: SQL): SQL {
   return sql`(
     select cp_lesson.total_activities, cp_lesson.completed_activities,
+      cp_lesson.started_activities,
       ${courseProgressPercent(sql`cp_lesson.completed_activities`, sql`cp_lesson.total_activities`)} as progress,
       cp_lesson.started_at, cp_lesson.last_activity_at,
       (
@@ -35,6 +37,9 @@ export function courseProgressOf(orgId: SQL, orgUserId: SQL, courseId: SQL): SQL
     from (
       select count(*)::int as total_activities,
         (count(*) filter (where cp_record.completed_at is not null))::int as completed_activities,
+        (count(*) filter (
+          where cp_record.id is not null and cp_record.completed_at is null
+        ))::int as started_activities,
         min(cp_record.started_at) as started_at,
         max(cp_record.updated_at) as last_activity_at
       from activities cp_activity
@@ -45,7 +50,7 @@ export function courseProgressOf(orgId: SQL, orgUserId: SQL, courseId: SQL): SQL
         and cp_record.target_id = cp_activity.id
       where cp_activity.org_id = ${orgId}
         and cp_activity.course_id = ${courseId}
-        and ${countsTowardCourseProgress(sql`cp_activity`)}
+        and ${activityIsPublished(sql`cp_activity`)}
     ) cp_lesson
   )`;
 }

@@ -1,5 +1,6 @@
-// Maps the member wire types → the presentational view-model. The API serves
-// modules and activities as separate bare lists; the tree is composed here.
+// Maps the wire types → the presentational view-model. The player takes each
+// lesson's whole content, so it reads the activities and places them under
+// their modules here.
 import type {
   ActivitySettings,
   Activity as WireActivity,
@@ -18,14 +19,14 @@ export function toneOf(id: string): CoverTone {
   return TONES[h % TONES.length];
 }
 
-export function adaptCourseSummary(c: CourseSummary, lessonCount: number): CourseSummaryVM {
+export function adaptCourseSummary(c: CourseSummary): CourseSummaryVM {
   return {
     id: c.id,
     title: c.title,
     description: c.description,
     category: c.category,
     tone: toneOf(c.id),
-    lessonCount,
+    lessonCount: c.lessonCount,
   };
 }
 
@@ -44,7 +45,7 @@ function adaptModule(m: WireModule, activities: WireActivity[]): Module {
           title: s.title?.trim() || "Untitled activity",
           order: a.seq,
           content: s.content ?? null,
-          assetUrls: a.assetUrls,
+          assetUrls: Object.fromEntries(a.files.map((file) => [file.assetId, file.url])),
         };
       }),
   };

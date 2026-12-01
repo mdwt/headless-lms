@@ -95,15 +95,7 @@ const KNOWN_VIOLATIONS = {
     {
       issue: 54,
       methods: [
-        "AssetsRepository.list",
-        "AutomationsRepository.listRuns",
         "AutomationsRepository.listNotifications",
-        "ContentRepository.listCourses",
-        "ContentRepository.listContent",
-        "ContentRepository.listDownloads",
-        "ContentRepository.listEvents",
-        "ContentRepository.listBundles",
-        "ContentRepository.listCommunities",
         "DiscussionRepository.listCommentThreadsByPost",
         "DiscussionRepository.listComments",
         "DiscussionRepository.listPublishedPosts",
@@ -120,7 +112,6 @@ const KNOWN_VIOLATIONS = {
         "AdminReportRepository.communityMembers",
         "AdminReportRepository.spaceRoster",
         "MemberReportRepository.directory",
-        "MemberReportRepository.events",
       ],
     },
   ],
@@ -186,7 +177,7 @@ const REPOSITORY_SCHEMA = [
   { files: ["credentials.ts"], schema: ["credentials"], owner: "the credentials store" },
   { files: ["outbox.ts"], schema: ["outbox"], owner: "the outbox" },
   {
-    files: ["admin.ts", "member.ts", "event-reports.ts", "reporting-access.ts"],
+    files: ["admin.ts", "member.ts", "reporting-access.ts"],
     schema: [
       "organizations",
       "roles",

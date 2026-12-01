@@ -12,7 +12,7 @@ import { grantOpens, grantStatus } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { personCtes, toDate } from "../organizations/sql.js";
 import { pageBounds, toPage, type Counted } from "../page.js";
-import { countsTowardCourseProgress, courseProgressPercent } from "../progress/sql.js";
+import { activityIsPublished, courseProgressPercent } from "../progress/sql.js";
 import type { EntitlementsQueryPorts } from "./grants.js";
 
 type LearnerRecord = Counted & {
@@ -82,7 +82,7 @@ export async function listCourseLearners(
       select a.id from activities a
       where a.org_id = ${orgId}
         and a.course_id = ${courseId}
-        and ${countsTowardCourseProgress(sql`a`)}
+        and ${activityIsPublished(sql`a`)}
     ),
     course_progress as (
       select pr.org_user_id,
