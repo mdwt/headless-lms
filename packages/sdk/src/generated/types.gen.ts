@@ -15090,17 +15090,13 @@ export type ListCommentsResponses = {
          */
         headline: string | null;
         /**
-         * The same value as `imageUrl`.
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
          */
         image: string | null;
         /**
          * The asset of the profile photo the person set in this organization. Null without one.
          */
         imageAssetId: string | null;
-        /**
-         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-         */
-        imageUrl: string | null;
         /**
          * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
          */
@@ -15143,17 +15139,13 @@ export type ListCommentsResponses = {
          */
         headline: string | null;
         /**
-         * The same value as `imageUrl`.
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
          */
         image: string | null;
         /**
          * The asset of the profile photo the person set in this organization. Null without one.
          */
         imageAssetId: string | null;
-        /**
-         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-         */
-        imageUrl: string | null;
         /**
          * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
          */
@@ -15221,17 +15213,13 @@ export type ListCommentsResponses = {
            */
           headline: string | null;
           /**
-           * The same value as `imageUrl`.
+           * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
            */
           image: string | null;
           /**
            * The asset of the profile photo the person set in this organization. Null without one.
            */
           imageAssetId: string | null;
-          /**
-           * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-           */
-          imageUrl: string | null;
           /**
            * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
            */
@@ -15435,17 +15423,13 @@ export type ListActivityCommentsResponses = {
          */
         headline: string | null;
         /**
-         * The same value as `imageUrl`.
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
          */
         image: string | null;
         /**
          * The asset of the profile photo the person set in this organization. Null without one.
          */
         imageAssetId: string | null;
-        /**
-         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-         */
-        imageUrl: string | null;
         /**
          * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
          */
@@ -15488,17 +15472,13 @@ export type ListActivityCommentsResponses = {
          */
         headline: string | null;
         /**
-         * The same value as `imageUrl`.
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
          */
         image: string | null;
         /**
          * The asset of the profile photo the person set in this organization. Null without one.
          */
         imageAssetId: string | null;
-        /**
-         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-         */
-        imageUrl: string | null;
         /**
          * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
          */
@@ -15718,17 +15698,13 @@ export type CreateActivityCommentResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -15771,17 +15747,13 @@ export type CreateActivityCommentResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -15973,17 +15945,13 @@ export type ListPostCommentsResponses = {
          */
         headline: string | null;
         /**
-         * The same value as `imageUrl`.
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
          */
         image: string | null;
         /**
          * The asset of the profile photo the person set in this organization. Null without one.
          */
         imageAssetId: string | null;
-        /**
-         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-         */
-        imageUrl: string | null;
         /**
          * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
          */
@@ -16026,17 +15994,13 @@ export type ListPostCommentsResponses = {
          */
         headline: string | null;
         /**
-         * The same value as `imageUrl`.
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
          */
         image: string | null;
         /**
          * The asset of the profile photo the person set in this organization. Null without one.
          */
         imageAssetId: string | null;
-        /**
-         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-         */
-        imageUrl: string | null;
         /**
          * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
          */
@@ -16238,17 +16202,13 @@ export type CreatePostCommentResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -16291,17 +16251,13 @@ export type CreatePostCommentResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -16491,17 +16447,13 @@ export type EditCommentResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -16544,17 +16496,13 @@ export type EditCommentResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -16738,17 +16686,13 @@ export type RemoveCommentResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -16791,17 +16735,13 @@ export type RemoveCommentResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -16985,17 +16925,13 @@ export type RestoreCommentResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -17038,17 +16974,13 @@ export type RestoreCommentResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -17232,17 +17164,13 @@ export type ApproveCommentResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -17285,17 +17213,13 @@ export type ApproveCommentResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -17480,17 +17404,13 @@ export type ClearCommentReactionResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -17533,17 +17453,13 @@ export type ClearCommentReactionResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -17733,17 +17649,13 @@ export type SetCommentReactionResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -17786,17 +17698,13 @@ export type SetCommentReactionResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -17986,17 +17894,13 @@ export type FlagCommentResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -18039,17 +17943,13 @@ export type FlagCommentResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -18238,17 +18138,13 @@ export type ResolveCommentFlagsResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -18291,17 +18187,13 @@ export type ResolveCommentFlagsResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -24637,17 +24529,13 @@ export type ListPostsResponses = {
          */
         headline: string | null;
         /**
-         * The same value as `imageUrl`.
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
          */
         image: string | null;
         /**
          * The asset of the profile photo the person set in this organization. Null without one.
          */
         imageAssetId: string | null;
-        /**
-         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-         */
-        imageUrl: string | null;
         /**
          * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
          */
@@ -24922,17 +24810,13 @@ export type CreatePostResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -25159,17 +25043,13 @@ export type GetPostResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -25425,17 +25305,13 @@ export type UpdatePostResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -25670,17 +25546,13 @@ export type SubmitPostResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -25934,17 +25806,13 @@ export type SchedulePostResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -26179,17 +26047,13 @@ export type UnschedulePostResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -26424,17 +26288,13 @@ export type ApprovePostResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -26669,17 +26529,13 @@ export type RemovePostResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -26914,17 +26770,13 @@ export type RestorePostResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -27159,17 +27011,13 @@ export type PinPostResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -27404,17 +27252,13 @@ export type UnpinPostResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -27649,17 +27493,13 @@ export type ClosePostCommentsResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -27895,17 +27735,13 @@ export type OpenPostCommentsResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -28146,17 +27982,13 @@ export type SetPostReactionPolicyResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -28384,17 +28216,13 @@ export type ClearPostReactionResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -28627,17 +28455,13 @@ export type SetPostReactionResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -29086,17 +28910,13 @@ export type FlagPostResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -29328,17 +29148,13 @@ export type ResolvePostFlagsResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -29579,17 +29395,13 @@ export type ListFlagsResponses = {
                */
               headline: string | null;
               /**
-               * The same value as `imageUrl`.
+               * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
                */
               image: string | null;
               /**
                * The asset of the profile photo the person set in this organization. Null without one.
                */
               imageAssetId: string | null;
-              /**
-               * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-               */
-              imageUrl: string | null;
               /**
                * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
                */
@@ -29648,17 +29460,13 @@ export type ListFlagsResponses = {
                */
               headline: string | null;
               /**
-               * The same value as `imageUrl`.
+               * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
                */
               image: string | null;
               /**
                * The asset of the profile photo the person set in this organization. Null without one.
                */
               imageAssetId: string | null;
-              /**
-               * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-               */
-              imageUrl: string | null;
               /**
                * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
                */
@@ -29727,17 +29535,13 @@ export type ListFlagsResponses = {
                */
               headline: string | null;
               /**
-               * The same value as `imageUrl`.
+               * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
                */
               image: string | null;
               /**
                * The asset of the profile photo the person set in this organization. Null without one.
                */
               imageAssetId: string | null;
-              /**
-               * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-               */
-              imageUrl: string | null;
               /**
                * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
                */
@@ -29796,17 +29600,13 @@ export type ListFlagsResponses = {
                */
               headline: string | null;
               /**
-               * The same value as `imageUrl`.
+               * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
                */
               image: string | null;
               /**
                * The asset of the profile photo the person set in this organization. Null without one.
                */
               imageAssetId: string | null;
-              /**
-               * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-               */
-              imageUrl: string | null;
               /**
                * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
                */
@@ -29886,17 +29686,13 @@ export type ListFlagsResponses = {
                */
               headline: string | null;
               /**
-               * The same value as `imageUrl`.
+               * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
                */
               image: string | null;
               /**
                * The asset of the profile photo the person set in this organization. Null without one.
                */
               imageAssetId: string | null;
-              /**
-               * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-               */
-              imageUrl: string | null;
               /**
                * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
                */
@@ -29969,17 +29765,13 @@ export type ListFlagsResponses = {
                */
               headline: string | null;
               /**
-               * The same value as `imageUrl`.
+               * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
                */
               image: string | null;
               /**
                * The asset of the profile photo the person set in this organization. Null without one.
                */
               imageAssetId: string | null;
-              /**
-               * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-               */
-              imageUrl: string | null;
               /**
                * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
                */
@@ -30165,17 +29957,13 @@ export type ListChatsResponses = {
          */
         headline: string | null;
         /**
-         * The same value as `imageUrl`.
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
          */
         image: string | null;
         /**
          * The asset of the profile photo the person set in this organization. Null without one.
          */
         imageAssetId: string | null;
-        /**
-         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-         */
-        imageUrl: string | null;
         /**
          * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
          */
@@ -30397,17 +30185,13 @@ export type StreamChatEventsResponses = {
              */
             headline: string | null;
             /**
-             * The same value as `imageUrl`.
+             * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
              */
             image: string | null;
             /**
              * The asset of the profile photo the person set in this organization. Null without one.
              */
             imageAssetId: string | null;
-            /**
-             * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-             */
-            imageUrl: string | null;
             /**
              * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
              */
@@ -30516,17 +30300,13 @@ export type StreamChatEventsResponses = {
              */
             headline: string | null;
             /**
-             * The same value as `imageUrl`.
+             * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
              */
             image: string | null;
             /**
              * The asset of the profile photo the person set in this organization. Null without one.
              */
             imageAssetId: string | null;
-            /**
-             * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-             */
-            imageUrl: string | null;
             /**
              * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
              */
@@ -30643,17 +30423,13 @@ export type StreamChatEventsResponses = {
              */
             headline: string | null;
             /**
-             * The same value as `imageUrl`.
+             * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
              */
             image: string | null;
             /**
              * The asset of the profile photo the person set in this organization. Null without one.
              */
             imageAssetId: string | null;
-            /**
-             * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-             */
-            imageUrl: string | null;
             /**
              * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
              */
@@ -30896,17 +30672,13 @@ export type StartDirectChatResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -31099,17 +30871,13 @@ export type StartGroupChatResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -31433,17 +31201,13 @@ export type GetChatResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -31636,17 +31400,13 @@ export type AddChatParticipantResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -31903,17 +31663,13 @@ export type AcceptChatResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -32173,17 +31929,13 @@ export type ListMessagesResponses = {
          */
         headline: string | null;
         /**
-         * The same value as `imageUrl`.
+         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
          */
         image: string | null;
         /**
          * The asset of the profile photo the person set in this organization. Null without one.
          */
         imageAssetId: string | null;
-        /**
-         * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-         */
-        imageUrl: string | null;
         /**
          * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
          */
@@ -32383,17 +32135,13 @@ export type SendChatMessageResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -32862,17 +32610,13 @@ export type DeleteChatMessageResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -33057,17 +32801,13 @@ export type EditChatMessageResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -33242,17 +32982,13 @@ export type ClearMessageReactionResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -33432,17 +33168,13 @@ export type SetMessageReactionResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -33622,17 +33354,13 @@ export type FlagMessageResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */
@@ -33811,17 +33539,13 @@ export type ResolveMessageFlagsResponses = {
        */
       headline: string | null;
       /**
-       * The same value as `imageUrl`.
+       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
        */
       image: string | null;
       /**
        * The asset of the profile photo the person set in this organization. Null without one.
        */
       imageAssetId: string | null;
-      /**
-       * The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.
-       */
-      imageUrl: string | null;
       /**
        * Whether the person is team on the course or community the item belongs to: they hold a team role on it, or a team org role.
        */

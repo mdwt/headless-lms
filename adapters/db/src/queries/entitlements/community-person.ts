@@ -25,12 +25,8 @@ export function communityPerson(
   return sql`(
     select cp_badge.id as org_user_id,
       cp_badge.first_name, cp_badge.last_name, cp_badge.display_name, cp_badge.headline,
-      case when cp_badge.status = 'active' then cp_profile.bio end as bio,
-      cp_badge.image_asset_id,
-      cp_badge.team, cp_badge.role_name
+      cp_badge.bio, cp_badge.image_asset_id, cp_badge.team, cp_badge.role_name
     from ${personBadge(defaults, sql`${orgId}`, orgUserId, communityId)} cp_badge
-    join org_users cp_org_user on cp_org_user.org_id = ${orgId} and cp_org_user.id = cp_badge.id
-    left join user_profiles cp_profile on cp_profile.user_id = cp_org_user.user_id
   )`;
 }
 

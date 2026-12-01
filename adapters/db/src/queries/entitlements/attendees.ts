@@ -48,11 +48,7 @@ export async function listEventAttendees(
     )
     select counted.total, counted.found, paged.ordinal as position,
       paged.org_user_id,
-      coalesce(
-        nullif(btrim(p.display_name), ''),
-        nullif(btrim(concat_ws(' ', p.first_name, p.last_name)), ''),
-        ${UNNAMED_MEMBER}
-      ) as name,
+      coalesce(p.display_name, ${UNNAMED_MEMBER}) as name,
       p.email,
       p.image_asset_id,
       ${attendeeSource(sql`paged.direct_source`)} as source,

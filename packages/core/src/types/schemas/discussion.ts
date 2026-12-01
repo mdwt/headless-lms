@@ -60,17 +60,16 @@ export const commentAuthorSchema = z
       .string()
       .nullable()
       .describe('The headline on their profile. Null for an invited person and when not set.'),
-    image: z.string().nullable().describe('The same value as `imageUrl`.'),
-    imageAssetId: idSchema
-      .nullable()
-      .describe(
-        'The asset of the profile photo the person set in this organization. Null without one.',
-      ),
-    imageUrl: z
+    image: z
       .string()
       .nullable()
       .describe(
         'The public URL of the profile photo the person set in this organization. Null for an invited person and when no photo is set.',
+      ),
+    imageAssetId: idSchema
+      .nullable()
+      .describe(
+        'The asset of the profile photo the person set in this organization. Null without one.',
       ),
     team: z
       .boolean()

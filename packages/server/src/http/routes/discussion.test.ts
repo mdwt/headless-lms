@@ -49,7 +49,6 @@ const JAMES = {
   headline: null,
   image: null,
   imageAssetId: null,
-  imageUrl: null,
   team: false,
   roleName: null,
 };

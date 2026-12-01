@@ -391,7 +391,6 @@ describe.skipIf(!url)("chats queries on Postgres", () => {
                 headline: "Founder",
                 image: fileUrls.publicImage(org, people.sarah, photo),
                 imageAssetId: photo,
-                imageUrl: fileUrls.publicImage(org, people.sarah, photo),
                 team: true,
                 roleName: "Owner",
               }
@@ -403,7 +402,6 @@ describe.skipIf(!url)("chats queries on Postgres", () => {
                 headline: null,
                 image: null,
                 imageAssetId: null,
-                imageUrl: null,
                 team: false,
                 roleName: null,
               },
@@ -688,7 +686,6 @@ describe.skipIf(!url)("chats queries on Postgres", () => {
           headline: null,
           image: null,
           imageAssetId: null,
-          imageUrl: null,
           team: false,
           roleName: null,
         },

@@ -29,7 +29,6 @@ const person = (id: string, firstName: string) => ({
   headline: null,
   image: null,
   imageAssetId: null,
-  imageUrl: null,
   team: false,
   roleName: null,
 });

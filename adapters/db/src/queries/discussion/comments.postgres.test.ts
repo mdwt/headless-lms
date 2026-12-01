@@ -516,7 +516,6 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
           headline: null,
           image: null,
           imageAssetId: null,
-          imageUrl: null,
           team: false,
           roleName: null,
         },
@@ -541,7 +540,6 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
         headline: "Founder",
         image,
         imageAssetId: photo,
-        imageUrl: image,
         team: true,
         roleName: "Instructor",
       });
@@ -953,7 +951,6 @@ describe.skipIf(!url)("comments queries on Postgres", () => {
             lastName: null,
             displayName: null,
             image: null,
-            imageUrl: null,
             team: false,
             roleName: null,
           },

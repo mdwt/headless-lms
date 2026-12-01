@@ -32,7 +32,6 @@ type Person = {
   firstName: string | null;
   lastName: string | null;
   displayName: string | null;
-  imageUrl: string | null;
   image: string | null;
 };
 
@@ -379,7 +378,7 @@ function QueueItem({
     >
       <NameAvatar
         name={name}
-        image={person?.imageUrl ?? person?.image ?? null}
+        image={person?.image ?? null}
         className="size-9"
       />
       <div className="flex min-w-0 flex-1 flex-col gap-2.5">

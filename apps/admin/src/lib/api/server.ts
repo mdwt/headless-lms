@@ -164,7 +164,6 @@ function personOf(person: QueuePerson | null): QueuePerson | null {
     firstName: person.firstName,
     lastName: person.lastName,
     displayName: person.displayName,
-    imageUrl: person.imageUrl,
     image: person.image,
   };
 }

@@ -22,18 +22,16 @@ export function toAuthor(
   badge: PersonBadgeRecord,
   fileUrls: Pick<FileUrls, "publicImage">,
 ): CommentAuthor {
-  const image = badge.image_asset_id
-    ? fileUrls.publicImage(orgId, badge.id, badge.image_asset_id)
-    : null;
   return {
     id: badge.id,
     firstName: badge.first_name,
     lastName: badge.last_name,
     displayName: badge.display_name,
     headline: badge.headline,
-    image,
+    image: badge.image_asset_id
+      ? fileUrls.publicImage(orgId, badge.id, badge.image_asset_id)
+      : null,
     imageAssetId: badge.image_asset_id,
-    imageUrl: image,
     team: badge.team,
     roleName: badge.role_name,
   };

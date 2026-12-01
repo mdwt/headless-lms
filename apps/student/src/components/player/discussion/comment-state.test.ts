@@ -17,7 +17,6 @@ const author = {
   headline: null,
   image: null,
   imageAssetId: null,
-  imageUrl: null,
   team: false,
   roleName: null,
 };
@@ -29,7 +28,6 @@ const instructor = {
   headline: null,
   image: null,
   imageAssetId: null,
-  imageUrl: null,
   team: true,
   roleName: "Instructor",
 };

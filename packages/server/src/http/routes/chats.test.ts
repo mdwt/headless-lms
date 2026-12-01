@@ -44,7 +44,6 @@ const SARAH = {
   headline: null,
   image: null,
   imageAssetId: null,
-  imageUrl: null,
   team: true,
   roleName: 'Moderator',
 };

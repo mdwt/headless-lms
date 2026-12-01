@@ -57,8 +57,7 @@ const PLACEMENT: SpaceMemberDetail = {
 const SCOPE = {
   orgId: ORG.id,
   viewerId: 'ou_emma',
-  reads: { org: false, content: [] },
-  moderates: { org: false, content: ['cmy_1'] },
+  communities: { reads: { org: false, content: [] }, moderates: { org: false, content: ['cmy_1'] } },
 };
 
 const unused = async () => {

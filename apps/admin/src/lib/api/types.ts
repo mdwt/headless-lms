@@ -225,7 +225,6 @@ export interface QueuePerson {
   firstName: string | null;
   lastName: string | null;
   displayName: string | null;
-  imageUrl: string | null;
   image: string | null;
 }
 

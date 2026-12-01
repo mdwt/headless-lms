@@ -30,6 +30,20 @@ export function roleCte(orgId: string): SQL {
   )`;
 }
 
+export function profileColumns(person: SQL, user: SQL, profile: SQL): SQL {
+  const active = sql`${person}.status = 'active'`;
+  return sql`case when ${active} then ${user}.first_name end as first_name,
+      case when ${active} then ${user}.last_name end as last_name,
+      case when ${active} then coalesce(
+        nullif(regexp_replace(${profile}.display_name, '^\\s+|\\s+$', '', 'g'), ''),
+        nullif(concat_ws(' ', nullif(${user}.first_name, ''), nullif(${user}.last_name, '')), '')
+      ) end as display_name,
+      case when ${active} then ${profile}.headline end as headline,
+      case when ${active} then ${profile}.bio end as bio,
+      case when ${active} and ${profile}.image_asset_org_id = ${person}.org_id
+        then ${profile}.image_asset_id end as image_asset_id`;
+}
+
 export function personCtes(orgId: string): SQL {
   return sql`invite as (
     select distinct on (lower(i.email))
@@ -41,12 +55,8 @@ export function personCtes(orgId: string): SQL {
   person as (
     select ou.id, ou.status,
       case when ou.status = 'active' then ou.updated_at end as joined_at,
-      case when ou.status = 'active' then u.first_name end as first_name,
-      case when ou.status = 'active' then u.last_name end as last_name,
-      case when ou.status = 'active' then up.display_name end as display_name,
+      ${profileColumns(sql`ou`, sql`u`, sql`up`)},
       case when ou.status = 'active' then u.email else inv.email end as email,
-      case when ou.status = 'active' and up.image_asset_org_id = ou.org_id
-        then up.image_asset_id end as image_asset_id,
       case when inv.status = 'pending' then inv.created_at end as invited_at,
       held.role_key as assigned_role_key,
       coalesce(
@@ -196,6 +206,7 @@ export interface PersonBadgeRecord {
   last_name: string | null;
   display_name: string | null;
   headline: string | null;
+  bio: string | null;
   image_asset_id: string | null;
   team: boolean;
   role_name: string | null;
@@ -211,15 +222,7 @@ export function personBadge(
   const team = sql`(coalesce(pb_item.team, false) or coalesce(pb_org.team, pb_member.team, false))`;
   return sql`(
     select pb_person.id, pb_person.status,
-      case when pb_person.status = 'active' then pb_user.first_name end as first_name,
-      case when pb_person.status = 'active' then pb_user.last_name end as last_name,
-      case when pb_person.status = 'active' then coalesce(
-        nullif(regexp_replace(pb_profile.display_name, '^\\s+|\\s+$', '', 'g'), ''),
-        nullif(concat_ws(' ', nullif(pb_user.first_name, ''), nullif(pb_user.last_name, '')), '')
-      ) end as display_name,
-      case when pb_person.status = 'active' then pb_profile.headline end as headline,
-      case when pb_person.status = 'active' and pb_profile.image_asset_org_id = pb_person.org_id
-        then pb_profile.image_asset_id end as image_asset_id,
+      ${profileColumns(sql`pb_person`, sql`pb_user`, sql`pb_profile`)},
       (${contentId}::text is not null and ${team}) as team,
       case when ${contentId}::text is not null and ${team}
         then coalesce(pb_item.name, pb_org.name, pb_member.name, 'Member') end as role_name
