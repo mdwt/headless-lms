@@ -19,10 +19,11 @@ _openapi:
           flagged item with its author and their badge, and where the item is:
           the space of a post or comment, the chat of a message. A message comes
           with its text and files also when its sender deleted it, and a comment
-          with its text also when it is removed. Filter with `type` and
-          `spaceId`. The order is fixed: items in the order they were first
-          flagged, oldest first, and all the open flags of an item next to each
-          other, oldest first. `counts` gives the number of flagged posts,
+          with its text also when it is removed. A flag on a post the caller
+          cannot read, or on a comment on such a post, is left out. Filter with
+          `type` and `spaceId`. The order is fixed: items in the order they were
+          first flagged, oldest first, and all the open flags of an item next to
+          each other, oldest first. `counts` gives the number of flagged posts,
           comments and messages. 404 when the community does not exist.'
 ---
 
