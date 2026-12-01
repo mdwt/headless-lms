@@ -1679,7 +1679,7 @@ export class Notifications {
   /**
    * List your notifications, newest first, with the unread count of the same filters
    *
-   * For any member of the organization. Filters combine with AND; the values of one filter combine with OR, and `includeOrg=true` with `communityId` adds the org list, so one query reads a community with the course and account notifications. 400 for `includeOrg` without `communityId` or with `scope`. Each notification carries the current titles, names and excerpts of what it refers to; a subject or parent you can no longer open, or that was deleted, is null. `display` is the text stored when it was sent.
+   * For any active member of the organization; no permission is needed, and each caller reads only their own notifications shown in the app. Sorted by when they were sent, newest first; there is no other sort. Filters combine with AND and the values of one filter with OR: `scope` (`org` for the org list, `community` for every community), `communityId` (one community; with `includeOrg=true` the org list as well), `category`, `reason` (matches a notification with any of the reasons), `type` and `unread=true`. A notification in a community you can no longer open is left out of the rows, `total` and `unreadCount`. Each row joins in the community's title, the space's name, the person who acted with their name, photo and team badge in that community, and the current title, or for a comment or a message the excerpt, of the subject and its parent. A subject, parent or space you can no longer open, or that was deleted, is null. `display` is the text stored when it was sent. `unreadCount` counts the unread notifications matching the filters across every page. 400 for `includeOrg` without `communityId` or with `scope`, `communityId` with `scope=org`, or an unknown filter. 403 for a caller who is not an active member of the organization.
    */
   public static listMemberNotifications<ThrowOnError extends boolean = false>(
     parameters?: {
@@ -1734,7 +1734,7 @@ export class Notifications {
   /**
    * Count your unread notifications in the org list and in each community
    *
-   * For any member of the organization. `org` counts the org list; `communities` has one entry per community you can open.
+   * For any active member of the organization; no permission is needed. `org` counts your unread notifications outside any community. `communities` has one entry for every community you can open, ordered by community id, with 0 when none are unread. A community you can no longer open is left out, the same rule the list applies, so each count equals `unreadCount` of the list filtered to that community with `unread=true`. 403 for a caller who is not an active member of the organization.
    */
   public static getMemberNotificationUnreadCounts<ThrowOnError extends boolean = false>(
     options?: Options<never, ThrowOnError>,
@@ -1759,7 +1759,7 @@ export class Notifications {
   /**
    * Read one of your notifications
    *
-   * For any member of the organization. The notification as the list shows it, with current titles, names and excerpts; reading it does not mark it read. 404 when it is not yours or was not shown in the app.
+   * For any active member of the organization; no permission is needed. Returns the notification as the list shows it, with the current titles, names and excerpts joined in. Reading it does not mark it read. 403 for a caller who is not an active member of the organization. 404 when it is not yours, was not shown in the app, or happened in a community you can no longer open.
    */
   public static getMemberNotification<ThrowOnError extends boolean = false>(
     parameters: {
@@ -1876,7 +1876,7 @@ export class Notifications {
   /**
    * Read how you are told about each notification category in a community
    *
-   * For anyone who can open the community. One entry per category of the list in use that can apply to you, each with the channels it offers on this deployment, whether each is on for you and why (`locked`, `space`, `community`, `spaceDefault` or `default`), and `default`, what the channel would be without your own setting at that level. A per-space category also lists every space you can open, with its name. `digest` is the digest schedule of the community, null when it sends none. 404 when you cannot open the community.
+   * For anyone who can open the community: a holder of `communities:read` on it, or a member through an active grant while it is published. Returns your own settings only. One entry per category of the community's list in use (the stored list, else the default), in list order. A category whose only reason is moderating is left out unless you moderate this community. Each category carries the channels it offers on this deployment (in-app first, then email, push and any other), each with `enabled`, `source` (`locked`, `space`, `community`, `spaceDefault` or `default`), `locked`, and `default`, what the channel would be without your own setting at that level. A per-space category also lists, in `spaces`, every space of the community you can open, in space order, with its name and channels; `spaces` is null for any other category. `digest` is the community's digest schedule, null when it sends none. 403 for a caller who is not an active member of the organization. 404 when the community does not exist or you cannot open it.
    */
   public static getMemberCommunityNotificationSettings<ThrowOnError extends boolean = false>(
     parameters: {
@@ -1909,7 +1909,7 @@ export class Notifications {
   /**
    * Switch notification categories on or off per channel in a community
    *
-   * For anyone who can open the community. Each setting switches one category on one channel, for all spaces or, for a per-space category, for one space; `enabled: null` removes your choice so the default applies again. Settings left out keep their values. 404 when you cannot open the community; 422 when a category does not exist, does not offer the channel, the channel is locked, or `spaceId` is given for a category that is not per space.
+   * For anyone who can open the community. Each setting switches one category on one channel, for all spaces or, for a per-space category, for one space; `enabled: null` removes your choice so the default applies again. Settings left out keep their values. Nothing else changes and no event follows; the next notification filed under the category uses the new values. Returns the settings as `getMemberCommunityNotificationSettings` reads them afterwards. 400 when the body is invalid. 403 for a caller who is not an active member of the organization. 404 when you cannot open the community. 422 when a category does not exist, does not offer the channel, the channel is locked, or `spaceId` is given for a category that is not per space.
    */
   public static setMemberCommunityNotificationSettings<ThrowOnError extends boolean = false>(
     parameters: {
@@ -1963,7 +1963,7 @@ export class Notifications {
   /**
    * Read how you are told about notifications outside any community
    *
-   * For anyone signed in to the organization. The organization's categories that can apply to you, such as access and course content, each with the channels it offers, whether each is on for you, and `default`, what it would be without your own setting.
+   * For any active member of the organization; no permission is needed. Returns your own settings only. One entry per category of the organization's list in use (the stored list, else the default), such as access and course content, in list order. A category whose only reason is moderating is left out unless you moderate a course. Each category carries the channels it offers on this deployment (in-app first, then email, push and any other), each with `enabled`, `source` (`locked`, `space`, `community`, `spaceDefault` or `default`), `locked`, and `default`, what the channel would be without your own setting at that level. `spaces` is always null here. 403 for a caller who is not an active member of the organization.
    */
   public static getMemberNotificationSettings<ThrowOnError extends boolean = false>(
     options?: Options<never, ThrowOnError>,
@@ -1988,7 +1988,7 @@ export class Notifications {
   /**
    * Switch notification categories outside any community on or off per channel
    *
-   * For anyone signed in to the organization. Works like the community settings, against the organization's categories; `enabled: null` removes your choice. 422 when a category does not exist, does not offer the channel, the channel is locked, or `spaceId` is given.
+   * For any active member of the organization; no permission is needed. Works like the community settings, against the organization's categories; `enabled: null` removes your choice. Settings left out keep their values, and no event follows. Returns the settings as `getMemberNotificationSettings` reads them afterwards. 400 when the body is invalid. 403 for a caller who is not an active member of the organization. 422 when a category does not exist, does not offer the channel, the channel is locked, or `spaceId` is given.
    */
   public static setMemberNotificationSettings<ThrowOnError extends boolean = false>(
     parameters: {

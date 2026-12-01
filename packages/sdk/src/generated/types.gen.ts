@@ -20660,8 +20660,17 @@ export type ListMemberNotificationsResponses = {
   200: {
     rows: Array<{
       id: string;
+      /**
+       * The notification type, such as `post.replied`
+       */
       type: string;
+      /**
+       * Where it happened: the org, a community, a space or a chat
+       */
       scope: "org" | "community" | "space" | "chat";
+      /**
+       * Every reason the person was told, such as being the post author and following it
+       */
       reasons: Array<
         | "subject"
         | "post_author"
@@ -20694,30 +20703,59 @@ export type ListMemberNotificationsResponses = {
         | "course_member"
         | "event_member"
         | "moderator";
+      /**
+       * The category it was filed under
+       */
       category: string;
       /**
-       * The text stored when the notification was sent
+       * Free-form: the text stored when the notification was sent, keyed by the names the notification type declares
        */
       display: {
         [key: string]: JsonValue;
       };
+      /**
+       * The community it happened in. Null outside any community
+       */
       community: {
         id: string;
         title: string;
       } | null;
+      /**
+       * The space it happened in. Null outside a space and when you can no longer open it
+       */
       space: {
         id: string;
         name: string;
       } | null;
+      /**
+       * Who acted. Null when no one did, or the person was deleted
+       */
       actor: {
         orgUserId: string;
+        /**
+         * The display name, else the first and last name. Null for a person who has not accepted their invite or has no name
+         */
         name: string | null;
+        /**
+         * The public URL of their profile photo. Null when no photo was uploaded here
+         */
         imageUrl: string | null;
+        /**
+         * True when their role in the notification's community, else their org role, is a team role. False for a notification outside any community
+         */
+        team: boolean;
+        /**
+         * The name of that team role. Null when `team` is false
+         */
+        roleName: string | null;
       } | null;
       /**
-       * What the notification is about, with its current title or excerpt; null when you can no longer open it or it was deleted
+       * What the notification is about, with its current title or excerpt. Null when you can no longer open it or it was deleted
        */
       subject: {
+        /**
+         * What kind of item it is
+         */
         type:
           | "post"
           | "comment"
@@ -20731,13 +20769,22 @@ export type ListMemberNotificationsResponses = {
           | "bundle"
           | "activity";
         id: string;
-        title?: string;
-        excerpt?: string;
+        /**
+         * The item's current title. A space or a bundle gives its name; a comment the title of its post or lesson; a message and a chat the other participants' names joined with commas, or `Group chat` when no one else is left; a lesson without a title an empty string
+         */
+        title: string;
+        /**
+         * For a comment or a message, the start of its current text on one line, with each mention written as `@` and the name; at most 280 characters for a comment and 140 for a message. Null for every other item
+         */
+        excerpt: string | null;
       } | null;
       /**
-       * The subject's container, such as a comment's post; null when you can no longer open it or it was deleted
+       * The subject's container, such as a comment's post. Null when there is none, when you can no longer open it or when it was deleted
        */
       parent: {
+        /**
+         * What kind of item it is
+         */
         type:
           | "post"
           | "comment"
@@ -20751,17 +20798,26 @@ export type ListMemberNotificationsResponses = {
           | "bundle"
           | "activity";
         id: string;
-        title?: string;
-        excerpt?: string;
+        /**
+         * The item's current title. A space or a bundle gives its name; a comment the title of its post or lesson; a message and a chat the other participants' names joined with commas, or `Group chat` when no one else is left; a lesson without a title an empty string
+         */
+        title: string;
+        /**
+         * For a comment or a message, the start of its current text on one line, with each mention written as `@` and the name; at most 280 characters for a comment and 140 for a message. Null for every other item
+         */
+        excerpt: string | null;
       } | null;
       createdAt: string;
+      /**
+       * When you first marked it read. Null while unread
+       */
       readAt: string | null;
     }>;
     total: number;
     page: number;
     pageSize: number;
     /**
-     * Unread notifications matching the same filters
+     * Unread notifications matching the same filters, across every page
      */
     unreadCount: number;
   };
@@ -20812,7 +20868,13 @@ export type GetMemberNotificationUnreadCountsResponses = {
    * Default Response
    */
   200: {
+    /**
+     * Unread notifications in the org list, the ones outside any community
+     */
     org: number;
+    /**
+     * One entry per community you can open, by community id, with 0 when none are unread. A community you can no longer open is left out
+     */
     communities: Array<{
       communityId: string;
       unread: number;
@@ -20826,6 +20888,9 @@ export type GetMemberNotificationUnreadCountsResponse =
 export type GetMemberNotificationData = {
   body?: never;
   path: {
+    /**
+     * The id of one of your notifications
+     */
     notificationId: string;
   };
   query?: never;
@@ -20891,8 +20956,17 @@ export type GetMemberNotificationResponses = {
    */
   200: {
     id: string;
+    /**
+     * The notification type, such as `post.replied`
+     */
     type: string;
+    /**
+     * Where it happened: the org, a community, a space or a chat
+     */
     scope: "org" | "community" | "space" | "chat";
+    /**
+     * Every reason the person was told, such as being the post author and following it
+     */
     reasons: Array<
       | "subject"
       | "post_author"
@@ -20925,30 +20999,59 @@ export type GetMemberNotificationResponses = {
       | "course_member"
       | "event_member"
       | "moderator";
+    /**
+     * The category it was filed under
+     */
     category: string;
     /**
-     * The text stored when the notification was sent
+     * Free-form: the text stored when the notification was sent, keyed by the names the notification type declares
      */
     display: {
       [key: string]: JsonValue;
     };
+    /**
+     * The community it happened in. Null outside any community
+     */
     community: {
       id: string;
       title: string;
     } | null;
+    /**
+     * The space it happened in. Null outside a space and when you can no longer open it
+     */
     space: {
       id: string;
       name: string;
     } | null;
+    /**
+     * Who acted. Null when no one did, or the person was deleted
+     */
     actor: {
       orgUserId: string;
+      /**
+       * The display name, else the first and last name. Null for a person who has not accepted their invite or has no name
+       */
       name: string | null;
+      /**
+       * The public URL of their profile photo. Null when no photo was uploaded here
+       */
       imageUrl: string | null;
+      /**
+       * True when their role in the notification's community, else their org role, is a team role. False for a notification outside any community
+       */
+      team: boolean;
+      /**
+       * The name of that team role. Null when `team` is false
+       */
+      roleName: string | null;
     } | null;
     /**
-     * What the notification is about, with its current title or excerpt; null when you can no longer open it or it was deleted
+     * What the notification is about, with its current title or excerpt. Null when you can no longer open it or it was deleted
      */
     subject: {
+      /**
+       * What kind of item it is
+       */
       type:
         | "post"
         | "comment"
@@ -20962,13 +21065,22 @@ export type GetMemberNotificationResponses = {
         | "bundle"
         | "activity";
       id: string;
-      title?: string;
-      excerpt?: string;
+      /**
+       * The item's current title. A space or a bundle gives its name; a comment the title of its post or lesson; a message and a chat the other participants' names joined with commas, or `Group chat` when no one else is left; a lesson without a title an empty string
+       */
+      title: string;
+      /**
+       * For a comment or a message, the start of its current text on one line, with each mention written as `@` and the name; at most 280 characters for a comment and 140 for a message. Null for every other item
+       */
+      excerpt: string | null;
     } | null;
     /**
-     * The subject's container, such as a comment's post; null when you can no longer open it or it was deleted
+     * The subject's container, such as a comment's post. Null when there is none, when you can no longer open it or when it was deleted
      */
     parent: {
+      /**
+       * What kind of item it is
+       */
       type:
         | "post"
         | "comment"
@@ -20982,10 +21094,19 @@ export type GetMemberNotificationResponses = {
         | "bundle"
         | "activity";
       id: string;
-      title?: string;
-      excerpt?: string;
+      /**
+       * The item's current title. A space or a bundle gives its name; a comment the title of its post or lesson; a message and a chat the other participants' names joined with commas, or `Group chat` when no one else is left; a lesson without a title an empty string
+       */
+      title: string;
+      /**
+       * For a comment or a message, the start of its current text on one line, with each mention written as `@` and the name; at most 280 characters for a comment and 140 for a message. Null for every other item
+       */
+      excerpt: string | null;
     } | null;
     createdAt: string;
+    /**
+     * When you first marked it read. Null while unread
+     */
     readAt: string | null;
   };
 };
@@ -20996,6 +21117,9 @@ export type GetMemberNotificationResponse =
 export type MarkMemberNotificationReadData = {
   body?: never;
   path: {
+    /**
+     * The id of one of your notifications
+     */
     notificationId: string;
   };
   query?: never;
@@ -21217,9 +21341,73 @@ export type GetMemberCommunityNotificationSettingsResponses = {
    * Default Response
    */
   200: {
+    /**
+     * Each category of the list in use that can apply to you, in list order
+     */
+    categories: Array<{
+      key: string;
+      /**
+       * True when the category can be set per space
+       */
+      perSpace: boolean;
+      /**
+       * Each channel the category offers on this deployment, in channel order
+       */
+      channels: Array<{
+        /**
+         * The channel: `inApp`, `email`, `push`, or one a deployment adds
+         */
+        channel: string;
+        /**
+         * Whether you are told on this channel
+         */
+        enabled: boolean;
+        /**
+         * What the channel would be without your own setting at this level: what `enabled: null` gives
+         */
+        default: boolean;
+        /**
+         * Why the channel is on or off: locked by the category, your setting for the space, your setting for the whole community (or the org), the default for the space, or the category default
+         */
+        source: "locked" | "space" | "community" | "spaceDefault" | "default";
+        /**
+         * True when the category fixes the channel and no one can change it
+         */
+        locked: boolean;
+      }>;
+      /**
+       * For a per-space category, every space of the community you can open, in space order, with its channels. Null for a category that is not per space
+       */
+      spaces: Array<{
+        spaceId: string;
+        name: string;
+        channels: Array<{
+          /**
+           * The channel: `inApp`, `email`, `push`, or one a deployment adds
+           */
+          channel: string;
+          /**
+           * Whether you are told on this channel
+           */
+          enabled: boolean;
+          /**
+           * What the channel would be without your own setting at this level: what `enabled: null` gives
+           */
+          default: boolean;
+          /**
+           * Why the channel is on or off: locked by the category, your setting for the space, your setting for the whole community (or the org), the default for the space, or the category default
+           */
+          source: "locked" | "space" | "community" | "spaceDefault" | "default";
+          /**
+           * True when the category fixes the channel and no one can change it
+           */
+          locked: boolean;
+        }>;
+      }> | null;
+    }>;
     communityId: string;
     /**
-     * The community's digest schedule; null when it sends no digest
+     * The community's digest schedule. Null when it sends no digest
      */
     digest: {
       cadence: "daily" | "weekly";
@@ -21236,43 +21424,6 @@ export type GetMemberCommunityNotificationSettingsResponses = {
        */
       timeZone: string;
     } | null;
-    categories: Array<{
-      key: string;
-      perSpace: boolean;
-      channels: Array<{
-        channel: string;
-        enabled: boolean;
-        /**
-         * What the channel would be without your own setting at this level: what `enabled: null` gives
-         */
-        default: boolean;
-        /**
-         * Why the channel is on or off: locked by the category, your setting for the space, your setting for the whole community (or the org), the default for the space, or the category default
-         */
-        source: "locked" | "space" | "community" | "spaceDefault" | "default";
-        locked: boolean;
-      }>;
-      /**
-       * Per-space categories only: every space you can open
-       */
-      spaces?: Array<{
-        spaceId: string;
-        name: string;
-        channels: Array<{
-          channel: string;
-          enabled: boolean;
-          /**
-           * What the channel would be without your own setting at this level: what `enabled: null` gives
-           */
-          default: boolean;
-          /**
-           * Why the channel is on or off: locked by the category, your setting for the space, your setting for the whole community (or the org), the default for the space, or the category default
-           */
-          source: "locked" | "space" | "community" | "spaceDefault" | "default";
-          locked: boolean;
-        }>;
-      }>;
-    }>;
   };
 };
 
@@ -21370,8 +21521,95 @@ export type SetMemberCommunityNotificationSettingsResponses = {
   /**
    * Default Response
    */
-  204: unknown;
+  200: {
+    /**
+     * Each category of the list in use that can apply to you, in list order
+     */
+    categories: Array<{
+      key: string;
+      /**
+       * True when the category can be set per space
+       */
+      perSpace: boolean;
+      /**
+       * Each channel the category offers on this deployment, in channel order
+       */
+      channels: Array<{
+        /**
+         * The channel: `inApp`, `email`, `push`, or one a deployment adds
+         */
+        channel: string;
+        /**
+         * Whether you are told on this channel
+         */
+        enabled: boolean;
+        /**
+         * What the channel would be without your own setting at this level: what `enabled: null` gives
+         */
+        default: boolean;
+        /**
+         * Why the channel is on or off: locked by the category, your setting for the space, your setting for the whole community (or the org), the default for the space, or the category default
+         */
+        source: "locked" | "space" | "community" | "spaceDefault" | "default";
+        /**
+         * True when the category fixes the channel and no one can change it
+         */
+        locked: boolean;
+      }>;
+      /**
+       * For a per-space category, every space of the community you can open, in space order, with its channels. Null for a category that is not per space
+       */
+      spaces: Array<{
+        spaceId: string;
+        name: string;
+        channels: Array<{
+          /**
+           * The channel: `inApp`, `email`, `push`, or one a deployment adds
+           */
+          channel: string;
+          /**
+           * Whether you are told on this channel
+           */
+          enabled: boolean;
+          /**
+           * What the channel would be without your own setting at this level: what `enabled: null` gives
+           */
+          default: boolean;
+          /**
+           * Why the channel is on or off: locked by the category, your setting for the space, your setting for the whole community (or the org), the default for the space, or the category default
+           */
+          source: "locked" | "space" | "community" | "spaceDefault" | "default";
+          /**
+           * True when the category fixes the channel and no one can change it
+           */
+          locked: boolean;
+        }>;
+      }> | null;
+    }>;
+    communityId: string;
+    /**
+     * The community's digest schedule. Null when it sends no digest
+     */
+    digest: {
+      cadence: "daily" | "weekly";
+      /**
+       * The day a weekly digest goes out, 0 is Sunday; a daily digest ignores it
+       */
+      weekday: number;
+      /**
+       * The hour of the day it goes out, 0–23
+       */
+      hour: number;
+      /**
+       * The IANA time zone the weekday and hour are in, such as `Europe/Madrid`
+       */
+      timeZone: string;
+    } | null;
+  };
 };
+
+export type SetMemberCommunityNotificationSettingsResponse =
+  SetMemberCommunityNotificationSettingsResponses[keyof SetMemberCommunityNotificationSettingsResponses];
 
 export type GetMemberNotificationSettingsData = {
   body?: never;
@@ -21415,11 +21653,26 @@ export type GetMemberNotificationSettingsResponses = {
    * Default Response
    */
   200: {
+    /**
+     * Each category of the list in use that can apply to you, in list order
+     */
     categories: Array<{
       key: string;
+      /**
+       * True when the category can be set per space
+       */
       perSpace: boolean;
+      /**
+       * Each channel the category offers on this deployment, in channel order
+       */
       channels: Array<{
+        /**
+         * The channel: `inApp`, `email`, `push`, or one a deployment adds
+         */
         channel: string;
+        /**
+         * Whether you are told on this channel
+         */
         enabled: boolean;
         /**
          * What the channel would be without your own setting at this level: what `enabled: null` gives
@@ -21429,16 +21682,25 @@ export type GetMemberNotificationSettingsResponses = {
          * Why the channel is on or off: locked by the category, your setting for the space, your setting for the whole community (or the org), the default for the space, or the category default
          */
         source: "locked" | "space" | "community" | "spaceDefault" | "default";
+        /**
+         * True when the category fixes the channel and no one can change it
+         */
         locked: boolean;
       }>;
       /**
-       * Per-space categories only: every space you can open
+       * For a per-space category, every space of the community you can open, in space order, with its channels. Null for a category that is not per space
        */
-      spaces?: Array<{
+      spaces: Array<{
         spaceId: string;
         name: string;
         channels: Array<{
+          /**
+           * The channel: `inApp`, `email`, `push`, or one a deployment adds
+           */
           channel: string;
+          /**
+           * Whether you are told on this channel
+           */
           enabled: boolean;
           /**
            * What the channel would be without your own setting at this level: what `enabled: null` gives
@@ -21448,9 +21710,12 @@ export type GetMemberNotificationSettingsResponses = {
            * Why the channel is on or off: locked by the category, your setting for the space, your setting for the whole community (or the org), the default for the space, or the category default
            */
           source: "locked" | "space" | "community" | "spaceDefault" | "default";
+          /**
+           * True when the category fixes the channel and no one can change it
+           */
           locked: boolean;
         }>;
-      }>;
+      }> | null;
     }>;
   };
 };
@@ -21539,8 +21804,76 @@ export type SetMemberNotificationSettingsResponses = {
   /**
    * Default Response
    */
-  204: unknown;
+  200: {
+    /**
+     * Each category of the list in use that can apply to you, in list order
+     */
+    categories: Array<{
+      key: string;
+      /**
+       * True when the category can be set per space
+       */
+      perSpace: boolean;
+      /**
+       * Each channel the category offers on this deployment, in channel order
+       */
+      channels: Array<{
+        /**
+         * The channel: `inApp`, `email`, `push`, or one a deployment adds
+         */
+        channel: string;
+        /**
+         * Whether you are told on this channel
+         */
+        enabled: boolean;
+        /**
+         * What the channel would be without your own setting at this level: what `enabled: null` gives
+         */
+        default: boolean;
+        /**
+         * Why the channel is on or off: locked by the category, your setting for the space, your setting for the whole community (or the org), the default for the space, or the category default
+         */
+        source: "locked" | "space" | "community" | "spaceDefault" | "default";
+        /**
+         * True when the category fixes the channel and no one can change it
+         */
+        locked: boolean;
+      }>;
+      /**
+       * For a per-space category, every space of the community you can open, in space order, with its channels. Null for a category that is not per space
+       */
+      spaces: Array<{
+        spaceId: string;
+        name: string;
+        channels: Array<{
+          /**
+           * The channel: `inApp`, `email`, `push`, or one a deployment adds
+           */
+          channel: string;
+          /**
+           * Whether you are told on this channel
+           */
+          enabled: boolean;
+          /**
+           * What the channel would be without your own setting at this level: what `enabled: null` gives
+           */
+          default: boolean;
+          /**
+           * Why the channel is on or off: locked by the category, your setting for the space, your setting for the whole community (or the org), the default for the space, or the category default
+           */
+          source: "locked" | "space" | "community" | "spaceDefault" | "default";
+          /**
+           * True when the category fixes the channel and no one can change it
+           */
+          locked: boolean;
+        }>;
+      }> | null;
+    }>;
+  };
 };
+
+export type SetMemberNotificationSettingsResponse =
+  SetMemberNotificationSettingsResponses[keyof SetMemberNotificationSettingsResponses];
 
 export type ListMemberDevicesData = {
   body?: never;

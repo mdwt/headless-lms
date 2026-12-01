@@ -60364,7 +60364,7 @@
         "tags": [
           "Notifications"
         ],
-        "description": "For any member of the organization. Filters combine with AND; the values of one filter combine with OR, and `includeOrg=true` with `communityId` adds the org list, so one query reads a community with the course and account notifications. 400 for `includeOrg` without `communityId` or with `scope`. Each notification carries the current titles, names and excerpts of what it refers to; a subject or parent you can no longer open, or that was deleted, is null. `display` is the text stored when it was sent.",
+        "description": "For any active member of the organization; no permission is needed, and each caller reads only their own notifications shown in the app. Sorted by when they were sent, newest first; there is no other sort. Filters combine with AND and the values of one filter with OR: `scope` (`org` for the org list, `community` for every community), `communityId` (one community; with `includeOrg=true` the org list as well), `category`, `reason` (matches a notification with any of the reasons), `type` and `unread=true`. A notification in a community you can no longer open is left out of the rows, `total` and `unreadCount`. Each row joins in the community's title, the space's name, the person who acted with their name, photo and team badge in that community, and the current title, or for a comment or a message the excerpt, of the subject and its parent. A subject, parent or space you can no longer open, or that was deleted, is null. `display` is the text stored when it was sent. `unreadCount` counts the unread notifications matching the filters across every page. 400 for `includeOrg` without `communityId` or with `scope`, `communityId` with `scope=org`, or an unknown filter. 403 for a caller who is not an active member of the organization.",
         "parameters": [
           {
             "schema": {
@@ -60475,10 +60475,13 @@
                         "type": "object",
                         "properties": {
                           "id": {
-                            "type": "string"
+                            "type": "string",
+                            "minLength": 1
                           },
                           "type": {
-                            "type": "string"
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_.]{0,63}$",
+                            "description": "The notification type, such as `post.replied`"
                           },
                           "scope": {
                             "type": "string",
@@ -60487,7 +60490,8 @@
                               "community",
                               "space",
                               "chat"
-                            ]
+                            ],
+                            "description": "Where it happened: the org, a community, a space or a chat"
                           },
                           "reasons": {
                             "type": "array",
@@ -60508,7 +60512,8 @@
                                 "event_member",
                                 "moderator"
                               ]
-                            }
+                            },
+                            "description": "Every reason the person was told, such as being the post author and following it"
                           },
                           "matchedReason": {
                             "type": "string",
@@ -60530,21 +60535,25 @@
                             "description": "The reason of the pair the category matched, which picks the wording, such as a reply to your comment"
                           },
                           "category": {
-                            "type": "string"
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                            "description": "The category it was filed under"
                           },
                           "display": {
                             "type": "object",
                             "additionalProperties": {
                               "$ref": "#/components/schemas/JsonValue"
                             },
-                            "description": "The text stored when the notification was sent"
+                            "description": "Free-form: the text stored when the notification was sent, keyed by the names the notification type declares"
                           },
                           "community": {
                             "nullable": true,
+                            "description": "The community it happened in. Null outside any community",
                             "type": "object",
                             "properties": {
                               "id": {
-                                "type": "string"
+                                "type": "string",
+                                "minLength": 1
                               },
                               "title": {
                                 "type": "string"
@@ -60558,10 +60567,12 @@
                           },
                           "space": {
                             "nullable": true,
+                            "description": "The space it happened in. Null outside a space and when you can no longer open it",
                             "type": "object",
                             "properties": {
                               "id": {
-                                "type": "string"
+                                "type": "string",
+                                "minLength": 1
                               },
                               "name": {
                                 "type": "string"
@@ -60575,30 +60586,45 @@
                           },
                           "actor": {
                             "nullable": true,
+                            "description": "Who acted. Null when no one did, or the person was deleted",
                             "type": "object",
                             "properties": {
                               "orgUserId": {
-                                "type": "string"
+                                "type": "string",
+                                "minLength": 1
                               },
                               "name": {
                                 "nullable": true,
+                                "description": "The display name, else the first and last name. Null for a person who has not accepted their invite or has no name",
                                 "type": "string"
                               },
                               "imageUrl": {
                                 "nullable": true,
+                                "description": "The public URL of their profile photo. Null when no photo was uploaded here",
+                                "type": "string"
+                              },
+                              "team": {
+                                "type": "boolean",
+                                "description": "True when their role in the notification's community, else their org role, is a team role. False for a notification outside any community"
+                              },
+                              "roleName": {
+                                "nullable": true,
+                                "description": "The name of that team role. Null when `team` is false",
                                 "type": "string"
                               }
                             },
                             "required": [
                               "orgUserId",
                               "name",
-                              "imageUrl"
+                              "imageUrl",
+                              "team",
+                              "roleName"
                             ],
                             "additionalProperties": false
                           },
                           "subject": {
                             "nullable": true,
-                            "description": "What the notification is about, with its current title or excerpt; null when you can no longer open it or it was deleted",
+                            "description": "What the notification is about, with its current title or excerpt. Null when you can no longer open it or it was deleted",
                             "type": "object",
                             "properties": {
                               "type": {
@@ -60615,27 +60641,34 @@
                                   "event",
                                   "bundle",
                                   "activity"
-                                ]
+                                ],
+                                "description": "What kind of item it is"
                               },
                               "id": {
-                                "type": "string"
+                                "type": "string",
+                                "minLength": 1
                               },
                               "title": {
-                                "type": "string"
+                                "type": "string",
+                                "description": "The item's current title. A space or a bundle gives its name; a comment the title of its post or lesson; a message and a chat the other participants' names joined with commas, or `Group chat` when no one else is left; a lesson without a title an empty string"
                               },
                               "excerpt": {
+                                "nullable": true,
+                                "description": "For a comment or a message, the start of its current text on one line, with each mention written as `@` and the name; at most 280 characters for a comment and 140 for a message. Null for every other item",
                                 "type": "string"
                               }
                             },
                             "required": [
                               "type",
-                              "id"
+                              "id",
+                              "title",
+                              "excerpt"
                             ],
                             "additionalProperties": false
                           },
                           "parent": {
                             "nullable": true,
-                            "description": "The subject's container, such as a comment's post; null when you can no longer open it or it was deleted",
+                            "description": "The subject's container, such as a comment's post. Null when there is none, when you can no longer open it or when it was deleted",
                             "type": "object",
                             "properties": {
                               "type": {
@@ -60652,21 +60685,28 @@
                                   "event",
                                   "bundle",
                                   "activity"
-                                ]
+                                ],
+                                "description": "What kind of item it is"
                               },
                               "id": {
-                                "type": "string"
+                                "type": "string",
+                                "minLength": 1
                               },
                               "title": {
-                                "type": "string"
+                                "type": "string",
+                                "description": "The item's current title. A space or a bundle gives its name; a comment the title of its post or lesson; a message and a chat the other participants' names joined with commas, or `Group chat` when no one else is left; a lesson without a title an empty string"
                               },
                               "excerpt": {
+                                "nullable": true,
+                                "description": "For a comment or a message, the start of its current text on one line, with each mention written as `@` and the name; at most 280 characters for a comment and 140 for a message. Null for every other item",
                                 "type": "string"
                               }
                             },
                             "required": [
                               "type",
-                              "id"
+                              "id",
+                              "title",
+                              "excerpt"
                             ],
                             "additionalProperties": false
                           },
@@ -60676,6 +60716,7 @@
                           },
                           "readAt": {
                             "nullable": true,
+                            "description": "When you first marked it read. Null while unread",
                             "type": "string",
                             "format": "date-time"
                           }
@@ -60716,9 +60757,9 @@
                     },
                     "unreadCount": {
                       "type": "integer",
-                      "minimum": -9007199254740991,
+                      "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "Unread notifications matching the same filters"
+                      "description": "Unread notifications matching the same filters, across every page"
                     }
                   },
                   "required": [
@@ -60863,7 +60904,7 @@
         "tags": [
           "Notifications"
         ],
-        "description": "For any member of the organization. `org` counts the org list; `communities` has one entry per community you can open.",
+        "description": "For any active member of the organization; no permission is needed. `org` counts your unread notifications outside any community. `communities` has one entry for every community you can open, ordered by community id, with 0 when none are unread. A community you can no longer open is left out, the same rule the list applies, so each count equals `unreadCount` of the list filtered to that community with `unread=true`. 403 for a caller who is not an active member of the organization.",
         "responses": {
           "200": {
             "description": "Default Response",
@@ -60874,8 +60915,9 @@
                   "properties": {
                     "org": {
                       "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Unread notifications in the org list, the ones outside any community"
                     },
                     "communities": {
                       "type": "array",
@@ -60883,11 +60925,12 @@
                         "type": "object",
                         "properties": {
                           "communityId": {
-                            "type": "string"
+                            "type": "string",
+                            "minLength": 1
                           },
                           "unread": {
                             "type": "integer",
-                            "minimum": -9007199254740991,
+                            "minimum": 0,
                             "maximum": 9007199254740991
                           }
                         },
@@ -60896,7 +60939,8 @@
                           "unread"
                         ],
                         "additionalProperties": false
-                      }
+                      },
+                      "description": "One entry per community you can open, by community id, with 0 when none are unread. A community you can no longer open is left out"
                     }
                   },
                   "required": [
@@ -60993,7 +61037,7 @@
         "tags": [
           "Notifications"
         ],
-        "description": "For any member of the organization. The notification as the list shows it, with current titles, names and excerpts; reading it does not mark it read. 404 when it is not yours or was not shown in the app.",
+        "description": "For any active member of the organization; no permission is needed. Returns the notification as the list shows it, with the current titles, names and excerpts joined in. Reading it does not mark it read. 403 for a caller who is not an active member of the organization. 404 when it is not yours, was not shown in the app, or happened in a community you can no longer open.",
         "parameters": [
           {
             "schema": {
@@ -61001,7 +61045,8 @@
             },
             "in": "path",
             "name": "notificationId",
-            "required": true
+            "required": true,
+            "description": "The id of one of your notifications"
           }
         ],
         "responses": {
@@ -61013,10 +61058,13 @@
                   "type": "object",
                   "properties": {
                     "id": {
-                      "type": "string"
+                      "type": "string",
+                      "minLength": 1
                     },
                     "type": {
-                      "type": "string"
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_.]{0,63}$",
+                      "description": "The notification type, such as `post.replied`"
                     },
                     "scope": {
                       "type": "string",
@@ -61025,7 +61073,8 @@
                         "community",
                         "space",
                         "chat"
-                      ]
+                      ],
+                      "description": "Where it happened: the org, a community, a space or a chat"
                     },
                     "reasons": {
                       "type": "array",
@@ -61046,7 +61095,8 @@
                           "event_member",
                           "moderator"
                         ]
-                      }
+                      },
+                      "description": "Every reason the person was told, such as being the post author and following it"
                     },
                     "matchedReason": {
                       "type": "string",
@@ -61068,21 +61118,25 @@
                       "description": "The reason of the pair the category matched, which picks the wording, such as a reply to your comment"
                     },
                     "category": {
-                      "type": "string"
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+                      "description": "The category it was filed under"
                     },
                     "display": {
                       "type": "object",
                       "additionalProperties": {
                         "$ref": "#/components/schemas/JsonValue"
                       },
-                      "description": "The text stored when the notification was sent"
+                      "description": "Free-form: the text stored when the notification was sent, keyed by the names the notification type declares"
                     },
                     "community": {
                       "nullable": true,
+                      "description": "The community it happened in. Null outside any community",
                       "type": "object",
                       "properties": {
                         "id": {
-                          "type": "string"
+                          "type": "string",
+                          "minLength": 1
                         },
                         "title": {
                           "type": "string"
@@ -61096,10 +61150,12 @@
                     },
                     "space": {
                       "nullable": true,
+                      "description": "The space it happened in. Null outside a space and when you can no longer open it",
                       "type": "object",
                       "properties": {
                         "id": {
-                          "type": "string"
+                          "type": "string",
+                          "minLength": 1
                         },
                         "name": {
                           "type": "string"
@@ -61113,30 +61169,45 @@
                     },
                     "actor": {
                       "nullable": true,
+                      "description": "Who acted. Null when no one did, or the person was deleted",
                       "type": "object",
                       "properties": {
                         "orgUserId": {
-                          "type": "string"
+                          "type": "string",
+                          "minLength": 1
                         },
                         "name": {
                           "nullable": true,
+                          "description": "The display name, else the first and last name. Null for a person who has not accepted their invite or has no name",
                           "type": "string"
                         },
                         "imageUrl": {
                           "nullable": true,
+                          "description": "The public URL of their profile photo. Null when no photo was uploaded here",
+                          "type": "string"
+                        },
+                        "team": {
+                          "type": "boolean",
+                          "description": "True when their role in the notification's community, else their org role, is a team role. False for a notification outside any community"
+                        },
+                        "roleName": {
+                          "nullable": true,
+                          "description": "The name of that team role. Null when `team` is false",
                           "type": "string"
                         }
                       },
                       "required": [
                         "orgUserId",
                         "name",
-                        "imageUrl"
+                        "imageUrl",
+                        "team",
+                        "roleName"
                       ],
                       "additionalProperties": false
                     },
                     "subject": {
                       "nullable": true,
-                      "description": "What the notification is about, with its current title or excerpt; null when you can no longer open it or it was deleted",
+                      "description": "What the notification is about, with its current title or excerpt. Null when you can no longer open it or it was deleted",
                       "type": "object",
                       "properties": {
                         "type": {
@@ -61153,27 +61224,34 @@
                             "event",
                             "bundle",
                             "activity"
-                          ]
+                          ],
+                          "description": "What kind of item it is"
                         },
                         "id": {
-                          "type": "string"
+                          "type": "string",
+                          "minLength": 1
                         },
                         "title": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "The item's current title. A space or a bundle gives its name; a comment the title of its post or lesson; a message and a chat the other participants' names joined with commas, or `Group chat` when no one else is left; a lesson without a title an empty string"
                         },
                         "excerpt": {
+                          "nullable": true,
+                          "description": "For a comment or a message, the start of its current text on one line, with each mention written as `@` and the name; at most 280 characters for a comment and 140 for a message. Null for every other item",
                           "type": "string"
                         }
                       },
                       "required": [
                         "type",
-                        "id"
+                        "id",
+                        "title",
+                        "excerpt"
                       ],
                       "additionalProperties": false
                     },
                     "parent": {
                       "nullable": true,
-                      "description": "The subject's container, such as a comment's post; null when you can no longer open it or it was deleted",
+                      "description": "The subject's container, such as a comment's post. Null when there is none, when you can no longer open it or when it was deleted",
                       "type": "object",
                       "properties": {
                         "type": {
@@ -61190,21 +61268,28 @@
                             "event",
                             "bundle",
                             "activity"
-                          ]
+                          ],
+                          "description": "What kind of item it is"
                         },
                         "id": {
-                          "type": "string"
+                          "type": "string",
+                          "minLength": 1
                         },
                         "title": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "The item's current title. A space or a bundle gives its name; a comment the title of its post or lesson; a message and a chat the other participants' names joined with commas, or `Group chat` when no one else is left; a lesson without a title an empty string"
                         },
                         "excerpt": {
+                          "nullable": true,
+                          "description": "For a comment or a message, the start of its current text on one line, with each mention written as `@` and the name; at most 280 characters for a comment and 140 for a message. Null for every other item",
                           "type": "string"
                         }
                       },
                       "required": [
                         "type",
-                        "id"
+                        "id",
+                        "title",
+                        "excerpt"
                       ],
                       "additionalProperties": false
                     },
@@ -61214,6 +61299,7 @@
                     },
                     "readAt": {
                       "nullable": true,
+                      "description": "When you first marked it read. Null while unread",
                       "type": "string",
                       "format": "date-time"
                     }
@@ -61402,7 +61488,8 @@
             },
             "in": "path",
             "name": "notificationId",
-            "required": true
+            "required": true,
+            "description": "The id of one of your notifications"
           }
         ],
         "responses": {
@@ -61783,7 +61870,7 @@
         "tags": [
           "Notifications"
         ],
-        "description": "For anyone who can open the community. One entry per category of the list in use that can apply to you, each with the channels it offers on this deployment, whether each is on for you and why (`locked`, `space`, `community`, `spaceDefault` or `default`), and `default`, what the channel would be without your own setting at that level. A per-space category also lists every space you can open, with its name. `digest` is the digest schedule of the community, null when it sends none. 404 when you cannot open the community.",
+        "description": "For anyone who can open the community: a holder of `communities:read` on it, or a member through an active grant while it is published. Returns your own settings only. One entry per category of the community's list in use (the stored list, else the default), in list order. A category whose only reason is moderating is left out unless you moderate this community. Each category carries the channels it offers on this deployment (in-app first, then email, push and any other), each with `enabled`, `source` (`locked`, `space`, `community`, `spaceDefault` or `default`), `locked`, and `default`, what the channel would be without your own setting at that level. A per-space category also lists, in `spaces`, every space of the community you can open, in space order, with its name and channels; `spaces` is null for any other category. `digest` is the community's digest schedule, null when it sends none. 403 for a caller who is not an active member of the organization. 404 when the community does not exist or you cannot open it.",
         "parameters": [
           {
             "schema": {
@@ -61802,12 +61889,149 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                          },
+                          "perSpace": {
+                            "type": "boolean",
+                            "description": "True when the category can be set per space"
+                          },
+                          "channels": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "channel": {
+                                  "type": "string",
+                                  "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,63}$",
+                                  "description": "The channel: `inApp`, `email`, `push`, or one a deployment adds"
+                                },
+                                "enabled": {
+                                  "type": "boolean",
+                                  "description": "Whether you are told on this channel"
+                                },
+                                "default": {
+                                  "type": "boolean",
+                                  "description": "What the channel would be without your own setting at this level: what `enabled: null` gives"
+                                },
+                                "source": {
+                                  "type": "string",
+                                  "enum": [
+                                    "locked",
+                                    "space",
+                                    "community",
+                                    "spaceDefault",
+                                    "default"
+                                  ],
+                                  "description": "Why the channel is on or off: locked by the category, your setting for the space, your setting for the whole community (or the org), the default for the space, or the category default"
+                                },
+                                "locked": {
+                                  "type": "boolean",
+                                  "description": "True when the category fixes the channel and no one can change it"
+                                }
+                              },
+                              "required": [
+                                "channel",
+                                "enabled",
+                                "default",
+                                "source",
+                                "locked"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "Each channel the category offers on this deployment, in channel order"
+                          },
+                          "spaces": {
+                            "nullable": true,
+                            "description": "For a per-space category, every space of the community you can open, in space order, with its channels. Null for a category that is not per space",
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "spaceId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "channels": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "channel": {
+                                        "type": "string",
+                                        "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,63}$",
+                                        "description": "The channel: `inApp`, `email`, `push`, or one a deployment adds"
+                                      },
+                                      "enabled": {
+                                        "type": "boolean",
+                                        "description": "Whether you are told on this channel"
+                                      },
+                                      "default": {
+                                        "type": "boolean",
+                                        "description": "What the channel would be without your own setting at this level: what `enabled: null` gives"
+                                      },
+                                      "source": {
+                                        "type": "string",
+                                        "enum": [
+                                          "locked",
+                                          "space",
+                                          "community",
+                                          "spaceDefault",
+                                          "default"
+                                        ],
+                                        "description": "Why the channel is on or off: locked by the category, your setting for the space, your setting for the whole community (or the org), the default for the space, or the category default"
+                                      },
+                                      "locked": {
+                                        "type": "boolean",
+                                        "description": "True when the category fixes the channel and no one can change it"
+                                      }
+                                    },
+                                    "required": [
+                                      "channel",
+                                      "enabled",
+                                      "default",
+                                      "source",
+                                      "locked"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "spaceId",
+                                "name",
+                                "channels"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "perSpace",
+                          "channels",
+                          "spaces"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Each category of the list in use that can apply to you, in list order"
+                    },
                     "communityId": {
-                      "type": "string"
+                      "type": "string",
+                      "minLength": 1
                     },
                     "digest": {
                       "nullable": true,
-                      "description": "The community's digest schedule; null when it sends no digest",
+                      "description": "The community's digest schedule. Null when it sends no digest",
                       "type": "object",
                       "properties": {
                         "cadence": {
@@ -61841,133 +62065,12 @@
                         "timeZone"
                       ],
                       "additionalProperties": false
-                    },
-                    "categories": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "key": {
-                            "type": "string"
-                          },
-                          "perSpace": {
-                            "type": "boolean"
-                          },
-                          "channels": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "channel": {
-                                  "type": "string"
-                                },
-                                "enabled": {
-                                  "type": "boolean"
-                                },
-                                "default": {
-                                  "type": "boolean",
-                                  "description": "What the channel would be without your own setting at this level: what `enabled: null` gives"
-                                },
-                                "source": {
-                                  "type": "string",
-                                  "enum": [
-                                    "locked",
-                                    "space",
-                                    "community",
-                                    "spaceDefault",
-                                    "default"
-                                  ],
-                                  "description": "Why the channel is on or off: locked by the category, your setting for the space, your setting for the whole community (or the org), the default for the space, or the category default"
-                                },
-                                "locked": {
-                                  "type": "boolean"
-                                }
-                              },
-                              "required": [
-                                "channel",
-                                "enabled",
-                                "default",
-                                "source",
-                                "locked"
-                              ],
-                              "additionalProperties": false
-                            }
-                          },
-                          "spaces": {
-                            "description": "Per-space categories only: every space you can open",
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "spaceId": {
-                                  "type": "string"
-                                },
-                                "name": {
-                                  "type": "string"
-                                },
-                                "channels": {
-                                  "type": "array",
-                                  "items": {
-                                    "type": "object",
-                                    "properties": {
-                                      "channel": {
-                                        "type": "string"
-                                      },
-                                      "enabled": {
-                                        "type": "boolean"
-                                      },
-                                      "default": {
-                                        "type": "boolean",
-                                        "description": "What the channel would be without your own setting at this level: what `enabled: null` gives"
-                                      },
-                                      "source": {
-                                        "type": "string",
-                                        "enum": [
-                                          "locked",
-                                          "space",
-                                          "community",
-                                          "spaceDefault",
-                                          "default"
-                                        ],
-                                        "description": "Why the channel is on or off: locked by the category, your setting for the space, your setting for the whole community (or the org), the default for the space, or the category default"
-                                      },
-                                      "locked": {
-                                        "type": "boolean"
-                                      }
-                                    },
-                                    "required": [
-                                      "channel",
-                                      "enabled",
-                                      "default",
-                                      "source",
-                                      "locked"
-                                    ],
-                                    "additionalProperties": false
-                                  }
-                                }
-                              },
-                              "required": [
-                                "spaceId",
-                                "name",
-                                "channels"
-                              ],
-                              "additionalProperties": false
-                            }
-                          }
-                        },
-                        "required": [
-                          "key",
-                          "perSpace",
-                          "channels"
-                        ],
-                        "additionalProperties": false
-                      }
                     }
                   },
                   "required": [
+                    "categories",
                     "communityId",
-                    "digest",
-                    "categories"
+                    "digest"
                   ],
                   "additionalProperties": false
                 }
@@ -62127,7 +62230,7 @@
         "tags": [
           "Notifications"
         ],
-        "description": "For anyone who can open the community. Each setting switches one category on one channel, for all spaces or, for a per-space category, for one space; `enabled: null` removes your choice so the default applies again. Settings left out keep their values. 404 when you cannot open the community; 422 when a category does not exist, does not offer the channel, the channel is locked, or `spaceId` is given for a category that is not per space.",
+        "description": "For anyone who can open the community. Each setting switches one category on one channel, for all spaces or, for a per-space category, for one space; `enabled: null` removes your choice so the default applies again. Settings left out keep their values. Nothing else changes and no event follows; the next notification filed under the category uses the new values. Returns the settings as `getMemberCommunityNotificationSettings` reads them afterwards. 400 when the body is invalid. 403 for a caller who is not an active member of the organization. 404 when you cannot open the community. 422 when a category does not exist, does not offer the channel, the channel is locked, or `spaceId` is given for a category that is not per space.",
         "requestBody": {
           "required": true,
           "content": {
@@ -62189,11 +62292,198 @@
           }
         ],
         "responses": {
-          "204": {
+          "200": {
             "description": "Default Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                          },
+                          "perSpace": {
+                            "type": "boolean",
+                            "description": "True when the category can be set per space"
+                          },
+                          "channels": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "channel": {
+                                  "type": "string",
+                                  "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,63}$",
+                                  "description": "The channel: `inApp`, `email`, `push`, or one a deployment adds"
+                                },
+                                "enabled": {
+                                  "type": "boolean",
+                                  "description": "Whether you are told on this channel"
+                                },
+                                "default": {
+                                  "type": "boolean",
+                                  "description": "What the channel would be without your own setting at this level: what `enabled: null` gives"
+                                },
+                                "source": {
+                                  "type": "string",
+                                  "enum": [
+                                    "locked",
+                                    "space",
+                                    "community",
+                                    "spaceDefault",
+                                    "default"
+                                  ],
+                                  "description": "Why the channel is on or off: locked by the category, your setting for the space, your setting for the whole community (or the org), the default for the space, or the category default"
+                                },
+                                "locked": {
+                                  "type": "boolean",
+                                  "description": "True when the category fixes the channel and no one can change it"
+                                }
+                              },
+                              "required": [
+                                "channel",
+                                "enabled",
+                                "default",
+                                "source",
+                                "locked"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "Each channel the category offers on this deployment, in channel order"
+                          },
+                          "spaces": {
+                            "nullable": true,
+                            "description": "For a per-space category, every space of the community you can open, in space order, with its channels. Null for a category that is not per space",
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "spaceId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "channels": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "channel": {
+                                        "type": "string",
+                                        "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,63}$",
+                                        "description": "The channel: `inApp`, `email`, `push`, or one a deployment adds"
+                                      },
+                                      "enabled": {
+                                        "type": "boolean",
+                                        "description": "Whether you are told on this channel"
+                                      },
+                                      "default": {
+                                        "type": "boolean",
+                                        "description": "What the channel would be without your own setting at this level: what `enabled: null` gives"
+                                      },
+                                      "source": {
+                                        "type": "string",
+                                        "enum": [
+                                          "locked",
+                                          "space",
+                                          "community",
+                                          "spaceDefault",
+                                          "default"
+                                        ],
+                                        "description": "Why the channel is on or off: locked by the category, your setting for the space, your setting for the whole community (or the org), the default for the space, or the category default"
+                                      },
+                                      "locked": {
+                                        "type": "boolean",
+                                        "description": "True when the category fixes the channel and no one can change it"
+                                      }
+                                    },
+                                    "required": [
+                                      "channel",
+                                      "enabled",
+                                      "default",
+                                      "source",
+                                      "locked"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "spaceId",
+                                "name",
+                                "channels"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "perSpace",
+                          "channels",
+                          "spaces"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Each category of the list in use that can apply to you, in list order"
+                    },
+                    "communityId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "digest": {
+                      "nullable": true,
+                      "description": "The community's digest schedule. Null when it sends no digest",
+                      "type": "object",
+                      "properties": {
+                        "cadence": {
+                          "type": "string",
+                          "enum": [
+                            "daily",
+                            "weekly"
+                          ]
+                        },
+                        "weekday": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 6,
+                          "description": "The day a weekly digest goes out, 0 is Sunday; a daily digest ignores it"
+                        },
+                        "hour": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 23,
+                          "description": "The hour of the day it goes out, 0–23"
+                        },
+                        "timeZone": {
+                          "type": "string",
+                          "description": "The IANA time zone the weekday and hour are in, such as `Europe/Madrid`"
+                        }
+                      },
+                      "required": [
+                        "cadence",
+                        "weekday",
+                        "hour",
+                        "timeZone"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "categories",
+                    "communityId",
+                    "digest"
+                  ],
+                  "additionalProperties": false
+                }
               }
             }
           },
@@ -62397,7 +62687,7 @@
         "tags": [
           "Notifications"
         ],
-        "description": "For anyone signed in to the organization. The organization's categories that can apply to you, such as access and course content, each with the channels it offers, whether each is on for you, and `default`, what it would be without your own setting.",
+        "description": "For any active member of the organization; no permission is needed. Returns your own settings only. One entry per category of the organization's list in use (the stored list, else the default), such as access and course content, in list order. A category whose only reason is moderating is left out unless you moderate a course. Each category carries the channels it offers on this deployment (in-app first, then email, push and any other), each with `enabled`, `source` (`locked`, `space`, `community`, `spaceDefault` or `default`), `locked`, and `default`, what the channel would be without your own setting at that level. `spaces` is always null here. 403 for a caller who is not an active member of the organization.",
         "responses": {
           "200": {
             "description": "Default Response",
@@ -62412,10 +62702,12 @@
                         "type": "object",
                         "properties": {
                           "key": {
-                            "type": "string"
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_]{0,63}$"
                           },
                           "perSpace": {
-                            "type": "boolean"
+                            "type": "boolean",
+                            "description": "True when the category can be set per space"
                           },
                           "channels": {
                             "type": "array",
@@ -62423,10 +62715,13 @@
                               "type": "object",
                               "properties": {
                                 "channel": {
-                                  "type": "string"
+                                  "type": "string",
+                                  "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,63}$",
+                                  "description": "The channel: `inApp`, `email`, `push`, or one a deployment adds"
                                 },
                                 "enabled": {
-                                  "type": "boolean"
+                                  "type": "boolean",
+                                  "description": "Whether you are told on this channel"
                                 },
                                 "default": {
                                   "type": "boolean",
@@ -62444,7 +62739,8 @@
                                   "description": "Why the channel is on or off: locked by the category, your setting for the space, your setting for the whole community (or the org), the default for the space, or the category default"
                                 },
                                 "locked": {
-                                  "type": "boolean"
+                                  "type": "boolean",
+                                  "description": "True when the category fixes the channel and no one can change it"
                                 }
                               },
                               "required": [
@@ -62455,16 +62751,19 @@
                                 "locked"
                               ],
                               "additionalProperties": false
-                            }
+                            },
+                            "description": "Each channel the category offers on this deployment, in channel order"
                           },
                           "spaces": {
-                            "description": "Per-space categories only: every space you can open",
+                            "nullable": true,
+                            "description": "For a per-space category, every space of the community you can open, in space order, with its channels. Null for a category that is not per space",
                             "type": "array",
                             "items": {
                               "type": "object",
                               "properties": {
                                 "spaceId": {
-                                  "type": "string"
+                                  "type": "string",
+                                  "minLength": 1
                                 },
                                 "name": {
                                   "type": "string"
@@ -62475,10 +62774,13 @@
                                     "type": "object",
                                     "properties": {
                                       "channel": {
-                                        "type": "string"
+                                        "type": "string",
+                                        "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,63}$",
+                                        "description": "The channel: `inApp`, `email`, `push`, or one a deployment adds"
                                       },
                                       "enabled": {
-                                        "type": "boolean"
+                                        "type": "boolean",
+                                        "description": "Whether you are told on this channel"
                                       },
                                       "default": {
                                         "type": "boolean",
@@ -62496,7 +62798,8 @@
                                         "description": "Why the channel is on or off: locked by the category, your setting for the space, your setting for the whole community (or the org), the default for the space, or the category default"
                                       },
                                       "locked": {
-                                        "type": "boolean"
+                                        "type": "boolean",
+                                        "description": "True when the category fixes the channel and no one can change it"
                                       }
                                     },
                                     "required": [
@@ -62522,10 +62825,12 @@
                         "required": [
                           "key",
                           "perSpace",
-                          "channels"
+                          "channels",
+                          "spaces"
                         ],
                         "additionalProperties": false
-                      }
+                      },
+                      "description": "Each category of the list in use that can apply to you, in list order"
                     }
                   },
                   "required": [
@@ -62619,7 +62924,7 @@
         "tags": [
           "Notifications"
         ],
-        "description": "For anyone signed in to the organization. Works like the community settings, against the organization's categories; `enabled: null` removes your choice. 422 when a category does not exist, does not offer the channel, the channel is locked, or `spaceId` is given.",
+        "description": "For any active member of the organization; no permission is needed. Works like the community settings, against the organization's categories; `enabled: null` removes your choice. Settings left out keep their values, and no event follows. Returns the settings as `getMemberNotificationSettings` reads them afterwards. 400 when the body is invalid. 403 for a caller who is not an active member of the organization. 422 when a category does not exist, does not offer the channel, the channel is locked, or `spaceId` is given.",
         "requestBody": {
           "required": true,
           "content": {
@@ -62671,11 +62976,155 @@
           }
         },
         "responses": {
-          "204": {
+          "200": {
             "description": "Default Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                          },
+                          "perSpace": {
+                            "type": "boolean",
+                            "description": "True when the category can be set per space"
+                          },
+                          "channels": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "channel": {
+                                  "type": "string",
+                                  "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,63}$",
+                                  "description": "The channel: `inApp`, `email`, `push`, or one a deployment adds"
+                                },
+                                "enabled": {
+                                  "type": "boolean",
+                                  "description": "Whether you are told on this channel"
+                                },
+                                "default": {
+                                  "type": "boolean",
+                                  "description": "What the channel would be without your own setting at this level: what `enabled: null` gives"
+                                },
+                                "source": {
+                                  "type": "string",
+                                  "enum": [
+                                    "locked",
+                                    "space",
+                                    "community",
+                                    "spaceDefault",
+                                    "default"
+                                  ],
+                                  "description": "Why the channel is on or off: locked by the category, your setting for the space, your setting for the whole community (or the org), the default for the space, or the category default"
+                                },
+                                "locked": {
+                                  "type": "boolean",
+                                  "description": "True when the category fixes the channel and no one can change it"
+                                }
+                              },
+                              "required": [
+                                "channel",
+                                "enabled",
+                                "default",
+                                "source",
+                                "locked"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "Each channel the category offers on this deployment, in channel order"
+                          },
+                          "spaces": {
+                            "nullable": true,
+                            "description": "For a per-space category, every space of the community you can open, in space order, with its channels. Null for a category that is not per space",
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "spaceId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "channels": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "channel": {
+                                        "type": "string",
+                                        "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,63}$",
+                                        "description": "The channel: `inApp`, `email`, `push`, or one a deployment adds"
+                                      },
+                                      "enabled": {
+                                        "type": "boolean",
+                                        "description": "Whether you are told on this channel"
+                                      },
+                                      "default": {
+                                        "type": "boolean",
+                                        "description": "What the channel would be without your own setting at this level: what `enabled: null` gives"
+                                      },
+                                      "source": {
+                                        "type": "string",
+                                        "enum": [
+                                          "locked",
+                                          "space",
+                                          "community",
+                                          "spaceDefault",
+                                          "default"
+                                        ],
+                                        "description": "Why the channel is on or off: locked by the category, your setting for the space, your setting for the whole community (or the org), the default for the space, or the category default"
+                                      },
+                                      "locked": {
+                                        "type": "boolean",
+                                        "description": "True when the category fixes the channel and no one can change it"
+                                      }
+                                    },
+                                    "required": [
+                                      "channel",
+                                      "enabled",
+                                      "default",
+                                      "source",
+                                      "locked"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "spaceId",
+                                "name",
+                                "channels"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "perSpace",
+                          "channels",
+                          "spaces"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Each category of the list in use that can apply to you, in list order"
+                    }
+                  },
+                  "required": [
+                    "categories"
+                  ],
+                  "additionalProperties": false
+                }
               }
             }
           },
