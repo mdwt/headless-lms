@@ -1378,7 +1378,7 @@
     {
       "name": "list_media",
       "title": "List media",
-      "description": "Search and page through uploaded files, to use in downloads and events or as cover images of courses, downloads, communities and events. Uploading is done in the admin app.",
+      "description": "Search and page through the organization's uploaded files, to use in downloads and events or as cover images of courses, downloads, communities and events. Each file comes with its media class, size, status, the content item it was uploaded for and signed links to a ready file. Filter by search (filename), kind (image, video, audio or document), source (library, the default, or member) or contentId. Sort by filename, size or createdAt, with - in front for descending; newest first by default. Needs media:read, or with contentId the write permission of that content item. Uploading is done in the admin app.",
       "group": "Downloads, bundles and media",
       "kind": "read",
       "idempotent": true,
@@ -1400,31 +1400,31 @@
           "name": "search",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "Keeps files whose filename contains this text, ignoring case."
         },
         {
           "name": "sort",
-          "type": "string",
+          "type": "\"filename\" | \"-filename\" | \"size\" | \"-size\" | \"createdAt\" | \"-createdAt\"",
           "required": false,
-          "description": null
+          "description": "Sort key, with `-` in front for descending; `-createdAt` when absent. `filename`: the filename, ignoring case. `size`: the stored size in bytes. `createdAt`: when the upload was registered."
         },
         {
           "name": "kind",
           "type": "\"image\" | \"video\" | \"audio\" | \"document\"",
           "required": false,
-          "description": "The media class, derived by the server from the content type."
+          "description": "Keeps files of this media class: `image`, `video`, `audio` or `document`."
         },
         {
           "name": "source",
           "type": "\"library\" | \"member\"",
           "required": false,
-          "description": "Defaults to `library`."
+          "description": "`library` lists the organization's media, `member` lists people's own uploads. `library` when absent."
         },
         {
           "name": "contentId",
           "type": "string",
           "required": false,
-          "description": "Only the files uploaded for this content item."
+          "description": "The id of a course, download, community or event. Keeps the files uploaded for that item."
         }
       ]
     },
@@ -2677,25 +2677,28 @@
     },
     {
       "name": "list_automations",
-      "title": "List workflows and webhooks",
-      "description": "Workflows and webhooks with their triggers, ordered actions and enabled state. Filter by kind (workflow or webhook).",
+      "title": "List workflows",
+      "description": "Every workflow of the organization, newest first, each with its triggers, ordered actions, filter and enabled state. Webhooks are not in this list; use list_webhooks. Needs automations:read.",
       "group": "Workflows and webhooks",
       "kind": "read",
       "idempotent": true,
       "openWorld": false,
-      "fields": [
-        {
-          "name": "kind",
-          "type": "\"workflow\" | \"webhook\"",
-          "required": false,
-          "description": null
-        }
-      ]
+      "fields": []
     },
     {
-      "name": "list_automation_runs",
-      "title": "List workflow and webhook runs",
-      "description": "Runs of one workflow or webhook, newest first, with the trigger event as a webhook would receive it and each action result.",
+      "name": "list_webhooks",
+      "title": "List webhooks",
+      "description": "Every webhook of the organization, newest first, each with its URL, subscribed events, description and enabled state. Signing secrets are not included. Needs automations:read.",
+      "group": "Workflows and webhooks",
+      "kind": "read",
+      "idempotent": true,
+      "openWorld": false,
+      "fields": []
+    },
+    {
+      "name": "get_webhook",
+      "title": "Get webhook",
+      "description": "One webhook by its id, in the shape of a list_webhooks row. The signing secret is not included. Needs automations:read.",
       "group": "Workflows and webhooks",
       "kind": "read",
       "idempotent": true,
@@ -2705,7 +2708,24 @@
           "name": "id",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The id of the workflow or webhook."
+        }
+      ]
+    },
+    {
+      "name": "list_automation_runs",
+      "title": "List workflow runs and webhook deliveries",
+      "description": "Page through the runs of one workflow or the deliveries of one webhook, latest start first, each with its status, every action result and the trigger event as a webhook would receive it. Filter by status (running, completed or failed). Sort by startedAt, finishedAt or status, with - in front for descending. An unknown id gives an empty page. Needs automations:read.",
+      "group": "Workflows and webhooks",
+      "kind": "read",
+      "idempotent": true,
+      "openWorld": false,
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true,
+          "description": "The id of the workflow or webhook."
         },
         {
           "name": "page",
@@ -2720,29 +2740,23 @@
           "description": null
         },
         {
-          "name": "search",
-          "type": "string",
-          "required": false,
-          "description": null
-        },
-        {
-          "name": "sort",
-          "type": "string",
-          "required": false,
-          "description": null
-        },
-        {
           "name": "status",
           "type": "\"running\" | \"completed\" | \"failed\"",
           "required": false,
-          "description": null
+          "description": "Keeps runs with this status: `running`, `completed` or `failed`."
+        },
+        {
+          "name": "sort",
+          "type": "\"startedAt\" | \"-startedAt\" | \"finishedAt\" | \"-finishedAt\" | \"status\" | \"-status\"",
+          "required": false,
+          "description": "Sort key, with `-` in front for descending; `-startedAt` when absent. `startedAt`: when the run started. `finishedAt`: when it finished, running runs last. `status`: the status in alphabetical order, latest start first within one status."
         }
       ]
     },
     {
       "name": "create_automation",
       "title": "Create workflow",
-      "description": "Create a workflow from triggers and ordered actions. Use list_automation_triggers and list_automation_actions for valid values.",
+      "description": "Create a workflow from triggers and ordered actions. Use list_automation_triggers and list_automation_actions for valid values. Returns the workflow as get_automation reads it.",
       "group": "Workflows and webhooks",
       "kind": "write",
       "idempotent": false,
@@ -2758,13 +2772,13 @@
           "name": "triggers",
           "type": "string[]",
           "required": true,
-          "description": null
+          "description": "What starts the workflow: event types the system emits, and schedules written as `schedule:` followed by a cron expression. Duplicates are dropped."
         },
         {
           "name": "actions",
           "type": "object[]",
           "required": true,
-          "description": null
+          "description": "The steps, run in this order. Each names an action type and gives its `input`, free-form JSON in the shape the input schema of that action type declares."
         },
         {
           "name": "description",
@@ -2776,14 +2790,14 @@
           "name": "filter",
           "type": "object | null",
           "required": false,
-          "description": null
+          "description": "Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null or absent runs it for every event of its triggers."
         }
       ]
     },
     {
       "name": "update_automation",
       "title": "Update workflow",
-      "description": "Change a workflow name, description, triggers or actions, or turn it on and off with enabled. Fields left out stay as they are.",
+      "description": "Change a workflow name, description, triggers, actions or filter, or turn it on and off with enabled. Fields left out stay as they are. Returns the workflow as get_automation reads it afterwards.",
       "group": "Workflows and webhooks",
       "kind": "write",
       "idempotent": true,
@@ -2793,7 +2807,7 @@
           "name": "id",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The id of the workflow or webhook."
         },
         {
           "name": "name",
@@ -2811,32 +2825,32 @@
           "name": "triggers",
           "type": "string[]",
           "required": false,
-          "description": null
+          "description": "What starts the workflow: event types the system emits, and schedules written as `schedule:` followed by a cron expression. Duplicates are dropped."
         },
         {
           "name": "actions",
           "type": "object[]",
           "required": false,
-          "description": null
+          "description": "The steps, run in this order. Each names an action type and gives its `input`, free-form JSON in the shape the input schema of that action type declares."
         },
         {
           "name": "filter",
           "type": "object | null",
           "required": false,
-          "description": null
+          "description": "Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null or absent runs it for every event of its triggers."
         },
         {
           "name": "enabled",
           "type": "boolean",
           "required": false,
-          "description": null
+          "description": "A disabled workflow starts no runs."
         }
       ]
     },
     {
       "name": "rerun_automation_run",
       "title": "Re-run workflow or webhook run",
-      "description": "Run a finished workflow or webhook run again with its original trigger event, using the automation's current actions. Emails and webhook deliveries are sent again. The new outcome replaces the run's previous one. A run still in progress can't be re-run.",
+      "description": "Run a finished workflow or webhook run again with its original trigger event, using the automation's current actions. Emails and webhook deliveries are sent again. The new outcome replaces the run's previous one. A run still in progress can't be re-run. Returns the run as a list_automation_runs row reads it afterwards.",
       "group": "Workflows and webhooks",
       "kind": "write",
       "idempotent": false,
@@ -2846,13 +2860,13 @@
           "name": "id",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The id of the workflow or webhook the run belongs to."
         },
         {
           "name": "runId",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The id of the run."
         }
       ]
     },
@@ -2869,14 +2883,14 @@
           "name": "id",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The id of the workflow or webhook."
         }
       ]
     },
     {
       "name": "update_webhook",
       "title": "Update webhook",
-      "description": "Change a webhook URL, events or description, or turn it on and off with enabled. Fields left out stay as they are.",
+      "description": "Change a webhook URL, events or description, or turn it on and off with enabled. Fields left out stay as they are. Returns the webhook as get_webhook reads it afterwards.",
       "group": "Workflows and webhooks",
       "kind": "write",
       "idempotent": true,
@@ -2886,19 +2900,19 @@
           "name": "id",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The id of the workflow or webhook."
         },
         {
           "name": "url",
           "type": "string",
           "required": false,
-          "description": null
+          "description": "The http or https address each subscribed event is POSTed to. It must be a public address."
         },
         {
           "name": "events",
           "type": "string[]",
           "required": false,
-          "description": null
+          "description": "The event types to deliver, from the trigger list. Duplicates are dropped."
         },
         {
           "name": "description",
@@ -2910,7 +2924,7 @@
           "name": "enabled",
           "type": "boolean",
           "required": false,
-          "description": null
+          "description": "A disabled webhook receives no deliveries."
         }
       ]
     },
@@ -2927,7 +2941,7 @@
           "name": "id",
           "type": "string",
           "required": true,
-          "description": null
+          "description": "The id of the workflow or webhook."
         }
       ]
     },

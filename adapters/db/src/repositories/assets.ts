@@ -1,15 +1,6 @@
-import { and, eq, inArray, lt, sql, asc, desc, type SQL } from "drizzle-orm";
-import { contains } from "./contains.js";
+import { and, eq, inArray, lt, asc } from "drizzle-orm";
 import type { AssetsRepository } from "@headless-lms/core/assets";
-import type {
-  Asset,
-  AssetKind,
-  AssetSource,
-  AssetStatus,
-  AssetsQuery,
-  Logger,
-  Page,
-} from "@headless-lms/core/types";
+import type { Asset, AssetKind, AssetSource, AssetStatus, Logger } from "@headless-lms/core/types";
 import { assets } from "../schema/assets.js";
 import { noopLogger } from "@headless-lms/core/shared/logger";
 import type { DbExecutor } from "../client.js";
@@ -35,12 +26,6 @@ function toAsset(row: Row): Asset {
     updatedAt: row.updatedAt,
   };
 }
-
-const SORT_COLUMNS = {
-  filename: assets.filename,
-  size: assets.size,
-  createdAt: assets.createdAt,
-} as const;
 
 export class DrizzleAssetsRepository implements AssetsRepository {
   constructor(
@@ -73,55 +58,6 @@ export class DrizzleAssetsRepository implements AssetsRepository {
       throw new Error("failed to insert asset");
     }
     return toAsset(row);
-  }
-
-  async list(orgId: string, query: AssetsQuery): Promise<Page<Asset>> {
-    const filters: (SQL | undefined)[] = [eq(assets.orgId, orgId)];
-    if (query.kind) {
-      filters.push(eq(assets.kind, query.kind));
-    }
-    if (query.source) {
-      filters.push(eq(assets.source, query.source));
-    }
-    if (query.contentId) {
-      filters.push(eq(assets.contentId, query.contentId));
-    }
-    const q = query.search?.trim();
-    if (q) {
-      filters.push(contains(assets.filename, q));
-    }
-    const where = and(...filters);
-
-    const orderBy = (() => {
-      if (!query.sort) {
-        return desc(assets.createdAt);
-      }
-      const descending = query.sort.startsWith("-");
-      const field = descending ? query.sort.slice(1) : query.sort;
-      const col = SORT_COLUMNS[field as keyof typeof SORT_COLUMNS] ?? assets.createdAt;
-      return descending ? desc(col) : asc(col);
-    })();
-
-    const offset = (query.page - 1) * query.pageSize;
-    const rows = await this.db
-      .select()
-      .from(assets)
-      .where(where)
-      .orderBy(orderBy)
-      .limit(query.pageSize)
-      .offset(offset);
-
-    const counted = await this.db
-      .select({ value: sql<number>`count(*)::int` })
-      .from(assets)
-      .where(where);
-
-    return {
-      rows: rows.map(toAsset),
-      total: counted[0]?.value ?? 0,
-      page: query.page,
-      pageSize: query.pageSize,
-    };
   }
 
   async findById(orgId: string, id: string): Promise<Asset | null> {

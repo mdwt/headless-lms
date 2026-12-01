@@ -2,7 +2,9 @@
 import {
   createDb,
   type DatabasePoolOptions,
+  DrizzleAssetsQueries,
   DrizzleAssetsRepository,
+  DrizzleAutomationsQueries,
   DrizzleAutomationsRepository,
   DrizzleConnectionsRepository,
   DrizzleContentRepository,
@@ -10,7 +12,9 @@ import {
   DrizzleAdminRepository,
   DrizzleDiscussionRepository,
   DrizzleEntitlementsRepository,
+  DrizzleIdentityQueries,
   DrizzleIdentityRepository,
+  DrizzleIntegrationsQueries,
   DrizzleMemberRepository,
   DrizzleOrganizationsQueries,
   DrizzleEntitlementsQueries,
@@ -71,6 +75,8 @@ import {
   DevicesServiceImpl,
   IdentityServiceImpl,
   NotificationSettingsServiceImpl,
+  identityQueryAccess,
+  type IdentityQueries,
   type SessionAdmin,
 } from '@headless-lms/core/identity';
 import {
@@ -89,10 +95,17 @@ import {
 import {
   AssetsServiceImpl,
   assetsJobs,
+  assetsQueryAccess,
   assetsRecurringJobs,
+  createAssetLinks,
   createFileUrls,
+  type AssetsQueries,
 } from '@headless-lms/core/assets';
-import { IntegrationsServiceImpl } from '@headless-lms/core/integrations';
+import {
+  IntegrationsServiceImpl,
+  integrationsQueryAccess,
+  type IntegrationsQueries,
+} from '@headless-lms/core/integrations';
 import {
   AutomationsServiceImpl,
   DEFAULT_COMMUNITY_CATEGORIES,
@@ -103,7 +116,9 @@ import {
   NotificationsServiceImpl,
   RECIPIENT_RULES,
   SchedulerChatDebounce,
+  automationsQueryAccess,
   notificationJobs,
+  type AutomationsQueries,
   type NotificationCategories,
 } from '@headless-lms/core/automations';
 import { buildNotificationRegistries, configuredPushSender } from './notification-channels.js';
@@ -275,6 +290,10 @@ export interface Container {
   devices: DevicesServiceImpl;
   notificationList: NotificationsServiceImpl;
   queries: {
+    assets: GuardedQueries<AssetsQueries>;
+    automations: GuardedQueries<AutomationsQueries>;
+    identity: GuardedQueries<IdentityQueries>;
+    integrations: GuardedQueries<IntegrationsQueries>;
     organizations: GuardedQueries<OrganizationsQueries>;
     entitlements: GuardedQueries<EntitlementsQueries>;
   };
@@ -651,6 +670,24 @@ export async function buildContainer(
   };
 
   const queries: Container['queries'] = {
+    assets: guardQueries<AssetsQueries>(
+      new DrizzleAssetsQueries(db, {
+        links: createAssetLinks(storage, config.deliveryExpirySeconds),
+      }),
+      assetsQueryAccess,
+    ),
+    automations: guardQueries<AutomationsQueries>(
+      new DrizzleAutomationsQueries(db),
+      automationsQueryAccess,
+    ),
+    identity: guardQueries<IdentityQueries>(
+      new DrizzleIdentityQueries(db, { fileUrls }),
+      identityQueryAccess,
+    ),
+    integrations: guardQueries<IntegrationsQueries>(
+      new DrizzleIntegrationsQueries(db),
+      integrationsQueryAccess,
+    ),
     organizations: guardQueries<OrganizationsQueries>(
       new DrizzleOrganizationsQueries(db, { roles: orgRoleSet(options?.roles), fileUrls }),
       organizationsQueryAccess,

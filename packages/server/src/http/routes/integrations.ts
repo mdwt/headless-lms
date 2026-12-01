@@ -1,6 +1,6 @@
 // HTTP routes for integrations (an org's connections to external services).
 // Credentials are write-only: accepted on connect/reconnect, never present in a
-// response — `toApi` strips the credentialRef so not even the reference leaks.
+// response, not even the reference to them.
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -9,22 +9,16 @@ import {
   AvailableIntegrationsList,
   ConfigureRequest,
   ConnectRequest,
-  Connection,
   ConnectionActionParams,
+  ConnectionDetail,
   ConnectionIdParam,
   ConnectionsList,
   InvokeActionRequest,
   ReconnectRequest,
   refusals,
 } from '../schemas/index.js';
-import type { Connection as DomainConnection } from '@headless-lms/core/integrations';
 import type { Container } from '../../app/container.js';
 import { resolveActor } from '../scope.js';
-
-function toApi(connection: DomainConnection): Connection {
-  const { credentialRef: _credentialRef, ...rest } = connection;
-  return rest;
-}
 
 export async function integrationsRoutes(
   app: FastifyInstance,
@@ -32,6 +26,7 @@ export async function integrationsRoutes(
 ): Promise<void> {
   const r = app.withTypeProvider<ZodTypeProvider>();
   const integrations = container.integrations;
+  const queries = container.queries.integrations;
   const tags = ['Integrations'];
 
   r.route({
@@ -57,13 +52,11 @@ export async function integrationsRoutes(
       operationId: 'listConnections',
       tags,
       summary: "List the organization's integration connections",
-      description: `Requires \`integrations:read\`. Secrets are never returned.`,
+      description:
+        'Requires `integrations:read`; 403 without it. Returns every connection of the organization with its integration, configuration and active flag, ordered by integration id. The list is not paged and takes no filter. Neither the secrets nor a reference to them are returned.',
       response: { 200: ConnectionsList, ...refusals(403) },
     },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return (await integrations.list(actor)).map(toApi);
-    },
+    handler: async (req) => queries.listConnections(await resolveActor(container, req)),
   });
 
   r.route({
@@ -73,14 +66,15 @@ export async function integrationsRoutes(
       operationId: 'connectIntegration',
       tags,
       summary: 'Connect an integration',
-      description: `Requires \`integrations:write\`. Stores the secrets encrypted; they are never returned. 400 when the integration is unknown or the config is invalid; 409 when the organization already has a connection to it.`,
+      description:
+        'Requires `integrations:write`; 403 without it. Creates an active connection to the integration, stores its secrets encrypted and emits `integration.connection.created`. Returns the connection as `getConnection` reads it; the secrets are never returned. 400 when the body is invalid, the integration is unknown or the config does not fit the config schema of the integration. 409 when the organization already has a connection to it.',
       body: ConnectRequest,
-      response: { 201: Connection, ...refusals(400, 403, 409) },
+      response: { 201: ConnectionDetail, ...refusals(400, 403, 409) },
     },
     handler: async (req, reply) => {
       const actor = await resolveActor(container, req);
-      const connection = await integrations.connect(req.body, actor);
-      return reply.code(201).send(toApi(connection));
+      const { id } = await integrations.connect(req.body, actor);
+      return reply.code(201).send(await queries.getConnection(id, actor));
     },
   });
 
@@ -91,14 +85,13 @@ export async function integrationsRoutes(
       operationId: 'getConnection',
       tags,
       summary: 'Get a connection',
-      description: `Requires \`integrations:read\`. Secrets are never returned.`,
+      description:
+        'Requires `integrations:read`; 403 without it. Returns one connection in the shape of a row of the connection list. Neither the secrets nor a reference to them are returned. 404 when the organization has no connection with that id.',
       params: ConnectionIdParam,
-      response: { 200: Connection, ...refusals(403, 404) },
+      response: { 200: ConnectionDetail, ...refusals(403, 404) },
     },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return toApi(await integrations.get(req.params.id, actor));
-    },
+    handler: async (req) =>
+      queries.getConnection(req.params.id, await resolveActor(container, req)),
   });
 
   r.route({
@@ -108,14 +101,16 @@ export async function integrationsRoutes(
       operationId: 'configureConnection',
       tags,
       summary: "Change a connection's configuration or active flag",
-      description: `Requires \`integrations:write\`. 400 when the config is invalid for the integration.`,
+      description:
+        'Requires `integrations:write`; 403 without it. Changes only the fields sent and emits `integration.connection.updated`. Returns the connection as `getConnection` reads it afterwards. 400 when the body is invalid or the config does not fit the config schema of the integration. 404 when the organization has no connection with that id.',
       params: ConnectionIdParam,
       body: ConfigureRequest,
-      response: { 200: Connection, ...refusals(400, 403, 404) },
+      response: { 200: ConnectionDetail, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return toApi(await integrations.configure(req.params.id, req.body, actor));
+      await integrations.configure(req.params.id, req.body, actor);
+      return queries.getConnection(req.params.id, actor);
     },
   });
 
@@ -126,14 +121,16 @@ export async function integrationsRoutes(
       operationId: 'reconnectIntegration',
       tags,
       summary: "Replace a connection's secrets",
-      description: `Requires \`integrations:write\`. The new secrets replace the stored ones.`,
+      description:
+        'Requires `integrations:write`; 403 without it. Replaces the stored secrets with the ones sent and emits `integration.connection.updated`. Returns the connection as `getConnection` reads it afterwards; the secrets are never returned. 400 when the body is invalid. 404 when the organization has no connection with that id.',
       params: ConnectionIdParam,
       body: ReconnectRequest,
-      response: { 200: Connection, ...refusals(403, 404) },
+      response: { 200: ConnectionDetail, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return toApi(await integrations.reconnect(req.params.id, req.body.secrets, actor));
+      await integrations.reconnect(req.params.id, req.body.secrets, actor);
+      return queries.getConnection(req.params.id, actor);
     },
   });
 

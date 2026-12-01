@@ -1,8 +1,8 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import type { Container } from '../../../app/container.js';
-import { resolveCaller } from '../../scope.js';
-import { UpdateProfile, UserProfile, refusals } from '../../schemas/index.js';
+import { resolveActor, resolveCaller } from '../../scope.js';
+import { ProfileDetail, UpdateProfile, refusals } from '../../schemas/index.js';
 
 export async function memberProfileRoutes(
   app: FastifyInstance,
@@ -25,12 +25,11 @@ export async function memberProfileRoutes(
       tags,
       summary: 'Read your profile',
       description:
-        'For any active member of the organization. The profile is yours across organizations; `imageUrl` is set only when the photo was uploaded in this organization. Before you save one, every field is empty.',
-      response: { 200: UserProfile, ...refusals(403) },
+        "For any active member of the organization; no permission is needed. Returns the caller's own profile: display name, headline, bio, photo and the free-form `extra`. The profile is the same in every organization the person is in, except the photo: `imageAssetId` and `imageUrl` are set only when the photo was uploaded in this organization. Before the first save every field is empty and both dates are null. 403 for a caller who is not an active member of the organization.",
+      response: { 200: ProfileDetail, ...refusals(403) },
     },
-    handler: async (req) => {
-      return container.identity.profileOf(await memberOf(req));
-    },
+    handler: async (req) =>
+      container.queries.identity.getProfile(await resolveActor(container, req)),
   });
 
   r.route({
@@ -42,12 +41,14 @@ export async function memberProfileRoutes(
       tags,
       summary: 'Update your profile',
       description:
-        'For a member of the organization. Changes only the fields sent; null clears one. 404 when `imageAssetId` is not a finalized image you uploaded here.',
+        'For any active member of the organization; no permission is needed. Changes only the fields sent; null clears one. Setting `imageAssetId` publishes that image as the profile photo in this organization, and clearing it withdraws the published copy. Returns the profile as `getMemberProfile` reads it afterwards. 400 when the body is invalid. 403 for a caller who is not an active member of the organization. 404 when `imageAssetId` is not a ready image the caller uploaded here as a member upload.',
       body: UpdateProfile,
-      response: { 200: UserProfile, ...refusals(403, 404) },
+      response: { 200: ProfileDetail, ...refusals(400, 403, 404) },
     },
     handler: async (req) => {
-      return container.identity.updateProfile(req.body, await memberOf(req));
+      const member = await memberOf(req);
+      await container.identity.updateProfile(req.body, member);
+      return container.queries.identity.getProfile(member);
     },
   });
 }

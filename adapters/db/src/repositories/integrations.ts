@@ -1,5 +1,5 @@
 // integrations — Drizzle repository (implements the core outbound port).
-import { and, asc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { DbExecutor } from "../client.js";
 import type { Connection, ConnectionsRepository } from "@headless-lms/core/integrations";
 import { connections } from "../schema/integrations.js";
@@ -67,15 +67,6 @@ export class DrizzleConnectionsRepository implements ConnectionsRepository {
       .where(and(eq(connections.orgId, orgId), eq(connections.integrationId, integrationId)))
       .limit(1);
     return row ? toConnection(row) : null;
-  }
-
-  async list(orgId: string): Promise<Connection[]> {
-    const rows = await this.db
-      .select()
-      .from(connections)
-      .where(eq(connections.orgId, orgId))
-      .orderBy(asc(connections.integrationId));
-    return rows.map(toConnection);
   }
 
   async update(

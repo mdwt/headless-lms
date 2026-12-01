@@ -114,14 +114,13 @@ const cases: ToolCase[] = [
   {
     tool: 'list_media',
     args: { kind: 'video' },
-    service: 'assets.list',
+    service: 'queries.assets.listAssets',
     expected: [{ page: 1, pageSize: 20, kind: 'video' }, OWNER],
     returns: {
       rows: [
         {
           orgId: 'org_1',
           id: 'ast_1',
-          key: 'org_1/ast_1/intro.mp4',
           kind: 'video',
           source: 'library',
           filename: 'intro.mp4',

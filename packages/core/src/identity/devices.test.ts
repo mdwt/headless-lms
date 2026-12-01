@@ -96,11 +96,10 @@ describe('devices', () => {
   });
 
   it('moves a token registered by another person to the caller', async () => {
-    const { service } = harness();
+    const { service, rows } = harness();
     await service.register(iphone, sarah);
     await service.register(iphone, james);
-    await expect(service.list(sarah)).resolves.toEqual([]);
-    await expect(service.list(james)).resolves.toMatchObject([{ id: 'dev_1' }]);
+    expect(rows.map((row) => [row.id, row.userId])).toEqual([['dev_1', 'usr_james']]);
   });
 
   it('stores web push keys with a browser subscription', async () => {
@@ -161,11 +160,11 @@ describe('devices', () => {
   });
 
   it('removes only the caller’s own device', async () => {
-    const { service } = harness();
+    const { service, rows } = harness();
     const device = await service.register(iphone, sarah);
     await expect(service.remove(device.id, james)).rejects.toBeInstanceOf(NotFoundError);
     await service.remove(device.id, sarah);
-    await expect(service.list(sarah)).resolves.toEqual([]);
+    expect(rows).toEqual([]);
   });
 
   it('gives the push channel only the devices seen since the cutoff', async () => {

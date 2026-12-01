@@ -6786,259 +6786,6 @@
         }
       }
     },
-    "/api/notification-categories/defaults": {
-      "get": {
-        "operationId": "getDefaultNotificationCategories",
-        "summary": "Get the default notification categories",
-        "tags": [
-          "Notifications"
-        ],
-        "description": "Requires one of `notification_categories:read`, `communities:read`. The default org list (`scope=org`, which needs `notification_categories:read`) or community list (`scope=community`, which also takes `communities:read` on any community), offering only the configured channels.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "org",
-                "community"
-              ]
-            },
-            "in": "query",
-            "name": "scope",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "categories": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "key": {
-                            "type": "string",
-                            "pattern": "^[a-z][a-z0-9_]{0,63}$"
-                          },
-                          "covers": {
-                            "minItems": 1,
-                            "maxItems": 50,
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "type": {
-                                  "type": "string",
-                                  "pattern": "^[a-z][a-z0-9_.]{0,63}$"
-                                },
-                                "reasons": {
-                                  "minItems": 1,
-                                  "maxItems": 13,
-                                  "type": "array",
-                                  "items": {
-                                    "type": "string",
-                                    "enum": [
-                                      "subject",
-                                      "post_author",
-                                      "comment_author",
-                                      "message_author",
-                                      "follower",
-                                      "thread_participant",
-                                      "mentioned",
-                                      "participant",
-                                      "space_member",
-                                      "community_member",
-                                      "course_member",
-                                      "event_member",
-                                      "moderator"
-                                    ]
-                                  }
-                                }
-                              },
-                              "required": [
-                                "type",
-                                "reasons"
-                              ],
-                              "additionalProperties": false
-                            }
-                          },
-                          "channels": {
-                            "type": "object",
-                            "additionalProperties": {
-                              "type": "object",
-                              "properties": {
-                                "default": {
-                                  "type": "boolean"
-                                },
-                                "locked": {
-                                  "type": "boolean"
-                                }
-                              },
-                              "required": [
-                                "default",
-                                "locked"
-                              ],
-                              "additionalProperties": false
-                            }
-                          },
-                          "perSpace": {
-                            "type": "boolean"
-                          },
-                          "spaceDefaults": {
-                            "type": "object",
-                            "additionalProperties": {
-                              "type": "object",
-                              "additionalProperties": {
-                                "type": "boolean"
-                              }
-                            }
-                          }
-                        },
-                        "required": [
-                          "key",
-                          "covers",
-                          "channels"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "categories"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "issues": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "path": {
-                            "type": "string",
-                            "description": "Where in the request, such as `body.topics[1].name`"
-                          },
-                          "message": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "path",
-                          "message"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/app": {
       "get": {
         "operationId": "getApp",
@@ -35504,7 +35251,7 @@
         "tags": [
           "Profile"
         ],
-        "description": "For any active member of the organization. The profile is yours across organizations; `imageUrl` is set only when the photo was uploaded in this organization. Before you save one, every field is empty.",
+        "description": "For any active member of the organization; no permission is needed. Returns the caller's own profile: display name, headline, bio, photo and the free-form `extra`. The profile is the same in every organization the person is in, except the photo: `imageAssetId` and `imageUrl` are set only when the photo was uploaded in this organization. Before the first save every field is empty and both dates are null. 403 for a caller who is not an active member of the organization.",
         "responses": {
           "200": {
             "description": "Default Response",
@@ -35515,39 +35262,49 @@
                   "properties": {
                     "userId": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The person the profile belongs to. A person has one profile across the organizations they are in."
                     },
                     "displayName": {
                       "nullable": true,
+                      "description": "Null when not set.",
                       "type": "string"
                     },
                     "headline": {
                       "nullable": true,
+                      "description": "Null when not set.",
                       "type": "string"
                     },
                     "bio": {
                       "nullable": true,
+                      "description": "Null when not set.",
                       "type": "string"
                     },
                     "imageAssetId": {
                       "nullable": true,
+                      "description": "The asset of the profile photo. Null when no photo is set and when the photo was uploaded in another organization.",
                       "type": "string",
                       "minLength": 1
+                    },
+                    "imageUrl": {
+                      "nullable": true,
+                      "description": "The public URL of the profile photo. Null when `imageAssetId` is.",
+                      "type": "string"
                     },
                     "extra": {
                       "$ref": "#/components/schemas/JsonValue"
                     },
                     "createdAt": {
+                      "nullable": true,
+                      "description": "When the profile was first saved. Null before that.",
                       "type": "string",
                       "format": "date-time"
                     },
                     "updatedAt": {
+                      "nullable": true,
+                      "description": "When the profile was last saved. Null before the first save.",
                       "type": "string",
                       "format": "date-time"
-                    },
-                    "imageUrl": {
-                      "nullable": true,
-                      "type": "string"
                     }
                   },
                   "required": [
@@ -35556,10 +35313,10 @@
                     "headline",
                     "bio",
                     "imageAssetId",
+                    "imageUrl",
                     "extra",
                     "createdAt",
-                    "updatedAt",
-                    "imageUrl"
+                    "updatedAt"
                   ],
                   "additionalProperties": false
                 }
@@ -35649,7 +35406,7 @@
         "tags": [
           "Profile"
         ],
-        "description": "For a member of the organization. Changes only the fields sent; null clears one. 404 when `imageAssetId` is not a finalized image you uploaded here.",
+        "description": "For any active member of the organization; no permission is needed. Changes only the fields sent; null clears one. Setting `imageAssetId` publishes that image as the profile photo in this organization, and clearing it withdraws the published copy. Returns the profile as `getMemberProfile` reads it afterwards. 400 when the body is invalid. 403 for a caller who is not an active member of the organization. 404 when `imageAssetId` is not a ready image the caller uploaded here as a member upload.",
         "requestBody": {
           "required": true,
           "content": {
@@ -35658,22 +35415,25 @@
                 "type": "object",
                 "properties": {
                   "displayName": {
+                    "description": "Null clears it.",
                     "nullable": true,
                     "type": "string",
                     "maxLength": 80
                   },
                   "headline": {
+                    "description": "Null clears it.",
                     "nullable": true,
                     "type": "string",
                     "maxLength": 160
                   },
                   "bio": {
+                    "description": "Null clears it.",
                     "nullable": true,
                     "type": "string",
                     "maxLength": 2000
                   },
                   "imageAssetId": {
-                    "description": "A finalized image you uploaded through `requestMemberUpload`; null clears it",
+                    "description": "A ready image you uploaded in this organization as a member upload (`requestUpload` with `source: member`); null clears the photo",
                     "nullable": true,
                     "type": "string",
                     "minLength": 1
@@ -35701,39 +35461,49 @@
                   "properties": {
                     "userId": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The person the profile belongs to. A person has one profile across the organizations they are in."
                     },
                     "displayName": {
                       "nullable": true,
+                      "description": "Null when not set.",
                       "type": "string"
                     },
                     "headline": {
                       "nullable": true,
+                      "description": "Null when not set.",
                       "type": "string"
                     },
                     "bio": {
                       "nullable": true,
+                      "description": "Null when not set.",
                       "type": "string"
                     },
                     "imageAssetId": {
                       "nullable": true,
+                      "description": "The asset of the profile photo. Null when no photo is set and when the photo was uploaded in another organization.",
                       "type": "string",
                       "minLength": 1
+                    },
+                    "imageUrl": {
+                      "nullable": true,
+                      "description": "The public URL of the profile photo. Null when `imageAssetId` is.",
+                      "type": "string"
                     },
                     "extra": {
                       "$ref": "#/components/schemas/JsonValue"
                     },
                     "createdAt": {
+                      "nullable": true,
+                      "description": "When the profile was first saved. Null before that.",
                       "type": "string",
                       "format": "date-time"
                     },
                     "updatedAt": {
+                      "nullable": true,
+                      "description": "When the profile was last saved. Null before the first save.",
                       "type": "string",
                       "format": "date-time"
-                    },
-                    "imageUrl": {
-                      "nullable": true,
-                      "type": "string"
                     }
                   },
                   "required": [
@@ -35742,10 +35512,10 @@
                     "headline",
                     "bio",
                     "imageAssetId",
+                    "imageUrl",
                     "extra",
                     "createdAt",
-                    "updatedAt",
-                    "imageUrl"
+                    "updatedAt"
                   ],
                   "additionalProperties": false
                 }
@@ -40581,7 +40351,7 @@
                   },
                   "coverAssetId": {
                     "nullable": true,
-                    "description": "A finalized image you uploaded through `requestMemberUpload`",
+                    "description": "A ready image you uploaded through `requestUpload` with `source: member`",
                     "type": "string",
                     "minLength": 1
                   },
@@ -50809,7 +50579,7 @@
                   },
                   "assetIds": {
                     "default": [],
-                    "description": "Up to 10 finalized images you uploaded through `requestMemberUpload`",
+                    "description": "Up to 10 ready images you uploaded through `requestUpload` with `source: member`",
                     "maxItems": 10,
                     "type": "array",
                     "items": {
@@ -52601,7 +52371,7 @@
                   },
                   "assetIds": {
                     "default": [],
-                    "description": "Up to 10 finalized images you uploaded through `requestMemberUpload`",
+                    "description": "Up to 10 ready images you uploaded through `requestUpload` with `source: member`",
                     "maxItems": 10,
                     "type": "array",
                     "items": {
@@ -59753,821 +59523,6 @@
         }
       }
     },
-    "/api/member/uploads": {
-      "post": {
-        "operationId": "requestMemberUpload",
-        "summary": "Register a file you are about to upload and get a presigned upload URL",
-        "tags": [
-          "Assets"
-        ],
-        "description": "For a member of the organization. Any file type. A raster image (PNG, JPEG, GIF, WebP, AVIF) can be your profile photo, a post cover or a message attachment; any upload can be shown in the body of your post. The asset is yours: only you can finalize it or attach it. You can delete it while nothing references it.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "filename": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 255
-                  },
-                  "contentType": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 255,
-                    "description": "Any type. Only `image/png`, `image/jpeg`, `image/gif`, `image/webp` and `image/avif` count as images (a profile photo, a post cover, a message attachment); every other type is a file a post can show. The stored type and size are checked when the upload is finalized."
-                  }
-                },
-                "required": [
-                  "filename",
-                  "contentType"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "asset": {
-                      "type": "object",
-                      "properties": {
-                        "orgId": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "id": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "image",
-                            "video",
-                            "audio",
-                            "document"
-                          ],
-                          "description": "The media class, derived by the server from the content type."
-                        },
-                        "source": {
-                          "type": "string",
-                          "enum": [
-                            "library",
-                            "member"
-                          ],
-                          "description": "Where the file came from: `library` is the org's media, `member` is a person's own upload."
-                        },
-                        "filename": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "contentType": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "size": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991
-                        },
-                        "status": {
-                          "type": "string",
-                          "enum": [
-                            "pending",
-                            "ready"
-                          ]
-                        },
-                        "uploadedBy": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "contentId": {
-                          "nullable": true,
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "createdAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "updatedAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "url": {
-                          "nullable": true,
-                          "description": "A short-lived signed URL that shows a ready library file. `null` while pending and for a member upload, which is served with what it is attached to.",
-                          "type": "string"
-                        },
-                        "downloadUrl": {
-                          "nullable": true,
-                          "description": "The same file as a download saved under its filename. `null` when `url` is.",
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "orgId",
-                        "id",
-                        "kind",
-                        "source",
-                        "filename",
-                        "contentType",
-                        "size",
-                        "status",
-                        "uploadedBy",
-                        "contentId",
-                        "createdAt",
-                        "updatedAt",
-                        "url",
-                        "downloadUrl"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "uploadUrl": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "method": {
-                      "type": "string",
-                      "enum": [
-                        "PUT"
-                      ]
-                    },
-                    "expiresInSeconds": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "exclusiveMinimum": true,
-                      "maximum": 9007199254740991
-                    },
-                    "headers": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "type": "string"
-                      }
-                    }
-                  },
-                  "required": [
-                    "asset",
-                    "uploadUrl",
-                    "method",
-                    "expiresInSeconds",
-                    "headers"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "issues": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "path": {
-                            "type": "string",
-                            "description": "Where in the request, such as `body.topics[1].name`"
-                          },
-                          "message": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "path",
-                          "message"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/member/uploads/{id}/finalize": {
-      "post": {
-        "operationId": "finalizeMemberUpload",
-        "summary": "Confirm an upload you started",
-        "tags": [
-          "Assets"
-        ],
-        "description": "Uploader only; anyone else gets 404. Reads the stored size and content type. A file whose stored type differs from the declared one, or that is over its size limit (`MEMBER_IMAGE_MAX_BYTES` for images, `MEMBER_FILE_MAX_BYTES` for any other file), is discarded and answered with 409. A finalized file moves where the upload URL no longer reaches; finalizing it again returns it unchanged.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "orgId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "id": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "kind": {
-                      "type": "string",
-                      "enum": [
-                        "image",
-                        "video",
-                        "audio",
-                        "document"
-                      ],
-                      "description": "The media class, derived by the server from the content type."
-                    },
-                    "source": {
-                      "type": "string",
-                      "enum": [
-                        "library",
-                        "member"
-                      ],
-                      "description": "Where the file came from: `library` is the org's media, `member` is a person's own upload."
-                    },
-                    "filename": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "contentType": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "size": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "pending",
-                        "ready"
-                      ]
-                    },
-                    "uploadedBy": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "contentId": {
-                      "nullable": true,
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "createdAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "updatedAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "url": {
-                      "nullable": true,
-                      "description": "A short-lived signed URL that shows a ready library file. `null` while pending and for a member upload, which is served with what it is attached to.",
-                      "type": "string"
-                    },
-                    "downloadUrl": {
-                      "nullable": true,
-                      "description": "The same file as a download saved under its filename. `null` when `url` is.",
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "orgId",
-                    "id",
-                    "kind",
-                    "source",
-                    "filename",
-                    "contentType",
-                    "size",
-                    "status",
-                    "uploadedBy",
-                    "contentId",
-                    "createdAt",
-                    "updatedAt",
-                    "url",
-                    "downloadUrl"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "issues": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "path": {
-                            "type": "string",
-                            "description": "Where in the request, such as `body.topics[1].name`"
-                          },
-                          "message": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "path",
-                          "message"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/member/uploads/{id}": {
-      "delete": {
-        "operationId": "deleteMemberUpload",
-        "summary": "Delete an upload of yours that nothing references",
-        "tags": [
-          "Assets"
-        ],
-        "description": "Uploader only; anyone else gets 404. 409 while a profile, post or message still uses it.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "issues": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "path": {
-                            "type": "string",
-                            "description": "Where in the request, such as `body.topics[1].name`"
-                          },
-                          "message": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "path",
-                          "message"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/member/downloads": {
       "get": {
         "operationId": "listMemberDownloads",
@@ -64822,7 +63777,7 @@
         "tags": [
           "Notifications"
         ],
-        "description": "For anyone signed in to the organization. Each app install or browser that registered, most recently seen first. A device not seen for 30 days receives no push until it registers again.",
+        "description": "For anyone signed in to the organization; no permission is needed. Returns each app install or browser the caller registered in this organization, most recently seen first. The list is not paged and takes no filter. A device not seen for 30 days receives no push until it registers again. 403 for a caller who is not an active member of the organization.",
         "responses": {
           "200": {
             "description": "Default Response",
@@ -64834,7 +63789,8 @@
                     "type": "object",
                     "properties": {
                       "id": {
-                        "type": "string"
+                        "type": "string",
+                        "minLength": 1
                       },
                       "provider": {
                         "type": "string",
@@ -64842,25 +63798,31 @@
                           "apns",
                           "fcm",
                           "webpush"
-                        ]
+                        ],
+                        "description": "The push service the device registered with: `apns` for iOS, `fcm` for Android, `webpush` for a browser."
                       },
                       "token": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "The APNs device token, the FCM registration token, or the Web Push endpoint URL."
                       },
                       "p256dh": {
                         "nullable": true,
+                        "description": "The Web Push subscription key of the browser. Null for `apns` and `fcm`.",
                         "type": "string"
                       },
                       "auth": {
                         "nullable": true,
+                        "description": "The Web Push authentication secret of the browser. Null for `apns` and `fcm`.",
                         "type": "string"
                       },
                       "appId": {
                         "nullable": true,
+                        "description": "The iOS bundle id or Android package name it registered with. Null when none was sent.",
                         "type": "string"
                       },
                       "environment": {
                         "nullable": true,
+                        "description": "The APNs environment of an `apns` device. Null for other providers and when not sent.",
                         "type": "string",
                         "enum": [
                           "production",
@@ -64868,6 +63830,7 @@
                         ]
                       },
                       "lastSeenAt": {
+                        "description": "When the device last registered. A device not seen for 30 days receives no push until it registers again.",
                         "type": "string",
                         "format": "date-time"
                       }
@@ -64971,7 +63934,7 @@
         "tags": [
           "Notifications"
         ],
-        "description": "For anyone signed in to the organization. Call it after sign-in and on every launch. A new token adds a device, a known token is refreshed, and a token another person registered moves to you. A browser sends its push subscription endpoint as `token` with its `keys`; an iOS app sends its bundle id as `appId` and its APNs `environment`. 422 when the provider is not configured, an `apns` `appId` is not one of the configured bundle ids, a `webpush` device has no `keys`, or `keys` or `environment` come with a provider they do not apply to.",
+        "description": "For anyone signed in to the organization; no permission is needed. Call it after sign-in and on every launch. A new token adds a device, a known token is refreshed and its `lastSeenAt` set to now, and a token another person registered moves to you. A browser sends its push subscription endpoint as `token` with its `keys`; an iOS app sends its bundle id as `appId` and its APNs `environment`. Returns the device in the shape of a row of the device list. 400 when the body is invalid. 403 for a caller who is not an active member of the organization. 422 when the provider is not configured, an `apns` `appId` is not one of the configured bundle ids, a `webpush` device has no `keys`, or `keys` or `environment` come with a provider they do not apply to.",
         "requestBody": {
           "required": true,
           "content": {
@@ -64985,7 +63948,8 @@
                       "apns",
                       "fcm",
                       "webpush"
-                    ]
+                    ],
+                    "description": "The push service: `apns` for iOS, `fcm` for Android, `webpush` for a browser."
                   },
                   "token": {
                     "type": "string",
@@ -65000,12 +63964,14 @@
                       "p256dh": {
                         "type": "string",
                         "minLength": 1,
-                        "maxLength": 512
+                        "maxLength": 512,
+                        "description": "The `p256dh` key of the push subscription."
                       },
                       "auth": {
                         "type": "string",
                         "minLength": 1,
-                        "maxLength": 512
+                        "maxLength": 512,
+                        "description": "The `auth` secret of the push subscription."
                       }
                     },
                     "required": [
@@ -65021,7 +63987,7 @@
                     "maxLength": 255
                   },
                   "environment": {
-                    "description": "apns only",
+                    "description": "The APNs environment the token belongs to; apns only",
                     "type": "string",
                     "enum": [
                       "production",
@@ -65047,7 +64013,8 @@
                   "type": "object",
                   "properties": {
                     "id": {
-                      "type": "string"
+                      "type": "string",
+                      "minLength": 1
                     },
                     "provider": {
                       "type": "string",
@@ -65055,30 +64022,41 @@
                         "apns",
                         "fcm",
                         "webpush"
-                      ]
+                      ],
+                      "description": "The push service the device registered with: `apns` for iOS, `fcm` for Android, `webpush` for a browser."
                     },
                     "token": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The APNs device token, the FCM registration token, or the Web Push endpoint URL."
                     },
                     "p256dh": {
                       "nullable": true,
+                      "description": "The Web Push subscription key of the browser. Null for `apns` and `fcm`.",
                       "type": "string"
                     },
                     "auth": {
                       "nullable": true,
+                      "description": "The Web Push authentication secret of the browser. Null for `apns` and `fcm`.",
                       "type": "string"
                     },
                     "appId": {
                       "nullable": true,
+                      "description": "The iOS bundle id or Android package name it registered with. Null when none was sent.",
                       "type": "string"
                     },
                     "environment": {
                       "nullable": true,
+                      "description": "The APNs environment of an `apns` device. Null for other providers and when not sent.",
                       "type": "string",
                       "enum": [
                         "production",
                         "sandbox"
                       ]
+                    },
+                    "lastSeenAt": {
+                      "description": "When the device last registered. A device not seen for 30 days receives no push until it registers again.",
+                      "type": "string",
+                      "format": "date-time"
                     }
                   },
                   "required": [
@@ -65088,7 +64066,8 @@
                     "p256dh",
                     "auth",
                     "appId",
-                    "environment"
+                    "environment",
+                    "lastSeenAt"
                   ],
                   "additionalProperties": false
                 }
@@ -65278,7 +64257,8 @@
             },
             "in": "path",
             "name": "deviceId",
-            "required": true
+            "required": true,
+            "description": "The id of one of your devices."
           }
         ],
         "responses": {
@@ -65456,6 +64436,7 @@
                   "properties": {
                     "vapidPublicKey": {
                       "nullable": true,
+                      "description": "The `applicationServerKey` for `pushManager.subscribe`. Null when Web Push is not configured.",
                       "type": "string"
                     }
                   },
@@ -71562,25 +70543,11 @@
     "/api/automations": {
       "get": {
         "operationId": "listAutomations",
-        "summary": "List automations",
+        "summary": "List the organization's workflows",
         "tags": [
           "Automations"
         ],
-        "description": "Requires `automations:read`. Optionally only workflows or only webhooks.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "workflow",
-                "webhook"
-              ]
-            },
-            "in": "query",
-            "name": "kind",
-            "required": false
-          }
-        ],
+        "description": "Requires `automations:read`; 403 without it. Returns every workflow of the organization with its triggers, ordered actions, filter and enabled flag, newest first. The list is not paged and takes no filter. Webhooks are not in it; they are read at `/api/automations/webhooks`.",
         "responses": {
           "200": {
             "description": "Default Response",
@@ -71593,7 +70560,8 @@
                     "properties": {
                       "orgId": {
                         "type": "string",
-                        "minLength": 1
+                        "minLength": 1,
+                        "description": "The organization the workflow belongs to."
                       },
                       "id": {
                         "type": "string",
@@ -71602,15 +70570,9 @@
                       "name": {
                         "type": "string"
                       },
-                      "kind": {
-                        "type": "string",
-                        "enum": [
-                          "workflow",
-                          "webhook"
-                        ]
-                      },
                       "description": {
                         "nullable": true,
+                        "description": "Null when none was given.",
                         "type": "string"
                       },
                       "triggers": {
@@ -71618,7 +70580,8 @@
                         "items": {
                           "type": "string",
                           "minLength": 1
-                        }
+                        },
+                        "description": "What starts the workflow: event types such as `entitlement.created`, and schedules written as `schedule:` followed by a cron expression."
                       },
                       "actions": {
                         "type": "array",
@@ -71627,13 +70590,14 @@
                           "properties": {
                             "type": {
                               "type": "string",
-                              "minLength": 1
+                              "description": "The action type: a built-in one such as `sendEmail`, or `<integrationId>.<actionId>` for an action of an integration."
                             },
                             "input": {
                               "type": "object",
                               "additionalProperties": {
                                 "$ref": "#/components/schemas/JsonValue"
-                              }
+                              },
+                              "description": "Free-form JSON: the settings of this step, in the shape the input schema of its action type declares."
                             }
                           },
                           "required": [
@@ -71641,13 +70605,16 @@
                             "input"
                           ],
                           "additionalProperties": false
-                        }
+                        },
+                        "description": "The steps of the workflow, run in this order."
                       },
                       "enabled": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "A disabled workflow starts no runs."
                       },
                       "filter": {
                         "nullable": true,
+                        "description": "Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null runs it for every event of its triggers.",
                         "type": "object",
                         "additionalProperties": {
                           "$ref": "#/components/schemas/JsonValue"
@@ -71666,7 +70633,6 @@
                       "orgId",
                       "id",
                       "name",
-                      "kind",
                       "description",
                       "triggers",
                       "actions",
@@ -71677,51 +70643,6 @@
                     ],
                     "additionalProperties": false
                   }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "issues": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "path": {
-                            "type": "string",
-                            "description": "Where in the request, such as `body.topics[1].name`"
-                          },
-                          "message": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "path",
-                          "message"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
                 }
               }
             }
@@ -71805,11 +70726,11 @@
       },
       "post": {
         "operationId": "createAutomation",
-        "summary": "Create a workflow automation",
+        "summary": "Create a workflow",
         "tags": [
           "Automations"
         ],
-        "description": "Requires `automations:write`. 400 when a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available.",
+        "description": "Requires `automations:write`; 403 without it, and 403 when an action is `grantAccess` and the caller lacks `access:write`. Creates an enabled workflow, emits `automation.created` and registers its schedules. Returns the workflow as `getAutomation` reads it. 400 when the body is invalid, a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available.",
         "requestBody": {
           "required": true,
           "content": {
@@ -71830,7 +70751,8 @@
                     "items": {
                       "type": "string",
                       "minLength": 1
-                    }
+                    },
+                    "description": "What starts the workflow: event types the system emits, and schedules written as `schedule:` followed by a cron expression. Duplicates are dropped."
                   },
                   "actions": {
                     "minItems": 1,
@@ -71855,9 +70777,11 @@
                         "input"
                       ],
                       "additionalProperties": false
-                    }
+                    },
+                    "description": "The steps, run in this order. Each names an action type and gives its `input`, free-form JSON in the shape the input schema of that action type declares."
                   },
                   "filter": {
+                    "description": "Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null or absent runs it for every event of its triggers.",
                     "nullable": true,
                     "type": "object",
                     "additionalProperties": {
@@ -71885,7 +70809,8 @@
                   "properties": {
                     "orgId": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The organization the workflow belongs to."
                     },
                     "id": {
                       "type": "string",
@@ -71894,15 +70819,9 @@
                     "name": {
                       "type": "string"
                     },
-                    "kind": {
-                      "type": "string",
-                      "enum": [
-                        "workflow",
-                        "webhook"
-                      ]
-                    },
                     "description": {
                       "nullable": true,
+                      "description": "Null when none was given.",
                       "type": "string"
                     },
                     "triggers": {
@@ -71910,7 +70829,8 @@
                       "items": {
                         "type": "string",
                         "minLength": 1
-                      }
+                      },
+                      "description": "What starts the workflow: event types such as `entitlement.created`, and schedules written as `schedule:` followed by a cron expression."
                     },
                     "actions": {
                       "type": "array",
@@ -71919,13 +70839,14 @@
                         "properties": {
                           "type": {
                             "type": "string",
-                            "minLength": 1
+                            "description": "The action type: a built-in one such as `sendEmail`, or `<integrationId>.<actionId>` for an action of an integration."
                           },
                           "input": {
                             "type": "object",
                             "additionalProperties": {
                               "$ref": "#/components/schemas/JsonValue"
-                            }
+                            },
+                            "description": "Free-form JSON: the settings of this step, in the shape the input schema of its action type declares."
                           }
                         },
                         "required": [
@@ -71933,13 +70854,16 @@
                           "input"
                         ],
                         "additionalProperties": false
-                      }
+                      },
+                      "description": "The steps of the workflow, run in this order."
                     },
                     "enabled": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "A disabled workflow starts no runs."
                     },
                     "filter": {
                       "nullable": true,
+                      "description": "Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null runs it for every event of its triggers.",
                       "type": "object",
                       "additionalProperties": {
                         "$ref": "#/components/schemas/JsonValue"
@@ -71958,7 +70882,6 @@
                     "orgId",
                     "id",
                     "name",
-                    "kind",
                     "description",
                     "triggers",
                     "actions",
@@ -72356,11 +71279,11 @@
     "/api/automations/{id}": {
       "get": {
         "operationId": "getAutomation",
-        "summary": "Get an automation",
+        "summary": "Get a workflow",
         "tags": [
           "Automations"
         ],
-        "description": "Requires `automations:read`. Workflows and webhooks alike.",
+        "description": "Requires `automations:read`; 403 without it. Returns one workflow in the shape of a row of the workflow list. 404 when the organization has no workflow with that id; a webhook's id answers 404 too, because a webhook is read at `/api/automations/webhooks/{id}`.",
         "parameters": [
           {
             "schema": {
@@ -72368,7 +71291,8 @@
             },
             "in": "path",
             "name": "id",
-            "required": true
+            "required": true,
+            "description": "The id of the workflow or webhook."
           }
         ],
         "responses": {
@@ -72381,7 +71305,8 @@
                   "properties": {
                     "orgId": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The organization the workflow belongs to."
                     },
                     "id": {
                       "type": "string",
@@ -72390,15 +71315,9 @@
                     "name": {
                       "type": "string"
                     },
-                    "kind": {
-                      "type": "string",
-                      "enum": [
-                        "workflow",
-                        "webhook"
-                      ]
-                    },
                     "description": {
                       "nullable": true,
+                      "description": "Null when none was given.",
                       "type": "string"
                     },
                     "triggers": {
@@ -72406,7 +71325,8 @@
                       "items": {
                         "type": "string",
                         "minLength": 1
-                      }
+                      },
+                      "description": "What starts the workflow: event types such as `entitlement.created`, and schedules written as `schedule:` followed by a cron expression."
                     },
                     "actions": {
                       "type": "array",
@@ -72415,13 +71335,14 @@
                         "properties": {
                           "type": {
                             "type": "string",
-                            "minLength": 1
+                            "description": "The action type: a built-in one such as `sendEmail`, or `<integrationId>.<actionId>` for an action of an integration."
                           },
                           "input": {
                             "type": "object",
                             "additionalProperties": {
                               "$ref": "#/components/schemas/JsonValue"
-                            }
+                            },
+                            "description": "Free-form JSON: the settings of this step, in the shape the input schema of its action type declares."
                           }
                         },
                         "required": [
@@ -72429,13 +71350,16 @@
                           "input"
                         ],
                         "additionalProperties": false
-                      }
+                      },
+                      "description": "The steps of the workflow, run in this order."
                     },
                     "enabled": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "A disabled workflow starts no runs."
                     },
                     "filter": {
                       "nullable": true,
+                      "description": "Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null runs it for every event of its triggers.",
                       "type": "object",
                       "additionalProperties": {
                         "$ref": "#/components/schemas/JsonValue"
@@ -72454,7 +71378,6 @@
                     "orgId",
                     "id",
                     "name",
-                    "kind",
                     "description",
                     "triggers",
                     "actions",
@@ -72617,11 +71540,11 @@
       },
       "patch": {
         "operationId": "updateAutomation",
-        "summary": "Update a workflow automation",
+        "summary": "Update a workflow",
         "tags": [
           "Automations"
         ],
-        "description": "Requires `automations:write`. Webhooks change through the webhook endpoints (409). 400 when a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available.",
+        "description": "Requires `automations:write`; 403 without it, and 403 when an action is `grantAccess` and the caller lacks `access:write`. Changes only the fields sent and registers its schedules again. Emits `automation.enabled` or `automation.disabled` when only `enabled` is sent, `automation.updated` otherwise. Returns the workflow as `getAutomation` reads it afterwards. 400 when the body is invalid, a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available. 404 when the organization has no automation with that id. 409 when the id is a webhook, which changes through the webhook endpoints.",
         "requestBody": {
           "required": true,
           "content": {
@@ -72642,7 +71565,8 @@
                     "items": {
                       "type": "string",
                       "minLength": 1
-                    }
+                    },
+                    "description": "What starts the workflow: event types the system emits, and schedules written as `schedule:` followed by a cron expression. Duplicates are dropped."
                   },
                   "actions": {
                     "minItems": 1,
@@ -72667,9 +71591,11 @@
                         "input"
                       ],
                       "additionalProperties": false
-                    }
+                    },
+                    "description": "The steps, run in this order. Each names an action type and gives its `input`, free-form JSON in the shape the input schema of that action type declares."
                   },
                   "filter": {
+                    "description": "Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null or absent runs it for every event of its triggers.",
                     "nullable": true,
                     "type": "object",
                     "additionalProperties": {
@@ -72677,6 +71603,7 @@
                     }
                   },
                   "enabled": {
+                    "description": "A disabled workflow starts no runs.",
                     "type": "boolean"
                   }
                 },
@@ -72692,7 +71619,8 @@
             },
             "in": "path",
             "name": "id",
-            "required": true
+            "required": true,
+            "description": "The id of the workflow or webhook."
           }
         ],
         "responses": {
@@ -72705,7 +71633,8 @@
                   "properties": {
                     "orgId": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The organization the workflow belongs to."
                     },
                     "id": {
                       "type": "string",
@@ -72714,15 +71643,9 @@
                     "name": {
                       "type": "string"
                     },
-                    "kind": {
-                      "type": "string",
-                      "enum": [
-                        "workflow",
-                        "webhook"
-                      ]
-                    },
                     "description": {
                       "nullable": true,
+                      "description": "Null when none was given.",
                       "type": "string"
                     },
                     "triggers": {
@@ -72730,7 +71653,8 @@
                       "items": {
                         "type": "string",
                         "minLength": 1
-                      }
+                      },
+                      "description": "What starts the workflow: event types such as `entitlement.created`, and schedules written as `schedule:` followed by a cron expression."
                     },
                     "actions": {
                       "type": "array",
@@ -72739,13 +71663,14 @@
                         "properties": {
                           "type": {
                             "type": "string",
-                            "minLength": 1
+                            "description": "The action type: a built-in one such as `sendEmail`, or `<integrationId>.<actionId>` for an action of an integration."
                           },
                           "input": {
                             "type": "object",
                             "additionalProperties": {
                               "$ref": "#/components/schemas/JsonValue"
-                            }
+                            },
+                            "description": "Free-form JSON: the settings of this step, in the shape the input schema of its action type declares."
                           }
                         },
                         "required": [
@@ -72753,13 +71678,16 @@
                           "input"
                         ],
                         "additionalProperties": false
-                      }
+                      },
+                      "description": "The steps of the workflow, run in this order."
                     },
                     "enabled": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "A disabled workflow starts no runs."
                     },
                     "filter": {
                       "nullable": true,
+                      "description": "Free-form JSON: fields the data of the trigger event must equal for the workflow to run. Null runs it for every event of its triggers.",
                       "type": "object",
                       "additionalProperties": {
                         "$ref": "#/components/schemas/JsonValue"
@@ -72778,7 +71706,6 @@
                     "orgId",
                     "id",
                     "name",
-                    "kind",
                     "description",
                     "triggers",
                     "actions",
@@ -72966,11 +71893,11 @@
       },
       "delete": {
         "operationId": "deleteAutomation",
-        "summary": "Delete a workflow automation",
+        "summary": "Delete a workflow",
         "tags": [
           "Automations"
         ],
-        "description": "Requires `automations:delete`. Webhooks are deleted through the webhook endpoints (409). Its runs stay readable.",
+        "description": "Requires `automations:delete`; 403 without it. Deletes the workflow, emits `automation.deleted` and removes its schedules. Its runs stay readable. 404 when the organization has no automation with that id. 409 when the id is a webhook, which is deleted through the webhook endpoints.",
         "parameters": [
           {
             "schema": {
@@ -72978,7 +71905,8 @@
             },
             "in": "path",
             "name": "id",
-            "required": true
+            "required": true,
+            "description": "The id of the workflow or webhook."
           }
         ],
         "responses": {
@@ -73166,11 +72094,11 @@
     "/api/automations/{id}/runs": {
       "get": {
         "operationId": "listAutomationRuns",
-        "summary": "List an automation's runs",
+        "summary": "List the runs of a workflow or the deliveries of a webhook",
         "tags": [
           "Automations"
         ],
-        "description": "Requires `automations:read`. A deleted automation's runs remain reachable as an audit trail, so an unknown id answers an empty page rather than 404. A run's event carries the fields a webhook delivery of that event would.",
+        "description": "Requires `automations:read`; 403 without it. Returns a page of the runs of one workflow, or of the deliveries of one webhook, each with its status, the result of every action and the event that started it. The event carries the fields a webhook delivery of that event would. `status` keeps runs with that status. `sort` lists the sort keys; the default is latest start first. Runs stay after their automation is deleted, so an unknown id answers an empty page, not 404. 400 when a query parameter is invalid.",
         "parameters": [
           {
             "schema": {
@@ -73197,23 +72125,6 @@
           {
             "schema": {
               "type": "string",
-              "maxLength": 200
-            },
-            "in": "query",
-            "name": "search",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "query",
-            "name": "sort",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string",
               "enum": [
                 "running",
                 "completed",
@@ -73222,7 +72133,25 @@
             },
             "in": "query",
             "name": "status",
-            "required": false
+            "required": false,
+            "description": "Keeps runs with this status: `running`, `completed` or `failed`."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "startedAt",
+                "-startedAt",
+                "finishedAt",
+                "-finishedAt",
+                "status",
+                "-status"
+              ]
+            },
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "description": "Sort key, with `-` in front for descending; `-startedAt` when absent. `startedAt`: when the run started. `finishedAt`: when it finished, running runs last. `status`: the status in alphabetical order, latest start first within one status."
           },
           {
             "schema": {
@@ -73230,7 +72159,8 @@
             },
             "in": "path",
             "name": "id",
-            "required": true
+            "required": true,
+            "description": "The id of the workflow or webhook."
           }
         ],
         "responses": {
@@ -73248,7 +72178,8 @@
                         "properties": {
                           "orgId": {
                             "type": "string",
-                            "minLength": 1
+                            "minLength": 1,
+                            "description": "The organization the run belongs to."
                           },
                           "id": {
                             "type": "string",
@@ -73256,32 +72187,36 @@
                           },
                           "automationId": {
                             "type": "string",
-                            "minLength": 1
+                            "minLength": 1,
+                            "description": "The workflow or webhook that ran. Its runs stay after it is deleted."
                           },
                           "trigger": {
                             "type": "string",
-                            "minLength": 1
+                            "description": "The event type that started the run."
                           },
                           "eventId": {
                             "type": "string",
-                            "minLength": 1
+                            "minLength": 1,
+                            "description": "The id of the event that started the run."
                           },
                           "event": {
                             "type": "object",
                             "properties": {
                               "type": {
                                 "type": "string",
-                                "minLength": 1
+                                "description": "The event type, such as `entitlement.created`."
                               },
                               "version": {
                                 "type": "integer",
                                 "minimum": 0,
                                 "exclusiveMinimum": true,
-                                "maximum": 9007199254740991
+                                "maximum": 9007199254740991,
+                                "description": "The version of the event type."
                               },
                               "id": {
                                 "type": "string",
-                                "minLength": 1
+                                "minLength": 1,
+                                "description": "The event id. A webhook delivery carries it as `webhook-id`."
                               },
                               "orgId": {
                                 "type": "string",
@@ -73289,16 +72224,11 @@
                               },
                               "occurredAt": {
                                 "type": "string",
-                                "minLength": 1
+                                "minLength": 1,
+                                "description": "When the event happened."
                               },
                               "data": {
                                 "$ref": "#/components/schemas/JsonValue"
-                              },
-                              "metadata": {
-                                "type": "object",
-                                "additionalProperties": {
-                                  "$ref": "#/components/schemas/JsonValue"
-                                }
                               }
                             },
                             "required": [
@@ -73309,7 +72239,8 @@
                               "occurredAt",
                               "data"
                             ],
-                            "additionalProperties": false
+                            "additionalProperties": false,
+                            "description": "The event that started the run, as a webhook delivery of it carries it. Its `data` is free-form JSON: the public fields of that event type, or null when the type has none or the stored event does not fit them."
                           },
                           "status": {
                             "type": "string",
@@ -73317,7 +72248,8 @@
                               "running",
                               "completed",
                               "failed"
-                            ]
+                            ],
+                            "description": "`running` until every action finished; `completed` when all of them succeeded, `failed` otherwise."
                           },
                           "actionResults": {
                             "type": "array",
@@ -73327,11 +72259,12 @@
                                 "index": {
                                   "type": "integer",
                                   "minimum": 0,
-                                  "maximum": 9007199254740991
+                                  "maximum": 9007199254740991,
+                                  "description": "The position of the action in the workflow, from 0."
                                 },
                                 "type": {
                                   "type": "string",
-                                  "minLength": 1
+                                  "description": "The action type that ran."
                                 },
                                 "status": {
                                   "type": "string",
@@ -73341,9 +72274,11 @@
                                   ]
                                 },
                                 "error": {
+                                  "description": "Why the action failed, or which recipients a completed action could not deliver to. Absent when nothing went wrong.",
                                   "type": "string"
                                 },
                                 "recipients": {
+                                  "description": "The org user ids the action delivered to. Absent when it had no recipients.",
                                   "type": "array",
                                   "items": {
                                     "type": "string"
@@ -73356,7 +72291,8 @@
                                 "status"
                               ],
                               "additionalProperties": false
-                            }
+                            },
+                            "description": "One result per action that ran, in order. Empty while the run is running."
                           },
                           "startedAt": {
                             "type": "string",
@@ -73364,6 +72300,7 @@
                           },
                           "finishedAt": {
                             "nullable": true,
+                            "description": "Null while the run is running.",
                             "type": "string",
                             "format": "date-time"
                           },
@@ -73550,7 +72487,7 @@
         "tags": [
           "Automations"
         ],
-        "description": "Requires `automations:write`. Dispatches the same run again with the automation's current steps; the new outcome replaces the run's previous one. For a webhook this resends the delivery to its current URL. A run that is still running can't be rerun (409).",
+        "description": "Requires `automations:write`; 403 without it, and 403 when an action is `grantAccess` and the caller lacks `access:write`. Puts the run back to running, emits `automation.run.started` and dispatches it with its original event and the automation's current actions; the new outcome replaces the run's previous one. For a webhook this resends the delivery to its current URL. Returns the run as a row of the runs list reads it afterwards. 404 when the run or its automation does not exist. 409 when the run is still running.",
         "parameters": [
           {
             "schema": {
@@ -73558,7 +72495,8 @@
             },
             "in": "path",
             "name": "id",
-            "required": true
+            "required": true,
+            "description": "The id of the workflow or webhook the run belongs to."
           },
           {
             "schema": {
@@ -73566,7 +72504,8 @@
             },
             "in": "path",
             "name": "runId",
-            "required": true
+            "required": true,
+            "description": "The id of the run."
           }
         ],
         "responses": {
@@ -73579,7 +72518,8 @@
                   "properties": {
                     "orgId": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The organization the run belongs to."
                     },
                     "id": {
                       "type": "string",
@@ -73587,32 +72527,36 @@
                     },
                     "automationId": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The workflow or webhook that ran. Its runs stay after it is deleted."
                     },
                     "trigger": {
                       "type": "string",
-                      "minLength": 1
+                      "description": "The event type that started the run."
                     },
                     "eventId": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The id of the event that started the run."
                     },
                     "event": {
                       "type": "object",
                       "properties": {
                         "type": {
                           "type": "string",
-                          "minLength": 1
+                          "description": "The event type, such as `entitlement.created`."
                         },
                         "version": {
                           "type": "integer",
                           "minimum": 0,
                           "exclusiveMinimum": true,
-                          "maximum": 9007199254740991
+                          "maximum": 9007199254740991,
+                          "description": "The version of the event type."
                         },
                         "id": {
                           "type": "string",
-                          "minLength": 1
+                          "minLength": 1,
+                          "description": "The event id. A webhook delivery carries it as `webhook-id`."
                         },
                         "orgId": {
                           "type": "string",
@@ -73620,16 +72564,11 @@
                         },
                         "occurredAt": {
                           "type": "string",
-                          "minLength": 1
+                          "minLength": 1,
+                          "description": "When the event happened."
                         },
                         "data": {
                           "$ref": "#/components/schemas/JsonValue"
-                        },
-                        "metadata": {
-                          "type": "object",
-                          "additionalProperties": {
-                            "$ref": "#/components/schemas/JsonValue"
-                          }
                         }
                       },
                       "required": [
@@ -73640,7 +72579,8 @@
                         "occurredAt",
                         "data"
                       ],
-                      "additionalProperties": false
+                      "additionalProperties": false,
+                      "description": "The event that started the run, as a webhook delivery of it carries it. Its `data` is free-form JSON: the public fields of that event type, or null when the type has none or the stored event does not fit them."
                     },
                     "status": {
                       "type": "string",
@@ -73648,7 +72588,8 @@
                         "running",
                         "completed",
                         "failed"
-                      ]
+                      ],
+                      "description": "`running` until every action finished; `completed` when all of them succeeded, `failed` otherwise."
                     },
                     "actionResults": {
                       "type": "array",
@@ -73658,11 +72599,12 @@
                           "index": {
                             "type": "integer",
                             "minimum": 0,
-                            "maximum": 9007199254740991
+                            "maximum": 9007199254740991,
+                            "description": "The position of the action in the workflow, from 0."
                           },
                           "type": {
                             "type": "string",
-                            "minLength": 1
+                            "description": "The action type that ran."
                           },
                           "status": {
                             "type": "string",
@@ -73672,9 +72614,11 @@
                             ]
                           },
                           "error": {
+                            "description": "Why the action failed, or which recipients a completed action could not deliver to. Absent when nothing went wrong.",
                             "type": "string"
                           },
                           "recipients": {
+                            "description": "The org user ids the action delivered to. Absent when it had no recipients.",
                             "type": "array",
                             "items": {
                               "type": "string"
@@ -73687,7 +72631,8 @@
                           "status"
                         ],
                         "additionalProperties": false
-                      }
+                      },
+                      "description": "One result per action that ran, in order. Empty while the run is running."
                     },
                     "startedAt": {
                       "type": "string",
@@ -73695,6 +72640,7 @@
                     },
                     "finishedAt": {
                       "nullable": true,
+                      "description": "Null while the run is running.",
                       "type": "string",
                       "format": "date-time"
                     },
@@ -73906,7 +72852,7 @@
         "tags": [
           "Automations"
         ],
-        "description": "Requires `automations:read`. Signing secrets are not included.",
+        "description": "Requires `automations:read`; 403 without it. Returns every webhook of the organization with its URL, subscribed events, description and enabled flag, newest first. The list is not paged and takes no filter. Signing secrets are not included.",
         "responses": {
           "200": {
             "description": "Default Response",
@@ -73919,28 +72865,34 @@
                     "properties": {
                       "orgId": {
                         "type": "string",
-                        "minLength": 1
+                        "minLength": 1,
+                        "description": "The organization the webhook belongs to."
                       },
                       "id": {
                         "type": "string",
-                        "minLength": 1
+                        "minLength": 1,
+                        "description": "The webhook id. Its deliveries are the automation runs of this id."
                       },
                       "url": {
-                        "type": "string"
+                        "type": "string",
+                        "description": "The address each subscribed event is POSTed to."
                       },
                       "events": {
                         "type": "array",
                         "items": {
                           "type": "string",
                           "minLength": 1
-                        }
+                        },
+                        "description": "The event types delivered to `url`, such as `entitlement.created`."
                       },
                       "description": {
                         "nullable": true,
+                        "description": "Null when none was given.",
                         "type": "string"
                       },
                       "enabled": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "A disabled webhook receives no deliveries."
                       },
                       "createdAt": {
                         "type": "string",
@@ -74050,7 +73002,7 @@
         "tags": [
           "Automations"
         ],
-        "description": "Requires `automations:write`. `url` must be a public address: localhost and private network addresses are refused when saved and when delivering. Each subscribed event is POSTed to `url` as the JSON event envelope (`id`, `type`, `version`, `orgId`, `occurredAt`, `data`), signed per the Standard Webhooks spec: `webhook-id` (the event id, stable across retries), `webhook-timestamp` (unix seconds) and `webhook-signature` (`v1,` + base64 HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}`, keyed with the base64-decoded part of the `whsec_` secret). Any non-2xx response or timeout is a failed attempt and is retried. Deliveries are the webhook's automation runs: `GET /api/automations/{id}/runs`.",
+        "description": "Requires `automations:write`; 403 without it, and 403 when the caller may not read an event it subscribes to. Creates an enabled webhook with a new signing secret and emits `automation.created`. Returns the webhook as `getWebhook` reads it, plus `secret`, which no other response of the webhook carries. 400 when the body is invalid or an event is reserved or not an event the system emits. `url` must be a public address: localhost and private network addresses are refused when saved and when delivering. Each subscribed event is POSTed to `url` as the JSON event envelope (`id`, `type`, `version`, `orgId`, `occurredAt`, `data`), signed per the Standard Webhooks spec: `webhook-id` (the event id, stable across retries), `webhook-timestamp` (unix seconds) and `webhook-signature` (`v1,` + base64 HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}`, keyed with the base64-decoded part of the `whsec_` secret). Any non-2xx response or timeout is a failed attempt and is retried. Deliveries are the webhook's automation runs: `GET /api/automations/{id}/runs`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -74060,7 +73012,8 @@
                 "properties": {
                   "url": {
                     "type": "string",
-                    "format": "uri"
+                    "format": "uri",
+                    "description": "The http or https address each subscribed event is POSTed to. It must be a public address."
                   },
                   "events": {
                     "minItems": 1,
@@ -74069,7 +73022,8 @@
                     "items": {
                       "type": "string",
                       "minLength": 1
-                    }
+                    },
+                    "description": "The event types to deliver, from the trigger list. Duplicates are dropped."
                   },
                   "description": {
                     "type": "string"
@@ -74094,28 +73048,34 @@
                   "properties": {
                     "orgId": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The organization the webhook belongs to."
                     },
                     "id": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The webhook id. Its deliveries are the automation runs of this id."
                     },
                     "url": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The address each subscribed event is POSTed to."
                     },
                     "events": {
                       "type": "array",
                       "items": {
                         "type": "string",
                         "minLength": 1
-                      }
+                      },
+                      "description": "The event types delivered to `url`, such as `entitlement.created`."
                     },
                     "description": {
                       "nullable": true,
+                      "description": "Null when none was given.",
                       "type": "string"
                     },
                     "enabled": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "A disabled webhook receives no deliveries."
                     },
                     "createdAt": {
                       "type": "string",
@@ -74126,7 +73086,8 @@
                       "format": "date-time"
                     },
                     "secret": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The signing secret, `whsec_` followed by the base64 key that signs each delivery."
                     }
                   },
                   "required": [
@@ -74275,7 +73236,7 @@
         "tags": [
           "Automations"
         ],
-        "description": "Requires `automations:read`. The signing secret is not included.",
+        "description": "Requires `automations:read`; 403 without it. Returns one webhook in the shape of a row of the webhook list. The signing secret is not included. 404 when the organization has no webhook with that id; a workflow's id answers 404 too.",
         "parameters": [
           {
             "schema": {
@@ -74283,7 +73244,8 @@
             },
             "in": "path",
             "name": "id",
-            "required": true
+            "required": true,
+            "description": "The id of the workflow or webhook."
           }
         ],
         "responses": {
@@ -74296,28 +73258,34 @@
                   "properties": {
                     "orgId": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The organization the webhook belongs to."
                     },
                     "id": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The webhook id. Its deliveries are the automation runs of this id."
                     },
                     "url": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The address each subscribed event is POSTed to."
                     },
                     "events": {
                       "type": "array",
                       "items": {
                         "type": "string",
                         "minLength": 1
-                      }
+                      },
+                      "description": "The event types delivered to `url`, such as `entitlement.created`."
                     },
                     "description": {
                       "nullable": true,
+                      "description": "Null when none was given.",
                       "type": "string"
                     },
                     "enabled": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "A disabled webhook receives no deliveries."
                     },
                     "createdAt": {
                       "type": "string",
@@ -74496,7 +73464,7 @@
         "tags": [
           "Automations"
         ],
-        "description": "Requires `automations:write`. Changes only the fields sent. 400 when an event is reserved or unknown.",
+        "description": "Requires `automations:write`; 403 without it, and 403 when the caller may not read an event it subscribes to. Changes only the fields sent; the signing secret stays. Emits `automation.enabled` or `automation.disabled` when only `enabled` is sent, `automation.updated` otherwise. Returns the webhook as `getWebhook` reads it afterwards. 400 when the body is invalid or an event is reserved or not an event the system emits. 404 when the organization has no webhook with that id.",
         "requestBody": {
           "required": true,
           "content": {
@@ -74506,7 +73474,8 @@
                 "properties": {
                   "url": {
                     "type": "string",
-                    "format": "uri"
+                    "format": "uri",
+                    "description": "The http or https address each subscribed event is POSTed to. It must be a public address."
                   },
                   "events": {
                     "minItems": 1,
@@ -74515,12 +73484,14 @@
                     "items": {
                       "type": "string",
                       "minLength": 1
-                    }
+                    },
+                    "description": "The event types to deliver, from the trigger list. Duplicates are dropped."
                   },
                   "description": {
                     "type": "string"
                   },
                   "enabled": {
+                    "description": "A disabled webhook receives no deliveries.",
                     "type": "boolean"
                   }
                 },
@@ -74536,7 +73507,8 @@
             },
             "in": "path",
             "name": "id",
-            "required": true
+            "required": true,
+            "description": "The id of the workflow or webhook."
           }
         ],
         "responses": {
@@ -74549,28 +73521,34 @@
                   "properties": {
                     "orgId": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The organization the webhook belongs to."
                     },
                     "id": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The webhook id. Its deliveries are the automation runs of this id."
                     },
                     "url": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The address each subscribed event is POSTed to."
                     },
                     "events": {
                       "type": "array",
                       "items": {
                         "type": "string",
                         "minLength": 1
-                      }
+                      },
+                      "description": "The event types delivered to `url`, such as `entitlement.created`."
                     },
                     "description": {
                       "nullable": true,
+                      "description": "Null when none was given.",
                       "type": "string"
                     },
                     "enabled": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "A disabled webhook receives no deliveries."
                     },
                     "createdAt": {
                       "type": "string",
@@ -74757,7 +73735,8 @@
             },
             "in": "path",
             "name": "id",
-            "required": true
+            "required": true,
+            "description": "The id of the workflow or webhook."
           }
         ],
         "responses": {
@@ -74932,7 +73911,8 @@
             },
             "in": "path",
             "name": "id",
-            "required": true
+            "required": true,
+            "description": "The id of the workflow or webhook."
           }
         ],
         "responses": {
@@ -74944,7 +73924,8 @@
                   "type": "object",
                   "properties": {
                     "secret": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The signing secret, `whsec_` followed by the base64 key that signs each delivery."
                     }
                   },
                   "required": [
@@ -75118,7 +74099,8 @@
             },
             "in": "path",
             "name": "id",
-            "required": true
+            "required": true,
+            "description": "The id of the workflow or webhook."
           }
         ],
         "responses": {
@@ -75130,7 +74112,8 @@
                   "type": "object",
                   "properties": {
                     "secret": {
-                      "type": "string"
+                      "type": "string",
+                      "description": "The signing secret, `whsec_` followed by the base64 key that signs each delivery."
                     }
                   },
                   "required": [
@@ -76335,11 +75318,11 @@
     "/api/uploads": {
       "post": {
         "operationId": "requestUpload",
-        "summary": "Register a library asset and get a presigned upload URL",
+        "summary": "Register a file you are about to upload and get a presigned upload URL",
         "tags": [
           "Assets"
         ],
-        "description": "Requires one of `media:write`, `courses:write`, `downloads:write`, `communities:write`. `media:write` uploads to the library; the write permission of a content item uploads for that item when `contentId` names it, and the asset records it. The asset stays pending until you upload the file and confirm it. 404 when `contentId` is not a content item of the organization.",
+        "description": "Registers a pending asset, emits `asset.created` and returns the asset as `getAsset` reads it, with the presigned request that stores its bytes. Send the file to `uploadUrl`, then confirm the asset. Who may upload what: a library file (`source` absent or `library`) needs `media:write`, or, when `contentId` names a course, download, community or event, the write permission of that item (`courses:write`, `downloads:write`, `communities:write`, `events:write`); 403 without one. A member upload (`source: member`) needs no permission: any active member of the organization registers a file of their own, of any type. A raster image (PNG, JPEG, GIF, WebP, AVIF) can be their profile photo, a post cover or a message attachment, and any upload can be shown in the body of their post. Only the uploader can confirm it or attach it. 400 when the body is invalid or `contentId` comes with `source: member`. 404 when `contentId` is not a content item of the organization.",
         "requestBody": {
           "required": true,
           "content": {
@@ -76350,23 +75333,33 @@
                   "filename": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 255
+                    "maxLength": 255,
+                    "description": "The name of the file. A download of it is saved under this name."
                   },
                   "contentType": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 255,
-                    "description": "The media class is derived from this."
+                    "description": "The MIME type of the file. The media class is derived from it. For a member upload any type is accepted, only `image/png`, `image/jpeg`, `image/gif`, `image/webp` and `image/avif` count as images, and the stored type and size are checked when the upload is confirmed."
+                  },
+                  "source": {
+                    "description": "`library` registers a file of the organization's media. `member` registers a file of the caller's own: a profile photo, a post cover, a file shown in their post, a message attachment. `library` when absent.",
+                    "type": "string",
+                    "enum": [
+                      "library",
+                      "member"
+                    ]
                   },
                   "contentId": {
-                    "description": "The course, download or community the file is for.",
+                    "description": "The course, download, community or event a library file is for; the asset records it. Not allowed with `source: member`.",
                     "type": "string"
                   }
                 },
                 "required": [
                   "filename",
                   "contentType"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -76384,7 +75377,8 @@
                       "properties": {
                         "orgId": {
                           "type": "string",
-                          "minLength": 1
+                          "minLength": 1,
+                          "description": "The organization the file belongs to."
                         },
                         "id": {
                           "type": "string",
@@ -76398,7 +75392,7 @@
                             "audio",
                             "document"
                           ],
-                          "description": "The media class, derived by the server from the content type."
+                          "description": "The media class, derived by the server from the content type. A member upload is an `image` only when it is PNG, JPEG, GIF, WebP or AVIF."
                         },
                         "source": {
                           "type": "string",
@@ -76406,36 +75400,50 @@
                             "library",
                             "member"
                           ],
-                          "description": "Where the file came from: `library` is the org's media, `member` is a person's own upload."
+                          "description": "Where the file came from: `library` is the organization's media, `member` is a person's own upload."
                         },
                         "filename": {
                           "type": "string",
-                          "minLength": 1
+                          "description": "The name the file was uploaded under."
                         },
                         "contentType": {
                           "type": "string",
-                          "minLength": 1
+                          "description": "The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed."
                         },
                         "size": {
                           "type": "integer",
                           "minimum": 0,
-                          "maximum": 9007199254740991
+                          "maximum": 9007199254740991,
+                          "description": "The stored size in bytes. 0 while pending."
                         },
                         "status": {
                           "type": "string",
                           "enum": [
                             "pending",
                             "ready"
-                          ]
+                          ],
+                          "description": "`pending` from registering the upload until it is confirmed, `ready` afterwards."
                         },
                         "uploadedBy": {
                           "type": "string",
-                          "minLength": 1
+                          "minLength": 1,
+                          "description": "The org user id of the person who registered the upload."
                         },
                         "contentId": {
                           "nullable": true,
+                          "description": "The course, download, community or event the file was uploaded for. Null for a library file uploaded for none and for every member upload.",
                           "type": "string",
                           "minLength": 1
+                        },
+                        "url": {
+                          "nullable": true,
+                          "description": "A short-lived signed URL that shows the file: of a ready library file, and of a ready member upload when its uploader reads it. Null while pending, and for a member upload read by anyone else, which is served with what it is attached to.",
+                          "type": "string"
+                        },
+                        "downloadUrl": {
+                          "nullable": true,
+                          "description": "A short-lived signed URL that downloads a ready library file under its filename. Null while pending and for every member upload.",
+                          "type": "string"
                         },
                         "createdAt": {
                           "type": "string",
@@ -76444,16 +75452,6 @@
                         "updatedAt": {
                           "type": "string",
                           "format": "date-time"
-                        },
-                        "url": {
-                          "nullable": true,
-                          "description": "A short-lived signed URL that shows a ready library file. `null` while pending and for a member upload, which is served with what it is attached to.",
-                          "type": "string"
-                        },
-                        "downloadUrl": {
-                          "nullable": true,
-                          "description": "The same file as a download saved under its filename. `null` when `url` is.",
-                          "type": "string"
                         }
                       },
                       "required": [
@@ -76467,34 +75465,39 @@
                         "status",
                         "uploadedBy",
                         "contentId",
-                        "createdAt",
-                        "updatedAt",
                         "url",
-                        "downloadUrl"
+                        "downloadUrl",
+                        "createdAt",
+                        "updatedAt"
                       ],
-                      "additionalProperties": false
+                      "additionalProperties": false,
+                      "description": "The registered file, `pending` until it is confirmed."
                     },
                     "uploadUrl": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The presigned storage URL to send the bytes of the file to."
                     },
                     "method": {
                       "type": "string",
                       "enum": [
                         "PUT"
-                      ]
+                      ],
+                      "description": "The HTTP method to send them with."
                     },
                     "expiresInSeconds": {
                       "type": "integer",
                       "minimum": 0,
                       "exclusiveMinimum": true,
-                      "maximum": 9007199254740991
+                      "maximum": 9007199254740991,
+                      "description": "How long `uploadUrl` accepts the upload, in seconds from now."
                     },
                     "headers": {
                       "type": "object",
                       "additionalProperties": {
                         "type": "string"
-                      }
+                      },
+                      "description": "Headers to send with the upload, exactly as given."
                     }
                   },
                   "required": [
@@ -76660,11 +75663,11 @@
     "/api/assets/{id}/confirm": {
       "post": {
         "operationId": "confirmAsset",
-        "summary": "Confirm a library upload completed",
+        "summary": "Confirm an upload completed",
         "tags": [
           "Assets"
         ],
-        "description": "Requires one of `media:read`, `courses:write`, `downloads:write`, `communities:write`. `media:read` reaches every file; the write permission of a content item reaches the files uploaded for it. Captures the stored size and content type: a pending library upload becomes ready; a ready one is returned unchanged. A member upload is finalized only by its uploader and is answered with 403.",
+        "description": "Reads the stored size and content type, makes a pending asset `ready` and emits `asset.ready`. A ready asset is returned unchanged, and so is a pending one whose file has not arrived yet. Returns the asset as `getAsset` reads it afterwards. Who may confirm what: a library file needs `media:read`, or the write permission of the content item it was uploaded for; 403 without one. A member upload is confirmed only by its uploader, with no permission: its file moves where the upload URL no longer reaches, and a file whose stored type differs from the declared one, or that is over its size limit (`MEMBER_IMAGE_MAX_BYTES` for images, `MEMBER_FILE_MAX_BYTES` for any other file), is deleted and answered with 400. For a member upload of someone else, 403 with `media:read` and 404 without. 404 when the organization has no asset with that id.",
         "parameters": [
           {
             "schema": {
@@ -76672,7 +75675,8 @@
             },
             "in": "path",
             "name": "id",
-            "required": true
+            "required": true,
+            "description": "The asset id."
           }
         ],
         "responses": {
@@ -76685,7 +75689,8 @@
                   "properties": {
                     "orgId": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The organization the file belongs to."
                     },
                     "id": {
                       "type": "string",
@@ -76699,7 +75704,7 @@
                         "audio",
                         "document"
                       ],
-                      "description": "The media class, derived by the server from the content type."
+                      "description": "The media class, derived by the server from the content type. A member upload is an `image` only when it is PNG, JPEG, GIF, WebP or AVIF."
                     },
                     "source": {
                       "type": "string",
@@ -76707,36 +75712,50 @@
                         "library",
                         "member"
                       ],
-                      "description": "Where the file came from: `library` is the org's media, `member` is a person's own upload."
+                      "description": "Where the file came from: `library` is the organization's media, `member` is a person's own upload."
                     },
                     "filename": {
                       "type": "string",
-                      "minLength": 1
+                      "description": "The name the file was uploaded under."
                     },
                     "contentType": {
                       "type": "string",
-                      "minLength": 1
+                      "description": "The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed."
                     },
                     "size": {
                       "type": "integer",
                       "minimum": 0,
-                      "maximum": 9007199254740991
+                      "maximum": 9007199254740991,
+                      "description": "The stored size in bytes. 0 while pending."
                     },
                     "status": {
                       "type": "string",
                       "enum": [
                         "pending",
                         "ready"
-                      ]
+                      ],
+                      "description": "`pending` from registering the upload until it is confirmed, `ready` afterwards."
                     },
                     "uploadedBy": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The org user id of the person who registered the upload."
                     },
                     "contentId": {
                       "nullable": true,
+                      "description": "The course, download, community or event the file was uploaded for. Null for a library file uploaded for none and for every member upload.",
                       "type": "string",
                       "minLength": 1
+                    },
+                    "url": {
+                      "nullable": true,
+                      "description": "A short-lived signed URL that shows the file: of a ready library file, and of a ready member upload when its uploader reads it. Null while pending, and for a member upload read by anyone else, which is served with what it is attached to.",
+                      "type": "string"
+                    },
+                    "downloadUrl": {
+                      "nullable": true,
+                      "description": "A short-lived signed URL that downloads a ready library file under its filename. Null while pending and for every member upload.",
+                      "type": "string"
                     },
                     "createdAt": {
                       "type": "string",
@@ -76745,16 +75764,6 @@
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time"
-                    },
-                    "url": {
-                      "nullable": true,
-                      "description": "A short-lived signed URL that shows a ready library file. `null` while pending and for a member upload, which is served with what it is attached to.",
-                      "type": "string"
-                    },
-                    "downloadUrl": {
-                      "nullable": true,
-                      "description": "The same file as a download saved under its filename. `null` when `url` is.",
-                      "type": "string"
                     }
                   },
                   "required": [
@@ -76768,10 +75777,10 @@
                     "status",
                     "uploadedBy",
                     "contentId",
-                    "createdAt",
-                    "updatedAt",
                     "url",
-                    "downloadUrl"
+                    "downloadUrl",
+                    "createdAt",
+                    "updatedAt"
                   ],
                   "additionalProperties": false
                 }
@@ -76929,11 +75938,11 @@
     "/api/assets": {
       "get": {
         "operationId": "listAssets",
-        "summary": "Browse the organization's media library",
+        "summary": "Browse the organization's uploaded files",
         "tags": [
           "Assets"
         ],
-        "description": "Requires one of `media:read`, `courses:write`, `downloads:write`, `communities:write`. `media:read` lists the whole library, `source: member` members' uploads; the write permission of a content item lists the files uploaded for it, named by `contentId`.",
+        "description": "Returns a page of assets, each with its media class, size, status, uploader, the content item it was uploaded for and signed links to a ready library file. With `media:read` it lists the whole library, or with `source: member` people's own uploads. Without `media:read` it needs `contentId` and lists the library files uploaded for that course, download, community or event to a caller who holds its write permission; 403 when `contentId` is absent, `source` is `member`, or the caller holds no write permission on that item or across the organization. The filters `search`, `kind`, `source` and `contentId` are combined, and all of them apply before paging. `sort` lists the sort keys; the default is newest first. 400 when a query parameter is invalid.",
         "parameters": [
           {
             "schema": {
@@ -76964,15 +75973,25 @@
             },
             "in": "query",
             "name": "search",
-            "required": false
+            "required": false,
+            "description": "Keeps files whose filename contains this text, ignoring case."
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "filename",
+                "-filename",
+                "size",
+                "-size",
+                "createdAt",
+                "-createdAt"
+              ]
             },
             "in": "query",
             "name": "sort",
-            "required": false
+            "required": false,
+            "description": "Sort key, with `-` in front for descending; `-createdAt` when absent. `filename`: the filename, ignoring case. `size`: the stored size in bytes. `createdAt`: when the upload was registered."
           },
           {
             "schema": {
@@ -76987,7 +76006,7 @@
             "in": "query",
             "name": "kind",
             "required": false,
-            "description": "The media class, derived by the server from the content type."
+            "description": "Keeps files of this media class: `image`, `video`, `audio` or `document`."
           },
           {
             "schema": {
@@ -77000,7 +76019,7 @@
             "in": "query",
             "name": "source",
             "required": false,
-            "description": "Defaults to `library`."
+            "description": "`library` lists the organization's media, `member` lists people's own uploads. `library` when absent."
           },
           {
             "schema": {
@@ -77009,7 +76028,7 @@
             "in": "query",
             "name": "contentId",
             "required": false,
-            "description": "Only the files uploaded for this content item."
+            "description": "The id of a course, download, community or event. Keeps the files uploaded for that item."
           }
         ],
         "responses": {
@@ -77027,7 +76046,8 @@
                         "properties": {
                           "orgId": {
                             "type": "string",
-                            "minLength": 1
+                            "minLength": 1,
+                            "description": "The organization the file belongs to."
                           },
                           "id": {
                             "type": "string",
@@ -77041,7 +76061,7 @@
                               "audio",
                               "document"
                             ],
-                            "description": "The media class, derived by the server from the content type."
+                            "description": "The media class, derived by the server from the content type. A member upload is an `image` only when it is PNG, JPEG, GIF, WebP or AVIF."
                           },
                           "source": {
                             "type": "string",
@@ -77049,36 +76069,50 @@
                               "library",
                               "member"
                             ],
-                            "description": "Where the file came from: `library` is the org's media, `member` is a person's own upload."
+                            "description": "Where the file came from: `library` is the organization's media, `member` is a person's own upload."
                           },
                           "filename": {
                             "type": "string",
-                            "minLength": 1
+                            "description": "The name the file was uploaded under."
                           },
                           "contentType": {
                             "type": "string",
-                            "minLength": 1
+                            "description": "The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed."
                           },
                           "size": {
                             "type": "integer",
                             "minimum": 0,
-                            "maximum": 9007199254740991
+                            "maximum": 9007199254740991,
+                            "description": "The stored size in bytes. 0 while pending."
                           },
                           "status": {
                             "type": "string",
                             "enum": [
                               "pending",
                               "ready"
-                            ]
+                            ],
+                            "description": "`pending` from registering the upload until it is confirmed, `ready` afterwards."
                           },
                           "uploadedBy": {
                             "type": "string",
-                            "minLength": 1
+                            "minLength": 1,
+                            "description": "The org user id of the person who registered the upload."
                           },
                           "contentId": {
                             "nullable": true,
+                            "description": "The course, download, community or event the file was uploaded for. Null for a library file uploaded for none and for every member upload.",
                             "type": "string",
                             "minLength": 1
+                          },
+                          "url": {
+                            "nullable": true,
+                            "description": "A short-lived signed URL that shows the file: of a ready library file, and of a ready member upload when its uploader reads it. Null while pending, and for a member upload read by anyone else, which is served with what it is attached to.",
+                            "type": "string"
+                          },
+                          "downloadUrl": {
+                            "nullable": true,
+                            "description": "A short-lived signed URL that downloads a ready library file under its filename. Null while pending and for every member upload.",
+                            "type": "string"
                           },
                           "createdAt": {
                             "type": "string",
@@ -77087,16 +76121,6 @@
                           "updatedAt": {
                             "type": "string",
                             "format": "date-time"
-                          },
-                          "url": {
-                            "nullable": true,
-                            "description": "A short-lived signed URL that shows a ready library file. `null` while pending and for a member upload, which is served with what it is attached to.",
-                            "type": "string"
-                          },
-                          "downloadUrl": {
-                            "nullable": true,
-                            "description": "The same file as a download saved under its filename. `null` when `url` is.",
-                            "type": "string"
                           }
                         },
                         "required": [
@@ -77110,10 +76134,10 @@
                           "status",
                           "uploadedBy",
                           "contentId",
-                          "createdAt",
-                          "updatedAt",
                           "url",
-                          "downloadUrl"
+                          "downloadUrl",
+                          "createdAt",
+                          "updatedAt"
                         ],
                         "additionalProperties": false
                       }
@@ -77271,11 +76295,11 @@
     "/api/assets/{id}": {
       "get": {
         "operationId": "getAsset",
-        "summary": "Get an asset's metadata",
+        "summary": "Get an asset",
         "tags": [
           "Assets"
         ],
-        "description": "Requires one of `media:read`, `courses:write`, `downloads:write`, `communities:write`. `media:read` reaches every file; the write permission of a content item reaches the files uploaded for it.",
+        "description": "Returns one asset in the shape of a row of the asset list. `media:read` reads every asset of the organization; the write permission of a content item reads the files uploaded for it; anyone reads a member upload of their own, with a signed link to it once it is ready. 403 for a caller who is not an active member of the organization. 404 when the organization has no asset with that id, and for an asset the caller may not read.",
         "parameters": [
           {
             "schema": {
@@ -77283,7 +76307,8 @@
             },
             "in": "path",
             "name": "id",
-            "required": true
+            "required": true,
+            "description": "The asset id."
           }
         ],
         "responses": {
@@ -77296,7 +76321,8 @@
                   "properties": {
                     "orgId": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The organization the file belongs to."
                     },
                     "id": {
                       "type": "string",
@@ -77310,7 +76336,7 @@
                         "audio",
                         "document"
                       ],
-                      "description": "The media class, derived by the server from the content type."
+                      "description": "The media class, derived by the server from the content type. A member upload is an `image` only when it is PNG, JPEG, GIF, WebP or AVIF."
                     },
                     "source": {
                       "type": "string",
@@ -77318,36 +76344,50 @@
                         "library",
                         "member"
                       ],
-                      "description": "Where the file came from: `library` is the org's media, `member` is a person's own upload."
+                      "description": "Where the file came from: `library` is the organization's media, `member` is a person's own upload."
                     },
                     "filename": {
                       "type": "string",
-                      "minLength": 1
+                      "description": "The name the file was uploaded under."
                     },
                     "contentType": {
                       "type": "string",
-                      "minLength": 1
+                      "description": "The MIME type: the one declared when the upload was registered, replaced by the stored one when a library upload is confirmed."
                     },
                     "size": {
                       "type": "integer",
                       "minimum": 0,
-                      "maximum": 9007199254740991
+                      "maximum": 9007199254740991,
+                      "description": "The stored size in bytes. 0 while pending."
                     },
                     "status": {
                       "type": "string",
                       "enum": [
                         "pending",
                         "ready"
-                      ]
+                      ],
+                      "description": "`pending` from registering the upload until it is confirmed, `ready` afterwards."
                     },
                     "uploadedBy": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The org user id of the person who registered the upload."
                     },
                     "contentId": {
                       "nullable": true,
+                      "description": "The course, download, community or event the file was uploaded for. Null for a library file uploaded for none and for every member upload.",
                       "type": "string",
                       "minLength": 1
+                    },
+                    "url": {
+                      "nullable": true,
+                      "description": "A short-lived signed URL that shows the file: of a ready library file, and of a ready member upload when its uploader reads it. Null while pending, and for a member upload read by anyone else, which is served with what it is attached to.",
+                      "type": "string"
+                    },
+                    "downloadUrl": {
+                      "nullable": true,
+                      "description": "A short-lived signed URL that downloads a ready library file under its filename. Null while pending and for every member upload.",
+                      "type": "string"
                     },
                     "createdAt": {
                       "type": "string",
@@ -77356,16 +76396,6 @@
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time"
-                    },
-                    "url": {
-                      "nullable": true,
-                      "description": "A short-lived signed URL that shows a ready library file. `null` while pending and for a member upload, which is served with what it is attached to.",
-                      "type": "string"
-                    },
-                    "downloadUrl": {
-                      "nullable": true,
-                      "description": "The same file as a download saved under its filename. `null` when `url` is.",
-                      "type": "string"
                     }
                   },
                   "required": [
@@ -77379,10 +76409,10 @@
                     "status",
                     "uploadedBy",
                     "contentId",
-                    "createdAt",
-                    "updatedAt",
                     "url",
-                    "downloadUrl"
+                    "downloadUrl",
+                    "createdAt",
+                    "updatedAt"
                   ],
                   "additionalProperties": false
                 }
@@ -77542,7 +76572,7 @@
         "tags": [
           "Assets"
         ],
-        "description": "Requires `media:delete`. Removes the row and the stored file. 409 while content still uses it.",
+        "description": "Deletes the asset and its stored file, with any public copy of it, and emits `asset.deleted`. Who may delete what: anyone deletes a member upload of their own; every other asset needs `media:delete`, 403 without it. 404 when the organization has no asset with that id. 409 while a content item, a profile, a post or a message still uses it.",
         "parameters": [
           {
             "schema": {
@@ -77550,7 +76580,8 @@
             },
             "in": "path",
             "name": "id",
-            "required": true
+            "required": true,
+            "description": "The asset id."
           }
         ],
         "responses": {
@@ -77891,7 +76922,7 @@
         "tags": [
           "Integrations"
         ],
-        "description": "Requires `integrations:read`. Secrets are never returned.",
+        "description": "Requires `integrations:read`; 403 without it. Returns every connection of the organization with its integration, configuration and active flag, ordered by integration id. The list is not paged and takes no filter. Neither the secrets nor a reference to them are returned.",
         "responses": {
           "200": {
             "description": "Default Response",
@@ -77904,7 +76935,8 @@
                     "properties": {
                       "orgId": {
                         "type": "string",
-                        "minLength": 1
+                        "minLength": 1,
+                        "description": "The organization the connection belongs to."
                       },
                       "id": {
                         "type": "string",
@@ -77912,22 +76944,26 @@
                       },
                       "integrationId": {
                         "type": "string",
-                        "minLength": 1
+                        "minLength": 1,
+                        "description": "The integration this connects, such as `slack`: the `id` of one of the available integrations. An organization has at most one connection per integration."
                       },
                       "config": {
                         "type": "object",
                         "additionalProperties": {
                           "$ref": "#/components/schemas/JsonValue"
-                        }
+                        },
+                        "description": "Free-form JSON: the configuration of the connection, in the shape the config schema of its integration declares. It holds no secret."
                       },
                       "active": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "An inactive connection runs no action."
                       },
                       "createdAt": {
                         "type": "string",
                         "format": "date-time"
                       },
                       "updatedAt": {
+                        "description": "When the configuration or the secrets last changed.",
                         "type": "string",
                         "format": "date-time"
                       }
@@ -78030,7 +77066,7 @@
         "tags": [
           "Integrations"
         ],
-        "description": "Requires `integrations:write`. Stores the secrets encrypted; they are never returned. 400 when the integration is unknown or the config is invalid; 409 when the organization already has a connection to it.",
+        "description": "Requires `integrations:write`; 403 without it. Creates an active connection to the integration, stores its secrets encrypted and emits `integration.connection.created`. Returns the connection as `getConnection` reads it; the secrets are never returned. 400 when the body is invalid, the integration is unknown or the config does not fit the config schema of the integration. 409 when the organization already has a connection to it.",
         "requestBody": {
           "required": true,
           "content": {
@@ -78040,15 +77076,18 @@
                 "properties": {
                   "integrationId": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "description": "The `id` of one of the available integrations, such as `slack`."
                   },
                   "secrets": {
                     "type": "object",
                     "additionalProperties": {
                       "$ref": "#/components/schemas/JsonValueInput"
-                    }
+                    },
+                    "description": "Free-form JSON: the secrets of the connection, such as API keys and tokens, in the shape the secrets schema of the integration declares. Stored encrypted and never returned."
                   },
                   "config": {
+                    "description": "Free-form JSON: the configuration, in the shape the config schema of the integration declares. Empty when absent.",
                     "type": "object",
                     "additionalProperties": {
                       "$ref": "#/components/schemas/JsonValueInput"
@@ -78073,7 +77112,8 @@
                   "properties": {
                     "orgId": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The organization the connection belongs to."
                     },
                     "id": {
                       "type": "string",
@@ -78081,22 +77121,26 @@
                     },
                     "integrationId": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The integration this connects, such as `slack`: the `id` of one of the available integrations. An organization has at most one connection per integration."
                     },
                     "config": {
                       "type": "object",
                       "additionalProperties": {
                         "$ref": "#/components/schemas/JsonValue"
-                      }
+                      },
+                      "description": "Free-form JSON: the configuration of the connection, in the shape the config schema of its integration declares. It holds no secret."
                     },
                     "active": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "An inactive connection runs no action."
                     },
                     "createdAt": {
                       "type": "string",
                       "format": "date-time"
                     },
                     "updatedAt": {
+                      "description": "When the configuration or the secrets last changed.",
                       "type": "string",
                       "format": "date-time"
                     }
@@ -78270,7 +77314,7 @@
         "tags": [
           "Integrations"
         ],
-        "description": "Requires `integrations:read`. Secrets are never returned.",
+        "description": "Requires `integrations:read`; 403 without it. Returns one connection in the shape of a row of the connection list. Neither the secrets nor a reference to them are returned. 404 when the organization has no connection with that id.",
         "parameters": [
           {
             "schema": {
@@ -78278,7 +77322,8 @@
             },
             "in": "path",
             "name": "id",
-            "required": true
+            "required": true,
+            "description": "The connection id."
           }
         ],
         "responses": {
@@ -78291,7 +77336,8 @@
                   "properties": {
                     "orgId": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The organization the connection belongs to."
                     },
                     "id": {
                       "type": "string",
@@ -78299,22 +77345,26 @@
                     },
                     "integrationId": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The integration this connects, such as `slack`: the `id` of one of the available integrations. An organization has at most one connection per integration."
                     },
                     "config": {
                       "type": "object",
                       "additionalProperties": {
                         "$ref": "#/components/schemas/JsonValue"
-                      }
+                      },
+                      "description": "Free-form JSON: the configuration of the connection, in the shape the config schema of its integration declares. It holds no secret."
                     },
                     "active": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "An inactive connection runs no action."
                     },
                     "createdAt": {
                       "type": "string",
                       "format": "date-time"
                     },
                     "updatedAt": {
+                      "description": "When the configuration or the secrets last changed.",
                       "type": "string",
                       "format": "date-time"
                     }
@@ -78486,7 +77536,7 @@
         "tags": [
           "Integrations"
         ],
-        "description": "Requires `integrations:write`. 400 when the config is invalid for the integration.",
+        "description": "Requires `integrations:write`; 403 without it. Changes only the fields sent and emits `integration.connection.updated`. Returns the connection as `getConnection` reads it afterwards. 400 when the body is invalid or the config does not fit the config schema of the integration. 404 when the organization has no connection with that id.",
         "requestBody": {
           "required": true,
           "content": {
@@ -78495,12 +77545,14 @@
                 "type": "object",
                 "properties": {
                   "config": {
+                    "description": "Free-form JSON: the new configuration, in the shape the config schema of the integration declares. It replaces the stored one as a whole.",
                     "type": "object",
                     "additionalProperties": {
                       "$ref": "#/components/schemas/JsonValueInput"
                     }
                   },
                   "active": {
+                    "description": "An inactive connection runs no action.",
                     "type": "boolean"
                   }
                 }
@@ -78515,7 +77567,8 @@
             },
             "in": "path",
             "name": "id",
-            "required": true
+            "required": true,
+            "description": "The connection id."
           }
         ],
         "responses": {
@@ -78528,7 +77581,8 @@
                   "properties": {
                     "orgId": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The organization the connection belongs to."
                     },
                     "id": {
                       "type": "string",
@@ -78536,22 +77590,26 @@
                     },
                     "integrationId": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The integration this connects, such as `slack`: the `id` of one of the available integrations. An organization has at most one connection per integration."
                     },
                     "config": {
                       "type": "object",
                       "additionalProperties": {
                         "$ref": "#/components/schemas/JsonValue"
-                      }
+                      },
+                      "description": "Free-form JSON: the configuration of the connection, in the shape the config schema of its integration declares. It holds no secret."
                     },
                     "active": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "An inactive connection runs no action."
                     },
                     "createdAt": {
                       "type": "string",
                       "format": "date-time"
                     },
                     "updatedAt": {
+                      "description": "When the configuration or the secrets last changed.",
                       "type": "string",
                       "format": "date-time"
                     }
@@ -78731,7 +77789,8 @@
             },
             "in": "path",
             "name": "id",
-            "required": true
+            "required": true,
+            "description": "The connection id."
           }
         ],
         "responses": {
@@ -78898,7 +77957,7 @@
         "tags": [
           "Integrations"
         ],
-        "description": "Requires `integrations:write`. The new secrets replace the stored ones.",
+        "description": "Requires `integrations:write`; 403 without it. Replaces the stored secrets with the ones sent and emits `integration.connection.updated`. Returns the connection as `getConnection` reads it afterwards; the secrets are never returned. 400 when the body is invalid. 404 when the organization has no connection with that id.",
         "requestBody": {
           "required": true,
           "content": {
@@ -78910,7 +77969,8 @@
                     "type": "object",
                     "additionalProperties": {
                       "$ref": "#/components/schemas/JsonValueInput"
-                    }
+                    },
+                    "description": "Free-form JSON: the new secrets, in the shape the secrets schema of the integration declares. They replace the stored ones as a whole."
                   }
                 },
                 "required": [
@@ -78927,7 +77987,8 @@
             },
             "in": "path",
             "name": "id",
-            "required": true
+            "required": true,
+            "description": "The connection id."
           }
         ],
         "responses": {
@@ -78940,7 +78001,8 @@
                   "properties": {
                     "orgId": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The organization the connection belongs to."
                     },
                     "id": {
                       "type": "string",
@@ -78948,22 +78010,26 @@
                     },
                     "integrationId": {
                       "type": "string",
-                      "minLength": 1
+                      "minLength": 1,
+                      "description": "The integration this connects, such as `slack`: the `id` of one of the available integrations. An organization has at most one connection per integration."
                     },
                     "config": {
                       "type": "object",
                       "additionalProperties": {
                         "$ref": "#/components/schemas/JsonValue"
-                      }
+                      },
+                      "description": "Free-form JSON: the configuration of the connection, in the shape the config schema of its integration declares. It holds no secret."
                     },
                     "active": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "An inactive connection runs no action."
                     },
                     "createdAt": {
                       "type": "string",
                       "format": "date-time"
                     },
                     "updatedAt": {
+                      "description": "When the configuration or the secrets last changed.",
                       "type": "string",
                       "format": "date-time"
                     }

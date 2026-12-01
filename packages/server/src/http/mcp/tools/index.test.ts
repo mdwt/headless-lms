@@ -75,6 +75,8 @@ const NAMES = [
   'list_automation_triggers',
   'list_automation_actions',
   'list_automations',
+  'list_webhooks',
+  'get_webhook',
   'list_automation_runs',
   'create_automation',
   'update_automation',

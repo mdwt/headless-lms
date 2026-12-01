@@ -1,5 +1,7 @@
 // integrations context — public surface. Re-export only what other contexts may use.
 export { IntegrationsServiceImpl } from './service.js';
+export { integrationsQueryAccess } from './queries.js';
+export type { IntegrationsQueries } from './queries.js';
 export { integrationEvents } from './events.js';
 export { createIntegrationsRegistry } from './registry.js';
 export { zodConfig, zodSecrets, zodAction } from './zod.js';

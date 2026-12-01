@@ -1,17 +1,17 @@
-// HTTP routes for the automations context: rules that match a trigger (a
-// domain event type) against enabled automations and run an ordered list of
-// actions, plus the run history each automation accumulates.
+// HTTP routes for workflows: rules that match a trigger (a domain event type
+// or a schedule) and run an ordered list of actions, plus the run history each
+// workflow and webhook accumulates.
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import {
-  Automation,
+  AutomationDetail,
   AutomationIdParam,
-  AutomationRun,
+  AutomationList,
+  AutomationRunDetail,
   AutomationRunParams,
   AutomationRunsPage,
   AutomationRunsQuery,
-  AutomationsQuery,
   AvailableAction,
   AvailableTriggers,
   CreateAutomationBody,
@@ -24,6 +24,7 @@ import { resolveActor } from '../scope.js';
 export async function automationsRoutes(app: FastifyInstance, container: Container): Promise<void> {
   const r = app.withTypeProvider<ZodTypeProvider>();
   const automations = container.automations;
+  const queries = container.queries.automations;
   const tags = ['Automations'];
 
   r.route({
@@ -33,15 +34,12 @@ export async function automationsRoutes(app: FastifyInstance, container: Contain
     schema: {
       operationId: 'listAutomations',
       tags,
-      summary: 'List automations',
-      description: `Requires \`automations:read\`. Optionally only workflows or only webhooks.`,
-      querystring: AutomationsQuery,
-      response: { 200: z.array(Automation), ...refusals(403) },
+      summary: "List the organization's workflows",
+      description:
+        'Requires `automations:read`; 403 without it. Returns every workflow of the organization with its triggers, ordered actions, filter and enabled flag, newest first. The list is not paged and takes no filter. Webhooks are not in it; they are read at `/api/automations/webhooks`.',
+      response: { 200: AutomationList, ...refusals(403) },
     },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return automations.list(req.query, actor);
-    },
+    handler: async (req) => queries.listAutomations(await resolveActor(container, req)),
   });
 
   // Before `/api/automations/:id` — otherwise `:id` would swallow these path segments.
@@ -86,15 +84,16 @@ export async function automationsRoutes(app: FastifyInstance, container: Contain
     schema: {
       operationId: 'createAutomation',
       tags,
-      summary: 'Create a workflow automation',
-      description: `Requires \`automations:write\`. 400 when a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available.`,
+      summary: 'Create a workflow',
+      description:
+        'Requires `automations:write`; 403 without it, and 403 when an action is `grantAccess` and the caller lacks `access:write`. Creates an enabled workflow, emits `automation.created` and registers its schedules. Returns the workflow as `getAutomation` reads it. 400 when the body is invalid, a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available.',
       body: CreateAutomationBody,
-      response: { 201: Automation, ...refusals(400, 403) },
+      response: { 201: AutomationDetail, ...refusals(400, 403) },
     },
     handler: async (req, reply) => {
       const actor = await resolveActor(container, req);
-      const automation = await automations.create(req.body, actor);
-      return reply.code(201).send(automation);
+      const { id } = await automations.create(req.body, actor);
+      return reply.code(201).send(await queries.getAutomation(id, actor));
     },
   });
 
@@ -105,15 +104,14 @@ export async function automationsRoutes(app: FastifyInstance, container: Contain
     schema: {
       operationId: 'getAutomation',
       tags,
-      summary: 'Get an automation',
-      description: `Requires \`automations:read\`. Workflows and webhooks alike.`,
+      summary: 'Get a workflow',
+      description:
+        "Requires `automations:read`; 403 without it. Returns one workflow in the shape of a row of the workflow list. 404 when the organization has no workflow with that id; a webhook's id answers 404 too, because a webhook is read at `/api/automations/webhooks/{id}`.",
       params: AutomationIdParam,
-      response: { 200: Automation, ...refusals(403, 404) },
+      response: { 200: AutomationDetail, ...refusals(403, 404) },
     },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      return automations.get(req.params.id, actor);
-    },
+    handler: async (req) =>
+      queries.getAutomation(req.params.id, await resolveActor(container, req)),
   });
 
   r.route({
@@ -123,15 +121,17 @@ export async function automationsRoutes(app: FastifyInstance, container: Contain
     schema: {
       operationId: 'updateAutomation',
       tags,
-      summary: 'Update a workflow automation',
-      description: `Requires \`automations:write\`. Webhooks change through the webhook endpoints (409). 400 when a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available.`,
+      summary: 'Update a workflow',
+      description:
+        'Requires `automations:write`; 403 without it, and 403 when an action is `grantAccess` and the caller lacks `access:write`. Changes only the fields sent and registers its schedules again. Emits `automation.enabled` or `automation.disabled` when only `enabled` is sent, `automation.updated` otherwise. Returns the workflow as `getAutomation` reads it afterwards. 400 when the body is invalid, a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available. 404 when the organization has no automation with that id. 409 when the id is a webhook, which changes through the webhook endpoints.',
       params: AutomationIdParam,
       body: UpdateAutomationBody,
-      response: { 200: Automation, ...refusals(400, 403, 404, 409) },
+      response: { 200: AutomationDetail, ...refusals(400, 403, 404, 409) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return automations.update(req.params.id, req.body, actor);
+      await automations.update(req.params.id, req.body, actor);
+      return queries.getAutomation(req.params.id, actor);
     },
   });
 
@@ -142,8 +142,9 @@ export async function automationsRoutes(app: FastifyInstance, container: Contain
     schema: {
       operationId: 'deleteAutomation',
       tags,
-      summary: 'Delete a workflow automation',
-      description: `Requires \`automations:delete\`. Webhooks are deleted through the webhook endpoints (409). Its runs stay readable.`,
+      summary: 'Delete a workflow',
+      description:
+        'Requires `automations:delete`; 403 without it. Deletes the workflow, emits `automation.deleted` and removes its schedules. Its runs stay readable. 404 when the organization has no automation with that id. 409 when the id is a webhook, which is deleted through the webhook endpoints.',
       params: AutomationIdParam,
       response: { 204: z.void(), ...refusals(403, 404, 409) },
     },
@@ -161,17 +162,15 @@ export async function automationsRoutes(app: FastifyInstance, container: Contain
     schema: {
       operationId: 'listAutomationRuns',
       tags,
-      summary: "List an automation's runs",
-      description: `Requires \`automations:read\`. A deleted automation's runs remain reachable as an audit trail, so an unknown id answers an empty page rather than 404. A run's event carries the fields a webhook delivery of that event would.`,
+      summary: 'List the runs of a workflow or the deliveries of a webhook',
+      description:
+        'Requires `automations:read`; 403 without it. Returns a page of the runs of one workflow, or of the deliveries of one webhook, each with its status, the result of every action and the event that started it. The event carries the fields a webhook delivery of that event would. `status` keeps runs with that status. `sort` lists the sort keys; the default is latest start first. Runs stay after their automation is deleted, so an unknown id answers an empty page, not 404. 400 when a query parameter is invalid.',
       params: AutomationIdParam,
       querystring: AutomationRunsQuery,
-      response: { 200: AutomationRunsPage, ...refusals(403) },
+      response: { 200: AutomationRunsPage, ...refusals(400, 403) },
     },
-    handler: async (req) => {
-      const actor = await resolveActor(container, req);
-      // No existence pre-check: runs deliberately survive automation deletion (audit trail).
-      return automations.listRuns(req.params.id, req.query, actor);
-    },
+    handler: async (req) =>
+      queries.listAutomationRuns(req.params.id, req.query, await resolveActor(container, req)),
   });
 
   r.route({
@@ -182,13 +181,15 @@ export async function automationsRoutes(app: FastifyInstance, container: Contain
       operationId: 'rerunAutomationRun',
       tags,
       summary: 'Run a finished run again',
-      description: `Requires \`automations:write\`. Dispatches the same run again with the automation's current steps; the new outcome replaces the run's previous one. For a webhook this resends the delivery to its current URL. A run that is still running can't be rerun (409).`,
+      description:
+        "Requires `automations:write`; 403 without it, and 403 when an action is `grantAccess` and the caller lacks `access:write`. Puts the run back to running, emits `automation.run.started` and dispatches it with its original event and the automation's current actions; the new outcome replaces the run's previous one. For a webhook this resends the delivery to its current URL. Returns the run as a row of the runs list reads it afterwards. 404 when the run or its automation does not exist. 409 when the run is still running.",
       params: AutomationRunParams,
-      response: { 200: AutomationRun, ...refusals(403, 404, 409) },
+      response: { 200: AutomationRunDetail, ...refusals(403, 404, 409) },
     },
     handler: async (req) => {
       const actor = await resolveActor(container, req);
-      return automations.rerun(req.params.id, req.params.runId, actor);
+      await automations.rerun(req.params.id, req.params.runId, actor);
+      return queries.getAutomationRun(req.params.id, req.params.runId, actor);
     },
   });
 }

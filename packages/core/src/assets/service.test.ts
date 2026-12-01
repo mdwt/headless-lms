@@ -54,14 +54,6 @@ function fakeRepo(referenced: Set<string> = new Set()) {
       assets.push({ ...asset });
       return asset;
     },
-    async list(_orgId, query) {
-      const rows = assets.filter(
-        (a) =>
-          (!query.source || a.source === query.source) &&
-          (!query.contentId || a.contentId === query.contentId),
-      );
-      return { rows, total: rows.length, page: 1, pageSize: 20 };
-    },
     async findById(_orgId, id) {
       const asset = assets.find((a) => a.id === id);
       return asset ? { ...asset } : null;
@@ -170,21 +162,35 @@ describe('AssetsService', () => {
     expect(appended[0]?.data).toMatchObject({ id: ticket.asset.id, status: 'pending' });
   });
 
-  it('lists the library by default and member uploads on request', async () => {
-    const { svc } = service();
+  it('registers a library upload by default and a member upload on request', async () => {
+    const { svc, assets } = service();
     await svc.requestUpload({ filename: 'a.mp4', contentType: 'video/mp4' }, admin('ou_1'));
-    await svc.requestMemberUpload(
-      {
-        filename: 'me.png',
-        contentType: 'image/png',
-      },
+    await svc.requestUpload(
+      { source: 'library', filename: 'b.mp4', contentType: 'video/mp4' },
+      admin('ou_1'),
+    );
+    await svc.requestUpload(
+      { source: 'member', filename: 'me.png', contentType: 'image/png' },
       uploader('ou_2'),
     );
 
-    const library = await svc.list({ page: 1, pageSize: 20 }, admin());
-    expect(library.rows.map((a) => a.source)).toEqual(['library']);
-    const member = await svc.list({ page: 1, pageSize: 20, source: 'member' }, admin());
-    expect(member.rows.map((a) => a.source)).toEqual(['member']);
+    expect(assets.map((a) => [a.source, a.uploadedBy, a.contentId])).toEqual([
+      ['library', 'ou_1', null],
+      ['library', 'ou_1', null],
+      ['member', 'ou_2', null],
+    ]);
+  });
+
+  it('refuses a member upload for a content item', async () => {
+    const { svc, assets } = service();
+
+    await expect(
+      svc.requestUpload(
+        { source: 'member', filename: 'me.png', contentType: 'image/png', contentId: 'crs_1' },
+        admin(),
+      ),
+    ).rejects.toThrow(new InvalidInputError('A member upload is not for a content item'));
+    expect(assets).toEqual([]);
   });
 
   it('takes a member upload of any type, and files only a raster image as an image', async () => {
@@ -203,8 +209,8 @@ describe('AssetsService', () => {
       'audio/mpeg': 'audio',
     };
     for (const [contentType, kind] of Object.entries(kinds)) {
-      const ticket = await svc.requestMemberUpload(
-        { filename: 'a', contentType },
+      const ticket = await svc.requestUpload(
+        { source: 'member', filename: 'a', contentType },
         uploader('ou_1'),
       );
       expect([contentType, ticket.asset.kind]).toEqual([contentType, kind]);
@@ -213,11 +219,11 @@ describe('AssetsService', () => {
 
   it('finalizes an SVG member upload as a file, never as an image', async () => {
     const { svc } = service({ storage: fakeStorage({ size: 10, contentType: 'image/svg+xml' }) });
-    const ticket = await svc.requestMemberUpload(
-      { filename: 'me.svg', contentType: 'image/svg+xml' },
+    const ticket = await svc.requestUpload(
+      { source: 'member', filename: 'me.svg', contentType: 'image/svg+xml' },
       uploader('ou_1'),
     );
-    const confirmed = await svc.confirmOwn(ticket.asset.id, uploader('ou_1'));
+    const confirmed = await svc.confirm(ticket.asset.id, uploader('ou_1'));
     expect(confirmed).toMatchObject({ status: 'ready', kind: 'document' });
     expect(await svc.ownsImage('org-1', ticket.asset.id, 'ou_1')).toBe(false);
     expect(await svc.ownsUpload('org-1', ticket.asset.id, 'ou_1')).toBe(true);
@@ -229,11 +235,8 @@ describe('AssetsService', () => {
       { filename: 'a.mp4', contentType: 'video/mp4' },
       admin('ou_1'),
     );
-    const image = await svc.requestMemberUpload(
-      {
-        filename: 'me.png',
-        contentType: 'image/png',
-      },
+    const image = await svc.requestUpload(
+      { source: 'member', filename: 'me.png', contentType: 'image/png' },
       uploader('ou_1'),
     );
 
@@ -241,9 +244,9 @@ describe('AssetsService', () => {
     expect(image.asset.source).toBe('member');
     expect(image.asset.uploadedBy).toBe('ou_1');
     expect(await svc.ownsImage('org-1', image.asset.id, 'ou_1')).toBe(false);
-    await expect(svc.confirmOwn(image.asset.id, uploader('ou_2'))).rejects.toThrow(NotFoundError);
-    await expect(svc.confirmOwn(video.asset.id, uploader('ou_1'))).rejects.toThrow(NotFoundError);
-    const confirmed = await svc.confirmOwn(image.asset.id, uploader('ou_1'));
+    await expect(svc.confirm(image.asset.id, uploader('ou_2'))).rejects.toThrow(NotFoundError);
+    await expect(svc.confirm(video.asset.id, uploader('ou_1'))).rejects.toThrow(ForbiddenError);
+    const confirmed = await svc.confirm(image.asset.id, uploader('ou_1'));
     expect(confirmed?.status).toBe('ready');
     expect(await svc.ownsImage('org-1', image.asset.id, 'ou_1')).toBe(true);
     expect(await svc.ownsImage('org-1', image.asset.id, 'ou_2')).toBe(false);
@@ -254,26 +257,26 @@ describe('AssetsService', () => {
     const { svc } = service({
       storage: fakeStorage({ size: 3000, contentType: 'application/pdf' }),
     });
-    const pdf = await svc.requestMemberUpload(
-      { filename: 'notes.pdf', contentType: 'application/pdf' },
+    const pdf = await svc.requestUpload(
+      { source: 'member', filename: 'notes.pdf', contentType: 'application/pdf' },
       uploader('ou_1'),
     );
-    expect(await svc.confirmOwn(pdf.asset.id, uploader('ou_1'))).toMatchObject({ status: 'ready' });
+    expect(await svc.confirm(pdf.asset.id, uploader('ou_1'))).toMatchObject({ status: 'ready' });
 
     const big = service({ storage: fakeStorage({ size: 5000, contentType: 'application/pdf' }) });
-    const tooBig = await big.svc.requestMemberUpload(
-      { filename: 'notes.pdf', contentType: 'application/pdf' },
+    const tooBig = await big.svc.requestUpload(
+      { source: 'member', filename: 'notes.pdf', contentType: 'application/pdf' },
       uploader('ou_1'),
     );
-    await expect(big.svc.confirmOwn(tooBig.asset.id, uploader('ou_1'))).rejects.toThrow(
+    await expect(big.svc.confirm(tooBig.asset.id, uploader('ou_1'))).rejects.toThrow(
       new InvalidInputError('This file is over the 3.9 KB limit'),
     );
   });
 
   it('lists the ready member uploads among ids, and owns any of them for the uploader', async () => {
     const { svc } = service({ storage: fakeStorage({ size: 10, contentType: 'video/mp4' }) });
-    const video = await svc.requestMemberUpload(
-      { filename: 'clip.mp4', contentType: 'video/mp4' },
+    const video = await svc.requestUpload(
+      { source: 'member', filename: 'clip.mp4', contentType: 'video/mp4' },
       uploader('ou_1'),
     );
     const library = await svc.requestUpload(
@@ -282,7 +285,7 @@ describe('AssetsService', () => {
     );
     expect(await svc.memberUploads('org-1', [video.asset.id])).toEqual([]);
     expect(await svc.ownsUpload('org-1', video.asset.id, 'ou_1')).toBe(false);
-    await svc.confirmOwn(video.asset.id, uploader('ou_1'));
+    await svc.confirm(video.asset.id, uploader('ou_1'));
     await svc.confirm(library.asset.id, admin('ou_1'));
     expect(
       await svc.memberUploads('org-1', [video.asset.id, library.asset.id, 'asset_missing']),
@@ -303,32 +306,26 @@ describe('AssetsService', () => {
 
   it('discards a member upload whose stored bytes are too large or not an image', async () => {
     const big = service({ storage: fakeStorage({ size: 5000, contentType: 'image/png' }) });
-    const ticket = await big.svc.requestMemberUpload(
-      {
-        filename: 'me.png',
-        contentType: 'image/png',
-      },
+    const ticket = await big.svc.requestUpload(
+      { source: 'member', filename: 'me.png', contentType: 'image/png' },
       uploader('ou_1'),
     );
-    await expect(big.svc.confirmOwn(ticket.asset.id, uploader('ou_1'))).rejects.toThrow(
+    await expect(big.svc.confirm(ticket.asset.id, uploader('ou_1'))).rejects.toThrow(
       new InvalidInputError('This image is over the 1000 B limit'),
     );
     expect(big.storage.remove).toHaveBeenCalledWith(ticket.asset.key);
-    await expect(big.svc.get(ticket.asset.id, admin())).rejects.toThrow(NotFoundError);
+    expect(await big.repo.findById('org-1', ticket.asset.id)).toBeNull();
     expect(big.appended.map((e) => e.type)).toEqual(['asset.created', 'asset.deleted']);
 
     const fake = service({ storage: fakeStorage({ size: 10, contentType: 'application/zip' }) });
-    const spoofed = await fake.svc.requestMemberUpload(
-      {
-        filename: 'me.png',
-        contentType: 'image/png',
-      },
+    const spoofed = await fake.svc.requestUpload(
+      { source: 'member', filename: 'me.png', contentType: 'image/png' },
       uploader('ou_1'),
     );
-    await expect(fake.svc.confirmOwn(spoofed.asset.id, uploader('ou_1'))).rejects.toThrow(
+    await expect(fake.svc.confirm(spoofed.asset.id, uploader('ou_1'))).rejects.toThrow(
       'The uploaded file is not the declared type',
     );
-    await expect(fake.svc.get(spoofed.asset.id, admin())).rejects.toThrow(NotFoundError);
+    expect(await fake.repo.findById('org-1', spoofed.asset.id)).toBeNull();
   });
 
   it('leaves storage untouched when the references refuse the delete', async () => {
@@ -362,26 +359,25 @@ describe('AssetsService', () => {
     });
 
     await expect(svc.remove('asset_used', admin())).rejects.toThrow('This file is still in use');
-    await expect(svc.removeOwn('asset_used', uploader('ou_1'))).rejects.toThrow(
+    await expect(svc.remove('asset_used', uploader('ou_1'))).rejects.toThrow(
       'This file is still in use',
     );
     expect(storage.remove).not.toHaveBeenCalled();
-    await expect(svc.removeOwn('asset_used', uploader('ou_2'))).rejects.toThrow(NotFoundError);
+    await expect(svc.remove('asset_used', uploader('ou_2'))).rejects.toThrow(ForbiddenError);
   });
 
   it('lets the uploader remove their own unreferenced upload', async () => {
-    const { svc, storage } = service();
-    const ticket = await svc.requestMemberUpload(
-      {
-        filename: 'me.png',
-        contentType: 'image/png',
-      },
+    const { svc, repo, storage } = service();
+    const ticket = await svc.requestUpload(
+      { source: 'member', filename: 'me.png', contentType: 'image/png' },
       uploader('ou_1'),
     );
-    await expect(svc.removeOwn(ticket.asset.id, uploader('ou_2'))).rejects.toThrow(NotFoundError);
-    await expect(svc.removeOwn(ticket.asset.id, uploader('ou_1'))).resolves.toBeUndefined();
+    await expect(svc.remove(ticket.asset.id, uploader('ou_2'))).rejects.toThrow(ForbiddenError);
+    await expect(svc.remove('ast_missing', uploader('ou_1'))).rejects.toThrow(ForbiddenError);
+    await expect(svc.remove('ast_missing', admin())).rejects.toThrow(NotFoundError);
+    await expect(svc.remove(ticket.asset.id, uploader('ou_1'))).resolves.toBeUndefined();
     expect(storage.remove).toHaveBeenCalledWith(ticket.asset.key);
-    await expect(svc.get(ticket.asset.id, admin())).rejects.toThrow(NotFoundError);
+    expect(await repo.findById('org-1', ticket.asset.id)).toBeNull();
   });
 
   it('sweeps member uploads older than the one-hour grace that nothing references', async () => {
@@ -544,15 +540,12 @@ describe('AssetsService', () => {
     const { svc, storage } = service({
       storage: fakeStorage({ size: 10, contentType: 'image/png' }),
     });
-    const ticket = await svc.requestMemberUpload(
-      {
-        filename: 'me.png',
-        contentType: 'image/png',
-      },
+    const ticket = await svc.requestUpload(
+      { source: 'member', filename: 'me.png', contentType: 'image/png' },
       uploader('ou_1'),
     );
 
-    const confirmed = await svc.confirmOwn(ticket.asset.id, uploader('ou_1'));
+    const confirmed = await svc.confirm(ticket.asset.id, uploader('ou_1'));
 
     expect(confirmed?.status).toBe('ready');
     expect(ticket.asset.key).toBe(`org/org-1/uploads/${ticket.asset.id}/me.png`);
@@ -560,31 +553,24 @@ describe('AssetsService', () => {
     expect(storage.copy).toHaveBeenCalledWith({ from: ticket.asset.key, to: confirmed?.key });
     expect(storage.stat).toHaveBeenCalledWith(confirmed?.key);
     expect(storage.remove).toHaveBeenCalledWith(ticket.asset.key);
-    expect(confirmed?.url).toBe('https://storage/download');
-    expect(storage.presignDownload).toHaveBeenCalledWith(
-      expect.objectContaining({ key: confirmed?.key }),
-    );
   });
 
   it('leaves a ready asset and its bytes alone when it is confirmed again', async () => {
     const storage = fakeStorage({ size: 10, contentType: 'image/png' });
-    const { svc, appended } = service({ storage });
-    const ticket = await svc.requestMemberUpload(
-      {
-        filename: 'me.png',
-        contentType: 'image/png',
-      },
+    const { svc, repo, appended } = service({ storage });
+    const ticket = await svc.requestUpload(
+      { source: 'member', filename: 'me.png', contentType: 'image/png' },
       uploader('ou_1'),
     );
-    const confirmed = await svc.confirmOwn(ticket.asset.id, uploader('ou_1'));
+    const confirmed = await svc.confirm(ticket.asset.id, uploader('ou_1'));
     vi.mocked(storage.stat).mockResolvedValue({ key: 'k', size: 5000, contentType: 'image/png' });
     vi.mocked(storage.remove).mockClear();
 
-    const again = await svc.confirmOwn(ticket.asset.id, uploader('ou_1'));
+    const again = await svc.confirm(ticket.asset.id, uploader('ou_1'));
 
     expect(again).toEqual(confirmed);
     expect(storage.remove).not.toHaveBeenCalled();
-    expect(await svc.get(ticket.asset.id, admin())).not.toBeNull();
+    expect(await repo.findById('org-1', ticket.asset.id)).toEqual(confirmed);
     expect(appended.map((e) => e.type)).toEqual(['asset.created', 'asset.ready']);
   });
 
@@ -601,17 +587,14 @@ describe('AssetsService', () => {
     expect(confirmed).toMatchObject({ kind: 'video', contentType: 'video/mp4', size: 42 });
   });
 
-  it('refuses staff the finalize and the URL of a member upload but lets them delete it', async () => {
+  it('refuses staff the finalize of a member upload but lets them delete it', async () => {
     const { svc } = service({ storage: fakeStorage({ size: 10, contentType: 'image/png' }) });
     const library = await svc.requestUpload(
       { filename: 'a.png', contentType: 'image/png' },
       admin('ou_staff'),
     );
-    const member = await svc.requestMemberUpload(
-      {
-        filename: 'me.png',
-        contentType: 'image/png',
-      },
+    const member = await svc.requestUpload(
+      { source: 'member', filename: 'me.png', contentType: 'image/png' },
       uploader('ou_1'),
     );
 
@@ -619,9 +602,7 @@ describe('AssetsService', () => {
       'Only the uploader can finalize a member upload',
     );
     await svc.confirm(library.asset.id, admin());
-    await svc.confirmOwn(member.asset.id, uploader('ou_1'));
-    expect((await svc.get(member.asset.id, admin()))?.url).toBeNull();
-    expect((await svc.get(library.asset.id, admin()))?.url).toBe('https://storage/download');
+    await svc.confirm(member.asset.id, uploader('ou_1'));
     await expect(svc.remove(member.asset.id, admin())).resolves.toBeUndefined();
   });
 
@@ -632,16 +613,13 @@ describe('AssetsService', () => {
     const first = await upload('a.png');
     const second = await upload('b.png');
     const pending = await upload('c.png');
-    const member = await svc.requestMemberUpload(
-      {
-        filename: 'me.png',
-        contentType: 'image/png',
-      },
+    const member = await svc.requestUpload(
+      { source: 'member', filename: 'me.png', contentType: 'image/png' },
       uploader('ou_1'),
     );
     await svc.confirm(first.asset.id, admin());
     await svc.confirm(second.asset.id, admin());
-    await svc.confirmOwn(member.asset.id, uploader('ou_1'));
+    await svc.confirm(member.asset.id, uploader('ou_1'));
 
     expect(
       await svc.libraryAssetsFor('org-1', [
@@ -664,16 +642,13 @@ describe('AssetsService', () => {
         ? { key, size: 10, contentType: 'image/png' }
         : { key, size: 5000, contentType: 'image/png' },
     );
-    const { svc } = service({ storage });
-    const ticket = await svc.requestMemberUpload(
-      {
-        filename: 'me.png',
-        contentType: 'image/png',
-      },
+    const { svc, repo } = service({ storage });
+    const ticket = await svc.requestUpload(
+      { source: 'member', filename: 'me.png', contentType: 'image/png' },
       uploader('ou_1'),
     );
 
-    await expect(svc.confirmOwn(ticket.asset.id, uploader('ou_1'))).rejects.toThrow(
+    await expect(svc.confirm(ticket.asset.id, uploader('ou_1'))).rejects.toThrow(
       'This image is over the 1000 B limit',
     );
     const copied = vi.mocked(storage.copy).mock.calls[0]?.[0].to;
@@ -687,39 +662,33 @@ describe('AssetsService', () => {
         .mock.calls.map(([key]) => key)
         .sort(),
     ).toEqual([copied, ticket.asset.key].sort());
-    await expect(svc.get(ticket.asset.id, admin())).rejects.toThrow(NotFoundError);
+    expect(await repo.findById('org-1', ticket.asset.id)).toBeNull();
   });
 
   it('refuses a stored object whose type is not the declared one', async () => {
     const storage = fakeStorage({ size: 10, contentType: 'image/png,text/plain' });
-    const { svc } = service({ storage });
-    const ticket = await svc.requestMemberUpload(
-      {
-        filename: 'me.png',
-        contentType: 'image/png',
-      },
+    const { svc, repo } = service({ storage });
+    const ticket = await svc.requestUpload(
+      { source: 'member', filename: 'me.png', contentType: 'image/png' },
       uploader('ou_1'),
     );
 
-    await expect(svc.confirmOwn(ticket.asset.id, uploader('ou_1'))).rejects.toThrow(
+    await expect(svc.confirm(ticket.asset.id, uploader('ou_1'))).rejects.toThrow(
       'The uploaded file is not the declared type',
     );
-    await expect(svc.get(ticket.asset.id, admin())).rejects.toThrow(NotFoundError);
+    expect(await repo.findById('org-1', ticket.asset.id)).toBeNull();
   });
 
   it('keeps a pending upload pending without copying when nothing was uploaded', async () => {
     const storage = fakeStorage({ size: 10, contentType: 'image/png' });
     const { svc } = service({ storage });
-    const ticket = await svc.requestMemberUpload(
-      {
-        filename: 'me.png',
-        contentType: 'image/png',
-      },
+    const ticket = await svc.requestUpload(
+      { source: 'member', filename: 'me.png', contentType: 'image/png' },
       uploader('ou_1'),
     );
     vi.mocked(storage.stat).mockResolvedValueOnce(null);
 
-    expect(await svc.confirmOwn(ticket.asset.id, uploader('ou_1'))).toMatchObject({
+    expect(await svc.confirm(ticket.asset.id, uploader('ou_1'))).toMatchObject({
       status: 'pending',
     });
     expect(storage.copy).not.toHaveBeenCalled();
@@ -729,11 +698,8 @@ describe('AssetsService', () => {
   it('returns the current row and keeps the final object when another finalize won', async () => {
     const storage = fakeStorage({ size: 10, contentType: 'image/png' });
     const { svc, repo, assets } = service({ storage });
-    const ticket = await svc.requestMemberUpload(
-      {
-        filename: 'me.png',
-        contentType: 'image/png',
-      },
+    const ticket = await svc.requestUpload(
+      { source: 'member', filename: 'me.png', contentType: 'image/png' },
       uploader('ou_1'),
     );
     const finalKey = `org/org-1/image/${ticket.asset.id}/me.png`;
@@ -742,7 +708,7 @@ describe('AssetsService', () => {
       return null;
     };
 
-    const result = await svc.confirmOwn(ticket.asset.id, uploader('ou_1'));
+    const result = await svc.confirm(ticket.asset.id, uploader('ou_1'));
 
     expect(result).toMatchObject({ status: 'ready', key: finalKey });
     expect(storage.copy).toHaveBeenCalledWith({ from: ticket.asset.key, to: finalKey });
@@ -751,19 +717,16 @@ describe('AssetsService', () => {
 
   it('propagates a storage failure during finalize', async () => {
     const storage = fakeStorage({ size: 10, contentType: 'image/png' });
-    const { svc } = service({ storage });
-    const ticket = await svc.requestMemberUpload(
-      {
-        filename: 'me.png',
-        contentType: 'image/png',
-      },
+    const { svc, repo } = service({ storage });
+    const ticket = await svc.requestUpload(
+      { source: 'member', filename: 'me.png', contentType: 'image/png' },
       uploader('ou_1'),
     );
     vi.mocked(storage.copy).mockRejectedValue(new Error('copy failed'));
 
-    await expect(svc.confirmOwn(ticket.asset.id, uploader('ou_1'))).rejects.toThrow('copy failed');
+    await expect(svc.confirm(ticket.asset.id, uploader('ou_1'))).rejects.toThrow('copy failed');
     expect(storage.remove).not.toHaveBeenCalled();
-    expect(await svc.get(ticket.asset.id, admin())).toMatchObject({ status: 'pending' });
+    expect(await repo.findById('org-1', ticket.asset.id)).toMatchObject({ status: 'pending' });
   });
 
   it('sweeps stray objects under the uploads prefix that no asset holds once the ticket has expired', async () => {
@@ -860,50 +823,6 @@ describe('AssetsService', () => {
     }
   });
 
-  it('signs the URL of a ready library asset and none for a pending one', async () => {
-    const { svc, storage } = service({
-      storage: fakeStorage({ size: 10, contentType: 'image/png' }),
-    });
-    const ticket = await svc.requestUpload(
-      { filename: 'a.png', contentType: 'image/png' },
-      admin('ou_staff'),
-    );
-    expect(ticket.asset.url).toBeNull();
-    expect((await svc.get(ticket.asset.id, admin()))?.url).toBeNull();
-    expect((await svc.list({ page: 1, pageSize: 20 }, admin())).rows[0]?.url).toBeNull();
-
-    const confirmed = await svc.confirm(ticket.asset.id, admin());
-
-    expect(confirmed?.url).toBe('https://storage/download');
-    expect((await svc.get(ticket.asset.id, admin()))?.url).toBe('https://storage/download');
-    expect((await svc.list({ page: 1, pageSize: 20 }, admin())).rows[0]?.url).toBe(
-      'https://storage/download',
-    );
-    expect(confirmed?.downloadUrl).toBe('https://storage/download');
-    expect(ticket.asset.downloadUrl).toBeNull();
-    expect(storage.presignDownload).toHaveBeenCalledWith(
-      expect.objectContaining({ key: confirmed?.key, downloadFilename: 'a.png' }),
-    );
-  });
-
-  it('lists member uploads to staff without a URL', async () => {
-    const { svc } = service({ storage: fakeStorage({ size: 10, contentType: 'image/png' }) });
-    const member = await svc.requestMemberUpload(
-      {
-        filename: 'me.png',
-        contentType: 'image/png',
-      },
-      uploader('ou_1'),
-    );
-    const own = await svc.confirmOwn(member.asset.id, uploader('ou_1'));
-
-    expect(own?.url).toBe('https://storage/download');
-    const listed = await svc.list({ page: 1, pageSize: 20, source: 'member' }, admin());
-    expect(listed.rows.map((a) => [a.status, a.url, a.downloadUrl])).toEqual([
-      ['ready', null, null],
-    ]);
-  });
-
   it('reports ready files of the org with their name, type and size', async () => {
     const { svc, assets } = service();
     const now = new Date();
@@ -993,34 +912,6 @@ describe('AssetsService', () => {
     );
     expect(await svc.fileLinks('org-2', [{ assetId: 'ast_guide' }])).toEqual({});
     expect(await svc.fileLinks('org-1', [])).toEqual({});
-  });
-
-  it('returns signed links with a library file to staff, and with an upload to its uploader', async () => {
-    const { svc, storage } = service();
-    vi.mocked(storage.presignDownload).mockImplementation(
-      async ({ key, downloadFilename }) => `https://signed/${key}?as=${downloadFilename ?? ''}`,
-    );
-    vi.mocked(storage.stat).mockResolvedValue({ key: 'k', size: 50, contentType: 'image/png' });
-    const library = await svc.requestUpload(
-      { filename: 'a.png', contentType: 'image/png' },
-      admin('ou_1'),
-    );
-    const confirmed = await svc.confirm(library.asset.id, admin());
-    const member = await svc.requestMemberUpload(
-      {
-        filename: 'me.png',
-        contentType: 'image/png',
-      },
-      uploader('ou_1'),
-    );
-    const own = await svc.confirmOwn(member.asset.id, uploader('ou_1'));
-
-    expect(confirmed.url).toBe(`https://signed/${confirmed.key}?as=`);
-    expect(confirmed.downloadUrl).toBe(`https://signed/${confirmed.key}?as=a.png`);
-    expect(own.url).toBe(`https://signed/${own.key}?as=`);
-    expect(own.downloadUrl).toBeNull();
-    const listed = await svc.list({ page: 1, pageSize: 20, source: 'member' }, admin());
-    expect(listed.rows.map((row) => [row.url, row.downloadUrl])).toEqual([[null, null]]);
   });
 });
 
@@ -1147,7 +1038,6 @@ describe('AssetsService permissions', () => {
     expect(ticket.asset.uploadedBy).toBe('ou_james');
     const confirmed = await svc.confirm(ticket.asset.id, james);
     expect(confirmed?.status).toBe('ready');
-    expect((await svc.get(ticket.asset.id, james)).url).toBe('https://storage/download');
   });
 
   it('refuses James an upload for crs_2, for a download, or to the library', async () => {
@@ -1176,7 +1066,7 @@ describe('AssetsService permissions', () => {
     expect(assets).toEqual([]);
   });
 
-  it('refuses James a library file or a file uploaded for another course', async () => {
+  it('refuses James the confirm of a library file or of a file uploaded for another course', async () => {
     const { svc } = service();
     const library = await svc.requestUpload(
       { filename: 'a.png', contentType: 'image/png' },
@@ -1186,25 +1076,8 @@ describe('AssetsService permissions', () => {
       { filename: 'b.png', contentType: 'image/png', contentId: 'crs_2' },
       admin(),
     );
-    await expect(svc.get(library.asset.id, james)).rejects.toThrow(ForbiddenError);
+    await expect(svc.confirm(library.asset.id, james)).rejects.toThrow(ForbiddenError);
     await expect(svc.confirm(other.asset.id, james)).rejects.toThrow(ForbiddenError);
-    await expect(svc.get(other.asset.id, james)).rejects.toThrow(ForbiddenError);
-  });
-
-  it('lists the whole library to media:read, otherwise only what was uploaded for the item', async () => {
-    const { svc } = service();
-    await svc.requestUpload({ filename: 'a.png', contentType: 'image/png' }, admin());
-    await svc.requestUpload(
-      { filename: 'b.png', contentType: 'image/png', contentId: 'crs_1' },
-      james,
-    );
-    expect((await svc.list({ page: 1, pageSize: 20 }, admin())).rows).toHaveLength(2);
-    const forItem = await svc.list({ page: 1, pageSize: 20, contentId: 'crs_1' }, james);
-    expect(forItem.rows.map((row) => row.filename)).toEqual(['b.png']);
-    await expect(svc.list({ page: 1, pageSize: 20 }, james)).rejects.toThrow(ForbiddenError);
-    await expect(svc.list({ page: 1, pageSize: 20, contentId: 'crs_2' }, james)).rejects.toThrow(
-      ForbiddenError,
-    );
   });
 
   it('needs media:delete to delete from the library', async () => {
@@ -1228,8 +1101,6 @@ describe('AssetsService permissions', () => {
       svc.requestUpload({ filename: 'a.png', contentType: 'image/png' }, nobody),
     ).rejects.toThrow(ForbiddenError);
     await expect(svc.confirm(ticket.asset.id, nobody)).rejects.toThrow(ForbiddenError);
-    await expect(svc.get(ticket.asset.id, nobody)).rejects.toThrow(ForbiddenError);
-    await expect(svc.list({ page: 1, pageSize: 20 }, nobody)).rejects.toThrow(ForbiddenError);
     await expect(svc.remove(ticket.asset.id, nobody)).rejects.toThrow(ForbiddenError);
   });
 });

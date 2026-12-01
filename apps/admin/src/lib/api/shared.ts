@@ -4,6 +4,8 @@
  * the client's query key miss the server-hydrated cache and refetch.
  */
 
+import type { ListAssetsData } from "@headless-lms/sdk";
+
 import type { ListParams } from "./types";
 
 /**
@@ -27,4 +29,22 @@ export function toQuery(params: ListParams, facetKeys: readonly string[]): Recor
     if (values?.length) q[key] = values[0];
   }
   return q;
+}
+
+const ASSET_SORTS = ["filename", "size", "createdAt"] as const;
+const ASSET_KINDS = ["image", "video", "audio", "document"] as const;
+
+export type AssetsQuery = NonNullable<ListAssetsData["query"]>;
+
+export function assetsQuery(params: ListParams): AssetsQuery {
+  const sort = params.sort?.[0];
+  const key = sort ? ASSET_SORTS.find((known) => known === sort.id) : undefined;
+  const kind = params.filters?.kind?.[0];
+  return {
+    page: params.page,
+    pageSize: params.pageSize,
+    search: params.search || undefined,
+    sort: key && sort ? (sort.desc ? `-${key}` : key) : undefined,
+    kind: ASSET_KINDS.find((known) => known === kind),
+  };
 }

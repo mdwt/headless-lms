@@ -6,10 +6,12 @@
 
 export type {
   CreateUserInput,
+  DeviceDetail,
+  DeviceListItem,
+  ProfileDetail,
   ProvisionUserInput,
   UpdateUserInput,
   UserProfile,
-  UserProfileView,
 } from './schemas/identity.js';
 
 export interface User {

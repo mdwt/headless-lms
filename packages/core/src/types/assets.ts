@@ -1,10 +1,12 @@
 export type {
   Asset,
+  AssetDetail,
   AssetKind,
+  AssetListItem,
+  AssetSort,
   AssetSource,
   AssetStatus,
   AssetUrls,
-  AssetView,
   AssetsQuery,
   RequestUploadInput,
   UploadTicket,
