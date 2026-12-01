@@ -13,3 +13,4 @@ Faster reads on large organizations; every response is unchanged.
 - `getCourseAnalytics` computes each learner's progress, start and completion from one aggregate over the course's activity records instead of one course-progress subquery per learner.
 - `listEntitlements` joins the course, download, community and event of each grant for its title instead of four lookups per grant.
 - `listAutomationRuns` and `getAutomationRun` order and count runs on their id, status and times, and read the full row (event, action results) only for the runs on the page.
+- `listComments` counts its four status figures in one pass and pages the scoped comments directly when no status or flag filter applies.

@@ -402,7 +402,7 @@ async function listComments(
   if (query.flagged !== undefined) {
     kept.push(query.flagged ? sql`s.flagged` : sql`not s.flagged`);
   }
-  const tally = (where: SQL) => sql`(select (count(*) filter (where ${where}))::int from scoped s)`;
+  const tally = (name: string) => sql`(select t.${sql.raw(name)} from tally t)`;
   const result = await db.execute<ModerationRecord>(sql`
     with ${personCtes(scope.orgId)},
     located as (${located(scope, sql`true`)}),
@@ -415,22 +415,33 @@ async function listComments(
       from located l
       where ${sql.join(within, sql` and `)}
     ),
-    matched as (
-      select s.* from scoped s
-      ${kept.length > 0 ? sql`where ${sql.join(kept, sql` and `)}` : sql``}
+    tally as (
+      select (count(*) filter (where s.status = 'pending'))::int as count_pending,
+        (count(*) filter (where s.status = 'published'))::int as count_published,
+        (count(*) filter (where s.status = 'removed'))::int as count_removed,
+        (count(*) filter (where s.flagged))::int as count_flagged
+      from scoped s
     ),
+    ${
+      kept.length > 0
+        ? sql`matched as (
+      select s.* from scoped s
+      where ${sql.join(kept, sql` and `)}
+    ),`
+        : sql``
+    }
     ${pagedSelect({
-      from: sql`matched`,
+      from: kept.length > 0 ? sql`matched` : sql`scoped`,
       orderBy: sql`${orderOf(query.sort)}, m.id`,
       request: query,
       counted: {
-        count_pending: tally(sql`s.status = 'pending'`),
-        count_published: tally(sql`s.status = 'published'`),
-        count_removed: tally(sql`s.status = 'removed'`),
-        count_flagged: tally(sql`s.flagged`),
+        count_pending: tally("count_pending"),
+        count_published: tally("count_published"),
+        count_removed: tally("count_removed"),
+        count_flagged: tally("count_flagged"),
       },
       columns,
-      joins: sql`left join matched l on l.id = paged.id
+      joins: sql`left join ${kept.length > 0 ? sql`matched` : sql`scoped`} l on l.id = paged.id
         ${joins}`,
     })}
   `);
