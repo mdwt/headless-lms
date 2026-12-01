@@ -8,7 +8,6 @@ import { memberEventsRoutes } from './events.js';
 import { eventsRoutes } from '../events.js';
 import { mcpEndpoints } from '../../../app/mcp-endpoints.js';
 import { actorWith } from '@headless-lms/core/organizations';
-import { NotFoundError } from '@headless-lms/core/shared/errors';
 import type { Actor } from '@headless-lms/core/shared/actor';
 import { resolvedCaller } from '../../test-caller.js';
 
@@ -19,14 +18,6 @@ const ICS = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR\r\n';
 const member = {
   listEvents: vi.fn(async () => ({ rows: [], total: 0, page: 1, pageSize: 20 })),
   eventCalendar: vi.fn(async () => ICS),
-};
-const entitlements = {
-  grant: vi.fn(async () => {
-    throw new NotFoundError('Event', 'crs_1');
-  }),
-  revoke: vi.fn(async () => {
-    throw new NotFoundError('Event', 'crs_1');
-  }),
 };
 let actor: Actor = JAMES;
 
@@ -53,7 +44,6 @@ const container = {
   requestContext: { set: () => {} },
   reporting: { member },
   content: {},
-  entitlements,
 } as unknown as Container;
 
 let app: FastifyInstance;
@@ -98,30 +88,5 @@ describe('member event routes', () => {
       { page: 1, pageSize: 20, when: 'past', attending: true },
       JAMES,
     );
-  });
-
-  it('asks for an event on every attendee route, so another id answers 404', async () => {
-    const calls = [
-      {
-        method: 'POST' as const,
-        url: '/api/events/crs_1/attendees',
-        payload: { orgUserId: 'ou_emma' },
-      },
-      { method: 'DELETE' as const, url: '/api/events/crs_1/attendees/ou_emma' },
-      { method: 'POST' as const, url: '/api/member/events/crs_1/register' },
-      { method: 'POST' as const, url: '/api/member/events/crs_1/unregister' },
-    ];
-    for (const call of calls) {
-      const res = await app.inject(call);
-      expect(res.statusCode, call.url).toBe(404);
-    }
-    for (const [input] of [
-      ...entitlements.grant.mock.calls,
-      ...entitlements.revoke.mock.calls,
-    ] as unknown as [{ contentType?: string }][]) {
-      expect(input.contentType).toBe('event');
-    }
-    expect(entitlements.grant).toHaveBeenCalledTimes(2);
-    expect(entitlements.revoke).toHaveBeenCalledTimes(2);
   });
 });

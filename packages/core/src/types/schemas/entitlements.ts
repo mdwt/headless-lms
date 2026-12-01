@@ -31,31 +31,93 @@ export const entitlementSchema = z
 export type Entitlement = z.output<typeof entitlementSchema>;
 export type EntitlementInput = z.input<typeof entitlementSchema>;
 
+function holderFields(withheld: boolean) {
+  const also = withheld ? ', and when the caller may not see people' : '';
+  return {
+    firstName: z.string().nullable().describe(`Null for an invited person, when not set${also}.`),
+    lastName: z.string().nullable().describe(`Null for an invited person, when not set${also}.`),
+    email: z
+      .string()
+      .nullable()
+      .describe(
+        `The person's email. For an invited person, the email on the organization's own invite, or null when that invite is gone${also}.`,
+      ),
+    image: z
+      .string()
+      .nullable()
+      .describe(
+        `The public URL of the profile photo the person set in this organization. Null for an invited person, when no photo is set${also}.`,
+      ),
+  };
+}
+
+export const entitlementTargetTypeSchema = z.enum([...contentTypeSchema.options, 'bundle']);
+export type EntitlementTargetType = z.infer<typeof entitlementTargetTypeSchema>;
+
 export const entitlementTargetSchema = z
   .object({
-    type: z.enum([...contentTypeSchema.options, 'bundle']),
-    title: z.string(),
+    type: entitlementTargetTypeSchema.describe(
+      'What the grant is to: a content item of this type, or `bundle`.',
+    ),
+    id: idSchema.describe('The id of that content item or bundle.'),
+    title: z.string().describe('The title of the content item, or the name of the bundle.'),
   })
   .strict();
 export type EntitlementTarget = z.output<typeof entitlementTargetSchema>;
 
-export const entitlementListItemSchema = entitlementSchema
-  .extend({
-    firstName: z.string().nullable(),
-    lastName: z.string().nullable(),
-    email: z.string().nullable(),
-    target: entitlementTargetSchema,
+export const entitlementListItemSchema = z
+  .object({
+    orgId: idSchema,
+    id: idSchema.describe('The id of the grant.'),
+    orgUserId: idSchema.describe('The person the grant is made to.'),
+    bundleId: idSchema.nullable().describe('The bundle the grant is to; null for a content item.'),
+    contentId: idSchema
+      .nullable()
+      .describe('The content item the grant is to; null for a grant to a bundle.'),
+    status: grantStatusSchema,
+    source: z
+      .string()
+      .describe(
+        'How the grant was made: `manual` by staff or an API client, `self` by the person registering for an event, `automation` by a workflow, or the id an integration gave.',
+      ),
+    grantedAt: z.coerce.date().describe('When the grant was made, or last made active again.'),
+    expiresAt: z.coerce.date().nullable().describe('When access ends; null never expires.'),
+    revokedAt: z.coerce.date().nullable().describe('When it was revoked; null unless revoked.'),
+    createdAt: z.coerce.date(),
+    updatedAt: z.coerce.date(),
+    ...holderFields(true),
+    target: entitlementTargetSchema.describe('What the grant opens.'),
   })
   .strict();
 export type EntitlementListItem = z.output<typeof entitlementListItemSchema>;
+
+export const entitlementSortSchema = z.enum([
+  'grantedAt',
+  '-grantedAt',
+  'expiresAt',
+  '-expiresAt',
+  'status',
+  '-status',
+  'source',
+  '-source',
+  'firstName',
+  '-firstName',
+  'lastName',
+  '-lastName',
+  'email',
+  '-email',
+  'contentTitle',
+  '-contentTitle',
+]);
+export type EntitlementSort = z.infer<typeof entitlementSortSchema>;
 
 export const entitlementsQuerySchema = z
   .object({
     page: z.number().int().min(1),
     pageSize: z.number().int().min(1),
     search: z.string().optional(),
-    sort: z.string().optional(),
-    status: z.enum(['active', 'expired', 'revoked']).optional(),
+    sort: entitlementSortSchema.optional(),
+    status: grantStatusSchema.optional(),
     source: z.string().optional(),
     orgUserId: idSchema.optional(),
     contentId: idSchema.optional(),
@@ -65,6 +127,117 @@ export const entitlementsQuerySchema = z
   .strict();
 export type EntitlementsQuery = z.infer<typeof entitlementsQuerySchema>;
 
+export const courseLearnerSchema = z
+  .object({
+    id: idSchema.describe('The org user id of the learner.'),
+    ...holderFields(false),
+    status: grantStatusSchema.describe(
+      'The status of the grant that opens the course to them. Of several grants, the active one is shown before an expired one, and an expired one before a revoked one.',
+    ),
+    source: z.string().describe('How that grant was made, such as `manual` or `automation`.'),
+    grantedAt: z.coerce.date().describe('When that grant was made, or last made active again.'),
+    expiresAt: z.coerce.date().nullable().describe('When that grant ends; null never expires.'),
+    revokedAt: z.coerce
+      .date()
+      .nullable()
+      .describe('When that grant was revoked; null unless revoked.'),
+    totalActivities: z.number().int().describe('Published activities in the course.'),
+    completedActivities: z
+      .number()
+      .int()
+      .describe('Published activities of the course the learner completed.'),
+    progress: z
+      .number()
+      .int()
+      .describe(
+        '0 to 100: completed published activities over the total. 0 for a course with none.',
+      ),
+    lastActivityAt: z.coerce
+      .date()
+      .nullable()
+      .describe('When their progress in the course last changed. Null when they have none.'),
+    completedAt: z.coerce
+      .date()
+      .nullable()
+      .describe('When they completed the course. Null until then.'),
+  })
+  .strict();
+export type CourseLearner = z.infer<typeof courseLearnerSchema>;
+
+export const courseLearnerSortSchema = z.enum([
+  'name',
+  '-name',
+  'grantedAt',
+  '-grantedAt',
+  'lastActivityAt',
+  '-lastActivityAt',
+  'progress',
+  '-progress',
+]);
+export type CourseLearnerSort = z.infer<typeof courseLearnerSortSchema>;
+
+export const courseLearnersQuerySchema = z
+  .object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    search: z.string().optional(),
+    status: grantStatusSchema.optional(),
+    sort: courseLearnerSortSchema.optional(),
+  })
+  .strict();
+export type CourseLearnersQuery = z.infer<typeof courseLearnersQuerySchema>;
+
+export const courseLearnerCountsSchema = z
+  .object({
+    active: z.number().int(),
+    expired: z.number().int(),
+    revoked: z.number().int(),
+  })
+  .strict();
+export type CourseLearnerCounts = z.infer<typeof courseLearnerCountsSchema>;
+
+export const courseLearnersPageSchema = z
+  .object({
+    rows: z.array(courseLearnerSchema),
+    total: z.number().int(),
+    page: z.number().int(),
+    pageSize: z.number().int(),
+    counts: courseLearnerCountsSchema.describe(
+      'Learners per grant status among those the search matches, whatever `status` is.',
+    ),
+  })
+  .strict();
+export type CourseLearnersPage = z.infer<typeof courseLearnersPageSchema>;
+
+export const eventAttendeesQuerySchema = z
+  .object({
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+  })
+  .strict();
+export type EventAttendeesQuery = z.infer<typeof eventAttendeesQuerySchema>;
+
+export const enrollmentPointSchema = z
+  .object({
+    date: z.string().describe('A calendar day in UTC, as `YYYY-MM-DD`.'),
+    count: z
+      .number()
+      .int()
+      .describe(
+        'The grants made on that day, by the date each was made or last made active again.',
+      ),
+  })
+  .strict();
+export type EnrollmentPoint = z.infer<typeof enrollmentPointSchema>;
+
+export const enrollmentSeriesQuerySchema = z
+  .object({
+    days: z.number().int().min(1).max(365),
+    contentId: idSchema.optional(),
+  })
+  .strict();
+export type EnrollmentSeriesQuery = z.infer<typeof enrollmentSeriesQuerySchema>;
+
 /** A grant targets exactly one of: a bundle or a single content item. */
 export const grantEntitlementInputSchema = z
   .object({
@@ -72,16 +245,10 @@ export const grantEntitlementInputSchema = z
     contentId: idSchema.nullish(),
     bundleId: idSchema.nullish(),
     expiresAt: z.coerce.date().nullable(),
-    contentType: contentTypeSchema
-      .optional()
-      .describe('When set, a contentId of another type is not found'),
   })
   .strict()
   .refine((v) => (v.contentId != null) !== (v.bundleId != null), {
     message: 'Provide exactly one of contentId or bundleId',
-  })
-  .refine((v) => v.contentType === undefined || v.contentId != null, {
-    message: 'contentType applies to a contentId only',
   });
 export type GrantEntitlementInput = z.output<typeof grantEntitlementInputSchema>;
 

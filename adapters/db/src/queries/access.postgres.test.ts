@@ -269,7 +269,6 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
     entitlements = new EntitlementsServiceImpl({
       repo: grants,
       content: contentReader(new DrizzleContentRepository(db)),
-      people: organizations,
       permissions: organizations,
       uow: new DrizzleUnitOfWork(db, (tx: Tx) => ({
         entitlements: new DrizzleEntitlementsRepository(tx),

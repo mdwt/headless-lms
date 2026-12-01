@@ -1,12 +1,11 @@
 import {
   AddEventAsset,
-  AddEventAttendee,
   CreateEvent,
   EventAssetParams,
-  EventAttendeeParams,
+  EventAttendeesPage,
+  EventAttendeesQuery,
   EventIdParam,
   EventsQuery,
-  PageQuery,
   RenameEventAsset,
   ReorderEventAssets,
   UpdateEvent,
@@ -85,13 +84,14 @@ export const eventTools: Tool[] = [
     name: 'list_event_attendees',
     title: 'List event attendees',
     description:
-      'The people attending an event, directly or through a bundle, by grant date, each with how they got their place: self, manual, automation or bundle.',
+      'Page through the people who can open an event now, through a grant to it or to a bundle that holds it, by grant date. Each attendee comes with their name, photo, grant date and source: self, automation or manual from the grant to the event itself, bundle for someone who attends only through a bundle. Add an attendee with grant_access and remove one with revoke_access. Needs events:read on the event.',
     kind: 'read',
     idempotent: true,
     openWorld: false,
-    input: PageQuery.extend(EventIdParam.shape),
+    input: EventAttendeesQuery.extend(EventIdParam.shape),
+    output: EventAttendeesPage,
     call: ({ eventId, ...page }, { container, caller }) =>
-      container.reporting.admin.eventAttendees(eventId, page, caller.actor),
+      container.queries.entitlements.listEventAttendees(eventId, page, caller.actor),
   }),
   defineTool({
     name: 'get_event_analytics',
@@ -104,36 +104,6 @@ export const eventTools: Tool[] = [
     input: EventIdParam,
     call: ({ eventId }, { container, caller }) =>
       container.reporting.admin.eventAnalytics(eventId, caller.actor),
-  }),
-  defineTool({
-    name: 'add_event_attendee',
-    title: 'Add event attendee',
-    description:
-      'Grant an event to a person (orgUserId) so they attend it. The event must be published, not ended and not full. Adding someone who already attends changes nothing.',
-    kind: 'write',
-    idempotent: true,
-    openWorld: false,
-    input: AddEventAttendee.extend(EventIdParam.shape),
-    call: ({ eventId, orgUserId }, { container, caller }) =>
-      container.entitlements.grant(
-        { orgUserId, contentId: eventId, contentType: 'event', expiresAt: null },
-        caller.actor,
-      ),
-  }),
-  defineTool({
-    name: 'remove_event_attendee',
-    title: 'Remove event attendee',
-    description:
-      "Revoke a person's direct grant to an event. Someone who attends only through a bundle keeps attending.",
-    kind: 'destructive',
-    idempotent: false,
-    openWorld: false,
-    input: EventAttendeeParams,
-    call: ({ eventId, orgUserId }, { container, caller }) =>
-      container.entitlements.revoke(
-        { orgUserId, contentId: eventId, contentType: 'event' },
-        caller.actor,
-      ),
   }),
   defineTool({
     name: 'list_event_files',

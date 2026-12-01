@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { EventAttendeesQuery as DomainEventAttendeesQuery } from '@headless-lms/core/types';
 import {
   addEventAssetInputSchema,
   eventAnalyticsSchema,
@@ -16,7 +17,7 @@ import {
   reorderEventAssetsInputSchema,
   timeZoneSchema,
 } from '@headless-lms/core/schemas';
-import { DateTimeInput, ListQuery, PageQuery, paginated } from './shared.js';
+import { DateTimeInput, ListQuery, PageQuery, paginated, type Matches } from './shared.js';
 
 export const EventStatus = eventStatusSchema;
 export type EventStatus = z.infer<typeof EventStatus>;
@@ -93,15 +94,6 @@ export const EventAssetParams = z.object({
 });
 export type EventAssetParams = z.infer<typeof EventAssetParams>;
 
-export const AddEventAttendee = z.object({ orgUserId: idSchema });
-export type AddEventAttendee = z.infer<typeof AddEventAttendee>;
-
-export const EventAttendeeParams = z.object({
-  eventId: z.string(),
-  orgUserId: z.string(),
-});
-export type EventAttendeeParams = z.infer<typeof EventAttendeeParams>;
-
 export const MemberEvent = memberEventSchema;
 export type MemberEvent = z.infer<typeof MemberEvent>;
 
@@ -122,6 +114,12 @@ export type MemberEventsPage = z.infer<typeof MemberEventsPage>;
 
 export const EventAttendee = eventAttendeeSchema;
 export type EventAttendee = z.infer<typeof EventAttendee>;
+
+export const EventAttendeesQuery = PageQuery;
+type _EventAttendeesQueryMatches = Matches<
+  DomainEventAttendeesQuery,
+  z.infer<typeof EventAttendeesQuery>
+>;
 
 export const EventAttendeesPage = paginated(EventAttendee);
 export type EventAttendeesPage = z.infer<typeof EventAttendeesPage>;

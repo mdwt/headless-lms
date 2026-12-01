@@ -46,7 +46,6 @@ import type {
   DirectoryQuery,
   DownloadFile,
   DownloadView,
-  EventAttendee,
   MemberEvent,
   MemberEventSummary,
   MemberEventsQuery,
@@ -65,7 +64,6 @@ import type { MemberReportRepository, MemberReportService } from './ports.js';
 import { eventCalendar } from './calendar.js';
 import {
   attendeeFace,
-  attendeeView,
   orgImageAssetId,
   peopleById,
   shownName,
@@ -641,29 +639,6 @@ export class MemberReportServiceImpl implements MemberReportService {
       withLocation: sight !== 'public',
       now: this.now(),
     });
-  }
-
-  async eventAttendees(
-    eventId: string,
-    query: { page: number; pageSize: number },
-    actor: Actor,
-  ): Promise<Page<EventAttendee>> {
-    actor.permissions.require('events:read', eventId);
-    if (!(await this.content.findEvent(eventId, this.system(actor)))) {
-      throw new NotFoundError('Event', eventId);
-    }
-    const page = await this.repo.eventAttendees(actor.orgId, eventId, query);
-    const persons = await peopleById(
-      this.people,
-      actor.orgId,
-      page.rows.map((row) => row.orgUserId),
-    );
-    return {
-      ...page,
-      rows: page.rows.map((row) =>
-        attendeeView(actor.orgId, row, persons.get(row.orgUserId), this.fileUrls),
-      ),
-    };
   }
 
   async directory(

@@ -10,8 +10,6 @@ import type {
   DirectoryQuery,
   DownloadFile,
   DownloadView,
-  EventAttendee,
-  EventAttendeeRow,
   EventReader,
   MemberEvent,
   MemberEventSummary,
@@ -44,11 +42,6 @@ export interface MemberReportService {
   getEvent(eventId: string, actor: Actor): Promise<MemberEvent>;
   listEvents(query: MemberEventsQuery, actor: Actor): Promise<Page<MemberEventSummary>>;
   eventCalendar(eventId: string, actor: Actor): Promise<string>;
-  eventAttendees(
-    eventId: string,
-    query: { page: number; pageSize: number },
-    actor: Actor,
-  ): Promise<Page<EventAttendee>>;
   directory(
     communityId: string,
     query: DirectoryQuery,
@@ -84,11 +77,6 @@ export interface MemberReportRepository {
     communityId: string,
     excluding: string[],
   ): Promise<Record<string, number>>;
-  eventAttendees(
-    orgId: string,
-    eventId: string,
-    page: { page: number; pageSize: number },
-  ): Promise<Page<EventAttendeeRow>>;
   eventFaces(orgId: string, eventIds: string[], limit: number): Promise<Record<string, EventFaces>>;
   directEventGrants(orgId: string, orgUserId: string, eventIds: string[]): Promise<string[]>;
   events(

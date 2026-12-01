@@ -2,8 +2,6 @@
 import type {
   ContentType,
   Entitlement,
-  EntitlementListItem,
-  EntitlementsQuery,
   GrantEntitlementInput,
   GrantSource,
   Page,
@@ -13,7 +11,6 @@ import type {
 } from './model.js';
 import type { OutboxAppender, UnitOfWork } from '../shared/ports.js';
 import type { CommunityWithBundles, ContentServicePort, Event, Space } from '../content/index.js';
-import type { OrganizationService } from '../organizations/index.js';
 import type { Actor } from '../shared/actor.js';
 import type { Permission } from '../types/index.js';
 
@@ -80,19 +77,10 @@ export interface ContentReader extends Pick<
   getEvent(eventId: string, actor: Actor): Promise<Event>;
 }
 
-export type PeopleReader = Pick<OrganizationService, 'getOrgUserProfilesByIds' | 'listOrgUserIds'>;
-
-export type GrantsQuery = Omit<EntitlementsQuery, 'search' | 'type'> & {
-  search?: { orgUserIds: string[]; targetIds: string[] };
-  targetIds?: string[];
-  order?: { orgUserIds: string[] } | { targetIds: string[] };
-};
-
 export interface RevokeGrantInput {
   orgUserId: string;
   contentId?: string | null;
   bundleId?: string | null;
-  contentType?: ContentType;
 }
 
 export interface GrantKey {
@@ -108,7 +96,7 @@ export interface SpaceMembersQuery {
   excluding?: string[];
 }
 
-export type InsertGrantInput = Omit<GrantEntitlementInput, 'contentType'> & {
+export type InsertGrantInput = GrantEntitlementInput & {
   source: GrantSource;
 };
 
@@ -122,7 +110,6 @@ export interface InsertSpaceMemberInput {
 
 // Inbound port (use cases the service exposes).
 export interface EntitlementsService extends CommunityAccessReader {
-  list(query: EntitlementsQuery, actor: Actor): Promise<Page<EntitlementListItem>>;
   grant(input: GrantEntitlementInput, actor: Actor): Promise<Entitlement>;
   revoke(input: RevokeGrantInput, actor: Actor): Promise<Entitlement>;
   /** Whether this org user can open the content right now, through a grant to
@@ -188,7 +175,6 @@ export interface EntitlementsService extends CommunityAccessReader {
 
 // Outbound port (persistence contract the repository fulfils).
 export interface EntitlementsRepository {
-  list(orgId: string, query: GrantsQuery): Promise<Page<Entitlement>>;
   insert(orgId: string, input: InsertGrantInput): Promise<Entitlement>;
   /** Locks the person's grant to the target, whatever its state, and returns it when it is active now. */
   lockActiveGrant(orgId: string, key: GrantKey): Promise<Entitlement | null>;

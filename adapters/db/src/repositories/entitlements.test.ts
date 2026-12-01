@@ -233,13 +233,6 @@ describe("tables read", () => {
     const { repo, queries } = capturingDb([]);
     const targets = ["cmy_1", "bnd_1"];
     const communities = [{ orgId: "org-1", id: "cmy_1", bundleIds: ["bnd_1"] }];
-    await repo.list("org-1", {
-      page: 1,
-      pageSize: 20,
-      search: { orgUserIds: ["ou_1"], targetIds: targets },
-      order: { targetIds: targets },
-    });
-    await repo.list("org-1", { page: 1, pageSize: 20, sort: "-status" });
     await repo
       .insert("org-1", { orgUserId: "ou_1", contentId: "cmy_1", expiresAt: null, source: "manual" })
       .catch(() => undefined);
@@ -278,7 +271,7 @@ describe("tables read", () => {
     await repo.communityMemberIds("org-1", targets, ["ou_2"]);
     await repo.grantedOrgUserIds("org-1", targets);
     await repo.lockCapacity("org-1", "spc_1");
-    expect(queries.length).toBeGreaterThanOrEqual(26);
+    expect(queries.length).toBeGreaterThanOrEqual(22);
     for (const { text } of queries) {
       expect(text).not.toMatch(notEntitlements);
     }
@@ -335,30 +328,6 @@ describe("grants to an event", () => {
     await repo.lockCapacity("org-1", "evn_1");
     expect(queries[0]!.text).toMatch(/pg_advisory_xact_lock\(hashtext\(\$1\)\)/);
     expect(queries[0]!.values).toEqual(["entitlements:org-1:evn_1"]);
-  });
-
-  it("lists grants among the targets and holders it is given, reading only its own table", async () => {
-    const { repo, queries } = capturingDb();
-    await repo.list("org-1", {
-      page: 1,
-      pageSize: 20,
-      search: { orgUserIds: ["ou_1"], targetIds: ["evn_1"] },
-      targetIds: ["evn_1", "evn_2"],
-      order: { targetIds: ["evn_2", "evn_1"] },
-    });
-    expect(queries).toHaveLength(2);
-    for (const query of queries) {
-      expect(query.text).not.toMatch(
-        /"users"|"ba_user"|"org_users"|content_items|"events"|"bundles"/,
-      );
-      expect(query.values).toContainEqual(["evn_1", "evn_2"]);
-      expect(query.values).toContainEqual(["ou_1"]);
-    }
-    expect(queries[0]!.text).toMatch(/unnest\(\$\d+::text\[\]\) with ordinality as listed/);
-    expect(queries[0]!.text).toMatch(
-      /order by listed\.position nulls last, "entitlements"\."id" asc/,
-    );
-    expect(queries[0]!.values).toContainEqual(["evn_2", "evn_1"]);
   });
 });
 
