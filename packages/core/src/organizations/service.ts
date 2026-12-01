@@ -25,6 +25,7 @@ import type {
   TransferOwnershipInput,
 } from './ports.js';
 import type { Invite, Organization, OrgUser } from './model.js';
+import { apiKeyPermissions } from './api-key-permissions.js';
 import { servesCourses, type OrgApps } from './apps.js';
 import {
   InviteError,
@@ -1478,22 +1479,19 @@ export class OrganizationServiceImpl implements OrganizationService {
   }
 
   async createApiKey(input: CreateApiKeyInput, actor: Actor): Promise<CreatedApiKey> {
-    actor.permissions.require('api_keys:write');
     if (actor.permissions.isToken()) {
       this.logger.warn('api key refused: caller is a key or an app token', {
         orgId: actor.orgId,
         actorId: actor.id,
       });
-      throw new ForbiddenError('Sign in to create an API key');
     }
+    const held = apiKeyPermissions(actor);
     const roles = this.roleMap(await this.repo.storedRoles(actor.orgId));
     const role = roles.get(input.role);
     if (!role) {
       throw new NotFoundError('Role', input.role);
     }
-    const missing = role.permissions.filter(
-      (permission) => !actor.permissions.anywhere(permission),
-    );
+    const missing = role.permissions.filter((permission) => !held.includes(permission));
     if (missing.length > 0) {
       this.logger.warn('api key refused: role permissions not held', {
         orgId: actor.orgId,

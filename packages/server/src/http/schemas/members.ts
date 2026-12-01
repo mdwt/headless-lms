@@ -88,7 +88,7 @@ export const RolesQuery = z
     grantable: queryBoolean()
       .optional()
       .describe(
-        '`true` keeps the roles whose every permission the caller holds on the organization or on any content item: the roles the caller can put on an API key. Member, which holds no permission, is always kept.',
+        '`true` keeps the roles whose every permission the caller holds on the organization or on any content item: the roles the caller can put on an API key. Member, which holds no permission, is always kept. Needs `api_keys:write` and a signed-in person, not an API key or app token.',
       ),
   })
   .strict();

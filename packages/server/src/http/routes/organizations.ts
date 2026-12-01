@@ -136,7 +136,7 @@ export async function organizationsRoutes(
       tags: roleTags,
       summary: "The organization's roles",
       description:
-        "Requires `roles:read`; 403 without it. With `grantable=true`, `api_keys:write` is enough instead: the list then keeps the roles whose every permission the caller holds on the organization or on any content item, the roles the caller can put on an API key. Returns the roles of the organization, not paged: the deployment's roles in their order, then the roles the organization added, oldest first. Each role is resolved with the organization's changes to its name, description, levels, team flag and permissions, and carries `holders`, the number of people who hold it as their org role, on their pending invite or on a content item, each counted once.",
+        "Requires `roles:read`; 403 without it. With `grantable=true`, requires `api_keys:write` instead and a signed-in person (403 for an API key or app token, the same refusal as `createApiKey`): the list then keeps the roles whose every permission the caller holds on the organization or on any content item, the roles the caller can put on an API key. Returns the roles of the organization, not paged: the deployment's roles in their order, then the roles the organization added, oldest first. Each role is resolved with the organization's changes to its name, description, levels, team flag and permissions, and carries `holders`, the number of people who hold it as their org role, on their pending invite or on a content item, each counted once.",
       querystring: RolesQuery,
       response: { 200: RoleList, ...refusals(400, 403) },
     },

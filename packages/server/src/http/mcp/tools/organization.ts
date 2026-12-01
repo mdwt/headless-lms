@@ -42,7 +42,7 @@ export const organizationTools: Tool[] = [
     name: 'list_roles',
     title: 'List roles',
     description:
-      "Every role of the organization, the deployment's roles first and then the ones the organization added, each with its levels, team flag, permissions and how many people hold it. Needs roles:read. With grantable true, keeps the roles whose every permission you hold, the roles you can put on an API key; api_keys:write is then enough.",
+      "Every role of the organization, the deployment's roles first and then the ones the organization added, each with its levels, team flag, permissions and how many people hold it. Needs roles:read. With grantable true, keeps the roles whose every permission you hold, the roles you can put on an API key; that needs api_keys:write and is refused to API keys and app tokens.",
     kind: 'read',
     idempotent: true,
     openWorld: false,
