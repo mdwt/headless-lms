@@ -130,7 +130,7 @@ export async function listEntitlements(
         coalesce(
           case
             when e.bundle_id is not null then b.name
-            else ${contentTitleOf(sql`e.org_id`, sql`e.content_id`)}
+            else coalesce(tc.title, td.title, tm.title, te.title)
           end,
           ''
         ) as target_title
@@ -138,6 +138,10 @@ export async function listEntitlements(
       left join person p on p.id = e.org_user_id
       left join content_items i on i.org_id = e.org_id and i.id = e.content_id
       left join bundles b on b.org_id = e.org_id and b.id = e.bundle_id
+      left join courses tc on tc.org_id = e.org_id and tc.id = e.content_id
+      left join downloads td on td.org_id = e.org_id and td.id = e.content_id
+      left join communities tm on tm.org_id = e.org_id and tm.id = e.content_id
+      left join events te on te.org_id = e.org_id and te.id = e.content_id
       where e.org_id = ${orgId}
         ${item ? sql`and e.content_id = ${item.id} and i.type = any(${textArray(item.types)})` : sql``}
     ),
