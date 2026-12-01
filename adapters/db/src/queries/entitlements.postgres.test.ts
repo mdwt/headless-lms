@@ -689,7 +689,7 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
     });
 
     it("counts only the learners the search matches", async () => {
-      const page = await learners({ search: "re" });
+      const page = await learners({ search: "ver re" });
 
       expect(names(page.rows)).toEqual(["oliver"]);
       expect(page.counts).toEqual({ active: 0, expired: 1, revoked: 0 });
