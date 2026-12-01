@@ -14,6 +14,7 @@ export interface DashboardParams {
   filter: FilterValue;
   sort: SortValue;
   layout: LayoutValue;
+  q: string;
   page: number;
 }
 
@@ -21,8 +22,11 @@ export const DEFAULT_PARAMS: DashboardParams = {
   filter: "all",
   sort: "recent",
   layout: "grid",
+  q: "",
   page: 1,
 };
+
+const MAX_SEARCH = 200;
 
 export const DASHBOARD_PAGE_SIZE = 24;
 
@@ -45,6 +49,11 @@ function pick<T extends string>(
   return allowed.includes(value as T) ? (value as T) : fallback;
 }
 
+function searchOf(raw: string | string[] | undefined): string {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return (value ?? "").trim().slice(0, MAX_SEARCH);
+}
+
 function pageOf(raw: string | string[] | undefined): number {
   const value = Number(Array.isArray(raw) ? raw[0] : raw);
   return Number.isInteger(value) && value > 1 ? value : DEFAULT_PARAMS.page;
@@ -55,6 +64,7 @@ export function parseDashboardParams(sp: SearchParams): DashboardParams {
     filter: pick(FILTERS, sp.filter, DEFAULT_PARAMS.filter),
     sort: pick(SORTS, sp.sort, DEFAULT_PARAMS.sort),
     layout: pick(LAYOUTS, sp.layout, DEFAULT_PARAMS.layout),
+    q: searchOf(sp.q),
     page: pageOf(sp.page),
   };
 }
@@ -65,6 +75,8 @@ export function dashboardHref(params: DashboardParams): string {
   for (const key of ["filter", "sort", "layout"] as const) {
     if (params[key] !== DEFAULT_PARAMS[key]) query.set(key, params[key]);
   }
+  const search = params.q.trim();
+  if (search) query.set("q", search);
   if (params.page !== DEFAULT_PARAMS.page) query.set("page", String(params.page));
   const qs = query.toString();
   return qs ? `/?${qs}` : "/";
@@ -85,12 +97,14 @@ const SORT_OF: Record<SortValue, CourseSort> = {
 /** The course list read a dashboard view asks the API for. */
 export function courseQueryOf(params: DashboardParams): {
   progress?: CourseProgressState;
+  search?: string;
   sort: CourseSort;
   page: number;
   pageSize: number;
 } {
   return {
     progress: PROGRESS_OF[params.filter],
+    search: params.q || undefined,
     sort: SORT_OF[params.sort],
     page: params.page,
     pageSize: DASHBOARD_PAGE_SIZE,

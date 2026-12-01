@@ -57,6 +57,7 @@ export const DOWNLOADS_PAGE_SIZE = 24;
 export const memberApi = {
   async listCourses(query: {
     progress?: CourseProgressState;
+    search?: string;
     sort: CourseSort;
     page: number;
     pageSize: number;

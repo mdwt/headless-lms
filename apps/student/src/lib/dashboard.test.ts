@@ -19,17 +19,25 @@ describe("parseDashboardParams", () => {
       filter: "all",
       sort: "recent",
       layout: "grid",
+      q: "",
       page: 1,
     });
   });
 
   it("reads valid values", () => {
     expect(
-      parseDashboardParams({ filter: "completed", sort: "title", layout: "list", page: "2" }),
+      parseDashboardParams({
+        filter: "completed",
+        sort: "title",
+        layout: "list",
+        q: "  glazing  ",
+        page: "2",
+      }),
     ).toEqual({
       filter: "completed",
       sort: "title",
       layout: "list",
+      q: "glazing",
       page: 2,
     });
   });
@@ -41,6 +49,7 @@ describe("parseDashboardParams", () => {
       filter: "all",
       sort: "recent",
       layout: "grid",
+      q: "",
       page: 1,
     });
   });
@@ -52,13 +61,21 @@ describe("parseDashboardParams", () => {
 
 describe("dashboardHref", () => {
   it("is bare when everything is default", () => {
-    expect(dashboardHref({ filter: "all", sort: "recent", layout: "grid", page: 1 })).toBe("/");
+    expect(dashboardHref({ filter: "all", sort: "recent", layout: "grid", q: "", page: 1 })).toBe(
+      "/",
+    );
+  });
+
+  it("carries a search", () => {
+    expect(
+      dashboardHref({ filter: "all", sort: "recent", layout: "grid", q: " clay ", page: 1 }),
+    ).toBe("/?q=clay");
   });
 
   it("only carries non-default knobs", () => {
-    expect(dashboardHref({ filter: "completed", sort: "recent", layout: "list", page: 2 })).toBe(
-      "/?filter=completed&layout=list&page=2",
-    );
+    expect(
+      dashboardHref({ filter: "completed", sort: "recent", layout: "list", q: "", page: 2 }),
+    ).toBe("/?filter=completed&layout=list&page=2");
   });
 });
 
@@ -104,18 +121,27 @@ describe("toCourseView", () => {
 });
 
 describe("courseQueryOf", () => {
+  it("asks the API for the search", () => {
+    expect(
+      courseQueryOf({ filter: "all", sort: "title", layout: "grid", q: "clay", page: 1 }),
+    ).toMatchObject({ search: "clay" });
+  });
+
   it("asks the API for the filter, the sort and the page", () => {
-    expect(courseQueryOf({ filter: "all", sort: "recent", layout: "grid", page: 1 })).toEqual({
+    expect(
+      courseQueryOf({ filter: "all", sort: "recent", layout: "grid", q: "", page: 1 }),
+    ).toEqual({
       progress: undefined,
+      search: undefined,
       sort: "-lastActivityAt",
       page: 1,
       pageSize: DASHBOARD_PAGE_SIZE,
     });
     expect(
-      courseQueryOf({ filter: "inprogress", sort: "progress", layout: "list", page: 3 }),
+      courseQueryOf({ filter: "inprogress", sort: "progress", layout: "list", q: "", page: 3 }),
     ).toMatchObject({ progress: "in_progress", sort: "-progress", page: 3 });
     expect(
-      courseQueryOf({ filter: "completed", sort: "title", layout: "grid", page: 1 }),
+      courseQueryOf({ filter: "completed", sort: "title", layout: "grid", q: "", page: 1 }),
     ).toMatchObject({ progress: "completed", sort: "title" });
   });
 });

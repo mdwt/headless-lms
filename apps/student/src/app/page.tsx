@@ -50,6 +50,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
         studentName={session.user.name}
         studentEmail={session.user.email}
         orgName={org.name}
+        view={view}
       />
       <main className="mx-auto max-w-[1180px] px-7 pb-[70px] pt-[30px]">
         <GreetingStats
@@ -69,7 +70,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
             views={views}
             layout={view.layout}
             enrolled={enrolled > 0}
-            showAllHref={dashboardHref({ ...view, filter: "all", page: 1 })}
+            showAllHref={dashboardHref({ ...view, filter: "all", q: "", page: 1 })}
           />
           <Pager
             page={view.page}
