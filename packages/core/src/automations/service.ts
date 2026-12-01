@@ -8,7 +8,7 @@
 import { assertGrantsAllowed, assertReadsEvents } from './event-permissions.js';
 import { catalogActions, catalogTriggers, DELIVER_WEBHOOK_ACTION } from './catalog.js';
 import { SCHEDULE_FIRED } from './run-event.js';
-import { executeAction, type ActionOutcome } from './actions.js';
+import { executeAction, sendEmailRefusal, type ActionOutcome } from './actions.js';
 import { generateWebhookSecret } from './webhook-signing.js';
 import type { CommunityMailReads, GrantWriter } from './community-mail.js';
 import { cronSupported } from './schedule.js';
@@ -129,6 +129,23 @@ function assertAuthorableActions(actions: AutomationAction[]): void {
     }
     if (REMOVED_ACTIONS.has(action.type)) {
       throw new InvalidInputError(`The action "${action.type}" is no longer available`);
+    }
+  }
+}
+
+function assertEmailsDerivable(triggers: readonly string[], actions: AutomationAction[]): void {
+  for (const action of actions) {
+    if (action.type !== 'sendEmail') {
+      continue;
+    }
+    for (const trigger of triggers) {
+      const refusal = sendEmailRefusal(
+        action.input['template'],
+        trigger.startsWith('schedule:') ? SCHEDULE_FIRED : trigger,
+      );
+      if (refusal !== undefined) {
+        throw new InvalidInputError(refusal);
+      }
     }
   }
 }
@@ -476,6 +493,7 @@ export class AutomationsServiceImpl implements AutomationsService, AutomationExe
     const orgId = actor.orgId;
     assertCatalogTriggers(input.triggers, true);
     assertAuthorableActions(input.actions);
+    assertEmailsDerivable(input.triggers, input.actions);
     assertGrantsAllowed(actor, input.actions);
     assertReadsEvents(actor, eventTriggers(input.triggers));
     const automation = await this.uow.run(async ({ automations, outbox }) => {
@@ -513,6 +531,9 @@ export class AutomationsServiceImpl implements AutomationsService, AutomationExe
     }
     if (existing.kind !== 'workflow') {
       throw new AutomationKindMismatchError(id, existing.kind);
+    }
+    if (input.triggers !== undefined || input.actions !== undefined) {
+      assertEmailsDerivable(input.triggers ?? existing.triggers, input.actions ?? existing.actions);
     }
     const patch =
       input.triggers === undefined ? input : { ...input, triggers: unique(input.triggers) };

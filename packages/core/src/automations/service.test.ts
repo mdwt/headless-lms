@@ -807,7 +807,7 @@ describe('AutomationsService CRUD', () => {
       {
         name: 'Hourly',
         triggers: ['schedule:0 * * * *', 'discussion.message.sent'],
-        actions: [{ type: 'sendEmail', input: { template: 'digest' } }],
+        actions: [{ type: 'grantAccess', input: { contentId: 'crs_1' } }],
       },
       ADMIN,
     );
@@ -830,6 +830,87 @@ describe('AutomationsService CRUD', () => {
     expect(repo.insert).not.toHaveBeenCalled();
     expect(repo.update).not.toHaveBeenCalled();
     expect(append).not.toHaveBeenCalled();
+  });
+
+  it('rejects on create a sendEmail template the runner cannot derive from a trigger', async () => {
+    const { svc, repo, append } = build();
+    const refused = [
+      {
+        triggers: ['progress.record.completed'],
+        template: 'courseCompleted',
+        message:
+          'sendEmail: template "courseCompleted" cannot be derived from event "progress.record.completed"',
+      },
+      {
+        triggers: ['entitlement.created', 'entitlement.deleted'],
+        template: 'accessGranted',
+        message:
+          'sendEmail: template "accessGranted" cannot be derived from event "entitlement.deleted"',
+      },
+      {
+        triggers: ['schedule:0 7 * * *'],
+        template: 'digest',
+        message:
+          'sendEmail: template "digest" cannot be derived from event "automation.schedule.fired"',
+      },
+      {
+        triggers: ['entitlement.created'],
+        template: 'nope',
+        message: 'sendEmail: unknown template "nope"',
+      },
+    ];
+    for (const { triggers, template, message } of refused) {
+      await expect(
+        svc.create(
+          { name: 'Email', triggers, actions: [{ type: 'sendEmail', input: { template } }] },
+          ADMIN,
+        ),
+      ).rejects.toThrow(new InvalidInputError(message));
+    }
+    expect(repo.insert).not.toHaveBeenCalled();
+    expect(append).not.toHaveBeenCalled();
+
+    await svc.create(
+      {
+        name: 'Access email',
+        triggers: ['entitlement.created'],
+        actions: [{ type: 'sendEmail', input: { template: 'accessGranted' } }],
+      },
+      ADMIN,
+    );
+    expect(repo.insert).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects on update a sendEmail template the runner cannot derive from the triggers it ends up with', async () => {
+    const { svc, repo, append } = build();
+    await expect(svc.update('atm_1', { triggers: ['entitlement.deleted'] }, ADMIN)).rejects.toThrow(
+      new InvalidInputError(
+        'sendEmail: template "accessGranted" cannot be derived from event "entitlement.deleted"',
+      ),
+    );
+    await expect(
+      svc.update(
+        'atm_1',
+        { actions: [{ type: 'sendEmail', input: { template: 'courseCompleted' } }] },
+        ADMIN,
+      ),
+    ).rejects.toThrow(
+      new InvalidInputError(
+        'sendEmail: template "courseCompleted" cannot be derived from event "entitlement.created"',
+      ),
+    );
+    expect(repo.update).not.toHaveBeenCalled();
+    expect(append).not.toHaveBeenCalled();
+
+    await svc.update(
+      'atm_1',
+      {
+        triggers: ['entitlement.deleted'],
+        actions: [{ type: 'sendEmail', input: { template: 'accessRevoked' } }],
+      },
+      ADMIN,
+    );
+    expect(repo.update).toHaveBeenCalledTimes(1);
   });
 
   it('rejects updating an automation to a trigger in the automation.* namespace', async () => {
@@ -1531,7 +1612,7 @@ describe('schedule reconcile after commit', () => {
         {
           name: 'Daily',
           triggers: ['schedule:0 7 * * *'],
-          actions: [{ type: 'sendEmail', input: { template: 'digest' } }],
+          actions: [{ type: 'grantAccess', input: { contentId: 'crs_1' } }],
         },
         ADMIN,
       ),

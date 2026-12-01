@@ -90,6 +90,31 @@ function isEmailTemplateId(value: unknown): value is EmailTemplateId {
   return typeof value === 'string' && value in ALL_EMAIL_TEMPLATE_IDS;
 }
 
+type SendEmailPlan =
+  | {
+      template: EmailTemplateId;
+      derivation: NonNullable<SendEmailDerivations[EmailTemplateId]>;
+    }
+  | { refusal: string };
+
+function planSendEmail(template: unknown, eventType: string): SendEmailPlan {
+  if (!isEmailTemplateId(template)) {
+    return { refusal: `sendEmail: unknown template "${String(template)}"` };
+  }
+  const derivation = SEND_EMAIL_DERIVATIONS[template];
+  if (!derivation || !derivation.triggers.includes(eventType)) {
+    return {
+      refusal: `sendEmail: template "${template}" cannot be derived from event "${eventType}"`,
+    };
+  }
+  return { template, derivation };
+}
+
+export function sendEmailRefusal(template: unknown, eventType: string): string | undefined {
+  const plan = planSendEmail(template, eventType);
+  return 'refusal' in plan ? plan.refusal : undefined;
+}
+
 /** Throws on any failure but a partial fan-out — the engine owns retry policy and failure bookkeeping. */
 export async function executeAction(
   action: AutomationAction,
@@ -98,16 +123,11 @@ export async function executeAction(
 ): Promise<ActionOutcome> {
   switch (action.type) {
     case 'sendEmail': {
-      const template = action.input['template'];
-      if (!isEmailTemplateId(template)) {
-        throw new ActionFailedError(`sendEmail: unknown template "${String(template)}"`);
+      const plan = planSendEmail(action.input['template'], event.type);
+      if ('refusal' in plan) {
+        throw new ActionFailedError(plan.refusal);
       }
-      const derivation = SEND_EMAIL_DERIVATIONS[template];
-      if (!derivation || !derivation.triggers.includes(event.type)) {
-        throw new ActionFailedError(
-          `sendEmail: template "${template}" cannot be derived from event "${event.type}"`,
-        );
-      }
+      const { template, derivation } = plan;
       const derived = await derivation.derive(event, { ...deps, actionInput: action.input });
       if (!derived) {
         throw new ActionFailedError(

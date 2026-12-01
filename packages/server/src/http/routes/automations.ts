@@ -90,7 +90,7 @@ export async function automationsRoutes(app: FastifyInstance, container: Contain
       tags,
       summary: 'Create a workflow',
       description:
-        'Requires `automations:write`; 403 without it, 403 when an action is `grantAccess` and the caller lacks `access:write`, and 403 when the caller lacks the read permission of an event trigger, as for a webhook. Creates an enabled workflow, emits `automation.created` and registers its schedules. Returns the workflow as `getAutomation` reads it. 400 when the body is invalid, a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available.',
+        'Requires `automations:write`; 403 without it, 403 when an action is `grantAccess` and the caller lacks `access:write`, and 403 when the caller lacks the read permission of an event trigger, as for a webhook. Creates an enabled workflow, emits `automation.created` and registers its schedules. Returns the workflow as `getAutomation` reads it. 400 when the body is invalid, a trigger is reserved, not an event the system emits or an unsupported schedule, an action is reserved for webhooks or no longer available, or a `sendEmail` template cannot be sent for one of the triggers.',
       body: CreateAutomationBody,
       response: { 201: AutomationDetail, ...refusals(400, 403) },
     },
@@ -127,7 +127,7 @@ export async function automationsRoutes(app: FastifyInstance, container: Contain
       tags,
       summary: 'Update a workflow',
       description:
-        'Requires `automations:write`; 403 without it, 403 when an action is `grantAccess` and the caller lacks `access:write`, and 403 when the caller lacks the read permission of an event trigger, as for a webhook. Changes only the fields sent and registers its schedules again. Emits `automation.enabled` or `automation.disabled` when only `enabled` is sent, `automation.updated` otherwise. Returns the workflow as `getAutomation` reads it afterwards. 400 when the body is invalid, a trigger is reserved, not an event the system emits or an unsupported schedule, or an action is reserved for webhooks or no longer available. 404 when the organization has no automation with that id. 409 when the id is a webhook, which changes through the webhook endpoints.',
+        'Requires `automations:write`; 403 without it, 403 when an action is `grantAccess` and the caller lacks `access:write`, and 403 when the caller lacks the read permission of an event trigger, as for a webhook. Changes only the fields sent and registers its schedules again. Emits `automation.enabled` or `automation.disabled` when only `enabled` is sent, `automation.updated` otherwise. Returns the workflow as `getAutomation` reads it afterwards. 400 when the body is invalid, a trigger is reserved, not an event the system emits or an unsupported schedule, an action is reserved for webhooks or no longer available, or a `sendEmail` template cannot be sent for one of the triggers the workflow ends up with. 404 when the organization has no automation with that id. 409 when the id is a webhook, which changes through the webhook endpoints.',
       params: AutomationIdParam,
       body: UpdateAutomationBody,
       response: { 200: AutomationDetail, ...refusals(400, 403, 404, 409) },
