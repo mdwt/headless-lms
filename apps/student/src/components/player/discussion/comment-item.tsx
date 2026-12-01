@@ -6,6 +6,7 @@ import type { CommentsConfig, CommentListItem, ReactionEmoji } from "@/lib/api/t
 
 import { cn } from "@/lib/utils";
 import { fullName, relativeTime } from "@/lib/format";
+import { DELETED_USER, withMentionNames } from "@/lib/mentions";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -48,7 +49,7 @@ export function CommentItem({
   const [editing, setEditing] = useState(false);
   const [replying, setReplying] = useState(false);
   const p = permissions(config, comment, orgUserId);
-  const author = comment.author ? fullName(comment.author) : "Deleted user";
+  const author = comment.author ? fullName(comment.author) : DELETED_USER;
 
   if (comment.status === "removed") {
     return (
@@ -166,7 +167,7 @@ export function CommentItem({
                 isReply ? "text-[13.5px]" : "text-[14px]",
               )}
             >
-              {comment.body}
+              {withMentionNames(comment.body ?? "", comment.mentions)}
             </p>
           )}
         </div>
