@@ -33,7 +33,7 @@ const TUTOR = actorWith({
   content: { crs_1: ['courses:read'] },
 });
 const SCOPE = { orgId: ORG.id, viewerId: orgUser.id };
-const ALL = { ...SCOPE, reads: 'all' };
+const ALL = { ...SCOPE, reads: { org: true, content: [] } };
 const AT = new Date('2026-01-02T09:00:00.000Z');
 const WHEN = AT.toISOString();
 let actor: Actor = OWNER;
@@ -281,8 +281,8 @@ describe('content list route', () => {
         {
           ...SCOPE,
           types: [
-            { type: 'course', reads: 'all' },
-            { type: 'download', reads: 'all' },
+            { type: 'course', reads: { org: true, content: [] } },
+            { type: 'download', reads: { org: true, content: [] } },
           ],
         },
       ],
@@ -350,8 +350,8 @@ describe('course routes', () => {
     expect((await get('/api/courses/crs_1')).json()).toEqual(COURSE_SHOWN);
 
     expect(calls).toEqual([
-      ['listCourses', { page: 1, pageSize: 20 }, { ...SCOPE, reads: [] }],
-      ['getCourse', 'crs_1', { ...SCOPE, reads: ['crs_1'] }],
+      ['listCourses', { page: 1, pageSize: 20 }, { ...SCOPE, reads: { org: false, content: [] } }],
+      ['getCourse', 'crs_1', { ...SCOPE, reads: { org: false, content: ['crs_1'] } }],
     ]);
   });
 

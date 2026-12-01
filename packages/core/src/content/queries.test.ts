@@ -30,6 +30,13 @@ describe('contentQueryAccess', () => {
     expect(Object.keys(contentQueryAccess).sort()).toEqual(
       [
         'listContent',
+        'listEvents',
+        'getEvent',
+        'getEventCalendarEntry',
+        'listCommunities',
+        'getCommunity',
+        'listSpaces',
+        'getSpace',
         ...[...courseReads, ...downloadReads, ...bundleReads].map(([name]) => name),
       ].sort(),
     );
@@ -43,12 +50,15 @@ describe('contentQueryAccess', () => {
       content: { crs_1: ['courses:write'], crs_2: ['courses:read'], dwn_1: ['downloads:read'] },
     });
 
-    expect(scopeOf(admin)).toEqual({ ...SCOPE, reads: 'all' });
-    expect(scopeOf(tutor)).toEqual({ ...SCOPE, reads: ['crs_1', 'crs_2'] });
-    expect(scopeOf(member)).toEqual({ ...SCOPE, reads: [] });
+    expect(scopeOf(admin)).toEqual({ ...SCOPE, reads: { org: true, content: [] } });
+    expect(scopeOf(tutor)).toEqual({
+      ...SCOPE,
+      reads: { org: false, content: ['crs_1', 'crs_2'] },
+    });
+    expect(scopeOf(member)).toEqual({ ...SCOPE, reads: { org: false, content: [] } });
     expect(
       scopeOf(actorWith({ id: 'ou_emma', orgId: 'org_acme', org: ['downloads:read'] })),
-    ).toEqual({ ...SCOPE, reads: [] });
+    ).toEqual({ ...SCOPE, reads: { org: false, content: [] } });
   });
 
   it.each(downloadReads)('%s puts what downloads:read covers in the scope', (_name, scopeOf) => {
@@ -59,9 +69,9 @@ describe('contentQueryAccess', () => {
       content: { dwn_1: ['downloads:read'], crs_1: ['courses:read'] },
     });
 
-    expect(scopeOf(admin)).toMatchObject({ ...SCOPE, reads: 'all' });
-    expect(scopeOf(editor)).toMatchObject({ ...SCOPE, reads: ['dwn_1'] });
-    expect(scopeOf(member)).toMatchObject({ ...SCOPE, reads: [] });
+    expect(scopeOf(admin)).toMatchObject({ ...SCOPE, reads: { org: true, content: [] } });
+    expect(scopeOf(editor)).toMatchObject({ ...SCOPE, reads: { org: false, content: ['dwn_1'] } });
+    expect(scopeOf(member)).toMatchObject({ ...SCOPE, reads: { org: false, content: [] } });
   });
 
   it('counts the people who hold a download only for a caller with access:read', () => {
@@ -69,12 +79,12 @@ describe('contentQueryAccess', () => {
 
     expect(contentQueryAccess.getDownload(reader, 'dwn_1')).toEqual({
       ...SCOPE,
-      reads: [],
+      reads: { org: false, content: [] },
       countsAccess: true,
     });
     expect(contentQueryAccess.getDownload(member, 'dwn_1')).toEqual({
       ...SCOPE,
-      reads: [],
+      reads: { org: false, content: [] },
       countsAccess: false,
     });
   });
@@ -100,10 +110,10 @@ describe('contentQueryAccess', () => {
       expect(contentQueryAccess.listContent(owner, PAGE)).toEqual({
         ...SCOPE,
         types: [
-          { type: 'course', reads: 'all' },
-          { type: 'download', reads: 'all' },
-          { type: 'community', reads: 'all' },
-          { type: 'event', reads: 'all' },
+          { type: 'course', reads: { org: true, content: [] } },
+          { type: 'download', reads: { org: true, content: [] } },
+          { type: 'community', reads: { org: true, content: [] } },
+          { type: 'event', reads: { org: true, content: [] } },
         ],
       });
     });
@@ -116,12 +126,12 @@ describe('contentQueryAccess', () => {
       });
 
       expect(contentQueryAccess.listContent(moderator, PAGE).types).toEqual([
-        { type: 'course', reads: ['crs_1'] },
-        { type: 'community', reads: ['cmy_1'] },
+        { type: 'course', reads: { org: false, content: ['crs_1'] } },
+        { type: 'community', reads: { org: false, content: ['cmy_1'] } },
       ]);
       expect(
         contentQueryAccess.listContent(james, { ...PAGE, type: ['course', 'course'] }).types,
-      ).toEqual([{ type: 'course', reads: ['crs_1'] }]);
+      ).toEqual([{ type: 'course', reads: { org: false, content: ['crs_1'] } }]);
     });
 
     it('refuses a type the caller may not read, and a caller who may read none', () => {
