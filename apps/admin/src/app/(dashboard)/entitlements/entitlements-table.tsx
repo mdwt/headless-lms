@@ -139,6 +139,11 @@ function EntitlementsTableInner({
               { label: "Automation", value: "automation" },
             ],
           },
+          {
+            columnId: "expiresAt",
+            title: "Expiry",
+            options: [{ label: "Within 14 days", value: "soon" }],
+          },
         ]}
         toolbarActions={
           canGrant ? (

@@ -98,6 +98,9 @@ function conditionsOf(query: EntitlementsQuery): SQL[] {
   if (query.type) {
     conditions.push(sql`g.target_type = ${query.type}`);
   }
+  if (query.expiresBefore) {
+    conditions.push(sql`g.expires_at <= ${query.expiresBefore.toISOString()}::timestamptz`);
+  }
   return conditions;
 }
 

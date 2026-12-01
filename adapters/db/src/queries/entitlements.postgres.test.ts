@@ -360,6 +360,20 @@ describe.skipIf(!url)("entitlements queries on Postgres", () => {
       expect((await list({ source: "self", type: "event" })).total).toBe(2);
     });
 
+    it("keeps the grants that end by a time, leaving out the ones that never expire", async () => {
+      const by = new Date("2021-01-01T00:00:00Z");
+      const ending = await list({ expiresBefore: by });
+
+      expect(ending.total).toBeGreaterThan(0);
+      expect(ending.total).toBe((await list({ status: "expired" })).total);
+      for (const row of ending.rows) {
+        expect(row.expiresAt).not.toBeNull();
+        expect(row.expiresAt!.getTime()).toBeLessThanOrEqual(by.getTime());
+      }
+      expect((await list({ expiresBefore: new Date("2020-01-01T00:00:00Z") })).total).toBe(0);
+      expect((await list({ status: "active", expiresBefore: by })).total).toBe(0);
+    });
+
     it("searches the holder's name and email and the title of what the grant opens", async () => {
       expect(shown((await list({ search: "park", sort: "contentTitle" })).rows)).toEqual([
         ["james", "Kiln Pass"],

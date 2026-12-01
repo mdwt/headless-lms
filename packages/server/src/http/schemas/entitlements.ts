@@ -56,6 +56,9 @@ export const EntitlementsQuery = ListQuery.extend({
   type: ContentType.optional().describe(
     'Keeps the grants made to a content item of this type. Grants to a bundle are not included.',
   ),
+  expiresBefore: DateTimeInput.optional().describe(
+    'Keeps the grants that end at or before this time. Grants that never expire are left out.',
+  ),
 });
 export type EntitlementsQuery = z.infer<typeof EntitlementsQuery>;
 type _EntitlementsQueryMatches = Matches<DomainEntitlementsQuery, EntitlementsQuery>;

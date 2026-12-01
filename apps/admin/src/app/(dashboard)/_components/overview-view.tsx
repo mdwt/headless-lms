@@ -77,7 +77,7 @@ export function OverviewView({
               <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
                 {canSeeAccess ? (
                   <FocusPanel
-                    href="/entitlements"
+                    href="/entitlements?f_status=active&f_expiresAt=soon"
                     title="Expiring soon"
                     description="Active entitlements lapsing within 14 days."
                     count={overview.grantsExpiringSoon}

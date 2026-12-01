@@ -131,6 +131,7 @@ export const entitlementsQuerySchema = z
     contentId: idSchema.optional(),
     bundleId: idSchema.optional(),
     type: contentTypeSchema.optional(),
+    expiresBefore: z.coerce.date().optional(),
   })
   .strict();
 export type EntitlementsQuery = z.infer<typeof entitlementsQuerySchema>;

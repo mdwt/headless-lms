@@ -96,6 +96,9 @@ function eventWhen(filter: string | undefined): "upcoming" | "past" | undefined 
   return filter === "upcoming" || filter === "past" ? filter : undefined;
 }
 
+const EXPIRING_SOON = "soon";
+const EXPIRING_SOON_DAYS = 14;
+
 const EXCERPT_LENGTH = 600;
 
 const FLAGS_PAGE_SIZE = 100;
@@ -360,7 +363,12 @@ const reads = {
   // entitlements
   async listEntitlements(params: ListParams): Promise<Paginated<Entitlement>> {
     return await Entitlements.listEntitlements(
-      toQuery(params, ["status", "source"]),
+      {
+        ...toQuery(params, ["status", "source"]),
+        expiresBefore: params.filters?.expiresAt?.includes(EXPIRING_SOON)
+          ? new Date(Date.now() + EXPIRING_SOON_DAYS * 86_400_000).toISOString()
+          : undefined,
+      },
       await authHeaders(),
     );
   },
