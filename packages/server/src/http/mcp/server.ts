@@ -1,5 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/server';
-import { toolInputSchema } from './input-schema.js';
+import { toolInputSchema, toolOutputSchema } from './input-schema.js';
 import { runTool, type Tool, type ToolContext } from './tool.js';
 
 export const MCP_INSTRUCTIONS =
@@ -20,6 +20,7 @@ export function createToolServer(ctx: ToolContext, tools: readonly Tool[]): McpS
         title: tool.title,
         description: tool.description,
         inputSchema: toolInputSchema(tool.input),
+        ...(tool.output && { outputSchema: toolOutputSchema(tool.output) }),
         annotations: {
           title: tool.title,
           readOnlyHint: tool.kind === 'read',

@@ -130,11 +130,18 @@ describe('tool registry', () => {
     expect(TOOLS.map((tool) => tool.name)).toEqual(NAMES);
   });
 
-  it('lists every tool with an object input schema and explicit hints', async () => {
+  it('lists every tool with an object input schema, its output schema and explicit hints', async () => {
     const listed = await listTools(toolContext(fakeContainer()), TOOLS);
     expect(listed.map((tool) => tool.name)).toEqual(NAMES);
     for (const tool of listed) {
       expect(tool.inputSchema.type, tool.name).toBe('object');
+      const declared = TOOLS.find((entry) => entry.name === tool.name)?.output;
+      if (declared) {
+        expect(tool.outputSchema?.type, tool.name).toBe('object');
+        expect(Object.keys(tool.outputSchema?.properties ?? {}).length, tool.name).toBeGreaterThan(0);
+      } else {
+        expect(tool.outputSchema, tool.name).toBeUndefined();
+      }
       expect(Object.keys(tool.annotations ?? {}).sort(), tool.name).toEqual(
         ['destructiveHint', 'idempotentHint', 'openWorldHint', 'readOnlyHint', 'title'].sort(),
       );
