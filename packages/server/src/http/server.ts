@@ -6,7 +6,7 @@ import { registerCors } from './plugins/cors.js';
 import { registerOpenApi } from './plugins/openapi.js';
 import { registerAuth } from './plugins/auth.js';
 import { registerWellKnown } from './well-known.js';
-import { errorHandler, notFoundHandler } from './plugins/error-handler.js';
+import { errorHandler, frameworkErrorHandler, notFoundHandler } from './plugins/error-handler.js';
 import { registerRoutes } from './routes.js';
 import { registerMcp } from './mcp/route.js';
 import { trackEventStreams } from './sse.js';
@@ -28,6 +28,7 @@ export async function buildServer(
     // Adopt the caller's correlation id when it sends one, so one id joins
     // the client's log line to this process's.
     requestIdHeader: 'x-request-id',
+    frameworkErrors: frameworkErrorHandler,
   });
 
   // Enter the request-scoped log context: every line logged inside this

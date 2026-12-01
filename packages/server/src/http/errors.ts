@@ -53,6 +53,12 @@ const BODY_ERRORS: Record<string, Refusal> = {
     message: 'The request body is too large',
   },
   FST_ERR_NOT_FOUND: { status: 404, error: 'not_found', message: 'No such route' },
+  FST_ERR_BAD_URL: { status: 400, error: 'invalid_url', message: 'The request URL is not valid' },
+  FST_ERR_MAX_PARAM_LENGTH: {
+    status: 400,
+    error: 'invalid_url',
+    message: 'A path parameter is longer than 100 characters',
+  },
 };
 
 function issuePath(context: string, instancePath: string): string {
