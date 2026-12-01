@@ -12,6 +12,7 @@
 // outbox relay — not this service — publishes to the EventBus.
 import { genId } from '../shared/id.js';
 import {
+  ActionInputError,
   ActionInvocationError,
   AlreadyConnectedError,
   InvalidConfigError,
@@ -28,7 +29,7 @@ import type {
 } from './ports.js';
 import type { CredentialStore, Logger } from '../shared/ports.js';
 import type { Actor } from '../shared/actor.js';
-import { ConflictError, NotFoundError } from '../shared/errors.js';
+import { ConflictError, InvalidInputError, NotFoundError } from '../shared/errors.js';
 import { noopLogger } from '../shared/logger.js';
 import { integrationEvents } from './events.js';
 
@@ -247,6 +248,9 @@ export class IntegrationsServiceImpl implements IntegrationsService {
     try {
       return await action.invoke({ secrets, config: connection.config }, input);
     } catch (err) {
+      if (err instanceof ActionInputError) {
+        throw new InvalidInputError(`The action input is invalid: ${err.message}`);
+      }
       this.logger.warn('integration action failed', {
         orgId,
         connectionId,

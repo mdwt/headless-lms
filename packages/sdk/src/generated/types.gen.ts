@@ -24240,6 +24240,14 @@ export type InvokeConnectionActionErrors = {
     message?: string;
     requestId?: string;
   };
+  /**
+   * Default Response
+   */
+  502: {
+    error: string;
+    message?: string;
+    requestId?: string;
+  };
 };
 
 export type InvokeConnectionActionError =

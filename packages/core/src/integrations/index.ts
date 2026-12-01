@@ -6,6 +6,7 @@ export { integrationEvents } from './events.js';
 export { createIntegrationsRegistry } from './registry.js';
 export { zodConfig, zodSecrets, zodAction } from './zod.js';
 export {
+  ActionInputError,
   ActionInvocationError,
   AlreadyConnectedError,
   UnknownIntegrationError,

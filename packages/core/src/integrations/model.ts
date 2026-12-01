@@ -35,6 +35,14 @@ export class ActionInvocationError extends Error {
   }
 }
 
+/** The action refused its input before running. */
+export class ActionInputError extends Error {
+  constructor(readonly problems: string[]) {
+    super(problems.join('; '));
+    this.name = 'ActionInputError';
+  }
+}
+
 /** The config was rejected by the integration's validator. */
 export class InvalidConfigError extends Error {
   constructor(
