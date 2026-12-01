@@ -15,7 +15,7 @@ Owns access truth: the student↔content access grant, its validity, and its lif
 ## Capabilities
 
 - Grant access — entitle a student to a piece of content or a bundle, with an optional expiry. Granting again makes a revoked or expired grant active. Granting to someone who already holds the grant sets the new expiry, and changes nothing when the expiry is the same.
-- List grants — browse and filter grants by person, content item, bundle, content type, status or source, and search them by the holder's name or email or the title of what they open.
+- List grants — browse and filter entitlements by student, content, content type, status, or source.
 - Revoke a person's grant — revoke the direct grant one person holds to one content item or one bundle. For an event the person may revoke their own; anyone else needs to be able to manage its attendees.
 - Register for an event — a member grants a `public` event to themselves.
 - Resolve access — answer what a student can open right now (see Access resolution).
@@ -37,7 +37,7 @@ Entitlement semantics are uniform across all content types: same lifecycle, same
 
 ## Access resolution
 
-Entitlements holds the rule for whether a student can open a piece of content. Every other context's service calls entitlements for it, and none reads grants itself to make a decision. A query that returns only what a person can open filters with the same rule, written once as a condition in SQL that every such query uses.
+Entitlements is the only authority on whether a student can open a piece of content. Every other context, the learner surface and every report asks entitlements; none reads grants and decides for itself.
 
 A student can open a piece of content when they hold an active grant to it, or an active grant to a bundle that currently holds it. Active is one rule everywhere: not revoked and not past its expiry.
 
@@ -48,36 +48,16 @@ A bundle grant is resolved against the bundle's current items each time access i
 - A student can hold a grant to a course and to a bundle containing it at the same time. Revoking one leaves the access the other gives.
 - The grant keeps recording what was granted, the bundle, rather than a list of items.
 
-Entitlements' service resolves access from its own records and the ids content gives it. Content returns which items a bundle holds, which bundles hold an item, and which communities are published and the bundles that hold them, each for a whole set of ids in one read; entitlements matches its grants against those ids. Its service never reads content's records itself.
+Entitlements answers from its own records and the ids content gives it. Content says which items a bundle holds, which bundles hold an item, and which communities are published and the bundles that hold them, each for a whole set of ids in one read; entitlements matches its grants against those ids. Entitlements never reads content's records itself.
 
 Entitlements owns the grant and its access start. To resolve what a student can actually open right now, it composes its own grant state with the gating rules in **content** (drip relative to access start, unlock-on-completion) and the completion state in **progress**. The answer is composed by reading both; entitlements owns neither the rules nor the completion.
 
-## What its queries return
-
-Each list of people joins each person's name and photo by the rule in organizations' "People in an organization".
-
-- **Grants** — every grant in the org, with its status as it reads now, its holder and the type and title of what it opens.
-- **A course's learners** — one row per person a grant opens the course to, with the grant shown for them and their progress in the course.
-- **An event's attendees** — the people an active grant opens the event to, with how they got their place and when.
-- **A community's members** — the people an active grant opens the published community to, and the holders of `communities:read` on it, with whether each is team there.
-- **A space's members** — the requests, invitations and places in a by-request or by-invite space.
-- **Enrollment series** — the grants made per day over a window of days, for the org or for one item.
-- **Event analytics** — an event's attendees now, how many came by each source, the direct grants now revoked, and the direct grants made per day up to the start.
-
 ## Boundaries
 
-1. **entitlements ↔ organizations** — entitlements references the _org user_ it grants access to, not the person: a grant is access within one organization, and the same person entitled in two organizations holds two independent grants. Organizations owns that record. A grant list joins each holder's name, email and photo by the rule in "People in an organization", and searches and sorts holders by name or email.
-2. **entitlements ↔ content** — entitlements references the content or bundle it grants, and reads a bundle's items, the bundles that hold an item, whether a community is published, and the content's gating rules through content during access resolution; content owns the content, the bundle and those rules. Deleting content or a bundle removes the grants to it. A space member references the space. Entitlements reads the space's access rule and capacity through content before it writes, and holds its own lock on the space while it checks capacity. Entitlements does not lock or write the space. For an event it reads the status, times, type and capacity through content, and never writes the event. A grant list joins the type and title of what each grant opens from content's tables, and searches, sorts and filters by them.
+1. **entitlements ↔ organizations** — entitlements references the _org user_ it grants access to, not the person: a grant is access within one organization, and the same person entitled in two organizations holds two independent grants. Organizations owns that record. A grant list names each holder through organizations, by the rule in "People in an organization", and searches and sorts holders by name or email through it.
+2. **entitlements ↔ content** — entitlements references the content or bundle it grants, and reads a bundle's items, the bundles that hold an item, whether a community is published, and the content's gating rules through content during access resolution; content owns the content, the bundle and those rules. Deleting content or a bundle removes the grants to it. A space member references the space. Entitlements reads the space's access rule and capacity through content before it writes, and holds its own lock on the space while it checks capacity. Entitlements does not lock or write the space. For an event it reads the status, times, type and capacity through content, and never writes the event. A grant list reads the type and title of what each grant opens from content, and searches, sorts and filters by them through content.
 3. **entitlements ↔ progress** — entitlements reads completion during access resolution but never owns or stores it; progress owns completion.
 4. **entitlements → automations** — automations reads who can open a space or a community, who holds a course or a community, who attends an event, and who moderates a community, to decide who a notification concerns. Entitlements answers; it sends nothing itself.
-
-## Tables
-
-Entitlements writes these tables:
-
-- `entitlements` — the grants.
-- `space_members` — the places in by-request and by-invite spaces.
-- `entitlement_expiry_notices` and `entitlement_ending_soon_notices` — the expiry run's ledger of what it emitted.
 
 ## Events
 

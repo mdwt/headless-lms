@@ -15,9 +15,6 @@ see root level package.json
 
 - The contexts are listed in ./docs/domain. They live in `packages/core`.
 - Read the domain docs to understand the boundaries and responsibilities of each context.
-- Reads and writes follow [docs/api-design.md](docs/api-design.md). A GET route or MCP read tool calls one query; a POST, PATCH, PUT or DELETE calls one context's service.
-- A query's port and access rules live in `packages/core/src/<context>/queries.ts` (or `queries/` for a context with several aggregates) and its SQL in `adapters/db/src/queries/`. A query may join any context's tables, never writes, and never reads the auth provider's tables or the credentials store.
-- A repository reads and writes only its own context's tables and never returns a page.
 
 These rules are not advisory — run `pnpm lint` after changing imports across layers.
 

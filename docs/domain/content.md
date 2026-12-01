@@ -46,7 +46,7 @@ Shared across all content types:
 - **Define gating** — where a type supports it, set the rules on its structure (a course's drip and unlock-on-completion, a space's access rule and capacity).
 - **Define what others apply** — set a course's discussion settings, a space's post defaults and topics, and a community's DM settings, notification categories and digest schedule. Discussion, entitlements and automations read them; only content writes them.
 
-Each capability needs the type's permission on the item acted on: `courses:write` to author and publish a course, `courses:delete` to delete it, and likewise for downloads, communities and events. Removing a module, an activity or a space changes its item and needs the write permission. Creating an item needs the type's write permission on the org, because there is no item yet. A list holds the items the person holds the type's read permission on, and the published items an active grant opens to them; a list of events also holds every published `public` event. Bundles need the `bundles` permissions on the org.
+Each capability needs the type's permission on the item acted on: `courses:write` to author and publish a course, `courses:delete` to delete it, and likewise for downloads, communities and events. Removing a module, an activity or a space changes its item and needs the write permission. Creating an item needs the type's write permission on the org, because there is no item yet. A list holds the items the person holds the type's read permission on. Bundles need the `bundles` permissions on the org.
 
 ## Model
 
@@ -103,45 +103,27 @@ An activity is just content. Its settings blob holds whatever that piece of cont
 3. **content → entitlements** — content owns the gating rules a type defines on its structure; entitlements reads them (with access start and progress) to resolve what a learner can access now. For a community, entitlements reads a space's access rule and capacity to answer who can open it, and which communities are published and which bundles hold them. Content provides the rules but never evaluates per-learner access, and entitlements never locks or writes the space.
 4. **content → discussion** — content owns a course's discussion settings and an activity's comments state, a space's post defaults and topics, and a community's DM settings, all as part of the content's definition, and is their only writer; discussion reads them through content to decide what it accepts and serves. Content asks discussion whether posts use a space's topics before removing them. Removing a space removes its posts; removing a community removes its chats.
 
-## Tables
-
-Content writes these tables:
-
-- `content_items` — one row per content item of every type, with its type.
-- `courses`, `modules`, `activities` and `activity_assets` — the course type and the files each activity uses.
-- `downloads` and `download_assets` — the download type and its files.
-- `events` and `event_assets` — the event type and its attached files.
-- `communities`, `spaces`, `space_topics` and `space_links` — the community type.
-- `bundles` and `bundle_items` — bundles and the items each holds.
-- `settings`, the rows in the `content` namespace — a course's, a community's or an event's settings, scoped to that item, such as discussion settings, DM settings, notification categories and the digest schedule.
-
 ## Events
 
 Per type. For the course type:
 
-- `content.course.created`, `content.course.updated`, `content.course.deleted` — publishing and unpublishing are an `updated` carrying the new status.
-- `content.course.module.created`, `content.course.module.updated`, `content.course.module.deleted`, `content.course.modules.reordered`
-- `content.course.activity.created`, `content.course.activity.updated`, `content.course.activity.deleted`, `content.course.activities.reordered`
-- `content.course.activity.published` — an activity of a published course went live: it was created live, or its draft mark was cleared. It is the first activity publish event; an activity in a draft course, or a draft activity, emits none.
-
-For the download type:
-
-- `content.download.created`, `content.download.updated`, `content.download.deleted`
-- `content.download.asset.added`, `content.download.asset.removed`, `content.download.asset.renamed`, `content.download.assets.reordered` — a file was added to the download, taken out of it, given another display name, or the files were put in another order.
+- `course.created`, `course.updated`, `course.published`, `course.unpublished`, `course.deleted`
+- `module.created`, `module.updated`, `module.deleted`
+- `activity.created`, `activity.updated`, `activity.deleted`
+- `course.activity.published` — an activity of a published course went live: it was created live, or its draft mark was cleared. It is the first activity publish event; an activity in a draft course, or a draft activity, emits none.
 
 For the community type:
 
-- `content.community.created`, `content.community.updated`, `content.community.deleted` — publishing and unpublishing are an `updated` carrying the new status; a change to the DM settings or the digest schedule is an `updated` too.
-- `content.community.space.created`, `content.community.space.updated`, `content.community.space.deleted` — a change to a space's topics or links is an `updated` on the space.
-- `content.community.spaces.reordered`
+- `community.created`, `community.updated`, `community.deleted` — publishing and unpublishing are an `updated` carrying the new status; a change to the DM settings or the digest schedule is an `updated` too.
+- `community.space.created`, `community.space.updated`, `community.space.deleted` — a change to a space's topics or links is an `updated` on the space.
+- `community.spaces.reordered`
 
 For the event type:
 
-- `content.event.created`, `content.event.updated`, `content.event.deleted` — publishing, unpublishing and canceling are each an `updated` carrying the new status. An `updated` names the previous status, type, start and end, and whether the location changed, so a change that matters to attendees can be told from one that doesn't. The location and the recording never leave the system with these events.
-- `content.event.asset.added`, `content.event.asset.removed`, `content.event.asset.renamed`, `content.event.assets.reordered` — a file was attached to the event, taken off it, given another display name, or the files were put in another order. Each carries the event's files in order.
-- `content.event.starting_soon` — the event, how soon (a day or an hour) and when it starts, emitted by the reminder job.
+- `event.created`, `event.updated`, `event.deleted` — publishing, unpublishing and canceling are each an `updated` carrying the new status. An `updated` names the previous status, type, start and end, and whether the location changed, so a change that matters to attendees can be told from one that doesn't. The location and the recording never leave the system with these events.
+- `event.starting_soon` — the event, how soon (a day or an hour) and when it starts, emitted by the reminder job.
 
-Other types will emit their own equivalents. The bundle emits `content.bundle.created`, `content.bundle.updated` and `content.bundle.deleted`, and `content.bundle.item.added` and `content.bundle.item.removed` when an item is put in it or taken out.
+Other types emit their own equivalents (e.g. `episode.published`, `issue.published`). The bundle emits `bundle.created`, `bundle.updated`, `bundle.deleted`.
 
 ## Mutable structure
 
