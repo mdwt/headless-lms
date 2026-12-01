@@ -12,3 +12,4 @@ Faster reads on large organizations; every response is unchanged.
 - `listPeople`: the average progress figure is computed from per-course activity totals and per-person completed counts in one pass instead of one course-progress subquery per person and course; `withoutAccessTo` reads the item's grant holders once; the `team` filter resolves the organization's team roles once instead of once per person.
 - `getCourseAnalytics` computes each learner's progress, start and completion from one aggregate over the course's activity records instead of one course-progress subquery per learner.
 - `listEntitlements` joins the course, download, community and event of each grant for its title instead of four lookups per grant.
+- `listAutomationRuns` and `getAutomationRun` order and count runs on their id, status and times, and read the full row (event, action results) only for the runs on the page.

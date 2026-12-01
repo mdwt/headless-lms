@@ -335,17 +335,17 @@ export class DrizzleAutomationsQueries implements AutomationsQueries {
   ): Promise<Page<AutomationRunListItem>> {
     const result = await this.db.execute<RunRecord>(sql`
       with matched as (
-        select r.* from automation_runs r
+        select r.id, r.status, r.started_at, r.finished_at from automation_runs r
         where r.org_id = ${orgId} and ${sql.join(conditions, sql` and `)}
       ),
       ${pagedSelect({
         from: sql`matched`,
-        key: sql`m.*`,
         orderBy: sql`${order}, m.id`,
         request,
-        columns: sql`paged.org_id, paged.id, paged.automation_id, paged.trigger, paged.event_id,
-          paged.event, paged.status, paged.action_results, paged.started_at, paged.finished_at,
-          paged.created_at, paged.updated_at`,
+        columns: sql`run.org_id, paged.id, run.automation_id, run.trigger, run.event_id,
+          run.event, run.status, run.action_results, run.started_at, run.finished_at,
+          run.created_at, run.updated_at`,
+        joins: sql`left join automation_runs run on run.org_id = ${orgId} and run.id = paged.id`,
       })}
     `);
     return toPage(result.rows, request, (row) => ({
