@@ -8,7 +8,7 @@ import {
   communityMember,
   grantIsActive,
   personStanding,
-  grantOpens,
+  grantOpensItem,
   grantStatus,
   holdsActiveGrant,
   openItems,
@@ -90,7 +90,7 @@ export class DrizzleReportingQueries implements ReportingQueries {
         where e.org_id = ${orgId}
           and ${grantStatus(sql`e`)} = 'expired'
           and e.expires_at > now() - interval '30 days'
-          and ${grantOpens(sql`e`, community)}
+          and ${grantOpensItem(orgId, sql`e`, community)}
       ),
       author as (
         select p.org_user_id from posts p

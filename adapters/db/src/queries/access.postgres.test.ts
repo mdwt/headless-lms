@@ -22,6 +22,7 @@ import {
   communityMember,
   grantIsActive,
   grantOpens,
+  grantOpensItem,
   grantStatus,
   holdsActiveGrant,
   holdsCommunityGrant,
@@ -545,6 +546,26 @@ describe.skipIf(!url)("shared access fragments on Postgres", () => {
       );
       expect(seen).toHaveLength(7);
     });
+    it("finds by an item's id the same grants that open it", async () => {
+      const grantsOf = async (opens: (grant: SQL, contentId: SQL) => SQL, contentId: string) => {
+        const result = await db.execute<{ id: string }>(sql`
+          select e.id from entitlements e
+          where e.org_id = ${org} and ${opens(sql`e`, sql`${contentId}`)}
+          order by e.id
+        `);
+        return result.rows.map((row) => row.id);
+      };
+
+      for (const contentId of [...Object.values(items), genId("course")]) {
+        const expected = await grantsOf(grantOpens, contentId);
+        expect(
+          await grantsOf((grant, item) => grantOpensItem(sql`${org}`, grant, item), contentId),
+        ).toEqual(expected);
+      }
+      expect(await grantsOf(grantOpens, items.cohort)).not.toHaveLength(0);
+      expect(await grantsOf(grantOpens, items.course)).not.toHaveLength(0);
+    });
+
     it("agrees with the active check the entitlements commands use, grant by grant", async () => {
       const result = await db.execute<{
         org_user_id: string;

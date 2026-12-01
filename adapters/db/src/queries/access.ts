@@ -33,6 +33,16 @@ export function grantOpens(grant: SQL, contentId: SQL): SQL {
   )`;
 }
 
+export function grantOpensItem(orgId: SQL, grant: SQL, contentId: SQL): SQL {
+  return sql`(
+    ${grant}.content_id = ${contentId}
+    or ${grant}.bundle_id = any(array(
+      select oc_held.bundle_id from bundle_items oc_held
+      where oc_held.org_id = ${orgId} and oc_held.content_id = ${contentId}
+    ))
+  )`;
+}
+
 export function openItems(orgId: SQL): SQL {
   return sql`(
     select oi_grant.org_id, oi_grant.org_user_id, oi_item.content_id,

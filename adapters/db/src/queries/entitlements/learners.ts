@@ -8,7 +8,7 @@ import type {
   GrantStatus,
 } from "@headless-lms/core/types";
 import { contains } from "../../sql/contains.js";
-import { grantOpens, grantStatus } from "../access.js";
+import { grantOpensItem, grantStatus } from "../access.js";
 import type { QueryDb } from "../db.js";
 import { personCtes } from "../organizations/sql.js";
 import { toDate } from "../../sql/values.js";
@@ -73,7 +73,7 @@ export async function listCourseLearners(
       from entitlements e
       where e.org_id = ${orgId}
         and exists (select 1 from course)
-        and ${grantOpens(sql`e`, sql`${courseId}`)}
+        and ${grantOpensItem(sql`${orgId}`, sql`e`, sql`${courseId}`)}
       order by e.org_user_id,
         array_position(array['active', 'expired', 'revoked'], ${status}),
         e.expires_at desc nulls first,
