@@ -137,8 +137,10 @@ describe("DrizzleAutomationsRepository notifications list", () => {
     expect(update.text).toContain('"notifications"."community_id" is not null');
     expect(update.text).toContain('"notifications"."reasons" && $');
     expect(update.text).toContain('"notifications"."read_at" is null');
+    expect(update.text).toContain('"notifications"."category" = any($');
+    expect(update.text).toContain('"notifications"."type" = any($');
     expect(update.params).toEqual(
-      expect.arrayContaining(["org_1", "usr_1", "cmy_1", "mentions", "mention"]),
+      expect.arrayContaining(["org_1", "usr_1", "cmy_1", ["mentions"], ["mention"]]),
     );
   });
 
@@ -177,8 +179,10 @@ describe("DrizzleAutomationsRepository notifications list", () => {
     await expect(
       repo.markAllRead("org_1", "usr_1", { category: ["followed_posts", "new_posts"] }, at),
     ).resolves.toBe(2);
-    expect(statements[0]?.text).toContain('"notifications"."category" in ($');
+    expect(statements[0]?.text).toContain('"notifications"."category" = any($');
     expect(statements[0]?.text).toContain('"notifications"."read_at" is null');
-    expect(statements[0]?.params).toEqual(expect.arrayContaining(["followed_posts", "new_posts"]));
+    expect(statements[0]?.params).toEqual(
+      expect.arrayContaining([["followed_posts", "new_posts"]]),
+    );
   });
 });

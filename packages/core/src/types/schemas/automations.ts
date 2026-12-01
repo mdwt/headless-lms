@@ -195,11 +195,19 @@ export type WebhooksQuery = z.infer<typeof webhooksQuerySchema>;
 
 export const automationActionResultSchema = z
   .object({
-    index: z.number().int().min(0),
-    type: z.string().trim().min(1),
+    index: z.number().int().min(0).describe('The position of the action in the workflow, from 0.'),
+    type: z.string().trim().min(1).describe('The action type that ran.'),
     status: z.enum(['completed', 'failed']),
-    error: z.string().optional(),
-    recipients: z.array(z.string()).optional(),
+    error: z
+      .string()
+      .optional()
+      .describe(
+        'Why the action failed, or which recipients a completed action could not deliver to. Absent when nothing went wrong.',
+      ),
+    recipients: z
+      .array(z.string())
+      .optional()
+      .describe('The org user ids the action delivered to. Absent when it had no recipients.'),
   })
   .strict();
 export type AutomationActionResult = z.infer<typeof automationActionResultSchema>;
@@ -253,31 +261,7 @@ export const automationRunListItemSchema = z
       '`running` until every action finished; `completed` when all of them succeeded, `failed` otherwise.',
     ),
     actionResults: z
-      .array(
-        z
-          .object({
-            index: z
-              .number()
-              .int()
-              .min(0)
-              .describe('The position of the action in the workflow, from 0.'),
-            type: z.string().describe('The action type that ran.'),
-            status: z.enum(['completed', 'failed']),
-            error: z
-              .string()
-              .optional()
-              .describe(
-                'Why the action failed, or which recipients a completed action could not deliver to. Absent when nothing went wrong.',
-              ),
-            recipients: z
-              .array(z.string())
-              .optional()
-              .describe(
-                'The org user ids the action delivered to. Absent when it had no recipients.',
-              ),
-          })
-          .strict(),
-      )
+      .array(automationActionResultSchema)
       .describe('One result per action that ran, in order. Empty while the run is running.'),
     startedAt: z.coerce.date(),
     finishedAt: z.coerce.date().nullable().describe('Null while the run is running.'),

@@ -27,7 +27,7 @@ const NAMES = [
   'add_bundle_item',
   'remove_bundle_item',
   'delete_bundle',
-  'list_media',
+  'list_assets',
   'list_events',
   'get_event',
   'create_event',

@@ -93,7 +93,7 @@ export const communityTools: Tool[] = [
   defineTool({
     name: 'update_community',
     title: 'Update community',
-    description: `Change a community title, description or cover image, publish and unpublish it with status, or change its settings: who may message whom from now on, and when the digest goes out. Needs communities:write on the community. The cover must be a ready image from list_media; null clears it. Fields and settings left out stay as they are. ${RETURNS_COMMUNITY}`,
+    description: `Change a community title, description or cover image, publish and unpublish it with status, or change its settings: who may message whom from now on, and when the digest goes out. Needs communities:write on the community. The cover must be a ready image from list_assets; null clears it. Fields and settings left out stay as they are. ${RETURNS_COMMUNITY}`,
     kind: 'write',
     idempotent: true,
     openWorld: false,
@@ -121,7 +121,7 @@ export const communityTools: Tool[] = [
   defineTool({
     name: 'update_space',
     title: 'Update space',
-    description: `Change a space name, description, access rule, capacity, settings, cover, background or icon. Needs communities:write on the community. settings merges into the current settings. Each image must be a ready image from list_media; null clears it. Fields left out stay as they are. ${RETURNS_SPACE}`,
+    description: `Change a space name, description, access rule, capacity, settings, cover, background or icon. Needs communities:write on the community. settings merges into the current settings. Each image must be a ready image from list_assets; null clears it. Fields left out stay as they are. ${RETURNS_SPACE}`,
     kind: 'write',
     idempotent: true,
     openWorld: false,

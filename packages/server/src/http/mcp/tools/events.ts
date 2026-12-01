@@ -127,7 +127,7 @@ export const eventTools: Tool[] = [
   defineTool({
     name: 'add_event_file',
     title: 'Add file to event',
-    description: `Attach an uploaded file to the end of an event. Needs events:write on the event. Find file ids with list_media. The files of an event are on get_event. ${RETURNS}`,
+    description: `Attach an uploaded file to the end of an event. Needs events:write on the event. Find file ids with list_assets. The files of an event are on get_event. ${RETURNS}`,
     kind: 'write',
     idempotent: false,
     openWorld: false,
