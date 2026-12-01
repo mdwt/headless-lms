@@ -1,9 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
+import { CHAT_CHANNEL, type ChatLiveEvent } from '@headless-lms/core/discussion';
+import type { JsonValue, PubSub } from '@headless-lms/core/shared/ports';
 import { buildServer } from '../http/server.js';
 import type { ServerConfig } from '../http/config.js';
 import { ChatDetail, ChatsPage, MessageDetail, MessagesPage } from '../http/schemas/index.js';
-import { buildContainer, type Config } from './container.js';
+import { buildContainer, type Config, type Container } from './container.js';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -16,6 +18,21 @@ type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 describe.skipIf(!url)('chats and messages, end to end on Postgres', () => {
   let app: FastifyInstance;
+  let container: Container;
+  const subscribers = new Set<(message: JsonValue) => void>();
+  const pubsub: PubSub = {
+    async publish(_channel, message) {
+      for (const handler of subscribers) {
+        handler(message);
+      }
+    },
+    subscribe(_channel, handler) {
+      subscribers.add(handler);
+      return () => subscribers.delete(handler);
+    },
+    async start() {},
+    async stop() {},
+  };
   const sarah: Jar = new Map();
   const james: Jar = new Map();
   const emma: Jar = new Map();
@@ -25,7 +42,7 @@ describe.skipIf(!url)('chats and messages, end to end on Postgres', () => {
     james: `james-${tag}@example.com`,
     emma: `emma-${tag}@example.com`,
   };
-  const ids = { james: '', emma: '', community: '', chat: '', hola: '', gracias: '' };
+  const ids = { org: '', james: '', emma: '', community: '', chat: '', hola: '', gracias: '' };
 
   async function call(jar: Jar, method: Method, path: string, body?: unknown) {
     const res = await app.inject({
@@ -106,8 +123,9 @@ describe.skipIf(!url)('chats and messages, end to end on Postgres', () => {
       logging: { level: 'error' },
       outbox: { enabled: false },
     };
-    const container = await buildContainer(config, {
+    container = await buildContainer(config, {
       adapters: {
+        pubsub,
         email: { send: async () => {} },
         templates: {
           render: async (id, _ctx, params) => {
@@ -134,6 +152,7 @@ describe.skipIf(!url)('chats and messages, end to end on Postgres', () => {
     };
     app = await buildServer(server, container);
     await app.ready();
+    await container.chatHub?.start();
 
     await signUp(sarah, emails.sarah, 'Sarah Lee');
     const acme = await call(sarah, 'POST', '/api/organizations', {
@@ -141,6 +160,7 @@ describe.skipIf(!url)('chats and messages, end to end on Postgres', () => {
       slug: `spanish-${tag}`,
     });
     expect(acme.statusCode).toBe(201);
+    ids.org = (acme.json() as { id: string }).id;
     await call(sarah, 'GET', '/api/auth/get-session?disableCookieCache=true');
     const community = await call(sarah, 'POST', '/api/communities', { title: 'Spring cohort' });
     expect(community.statusCode).toBe(201);
@@ -338,6 +358,46 @@ describe.skipIf(!url)('chats and messages, end to end on Postgres', () => {
     });
     expect(back.statusCode).toBe(200);
     expect(ChatDetail.parse(back.json()).participants).toHaveLength(3);
+  });
+
+  it('pushes a viewer the message and the chat of a live event as the reads return them', async () => {
+    const actor = await container.organizations.actorFor(ids.org, ids.james);
+    const stream = (await container.chats.watch(ids.community, actor!))[Symbol.asyncIterator]();
+    const seen: ChatLiveEvent[] = [];
+    const next = async (type: ChatLiveEvent['type']) => {
+      for (;;) {
+        const found = seen.find((event) => event.type === type);
+        if (found) {
+          return found;
+        }
+        seen.push((await stream.next()).value as ChatLiveEvent);
+      }
+    };
+    expect(await next('ready')).toEqual({ type: 'ready', heartbeatMs: 25_000 });
+
+    const sent = await call(emma, 'POST', `/api/chats/${ids.chat}/messages`, { body: 'En vivo' });
+    expect(sent.statusCode).toBe(201);
+    const change = { orgId: ids.org, communityId: ids.community, chatId: ids.chat };
+    await pubsub.publish(CHAT_CHANNEL, {
+      ...change,
+      event: 'discussion.message.sent',
+      messageId: (sent.json() as { id: string }).id,
+    });
+    const created = await next('message.created');
+    await pubsub.publish(CHAT_CHANNEL, {
+      ...change,
+      event: 'discussion.chat.updated',
+      members: [ids.james, ids.emma],
+    });
+    const updated = await next('chat.updated');
+    await stream.return?.();
+
+    const [newest] = (await messagesOf(james)).rows;
+    expect(created).toEqual({ type: 'message.created', chatId: ids.chat, message: newest });
+    expect(newest).toMatchObject({ body: 'En vivo', orgUserId: ids.emma, viewerReaction: null });
+    const chat = ChatDetail.parse((await call(james, 'GET', `/api/chats/${ids.chat}`)).json());
+    expect(updated).toEqual({ type: 'chat.updated', chatId: ids.chat, chat });
+    expect(chat).toMatchObject({ unread: 1, lastMessage: { body: 'En vivo' } });
   });
 
   it('answers 404 to the reads of a community the caller is not a member of, and on the old URLs', async () => {
