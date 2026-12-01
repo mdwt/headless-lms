@@ -161,8 +161,6 @@ function fakeContent(
     findCourse: async (id: string) => courses[id] ?? null,
     listCourseModules: async (courseId: string) => modules[courseId] ?? [],
     listCourseActivities: async (courseId: string) => activities[courseId] ?? [],
-    listCourseActivityViews: async (courseId: string) =>
-      (activities[courseId] ?? []).map((a) => ({ ...a, assetUrls: {} })),
   } as unknown as ContentServicePort;
 }
 
@@ -241,16 +239,12 @@ function fakeContentService(over: Partial<ContentServicePort> = {}): ContentServ
     throw new Error('not used');
   };
   return {
-    listCourses: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
     findCourse: async () => null,
     createCourse: rejectMutation,
     updateCourse: rejectMutation,
-    patchCourseSettings: rejectMutation,
     deleteCourse: rejectMutation,
     listCourseModules: async () => [],
     listCourseActivities: async () => [],
-    listCourseActivityViews: async () => [],
-    listCourseActivityAssets: async () => [],
     getActivity: async () => null,
     getModule: async () => null,
     reorderModules: rejectMutation,
@@ -260,12 +254,10 @@ function fakeContentService(over: Partial<ContentServicePort> = {}): ContentServ
     reorderActivities: rejectMutation,
     saveActivity: rejectMutation,
     deleteActivity: rejectMutation,
-    listDownloads: async () => ({ rows: [], total: 0, page: 1, pageSize: 20 }),
     findDownload: async () => null,
     createDownload: rejectMutation,
     updateDownload: rejectMutation,
     removeDownload: rejectMutation,
-    listDownloadAssets: async () => [],
     addDownloadAsset: rejectMutation,
     removeDownloadAsset: rejectMutation,
     renameDownloadAsset: rejectMutation,
