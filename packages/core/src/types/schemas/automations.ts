@@ -316,6 +316,11 @@ export const availableTriggersSchema = z
               .min(1)
               .describe('The group the event is listed under, such as `Access` or `Discussion`.'),
             description: z.string().describe('What happened when the event fires.'),
+            emailTemplates: z
+              .array(z.string())
+              .describe(
+                'The `sendEmail` templates a workflow on this event can send, the ones whose recipients and values the event provides. A workflow on several triggers can send only the templates every one of them lists. Empty when none.',
+              ),
           })
           .strict(),
       )

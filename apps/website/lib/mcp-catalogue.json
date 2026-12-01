@@ -2656,7 +2656,7 @@
     {
       "name": "list_automation_triggers",
       "title": "List workflow triggers",
-      "description": "Every event a workflow or webhook can react to, each with its type, label, category and description, in catalog order. A workflow can also run on a schedule: trigger, which is not listed. Needs automations:read.",
+      "description": "Every event a workflow or webhook can react to, each with its type, label, category, description and the sendEmail templates a workflow on it can send, in catalog order. A workflow can also run on a schedule: trigger, which is not listed. Needs automations:read.",
       "group": "Workflows and webhooks",
       "kind": "read",
       "idempotent": true,

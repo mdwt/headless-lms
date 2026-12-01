@@ -20938,6 +20938,10 @@ export type ListAutomationTriggersResponses = {
        * What happened when the event fires.
        */
       description: string;
+      /**
+       * The `sendEmail` templates a workflow on this event can send, the ones whose recipients and values the event provides. A workflow on several triggers can send only the templates every one of them lists. Empty when none.
+       */
+      emailTemplates: Array<string>;
     }>;
   };
 };

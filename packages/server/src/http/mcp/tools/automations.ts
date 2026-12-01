@@ -25,7 +25,7 @@ export const automationTools: Tool[] = [
     name: 'list_automation_triggers',
     title: 'List workflow triggers',
     description:
-      'Every event a workflow or webhook can react to, each with its type, label, category and description, in catalog order. A workflow can also run on a schedule: trigger, which is not listed. Needs automations:read.',
+      'Every event a workflow or webhook can react to, each with its type, label, category, description and the sendEmail templates a workflow on it can send, in catalog order. A workflow can also run on a schedule: trigger, which is not listed. Needs automations:read.',
     kind: 'read',
     idempotent: true,
     openWorld: false,

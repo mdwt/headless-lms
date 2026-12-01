@@ -1,4 +1,9 @@
-import type { Automation, AutomationAction, AvailableAction } from "@/lib/api/types";
+import type {
+  Automation,
+  AutomationAction,
+  AutomationTriggerInfo,
+  AvailableAction,
+} from "@/lib/api/types";
 
 /** The editor's working copy of an automation's config object. */
 export interface AutomationDraft {
@@ -36,13 +41,61 @@ export function requiredInputKeys(def: AvailableAction | undefined): string[] {
 
 const isBlank = (v: unknown) => v == null || v === "";
 
-/** A step is complete when its type is chosen and every schema-required input is set. */
+type InputProperties = Record<string, { enum?: unknown[] } & Record<string, unknown>>;
+
+function inputProperties(def: AvailableAction): InputProperties {
+  return (def.inputSchema as { properties?: InputProperties }).properties ?? {};
+}
+
+export function templatesForTriggers(
+  chosen: readonly string[],
+  triggers: readonly AutomationTriggerInfo[],
+): string[] {
+  const lists = chosen.map((type) => triggers.find((t) => t.type === type)?.emailTemplates ?? []);
+  const [first = [], ...rest] = lists;
+  return first.filter((template) => rest.every((list) => list.includes(template)));
+}
+
+export function fitActionToTriggers(
+  def: AvailableAction,
+  chosen: readonly string[],
+  triggers: readonly AutomationTriggerInfo[],
+): AvailableAction {
+  const properties = inputProperties(def);
+  const template = properties.template;
+  if (def.type !== "sendEmail" || chosen.length === 0 || !template?.enum) return def;
+  const fits = templatesForTriggers(chosen, triggers);
+  return {
+    ...def,
+    inputSchema: {
+      ...def.inputSchema,
+      properties: {
+        ...properties,
+        template: { ...template, enum: template.enum.filter((v) => fits.includes(String(v))) },
+      },
+    } as AvailableAction["inputSchema"],
+  };
+}
+
+export function unfitInputKeys(action: AutomationAction, def: AvailableAction): string[] {
+  return Object.entries(inputProperties(def))
+    .filter(([key, prop]) => {
+      const value = action.input[key];
+      return prop.enum !== undefined && !isBlank(value) && !prop.enum.includes(value);
+    })
+    .map(([key]) => key);
+}
+
+/** A step is complete when its type is chosen, every schema-required input is set and every listed value is one of its options. */
 export function isActionComplete(
   action: AutomationAction,
   def: AvailableAction | undefined,
 ): boolean {
   if (!action.type || !def) return false;
-  return requiredInputKeys(def).every((key) => !isBlank(action.input[key]));
+  return (
+    requiredInputKeys(def).every((key) => !isBlank(action.input[key])) &&
+    unfitInputKeys(action, def).length === 0
+  );
 }
 
 /** First problem blocking a save, or null when the draft is saveable. */
@@ -54,6 +107,11 @@ export function validateDraft(
   if (draft.triggers.length === 0) return "Choose a trigger — the event this workflow reacts to.";
   for (const [i, action] of draft.actions.entries()) {
     if (!action.type) return `Step ${i + 1} needs an action.`;
+    const def = defs.get(action.type);
+    const unfit = def ? unfitInputKeys(action, def) : [];
+    if (unfit.length > 0) {
+      return `Step ${i + 1} (${actionLabel(action.type)}) has a ${unfit[0]} that can't be used with the chosen triggers.`;
+    }
     if (!isActionComplete(action, defs.get(action.type))) {
       return `Step ${i + 1} (${actionLabel(action.type)}) is missing required configuration.`;
     }

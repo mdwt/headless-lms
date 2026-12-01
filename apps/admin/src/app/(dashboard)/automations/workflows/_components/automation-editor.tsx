@@ -24,6 +24,7 @@ import { createAutomationAction, deleteAutomationAction, updateAutomationAction 
 import {
   draftFromAutomation,
   draftToPayload,
+  fitActionToTriggers,
   isActionComplete,
   validateDraft,
   type AutomationDraft,
@@ -62,7 +63,13 @@ export function AutomationEditor({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [pending, startTransition] = useTransition();
 
-  const defs = useMemo(() => new Map(availableActions.map((a) => [a.type, a])), [availableActions]);
+  const defs = useMemo(
+    () =>
+      new Map(
+        availableActions.map((a) => [a.type, fitActionToTriggers(a, draft.triggers, triggers)]),
+      ),
+    [availableActions, draft.triggers, triggers],
+  );
 
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(initial), [draft, initial]);
 
@@ -193,6 +200,7 @@ export function AutomationEditor({
             label: type,
             category: "",
             description: "",
+            emailTemplates: [],
           },
       ),
     [draft.triggers, triggers],

@@ -8,7 +8,12 @@
 import { assertGrantsAllowed, assertReadsEvents } from './event-permissions.js';
 import { catalogActions, catalogTriggers, DELIVER_WEBHOOK_ACTION } from './catalog.js';
 import { SCHEDULE_FIRED } from './run-event.js';
-import { executeAction, sendEmailRefusal, type ActionOutcome } from './actions.js';
+import {
+  executeAction,
+  sendableTemplates,
+  sendEmailRefusal,
+  type ActionOutcome,
+} from './actions.js';
 import { generateWebhookSecret } from './webhook-signing.js';
 import type { CommunityMailReads, GrantWriter } from './community-mail.js';
 import { cronSupported } from './schedule.js';
@@ -747,6 +752,11 @@ export class AutomationsServiceImpl implements AutomationsService, AutomationExe
 
   availableTriggers(actor: Actor): AvailableTriggers {
     actor.permissions.require('automations:read');
-    return { triggers: catalogTriggers() };
+    return {
+      triggers: catalogTriggers().map((trigger) => ({
+        ...trigger,
+        emailTemplates: sendableTemplates(trigger.type),
+      })),
+    };
   }
 }

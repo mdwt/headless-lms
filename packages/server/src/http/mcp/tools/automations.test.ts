@@ -57,6 +57,7 @@ const TRIGGER = {
   label: 'Access granted',
   category: 'Access',
   description: 'A person was given access.',
+  emailTemplates: ['accessGranted'],
 };
 const ACTION = {
   type: 'sendEmail',

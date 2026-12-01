@@ -110,6 +110,13 @@ function planSendEmail(template: unknown, eventType: string): SendEmailPlan {
   return { template, derivation };
 }
 
+export function sendableTemplates(eventType: string): EmailTemplateId[] {
+  return Object.entries(SEND_EMAIL_DERIVATIONS)
+    .filter(([, derivation]) => derivation?.triggers.includes(eventType))
+    .map(([template]) => template)
+    .filter(isEmailTemplateId);
+}
+
 export function sendEmailRefusal(template: unknown, eventType: string): string | undefined {
   const plan = planSendEmail(template, eventType);
   return 'refusal' in plan ? plan.refusal : undefined;

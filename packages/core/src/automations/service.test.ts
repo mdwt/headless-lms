@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { AutomationsServiceImpl } from './service.js';
+import { sendEmailRefusal } from './actions.js';
 import { createHmac } from 'node:crypto';
 import {
   ActionFailedError,
@@ -1046,7 +1047,23 @@ describe('AutomationsService.availableTriggers', () => {
       label: 'Access granted',
       category: 'Access',
       description: 'a student was granted access to content',
+      emailTemplates: expect.arrayContaining(['accessGranted']),
     });
+  });
+
+  it('lists for each trigger the email templates a workflow on it can send', () => {
+    const { svc } = build();
+    const { triggers } = svc.availableTriggers(ADMIN);
+    const byType = new Map(triggers.map((trigger) => [trigger.type, trigger.emailTemplates]));
+    expect(byType.get('entitlement.created')).toContain('accessGranted');
+    expect(byType.get('entitlement.created')).not.toContain('courseCompleted');
+    expect(byType.get('entitlement.deleted')).toContain('accessRevoked');
+    expect(byType.get('identity.user.created')).toEqual([]);
+    for (const trigger of triggers) {
+      for (const template of trigger.emailTemplates) {
+        expect(sendEmailRefusal(template, trigger.type)).toBeUndefined();
+      }
+    }
   });
 
   it('excludes the automation.* family', () => {

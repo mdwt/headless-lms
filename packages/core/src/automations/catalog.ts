@@ -698,7 +698,7 @@ const TRIGGERS: CatalogTrigger[] = [
   },
 ];
 
-export function catalogTriggers(): AvailableTriggers['triggers'] {
+export function catalogTriggers(): Omit<AvailableTriggers['triggers'][number], 'emailTemplates'>[] {
   return TRIGGERS.map(({ event, ...trigger }) => ({ type: event.type, ...trigger }));
 }
 
